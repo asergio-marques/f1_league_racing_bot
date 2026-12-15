@@ -695,7 +695,6 @@ ASKS_FIRST = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the penalty change's panel is not yet the shared confirm-or-keep panel")
 @pytest.mark.parametrize("case", list(ASKS_FIRST), ids=list(ASKS_FIRST))
 async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_it_would_sanction(
     tmp_path, case,
@@ -730,11 +729,7 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
     assert league.verdicts() == []
 
 
-@pytest.mark.parametrize("press", [
-    "Apply",
-    pytest.param("Cancel", marks=pytest.mark.xfail(
-        strict=True, reason="#830: the penalty change's Keep it does not yet close with the shared kept line")),
-])
+@pytest.mark.parametrize("press", ["Apply", "Cancel"])
 async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
     the panel naming the driver, presses its act button, "⚖️ Change the penalty" ("Apply"), or
@@ -774,10 +769,6 @@ async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, pre
 OTHER_ID = 88
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#830: the penalty change's refusal of another's press does not yet name the command",
-)
 @pytest.mark.parametrize("button", ["act", "keep"])
 async def test_only_the_manager_who_asked_may_answer_the_penalty_change_panel(tmp_path, button):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4` and is
