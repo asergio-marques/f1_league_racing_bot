@@ -338,6 +338,58 @@ async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path, autosack
     assert _named(lines) == named
 
 
+#: The rounds after which a correction leaves the Reserve team's stand-in on the autosack limit
+#: of 8, sitting out round 3: ``(round 4's status, the stand-in raced round 2 before the
+#: correction, the round whose amendment is warned of, what the warning says befalls them)``.
+RESERVE_CORRECTED_CASES = [
+    pytest.param("NOT_RUN", True, 2, "AUTOSACK",
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a reserve is judged only on a total recorded at the round judged, "
+                     "and never named for an autosack"
+                 )), id="not-the-last-round"),
+    pytest.param("CANCELLED", False, 3, "NONE",
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a reserve is judged only on a total recorded at the round judged, "
+                     "and never named for an autosack"
+                 )), id="the-last-round"),
+]
+
+
+@pytest.mark.parametrize("round_4,raced_round_2,subject,named", RESERVE_CORRECTED_CASES)
+async def test_a_reserve_taken_over_the_limit_by_a_correction_is_named_though_they_sat_out_the_round_judged(  # noqa: E501
+    tmp_path, round_4, raced_round_2, subject, named,
+):
+    """Rounds 1 to 3 of Pro are final; auto-reserve is at 6 and auto-sack at 8, and Lewis (4) and
+    Max (5) stay under both. The Reserve team's stand-in was allocated to Alpha in rounds 1 and 2
+    and accepted both, a no-show in round 1 (4 points), and sat out round 3.
+
+    With round 4 still to race, the stand-in raced round 2, and an amendment of round 2 has
+    committed a classification without them: its last stage makes them a no-show there, taking
+    them to 8, and the warning, judged at round 3, names them as sacked on 8 points, though they
+    hold no total at round 3. With round 4 cancelled, round 3 is the division's last round and
+    round 2 already corrected, the stand-in a no-show there on 8: the warning of round 3's
+    amendment names them on 8 points, saying no sanction applies, this being the last round. An
+    amendment of round 2 is never the last-round case: it is judged at round 2."""
+    db_path = await _league(
+        tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: "FINAL", 4: round_4},
+        attendance={
+            1: {**ROUNDS_1_AND_2[1], STAND_IN: ("ACCEPTED", False)},
+            2: {**ROUNDS_1_AND_2[2], STAND_IN: ("ACCEPTED", raced_round_2)},
+            3: BOTH_RACE_ROUND_3,
+        },
+        autosack=8,
+    )
+    if raced_round_2:
+        await _drop_results(db_path, 2, (STAND_IN,))
+
+    lines = await _hook(db_path).sanction_warnings(
+        DIVISION_ID, subject_round_id=subject, latest_round_id=3, mode="amendment"
+    )
+
+    assert _named(lines) == {STAND_IN: named}
+    assert "8 points, limit 8" in _line_of(lines, STAND_IN)
+
+
 #: Rounds 1 to 3 final with both drivers racing rounds 2 and 3: Lewis at 4 and Max at 5 after
 #: each. Lewis carries a no-show pardon recorded on round 2, which changed nothing while he raced.
 ALL_FINAL = {**ROUNDS_1_AND_2, 3: BOTH_RACE_ROUND_3}
