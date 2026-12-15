@@ -883,8 +883,10 @@ async def _clean_up(
 
     *report* carries progress alone. However it ends, *conclude(text)* is awaited once with the
     closing report to the owner, then *close(ending, detail)* once, to leave the reset's closing
-    line: after the clean-up, so that its deletions leave the line standing. *now* is the
-    moment the clean-up judges a message's age by.
+    line: after the clean-up, so that its deletions leave the line standing. *close* runs even
+    where *conclude* raises, a fault that is not Discord's refusal (a dropped connection) among
+    them: the closing line is the reset's one audit record. *now* is the moment the clean-up
+    judges a message's age by.
 
     A clean-up that stops part-way is caught whatever the fault, logged on the host in full, and
     said so in the closing report and the closing line, which a reset that ends in silence would
@@ -909,24 +911,28 @@ async def _clean_up(
         # The owner's private progress message and the log channel's line both say the kind of
         # fault only, the detail staying in the host's log.
         at = f" while {step[0]}" if step else ""
-        await conclude(
-            f"⛔ Factory reset: the Discord clean-up stopped{at} — {describe_fault(exc)}."
-        )
-        await close(
-            "Clean-up stopped part-way",
-            f"Discord: the clean-up stopped: {describe_fault(exc)}.",
-        )
+        try:
+            await conclude(
+                f"⛔ Factory reset: the Discord clean-up stopped{at} — {describe_fault(exc)}."
+            )
+        finally:
+            await close(
+                "Clean-up stopped part-way",
+                f"Discord: the clean-up stopped: {describe_fault(exc)}.",
+            )
         return
-    await conclude(factory_reset_service.finished_report(outcome))
     detail = (
         f"Discord: {outcome.channels_deleted} channel(s) and "
         f"{outcome.messages_deleted} message(s) deleted."
     )
     if outcome.faults:
         detail += "\n  " + "\n  ".join(outcome.faults)
-        await close("Clean-up finished with faults", detail)
-    else:
-        await close("Clean-up finished", detail)
+    try:
+        await conclude(factory_reset_service.finished_report(outcome))
+    finally:
+        await close(
+            "Clean-up finished with faults" if outcome.faults else "Clean-up finished", detail
+        )
 
 
 async def _open_progress(user: discord.User | discord.Member) -> discord.Message | None:
