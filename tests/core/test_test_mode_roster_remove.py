@@ -1,10 +1,10 @@
 """`/test-mode roster remove` on the change queue (#283).
 
-The command is a change on the league's lane: the fake driver's synthetic ID carried with it,
-the queue's acknowledgement its first reply, and one save deleting the driver, keeping their
+The command is a change on the league's lane: the fake driver, named by its mention (#593),
+carried with it by its synthetic ID, the queue's acknowledgement its first reply, and one save deleting the driver, keeping their
 history, and writing its `TEST_DRIVER_REMOVED` audit entry, stamped with the queue's clock, then
-the reply and the line in the words the command used before the queue. An ID that is not a number
-is refused at the command, before the ask. Test mode and the driver are
+the reply and the line in the words the command used before the queue. Text that is no mention, a
+bare ID included, is refused at the command, before the ask. Test mode and the driver are
 judged at the ask and again as the change starts. A fake driver is not a league's setting, so a
 fault in the save stops the league's lane, as any change's does, with nothing saved; once a league
 admin discards the stopped job, the reply says nothing was removed and to run the command again.
@@ -46,7 +46,13 @@ _FINISHED_SEASON, _FINISHED_AM, _FINISHED_ALPHA = 91, 92, 93
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
-_NOT_FOUND = "⛔ No test driver found with that user ID on this server."
+_NOT_FOUND = "⛔ No test driver found for that mention on this server."
+_NOT_A_MENTION = (
+    "❌ `user` must be a mention of the fake driver, as `/test-mode roster list` shows it."
+)
+
+#: Why a test fails until #593 is built.
+_MENTION_ONLY = "#593: roster remove still takes the fake driver by a bare ID"
 
 _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
@@ -99,9 +105,10 @@ def _asks(league):
     )
 
 
-async def _ask(league, interaction, user_id: str = MOCK_ID) -> None:
-    """Admin removes the driver with *user_id*, and nothing more: the queue is not run."""
-    await undecorate(test_mode_cog.TestModeCog.roster_remove)(league.cog, interaction, user_id)
+async def _ask(league, interaction, user: str = f"<@{MOCK_ID}>") -> None:
+    """Admin removes the driver named by the text *user* (Mock Alpha's mention unless said
+    otherwise), and nothing more: the queue is not run."""
+    await undecorate(test_mode_cog.TestModeCog.roster_remove)(league.cog, interaction, user)
 
 
 async def _drivers(league) -> list[dict]:
@@ -156,11 +163,12 @@ def _refused(refusal: str) -> str:
     return f"⛔ `/test-mode roster remove` refused for {_NAMED} — {refusal[2:]}"
 
 
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha a fake driver
     in McLaren's second seat in Am beside Charles, a real driver, in its first. Admin (77) runs
-    `/test-mode roster remove` with Mock Alpha's synthetic ID. They are answered at once with the
+    `/test-mode roster remove` with Mock Alpha's mention. They are answered at once with the
     queue's acknowledgement, "Removing fake driver **Mock Alpha**", naming its first job, and
     nothing is written until the queue runs the change, of kind `core.test_roster_remove`. Once
     it has, Mock Alpha's profile is gone and McLaren's second seat free, Charles untouched in the
@@ -317,46 +325,51 @@ async def _signed_up_meanwhile(league) -> None:
 
 
 @pytest.mark.parametrize(
-    "meanwhile, user_id, refusal",
+    "meanwhile, user, refusal",
     [
-        pytest.param(_test_mode_off, MOCK_ID, _NOT_IN_TEST_MODE, id="test mode off"),
-        pytest.param(None, "9000000000000000009", _NOT_FOUND, id="an id no driver holds"),
-        pytest.param(None, str(CHARLES), _NOT_FOUND, id="a real driver's id"),
+        pytest.param(_test_mode_off, f"<@{MOCK_ID}>", _NOT_IN_TEST_MODE, id="test mode off"),
+        pytest.param(None, "<@9000000000000000009>", _NOT_FOUND, id="a mention no driver holds"),
+        pytest.param(None, f"<@{CHARLES}>", _NOT_FOUND, id="a real driver's mention"),
+        pytest.param(None, f"<@{MOCK_ID}>", _NOT_A_MENTION, id="Mock Alpha's bare ID"),
         *(
             pytest.param(
-                _signing_up(state), MOCK_ID, _MID_SIGNUP, id=f"a driver at {state}"
+                _signing_up(state), f"<@{MOCK_ID}>", _MID_SIGNUP, id=f"a driver at {state}"
             )
             for state in (
                 "PENDING_SIGNUP_COMPLETION", "PENDING_ADMIN_APPROVAL",
                 "AWAITING_CORRECTION_PARAMETER", "PENDING_DRIVER_CORRECTION",
             )
         ),
-        pytest.param(_former_driver, MOCK_ID, _FLAGGED, id="a former driver"),
-        pytest.param(_raced, MOCK_ID, _RACED, id="a driver who raced"),
-        pytest.param(_seat_confirmed, MOCK_ID, _SEATED, id="a confirmed seat"),
-        pytest.param(_raced_and_seated, MOCK_ID, _RACED, id="raced and in a confirmed seat"),
-        pytest.param(_raced_and_flagged, MOCK_ID, _RACED, id="raced and flagged"),
-        pytest.param(_flagged_and_seated, MOCK_ID, _FLAGGED, id="flagged and in a confirmed seat"),
+        pytest.param(_former_driver, f"<@{MOCK_ID}>", _FLAGGED, id="a former driver"),
+        pytest.param(_raced, f"<@{MOCK_ID}>", _RACED, id="a driver who raced"),
+        pytest.param(_seat_confirmed, f"<@{MOCK_ID}>", _SEATED, id="a confirmed seat"),
+        pytest.param(_raced_and_seated, f"<@{MOCK_ID}>", _RACED, id="raced and in a confirmed seat"),
+        pytest.param(_raced_and_flagged, f"<@{MOCK_ID}>", _RACED, id="raced and flagged"),
+        pytest.param(_flagged_and_seated, f"<@{MOCK_ID}>", _FLAGGED, id="flagged and in a confirmed seat"),
         pytest.param(
-            _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
+            _signed_up_and_unseated, f"<@{MOCK_ID}>", _SIGNED_UP, id="signed up and unseated",
         ),
         pytest.param(
-            _signed_up_awaiting_review, MOCK_ID, _SIGNED_UP, id="signed up awaiting review",
+            _signed_up_awaiting_review, f"<@{MOCK_ID}>", _SIGNED_UP, id="signed up awaiting review",
         ),
         pytest.param(
-            _signed_up_and_seated, MOCK_ID, _SIGNED_UP, id="signed up and seated",
+            _signed_up_and_seated, f"<@{MOCK_ID}>", _SIGNED_UP, id="signed up and seated",
         ),
     ],
 )
-async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
+async def test_it_is_refused_at_the_ask(league, meanwhile, user, refusal):
     """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside
     Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is part way
     through a signup, at each state of one in progress; or Mock Alpha carries the former-driver
     flag, or results holds a record of them racing in Am, or their seat is confirmed, or their seat
     is confirmed and they have raced or carry the flag as well, or they have raced and carry the
-    flag; or none of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID, an ID
-    no driver holds, or Charles's. They are refused at once, seen by them alone: in the words the
-    command has always used, a real driver never being one test mode may remove; for a signup in
+    flag; or none of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention, a
+    mention no driver holds, Charles's, or Mock Alpha's bare ID. They are refused at once, seen by
+    them alone: a mention naming no fake driver, a real driver's included, with "No test driver
+    found for that mention on this server.", a real driver never being one test mode may remove; a
+    bare ID, as text that is no mention, with "`user` must be a mention of the fake driver, as
+    `/test-mode roster list` shows it."; test mode off in the words the command has always used; for a signup in
     progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel
     it first."; and for a driver kept for any other reason, in the one text for the most final
     reason that holds, `/driver sack` named only where a seat alone keeps them, sacking freeing
@@ -376,7 +389,7 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
     handed = _watch_deletions(league)
     interaction = _asks(league)
 
-    await _ask(league, interaction, user_id)
+    await _ask(league, interaction, user)
 
     assert said(interaction) == [refusal]
     [reply] = interaction.response.send_message.await_args_list
@@ -454,6 +467,7 @@ async def _kept_from_a_finished_season(league) -> None:
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
     in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a
@@ -462,7 +476,7 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     Mock Alpha, unseated in the live season and at Not Signed Up, is kept from an earlier test
     season, now completed, in which they held a confirmed seat at Alpha Racing without signing up
     or racing, a seat that is that season's record and not one they hold now. Admin (77) runs
-    `/test-mode roster remove` with Mock Alpha's ID and the queue runs it. Mock Alpha is removed,
+    `/test-mode roster remove` with Mock Alpha's mention and the queue runs it. Mock Alpha is removed,
     not refused: their profile is gone and Charles stays, and the bot's delete hook is
     handed Mock Alpha's profile. Holding no seat, Mock Alpha has no team, and nothing names one:
     one `TEST_DRIVER_REMOVED` audit entry by Admin, on no division, records the driver and the ID
@@ -522,9 +536,10 @@ async def _removed_meanwhile(league) -> None:
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
     """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am.
-    Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID and is acknowledged; before
+    Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention and is acknowledged; before
     the queue runs it, test mode is switched off, Mock Alpha is deleted another way, Mock
     Alpha's seat is confirmed, or signup comes to keep a signup record of theirs. The change judges again as it starts and is refused:
     the bot's delete hook is not called, nothing is audited, Admin's reply becomes the refusal the command gives at the ask, word for
@@ -580,10 +595,11 @@ async def _unseated(league) -> None:
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
     """The season is in Placements under test mode, Mock Alpha a fake driver in McLaren's second
     seat in Am, or, in the second case, a fake driver holding no seat. Admin (77) runs
-    `/test-mode roster remove` with Mock Alpha's ID, and the audit entry's write fails on the
+    `/test-mode roster remove` with Mock Alpha's mention, and the audit entry's write fails on the
     database as the queue runs the change. Nothing of the removal is saved, the deletion, its
     audit entry and its line being one save: Mock Alpha keeps their profile, name and any seat,
     nothing a module wrote through the bot's delete hook stands, no audit entry stands, the log
@@ -618,11 +634,12 @@ async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
     season is in Placements under test mode, Mock Alpha a fake driver in McLaren's second seat in
-    Am beside Charles. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID and is
+    Am beside Charles. Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention and is
     acknowledged; before the queue runs it, they run it again, the same. The second is refused at
     once, seen by them alone, in the queue's words ("... has already been asked for and has not
     started yet, so it was not asked for again."), and the log channel takes that refusal as a
@@ -651,3 +668,49 @@ async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league)
         f"{reply_reason(repeated(_DOING))}"
     )
     assert success.startswith(f"{_NAMED} | /test-mode roster remove | Success")
+
+
+#: A second fake driver, kept and holding no seat, for the `user` field's suggestions.
+_GHOST_ID = "9000000000000000002"
+
+
+@pytest.mark.xfail(strict=True, reason="#593: roster remove's user field offers no suggestion")
+@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
+async def test_the_user_field_offers_fake_drivers_by_name(league, test_mode):
+    """The season is in Placements, Mock Alpha a fake driver at McLaren in Am beside Charles, a
+    real driver, and Ghost a second fake driver, kept and holding no seat; test mode is on, or
+    switched off. Admin (77) starts typing in the `user` field of `/test-mode roster remove`,
+    nothing and "gH" alike. With test mode on it offers the fake drivers alone, by their test
+    names in name order, picking one filling in its mention: Ghost and Mock Alpha for nothing
+    typed, Ghost alone for "gH", and Charles, a real driver, never. With it off, the command still
+    shown as every `/test-mode` command is, it offers no driver at all."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Ghost')",
+        _GHOST_ID,
+    )
+    if not test_mode:
+        await _test_mode_off(league)
+    [group] = [c for c in league.cog.get_app_commands() if c.name == "test-mode"]
+    command = group.get_command("roster").get_command("remove")
+    assert command.get_parameter("user").autocomplete
+
+    offered_for = {}
+    for typed in ("", "gH"):
+        asked = _asks(league)
+        asked.response.is_done = MagicMock(return_value=False)
+        asked.response.autocomplete = AsyncMock()
+        await command._invoke_autocomplete(asked, "user", SimpleNamespace(user=typed))
+        [offered] = asked.response.autocomplete.await_args.args
+        offered_for[typed] = [(choice.name, choice.value) for choice in offered]
+
+    if not test_mode:
+        assert offered_for == {"": [], "gH": []}
+        return
+    assert offered_for == {
+        "": [("Ghost", f"<@{_GHOST_ID}>"), ("Mock Alpha", f"<@{MOCK_ID}>")],
+        "gH": [("Ghost", f"<@{_GHOST_ID}>")],
+    }

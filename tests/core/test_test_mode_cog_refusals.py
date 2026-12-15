@@ -295,7 +295,7 @@ _CASES = {
         "test-mode roster remove",
         _command("roster_remove", "not-a-number"),
         None,
-        "`user_id` must be a numeric Discord user ID",
+        "`user` must be a mention of the fake driver, as `/test-mode roster list` shows it.",
     ),
     "import form with an unreadable paste": (
         None,
@@ -313,7 +313,21 @@ _CASES = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(_CASES))
+#: The cases whose reply #593 rewords, failing until it is built.
+_REWORDED_BY_593 = {"roster remove of an id that is not a number"}
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            case,
+            marks=pytest.mark.xfail(strict=True, reason="#593: roster remove asks for an ID"),
+        )
+        if case in _REWORDED_BY_593 else case
+        for case in sorted(_CASES)
+    ],
+)
 async def test_a_refusal_of_the_test_mode_cog_is_recorded_in_the_log_channel(case, monkeypatch):
     """A league admin the test-mode cog's own checks turn away is answered as today, seen by
     them alone, and one standard line records the refusal; on the import form it names the
