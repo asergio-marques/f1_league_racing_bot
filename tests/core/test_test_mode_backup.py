@@ -487,7 +487,6 @@ async def test_status_reports_an_unreadable_backup(live):
 # ── Restore ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the restore's panel is not yet the shared confirm-or-keep panel")
 async def test_restore_asks_before_it_does_anything(live):
     """One word from `/test-mode backup save`, and it replaces everything the bot holds. The
     confirmation is offered in a follow-up sent as a message the panel is bound to, so that, left
@@ -562,7 +561,6 @@ async def test_confirming_stages_the_restore_and_says_to_restart(live):
     assert cog.bot.standstill.reason == STOOD
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the restore's refusal of another's press is not yet the shared panel's")
 async def test_only_the_requester_may_confirm(live):
     """Another member's press of "♻️ Restore" stages nothing, is refused with "⛔ Not your
     action.", and the refusal is recorded naming the command and the member, as the shared
@@ -587,7 +585,6 @@ async def test_only_the_requester_may_confirm(live):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the restore's Keep it does not yet close with the shared kept line")
 async def test_cancelling_changes_nothing(live):
     """Keep it stages nothing, and is recorded with "Nothing was restored." and what to do next
     beneath it (#482). The panel itself reads "↩️ Kept. Nothing has been changed.", with no

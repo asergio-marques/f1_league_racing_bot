@@ -83,7 +83,7 @@ from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import chunk_message, paginate_fenced
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import ConfirmOrKeepView, OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.core.utils.roster_import import format_roster_errors as _format_roster_errors
 from leaguebot.core.utils.roster_import import (
@@ -1057,10 +1057,11 @@ def _passed_over_line(step: PhaseEntry) -> str:
     return f"⏭️ {what} for {where} was not due: its race has been run."
 
 
-class _ConfirmRestoreView(OneShotView):
+class _ConfirmRestoreView(ConfirmOrKeepView):
     """The confirmation on a restore, and the staging behind it.
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
+    The shared confirm-or-keep panel (`ConfirmOrKeepView`), not an `AskOnConfirmView`: its press
+    does the work itself, staging the restore, rather than asking the queue one change.
     """
 
     def __init__(
@@ -1071,37 +1072,24 @@ class _ConfirmRestoreView(OneShotView):
         change_queue: ChangeQueue,
         output_router: OutputRouter,
     ) -> None:
-        self._not_restored = f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore."
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_BACKUP_RESTORE,
-            lapse_detail=self._not_restored,
+            confirm_label="♻️ Restore",
+            kept_text="↩️ Kept. Nothing has been changed.",
+            not_done_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
         )
         self._cog = cog
-        self._requester_id = member.id
 
-    @discord.ui.button(label="♻️ Restore", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._requester_id:
-            await refuse(
-                interaction,
-                "⛔ Only the person who ran the command can confirm it.",
-                what=describe(interaction, button),
-            )
-            return
-
-        # Claimed and closed as the press is accepted, so a reply that fails later cannot leave
-        # a view to lapse with "Nothing was restored." over a staged restore, nor let a second
-        # press stage it again.
-        if not await self.claim(interaction):
-            return
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        # Closed as the press is accepted (it is claimed already), so a reply that fails later
+        # cannot leave a view to lapse with "Nothing was restored." over a staged restore, nor let
+        # a second press stage it again.
         await self.close(interaction, "♻️ Staging the restore…")
         bot = self._cog.bot
-        what = describe(interaction, button)
+        what = self._what
         try:
             outcome = await restore_staging.stage_standing_still(
                 bot.standstill, bot.db_path, bot.scheduler_service.jobstore_path
@@ -1153,21 +1141,6 @@ class _ConfirmRestoreView(OneShotView):
             "  restore: staged; the bot must be restarted to come back on it",
         )
         log.info("backup restore: staged by %s", interaction.user)
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "Nothing has been changed.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_BACKUP_RESTORE,
-            lapsed=False,
-            detail=self._not_restored,
-        )
 
 
 class _ConfirmPurgeView(OneShotView):
