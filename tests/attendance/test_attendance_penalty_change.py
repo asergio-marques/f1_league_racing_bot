@@ -86,7 +86,7 @@ ROUND_2_HEADING = "**Season 1 Division 1 Round 2**"
 async def _ask_penalty(league: _League, command: str, value: int, *, run: bool = True) -> Any:
     """Manager 77 runs `/attendance config <command> <value>`, then the queue is run unless *run*
     is False. Where the command answers with its private panel, as it does whenever the change
-    would recalculate the season (#722), manager 77 presses ✅ Apply on it first, and the notes the
+    would recalculate the season (#722), manager 77 presses its act button first, and the notes the
     panel makes of itself in the background are let finish. Returned is the interaction the
     change was asked through, the press's where there was a panel and the command's otherwise,
     its `panel` the panel's view, or None where there was none. That the panel is shown, and
@@ -104,7 +104,7 @@ async def _ask_penalty(league: _League, command: str, value: int, *, run: bool =
     asked = interaction
     if panel is not None:
         asked = _manager_press(league)
-        await _button(panel, "Apply").callback(asked)
+        await _act(panel).callback(asked)
         await settle_background()
     asked.panel = panel
     if run:
@@ -127,12 +127,10 @@ def _panel_call(interaction: Any) -> Any:
     return next(call for call in sent if call.kwargs.get("view") is not None)
 
 
-def _button(view: Any, label: str) -> Any:
-    """The button of *view* whose label carries *label*."""
-    return next(
-        item for item in view.children
-        if isinstance(item, discord.ui.Button) and label in (item.label or "")
-    )
+def _act(view: Any) -> Any:
+    """The panel's act button, whatever it is labelled: the first of its two, "Keep it" the
+    second."""
+    return view.children[0]
 
 
 def _manager_press(league: _League) -> Any:
@@ -276,8 +274,8 @@ async def test_a_penalty_changed_mid_season_recalculates_every_approved_round_as
     are approved and round 3 is not yet run; Division 2's round 1 is final. The driver, seated in
     both divisions, answered every approved round *rsvp* and raced none; every penalty is 1 point
     and no round has been recalculated. Manager 77 runs `/attendance config <command> 2`, is
-    answered with the private ✅ Apply / ✖ Cancel panel, whichever of the three commands it is,
-    presses ✅ Apply, and the queue is run. The penalty is 2; every approved round of both divisions is recalculated at it,
+    answered with the private penalty panel, whichever of the three commands it is,
+    presses its act button, and the queue is run. The penalty is 2; every approved round of both divisions is recalculated at it,
     the driver marked absent and given *per_round* points a round, and the totals carried
     (Division 1: *per_round* then twice it; Division 2: *per_round*); round 3 gains no row. Then
     `/attendance sync` from round 1 of each division is run: it changes none of those figures,
@@ -643,14 +641,24 @@ async def test_a_penalty_changed_with_no_season_to_recalculate_saves_the_value_a
 # A penalty change mid-season asks first (#722)
 #
 # The owner's rule (2026-12-04): a penalty change that recalculates the season always asks first,
-# on a private panel with ✅ Apply and ✖ Cancel naming each driver the new value would sanction,
-# where any. Apply asks for the change, which judges again when it runs, so the panel is advisory;
-# Cancel changes nothing. The panel closes in place, and a cancel or a lapse is recorded.
+# on a private panel naming each driver the new value would sanction, where any. Since #830 it is
+# the bot's shared confirm-or-keep panel: "⚖️ Change the penalty" asks for the change, which judges
+# again when it runs, so the panel is advisory; "Keep it" changes nothing. The panel closes in
+# place, and a cancel or a lapse is recorded.
 # ---------------------------------------------------------------------------
 
 
 #: The change a penalty command asks of the queue.
 NO_SHOW_SETTING = "attendance.setting.no_show_penalty"
+
+#: The penalty panel's two buttons: its act, and the shared "Keep it" (#830).
+CHANGE_IT = "\u2696\ufe0f Change the penalty"
+KEEP = "Keep it"
+#: What the panel reads once manager 77 presses Keep it on `/attendance config no-show-penalty`.
+KEPT = (
+    "\u21a9\ufe0f Kept. The penalty is unchanged. Run `/attendance config no-show-penalty` again "
+    "to change it."
+)
 
 
 async def _settings_asked(db_path: str) -> list[Any]:
@@ -687,6 +695,7 @@ ASKS_FIRST = {
 }
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the penalty change's panel is not yet the shared confirm-or-keep panel")
 @pytest.mark.parametrize("case", list(ASKS_FIRST), ids=list(ASKS_FIRST))
 async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_it_would_sanction(
     tmp_path, case,
@@ -694,7 +703,8 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
     """Division 1's rounds 1 and 2 are final and round 3 is still to run; the driver accepted both
     and raced neither, so the no-show penalty of 1 has given them 2 points. Auto-sack is at 3, or
     off. Manager 77 runs `/attendance config no-show-penalty <value>` and the queue is run. They
-    are answered privately with a panel carrying ✅ Apply and ✖ Cancel, saying the change
+    are answered privately with the bot's shared confirm-or-keep panel (`AskOnConfirmView`),
+    carrying "⚖️ Change the penalty" and "Keep it" (#830), saying the change
     recalculates the season and naming the driver where the new value would sack them, and nobody
     where it would sanction no one. Nothing is changed yet: the penalty is still 1, no change of
     it is asked, the driver is still seated and no card is posted."""
@@ -710,35 +720,45 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
     text = str(call.args[0] if call.args else call.kwargs.get("content"))
     assert f"Changing the no-show penalty to {value} recalculates the season" in text
     assert [mention for mention in ("<@5101>",) if mention in text] == named
-    assert _button(panel, "✅ Apply") is not None
-    assert _button(panel, "✖ Cancel") is not None
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
+    assert isinstance(panel, AskOnConfirmView)
+    assert [button.label for button in panel.children] == [CHANGE_IT, KEEP]
     assert await _penalty(league.db_path, "no_show_penalty") == 1
     assert await _settings_asked(league.db_path) == []
     assert await _seated(league.db_path) == [DRIVER_PROFILE]
     assert league.verdicts() == []
 
 
-@pytest.mark.parametrize("press", ["Apply", "Cancel"])
+@pytest.mark.parametrize("press", [
+    "Apply",
+    pytest.param("Cancel", marks=pytest.mark.xfail(
+        strict=True, reason="#830: the penalty change's Keep it does not yet close with the shared kept line")),
+])
 async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
-    the panel naming the driver, presses ✅ Apply or ✖ Cancel, and the queue is run. The panel
-    is closed in place, its buttons taken away. Applied, the penalty is 4; the sack the change
-    then applies is pinned by the round-1 case of the latest-round sanction test above, which
-    presses ✅ Apply the same way. Cancelled, the penalty is still 1, no change of it was asked,
-    no audit entry is written, the driver is still seated with no card, and one line in the log
-    channel records the cancel, naming the command and the manager."""
+    the panel naming the driver, presses its act button, "⚖️ Change the penalty" ("Apply"), or
+    "Keep it" ("Cancel"), and the queue is run. The panel is closed in place, its buttons taken
+    away. Applied, it reads "✅ Confirmed. The outcome follows." and the penalty is 4; the sack the
+    change then applies is pinned by the round-1 case of the latest-round sanction test above,
+    which presses the act button the same way. Kept, it reads "↩️ Kept. The penalty is unchanged.
+    Run `/attendance config no-show-penalty` again to change it." (#830), the penalty is still 1,
+    no change of it was asked, no audit entry is written, the driver is still seated with no card,
+    and one line in the log channel records the cancel, naming the command and the manager."""
     league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
                            no_show_penalty=1)
     _interaction, panel = await _opened_panel(league, 4)
     pressing = _manager_press(league)
 
-    await _button(panel, press).callback(pressing)
+    await panel.children[0 if press == "Apply" else 1].callback(pressing)
     await run_queue(league.bot)
 
-    assert len(panel_closings(pressing.response.edit_message)) == 1
+    [closed] = panel_closings(pressing.response.edit_message)
     if press == "Apply":
+        assert closed == "✅ Confirmed. The outcome follows."
         assert await _penalty(league.db_path, "no_show_penalty") == 4
     else:
+        assert closed == KEPT
         assert await _penalty(league.db_path, "no_show_penalty") == 1
         assert await _settings_asked(league.db_path) == []
         assert await audit_rows(league.db_path) == []
@@ -833,7 +853,7 @@ async def test_a_penalty_change_panel_longer_than_one_message_is_sent_in_parts(t
     `/attendance config no-show-penalty 4`, which would take all forty-one to 8 and sack them, and
     the queue is run. The panel naming them is too long for one message, so it is sent privately
     as several, each within Discord's limit and none cut: every driver's mention stands, whole,
-    in one part, and the opening in the first. ✅ Apply and ✖ Cancel are on the last part alone.
+    in one part, and the opening in the first. The panel's two buttons are on the last part alone.
     Nothing is changed yet: the penalty is still 1 and no change of it is asked."""
     from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
 
@@ -854,8 +874,7 @@ async def test_a_penalty_change_panel_longer_than_one_message_is_sent_in_parts(t
     for mention in mentions:
         assert sum(mention in part for part in parts) == 1, mention
     assert [call.kwargs.get("view") is not None for call in sent] == [False] * (len(sent) - 1) + [True]
-    assert _button(panel, "✅ Apply") is not None
-    assert _button(panel, "✖ Cancel") is not None
+    assert len(panel.children) == 2
     assert await _penalty(league.db_path, "no_show_penalty") == 1
     assert await _settings_asked(league.db_path) == []
 
