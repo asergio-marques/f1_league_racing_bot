@@ -715,10 +715,7 @@ async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, am
 
 @pytest.mark.parametrize("staged", [
     pytest.param(0, id="nothing-staged"),
-    pytest.param(1, id="clearing", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#783: the appeals review asks no approval question, so nothing refuses it",
-    )),
+    pytest.param(1, id="clearing"),
 ])
 async def test_confirming_with_the_submission_channel_unreachable_is_answered_and_recorded(
     tmp_path, staged
@@ -818,9 +815,6 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: clearing the corrections still finalises the round at once"
-)
 async def test_confirming_the_clear_discards_and_asks_the_approval_question(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
     is asked whether to clear it, on a panel offering "🗑️ Clear and proceed with no corrections"

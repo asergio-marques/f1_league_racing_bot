@@ -1035,9 +1035,6 @@ async def _approve_on_the_question(league: ReviewLeague, channel_id: int) -> Any
     return press
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: clearing the corrections still asks the appeals approval at once",
-)
 async def test_an_approval_refused_at_approve_leaves_the_round_awaiting_its_verdicts(tmp_path):
     """**S2-4.** Round 2 of Pro is being amended, so round 3's appeals cannot be approved. Alex has
     Lewis's correction staged on round 3's appeals review and presses "🗑️ Clear and proceed with
@@ -1064,9 +1061,6 @@ async def test_an_approval_refused_at_approve_leaves_the_round_awaiting_its_verd
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: clearing the corrections still asks the appeals approval at once",
-)
 async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_final(tmp_path):
     """**S2-3, S2-6.** Alex has Lewis's correction staged on round 3's appeals review (Pro) and
     presses "🗑️ Clear and proceed with no corrections". The clear is a staging of its own on the
@@ -1100,9 +1094,6 @@ async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_f
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: clearing the corrections still asks the appeals approval at once",
-)
 async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commits_it(tmp_path):
     """**S2-4, S2-6; c1 of #783.** Round 3's amendment (Pro) is at its appeals stage in the
     amendment channel, Lewis's correction staged. Alex presses No Changes / Confirm and "🗑️ Clear

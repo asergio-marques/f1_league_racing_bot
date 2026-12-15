@@ -8,15 +8,13 @@ in *penalty_review_views.py*; the press plumbing both share is in *penalty_wizar
 from __future__ import annotations
 
 import logging
-import secrets
 
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.results.services.review.review_message_parts import redraw_in_parts, standing_parts
-from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
+from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
-from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView
 from leaguebot.framework.utils.league_server import LeagueView, guild_of
@@ -33,14 +31,15 @@ from leaguebot.results.services.review.penalty_wizard import (
     _clear_confirmation,
     _require_appeals_current,
     _require_lm,
-    stage_payload,
 )
 from leaguebot.results.services.review.penalty_review_views import (
     AddPenaltyModal,
     _add_remove_buttons,
+    _approval_not_posted,
     _post_approval_question,
     _require_approval_message,
     _sanction_warning,
+    approval_unreachable,
 )
 from leaguebot.results.services.review.review_driver_choices import results_drivers
 from leaguebot.results.services.review.review_state import (
@@ -123,7 +122,6 @@ async def _ask_appeals_approved(
     *,
     queue: ChangeQueue,
     what: str,
-    clearing: Ahead | None = None,
     approval_message_id: int | None = None,
 ) -> None:
     """Ask the change queue to approve the review's appeals as it stands (#439).
@@ -135,16 +133,11 @@ async def _ask_appeals_approved(
     survives a stop once it has been asked for. An amendment's appeals stage shares the screens
     and is a change of its own kind (`results.amendment.appeals.approve`).
 
-    Given *clearing*, the clear of the staged corrections, the approval carries none and is asked
-    with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`, #750): a request the
-    queue refuses leaves the corrections staged. The approval carries the clear's ``with_approval``
-    token as ``with_clear``, which is how each of the two knows the other and no other.
-
     The queue checks the review is current, that no approval of it is in hand and that no
     amendment holds the division, and refuses in the manager's reply where one fails, naming
     *what* in the log.
     """
-    staged = [] if clearing is not None else [c.to_payload() for c in state.staged_appeals]
+    staged = [c.to_payload() for c in state.staged_appeals]
     if state.is_amendment:
         from leaguebot.results.services.round_amendment.amendment_stage_changes import APPEALS_KIND
 
@@ -173,11 +166,7 @@ async def _ask_appeals_approved(
             "appeals_prompt_message_id": state.appeals_prompt_message_id,
             "approval_message_id": approval_message_id,
         }
-    if clearing is None:
-        await queue.ask(kind, payload, interaction=interaction, what=what)
-    else:
-        payload["with_clear"] = clearing.payload["with_approval"]
-        await queue.ask_after(clearing, kind, payload, interaction=interaction, what=what)
+    await queue.ask(kind, payload, interaction=interaction, what=what)
 
 
 #: What the appeals review's approval question reads with nothing staged on a first pass (#783).
@@ -390,8 +379,8 @@ class AppealsReviewView(LeagueView):
 class _AppealsConfirmClearView(ConfirmOrKeepView):
     """The confirmation of clearing the staged appeals corrections list: the shared panel.
 
-    **🗑️ Clear and proceed with no corrections** clears the list and asks the approval, two
-    changes the press asks itself, so it is not an `AskOnConfirmView`; **Keep it** and a lapse
+    **🗑️ Clear and proceed with no corrections** clears the list and posts the approval question,
+    two changes on the round's lane the press asks itself, so it is not an `AskOnConfirmView`; **Keep it** and a lapse
     change nothing. It closes in place, with no buttons, on either, on a refusal for the state of
     the review and on a lapse. Keep it and leaving it to lapse are each recorded (#482), as the
     penalty review's are. *member* is the member who pressed No Changes / Confirm, to whom the
@@ -433,34 +422,32 @@ class _AppealsConfirmClearView(ConfirmOrKeepView):
         what = _button(self.confirm.label, self.state, "appeals")
         if not await _require_appeals_current(interaction, self.state, what=what, panel=self):
             return
-        from leaguebot.results.services.review.review_stage_change import CLEAR, KIND as STAGE_KIND
-
-        # Closed before the approval, which can run past the minute (see the penalty clear).
+        if approval_unreachable(self.state) is not None:
+            # Refused before anything is cleared: the list stands.
+            await _approval_not_posted(interaction, self.state, what=what, panel=self)
+            return
+        # Closed before the work, not after it: the question that follows can run past the
+        # minute, and a view still listening then would record a lapse for a list that has gone.
         await self.close(interaction, CONFIRMED)
         cleared = await _staged_named(self.state, self.state.staged_appeals)
-        # The clear is saved with the approval and carried out on the round's lane: a request the
-        # queue refuses leaves the corrections staged, and one it accepts clears them whatever
-        # then becomes of the approval (#750).
-        token = secrets.token_hex(8)
-        clear = Ahead(
-            STAGE_KIND,
-            {
-                **stage_payload(
-                    self.state,
-                    {"op": CLEAR},
-                    appeals=True,
-                    doing="Clearing the staged corrections of the appeals review",
-                    reply="🗑️ Cleared the staged corrections.",
-                    log_what=what,
-                    log_detail=[f"cleared: {cleared}"],
-                ),
-                "with_approval": token,
-            },
-            what,
-            origin=ChangeOrigin.MEMBER,
+        queue = self.state.queue
+        # Staged before the question is posted, not after: the staging withdraws any approval
+        # question standing, and would withdraw the one about to be posted. Both are on the
+        # round's lane, in this order; the press is answered by the first (#783).
+        await _ask_stage(
+            queue,
+            interaction,
+            self.state,
+            {"op": "clear"},
+            appeals=True,
+            doing="Clearing the staged corrections of the appeals review",
+            reply="\U0001f5d1\ufe0f Cleared the staged corrections; the approval question follows.",
+            what=what,
+            log_what=what,
+            log_detail=[f"cleared: {cleared}"],
         )
-        await _ask_appeals_approved(
-            interaction, self.state, queue=self.state.queue, what=what, clearing=clear
+        await _ask_confirm(
+            queue, None, self.state, actor=interaction.user, what=what, appeals=True
         )
 
 
