@@ -363,11 +363,6 @@ class RoundJobs:
                     result[key] = job.next_run
         return result
 
-    def get_queued_events_for_rounds(self, round_ids: set[int]) -> set[tuple[int, str]]:
-        """Return ``(round_id, event_type)`` for every queued job of the given rounds: the keys
-        of `get_queued_runs_for_rounds`."""
-        return set(self.get_queued_runs_for_rounds(round_ids))
-
     def cancel_season_end(self) -> None:
         """Remove any season-end job a scheduler store still carries.
 
