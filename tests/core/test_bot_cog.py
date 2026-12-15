@@ -2659,9 +2659,12 @@ async def test_the_factory_reset_reply_names_the_restart_for_driver_under_test_m
     assert ("/driver" in reply) is ("/signup" in reply) is bool(test_mode)
 
 
-async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path):
+async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path, caplog):
     """The owner, whose direct messages are closed, runs /bot factory-reset and presses "💥 Erase
-    everything": the press is told progress goes to the host's log, and the league is erased."""
+    everything": the press is told progress goes to the host's log, and the league is erased.
+    The closing report goes to the host's log too, and no direct message is tried for it: the
+    owner was messaged once, at the start, and refused (#872)."""
+    caplog.set_level(logging.INFO, logger="leaguebot.core.cogs.bot_cog")
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     cog = BotCog(_resetting_bot(db_path, tmp_path))
@@ -2674,6 +2677,12 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
 
     assert "host's log" in _outcome(press)
     assert await ConfigService(db_path).get_league_server_id() is None
+    assert any(
+        record.getMessage().startswith("factory reset: ✅ Factory reset: Discord cleaned up")
+        for record in caplog.records
+        if record.name == "leaguebot.core.cogs.bot_cog"
+    ), [record.getMessage() for record in caplog.records]
+    interaction.user.send.assert_awaited_once()
 
 
 @pytest.mark.xfail(
@@ -2722,6 +2731,96 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "#race-control" in last
     assert describe_fault(fault) in last
     assert "gateway lost" not in last
+
+
+_CLOSING_REFUSALS_PENDING = "#872: the closing report is not yet sent as a new direct message"
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        pytest.param(
+            "closing-dm",
+            id="closing-dm-refused",
+            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
+        ),
+        pytest.param(
+            "delete",
+            id="progress-delete-refused",
+            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
+        ),
+        pytest.param(
+            "already-gone",
+            id="progress-already-deleted",
+            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
+        ),
+    ],
+)
+async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_owner_told(
+    tmp_path, caplog, refused
+):
+    """The owner runs /bot factory-reset, presses "💥 Erase everything", and the progress direct
+    message opens. As the clean-up ends, Discord refuses one step of the closing report (#872):
+
+    *closing-dm*: the new direct message carrying the `✅` report is refused. The progress message
+    is edited to the report instead and kept, and the host's log carries a warning.
+    *delete*: the progress message cannot be deleted. The `✅` report still arrives as a new
+    direct message, the progress message is left as it is, and the host's log carries a warning.
+    *already-gone*: the owner deleted the progress message already. The `✅` report arrives as a
+    new direct message and no warning is logged.
+
+    Either way the league is erased and the closing line is posted in the log channel."""
+    caplog.set_level(logging.INFO, logger="leaguebot.core.cogs.bot_cog")
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    send = interaction.user.send.side_effect
+
+    async def refusing(content: str, **kwargs: Any) -> MagicMock:
+        if refused == "closing-dm" and content.startswith("✅"):
+            raise discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "closed")
+        message = await send(content, **kwargs)
+        if refused == "delete":
+            message.delete.side_effect = discord.Forbidden(
+                MagicMock(status=403, reason="Forbidden"), "Missing Access"
+            )
+        elif refused == "already-gone":
+            message.delete.side_effect = discord.NotFound(
+                MagicMock(status=404, reason="Not Found"), "Unknown Message"
+            )
+        return message
+
+    interaction.user.send.side_effect = refusing
+
+    await _run(cog, interaction)
+
+    dm_log = interaction.user.dm_log
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    sent = [text for what, _, text in dm_log if what == "sent"]
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "leaguebot.core.cogs.bot_cog"
+        and record.levelno == logging.WARNING
+        and "the league was erased" not in record.getMessage()
+    ]
+    assert interaction.user.send.await_count == 2
+    assert not any(what == "deleted" for what, _, _ in dm_log)
+    if refused == "closing-dm":
+        assert sent == ["🧹 Factory reset: starting the Discord clean-up."]
+        assert str(edits[-1]).startswith("✅ Factory reset: Discord cleaned up")
+    else:
+        assert len(sent) == 2 and str(sent[1]).startswith("✅ Factory reset: Discord cleaned up")
+        assert not any(str(text).startswith("✅") for text in edits)
+    if refused == "already-gone":
+        assert warnings == []
+    else:
+        assert warnings, "the refusal is warned of on the host"
+    assert await ConfigService(db_path).get_league_server_id() is None
+    [call] = bot.output_router.post_log.await_args_list
+    assert "/bot factory-reset | Clean-up finished" in str(call.args[0])
 
 
 @pytest.mark.parametrize("when", ["command", "press"])
