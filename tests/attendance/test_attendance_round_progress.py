@@ -55,6 +55,9 @@ def _steps(
                  id="the call posted, with no last notice set"),
     pytest.param({"call": True, "last_notice": True, "deadline_marked": True}, CLOSED,
                  _steps("DONE", "DONE", "DONE", "PENDING"), id="the deadline marked as run"),
+    pytest.param({"call": True, "deadline_marked": True}, CLOSED,
+                 _steps("DONE", "PASSED_OVER", "DONE", "PENDING"),
+                 id="the deadline run with no last notice ever sent"),
     pytest.param({"call": True, "last_notice": True, "announced": True}, CLOSED,
                  _steps("DONE", "DONE", "DONE", "PENDING"),
                  id="the deadline's announcement posted"),
@@ -76,8 +79,9 @@ async def test_attendance_hands_the_status_its_own_progress(tmp_path, state, wor
     "cleared" once the check-in is taken down; and its steps, the call (kind `rsvp_notice`), the
     last notice (`rsvp_last_notice`, left out where the league set it to 0), the deadline
     (`rsvp_deadline`) and the clean-up (`rsvp_cleanup`). A step is done once run, all four once the
-    check-in is taken down; a step asked of the change queue and not yet run is in hand; any other
-    is pending. While attendance is off, it hands back nothing."""
+    check-in is taken down; a last notice the deadline ran before is passed over; a step asked of
+    the change queue and not yet run is in hand; any other is pending. While attendance is off, it
+    hands back nothing."""
     from leaguebot.attendance.services.hooks.round_progress import round_progress
 
     db_path = str(tmp_path / "attendance_progress.db")
