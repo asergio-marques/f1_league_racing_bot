@@ -246,7 +246,8 @@ class OneShotView(LeagueView):
 class ConfirmOrKeepView(OneShotView):
     """A private panel offering the act's button, or "Keep it", which keeps things as they are.
 
-    The act's button (*confirm_label*, danger) is answered by `_on_confirm`, which the subclass
+    The act's button (*confirm_label*, danger unless *confirm_style* says otherwise: an act that
+    destroys nothing, as switching a daily update on, is green) is answered by `_on_confirm`, which the subclass
     holds. "Keep it" closes the panel with *kept_text*, which names what still stands, does
     nothing and records the cancel in the log with *not_done_detail* beneath it. A press by anyone
     but the member who opened the panel is refused, and the panel is left as it was; a second
@@ -270,6 +271,7 @@ class ConfirmOrKeepView(OneShotView):
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
+        confirm_style: discord.ButtonStyle = discord.ButtonStyle.danger,
         lapse_text: str | None = None,
         named_as_panel: bool = False,
         timeout: float = 120,
@@ -287,6 +289,7 @@ class ConfirmOrKeepView(OneShotView):
         self._kept_text = kept_text
         self._not_done_detail = not_done_detail
         self.confirm.label = confirm_label
+        self.confirm.style = confirm_style
 
     @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
     async def confirm(
@@ -376,6 +379,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
+        confirm_style: discord.ButtonStyle = discord.ButtonStyle.danger,
         ask_what: str | None = None,
         lapse_text: str | None = None,
         timeout: float = 120,
@@ -388,6 +392,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
             confirm_label=confirm_label,
             kept_text=kept_text,
             not_done_detail=not_done_detail,
+            confirm_style=confirm_style,
             lapse_text=lapse_text,
             timeout=timeout,
         )

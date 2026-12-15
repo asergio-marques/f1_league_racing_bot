@@ -331,7 +331,6 @@ async def test_an_unreadable_time_changes_nothing(tmp_path):
     assert (await _portraits(league))["pfp_daily"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the daily portraits' confirmation is not yet the shared confirm-or-keep panel")
 async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path):
     """Race Control submits "7pm": the reply names 19:00 UTC and asks them to press
     "⏰ Enable daily updates", on the bot's shared confirm-or-keep panel whose press asks the
@@ -377,7 +376,6 @@ async def test_confirming_stores_the_time_enables_the_job_and_arms_it(tmp_path):
     assert view.is_finished()
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the daily portraits' Keep it does not yet say Kept")
 async def test_cancelling_the_confirmation_changes_nothing(tmp_path):
     """Race Control presses "Keep it" on the confirmation for 19:00: they are told it was kept
     (#830), and the setting is unchanged and no job armed."""
@@ -419,7 +417,6 @@ def _http_error() -> discord.HTTPException:
     return discord.HTTPException(MagicMock(status=500, reason="Server Error"), "gone")
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the daily portraits' Keep it does not yet close with the shared kept line")
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     """Race Control presses "Keep it" on the confirmation for 19:00: one cancel line records it,
     and the confirmation itself reads "↩️ Kept. Daily driver-portrait updates are unchanged."
@@ -547,7 +544,6 @@ async def test_a_second_press_of_confirm_saves_nothing_and_is_refused(tmp_path):
     ) == 1, lines
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the daily portraits' refusal of another's press does not yet name the command")
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button, tmp_path):
     """Race Control (42) submits 19:00 and is asked to confirm. Sam (43), another member, presses
