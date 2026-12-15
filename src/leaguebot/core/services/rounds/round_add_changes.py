@@ -207,7 +207,7 @@ def _add_check(
         )
         if division is None:
             return Verdict.refuse(
-                f"❌ Division `{payload['division_name']}` not found in pending setup."
+                f"❌ Division `{payload['division_name']}` not found in this season."
             )
         held = await seasons.get_division_rounds(division.id)
 
@@ -426,7 +426,7 @@ def _import_check(
                 )
                 if division is None:
                     errors.append(
-                        f"[{entry['name']}]: no division of that name in the pending setup."
+                        f"[{entry['name']}]: no division of that name in this season."
                     )
                     continue
                 held = await seasons.get_division_rounds_on(db, division.id)

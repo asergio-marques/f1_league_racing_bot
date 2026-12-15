@@ -490,8 +490,6 @@ _NOT_PLACEMENTS = {
              "already in this division.",
              "[Am]: no division of that name in this season."],
             id="xml_refused_by_the_season",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
     ],
 )

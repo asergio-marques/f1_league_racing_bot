@@ -216,7 +216,6 @@ async def test_a_division_that_fails_rejects_the_others_too(tmp_path):
     assert await round_rows(league.db_path, "Am") == []
 
 
-@pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup")
 async def test_a_division_not_in_the_season(tmp_path):
     """Season #1 in Placements, Pro alone. The manager runs `/round add-bulk` for Elite and pastes
     one round. They are refused, the season having no division Elite, and nothing is asked of the
@@ -479,8 +478,6 @@ async def test_a_failed_import_save_adds_nothing(tmp_path, form, value, command)
             "the-division-deleted",
             "[Pro]: no division of that name in this season.",
             id="the-division-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             "the-setup-deleted", None,
