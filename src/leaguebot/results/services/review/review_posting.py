@@ -99,6 +99,7 @@ from leaguebot.results.services.standings import standings_service
 from leaguebot.results.services.standings.season_standings_posts import final_round_on
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
+from leaguebot.results.services.publishing.results_drawing_composer import points_cell_map
 from leaguebot.results.services.publishing.results_post_service import (
     AMEND_COMMAND,
     DRAWN_LINES_ATTRIBUTE,
@@ -1022,10 +1023,7 @@ async def _post_session_results(
             ),
         )
     driver_rows = await load_driver_rows(ctx.db_path, row["id"], session_type)
-    points_map = {
-        r.driver_user_id: r.points_awarded + getattr(r, "fastest_lap_bonus", 0)
-        for r in driver_rows
-    }
+    points_map = points_cell_map(driver_rows)
     try:
         posted = await produce_session_results(
             ctx.db_path, _sr_from_row(row), driver_rows, points_map, channel, guild,

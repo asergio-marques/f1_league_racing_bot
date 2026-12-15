@@ -92,6 +92,17 @@ def _sanction(value: str | None, *, phase_closed: bool) -> str | None:
     return value or NOT_APPLICABLE
 
 
+def points_cell_map(driver_rows: Sequence) -> dict[int, int]:
+    """Each driver's points cell: the position's points and the fastest lap's bonus, together.
+
+    One rule for a real posting and for a preview, so that the two cannot drift apart.
+    """
+    return {
+        row.driver_user_id: row.points_awarded + getattr(row, "fastest_lap_bonus", 0)
+        for row in driver_rows
+    }
+
+
 def resolve_drawing(
     *,
     session_type: SessionType,

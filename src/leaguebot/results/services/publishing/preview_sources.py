@@ -201,12 +201,8 @@ class ResultsPreviewSources:
         fastest_lap_colour: str | None,
         nationality_collected: bool,
     ) -> ResultsDrawing:
-        # The cell shows what a posting shows: the position's points and the fastest lap's
-        # bonus, together.
-        points_map = {
-            row.driver_user_id: row.points_awarded + getattr(row, "fastest_lap_bonus", 0)
-            for row in driver_rows
-        }
+        # The cell shows what a posting shows, by the one rule both call.
+        points_map = results_drawing_composer.points_cell_map(driver_rows)
         return results_drawing_composer.resolve_drawing(
             session_type=SessionType(session.value),
             is_sprint=is_sprint,
