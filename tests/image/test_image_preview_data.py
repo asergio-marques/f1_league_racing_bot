@@ -301,10 +301,6 @@ class TestStandingsScatter:
             if row.outcome is OutcomeModifier.CLASSIFIED
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#839: the standings grid gives the fastest lap to the DSQ where its cycle lands on it",
-    )
     def test_no_disqualified_driver_holds_a_grid_fastest_lap(self):
         """#839 — where the grid's fastest-lap cycle lands on the DSQ, the driver just above
         takes the lap, so a six-driver grid still marks a cell outside the podium (image spec,

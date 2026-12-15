@@ -188,7 +188,8 @@ def fabricate_race_rows(
     grid draws many races at once: pinned to one place, the fastest-lap highlight would
     only ever be seen over the same chip, and a manager judging their template would never
     see it over a winner or over a midfield points finish. A single classification has no
-    such need and keeps the second place it always had.
+    such need and keeps the second place it always had. A place that falls on the DSQ moves
+    to the driver just above it.
 
     A large enough field also carries a DSQ, beside the DNF and the lapped finish, so every
     outcome literal a league's results module can record is exercised (#144). The tail
@@ -205,6 +206,10 @@ def fabricate_race_rows(
     dnf_position = count - 1 if count >= 6 else (count if count >= 5 else None)
     non_finishers = (dsq_position is not None) + (dnf_position is not None)
     lapped_position = count - non_finishers if count >= 4 else None
+    # A disqualified driver cannot hold the fastest lap, so where it lands on the DSQ the lap
+    # goes to the driver just above (#839).
+    if fastest_lap_position == dsq_position:
+        fastest_lap_position -= 1
     for position, driver in enumerate(drivers, start=1):
         outcome = "CLASSIFIED"
         total_time_ms: int | None = 3_723_000 + (position - 1) * 1_800
