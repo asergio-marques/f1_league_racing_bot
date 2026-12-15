@@ -360,7 +360,7 @@ without a restart.
       <you> | /test-mode advance | Success
         phase: result submission (on the change queue)
         division: Division 1
-        round: Round 1
+        round: 1
       ```
 
 ---

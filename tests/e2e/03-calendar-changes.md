@@ -927,7 +927,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       <you> | /test-mode advance | Success
         phase: cancellation notes
         division: Division 1
-        round: Round 1
+        round: 1
       ```
     - **Posts**, each silently, mentioning nobody:
       - `#d1-results`:
@@ -1106,7 +1106,7 @@ stays ongoing.
       <you> | /test-mode advance | Success
         phase: Mystery Round notice
         division: Division 1
-        round: Round 2
+        round: 2
       ```
 
 Season #1 is still ongoing in test mode: Division 1 holds rounds 2 and 3, Division 2 is

@@ -681,7 +681,7 @@ reserve may still race for any team.
       <you> | /test-mode advance | Success
         phase: result submission (on the change queue)
         division: Division 1
-        round: Round 1
+        round: 1
       ```
 
 48. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`

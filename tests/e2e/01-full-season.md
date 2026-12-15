@@ -638,7 +638,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       <you> | /test-mode advance | Success
         phase: result submission (on the change queue)
         division: Division 1
-        round: Round 1
+        round: 1
       ```
     - **Posts:** a new text channel **`s1-division-1-r1-results`** (the bot names it
       `S1-division-1-R1-results`; Discord lower-cases it), in the category of `#bot-commands`,
@@ -1481,7 +1481,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 2** (**Hungaroring**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
-    - **Log:** as step 25, with `round: Round 2`.
+    - **Log:** as step 25, with `round: 2`.
     - **Posts:** the channel `s1-division-1-r2-results`, opening
       ```
       ✅ Results submission open for **Round 2** (Division 1) - Sprint. Sessions: Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race. <@&<League Manager role id>>
@@ -2130,10 +2130,10 @@ before Division 1's last notice.
        <you> | /test-mode advance | Success
          phase: Mystery Round notice
          division: Division 1
-         round: Round 3
+         round: 3
        ```
-       No calculation: nothing is drawn for a mystery round. (Its last line reads `round: Round 3`
-       where a phase's reads `round: 1`.)
+       No calculation: nothing is drawn for a mystery round. (Its last line reads `round: 3`,
+       as a phase's does.)
        > UNVERIFIED: whether the mystery picture raises any image notice. Record any block headed
        > `Image render notices — round 3 in **Division 1**, the mystery round notice:`.
 
@@ -2278,7 +2278,7 @@ before Division 1's last notice.
 
      **Expect:**
      - **Reply:** `⏩ The result submission of **Division 1** — **Round 3** (**Mystery**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
-     - **Log:** as step 25, with `round: Round 3`.
+     - **Log:** as step 25, with `round: 3`.
      - **Posts:** the channel `s1-division-1-r3-results`, opening
        ``✅ Results submission open for **Round 3** (Division 1) - Mystery. Sessions: Qualifying, Race. <@&<League Manager role id>>``
        and the `Qualifying` prompt of step 25.

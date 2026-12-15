@@ -631,7 +631,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       <you> | /test-mode advance | Success
         phase: result submission (on the change queue)
         division: Division 1
-        round: Round 1
+        round: 1
       ```
     - **Posts:** the channel `#s1-division-1-r1-results`, in the category of `#bot-commands`,
       with the opening and the first prompt `📋 Submit **Qualifying** results …` as
