@@ -722,6 +722,13 @@ def test_division_duplicate_describes_itself_as_a_placements_command():
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#873: /division add still describes itself by the pending season setup")
+def test_division_add_describes_itself_by_the_season():
+    """No season has a stage called a "pending setup", so the description Discord shows a manager
+    beside `/division add` names the season the division is added to."""
+    assert DivisionCog.division_add.description == "Add a division to the season."
+
+
 # ---------------------------------------------------------------------------
 # The warnings a shifted calendar earns
 # ---------------------------------------------------------------------------

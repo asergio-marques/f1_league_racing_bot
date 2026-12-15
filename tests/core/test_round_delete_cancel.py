@@ -852,3 +852,44 @@ async def _writes_of_the_change_queued(db_path: str) -> tuple[str, ...] | None:
         if call.args[0].kind == queued["kind"]
     ]
     return change_type.writes
+
+
+# ---------------------------------------------------------------------------
+# What the command picker says of the round commands of a season being built (#873)
+# ---------------------------------------------------------------------------
+#
+# No season has a stage called a "pending setup", and rounds are added and deleted only while the
+# season is in Placements (the core specification's Building a season), so the descriptions
+# Discord shows a manager name the season, and say "placements only" rather than "setup only".
+
+
+@pytest.mark.xfail(strict=True, reason="#873: /round delete still describes itself by the pending setup")
+def test_round_delete_describes_itself_by_the_season():
+    """The description Discord shows a manager beside `/round delete` names the season the round
+    is removed from."""
+    assert RoundCog.round_delete.description == (
+        "Remove a round from the season and renumber siblings."
+    )
+
+
+@pytest.mark.parametrize(
+    "command, description",
+    [
+        pytest.param(
+            "round_add_bulk",
+            "Add many rounds to one division from a pasted list (placements only).",
+            id="add-bulk",
+        ),
+        pytest.param(
+            "round_add_xml",
+            "Add rounds to one or more divisions from XML (placements only).",
+            id="add-xml",
+        ),
+    ],
+)
+@pytest.mark.xfail(strict=True, reason="#873: the round imports still describe themselves as setup only")
+def test_each_round_import_describes_itself_as_a_placements_command(command, description):
+    """`/round add-bulk` and `/round add-xml` are refused in every stage but Placements, so the
+    description Discord shows a manager beside each says "(placements only)", not "(setup
+    only)"."""
+    assert getattr(RoundCog, command).description == description

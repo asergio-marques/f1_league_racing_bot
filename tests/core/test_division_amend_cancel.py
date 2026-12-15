@@ -1043,6 +1043,15 @@ def test_division_rename_describes_itself_as_a_placements_command():
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#873: /division delete still describes itself by the pending setup")
+def test_division_delete_describes_itself_by_the_season():
+    """No season has a stage called a "pending setup", so the description Discord shows a manager
+    beside `/division delete` names the season the division is removed from."""
+    assert DivisionCog.division_delete.description == (
+        "Remove a division and all its rounds from the season."
+    )
+
+
 # ---------------------------------------------------------------------------
 # /division delete, on the change queue (#283)
 # ---------------------------------------------------------------------------
