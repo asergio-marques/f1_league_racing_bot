@@ -530,12 +530,17 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     assert await stopped_job(league.db_path, LANE) is None
 
 
-@pytest.mark.parametrize("split, refused", [
-    pytest.param(False, False, id="one-message"),
-    pytest.param(True, False, id="two-parts"),
-    pytest.param(True, True, id="two-parts-refused-and-discarded"),
+@pytest.mark.parametrize("split, refused, appeals", [
+    pytest.param(False, False, False, id="one-message"),
+    pytest.param(True, False, False, id="two-parts"),
+    pytest.param(True, True, False, id="two-parts-refused-and-discarded"),
+    pytest.param(False, False, True, id="appeals-review", marks=pytest.mark.xfail(
+        strict=True, reason="#783: a staging on the appeals review withdraws no approval question",
+    )),
 ])
-async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split, refused):
+async def test_staging_withdraws_a_standing_approval_message_as_a_job(
+    tmp_path, split, refused, appeals
+):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
     penalty for Lewis. Nothing is deleted at the press; when the staging runs, a job of its own
     withdraws the approval message, before the prompt is redrawn, and the row no longer names it.
@@ -544,11 +549,22 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, 
     in the bot-owned submission channel, and clears the row of both (#637). Where Discord refuses
     the bulk request and each part alike, the queue stops once at that one job; a league admin
     discards it, both parts still stand, the prompt is redrawn all the same, and the row is
-    cleared of both all the same (#637)."""
+    cleared of both all the same (#637).
+
+    On the appeals review (#783), round 3 awaiting its appeal verdicts with its appeals prompt
+    8902 standing, the approval question 8901 is No Changes / Confirm's: Alex adding a correction
+    for Lewis withdraws it alike, before the appeals prompt is redrawn, and the row no longer
+    names it."""
     from tests.support.change_queue import discard_job
     from tests.support.review_league import NOW
 
-    league = await review_league(tmp_path)
+    if appeals:
+        league = await review_league(tmp_path, round_status="AWAITING_APPEAL_VERDICTS",
+                                     appeals_prompt=APPEALS_PROMPT)
+        league.channel(SUBMISSION_CHANNEL).seed(APPEALS_PROMPT, "appeals review")
+    else:
+        league = await review_league(tmp_path)
+    redrawn_prompt = APPEALS_PROMPT if appeals else PROMPT
     submission = league.channel(SUBMISSION_CHANNEL)
     parts = [APPROVAL]
     if split:
@@ -562,10 +578,10 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, 
             (parts[-1], json.dumps(parts), ROUND_ID),
         )
         await db.commit()
-    state = _state(league, approval=parts[-1])
+    state = _state(league, approval=parts[-1], appeals=appeals)
     state.approval_message_ids = list(parts)
 
-    await _add_penalty(state, _alex(league))
+    await _add_penalty(state, _alex(league), appeals=appeals)
 
     assert [part for part in parts if part in submission.messages] == parts
     if refused:
@@ -586,7 +602,7 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, 
         assert ("edit", SUBMISSION_CHANNEL, PROMPT) in league.events
     else:
         assert [part for part in parts if part in submission.messages] == []
-        redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
+        redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, redrawn_prompt))
         for part in parts:
             assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < redrawn
     [change] = await changes_of(league.db_path, KIND)
@@ -667,56 +683,91 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
     assert notified(redraw.kwargs.get("allowed_mentions")) == NOBODY
 
 
-async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_path):
+@pytest.mark.parametrize("appeals", [
+    pytest.param(False, id="penalty-review"),
+    pytest.param(True, id="appeals-review", marks=pytest.mark.xfail(
+        strict=True, reason="#783: the appeals review has no approval question yet",
+    )),
+])
+async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_path, appeals):
     """Round 3's review holds penalties for Lewis and Max, its approval message 8901 standing.
     Alex presses Make Changes on the approval message, then Remove #2 on the prompt, then clears
     the list and confirms. Each press is a staging change on round 3's lane, acknowledged at once,
     and changes nothing until it runs: Make Changes withdraws the approval message and redraws
     the prompt; Remove #2 leaves only Remove #1; the clear leaves no Remove button and the
-    approval question is posted again."""
+    approval question is posted again.
+
+    On the appeals review (#783), round 3 awaiting its appeal verdicts with corrections for Lewis
+    and Max staged and its appeals prompt 8902 standing, the approval question 8901 is No Changes
+    / Confirm's, and the same presses do the same to the appeals prompt: "🗑️ Clear and proceed
+    with no corrections" clears the list as a staging of its own, then posts the approval
+    question; nothing is approved, and the round still awaits its appeal verdicts."""
     from leaguebot.results.services.review.penalty_review_views import (
         ApprovalView,
         PenaltyReviewView,
     )
 
-    league = await review_league(tmp_path)
+    if appeals:
+        from leaguebot.results.services.review.appeals_review_views import (
+            AppealsApprovalView,
+            AppealsReviewView,
+        )
+
+        league = await review_league(tmp_path, round_status="AWAITING_APPEAL_VERDICTS",
+                                     appeals_prompt=APPEALS_PROMPT)
+        league.channel(SUBMISSION_CHANNEL).seed(APPEALS_PROMPT, "appeals review")
+        prompt, question = APPEALS_PROMPT, "AppealsApprovalView"
+        confirm_label = "No Changes / Confirm"
+        approval_view: Any = AppealsApprovalView
+        review_view: Any = AppealsReviewView
+    else:
+        league = await review_league(tmp_path)
+        prompt, question = PROMPT, "ApprovalView"
+        confirm_label = "No Penalties / Confirm"
+        approval_view, review_view = ApprovalView, PenaltyReviewView
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
                          (APPROVAL,))
         await db.commit()
-    state = _state(league, staged=[penalty(LEWIS), penalty(MAX)], approval=APPROVAL)
+    state = _state(league, approval=APPROVAL, appeals=appeals)
+    (state.staged_appeals if appeals else state.staged).extend([penalty(LEWIS), penalty(MAX)])
 
     make_changes = _alex(league, message=APPROVAL)
-    await _press(ApprovalView(state), "✏️ Make Changes", make_changes)
+    await _press(approval_view(state=state), "✏️ Make Changes", make_changes)
     assert acknowledgement(make_changes).startswith("⏳")
     assert APPROVAL in league.channel(SUBMISSION_CHANNEL).messages
     await run_queue(league.bot)
     assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
-    assert {"Remove #1", "Remove #2"} <= set(_labels(league, PROMPT))
+    assert {"Remove #1", "Remove #2"} <= set(_labels(league, prompt))
 
-    remove = _alex(league, message=PROMPT)
-    await _press(PenaltyReviewView(state), "Remove #2", remove)
+    remove = _alex(league, message=prompt)
+    await _press(review_view(state=state), "Remove #2", remove)
     assert acknowledgement(remove).startswith("⏳")
-    assert "Remove #2" in _labels(league, PROMPT)
+    assert "Remove #2" in _labels(league, prompt)
     await run_queue(league.bot)
-    labels = _labels(league, PROMPT)
+    labels = _labels(league, prompt)
     assert "Remove #1" in labels and "Remove #2" not in labels
 
-    asking = _alex(league, message=PROMPT)
-    await _press(PenaltyReviewView(state), "No Penalties / Confirm", asking)
+    asking = _alex(league, message=prompt)
+    await _press(review_view(state=state), confirm_label, asking)
     view = asking.response.send_message.await_args.kwargs["view"]
-    clear = _alex(league, message=PROMPT)
+    clear = _alex(league, message=prompt)
     await type(view).confirm(view, clear, view.confirm)
-    assert "Remove #1" in _labels(league, PROMPT)
+    assert "Remove #1" in _labels(league, prompt)
     await run_queue(league.bot)
-    assert not [label for label in _labels(league, PROMPT) if label.startswith("Remove")]
+    assert not [label for label in _labels(league, prompt) if label.startswith("Remove")]
     approvals = [
         mid for mid, message in league.channel(SUBMISSION_CHANNEL).messages.items()
-        if type(message.view).__name__ == "ApprovalView"
+        if type(message.view).__name__ == question
     ]
     assert len(approvals) == 1
     assert len(await changes_of(league.db_path, KIND)) == 3
     assert all(_lane(change) == LANE for change in await changes_of(league.db_path, KIND))
+    if appeals:
+        assert await changes_of(league.db_path, "results.appeals.approve") == []
+        assert await one(
+            league.db_path, "SELECT status FROM rounds WHERE id = ?", ROUND_ID,
+        ) == "AWAITING_APPEAL_VERDICTS"
 
 
 async def test_confirm_posts_the_approval_message_as_a_job_and_keeps_its_id(tmp_path):
@@ -867,23 +918,43 @@ async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_l
     assert await _approval_row(league.db_path) == posted
 
 
+@pytest.mark.parametrize("appeals", [
+    pytest.param(False, id="penalty-review"),
+    pytest.param(True, id="appeals-review", marks=pytest.mark.xfail(
+        strict=True, reason="#783: the appeals review has no approval question yet",
+    )),
+])
 async def test_the_approval_message_s_id_is_saved_on_the_submission_row_and_read_by_a_later_staging(
-    tmp_path,
+    tmp_path, appeals,
 ):
     """Alex confirms round 3's review with nothing staged, and the approval message is posted,
     its id saved on the submission's row. A second review of round 3, built afresh in memory with
     no approval message of its own, then stages a penalty for Lewis: its staging reads the
-    approval message from the row and withdraws it, and the row no longer names it."""
+    approval message from the row and withdraws it, and the row no longer names it.
+
+    On the appeals review (#783), round 3 awaiting its appeal verdicts with its appeals prompt
+    8902 standing, Alex presses No Changes / Confirm with nothing staged: its approval question is
+    kept on the same row, and a correction for Lewis staged by a review built afresh withdraws it
+    alike."""
     from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
 
-    league = await review_league(tmp_path)
-    await _press(PenaltyReviewView(_state(league)), "No Penalties / Confirm",
-                 _alex(league, message=PROMPT))
+    if appeals:
+        from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
+
+        league = await review_league(tmp_path, round_status="AWAITING_APPEAL_VERDICTS",
+                                     appeals_prompt=APPEALS_PROMPT)
+        league.channel(SUBMISSION_CHANNEL).seed(APPEALS_PROMPT, "appeals review")
+        await _press(AppealsReviewView(state=_state(league, appeals=True)),
+                     "No Changes / Confirm", _alex(league, message=APPEALS_PROMPT))
+    else:
+        league = await review_league(tmp_path)
+        await _press(PenaltyReviewView(_state(league)), "No Penalties / Confirm",
+                     _alex(league, message=PROMPT))
     await run_queue(league.bot)
     posted = await _approval_row(league.db_path)
     assert posted is not None
 
-    await _add_penalty(_state(league), _alex(league))
+    await _add_penalty(_state(league, appeals=appeals), _alex(league), appeals=appeals)
     await run_queue(league.bot)
 
     assert posted not in league.channel(SUBMISSION_CHANNEL).messages
