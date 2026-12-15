@@ -447,6 +447,13 @@ def _offered(cog) -> bool:
     return bool(cog.review_asked.get("question"))
 
 
+#: Two raced divisions, Pro and Am: Pro is the one the placements of these tests join.
+_PRO_AND_AM = (
+    SimpleNamespace(id=DIVISION_ID, name="Pro", status="ACTIVE"),
+    SimpleNamespace(id=77, name="Am", status="ACTIVE"),
+)
+
+
 def _lineup_wanted(cog, wanted: bool = True) -> None:
     """The league's lineup picture is switched on, or off, as answered by the drawing the builder
     attached to *cog*'s bot."""
@@ -571,38 +578,42 @@ async def test_every_fault_is_named_at_once(monkeypatch):
     assert "Inkscape is not installed" in private
 
 
-async def test_the_new_drivers_lineup_is_drawn_with_them_in_it_and_in_place_of_its_text(
+@pytest.mark.xfail(
+    strict=True, reason="#865: only the lineup of a division a new driver joins is drawn"
+)
+async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_pictures(
     monkeypatch,
 ):
-    """Only a division holding a new driver has its lineup posted by confirming, so only its
-    picture is asked — with the new drivers in it, as it will be posted. With the image module
-    on and the lineup picture switched on, a driver placed in Pro and none in Am: the review
-    asks one picture, Pro's lineup drawn with its uncommitted drivers, carrying Pro's lineup
-    text it stands in for; the report carries Am's lineup as text and not Pro's. Pro keeps its
-    place: the report holds Pro's heading, "📂 **Pro** — lineup once confirmed", as a section of
-    its own, the picture follows it, Am's block comes next, and the picture's text does not repeat
-    the heading."""
-    divisions = [
-        SimpleNamespace(id=DIVISION_ID, name="Pro", status="ACTIVE"),
-        SimpleNamespace(id=77, name="Am", status="ACTIVE"),
-    ]
-    cog = _report_cog(placements=[_placement("1002")], divisions=divisions, images=True)
+    """Every division's lineup is shown alike, so where the league posts its lineups as pictures
+    each one is drawn, not only that of a division a new driver joins. With the image module on
+    and the lineup picture switched on, a driver placed in Pro and none in Am: the review asks two
+    pictures, Pro's lineup then Am's, each drawn with its uncommitted drivers and carrying the
+    lineup text it stands in for, and neither lineup is in the report as text. Each keeps its
+    place: the report holds the division's heading, "📂 **<division>** — lineup once confirmed",
+    as a section of its own, its picture follows it, and the picture's text does not repeat the
+    heading. The question is offered."""
+    cog = _report_cog(placements=[_placement("1002")], divisions=list(_PRO_AND_AM), images=True)
     _lineup_wanted(cog)
 
-    messages = await _mid_season_report(cog, monkeypatch)
-    text = "\n".join(m for m, private in messages if not private)
+    await _mid_season_report(cog, monkeypatch)
 
-    (picture,) = cog.review_asked["pictures"]
-    assert (picture["kind"], picture["division_id"]) == ("lineup", DIVISION_ID)
-    assert picture["include_uncommitted"] is True
-    assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
-    assert "**Pro** — lineup once confirmed" not in picture["text"], "the heading is not repeated"
+    pictures = cog.review_asked["pictures"]
+    assert [(p["kind"], p["division_id"]) for p in pictures] == [
+        ("lineup", DIVISION_ID), ("lineup", 77)
+    ]
     report = cog.review_asked["report"]
-    assert report[picture["after_sections"] - 1] == "\U0001f4c2 **Pro** — lineup once confirmed"
-    assert report[picture["after_sections"]].startswith(
-        "\U0001f4c2 **Am** — lineup once confirmed"
-    ), "a division with no new driver stays text, after the picture"
-    assert "**Am** — lineup once confirmed" in text
+    pro, am = pictures
+    assert pro["include_uncommitted"] is True
+    for picture, name in ((pro, "Pro"), (am, "Am")):
+        assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
+        assert f"**{name}** — lineup once confirmed" not in picture["text"], (
+            "the heading is not repeated"
+        )
+        assert report[picture["after_sections"] - 1] == (
+            f"\U0001f4c2 **{name}** — lineup once confirmed"
+        )
+    assert pro["after_sections"] < am["after_sections"], "Pro's lineup comes before Am's"
+    assert not any("**Alpha**:" in section for section in report), "no lineup is shown as text"
     assert _offered(cog)
 
 
