@@ -529,7 +529,7 @@ _MODULE_EDITS = {
     ),
     "signup's settings": (
         "signup", "signup", None,
-        "INSERT INTO signup_module_settings (id, nationality_required) VALUES (1, 0)",
+        "INSERT INTO signup_module_settings (id, time_image_required) VALUES (1, 0)",
     ),
     "signup's availability slots": (
         "signup", "signup", None,

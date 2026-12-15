@@ -181,6 +181,13 @@ def _round(number: int = 1, *, days_away: float = 30):
     )
 
 
+#: Signup's review section reads the image nationality switch through the drawing (#878).
+SIGNUP_SECTION_NOT_BUILT = (
+    "#878: signup's review section does not yet ask the image drawing whether a nationality is "
+    "accepted"
+)
+
+
 def _cog(
     db_path,
     *,
@@ -235,7 +242,7 @@ def _cog(
     )
     bot.signup_module_service.get_settings = AsyncMock(
         return_value=SimpleNamespace(
-            time_type="TIME_TRIAL", time_image_required=True, nationality_required=False
+            time_type="TIME_TRIAL", time_image_required=True
         )
     )
     bot.signup_module_service.get_slots = AsyncMock(
@@ -313,6 +320,10 @@ def _cog(
     bot.image_drawing.portrait_fault = AsyncMock(return_value=None)
     bot.image_drawing.calendar_wanted = AsyncMock(return_value=False)
     bot.image_drawing.lineup_wanted = AsyncMock(return_value=False)
+    # Signup's section asks the drawing whether a nationality is accepted (#878), through core's
+    # reader on the league's database: the switch is off.
+    bot.signup_module_service._db_path = db_path
+    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
     if image_faults is not None:
         cog.image_configuration_faults = AsyncMock(return_value=image_faults)
 
@@ -500,6 +511,7 @@ async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     assert "Attendance Config" not in public
 
 
+@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
     """Every module on, the image module's section running past Discord's 2000 characters: the
     review asked of the queue opens with the season and its modules, then signup's, attendance's,
@@ -560,6 +572,7 @@ async def test_the_weather_deadlines_are_reviewed(db_path):
     assert "Phase 3 deadline: 2h before race" in public
 
 
+@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_the_signup_configuration_is_reviewed(db_path):
     cog = _cog(db_path, signup=True)
     messages = await _review(cog, _interaction())
@@ -573,6 +586,7 @@ async def test_the_signup_configuration_is_reviewed(db_path):
     assert "Available slots: Sunday 20:00" in public
 
 
+@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 @pytest.mark.parametrize("channel, server, named, unsaid, mentionable", [
     pytest.param(
         None, {}, ["`/signup channel`", "`/season placements-review`"], [], True,
@@ -656,7 +670,10 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
             assert words not in private, (words, private)
 
 
-@pytest.mark.parametrize("signup", [True, False])
+@pytest.mark.parametrize("signup", [
+    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)),
+    False,
+])
 async def test_the_placements_review_does_not_repeat_the_league_s_roles(db_path, signup):
     """Confirming the configuration fixed both roles until the season ends (issue #276), so
     the configuration review reports them and this one has nothing to add."""
@@ -1482,6 +1499,7 @@ class _NotLookedUp:
         raise AssertionError(f"the review looked up {self._name}.{attribute} on the bot")
 
 
+@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_the_review_reaches_each_module_through_its_section_alone(db_path):
     """Signup and attendance on, their services stubbed as the builder signs their sections up,
     then taken off the bot: the review still reports the signup channel among the modules, the

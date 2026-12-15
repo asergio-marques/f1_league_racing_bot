@@ -83,7 +83,6 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The whole of test mode.
     "test-mode toggle": ADMIN,
     "test-mode advance": ADMIN,
-    "test-mode nationality": ADMIN,
     "test-mode set-former-driver": ADMIN,
     "test-mode roster add": ADMIN,
     "test-mode roster add-bulk": ADMIN,
@@ -148,13 +147,20 @@ def _every_command() -> dict[str, list[app_commands.Command]]:
 
 COMMANDS = _every_command()
 
+#: `/test-mode nationality` is retired (#878) and leaves the register before it leaves the bot.
+RETIRED_NOT_BUILT = "#878: `/test-mode nationality` is not yet retired"
+
 
 def test_the_cogs_declare_commands_at_all():
     """A guard on the guard: an import that quietly found nothing would pass everything."""
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+@pytest.mark.parametrize("name", [
+    pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=RETIRED_NOT_BUILT))
+    if name == "test-mode nationality" else name
+    for name in sorted(COMMANDS)
+])
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
@@ -206,6 +212,7 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=RETIRED_NOT_BUILT)
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 

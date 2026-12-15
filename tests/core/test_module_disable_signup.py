@@ -422,7 +422,7 @@ async def test_disabling_signup_keeps_both_roles(tmp_path):
 
 
 async def test_time_slots_and_settings_stand_again_after_a_re_enable(tmp_path):
-    """Nothing the league configured goes (issue #127, #449). The slots and the three question
+    """Nothing the league configured goes (issue #127, #449). The slots and the two question
     settings live in tables no key joins to the configuration row, so nothing but the rule keeps
     them: a disable that cleared them too would pass every other test here. Every setting is away
     from its default, two slots are saved and the signup channel (620) is on the server, usable;
@@ -438,8 +438,8 @@ async def test_time_slots_and_settings_stand_again_after_a_re_enable(tmp_path):
     # Every setting away from its default, so a reset to defaults cannot pass for kept.
     await league.write(
         "INSERT OR REPLACE INTO signup_module_settings "
-        "(id, nationality_required, time_type, time_image_required) "
-        "VALUES (1, 0, 'SHORT_QUALIFICATION', 0)"
+        "(id, time_type, time_image_required) "
+        "VALUES (1, 'SHORT_QUALIFICATION', 0)"
     )
     for day, time_hhmm in ((3, "19:00"), (6, "21:30")):
         await league.write(
