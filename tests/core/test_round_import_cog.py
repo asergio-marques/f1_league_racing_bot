@@ -426,6 +426,11 @@ _NOT_PLACEMENTS = {
             id="bulk_paste_with_no_rounds",
         ),
         pytest.param(
+            "bulk", _BAD_PASTE, None, "Import rejected — 2 problem(s)",
+            round_cog.parse_bulk_round_lines(_BAD_PASTE)[1],
+            id="bulk_paste_with_bad_lines_and_no_season_being_set_up",
+        ),
+        pytest.param(
             "bulk", _SOUND_PASTE, None, _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_no_season_being_set_up",
             marks=pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup"),
@@ -457,6 +462,12 @@ _NOT_PLACEMENTS = {
             "Import rejected — 1 problem(s)",
             round_cog.parse_round_xml(_UNREADABLE_XML)[1],
             id="xml_that_cannot_be_read",
+        ),
+        pytest.param(
+            "xml", _UNREADABLE_XML, "RACED",
+            "Import rejected — 1 problem(s)",
+            round_cog.parse_round_xml(_UNREADABLE_XML)[1],
+            id="xml_that_cannot_be_read_in_a_season_being_raced",
         ),
         pytest.param(
             "xml", _SOUND_XML, None, _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
@@ -492,7 +503,8 @@ async def test_every_import_form_refusal_is_recorded(
     or the season is still in Signups, before any division exists. Admin (4242) submits
     `/round add-bulk`'s form for Pro or `/round add-xml`'s, and it is refused: for lines that
     cannot be read, for no rounds at all, for the season not being in placements (core
-    specification, "Building a season"), or for what the season refuses (a round at the moment
+    specification, "Building a season"; a paste or calendar the form cannot read is answered with
+    its faults first, whatever the season), or for what the season refuses (a round at the moment
     Pro's round 1 holds, with a track the bot does not know or a division Am that does not exist).
     The reply is today's, nothing is asked of the change queue, and the log channel gets exactly
     one refusal line naming the form and Admin and carrying every problem."""
