@@ -25,6 +25,7 @@ and without it no step is judged so.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
@@ -152,7 +153,9 @@ async def build_season_status(
                     progress = answer.get(rnd.round_id)
                     if progress is None:
                         continue
-                    line, lost = _module_line(progress, rnd, runs, leads, left_to_advance)
+                    line, lost = _module_line(
+                        progress, rnd, runs, leads, left_to_advance, cancelled
+                    )
                     no_timer = no_timer or lost
                     lines.append("  " + line)
             blocks.append("\n".join(lines))
@@ -177,11 +180,16 @@ def _module_line(
     runs: dict[tuple[int, str], datetime],
     leads: dict[str, RoundLead],
     left_to_advance: frozenset[str],
+    cancelled: bool,
 ) -> tuple[str, bool]:
-    """One module's line of a round, and whether any of its steps has no timer."""
+    """One module's line of a round, and whether any of its steps has no timer. In a cancelled
+    division every step not done reads passed over: the cancellation removed its timers on purpose,
+    so the work is no longer owed and no rearm is advised."""
     lost = False
     parts: list[str] = []
     for step in progress.steps:
+        if cancelled and step.state is not StepState.DONE:
+            step = replace(step, state=StepState.PASSED_OVER)
         part, step_lost = _step(step, rnd, runs, leads, left_to_advance)
         parts.append(part)
         lost = lost or step_lost

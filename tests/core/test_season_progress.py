@@ -606,10 +606,6 @@ async def test_core_lays_out_the_progress_each_module_hands_the_status(tmp_path,
     assert handed == [([1, 2, 3], NOW, {(1, "results")})] * 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#717: a clean-up a division's cancellation removed reads passed over, not no timer",
-)
 async def test_the_status_lists_a_called_off_round_and_reads_a_round_without_a_track_as_mystery(
     tmp_path, jobs
 ) -> None:
