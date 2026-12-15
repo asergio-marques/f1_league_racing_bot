@@ -141,9 +141,24 @@ def _already(which: str, channel_id: int = CHANNEL_ID) -> str:
 
 def _reply(which: str, verb: str, *, name: str = "Division 1",
            channel_id: int = CHANNEL_ID) -> str:
-    """The reply once the channel is saved, *verb* "set" or "updated": the division as typed,
-    unbolded, and the channel by its mention."""
-    return f"✅ {COMMANDS[which][3]} channel for {name} {verb} to <#{channel_id}>."
+    """The reply once the channel is saved, *verb* "set" or "updated": the division as typed, in
+    bold, and the channel by its mention, as every other channel command's reply reads (#593)."""
+    return f"✅ {COMMANDS[which][3]} channel for **{name}** {verb} to <#{channel_id}>."
+
+
+#: Why a test reading the saved reply fails until #593 is built.
+_DIVISION_BOLD = "#593: the reply leaves the division unbolded"
+
+#: Each command with and without a picture attaching a file, ids as the two stacked
+#: parametrisations gave them; only the cases without one reach the saved reply.
+_ATTACH_CASES = [
+    pytest.param(
+        which, attaches, id=f"{attach_id}-{which}",
+        marks=() if attaches else pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD),
+    )
+    for attaches, attach_id in ((True, "picture-attaches-a-file"), (False, "no-picture"))
+    for which in BOTH
+]
 
 
 def _acknowledged(which: str, first_job: int) -> str:
@@ -336,11 +351,12 @@ async def test_another_modules_state_does_not_refuse_the_assignment(tmp_path, wh
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_the_division_is_matched_regardless_of_case(tmp_path, which):
     """A manager typing `dIvIsIoN 1` means Division 1: refusing it would be a puzzle. Once the
     queue has run, Division 1 has #notices as its channel, one audit entry stands, and the reply
-    names the division as the manager typed it."""
+    names the division as the manager typed it, in bold."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     interaction = _interaction(cog, which)
@@ -416,6 +432,7 @@ async def test_the_assignment_is_audited(tmp_path, which):
     assert entry["timestamp"] == NOW.isoformat()
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_a_first_assignment_and_a_move_are_worded_differently(tmp_path, which):
     """In one league Division 1 has no such channel; in another it already has channel 111. A
@@ -551,14 +568,7 @@ async def test_every_refusal_of_a_channel_command_is_recorded(tmp_path, which, c
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("which", BOTH)
-@pytest.mark.parametrize(
-    "attaches",
-    [
-        pytest.param(True, id="picture-attaches-a-file"),
-        pytest.param(False, id="no-picture"),
-    ],
-)
+@pytest.mark.parametrize("which,attaches", _ATTACH_CASES)
 async def test_attach_files_is_asked_only_where_the_picture_could_attach_a_file(
     tmp_path, which, attaches
 ):
@@ -652,6 +662,7 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(
     assert await stopped_job(db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path, which
@@ -687,6 +698,7 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has neither attendance channel. The manager
@@ -718,6 +730,7 @@ async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat
     assert _lines(cog) == [_refusal_line(which, repeated), _success_line(which)]
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_the_channel_is_set_while_the_queue_is_stopped_on_another_job(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has neither attendance channel. The league's
@@ -860,6 +873,7 @@ async def test_a_change_is_refused_as_it_starts_where_its_ask_no_longer_holds(
     assert await stopped_job(db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_DIVISION_BOLD)
 @pytest.mark.parametrize("which", BOTH)
 async def test_a_division_renamed_while_its_change_waits_still_gets_its_channel(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has neither attendance channel. The manager
