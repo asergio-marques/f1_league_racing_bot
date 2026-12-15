@@ -48,8 +48,6 @@ DELETE = "\U0001f5d1\ufe0f Delete the old messages"
 KEEP = "Keep it"
 #: What the panel reads once Alex presses Keep it (#830).
 KEPT = "\u21a9\ufe0f Kept. Nothing has been deleted."
-#: Why a test pinning the shared panel's look fails until the purge's panel takes it.
-_NOT_SHARED = "#830: the purge's panel is not yet the shared confirm-or-keep panel"
 
 
 def _body():
@@ -195,7 +193,6 @@ def _log_lines(league: SimpleNamespace) -> list[str]:
     return [call.args[0] for call in league.cog.bot.output_router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_SHARED)
 async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_until_confirmed(
     tmp_path,
 ):
@@ -254,7 +251,6 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     assert ask.kwargs.get("interaction") is press
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the purge's refusal of another's press is not yet the shared panel's")
 async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
     """Alex runs `/test-mode purge`; Blake, another league admin, presses its "🗑️ Delete the old
     messages". Blake is told "⛔ Not your action.", seen by Blake alone, nothing is asked of the
@@ -275,11 +271,7 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
     assert len(_purges_asked(league)) == 1
 
 
-@pytest.mark.parametrize("ending", [
-    pytest.param("cancel", marks=pytest.mark.xfail(
-        strict=True, reason="#830: the purge's Keep it does not yet close with the shared kept line")),
-    "lapse",
-])
+@pytest.mark.parametrize("ending", ["cancel", "lapse"])
 async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
     tmp_path, ending
 ):
