@@ -2,7 +2,8 @@
 
 Results' own commands, under results' own group. They sat under core's `/division` until #462
 moved them, and only their names changed. `/results channel results` and `/results channel
-standings` refuse alike; `/results channel verdicts` keeps words of its own.
+standings` refuse alike; `/results channel verdicts` keeps refusals of its own, but replies as
+they do once its channel is saved, the division in bold and the channel by its mention (#593).
 
 **A channel serves one purpose across the whole server** (decided 2026-09-06). Two settings
 sharing one channel interleave two kinds of posting, and several posting paths edit or delete
@@ -141,13 +142,35 @@ def _already(which: str, channel_id: int = CHANNEL_ID) -> str:
     )
 
 
-def _reply(which: str, verb: str, *, name: str = "Division 1", channel_id: int = CHANNEL_ID,
-           channel_name: str | None = None) -> str:
-    """The reply once the channel is saved, *verb* "set" or "updated". Verdicts' keeps its own
-    words: the division unbolded and the channel by its name."""
-    if which == "verdicts":
-        return f"✅ Verdicts channel for {name} {verb} to #{channel_name or which}."
+def _reply(which: str, verb: str, *, name: str = "Division 1", channel_id: int = CHANNEL_ID) -> str:
+    """The reply once the channel is saved, *verb* "set" or "updated": the division in bold and
+    the channel by its mention, verdicts' alike (#593)."""
     return f"✅ {COMMANDS[which][3]} channel for **{name}** {verb} to <#{channel_id}>."
+
+
+#: Why the verdicts case of a test reading the saved reply fails until #593 is built.
+_VERDICTS_REPLY = "#593: the verdicts reply leaves the division unbolded and names the channel"
+
+#: Every channel command, the verdicts case expected to fail until its reply reads as the others'.
+_EVERY_COMMAND = [
+    "results",
+    "standings",
+    pytest.param("verdicts", marks=pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)),
+]
+
+#: Every channel command with and without a picture attaching a file, ids as the two stacked
+#: parametrisations gave them; only verdicts without one reaches the saved reply.
+_ATTACH_CASES = [
+    pytest.param(
+        which, attaches, id=f"{attach_id}-{which}",
+        marks=(
+            pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
+            if which == "verdicts" and not attaches else ()
+        ),
+    )
+    for attaches, attach_id in ((True, "picture-attaches-a-file"), (False, "no-picture"))
+    for which in sorted(COMMANDS)
+]
 
 
 def _acknowledged(which: str, first_job: int) -> str:
@@ -598,10 +621,12 @@ async def test_a_verdicts_channel_already_doing_another_job_is_refused(tmp_path)
     assert await _audit(db_path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
 async def test_the_verdicts_channel_is_set_and_audited(tmp_path):
     """Season 1 is being set up, and its Division 1 has no verdicts channel. The manager (id 77)
     runs `/results channel verdicts` for #verdicts (770001). The change is asked of the queue as
-    results' verdicts-channel setting; the reply keeps its own words; and the record is the one
+    results' verdicts-channel setting; the reply names Division 1 in bold and the channel by its
+    mention, as the results and standings channels' replies do (#593); and the record is the one
     the command wrote while core held it: one `VERDICTS_CHANNEL_SET` entry against Division 1 and
     the manager, from no channel to 770001, the ids as integers, stamped with the queue's clock."""
     db_path = await _make_db(tmp_path)
@@ -611,7 +636,7 @@ async def test_the_verdicts_channel_is_set_and_audited(tmp_path):
     await _run(cog, interaction, "verdicts")
 
     assert [row["kind"] for row in await change_rows(db_path)] == [COMMANDS["verdicts"][1]]
-    assert _replied(interaction) == "✅ Verdicts channel for Division 1 set to #verdicts."
+    assert _replied(interaction) == f"✅ Verdicts channel for **Division 1** set to <#{CHANNEL_ID}>."
     [entry] = await _audit(db_path)
     assert entry["change_type"] == "VERDICTS_CHANNEL_SET"
     assert entry["division_id"] == DIVISION_ID
@@ -621,10 +646,12 @@ async def test_the_verdicts_channel_is_set_and_audited(tmp_path):
     assert entry["timestamp"] == NOW.isoformat()
 
 
+@pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
 async def test_moving_the_verdicts_channel_says_it_was_updated(tmp_path):
     """Division 1's verdicts already go to channel 111. The reply reads that the channel was
-    updated, and the audit entry records channel 111 replaced, as an integer, which is what makes
-    the audit answer "where were the verdicts going before?"."""
+    updated, Division 1 in bold and the channel by its mention (#593), and the audit entry
+    records channel 111 replaced, as an integer, which is what makes the audit answer "where were
+    the verdicts going before?"."""
     db_path = await _make_db(tmp_path)
     await _seed(db_path, "verdicts", 111)
     cog = await _make_cog(db_path)
@@ -632,7 +659,9 @@ async def test_moving_the_verdicts_channel_says_it_was_updated(tmp_path):
 
     await _run(cog, interaction, "verdicts")
 
-    assert _replied(interaction) == "✅ Verdicts channel for Division 1 updated to #verdicts."
+    assert _replied(interaction) == (
+        f"✅ Verdicts channel for **Division 1** updated to <#{CHANNEL_ID}>."
+    )
     assert json.loads((await _audit(db_path))[0]["old_value"]) == {"channel_id": 111}
 
 
@@ -737,14 +766,7 @@ async def test_every_channel_refusal_is_recorded(tmp_path, monkeypatch, command,
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("which", sorted(COMMANDS))
-@pytest.mark.parametrize(
-    "attaches",
-    [
-        pytest.param(True, id="picture-attaches-a-file"),
-        pytest.param(False, id="no-picture"),
-    ],
-)
+@pytest.mark.parametrize("which,attaches", _ATTACH_CASES)
 async def test_attach_files_is_asked_only_where_the_picture_could_attach_a_file(
     tmp_path, which, attaches
 ):
@@ -835,7 +857,7 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.parametrize("which", sorted(COMMANDS))
+@pytest.mark.parametrize("which", _EVERY_COMMAND)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path, which
 ):
@@ -857,9 +879,7 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     await run_queue(cog.bot)
 
     assert _replied(first) == _reply(which, "set")
-    assert _replied(second) == _reply(
-        which, "updated", channel_id=OTHER_CHANNEL_ID, channel_name="second"
-    )
+    assert _replied(second) == _reply(which, "updated", channel_id=OTHER_CHANNEL_ID)
     replaced = [
         (json.loads(row["old_value"])["channel_id"], json.loads(row["new_value"])["channel_id"])
         for row in await _audit(db_path)
@@ -872,7 +892,7 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     ]
 
 
-@pytest.mark.parametrize("which", sorted(COMMANDS))
+@pytest.mark.parametrize("which", _EVERY_COMMAND)
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has none of its results channels. The manager
     (id 77) asks `/results channel results`, `standings` or `verdicts` for channel 770001, and is
@@ -903,7 +923,7 @@ async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat
     assert _lines(cog) == [_refusal_line(which, repeated), _success_line(which)]
 
 
-@pytest.mark.parametrize("which", sorted(COMMANDS))
+@pytest.mark.parametrize("which", _EVERY_COMMAND)
 async def test_the_channel_is_set_while_the_queue_is_stopped_on_another_job(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has none of its results channels. The league's
     queue is stopped on another job, which failed on a fault in the bot. The manager (id 77) runs
@@ -1044,7 +1064,7 @@ async def test_a_change_is_refused_as_it_starts_where_its_ask_no_longer_holds(
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.parametrize("which", sorted(COMMANDS))
+@pytest.mark.parametrize("which", _EVERY_COMMAND)
 async def test_a_division_renamed_while_its_change_waits_still_gets_its_channel(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has none of its results channels. The manager
     asks `/results channel results`, `standings` or `verdicts` for channel 770001 for Division 1,
