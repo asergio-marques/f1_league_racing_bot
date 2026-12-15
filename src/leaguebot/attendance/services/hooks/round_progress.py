@@ -11,8 +11,9 @@ under.
 
 A step is done once run, and all four are once the check-in is taken down. A step asked of the
 change queue and not yet run is in hand, which counts as holding its timer, though the advance
-that asked for it cancelled its scheduler job. Any other step is pending: attendance passes
-nothing over. A round called off is left to core, which lists it as called off. While attendance
+that asked for it cancelled its scheduler job. A last notice the deadline has overtaken, never
+sent, is passed over: it is never owed once the deadline has run, and no re-arm could bring it
+back. Any other step is pending. A round called off is left to core, which lists it as called off. While attendance
 is off nothing of it is armed and nothing is handed back.
 """
 
@@ -63,20 +64,26 @@ async def round_progress(
         call = calls.get(rid)
         taken_down = rid in cleared
 
-        def step(label: str, phase: int, is_done: bool) -> StepProgress:
-            """A check-in step: done once run, in hand where asked of the change queue."""
+        deadline_run = call is not None and deadline_has_run(call)
+
+        def step(label: str, phase: int, is_done: bool, overtaken: bool = False) -> StepProgress:
+            """A check-in step: done once run, in hand where asked of the change queue, passed
+            over where the deadline has overtaken it."""
             if taken_down or is_done:
                 state_of = StepState.DONE
             elif (rid, phase) in in_hand:
                 state_of = StepState.IN_HAND
+            elif overtaken:
+                state_of = StepState.PASSED_OVER
             else:
                 state_of = StepState.PENDING
             return StepProgress(label, ADVANCE_KINDS[phase], state_of)
 
-        deadline_run = call is not None and deadline_has_run(call)
         steps = [step("Call", 5, call is not None)]
         if last_notice_on:
-            steps.append(step("Last notice", 6, call is not None and bool(call[1])))
+            steps.append(step(
+                "Last notice", 6, call is not None and bool(call[1]), overtaken=deadline_run
+            ))
         steps += [step("Deadline", 7, deadline_run), step("Clean-up", 9, False)]
         if taken_down:
             word = CLEARED
