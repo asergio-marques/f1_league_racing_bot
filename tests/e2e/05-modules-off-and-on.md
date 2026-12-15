@@ -640,7 +640,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
 37. **Do:** `/module disable module_name:results`
 
     **Expect:**
-    - **Reply**, with two buttons, **✅ Disable and delete the results** and **❌ Cancel**:
+    - **Reply**, with two buttons, **🔌 Disable and delete the results** and **Keep it**:
       ```
       ⚠️ **Disabling Results & Standings destroys this season's results.**
       The season is running, and switching the module off does not pause it. If you continue:
@@ -655,10 +655,10 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       No paragraph headed `⚠️ **Attendance goes with it.**`: attendance is already off.
     - **Log:** nothing yet. Nothing is written until the confirmation.
 
-38. **Do:** within two minutes, press **❌ Cancel**.
+38. **Do:** within two minutes, press **Keep it**.
 
     **Expect:**
-    - **The question** is replaced by `❌ Cancelled. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
+    - **The question** is replaced by `↩️ Kept. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/module disable` cancelled by <you>
@@ -667,7 +667,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
     - `#s1-division-1-r1-results` is still there.
 
 39. **Do:** `/module disable module_name:results` again, and within two minutes press
-    **✅ Disable and delete the results**.
+    **🔌 Disable and delete the results**.
 
     **Expect:**
     - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
@@ -901,7 +901,7 @@ while it was off is then read back against Part B.
 56. **Do:** `/module disable module_name:results`
 
     **Expect:**
-    - **Reply**, with two buttons, **✅ Disable both** and **❌ Cancel**:
+    - **Reply**, with two buttons, **🔌 Disable both** and **Keep it**:
       ```
       ⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and cannot run alone. If you continue:
       • every check-in call, reminder and deadline still to come will stop;
@@ -912,7 +912,7 @@ while it was off is then read back against Part B.
       No paragraph about destroying the season's results: no season is running.
     - **Log:** nothing yet.
 
-57. **Do:** within two minutes, press **✅ Disable both**.
+57. **Do:** within two minutes, press **🔌 Disable both**.
 
     **Expect:**
     - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.

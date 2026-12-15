@@ -887,8 +887,13 @@ async def test_the_configuration_survives(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the results-only disable is not yet the shared confirm-or-keep panel")
 async def test_a_running_season_is_confirmed_even_with_attendance_off(tmp_path) -> None:
-    """The half that was silent: a league without attendance got no warning at all."""
+    """The half that was silent: a league without attendance got no warning at all. The warning
+    is the bot's shared confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable and
+    delete the results" beside "Keep it"."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     db_path, _, (round_id,) = await _seed(tmp_path, round_statuses=("AWAITING_RESULTS",))
     cog = await _make_cog(db_path)
     interaction = _make_interaction()
@@ -900,6 +905,9 @@ async def test_a_running_season_is_confirmed_even_with_attendance_off(tmp_path) 
     assert "none of this can be undone" in warning.lower()
     view = interaction.response.send_message.await_args.kwargs["view"]
     assert isinstance(view, _ConfirmDisableResultsView)
+    assert isinstance(view, AskOnConfirmView)
+    assert view.confirm.label == "🔌 Disable and delete the results"
+    assert view.cancel.label == "Keep it"
     # Nothing written until the button is pressed.
     assert await _round_status(db_path, round_id) == "AWAITING_RESULTS"
     assert await _count(db_path, "session_results") == 1
@@ -919,9 +927,10 @@ async def test_the_warning_says_verdicts_are_taken_down(tmp_path) -> None:
     assert "cannot take those back" not in warning
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the results disable's Keep it does not yet close with the shared kept line")
 async def test_cancelling_erases_nothing(tmp_path) -> None:
-    """Cancel erases nothing, and the panel itself says that results remain enabled and nothing
-    was deleted, with no buttons left (#750)."""
+    """"Keep it" erases nothing, and the panel itself reads "↩️ Kept. Results & Standings remains
+    enabled and nothing was deleted.", with no buttons left (#750)."""
     db_path, _, (round_id,) = await _seed(tmp_path, round_statuses=("AWAITING_RESULTS",))
     cog = await _make_cog(db_path)
     view = _view(cog)
@@ -933,7 +942,7 @@ async def test_cancelling_erases_nothing(tmp_path) -> None:
     assert await _count(db_path, "session_results") == 1
     [closed] = interaction.response.edit_message.await_args_list
     assert closed.kwargs["content"] == (
-        "❌ Cancelled. Results & Standings remains enabled and nothing was deleted."
+        "↩️ Kept. Results & Standings remains enabled and nothing was deleted."
     )
     assert closed.kwargs["view"] is None
 
