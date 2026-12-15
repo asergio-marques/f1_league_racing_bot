@@ -908,7 +908,7 @@ async def _clean_up(
         )
     except Exception as exc:  # noqa: BLE001 — the last report must say it stopped
         log.exception("factory reset: the Discord clean-up stopped")
-        # The owner's private progress message and the log channel's line both say the kind of
+        # The owner's closing report and the log channel's line both say the kind of
         # fault only, the detail staying in the host's log.
         at = f" while {step[0]}" if step else ""
         try:
