@@ -148,16 +148,13 @@ def _every_command() -> dict[str, list[app_commands.Command]]:
 
 COMMANDS = _every_command()
 
+
 def test_the_cogs_declare_commands_at_all():
     """A guard on the guard: an import that quietly found nothing would pass everything."""
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", [
-    pytest.param(name)
-    if name == "test-mode review" else name
-    for name in sorted(COMMANDS)
-])
+@pytest.mark.parametrize("name", sorted(COMMANDS))
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
