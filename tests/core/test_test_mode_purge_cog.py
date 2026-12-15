@@ -236,7 +236,9 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     """Alex runs `/test-mode purge` naming no channel, which previews 100 and 102, and presses
     "🗑️ Delete the old messages" five minutes later by the change queue's clock. The purge's change is asked once, on
     Alex's press, with the channels previewed, "all" for the channel named, and the time of the
-    press by the queue's clock, written with its offset."""
+    press by the queue's clock, written with its offset. The queue keeps it as "/test-mode purge",
+    unquoted, for every line it writes of it, and a refusal of the press names
+    `/test-mode purge`."""
     league = await _league(tmp_path)
     _, view = _offer(await _run(league))
     league.cog.bot.change_queue.now = MagicMock(return_value=_PRESSED)
@@ -249,6 +251,9 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     assert payload["channel"] == "all"
     assert payload["before"] == _PRESSED.isoformat()
     assert ask.kwargs.get("interaction") is press
+    assert (ask.kwargs["what"], ask.kwargs["refusal_what"]) == (
+        "/test-mode purge", "`/test-mode purge`"
+    )
 
 
 async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):

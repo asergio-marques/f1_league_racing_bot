@@ -1149,6 +1149,10 @@ class _ConfirmPurgeView(AskOnConfirmView):
     The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`); only
     the member who ran the command may press. The time the purge takes the bot's posts up to is
     the press's, by the queue's clock, and is set as the press is made.
+
+    The queue keeps the purge as "/test-mode purge", unquoted, for every line it writes of it (its
+    stop notice, its outcome); a cancel, a lapse and a refusal of the press name the command as
+    the log writes a command, `/test-mode purge`.
     """
 
     def __init__(
@@ -1166,6 +1170,8 @@ class _ConfirmPurgeView(AskOnConfirmView):
             output_router=output_router,
             member=member,
             what=_PURGE,
+            ask_what="/test-mode purge",
+            refusal_what=_PURGE,
             question_kind=_PURGE_KIND,
             payload={"channel_ids": channel_ids, "channel": channel},
             confirm_label="🗑️ Delete the old messages",
