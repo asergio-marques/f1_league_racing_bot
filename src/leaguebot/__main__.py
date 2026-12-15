@@ -483,16 +483,6 @@ def _sign_up_to_pending_steps_read(bot: LeagueBot) -> None:
     results_wiring.sign_up_to_pending_steps_read(bot)
 
 
-def _sign_up_to_review_marks_read(bot: LeagueBot) -> None:
-    """Make the hook `/test-mode review` reads each module's marks through, and sign each module's
-    part up to it: its own marks of the rounds core hands it, from its own state, handed the
-    database path, the rounds, the moment the review judges at and the jobs the scheduler holds.
-    Weather, results and attendance sign up, in the order the review lays their marks out; core
-    lays out the divisions and rounds around them (architecture.md, "How modules and core fit
-    together"). The builder hands it to the command."""
-    bot.review_marks_read = AwaitedHook()
-
-
 def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
     """Make the hook `/season status` reads each module's progress of a round through, and sign
     each module's part up to it: its own progress of the rounds core hands it, from its own state,
@@ -1338,7 +1328,6 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_held_messages_read(bot)
     _sign_up_to_fingerprint_areas_read(bot)
     _sign_up_to_pending_steps_read(bot)
-    _sign_up_to_review_marks_read(bot)
     _sign_up_to_round_progress_read(bot)
     _sign_up_to_placements_confirmed(bot)
     _sign_up_to_season_completed(bot)

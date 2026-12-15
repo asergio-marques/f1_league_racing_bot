@@ -11,10 +11,6 @@ Provides async functions consumed by TestModeCog, among them:
                                   round's job, signed up by its module on the object the builder
                                   makes, and the one call that picks it, takes its job down and
                                   runs it
-  - build_review_summary:         format a full season/division/round status string, core laying
-                                  out the divisions and rounds and each module handing back its
-                                  own marks of them through the bot's `review_marks_read` hook
-  - phase_mark, PASSED_OVER, ReviewMarks: the vocabulary of those marks, shared with the modules
 """
 
 from __future__ import annotations
@@ -24,14 +20,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.rounds.active_rounds import ActiveRound, read_active_rounds
-from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.utils.season_gate import stage_label
 from leaguebot.framework.utils.hooks import AwaitedHook
 
 if TYPE_CHECKING:
@@ -479,123 +473,3 @@ async def round_result_status(db_path: str, round_id: int) -> str | None:
         )
         row = await cursor.fetchone()
     return row["status"] if row else None
-
-
-# ---------------------------------------------------------------------------
-# Review summary
-# ---------------------------------------------------------------------------
-
-def phase_mark(
-    done: bool, event: tuple[int, str], queued: set[tuple[int, str]] | None
-) -> str:
-    """Return a status emoji for a single phase slot, as a module marks its steps in the review.
-
-    ✅ — phase complete (DB flag set)
-    ⏳ — pending; scheduler job is present (will fire automatically)
-    ⚠️  — pending; scheduler job is absent (misfired, never created, or
-          already auto-fired — must use /test-mode advance)
-
-    *event* is the ``(round_id, event_type)`` the slot's job is armed under, and *queued* the
-    round jobs' own answer from ``get_queued_events_for_rounds`` — a job is found by its round
-    and its type, never by an ID rebuilt.
-    When *queued* is None (no scheduler available) pending phases show ⏳.
-    """
-    if done:
-        return "✅"
-    if queued is None:
-        return "⏳"
-    return "⏳" if event in queued else "⚠️"
-
-
-#: The mark of a raced round's weather step that was never done: advance passes it over.
-PASSED_OVER = "⏭️"
-
-#: What a module hands the review: its marks of each round it was handed, by round id, each a
-#: (label, mark) pair in the order the review writes them. A round the module marks nothing of
-#: has no entry.
-ReviewMarks = dict[int, list[tuple[str, str]]]
-
-
-async def build_review_summary(
-    db_path: str,
-    round_jobs: Any = None,
-    *,
-    now: datetime,
-    review_marks_read: AwaitedHook,
-) -> str:
-    """Return a formatted multi-line string summarising all rounds and phase status.
-
-    Core heads the review with the season's number and its stage in the words a league knows it
-    by (``**Season 1 — Pending completion**``), and lays out its divisions (in the order they
-    were made) and each division's rounds (by race time), each a line of its number, track and
-    date; every cancelled round and every round of a cancelled division is left out. The marks after a round's date are the
-    modules': each is asked, through *review_marks_read* and in the order it signed up, for its
-    own marks of the rounds, from its own state, so the review reflects actual progress whether
-    or not scheduler jobs have fired or been evicted, and shows nothing of a module that is off.
-    A module's marks of a round are written as ``Label: mark`` cells, apart by two spaces, and
-    one module's marks are apart from the next's by a bar.
-
-    When *round_jobs* is supplied, the modules are handed the jobs it holds, and each
-    pending step is annotated:
-      ⏳ = job is present in APScheduler (will fire automatically)
-      ⚠️  = job is absent (misfired, evicted, or never created — needs /advance)
-    A step undone on a round whose race has been run by *now* is marked ⏭️ (`PASSED_OVER`) by
-    its module where advance passes it over, scheduler or not.
-
-    Returns an informative message string if no active season exists.
-    """
-    async with get_connection(db_path) as db:
-        season_cursor = await db.execute(
-            "SELECT season_number, stage FROM seasons WHERE status = 'ACTIVE'",
-        )
-        season_row = await season_cursor.fetchone()
-
-    if season_row is None:
-        return "ℹ️ No active season found. Configure a season first."
-
-    header = (
-        f"**Season {season_row['season_number']} — "
-        f"{stage_label(SeasonStage(season_row['stage']))}**"
-    )
-
-    rounds = await read_active_rounds(db_path, "r.status != 'CANCELLED'", "d.id ASC, r.scheduled_at ASC")
-    if not rounds:
-        return f"{header}\n\nNo rounds have been configured yet."
-
-    # The jobs the scheduler holds, as (round_id, event_type) — when one is available.
-    queued: set[tuple[int, str]] | None = (
-        round_jobs.get_queued_events_for_rounds({rnd.round_id for rnd in rounds})
-        if round_jobs is not None
-        else None
-    )
-    answers: list[ReviewMarks] = await review_marks_read.call(
-        db_path, rounds, now=now, queued=queued
-    )
-
-    lines: list[str] = [f"{header}\n"]
-    division_id: int | None = None
-    for rnd in rounds:
-        if rnd.division_id != division_id:
-            if division_id is not None:
-                lines.append("")  # blank line between divisions
-            division_id = rnd.division_id
-            lines.append(f"**{rnd.division_name}**")
-        parts = [
-            "  ".join(f"{label}: {mark}" for label, mark in answer[rnd.round_id])
-            for answer in answers
-            if answer.get(rnd.round_id)
-        ]
-        track = rnd.track_name or "TBA"
-        date_str = rnd.scheduled_at.date().isoformat()
-        lines.append(
-            f"  Round {rnd.round_number} · {track} · {date_str}  " + "  |  ".join(parts)
-        )
-    lines.append("")
-
-    if queued is not None:
-        lines.append(
-            "*Legend: ✅ done  ⏳ pending (job scheduled)  ⚠️ pending (no job — use /test-mode "
-            f"advance)  {PASSED_OVER} passed over (its race has been run)*"
-        )
-
-    return "\n".join(lines).rstrip()
