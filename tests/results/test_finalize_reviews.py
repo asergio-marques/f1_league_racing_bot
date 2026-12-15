@@ -876,6 +876,9 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         pytest.param("question", "✏️ Make Changes", marks=pytest.mark.xfail(
             strict=True, reason="#783: the appeals review has no approval question yet",
         )),
+        pytest.param("question", "✅ Approve", marks=pytest.mark.xfail(
+            strict=True, reason="#783: the appeals review has no approval question yet",
+        )),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(
@@ -888,8 +891,9 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     or done"): nothing is staged, removed, cleared or asked a second time, and one line records
     the refusal, naming the button, the review, Alex and the reason. The clear confirmation, asked
     for before the approval, is closed in place with the refusal's words, its buttons gone
-    (#750). Make Changes on the appeals review's approval question 8901 (#783), the one the
-    review and the submission row name, is refused alike."""
+    (#750). Make Changes and Approve on the appeals review's approval question 8901 (#783), the
+    one the review and the submission row name, are refused alike: a second Approve pressed on the
+    question is refused as the approval under way, not as a question replaced."""
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import (
         _APPEALS_BEING_APPROVED,
