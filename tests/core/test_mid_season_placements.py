@@ -447,6 +447,22 @@ def _offered(cog) -> bool:
     return bool(cog.review_asked.get("question"))
 
 
+#: Two raced divisions, Pro and Am: Pro is the one the placements of these tests join.
+_PRO_AND_AM = (
+    SimpleNamespace(id=DIVISION_ID, name="Pro", status="ACTIVE"),
+    SimpleNamespace(id=77, name="Am", status="ACTIVE"),
+)
+
+
+TITLE = "**Placements Review (Season #1) — mid-season**"
+
+
+def _section_of(report: list[str], needle: str) -> int:
+    """The index of the sole section of *report* holding *needle*."""
+    (index,) = [i for i, section in enumerate(report) if needle in section]
+    return index
+
+
 def _lineup_wanted(cog, wanted: bool = True) -> None:
     """The league's lineup picture is switched on, or off, as answered by the drawing the builder
     attached to *cog*'s bot."""
@@ -459,7 +475,8 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
     in the command's channel for season 1, names each driver and Pro's lineup as it will stand,
     says nothing of Old, and offers the question, open for the next 5 minutes, with the evidence
     its report was computed from; the command builds no view. It lists no module, since the
-    mid-season review confirms no module choice."""
+    mid-season review confirms no module choice. Its title is a section alone and first, the
+    drivers to confirm come after Pro's lineup and close the report, and the question is last."""
     cog = _report_cog(
         placements=[
             _placement("1002"),
@@ -482,6 +499,11 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
     assert "Do you confirm these placements?" in messages[-1][0]
     assert "for the next 5 minutes" in messages[-1][0]
     review = cog.review_asked
+    report = review["report"]
+    assert report[0].strip() == TITLE, "the title is a section of its own, first"
+    assert _section_of(report, "**Pro** — lineup once confirmed") < _section_of(
+        report, "Drivers to confirm"
+    ) == len(report) - 1, "the drivers to confirm follow the lineups and close the report"
     assert (review["channel_id"], review["season_id"]) == (interaction.channel_id, 1)
     assert review["reviewer_id"] == 42
     assert review["evidence"]
@@ -489,14 +511,20 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
 
 
 async def test_a_mid_season_review_with_nothing_new_says_so(monkeypatch):
+    """No driver is being placed: the report's last section, after Pro's lineup, says so."""
     cog = _report_cog(placements=[])
 
-    messages = await _mid_season_report(cog, monkeypatch)
+    await _mid_season_report(cog, monkeypatch)
 
-    assert "*No new placement to confirm.*" in messages[0][0]
+    report = cog.review_asked["report"]
+    assert report[-1].strip() == "*No new placement to confirm.*"
+    assert _section_of(report, "**Pro** — lineup once confirmed") < len(report) - 1
 
 
 async def test_an_unsettled_signup_withholds_the_mid_season_button(monkeypatch):
+    """Racer's signup awaits approval and no driver is being placed: the review lists Racer under
+    Unsettled signups as its last section, right after the summary that follows Pro's lineup, and
+    withholds the question, telling the reviewer why in private."""
     cog = _report_cog(placements=[], unsettled=["**Racer** — awaiting approval"])
 
     messages = await _mid_season_report(cog, monkeypatch)
@@ -506,6 +534,10 @@ async def test_an_unsettled_signup_withholds_the_mid_season_button(monkeypatch):
     assert "Every signup must be settled" in refusal
     listing = [text for text, private in messages if not private and "Unsettled signups" in text]
     assert listing and "**Racer** — awaiting approval" in listing[0]
+    report = cog.review_asked["report"]
+    assert "Unsettled signups" in report[-1]
+    assert report[-2].strip() == "*No new placement to confirm.*", "the summary comes before"
+    assert _section_of(report, "**Pro** — lineup once confirmed") < len(report) - 2
     assert not _offered(cog)
 
 
@@ -571,38 +603,44 @@ async def test_every_fault_is_named_at_once(monkeypatch):
     assert "Inkscape is not installed" in private
 
 
-async def test_the_new_drivers_lineup_is_drawn_with_them_in_it_and_in_place_of_its_text(
+async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_pictures(
     monkeypatch,
 ):
-    """Only a division holding a new driver has its lineup posted by confirming, so only its
-    picture is asked — with the new drivers in it, as it will be posted. With the image module
-    on and the lineup picture switched on, a driver placed in Pro and none in Am: the review
-    asks one picture, Pro's lineup drawn with its uncommitted drivers, carrying Pro's lineup
-    text it stands in for; the report carries Am's lineup as text and not Pro's. Pro keeps its
-    place: the report holds Pro's heading, "📂 **Pro** — lineup once confirmed", as a section of
-    its own, the picture follows it, Am's block comes next, and the picture's text does not repeat
-    the heading."""
-    divisions = [
-        SimpleNamespace(id=DIVISION_ID, name="Pro", status="ACTIVE"),
-        SimpleNamespace(id=77, name="Am", status="ACTIVE"),
-    ]
-    cog = _report_cog(placements=[_placement("1002")], divisions=divisions, images=True)
+    """Every division's lineup is shown alike, so where the league posts its lineups as pictures
+    each one is drawn, not only that of a division a new driver joins. With the image module on
+    and the lineup picture switched on, a driver placed in Pro and none in Am: the review asks two
+    pictures, Pro's lineup then Am's, each drawn with its uncommitted drivers and carrying the
+    lineup text it stands in for, and neither lineup is in the report as text. Each keeps its
+    place: the report holds the division's heading, "📂 **<division>** — lineup once confirmed",
+    as a section of its own, its picture follows it, and the picture's text does not repeat the
+    heading. The title stands alone as the report's first section, and the drivers to confirm
+    follow the last picture, as the report's last section. The question is offered."""
+    cog = _report_cog(placements=[_placement("1002")], divisions=list(_PRO_AND_AM), images=True)
     _lineup_wanted(cog)
 
-    messages = await _mid_season_report(cog, monkeypatch)
-    text = "\n".join(m for m, private in messages if not private)
+    await _mid_season_report(cog, monkeypatch)
 
-    (picture,) = cog.review_asked["pictures"]
-    assert (picture["kind"], picture["division_id"]) == ("lineup", DIVISION_ID)
-    assert picture["include_uncommitted"] is True
-    assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
-    assert "**Pro** — lineup once confirmed" not in picture["text"], "the heading is not repeated"
+    pictures = cog.review_asked["pictures"]
+    assert [(p["kind"], p["division_id"]) for p in pictures] == [
+        ("lineup", DIVISION_ID), ("lineup", 77)
+    ]
     report = cog.review_asked["report"]
-    assert report[picture["after_sections"] - 1] == "\U0001f4c2 **Pro** — lineup once confirmed"
-    assert report[picture["after_sections"]].startswith(
-        "\U0001f4c2 **Am** — lineup once confirmed"
-    ), "a division with no new driver stays text, after the picture"
-    assert "**Am** — lineup once confirmed" in text
+    pro, am = pictures
+    for picture, name in ((pro, "Pro"), (am, "Am")):
+        assert picture["include_uncommitted"] is True
+        assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
+        assert f"**{name}** — lineup once confirmed" not in picture["text"], (
+            "the heading is not repeated"
+        )
+        assert report[picture["after_sections"] - 1] == (
+            f"\U0001f4c2 **{name}** — lineup once confirmed"
+        )
+    assert pro["after_sections"] < am["after_sections"], "Pro's lineup comes before Am's"
+    assert report[0] == TITLE, "the title stands alone, first"
+    assert am["after_sections"] <= _section_of(report, "Drivers to confirm") == len(report) - 1, (
+        "the drivers to confirm come after the last lineup, as the report's last section"
+    )
+    assert not any("**Alpha**:" in section for section in report), "no lineup is shown as text"
     assert _offered(cog)
 
 
@@ -628,15 +666,21 @@ async def test_a_fake_driver_in_a_text_lineup_is_named_as_the_posted_lineup_name
 
 
 async def test_nothing_is_drawn_or_announced_where_the_lineup_graphic_is_off(monkeypatch):
-    """With the image module on but the lineup picture switched off, the review asks the queue
-    for no picture, and Pro's lineup, once confirmed, is in its report as text."""
-    cog = _report_cog(placements=[_placement("1002")], images=True)
+    """With the image module on but the lineup picture switched off, a driver placed in Pro and
+    none in Am: the review asks the queue for no picture, and both lineups, once confirmed, are
+    in its report as text, Pro's then Am's."""
+    cog = _report_cog(placements=[_placement("1002")], divisions=list(_PRO_AND_AM), images=True)
     _lineup_wanted(cog, wanted=False)
 
-    messages = await _mid_season_report(cog, monkeypatch)
+    await _mid_season_report(cog, monkeypatch)
 
     assert list(cog.review_asked.get("pictures") or []) == []
-    assert "**Pro** — lineup once confirmed" in "\n".join(m for m, _ in messages)
+    report = cog.review_asked["report"]
+    pro = _section_of(report, "\U0001f4c2 **Pro** — lineup once confirmed")
+    am = _section_of(report, "\U0001f4c2 **Am** — lineup once confirmed")
+    assert pro < am
+    for index in (pro, am):
+        assert "**Alpha**: <@1001>, <@1002>" in report[index], "the lineup is shown as text"
 
 
 async def test_only_the_image_checks_of_the_configuration_review_are_repeated(monkeypatch):

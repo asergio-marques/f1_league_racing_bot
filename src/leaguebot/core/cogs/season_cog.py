@@ -842,49 +842,36 @@ class SeasonCog(commands.Cog):
         """Report the lineups as they will stand, and offer to confirm the new placements.
 
         Mid-season placements only affect lineups — no division or round can be added — so
-        the review reports the drivers of the window just closed, each division's lineup with
-        them in it, and every signup still unsettled.
+        the review reports each division's lineup with the drivers of the window just closed in
+        it, then those drivers, then every signup still unsettled. The title stands alone
+        first, and the order is the first review's: divisions, then what is to be confirmed.
+
+        **Every division's lineup is shown alike**: as a picture where the league conveys its
+        lineups as pictures, as text otherwise, whether or not a new driver joins it. What
+        confirming posts is another matter (only the divisions a new driver joins): the
+        confirmation draws each lineup it posts again, the fingerprint proving nothing the
+        lineup is drawn from has changed since the review, so the picture the review judged
+        is the one the league receives.
 
         **It withholds its button on what would stop the confirmation**, as the first
         review does: an unsettled signup, a channel a division posts to that is not set or no
-        longer on the server, a fault of the image configuration, and a lineup confirming
-        would post that will not draw. The lineup of each division holding a new driver is
-        drawn with them in it and shown in place of its text, so what is judged here is what
-        the league will receive; the confirmation does not draw it again, the fingerprint
-        proving nothing it is drawn from has changed since.
+        longer on the server, a fault of the image configuration, and any lineup the review
+        shows that will not draw.
         """
         await interaction.response.defer(ephemeral=True)
         poster = _ReviewPoster(interaction)
         report: list[str] = []
         pictures: list[dict[str, Any]] = []
         placements = await self.bot.placement_service.uncommitted_placements(season.id)
-        lines = [
-            f"**Placements Review (Season #{season.season_number}) — mid-season**",
-            "",
-        ]
-        if placements:
-            lines.append("**Drivers to confirm**")
-            for p in placements:
-                who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
-                lines.append(
-                    f"  {who} → **{p['team_full_name'] or p['team_name']}** "
-                    f"in **{p['division_name']}**"
-                )
-        else:
-            lines.append("*No new placement to confirm.*")
-        lines.append("")
-        report.extend(chunk_message("\n".join(lines)))
+        report.extend(chunk_message(
+            f"**Placements Review (Season #{season.season_number}) — mid-season**"
+        ))
 
         divisions = [
             division
             for division in await self.bot.season_service.get_divisions(season.id)
             if division.status != "CANCELLED"
         ]
-        # The divisions whose lineup confirming posts: those holding a new driver. Where the
-        # league conveys its lineup as a picture, theirs is asked of the queue, drawn with the
-        # new drivers in it, the section's text carried to stand in for it, and posted under the
-        # division's heading.
-        posted = {p["division_id"] for p in placements}
         _, draws_lineup = await self._review_picture_gates()
         for division in divisions:
             teams = await self.bot.team_service.get_division_teams(division.id)
@@ -900,7 +887,7 @@ class SeasonCog(commands.Cog):
                     if seat["discord_user_id"] is not None
                 ]
                 block.append(f"  **{team['name']}**: {', '.join(seated) or '*(empty)*'}")
-            if draws_lineup and division.id in posted:
+            if draws_lineup:
                 # The picture stands in its division's place: under the division's heading, which
                 # is a section of the report and so is not in the text that stands in for it.
                 report.append(block[0])
@@ -911,6 +898,20 @@ class SeasonCog(commands.Cog):
                 })
             else:
                 report.extend(chunk_message("\n".join(block)))
+
+        lines: list[str] = []
+        if placements:
+            lines.append("**Drivers to confirm**")
+            for p in placements:
+                who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
+                lines.append(
+                    f"  {who} → **{p['team_full_name'] or p['team_name']}** "
+                    f"in **{p['division_name']}**"
+                )
+        else:
+            lines.append("*No new placement to confirm.*")
+        lines.append("")
+        report.extend(chunk_message("\n".join(lines)))
 
         unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
