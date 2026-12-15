@@ -133,10 +133,6 @@ async def _tables(db_path: str) -> dict[str, list[str]]:
 # ── Refused while a season is current ──────────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#867: what stops a pack is handed back as both refusals, the season's unparsed",
-)
 @pytest.mark.parametrize(
     ("stage", "queued", "expected"),
     [
@@ -569,13 +565,7 @@ async def _queue_change(db_path: str, state: str) -> None:
     "stage",
     [
         pytest.param("COMPLETED", id="no-current-season"),
-        pytest.param(
-            "ONGOING",
-            id="season-current",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#867: the pack judges the season before the queue"
-            ),
-        ),
+        pytest.param("ONGOING", id="season-current"),
     ],
 )
 @pytest.mark.parametrize("state", ["QUEUED", "RUNNING"])

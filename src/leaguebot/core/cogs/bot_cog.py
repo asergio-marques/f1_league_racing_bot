@@ -578,19 +578,17 @@ class BotCog(commands.Cog):
     async def handle_pack(self, interaction: discord.Interaction) -> None:
         """Offer the admin a private panel to free this server, and clear nothing until its button.
 
-        The refusals for a current season and for a job in the queue come at once, read-only,
-        with no panel to press. Otherwise the panel names what the pack clears and what it keeps,
+        The refusals for a job in the queue and for a current season, the job judged first (by
+        `pack_service`, which hands back the one that applies), come at once, read-only, with no
+        panel to press. Otherwise the panel names what the pack clears and what it keeps,
         ends "**This cannot be undone.**", and offers "📦 Pack" beside "Keep it", lapsing after
         two minutes; its own open note, asked of the queue as it is posted, is the one change the
         pack passes over (`pack_service`). The press carries the pack out (`_pack`).
         """
         what = describe(interaction)
-        season, job = await pack_service.what_stops_a_pack(self.bot.db_path)
-        if season is not None:
-            await refuse(interaction, _current_season_refusal(*season), what=what)
-            return
-        if job is not None:
-            await refuse(interaction, _queue_refusal(*job), what=what)
+        refusal = await pack_service.what_stops_a_pack(self.bot.db_path)
+        if refusal is not None:
+            await refuse(interaction, _pack_refusal(refusal), what=what)
             return
 
         view = _ConfirmPackView(
@@ -622,8 +620,8 @@ class BotCog(commands.Cog):
         its panel's open note was asked under (see `pack_service`).
 
         The log is written *before* the pack, because the pack clears the log channel. The
-        refusals for a current season and for a job in the queue are therefore asked first,
-        read-only, so that the log does not announce a pack that will not happen; the service
+        refusals for a job in the queue and for a current season, the job judged first, are
+        therefore asked first, read-only, so that the log does not announce a pack that will not happen; the service
         asks again inside its own transaction, and the rare season or change set up between
         the two is recorded as a refusal.
 
@@ -634,14 +632,11 @@ class BotCog(commands.Cog):
         the commit (cancelling the scheduler's jobs, clearing the in-memory state) finds no
         configuration and is recorded in the host's log alone.
         """
-        season, job = await pack_service.what_stops_a_pack(
+        refusal = await pack_service.what_stops_a_pack(
             self.bot.db_path, passing_over=passing_over
         )
-        if season is not None:
-            await refuse(press, _current_season_refusal(*season), what=what)
-            return False
-        if job is not None:
-            await refuse(press, _queue_refusal(*job), what=what)
+        if refusal is not None:
+            await refuse(press, _pack_refusal(refusal), what=what)
             return False
 
         # The press was answered as the panel closed; where Discord refused that edit it was not.
@@ -667,13 +662,7 @@ class BotCog(commands.Cog):
                 passing_over=passing_over,
             )
         except pack_service.PackRefused as refused:
-            if refused.job_id is not None:
-                reason = _queue_refusal(refused.job_id, refused.stopped, refused.lane)
-            elif refused.season_number is not None:
-                reason = _current_season_refusal(refused.season_number, refused.stage)
-            else:
-                raise
-            await refuse(press, reason, what=what)
+            await refuse(press, _pack_refusal(refused), what=what)
             return False
 
         await press.followup.send(
@@ -961,6 +950,16 @@ def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:
         f"⛔ The bot does not leave a server while a lane holds a job: job #{job_id} on "
         f"{where} is still to run. Let it finish, then pack again."
     )
+
+
+def _pack_refusal(refused: pack_service.PackRefused) -> str:
+    """The words for the refusal the pack service handed back: the job's, or the season's. The
+    service decides which applies (the job first); this only words it."""
+    if refused.job_id is not None:
+        return _queue_refusal(refused.job_id, refused.stopped, refused.lane)
+    if refused.season_number is not None:
+        return _current_season_refusal(refused.season_number, refused.stage)
+    raise refused
 
 
 def _season_ending(stage: SeasonStage | None) -> str:

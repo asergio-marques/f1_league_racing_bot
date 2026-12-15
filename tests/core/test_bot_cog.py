@@ -2039,7 +2039,6 @@ async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_chan
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
-@pytest.mark.xfail(strict=True, reason="#867: the pack judges the season before the queue")
 @pytest.mark.parametrize("when", ["command", "press"])
 async def test_bot_pack_with_a_season_and_a_job_both_in_hand_names_the_job(tmp_path, when):
     """Season 3 is Pending completion and a change waits in the queue, its job #12 not yet run,
