@@ -104,7 +104,7 @@ async def _season(
     `format` (NORMAL), `track` (Monza; None for none), `at` (its race moment), `status`
     (NOT_RUN), `phases` (the weather phases drawn, none unless given), `cleared` (its check-in
     taken down), `not_held` and `sessions` ({session type: stored status} of its entered
-    results)."""
+    results, each session type as results stores it, `FEATURE_QUALIFYING` and so on)."""
     db_path = str(tmp_path / "status.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -340,7 +340,7 @@ async def test_every_round_is_listed_by_race_time_and_a_called_off_round_as_one_
         {"id": 2, "at": at(days=3), "track": "Bahrain"},
         {"id": 3, "at": at(days=7), "track": "Silverstone", "status": "CANCELLED"},
         {"id": 4, "at": at(days=-1), "track": "Miami", "status": "CANCELLED", "not_held": True,
-         "sessions": {"SHORT_QUALIFYING": "CANCELLED", "LONG_RACE": "CANCELLED"}},
+         "sessions": {"FEATURE_QUALIFYING": "CANCELLED", "FEATURE_RACE": "CANCELLED"}},
         {"id": 5, "division": 12, "number": 1, "at": at(days=3), "track": "Imola"},
     ], weather=True, results=True)
 
@@ -508,7 +508,7 @@ async def test_a_raced_round_keeps_its_forecast_check_in_and_results_lines(tmp_p
     done, and its results line. Nothing reads "no timer"."""
     db_path = await _season(tmp_path, [
         {"id": 1, "at": at(days=-3), "status": "FINAL", "phases": (1, 3), "cleared": True,
-         "sessions": {"SHORT_QUALIFYING": "ACTIVE", "LONG_RACE": "ACTIVE"}},
+         "sessions": {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"}},
     ], weather=True, attendance=True, results=True)
 
     reply = await _reply(db_path, jobs)
@@ -536,29 +536,29 @@ _QUALIFYING_IN_RACE_IN = f"{DONE} Qualifying in · {DONE} Race in"
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
-        "NORMAL", "AWAITING_RESULTS", True, {"SHORT_QUALIFYING": "ACTIVE"},
+        "NORMAL", "AWAITING_RESULTS", True, {"FEATURE_QUALIFYING": "ACTIVE"},
         f"{TO_ENTER}: {DONE} Qualifying in · {DUE} Race pending", id="results to enter",
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_REPORT_VERDICTS", True,
-        {"SHORT_QUALIFYING": "ACTIVE", "LONG_RACE": "ACTIVE"},
+        {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{IN_REPORTS}: {_QUALIFYING_IN_RACE_IN}", id="in reports",
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_APPEAL_VERDICTS", True,
-        {"SHORT_QUALIFYING": "ACTIVE", "LONG_RACE": "ACTIVE"},
+        {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{IN_APPEALS}: {_QUALIFYING_IN_RACE_IN}", id="in appeals",
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
-        "NORMAL", "FINAL", True, {"SHORT_QUALIFYING": "ACTIVE", "LONG_RACE": "ACTIVE"},
+        "NORMAL", "FINAL", True, {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{FINAL}: {_QUALIFYING_IN_RACE_IN}", id="final",
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
-        "NORMAL", "AWAITING_RESULTS", True, {"SHORT_QUALIFYING": "CANCELLED"},
+        "NORMAL", "AWAITING_RESULTS", True, {"FEATURE_QUALIFYING": "CANCELLED"},
         f"{TO_ENTER}: {NOT_HELD} Qualifying not held · {DUE} Race pending",
         id="a session not held",
         marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
