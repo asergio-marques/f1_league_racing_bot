@@ -40,14 +40,14 @@ This guide covers the results & standings module only. Setting the bot up, creat
 |---|---|
 | `/module enable results` and `/module disable results` | The **league admin role** |
 | `/results config remove`, `/results amend review` and `/results rounds amend` | The **league admin role** |
-| Everything else under `/results` — configurations, amendments, syncs, reserves | The **interaction role** |
-| `/results channel results`, `/results channel standings` and `/results channel verdicts` | The **interaction role** |
-| Reading the submission channel, pasting results into it, and every button in it | The **interaction role** |
+| Everything else under `/results` — configurations, amendments, syncs, reserves | The **manager role** |
+| `/results channel results`, `/results channel standings` and `/results channel verdicts` | The **manager role** |
+| Reading the submission channel, pasting results into it, and every button in it | The **manager role** |
 | Anything under `/images` | See the image guide |
 
-> **Three of these cannot be undone, and they ask for more.** Deleting a points configuration removes it outright, and detaches it from a season whose placements are not yet confirmed — the bot names that season and asks first, and the season then needs another configuration before it can be approved. A season already approved and still running refuses the removal: the bot names it, and the configuration can be removed once that season has ended. Approving a mid-season points amendment overwrites the season's points entire. Amending a round that has already gone final overwrites the classification your drivers raced — it does not keep the old one. Those three ask for the league admin role; the rest of `/results` asks for the interaction role, which is the role that actually runs your race weekends.
+> **Three of these cannot be undone, and they ask for more.** Deleting a points configuration removes it outright, and detaches it from a season whose placements are not yet confirmed — the bot names that season and asks first, and the season then needs another configuration before it can be approved. A season already approved and still running refuses the removal: the bot names it, and the configuration can be removed once that season has ended. Approving a mid-season points amendment overwrites the season's points entire. Amending a round that has already gone final overwrites the classification your drivers raced — it does not keep the old one. Those three ask for the league admin role; the rest of `/results` asks for the manager role, which is the role that actually runs your race weekends.
 >
-> The submission channel is opened to both roles, and every button in it — including the one that applies your penalties and the one that closes the round — accepts either. Pick the interaction role accordingly.
+> The submission channel is opened to both roles, and every button in it — including the one that applies your penalties and the one that closes the round — accepts either. Pick the manager role accordingly.
 
 ---
 
@@ -242,7 +242,7 @@ See [Test mode](test-mode.md) for the whole picture.
 
 ## What race day looks like
 
-**The submission channel appears when the queue reaches the round's opening**, which is its scheduled start time unless the league's queue is stopped or busy: a round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue clears. Its opening cannot be discarded, only retried, and neither can the clearing, at a restart, of a submission cut short: without either the round would take no results. The channel is named for the season, the division and the round, and visible only to holders of the interaction role and the league admin role. **Its opening message pings the interaction role**, the one that enters results, and no other: your drivers cannot see the channel, and a league admin who does not also hold the interaction role is not pinged.
+**The submission channel appears when the queue reaches the round's opening**, which is its scheduled start time unless the league's queue is stopped or busy: a round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue clears. Its opening cannot be discarded, only retried, and neither can the clearing, at a restart, of a submission cut short: without either the round would take no results. The channel is named for the season, the division and the round, and visible only to holders of the manager role and the league admin role. **Its opening message pings the manager role**, the one that enters results, and no other: your drivers cannot see the channel, and a league admin who does not also hold the manager role is not pinged.
 
 **The bot asks for one session at a time, in order** — Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race, skipping the two sprint sessions for a weekend that has none. You cannot skip ahead or go back; each session is asked for, taken, and then the next one is asked for. The exact format for each is in [Submission format — Race session](../../README.md#submission-format--race-session) and [Submission format — Qualifying session](../../README.md#submission-format--qualifying-session), and the bot repeats it above every prompt.
 
@@ -537,7 +537,7 @@ Worth knowing so you do not go looking for the setting.
 | Season refused for having no points configuration | Nothing is attached. `/results config append` first |
 | Season refused for a points configuration that does not exist | A name is attached that the server no longer holds — a typo from an older season, or a configuration since removed. The refusal names it; build it with `/results config add` or drop it with `/results config detach` |
 | No submission channel when a round started | The module is off, the division has no results channel, or the round was cancelled. The log channel says which |
-| A submission channel opened but nobody was pinged | The interaction role cannot be mentioned by the bot. Give the bot **Mention @everyone, @here, and All Roles** — see [Required Permissions](../../README.md#required-permissions) — or let anyone mention the role |
+| A submission channel opened but nobody was pinged | The manager role cannot be mentioned by the bot. Give the bot **Mention @everyone, @here, and All Roles** — see [Required Permissions](../../README.md#required-permissions) — or let anyone mention the role |
 | No submission channel for a round you moved | `/round amend` re-arms the round's submission whatever your modules. If one still does not open, check the round actually reached its scheduled time |
 | A submission rejected over a team | A role mention where the team's shorthand belongs, the Reserve team in a team column, three lines under one team, or a driver under a different team from the one another session of the round already records |
 | A submission rejected over a driver | Not mentioned, or not seated in that division — a driver placed mid-season whose placement is not yet confirmed counts as not seated. A reserve also needs the Reserve team's role set (`/team modify team:Reserve`) |

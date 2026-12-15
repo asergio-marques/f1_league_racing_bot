@@ -37,11 +37,11 @@ This guide covers the attendance module only. Setting the bot up, creating a sea
 | Commands | You need |
 |---|---|
 | `/module enable results` and `/module enable attendance` | The **league admin role** |
-| `/attendance config` — all of them | The **interaction role** |
-| `/attendance sync` | The **interaction role** |
-| `/attendance post-check-in` | The **interaction role** |
-| `/attendance answers` | The **interaction role** |
-| `/attendance channel rsvp` and `/attendance channel attendance` | The **interaction role** |
+| `/attendance config` — all of them | The **manager role** |
+| `/attendance sync` | The **manager role** |
+| `/attendance post-check-in` | The **manager role** |
+| `/attendance answers` | The **manager role** |
+| `/attendance channel rsvp` and `/attendance channel attendance` | The **manager role** |
 | `/attendance test rsvp` | The **league admin role**, and test mode on — it is test mode's, like every `/test-mode` command |
 | The check-in buttons | No role. A confirmed placement in that division, full-time or reserve — anybody else is told they are not a member of it |
 | The pardon button on a penalty review | Whoever runs your penalty reviews |

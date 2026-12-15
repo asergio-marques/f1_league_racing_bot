@@ -31,7 +31,7 @@ A driver's status lives on the driver, not on their signup form. "Reserve" is an
 
 ## Before you start
 
-**The bot must already be set up.** You need the interaction channel, the interaction role and the log channel in place, and your league's **base role** and **driver role** set with `/bot base-role` and `/bot driver-role`. If you have not got that far, follow [Setting up the bot for your league](configuring-the-core-bot.md#step-1--tell-the-bot-who-is-in-charge) first; this guide picks up from there.
+**The bot must already be set up.** You need the interaction channel, the manager role and the log channel in place, and your league's **base role** and **driver role** set with `/bot base-role` and `/bot driver-role`. If you have not got that far, follow [Setting up the bot for your league](configuring-the-core-bot.md#step-1--tell-the-bot-who-is-in-charge) first; this guide picks up from there.
 
 **Both privileged intents must be on.** The signup module is the one part of the bot that needs both. Without **Server Members** it cannot grant or revoke a single role; without **Message Content** the wizard never sees a word your drivers type, and every signup stalls on question one. See [Privileged Gateway Intents](../../README.md#privileged-gateway-intents).
 
@@ -43,13 +43,13 @@ A driver's status lives on the driver, not on their signup form. "Reserve" is an
 |---|---|
 | `/module enable signup` and `/module disable signup` | The **league admin role** |
 | `/driver sack` | The **league admin role** |
-| Everything else under `/signup`, including `/signup channel` | The **interaction role** |
+| Everything else under `/signup`, including `/signup channel` | The **manager role** |
 | `/signup start` (test mode only) | The **league admin role** |
-| `/driver assign`, `/driver unassign`, `/driver reject`, `/driver move`, `/driver release`, `/driver reassign` | The **interaction role** |
+| `/driver assign`, `/driver unassign`, `/driver reject`, `/driver move`, `/driver release`, `/driver reassign` | The **manager role** |
 
 > **Both tiers are roles, and Discord's permissions are not one of them.** Someone holding Administrator but neither role is refused every command here, and so is anyone running one outside the interaction channel. Being the server owner does not get you past it — give yourself one of the two roles instead.
 >
-> The league admin role carries the interaction role's tier within it, so a league admin needs only the one role. Note the asymmetry in the table above: unassigning a driver is a league manager's, because assigning them again puts it back; sacking one is a league admin's, because nothing does. Releasing a driver from one division is the deliberate exception — it is a league manager's, because it is part of running a lineup from week to week.
+> The league admin role carries the manager role's tier within it, so a league admin needs only the one role. Note the asymmetry in the table above: unassigning a driver is a league manager's, because assigning them again puts it back; sacking one is a league admin's, because nothing does. Releasing a driver from one division is the deliberate exception — it is a league manager's, because it is part of running a lineup from week to week.
 
 ---
 
@@ -65,9 +65,9 @@ It answers at once that it is turning the signup module on, and updates that rep
 
 Switching it on again, after it was off, finds the channel you had and checks it before anything is saved. A channel deleted from the server is named, for `/signup channel` to replace. A channel another setting took while signup was off is cleared from the module and named, the same way. A channel on which the bot is missing something it needs — View Channel, Send Messages, Manage Channel or Manage Permissions, which a category hiding the channel from the bot can take away, or Mention @everyone, @here and All Roles where your base role does not allow anyone to mention it — keeps the module off: the reply names what is missing, and you give the bot it back (for the mention, you can instead let anyone mention the base role), delete the channel, or give it to another setting, then run `/module enable signup` again. Then the bot puts its permissions back on the channel, as `/signup channel` sets them, with your base role as it stands now; what you set on the channel by hand beside them stays. Only then does the module come on, and the reply asks for `/signup channel` only where no channel is kept. If putting the permissions back fails part-way, what was put back is taken back and the module stays off: run `/module enable signup` again. If the save fails after, they are taken back too. If Discord will not take one back, the reply and the log channel say *"Permissions the bot put on the signup channel <#channel> were left there: run `/module enable signup` again, or remove them by hand."*
 
-Turning the module off force-closes an open window and keeps your signup channel hidden as it was and takes Send Messages off the interaction role and the league admin role there: `@everyone` is still denied View Channel, and the base role and the bot keep their permissions. The channel stays set. If Discord will not let the bot take Send Messages off those roles, the module is off all the same, and the reply and the log channel name the channel, for you to remove Send Messages there by hand. A signup channel already held for deletion, after its signup ended or the season did, is still deleted on time, with nothing posted.
+Turning the module off force-closes an open window and keeps your signup channel hidden as it was and takes Send Messages off the manager role and the league admin role there: `@everyone` is still denied View Channel, and the base role and the bot keep their permissions. The channel stays set. If Discord will not let the bot take Send Messages off those roles, the module is off all the same, and the reply and the log channel name the channel, for you to remove Send Messages there by hand. A signup channel already held for deletion, after its signup ended or the season did, is still deleted on time, with nothing posted.
 
-> **Turning it off keeps more than you might expect.** Your channel, your time slots, your three question settings, and every signup drivers have already submitted all survive, and so do the league's two roles, which were never the module's. Only Send Messages comes off the interaction role and the league admin role on the channel, and the bot's reply says so. Switch the module back on and you will find your old slots waiting, and the channel checked and set up again. While it is off the module answers for no channel, so another setting may take yours; switching on then clears it and asks for `/signup channel` again. A channel another setting takes keeps the permissions signup left on it, `@everyone` still denied View Channel included, until you change them by hand. Changing the base role while the module is off moves the kept channel's permissions to the new role, as when it is on, unless another setting has taken the channel, which it leaves alone.
+> **Turning it off keeps more than you might expect.** Your channel, your time slots, your three question settings, and every signup drivers have already submitted all survive, and so do the league's two roles, which were never the module's. Only Send Messages comes off the manager role and the league admin role on the channel, and the bot's reply says so. Switch the module back on and you will find your old slots waiting, and the channel checked and set up again. While it is off the module answers for no channel, so another setting may take yours; switching on then clears it and asks for `/signup channel` again. A channel another setting takes keeps the permissions signup left on it, `@everyone` still denied View Channel included, until you change them by hand. Changing the base role while the module is off moves the kept channel's permissions to the new role, as when it is on, unless another setting has taken the channel, which it leaves alone.
 
 ---
 
@@ -77,7 +77,7 @@ Turning the module off force-closes an open window and keeps your signup channel
 /signup channel channel:#signups
 ```
 
-The module does nothing at all until it has a channel, and the league's two roles beside it. The command asks for the interaction role like the rest of `/signup` — naming a channel is configuring a module, not governing the bot.
+The module does nothing at all until it has a channel, and the league's two roles beside it. The command asks for the manager role like the rest of `/signup` — naming a channel is configuring a module, not governing the bot.
 
 **The channel** is where the Sign Up button gets posted. Setting it rewrites the channel's permissions: everyone loses sight of it, the base role can see it but cannot type in it, and holders of either league role can see and type. That is deliberate — the only thing a driver should be doing in there is pressing the button.
 
@@ -208,7 +208,7 @@ When a driver finishes, the bot posts a **Signup Review** panel in their channel
 
 **Reject** ends it. They are told, with your reason, and are back to Not Signed Up.
 
-Anyone holding the interaction role or the league admin role can press these. The driver whose signup it is cannot — they can read the channel, so the buttons check who is pressing. Every refusal of a press, and each press that asks for a reason, is recorded in the log channel.
+Anyone holding the manager role or the league admin role can press these. The driver whose signup it is cannot — they can read the channel, so the buttons check who is pressing. Every refusal of a press, and each press that asks for a reason, is recorded in the log channel.
 
 **Only the latest review panel acts.** A fresh panel is posted after a correction is submitted or its five minutes lapse, and the earlier panel's buttons come off. Where Discord would not take them off, a press on the earlier panel is refused and recorded, with *"This review panel has been replaced by a newer one below. Nothing was changed."*: use the buttons on the panel below it. An approval pressed there before the fresh panel landed, or a reason typed after it, is refused in the same words.
 
@@ -388,7 +388,7 @@ Worth running through before you confirm the season's configuration, which fixes
 
 | What you see | Usually means |
 |---|---|
-| Every `/signup` command refused | You are outside the interaction channel, or you hold neither the interaction role nor the league admin role. Discord's Administrator permission does not get you past either |
+| Every `/signup` command refused | You are outside the interaction channel, or you hold neither the manager role nor the league admin role. Discord's Administrator permission does not get you past either |
 | `/signup open` refused | Something in the chain is missing — the channel, one of the roles, or any time slot at all — or the season is not waiting for a window: its configuration is unconfirmed, or it is mid-way through placements. The reply names it |
 | `/signup open` refused, naming a role no longer on the server | That role was deleted. Replace it with `/bot base-role` or `/bot driver-role` — allowed mid-season for a deleted role — and the bot gives the new one to every driver |
 | `/signup open` refused, saying the driver role sits above the bot's | Move the bot's own role above the driver role in your server's role list, then open again |
@@ -402,7 +402,7 @@ Worth running through before you confirm the season's configuration, which fixes
 | `/signup close` refused, naming an auto-close time | You set a `close_time` that is still to come. Run `/signup close-time cancel`, then `/signup close` again — or `/signup close-time modify` if you only want to move the deadline |
 | Drivers you expected to be dropped by a close are still there | Closing only drops drivers still filling the form in, as the confirmation said. Anyone waiting on you keeps their place — approve or reject them |
 | `/signup time-slot add`, `remove` or another signup setting refused, naming a season | That season's configuration is confirmed, so its signup settings are fixed until it ends |
-| Your channel, time slots and settings came back after re-enabling the module | As intended: disabling keeps them, and takes only Send Messages off the interaction role and the league admin role on the channel, which enabling puts back. If the reply says the channel is gone or was taken by another setting, set it again with `/signup channel` |
+| Your channel, time slots and settings came back after re-enabling the module | As intended: disabling keeps them, and takes only Send Messages off the manager role and the league admin role on the channel, which enabling puts back. If the reply says the channel is gone or was taken by another setting, set it again with `/signup channel` |
 | `/module enable signup` refused, saying kept channels are missing permissions the bot needs | The signup channel lacks View Channel, Send Messages, Manage Channel or Manage Permissions for the bot, often through its category, or Mention @everyone, @here and All Roles where your base role does not allow anyone to mention it. Give the bot them there (for the mention, letting anyone mention the base role does as well), delete the channel, or give it to another setting, then enable again; signup stays off meanwhile |
 | The reply or the log says permissions the bot put on the signup channel were left there | Discord would not let the bot take them back, or take Send Messages off the two league roles at switch-off. Run `/module enable signup` again, or remove them on that channel by hand |
 | Pressing a correction choice says the correction request has ended | The five minutes lapsed, another choice was made, or the signup was approved or rejected meanwhile. Nothing was changed. Check the driver's state: a driver back in approval needs Request Changes pressed again |
