@@ -479,12 +479,12 @@ approved on the league lane:
   refuses stops that round alone.
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
-  row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). **Both stages
-  ask before they commit, and the question is one kind of change.** `review_confirm_change` posts
+  row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). **Either stage
+  can ask before it commits, and the question is one kind of change.** `review_confirm_change` posts
   either stage's approval question, whose Approve then commits; the appeals review's clear is a
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
-  tied to it by a token: the clear now leads to the approval question, not to the approval, as the
+  tied to it by a token: the clear leads to the approval question, not to the approval, as the
   penalty review's does (results specification, "Penalties and appeals are settled in the
   submission channel", stage two's clearing rule).
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
