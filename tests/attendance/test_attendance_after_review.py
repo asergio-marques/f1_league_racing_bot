@@ -1192,11 +1192,39 @@ async def test_the_round_carries_exactly_the_pardons_handed_in_on_the_save_it_is
         assert [p[0] for p in await _pardons(db)] == ["ABSENT"]
 
 
-async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_path):
+_FULL_TIMER_SACKED = (
+    "has reached the 20 attendance point limit in order to be removed from their full-time "
+    "seat. Therefore, they have been removed from all driving seats effective immediately, and "
+    "their current full-time seat will be offered to another driver."
+)
+_RESERVE_SACKED = (
+    "has reached the 20 attendance point limit in order to be removed from all driving seats. "
+    "Therefore, they have been removed from all driving seats effective immediately."
+)
+
+
+@pytest.mark.parametrize(("sanction", "flag", "justification"), [
+    pytest.param("AUTORESERVE", {}, "they have been demoted to a reserve driver effective "
+                 "immediately, and their current full-time seat will be offered to another "
+                 "driver.", id="autoreserve"),
+    pytest.param("AUTOSACK", {"reserve": True}, _RESERVE_SACKED,
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: the announcement words a sack the same for a Reserve-team driver"
+                 )), id="reserve-team-driver-sacked"),
+    pytest.param("AUTOSACK", {"reserve": False}, _FULL_TIMER_SACKED, id="full-timer-sacked"),
+    pytest.param("AUTOSACK", {}, _FULL_TIMER_SACKED, id="sack-queued-with-no-reserve-flag"),
+])
+async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
+    tmp_path, sanction, flag, justification,
+):
     """Image spec, verdict banner: one heading per approval over its verdicts and its sanctions.
     Round 3's verdicts went out under the written heading, recorded against the round; Max's
-    autoreserve is announced beneath it, with no second heading, even from a fresh hook (as after
-    a restart)."""
+    sanction is announced beneath it, with no second heading, even from a fresh hook (as after
+    a restart). The card's justification follows the candidate: an autoreserve (limit 10) says
+    he was demoted; an autosack (limit 20) of a candidate marked as a Reserve-team driver says
+    he was removed from all driving seats and names no full-time seat; one marked as not, or
+    queued before candidates carried the mark, says his full-time seat will be offered to
+    another driver."""
     from tests.support.review_league import (
         DIVISION_ID as PRO,
         MAX as MAX_ID,
@@ -1211,7 +1239,9 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_pa
     league = await review_league(tmp_path, attendance=True)
     league.channel(VERDICTS_CHANNEL).seed(8950, "**Season 1 Pro Round 3**")
     async with get_connection(league.db_path) as db:
-        await db.execute("UPDATE attendance_config SET autoreserve_threshold = 10")
+        await db.execute(
+            "UPDATE attendance_config SET autoreserve_threshold = 10, autosack_threshold = 20"
+        )
         await db.execute(
             "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at) "
             "VALUES (?, ?, '8950', '2026-10-05T11:00:00+00:00')",
@@ -1221,11 +1251,15 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_pa
 
     with in_a_job():
         await _hook(league.bot, _placement()).announce_sanction(
-            ROUND_ID, PRO, candidate(MAX_PROFILE, MAX_ID), as_text=False
+            ROUND_ID, PRO, {**candidate(MAX_PROFILE, MAX_ID, sanction), **flag}, as_text=False
         )
 
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 1
     assert verdict_headings(league) == []
+    [card] = league.sent_to(VERDICTS_CHANNEL)
+    content = league.channel(VERDICTS_CHANNEL).messages[card].content
+    assert content.endswith(justification)
+    assert ("full-time seat" in content) is (flag.get("reserve") is not True)
 
 
 async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_path):
