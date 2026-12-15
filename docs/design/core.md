@@ -784,7 +784,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | Hook | Type | Subscribers | Core calls it in |
 |---|---|---|---|
 | `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, weather, image | `start_up` |
-| `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the status and a clean-ups-only re-arm; results answers whatever its switch |
+| `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the placements review's date faults, the status and a clean-ups-only re-arm; results answers whatever its switch |
 | `amendment_judged` | A | attendance, weather | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
 | `round_amended`, `round_clean_ups_due` | A | weather, attendance | `round_amend_change` |
 | `round_armed` | A | attendance, weather, results | `round_amend_change` |
@@ -1223,15 +1223,14 @@ held is not read so: its timers are those of any round raced.
 
 **The status is core's layout over each module's progress.** A module hands back, for each round,
 a `RoundProgress` of its own heading, its own word for where the round stands and its steps, each
-keyed by the kind of job it is armed under; core writes every mark and names no kind of timer. Core
-judges a step with no timer from the `(round, kind)` pairs the scheduler holds, so that one rule
-serves every module; a module marks only what the scheduler cannot know, a step asked of the change
-queue and not yet run (in hand), which counts as holding its timer. A step left to the advance is
-the one judgement core makes by a lead's mark (`left_to_advance` from `round_leads_read`) and the
+keyed by the kind of job it is armed under; core writes every step's and session's mark, each
+module's heading and word carrying its own emoji, and names no kind of timer. Core judges a step
+with no timer from the `(round, kind)` pairs the scheduler holds; a module marks only what the
+scheduler cannot know, a step asked of the change queue and not yet run (in hand), which counts as
+holding its timer. A step left to the advance is the one judgement core makes by a lead's mark (`left_to_advance` from `round_leads_read`) and the
 module switches, never by a kind. The text is built as blocks apart by blank lines and split by
 `chunk_message(records=True)`, so that no round is parted from its steps. The command reads the
-test-mode flag through the service, for a cog holds no database code. *Rejected:* each module
-writing its own lines, which would leave the layout, the emoji and the remedy in each module in its own way.
+test-mode flag through the service, for a cog holds no database code.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service

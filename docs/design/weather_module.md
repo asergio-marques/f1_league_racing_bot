@@ -67,7 +67,7 @@ held in the phase 3 draw's `payload` alone, so no column carries them.
 **One flag says a draw stands, and another says a notice was given.** A mystery round's notice is no
 forecast (weather specification, "How a forecast names itself"), so it does not raise `phase1_done`:
 what weather says is drawn, to the amendment's judgement, to the start-up recovery, to `/test-mode
-advance`, is read through `phases_drawn_on` alone, where `PhasesDrawn`
+advance` and to `/season status`, is read through `phases_drawn_on` alone, where `PhasesDrawn`
 holds the three phases and the notice apart and `first_done` says whether a round's first post is
 done: its notice where it is a mystery round, Phase 1 otherwise. So a mystery round changed to
 another type is judged by the forecasts drawn for it, of which there are none, and its Phase 1 is
