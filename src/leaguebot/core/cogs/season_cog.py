@@ -858,22 +858,9 @@ class SeasonCog(commands.Cog):
         report: list[str] = []
         pictures: list[dict[str, Any]] = []
         placements = await self.bot.placement_service.uncommitted_placements(season.id)
-        lines = [
-            f"**Placements Review (Season #{season.season_number}) — mid-season**",
-            "",
-        ]
-        if placements:
-            lines.append("**Drivers to confirm**")
-            for p in placements:
-                who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
-                lines.append(
-                    f"  {who} → **{p['team_full_name'] or p['team_name']}** "
-                    f"in **{p['division_name']}**"
-                )
-        else:
-            lines.append("*No new placement to confirm.*")
-        lines.append("")
-        report.extend(chunk_message("\n".join(lines)))
+        report.extend(chunk_message(
+            f"**Placements Review (Season #{season.season_number}) — mid-season**"
+        ))
 
         divisions = [
             division
@@ -906,6 +893,20 @@ class SeasonCog(commands.Cog):
                 })
             else:
                 report.extend(chunk_message("\n".join(block)))
+
+        lines: list[str] = []
+        if placements:
+            lines.append("**Drivers to confirm**")
+            for p in placements:
+                who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
+                lines.append(
+                    f"  {who} → **{p['team_full_name'] or p['team_name']}** "
+                    f"in **{p['division_name']}**"
+                )
+        else:
+            lines.append("*No new placement to confirm.*")
+        lines.append("")
+        report.extend(chunk_message("\n".join(lines)))
 
         unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,

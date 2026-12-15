@@ -469,9 +469,6 @@ def _lineup_wanted(cog, wanted: bool = True) -> None:
     cog.bot.image_drawing.lineup_wanted = AsyncMock(return_value=wanted)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#865: the drivers to confirm still head the mid-season review"
-)
 async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the_button(monkeypatch):
     """Season 1 is placing two drivers mid-season, a member (1002) to Alpha Racing and the test
     driver Test Bravo to Reserve, both in Pro; Old is cancelled. The review asked of the queue,
@@ -513,7 +510,6 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
     assert cog.views_made == []
 
 
-@pytest.mark.xfail(strict=True, reason="#865: the summary still heads the mid-season review")
 async def test_a_mid_season_review_with_nothing_new_says_so(monkeypatch):
     """No driver is being placed: the report's last section, after Pro's lineup, says so."""
     cog = _report_cog(placements=[])
@@ -525,7 +521,6 @@ async def test_a_mid_season_review_with_nothing_new_says_so(monkeypatch):
     assert _section_of(report, "**Pro** — lineup once confirmed") < len(report) - 1
 
 
-@pytest.mark.xfail(strict=True, reason="#865: the summary still heads the mid-season review")
 async def test_an_unsettled_signup_withholds_the_mid_season_button(monkeypatch):
     """Racer's signup awaits approval and no driver is being placed: the review lists Racer under
     Unsettled signups as its last section, right after the summary that follows Pro's lineup, and
@@ -608,9 +603,6 @@ async def test_every_fault_is_named_at_once(monkeypatch):
     assert "Inkscape is not installed" in private
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#865: only the lineup of a division a new driver joins is drawn"
-)
 async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_pictures(
     monkeypatch,
 ):
