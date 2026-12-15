@@ -42,8 +42,8 @@ from leaguebot.attendance.models.attendance import (
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.db.database import get_connection, tuple_rows_in
 from leaguebot.framework.services.queue.queue_records import unfinished
+from leaguebot.core.services.rounds.active_rounds import ActiveRound
 from leaguebot.core.services.test_mode.test_mode_service import (
-    ActiveRound,
     ModuleSteps,
     PendingStep,
     ReviewMarks,

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.core.models.round import read_scheduled_at
+from leaguebot.core.services.rounds.active_rounds import ActiveRound, read_active_rounds
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.utils.season_gate import stage_label
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -62,23 +62,6 @@ class PhaseEntry(TypedDict):
     #: The APScheduler job the entry came from; None wherever it was found from database
     #: state instead — result submission always, and any phase the job store has lost.
     job_id: str | None
-
-
-@dataclass(frozen=True)
-class ActiveRound:
-    """A round of the active season as core reads it, handed to each module through the
-    `pending_steps_read` and `review_marks_read` hooks: core's own columns of it alone, its race
-    time read as a moment."""
-
-    round_id: int
-    round_number: int
-    division_id: int
-    division_name: str
-    format: str
-    track_name: str | None
-    scheduled_at: datetime
-    status: str
-    not_held: bool = False
 
 
 @dataclass(frozen=True)
@@ -334,44 +317,12 @@ async def count_live_real_drivers(db_path: str) -> int:
 _ENDED_STATUSES = frozenset({"FINAL", "AWAITING_APPEAL_VERDICTS", "CANCELLED"})
 
 
-_ROUND_COLUMNS = """
-    SELECT r.id AS round_id, r.round_number, r.division_id, r.format, r.track_name,
-           r.status, r.not_held, r.scheduled_at, d.name AS division_name
-    FROM rounds r
-    JOIN divisions d ON d.id = r.division_id
-    JOIN seasons   s ON s.id = d.season_id
-    WHERE s.status    = 'ACTIVE'
-      AND d.status   != 'CANCELLED'
-"""
-
-
-async def _read_rounds(db_path: str, condition: str, order: str) -> list[ActiveRound]:
-    """The rounds of the active season's live divisions that meet *condition*, as core reads
-    them, in *order*."""
-    async with get_connection(db_path) as db:
-        cursor = await db.execute(f"{_ROUND_COLUMNS} AND {condition} ORDER BY {order}")
-        return [
-            ActiveRound(
-                round_id=row["round_id"],
-                round_number=row["round_number"],
-                division_id=row["division_id"],
-                division_name=row["division_name"],
-                format=row["format"],
-                track_name=row["track_name"],
-                scheduled_at=read_scheduled_at(row["scheduled_at"]),
-                status=row["status"],
-                not_held=bool(row["not_held"]),
-            )
-            for row in await cursor.fetchall()
-        ]
-
-
 async def _active_rounds(db_path: str) -> list[ActiveRound]:
     """The rounds of the active season as core reads them, by race time and then division: those
     of a cancelled division are left out. A cancelled round is read: one that ended so because
     every session was entered as not held still has its clean-ups, and one called off still has
     the notices its kept timers owe (`get_next_pending_phase`)."""
-    return await _read_rounds(db_path, "1 = 1", "r.scheduled_at ASC, d.id ASC")
+    return await read_active_rounds(db_path, "1 = 1", "r.scheduled_at ASC, d.id ASC")
 
 
 def _entry(rnd: ActiveRound, step: PendingStep, job_id: str | None = None) -> PhaseEntry:
@@ -607,7 +558,7 @@ async def build_review_summary(
         f"{stage_label(SeasonStage(season_row['stage']))}**"
     )
 
-    rounds = await _read_rounds(db_path, "r.status != 'CANCELLED'", "d.id ASC, r.scheduled_at ASC")
+    rounds = await read_active_rounds(db_path, "r.status != 'CANCELLED'", "d.id ASC, r.scheduled_at ASC")
     if not rounds:
         return f"{header}\n\nNo rounds have been configured yet."
 

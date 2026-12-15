@@ -85,7 +85,7 @@ async def _seed(
 def _round(status: str = "NOT_RUN"):
     """Round 1 as core reads it and hands it to each module, in *status*."""
     from leaguebot.core.models.round import read_scheduled_at
-    from leaguebot.core.services.test_mode.test_mode_service import ActiveRound
+    from leaguebot.core.services.rounds.active_rounds import ActiveRound
 
     return ActiveRound(
         round_id=1, round_number=1, division_id=1, division_name="Division A", format="NORMAL",
