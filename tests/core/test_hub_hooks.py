@@ -387,8 +387,8 @@ async def test_the_driver_role_leaves_the_hub_s_permissions_alone(db_path):
 @pytest.mark.parametrize(
     "attribute,column,command",
     [
-        pytest.param("handle_manager_role", "manager_role_id", "bot interaction-role",
-                     id="interaction-role"),
+        pytest.param("handle_manager_role", "manager_role_id", "bot manager-role",
+                     id="manager-role"),
         pytest.param("handle_admin_role", "league_admin_role_id", "bot admin-role",
                      id="admin-role"),
         pytest.param("handle_base_role", "base_role_id", "bot base-role", id="base-role"),
@@ -420,19 +420,26 @@ async def test_a_role_setting_sets_the_hub_s_permissions_again_as_its_follow_on(
 _REFUSED = discord.HTTPException(MagicMock(status=403, reason="Forbidden"), "Missing Permissions")
 
 
-_INTERACTION_ROLE = (
-    "handle_manager_role", "manager_role_id", "/bot interaction-role", "Interaction role",
-    _success("/bot interaction-role", "interaction role", 900),
+_MANAGER_ROLE = (
+    "handle_manager_role", "manager_role_id", "/bot manager-role", "Manager role",
+    _success("/bot manager-role", "manager role", 900),
 )
+
+#: Why the manager role's cases fail until #828 is built.
+_NOT_YET_MANAGER_ROLE = "#828: the role a league manager holds is still called the interaction role"
 _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role", _BASE_ROLE_SET)
 
 
 @pytest.mark.parametrize(
     "setting,fault,raised",
     [
-        pytest.param(_INTERACTION_ROLE, _REFUSED, False, id="refused"),
         pytest.param(
-            _INTERACTION_ROLE, RuntimeError("x"), True, id="raises",
+            _MANAGER_ROLE, _REFUSED, False, id="refused",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE),
+        ),
+        pytest.param(
+            _MANAGER_ROLE, RuntimeError("x"), True, id="raises",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE),
         ),
         pytest.param(_BASE_ROLE, _REFUSED, False, id="base-role-refused"),
         pytest.param(

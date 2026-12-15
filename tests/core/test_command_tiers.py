@@ -49,7 +49,7 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The bot upon the server. These five repair the settings every other guard reads.
     "bot init": SETUP,
     "bot admin-role": SETUP,
-    "bot interaction-role": SETUP,
+    "bot manager-role": SETUP,
     "bot interaction-channel": SETUP,
     "bot log-channel": SETUP,
     # Freeing the server, and clearing everything of the league's tied to it (#247).
@@ -149,13 +149,24 @@ def _every_command() -> dict[str, list[app_commands.Command]]:
 
 COMMANDS = _every_command()
 
+#: Why the register's tests fail until #828 is built.
+NOT_YET_MANAGER_ROLE = "#828: the setting command is still `/bot interaction-role`"
+
+#: The command #828 renames `/bot manager-role`: until then the register gives it no tier, so it
+#: is held to a league manager's and fails.
+RENAMED_AWAY = "bot interaction-role"
+
 
 def test_the_cogs_declare_commands_at_all():
     """A guard on the guard: an import that quietly found nothing would pass everything."""
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+@pytest.mark.parametrize("name", [
+    pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE))
+    if name == RENAMED_AWAY else name
+    for name in sorted(COMMANDS)
+])
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
@@ -183,12 +194,14 @@ def test_every_command_sits_at_the_tier_the_register_gives_it(name):
             )
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 def test_the_register_names_no_command_that_does_not_exist():
     """A renamed or withdrawn command leaves its entry behind, and the entry says nothing."""
     missing = sorted((set(LEAGUE_ADMIN_COMMANDS) | SERVER_OWNER_COMMANDS) - set(COMMANDS))
     assert missing == [], f"the register names commands the bot does not have: {missing}"
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interaction_channel():
     """Every other command of either tier is given in the interaction channel."""
     exempt = sorted(
@@ -202,11 +215,12 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
         "bot factory-reset",
         "bot init",
         "bot interaction-channel",
-        "bot interaction-role",
         "bot log-channel",
+        "bot manager-role",
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 

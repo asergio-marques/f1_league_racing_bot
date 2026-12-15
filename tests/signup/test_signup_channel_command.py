@@ -210,7 +210,7 @@ async def test_setting_a_free_channel_stores_it(tmp_path):
     assert f"\n  channel: #signups-{NEW} (was not set)" in line
 
 
-async def test_the_interaction_role_is_read_for_the_overwrites(tmp_path):
+async def test_the_manager_role_is_read_for_the_overwrites(tmp_path):
     """What the orphaned `server_cfg` was for.
 
     The role is fetched from the guild by the id on the server config; losing that read

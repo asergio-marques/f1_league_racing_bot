@@ -295,7 +295,7 @@ async def test_the_opening_message_names_the_format_as_a_league_reads_it(tmp_pat
     assert fmt not in opening
 
 
-async def test_the_opening_message_pings_the_interaction_role_and_not_the_division(tmp_path):
+async def test_the_opening_message_pings_the_manager_role_and_not_the_division(tmp_path):
     """Issue #136. The channel is closed to the division's role, so a ping for it reached
     nobody and the league managers who enter the results were never told. Round 3's opening
     mentions the league managers' role (900), not Pro's role (801) nor the admins' (901)."""
@@ -309,7 +309,7 @@ async def test_the_opening_message_pings_the_interaction_role_and_not_the_divisi
     assert f"<@&{ADMIN_ROLE_ID}>" not in opening
 
 
-async def test_the_opening_message_pings_nobody_when_the_interaction_role_is_gone(tmp_path):
+async def test_the_opening_message_pings_nobody_when_the_manager_role_is_gone(tmp_path):
     """The league managers' role (900) has been deleted from the server: round 3's opening
     mentions no role at all."""
     league = await _opening_league(tmp_path)

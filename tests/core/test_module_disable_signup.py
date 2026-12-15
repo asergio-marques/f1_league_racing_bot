@@ -90,8 +90,11 @@ from tests.support.switches import answer_switch
 SERVER_ID = 12208
 SIGNUP_CHANNEL = 700
 BASE_ROLE = 3001
-INTERACTION_ROLE = 900
+MANAGER_ROLE = 900
 ACTOR_ID = 77
+
+#: Why a test of what the switch-off says fails until #828 is built.
+NOT_YET_MANAGER_ROLE = "#828: the switch-off still calls the manager role the interaction role"
 
 #: The change `/module disable signup` asks.
 MODULE_OFF_KIND = "module.off:signup"
@@ -114,7 +117,7 @@ async def _make_db(tmp_path, *, name: str = "disable_signup") -> str:
         await db.execute(
             "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, 100, 101)",
-            (SERVER_ID, INTERACTION_ROLE),
+            (SERVER_ID, MANAGER_ROLE),
         )
         await db.commit()
     return db_path
@@ -129,7 +132,7 @@ def _config(*, signups_open: bool = False, channel=SIGNUP_CHANNEL):
 
 
 def _server_config(*, base_role=BASE_ROLE):
-    return SimpleNamespace(manager_role_id=INTERACTION_ROLE, base_role_id=base_role)
+    return SimpleNamespace(manager_role_id=MANAGER_ROLE, base_role_id=base_role)
 
 
 def _channel(*, set_permissions_fails: bool = False):
@@ -150,7 +153,7 @@ def _role(role_id: int, name: str = "role"):
 
 def _guild(*, channel=None, roles=None, missing_channel: bool = False):
     roles = roles if roles is not None else {BASE_ROLE: _role(BASE_ROLE, "Drivers"),
-                                             INTERACTION_ROLE: _role(INTERACTION_ROLE, "Admins")}
+                                             MANAGER_ROLE: _role(MANAGER_ROLE, "Admins")}
     guild = MagicMock()
     guild.default_role = _role(1, "@everyone")
     guild.me = MagicMock()
@@ -375,6 +378,7 @@ async def test_the_disable_is_logged(tmp_path):
     assert any("/module disable signup" in line for line in await _log_lines(league))
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 async def test_the_channel_is_kept_and_its_permissions_narrowed(tmp_path):
     """The configuration row names the signup channel (620) with the window closed. Once the
     switch-off has run, the row still stands and still names 620, and the acknowledgement says the
@@ -394,7 +398,7 @@ async def test_the_channel_is_kept_and_its_permissions_narrowed(tmp_path):
     reply = updated_reply(interaction)
     assert "Its channel, time slots and question settings are kept" in reply
     assert (
-        "The channel stays hidden as it was; the interaction role and the league admin role are no "
+        "The channel stays hidden as it was; the manager role and the league admin role are no "
         "longer given Send Messages there, which switching the module on again gives back."
     ) in reply
 
@@ -733,6 +737,7 @@ async def test_a_discarded_switch_off_leaves_the_overwrites_standing(tmp_path, m
     assert "still on" in updated_reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 @pytest.mark.parametrize("open_window", [False, True], ids=["window-closed", "window-open"])
 async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_window):
     """A module left half-disabled is worse than a channel with a stale overwrite: one is
@@ -766,7 +771,7 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     named = f"<#{LEAGUE_SIGNUP_CHANNEL}>"
     assert named in updated_reply(interaction) and "by hand" in updated_reply(interaction)
     assert (
-        "\n⚠️ Send Messages could not be taken off the interaction role or the league admin role "
+        "\n⚠️ Send Messages could not be taken off the manager role or the league admin role "
         f"on the signup channel {named}: remove it by hand." in updated_reply(interaction)
     )
     lines = await _log_lines(league)
