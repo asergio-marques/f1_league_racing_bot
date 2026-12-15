@@ -757,4 +757,5 @@ lock and the pre-restore copies. It does not name the factory reset's backups: d
 `bot.factory-*.db` and `scheduler.factory-*.db` from the bot host folder by hand, or keep them
 elsewhere, since nothing in the bot reads them.
 
-The direct messages of steps 38 and 42 stay in your inbox; the clean-up never deletes them.
+The progress messages of steps 38 and 42 are deleted once each clean-up ends; the closing `✅`
+message of each stays in your inbox, and the clean-up never deletes it.
