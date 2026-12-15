@@ -601,14 +601,14 @@ Clones all rounds from an existing division into a new one, shifting every sched
 | `day_offset` | Integer | — | Days to shift all round datetimes (can be negative). Default: `0` |
 | `hour_offset` | Float | — | Hours to shift all round datetimes (can be negative; decimals OK). Default: `0.0` |
 
-#### `/division delete` — Remove a division from setup
-*Access: League admin · Setup only*
+#### `/division delete` — Remove a division from the season
+*Access: League admin · Placements only*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `name` | String | ✅ | Name of the division to delete |
 
-Permanently removes the division and all its rounds from the pending setup.
+Permanently removes the division and all its rounds from the season.
 
 > A division with a driver placed in it cannot be deleted. Unassign its drivers first with
 > `/driver unassign`. It is refused in those words when you ask, and again when its turn comes.
@@ -634,7 +634,7 @@ At least one optional field must be provided; the command is refused if all thre
 | `role` | Role | — | New Discord role for the division |
 
 #### `/round add` — Add a round to a division
-*Access: League manager · Requires active `/season setup` session*
+*Access: League manager · Placements only*
 
 Round numbers are **auto-assigned** by sorting all rounds in the division by `scheduled_at`; there is no manual `round_number` parameter.
 
@@ -648,7 +648,7 @@ Round numbers are **auto-assigned** by sorting all rounds in the division by `sc
 > **Two rounds of one division cannot share a start time.** The command refuses the second, naming the round already there. Approval has always refused a season holding such a pair — this catches it at the moment you can still fix it easily.
 
 #### `/round add-bulk` — Add many rounds at once from a pasted list
-*Access: League manager · Requires active `/season setup` session*
+*Access: League manager · Placements only*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -665,7 +665,7 @@ Opens a box. Write one round per line as `datetime, format, track`, with the tim
 The track takes the same forms `/round add` takes — an ID, a name, or the dropdown's `14 – Hungaroring`. A `MYSTERY` round must leave it out: its circuit is decided when it is run, and a line that names one is refused with the rest of the import. The box holds 2000 characters — comfortably a full season with short track IDs, fewer if you write circuit names out.
 
 #### `/round add-xml` — Add rounds to several divisions from XML
-*Access: League manager · Requires active `/season setup` session*
+*Access: League manager · Placements only*
 
 No parameters. Opens a box taking a calendar for one or more divisions:
 
@@ -688,8 +688,8 @@ Unlike the other two commands, `<datetime>` is a **local** time in the zone `<ti
 >
 > **One bad entry rejects the whole import.** Nothing is added, and every fault is listed at once with the line it is on, so you fix the text and paste it again. This is deliberate: round numbers come from sorting the whole division by date, so a half-finished import would renumber the rounds around whichever ones landed.
 
-#### `/round delete` — Remove a round from setup
-*Access: League admin · Setup only*
+#### `/round delete` — Remove a round from the season
+*Access: League admin · Placements only*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -698,10 +698,10 @@ Unlike the other two commands, `<datetime>` is a **local** time in the zone `<ti
 
 Deletes the round and renumbers remaining rounds by date.
 
-#### `/season placements-review` — Review pending configuration
+#### `/season placements-review` — Review the season's configuration
 *Access: League manager · Placements only*
 
-No parameters. Displays the pending season configuration, ending with a message asking whether you accept it and carrying the **✅ Approve** button. Each module is listed on or off, in the same words as in `/season config-review`, with whether that can still change: approving fixes every module other than Signup, so one left off stays off, and one switched off later stays off. Refused unless the season is in **placements** — a season still in configuration is reviewed with `/season config-review`.
+No parameters. Displays the season's configuration, ending with a message asking whether you accept it and carrying the **✅ Approve** button. Each module is listed on or off, in the same words as in `/season config-review`, with whether that can still change: approving fixes every module other than Signup, so one left off stays off, and one switched off later stays off. Refused unless the season is in **placements** — a season still in configuration is reviewed with `/season config-review`.
 
 **The review is posted on the change queue, in order**: a notice that the graphics are being drawn, the report, then for each division its banner, its configuration and its pictures, then the unsettled signups, and, last, the question with its button. Each picture stands in its own division's block, with its date or role warning directly after it, and the notice goes once the last picture is up. Your reply says it is under way, and a stopped queue holds the whole review. A post Discord refuses stops the queue like any other, with Retry and Discard on its notice.
 
@@ -977,7 +977,7 @@ and from the gate on completing the season. It is refused while any round of the
 | `name` | String | ✅ | Division name |
 | `channel` | Channel | ✅ | Channel where the division's calendar is posted. The bot needs View Channel and Send Messages there, and Attach Files where the calendar is drawn as a picture. A channel lacking any is refused |
 
-> **Both are required at approval**, whatever modules you run. A division missing its lineup or calendar channel, or whose channel has since been deleted from the server or taken a permission the bot needs from it, is named in `/season placements-review` with the command that sets it, the Approve button is withheld, and pressing a button already offered is refused on the same reading. See [`/season placements-review`](#season-placements-review--review-pending-configuration).
+> **Both are required at approval**, whatever modules you run. A division missing its lineup or calendar channel, or whose channel has since been deleted from the server or taken a permission the bot needs from it, is named in `/season placements-review` with the command that sets it, the Approve button is withheld, and pressing a button already offered is refused on the same reading. See [`/season placements-review`](#season-placements-review--review-the-seasons-configuration).
 
 A division's other six channels are its modules', each set by that module's own command and described with it: [`/weather channel`](#weather-channel--set-the-weather-forecast-channel-for-a-division) for its forecasts; [`/results channel results`](#results-channel-results--set-the-results-posting-channel-for-a-division), [`/results channel standings`](#results-channel-standings--set-the-standings-posting-channel-for-a-division) and [`/results channel verdicts`](#results-channel-verdicts--set-the-verdicts-channel-for-a-division) for its results, standings and verdicts; and [`/attendance channel rsvp`](#attendance-channel-rsvp--set-the-rsvp-notice-channel-for-a-division) and [`/attendance channel attendance`](#attendance-channel-attendance--set-the-attendance-logging-channel-for-a-division) for its check-in calls and attendance sheet.
 
