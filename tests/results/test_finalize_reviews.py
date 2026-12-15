@@ -348,9 +348,6 @@ async def test_a_second_press_while_the_first_is_approving_is_refused(tmp_path):
     assert len(appeals_prompts(league)) == 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: the submission row still names stage one's approval message",
-)
 async def test_approving_the_reports_takes_the_prompt_and_the_approval_down(tmp_path):
     """**They stayed up through the appeals stage**, where every button on them still worked. They
     refuse now whether or not they come down; down, they are not there to be pressed.

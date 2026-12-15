@@ -1469,9 +1469,7 @@ async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
 @pytest.mark.parametrize("split, approval", [
     pytest.param(False, False, id="one-message"),
     pytest.param(True, False, id="two-parts"),
-    pytest.param(False, True, id="approval-question-standing", marks=pytest.mark.xfail(
-        strict=True, reason="#783: a restart leaves an old appeals approval question standing",
-    )),
+    pytest.param(False, True, id="approval-question-standing"),
 ])
 async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path, split, approval):
     """The appeals prompt is posted again as a change, its id saved for the next restart and its

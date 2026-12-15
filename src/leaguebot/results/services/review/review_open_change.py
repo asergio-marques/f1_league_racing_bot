@@ -86,8 +86,10 @@ opened, and the flag still comes down and the lapse is still recorded (results s
 and appeals are settled in the submission channel).
 
 **Two more kinds put a review back after a restart, as the bot.** `results.appeals.open` posts a
-round's appeals prompt again, replacing the old one once the new one stands; its `close` asks for
-it again where a Discard dropped the post. Neither of its jobs can be discarded, for the appeals
+round's appeals prompt again, replacing the old one once the new one stands, and deleting after
+it the appeals approval question the submission row still names, which No Changes / Confirm posted
+before the restart (#783), the row cleared with it; its `close` asks for it again where a Discard
+dropped the post. Neither of its jobs can be discarded, for the appeals
 review would have no prompt, and the round would not become final, until the bot restarts; its
 `open` is dropped on a Retry once the round no longer awaits its appeal verdicts or its channel is
 closed. `results.review.close_stale` closes a FINAL round whose
@@ -137,7 +139,9 @@ from leaguebot.results.services.module.attendance_hook import AttendanceAfterRev
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.submission.result_submission_service import send_cancelled_line, take_down_cancel_message
 from leaguebot.results.services.review.review_state import ReadServerConfig
-from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of, standing_parts
+from leaguebot.results.services.review.review_message_parts import (
+    ids_as_text, ids_from_text, parts_of, standing_parts,
+)
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
@@ -372,7 +376,17 @@ async def _prompt_not_discarded(ctx: StepContext) -> bool:
     )
 
 
-def _withdraw_approval_step() -> Step:
+async def _appeals_prompt_not_discarded(ctx: StepContext) -> bool:
+    """The appeals review's old approval question is deleted once the new appeals prompt stands:
+    where its post was discarded, the prompt asked for again finds the question still on the row
+    and deletes it once its own prompt stands."""
+    return not any(
+        view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
+        for view in ctx.steps
+    )
+
+
+def _withdraw_approval_step(still_due: Callable[[StepContext], Awaitable[bool]] = _prompt_not_discarded) -> Step:
     """The deletion of the approval message a restart left, its row cleared with it. Like the
     cancel's line it follows the prompt: where the prompt's post was discarded, the review asked
     for again carries the id on and deletes the message once its own prompt stands."""
@@ -380,7 +394,7 @@ def _withdraw_approval_step() -> Step:
         review_posting.delete_message_step(
             review_posting.WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
-        still_due=_prompt_not_discarded,
+        still_due=still_due,
     )
 
 
@@ -919,7 +933,8 @@ def review_prompt_change(
     **The same change puts the appeals stage up** (C44b), where its payload has ``stage`` set to
     `APPEALS_STAGE`: the reports approval, in its last save, asks it to take the stage-one prompt
     and the approval message down (``takedowns``, each ``message_id`` and ``what``) and to post the
-    appeals prompt for ``round_id`` and ``division_id``, saving its id on the round's row. A
+    appeals prompt for ``round_id`` and ``division_id``, saving its id on the round's row, whose
+    stage-one approval message it clears in its own `close` (#783). A
     prompt whose post is discarded is asked for again by `results.appeals.open`, as the approval
     did when the prompt was one of its own jobs.
     """
@@ -948,7 +963,16 @@ def review_prompt_change(
 
     async def close_appeals_stage(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Where the appeals prompt's post was discarded, ask for it again, as the bot: the stage
-        stays open with no prompt otherwise ("Discard reopens the review")."""
+        stays open with no prompt otherwise ("Discard reopens the review").
+
+        The row stops naming stage one's approval message, which the stage's jobs have taken down:
+        the appeals review's own question is kept in the same columns (#783), and a row still
+        naming stage one's would make its Approve look current."""
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = NULL, "
+            "approval_message_ids = NULL WHERE round_id = ?",
+            (int(ctx.payload["round_id"]),),
+        )
         if not any(
             view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
             for view in ctx.steps
@@ -1157,7 +1181,8 @@ def appeals_open_change(
         facts = await season_service.round_facts_on(db, round_id)
         row = await (
             await db.execute(
-                "SELECT channel_id FROM round_submission_channels WHERE round_id = ?",
+                "SELECT channel_id, approval_message_id, approval_message_ids "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
@@ -1172,6 +1197,19 @@ def appeals_open_change(
             standing_parts(ctx.payload.get("old_prompt_ids") or [], ctx.payload.get("old_prompt_id")),
             "appeals review prompt", kind="owned",
         ))
+        # The approval question No Changes / Confirm posted before the restart is read from the
+        # row, which names it (#783): its staged list is gone with the restart, and its Approve
+        # would stand beside a review that holds no question. It is deleted once the new prompt
+        # stands, the row cleared with it.
+        if row["approval_message_id"] is not None:
+            then.extend(review_posting._deletes(
+                int(row["channel_id"]),
+                standing_parts(
+                    ids_from_text(row["approval_message_ids"]), int(row["approval_message_id"])
+                ),
+                "appeals approval question", kind="owned",
+                name=review_posting.WITHDRAW_APPROVAL, round_id=round_id,
+            ))
         return StepResult(result={"planned": True}, then=tuple(then))
 
     async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -1233,6 +1271,7 @@ def appeals_open_change(
     steps: dict[str, Step] = {
         **posting_steps(driver_names_read=driver_names_read),
         review_verdicts.POST_APPEALS_PROMPT: review_verdicts.appeals_prompt_step(queue, server_config, router, attendance),
+        review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(_appeals_prompt_not_discarded),
         _OPEN: Step(
             _OPEN, StepKind.SAVE, plan, still_due=still_awaiting_appeals,
             describe=describe_plan, undiscardable=would_have_no_prompt,
