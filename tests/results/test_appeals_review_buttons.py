@@ -982,9 +982,7 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
         ("clear", _APPEALS_CLEAR),
         ("approval", "✏️ Make Changes"),
-        pytest.param("approval", "✅ Approve", marks=pytest.mark.xfail(
-            strict=True, reason="#783: the appeals review has no approval question yet"
-        )),
+        ("approval", "✅ Approve"),
     ],
 )
 async def test_every_appeals_control_refuses_once_the_appeals_are_approved(

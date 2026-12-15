@@ -506,6 +506,8 @@ class AppealsApprovalView(LeagueView):
             return
         if not await _require_approval_message(interaction, self.state, what=what):
             return
+        if not await _require_appeals_current(interaction, self.state, what=what):
+            return
         await _ask_appeals_approved(
             interaction,
             self.state,

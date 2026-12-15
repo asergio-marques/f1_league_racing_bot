@@ -630,10 +630,6 @@ async def test_approve_with_nothing_staged_finishes_the_round_through_the_queue(
     assert _reply_errors(caplog) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#783: an appeals approval does not check which approval question it was pressed on",
-)
 async def test_approve_on_a_replaced_appeals_approval_question_is_refused(tmp_path):
     """Round 3 awaits its appeal verdicts with nothing staged. Alex pressed No Changes / Confirm
     twice, so its approval question 8904 was replaced by 8905, which the submission row now names
