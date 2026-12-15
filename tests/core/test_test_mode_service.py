@@ -307,10 +307,10 @@ class _StubScheduler:
     def get_pending_advance_jobs(self, round_ids: set[int]) -> list[dict]:  # noqa: ARG002
         return [j for j in self._jobs if j["round_id"] in round_ids]
 
-    def get_queued_events_for_rounds(
+    def get_queued_runs_for_rounds(
         self, round_ids: set[int]  # noqa: ARG002
-    ) -> set[tuple[int, str]]:
-        return set()
+    ) -> dict[tuple[int, str], datetime]:
+        return {}
 
 
 async def _seed_with_weather(db_path: str, rounds: list[dict]) -> None:
