@@ -770,6 +770,47 @@ async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, pre
         assert f"cancelled by {NAMED}" in cancels[0]
 
 
+#: Another member of the server, who did not open the panel.
+OTHER_ID = 88
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#830: the penalty change's refusal of another's press does not yet name the command",
+)
+@pytest.mark.parametrize("button", ["act", "keep"])
+async def test_only_the_manager_who_asked_may_answer_the_penalty_change_panel(tmp_path, button):
+    """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4` and is
+    shown the panel naming the driver. Other (88), another member, presses "⚖️ Change the
+    penalty" ("act") or "Keep it" ("keep") on it, and the queue is run. Other is told "⛔ Not your
+    action.", and one line in the log channel records the refusal, naming the command and Other,
+    as the shared confirm-or-keep panel names them (#830). Nothing else happens: the penalty is
+    still 1, nothing is asked of the queue and nothing audited, the driver is still seated with no
+    card, and the panel stands as it was, buttons and all."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                           no_show_penalty=1)
+    _interaction, panel = await _opened_panel(league, 4)
+    before = len(league.log_lines())
+    pressing = member_asks(league.bot, user=member(OTHER_ID, "Other", "Other#0001"))
+    pressing.guild = league.guild
+
+    await panel.children[0 if button == "act" else 1].callback(pressing)
+    await run_queue(league.bot)
+
+    assert "⛔ Not your action." in last_said(pressing)
+    assert league.log_lines()[before:] == [
+        f"⛔ `/attendance config no-show-penalty` refused for Other (`<@{OTHER_ID}>`) — "
+        "Not your action."
+    ]
+    assert await _penalty(league.db_path, "no_show_penalty") == 1
+    assert await _changes_asked(league.db_path) == []
+    assert await audit_rows(league.db_path) == []
+    assert await _seated(league.db_path) == [DRIVER_PROFILE]
+    assert league.verdicts() == []
+    assert panel_closings(pressing.response.edit_message) == []
+    assert not panel.is_finished()
+
+
 async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recorded(tmp_path):
     """As above: manager 77 runs `/attendance config no-show-penalty 4` and nobody answers the
     panel before it lapses; the queue is run. The penalty is still 1, no change of it was asked,
