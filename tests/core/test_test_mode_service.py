@@ -20,7 +20,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     build_review_summary,
 )
 from tests.support.pending_steps_hook import pending_steps_read
-from tests.support.review_marks_hook import review_marks_read
+from tests.support.round_progress_hook import review_marks_read
 
 #: The moment every step is judged at, as the command hands it from the change queue's clock: one
 #: reading, so that the rounds seeded relative to it and the reads judging them agree.
@@ -1921,7 +1921,7 @@ async def test_the_builder_signs_weather_results_and_attendance_up_for_their_rev
     builder makes it asks all three in the order the review lays their marks out (weather,
     results, then attendance), each handed the database, the rounds, the moment the review judges
     at and the jobs the scheduler holds, and gathers the marks each hands back."""
-    from tests.support.review_marks_hook import review_marks_read
+    from tests.support.round_progress_hook import review_marks_read
 
     asked: list[tuple] = []
     for module, marks in (
