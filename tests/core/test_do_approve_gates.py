@@ -1151,7 +1151,7 @@ async def _gate_4b_an_image_fault(db_path, monkeypatch):
 @pytest.mark.parametrize(
     "gate",
     [
-        _gate_no_pending_setup,
+        pytest.param(_gate_no_pending_setup),
         _gate_no_longer_in_placements,
         _gate_no_divisions,
         _gate_s_unsettled_signups_and_channel_faults,
