@@ -626,13 +626,13 @@ def choices_change(
             f"**{fake_name}**" if fake_name is not None
             else member.mention if member is not None else f"<@{user_id}>"
         )
-        offered = await _fields_asked(signup(), user_id)
+        fields = await _fields_asked(signup(), user_id)
         message_id = await post(
             found,
             f"{mention} **{ctx.step_payload['actor_name']}** has requested a correction.\n"
             "Please select the parameter to correct (5-minute window):",
             view=CorrectionParameterView(
-                user_id, change_queue=queue_of(), signup=signup(), config=config, offered=offered
+                user_id, change_queue=queue_of(), signup=signup(), config=config, offered=fields
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,
