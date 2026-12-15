@@ -354,18 +354,14 @@ RESERVE_TEAM_CASES = [
     # owed it like anyone else, reaching Am too; Lewis, over it too but signed off, is not.
     pytest.param(10, 20, "stand-in-over-the-autosack-limit",
                  {STAND_IN: ("AUTOSACK", [OTHER_DIVISION_ID])},
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a Reserve-team driver is never owed an autosack"
-                 )), id="reserve-team-driver-over-the-autosack-limit"),
+                 id="reserve-team-driver-over-the-autosack-limit"),
     # Auto-reserve alone: the stand-in is in the Reserve team already, and owed nothing.
     pytest.param(10, None, "stand-in-over-the-autoreserve-limit", {},
                  id="reserve-team-driver-over-the-autoreserve-limit"),
     # Max, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
     # earned no point since; he is sacked like anyone else.
     pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: ("AUTOSACK", [])},
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a driver already moved to Reserve is never owed an autosack"
-                 )), id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
+                 id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
 ]
 
 
@@ -768,9 +764,7 @@ async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both
 #: pinned by `test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing`.
 @pytest.mark.parametrize("profile,team_role,revoked", [
     pytest.param(LEWIS, ALPHA_ROLE, None, id="full-time-driver"),
-    pytest.param(STAND_IN, RESERVE_ROLE, RESERVE_ROLE, marks=pytest.mark.xfail(strict=True, reason=(
-        "#840: a Reserve-team driver is never owed an autosack"
-    )), id="reserve-team-driver"),
+    pytest.param(STAND_IN, RESERVE_ROLE, RESERVE_ROLE, id="reserve-team-driver"),
 ])
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(
     tmp_path, profile, team_role, revoked,

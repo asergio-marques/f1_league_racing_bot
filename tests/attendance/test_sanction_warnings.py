@@ -308,10 +308,7 @@ async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
 
 @pytest.mark.parametrize("autosack,named", [
     pytest.param(10, {LEWIS: "AUTORESERVE"}, id="stand-in-over-the-autoreserve-limit-alone"),
-    pytest.param(8, {LEWIS: "AUTOSACK", STAND_IN: "AUTOSACK"},
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a Reserve-team driver is never named for an autosack"
-                 )), id="stand-in-on-the-autosack-limit"),
+    pytest.param(8, {LEWIS: "AUTOSACK", STAND_IN: "AUTOSACK"}, id="stand-in-on-the-autosack-limit"),
 ])
 async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path, autosack, named):
     """Round 3 under review takes Lewis to 8 and Max to 10, as in the first test, but Max has

@@ -24,8 +24,8 @@ their cards, the lineups and the sheets are posted. Its jobs, in this order:
 5. **The line** (`SYNC_CLOSE`), written last so that it carries what a Discard left undone.
 
 **A second sync announces nothing already announced:** a driver already sacked is no longer owed
-a sanction, and one already in Reserve is passed over, so it finds nothing to apply and plans no
-card. It posts the sheet again, as the sync always has.
+a sanction, and one already moved to Reserve is not moved again (an autosack still judges them),
+so it finds nothing to apply and plans no card. It posts the sheet again, as the sync always has.
 
 **The refusals are the check,** made as the sync is asked and again as it starts, in the words
 the command has always used (`sync_verdict`): the module on, the season ongoing, no amendment
