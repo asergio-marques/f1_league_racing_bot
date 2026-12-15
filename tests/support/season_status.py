@@ -21,6 +21,8 @@ BY_ADVANCE = "\U0001f9ea"
 FORECASTS = "\U0001f326️ Forecasts"
 CHECK_IN = "\U0001f4cb Check-in"
 RESULTS = "\U0001f3c1 Results"
+#: The line results hands back for each round while it is off: the round's start alone.
+ROUND_START = "\U0001f3c1 Round start"
 NOT_CALLED_YET = "\U0001f4a4 not called yet"
 OPEN = "\U0001f4ec open"
 CLOSED = "\U0001f510 closed"

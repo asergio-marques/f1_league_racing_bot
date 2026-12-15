@@ -4,7 +4,8 @@ results' own state alone and handed to core through the `round_progress_read` ho
 Results hands back, for each round, its heading, the round's stage in words, its result
 submission while the submission is still to open, and from the opening on each of the round's
 sessions by name: in where its results stand, not held where entered as not held, pending where
-not yet entered."""
+not yet entered. While results is off it hands back each round's start alone, the round's one way
+off Not run, whose timer is armed whatever the modules (decided 2026-12-15)."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from tests.support.season_status import (
     NOT_HELD,
     NOT_OPEN_YET,
     RESULTS,
+    ROUND_START,
     TO_ENTER,
 )
 
@@ -126,7 +128,14 @@ _BOTH_IN = {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"}
                   "sessions": {"FEATURE_QUALIFYING": "CANCELLED", "FEATURE_RACE": "CANCELLED"}},
                  f"{NOT_HELD} not held", [], [("Qualifying", "NOT_HELD"), ("Race", "NOT_HELD")],
                  id="a round whose every session was entered as not held"),
-    pytest.param({"results_on": False}, None, None, None, id="results off"),
+    pytest.param({"results_on": False}, None, [("Start", "results", "PENDING")], [],
+                 id="results off, the round not yet started"),
+    pytest.param({"results_on": False, "in_hand": True}, None,
+                 [("Start", "results", "IN_HAND")], [],
+                 id="results off, its start in hand on the change queue"),
+    pytest.param({"results_on": False, "status": "FINAL"}, None,
+                 [("Start", "results", "DONE")], [],
+                 id="results off, the round started"),
 ])
 async def test_results_hands_the_status_its_own_progress(
     tmp_path, state, word, steps, sessions
@@ -139,7 +148,9 @@ async def test_results_hands_the_status_its_own_progress(
     ("Qualifying" and "Race", a sprint round's four), in where its results stand, not held where
     entered as not held, and pending where not yet entered. A round ended because every session
     was entered as not held reads "not held", each session not held. While results is off, it
-    hands back nothing."""
+    hands back the round's start alone, headed Round start, with no word of its own and no
+    session: its one step Start (kind `results`) pending, in hand where its opening is asked of
+    the change queue, and done once the round has started (its stage no longer Not run)."""
     from leaguebot.results.services.module.round_progress import round_progress
 
     db_path = str(tmp_path / "results_progress.db")
@@ -151,12 +162,9 @@ async def test_results_hands_the_status_its_own_progress(
 
     handed_back = await round_progress(db_path, [handed], now=NOW, queued=set())
 
-    if word is None:
-        assert handed_back == {}
-        return
     progress = handed_back[1]
     assert list(handed_back) == [1]
-    assert progress.heading == RESULTS
+    assert progress.heading == (RESULTS if state.get("results_on", True) else ROUND_START)
     assert progress.state == word
     assert [(s.label, s.kind, s.state.name) for s in progress.steps] == steps
     assert [(s.name, s.state.name) for s in progress.sessions] == sessions
