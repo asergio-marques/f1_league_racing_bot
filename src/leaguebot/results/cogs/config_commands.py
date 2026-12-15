@@ -181,8 +181,13 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
 
     The shared confirm-or-keep panel (`AskOnConfirmView`): a cancel and a lapse are each recorded
     (#482), the change not having been made, and the line says what stands and to run the command
-    again.
+    again. The queue keeps the removal as the command's; a refusal of the press as the queue is
+    asked names the button, the command and the configuration, so that the log says which removal
+    was turned away.
     """
+
+    #: The act's button, which a refusal of its press names.
+    _REMOVE_ANYWAY = "\U0001f5d1\ufe0f Remove it anyway"
 
     def __init__(
         self,
@@ -197,9 +202,12 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
             output_router=output_router,
             member=member,
             what=_CONFIG_REMOVE,
+            refusal_what=(
+                f"the \u201c{self._REMOVE_ANYWAY}\u201d button of {_CONFIG_REMOVE} of {config_name}"
+            ),
             question_kind=CONFIG_REMOVE,
             payload={"config": config_name, "confirmed": True},
-            confirm_label="\U0001f5d1\ufe0f Remove it anyway",
+            confirm_label=self._REMOVE_ANYWAY,
             kept_text=f"\u21a9\ufe0f Kept. **{config_name}** is untouched and still attached.",
             not_done_detail=(
                 f"Nothing was removed; {config_name} is still attached. "

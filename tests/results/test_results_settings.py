@@ -1123,14 +1123,16 @@ async def test_a_removal_asked_without_confirmation_is_refused_when_a_setup_seas
     assert await _rows(league.db_path, STORE) == [(CONFIG,)]
 
 
-async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_when_it_runs(
-    tmp_path
+@pytest.mark.parametrize("approved", ["before the press", "before it runs"])
+async def test_a_confirmed_removal_is_refused_once_the_season_it_stands_on_is_approved(
+    tmp_path, approved
 ):
     """`/results config remove Standard` while season 1, in setup, stands on it: Admin presses
-    🗑️ Remove it anyway, and before the removal runs season 1 is approved, so it now scores by
-    Standard. The panel reads "✅ Confirmed. The outcome follows."; the outcome is the refusal
-    naming Season #1 as under way, one refusal line records it, and Standard stays in the store,
-    still attached to season 1, with no audit entry."""
+    🗑️ Remove it anyway, and season 1 is approved before the press or before the removal runs, so
+    it now scores by Standard. The panel reads "✅ Confirmed. The outcome follows."; the outcome is
+    the refusal naming Season #1 as under way, one refusal line records it, and Standard stays in
+    the store, still attached to season 1, with no audit entry. Refused as the press asks it, the
+    line names the button, the command and the configuration; refused as it runs, the command."""
     league = await _league(tmp_path, season="setup")
     asked = await CASES["config-remove"].ask(league)
     sent = asked.response.send_message.await_args_list + asked.followup.send.await_args_list
@@ -1138,11 +1140,14 @@ async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_whe
     button = next(item for item in view.children
                   if isinstance(item, discord.ui.Button) and "Remove it anyway" in item.label)
     press = interaction(league.bot)
-    await button.callback(press)
-    await _write(
-        league.db_path, "UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING' WHERE id = ?",
-        SEASON_ID,
+    approve = (
+        "UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING' WHERE id = ?", SEASON_ID
     )
+    if approved == "before the press":
+        await _write(league.db_path, *approve)
+    await button.callback(press)
+    if approved == "before it runs":
+        await _write(league.db_path, *approve)
     await run_queue(league.bot)
 
     reply = (
@@ -1151,10 +1156,15 @@ async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_whe
     )
     assert panel_closings(press.response.edit_message) == ["✅ Confirmed. The outcome follows."]
     assert last_said(press) == reply
-    [line] = await log_lines(league)
-    assert line.startswith("⛔ ")
-    assert "`/results config remove`" in line
-    assert line.endswith(f"refused for {NAMED} — {reply.removeprefix('❌ ')}")
+    named = {
+        "before the press": (
+            f"the “🗑️ Remove it anyway” button of `/results config remove` of {CONFIG}"
+        ),
+        "before it runs": "`/results config remove`",
+    }[approved]
+    assert await log_lines(league) == [
+        f"⛔ {named} refused for {NAMED} — {reply.removeprefix('❌ ')}"
+    ]
     assert await _rows(league.db_path, STORE) == [(CONFIG,)]
     assert await _rows(league.db_path, LINKS) == [(SEASON_ID, CONFIG)]
     assert await audit_rows(league.db_path) == []
