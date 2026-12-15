@@ -609,6 +609,72 @@ async def _sanction_on(db, profile_id: int):
     return row["sanction"]
 
 
+async def _sanctions_by_round(db_path: str, profile_id: int) -> dict[int, str | None]:
+    """The sanction noted on each of *profile_id*'s attendance rows in Pro, by round, as committed."""
+    async with get_connection(db_path) as db:
+        rows = await (await db.execute(
+            "SELECT round_id, sanction FROM driver_round_attendance "
+            "WHERE division_id = ? AND driver_profile_id = ?",
+            (DIVISION_ID, profile_id),
+        )).fetchall()
+    return {row["round_id"]: row["sanction"] for row in rows}
+
+
+#: The total a sanction is judged on and the row its kind is noted on: each case is ``(the driver,
+#: their totals by round, whether the candidate names the round judged, the total the log line
+#: names, the round whose row carries the note)``. Round 8, Pro's last, is approved, so a change to
+#: round 7 is judged at round 7 and the sanction applied at round 8; auto-sack is at 20.
+JUDGED_TOTAL_CASES = [
+    # The stand-in sat out rounds 7 and 8: their latest total, 25 at round 3, is the one judged.
+    pytest.param(STAND_IN, {AMENDED_ROUND: 25}, True, 25, AMENDED_ROUND,
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a reserve who sat out the round judged is not judged on their latest total"
+                 )), id="reserve-who-sat-out-the-round-judged"),
+    # Lewis is judged on his 25 at round 7, not the 27 he has at round 8 where it is applied.
+    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, True, 25, LATEST_ROUND,
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: the sanction reads its total and notes its kind at the round it is applied"
+                 )), id="driver-whose-total-grew-after-the-round-judged"),
+    # A sanction queued before the upgrade names no round judged: it reads at the round handed.
+    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, False, 27, UPCOMING_ROUND,
+                 id="candidate-naming-no-round-judged"),
+]
+
+
+@pytest.mark.parametrize("profile,totals,names_judged,logged,noted", JUDGED_TOTAL_CASES)
+async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it(
+    tmp_path, profile, totals, names_judged, logged, noted,
+):
+    """Pro's rounds 3, 7 and 8 are final, 8 its last; auto-sack is at 20 and auto-reserve off.
+    The driver has the given totals by round. Attendance is asked who is owed a sanction for a
+    change to round 7, and the driver's autosack is applied at round 8, the latest round reached,
+    with the candidate as given (in one case stripped of the round judged, as one queued before
+    the upgrade would be). The log line names the total the driver was judged on, and the
+    autosack is noted on the row carrying that total and no other: the warning, the line and the
+    note agree."""
+    db_path = await _db(tmp_path, autoreserve=None)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = ?", (UPCOMING_ROUND,))
+        await db.commit()
+    for round_id, total in totals.items():
+        await _totals(db_path, round_id, {profile: total})
+    hook = _hook(_bot(db_path, guild=_role_guild()), _real_placement(db_path))
+    [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
+    if not names_judged:
+        owed.pop("judged_round_id", None)
+
+    async with get_connection(db_path) as db:
+        saved = await hook.apply_sanction_on(db, UPCOMING_ROUND, DIVISION_ID, owed, now=NOW)
+        await db.commit()
+
+    assert owed["driver_profile_id"] == profile
+    assert owed["sanction"] == "AUTOSACK"
+    assert saved["line"].endswith(f"total={logged} >= threshold=20")
+    assert await _sanctions_by_round(db_path, profile) == {
+        round_id: ("AUTOSACK" if round_id == noted else None) for round_id in totals
+    }
+
+
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(tmp_path):
     """Lewis is over the autosack threshold. Saving his autosack on the save handed takes him
     back to Not Signed Up with no placement on that save, and records the sack on his attendance
