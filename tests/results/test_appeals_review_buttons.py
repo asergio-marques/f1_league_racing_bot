@@ -717,14 +717,7 @@ async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, am
 
 @pytest.mark.parametrize("amendment, warning", [
     pytest.param(False, [], id="first-pass"),
-    pytest.param(
-        True, ["⚠️ Approving moves <@101> to Reserve."], id="amendment",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#783: an amendment's question listing staged corrections does not yet say "
-            "its Approve commits the amendment",
-        ),
-    ),
+    pytest.param(True, ["⚠️ Approving moves <@101> to Reserve."], id="amendment"),
 ])
 async def test_the_appeals_approval_question_lists_the_corrections_staged_when_its_job_runs(
     tmp_path, amendment, warning

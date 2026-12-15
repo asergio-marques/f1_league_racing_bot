@@ -180,6 +180,10 @@ _NO_CORRECTIONS_AMENDMENT = (
 )
 
 
+#: What an amendment's question says of its Approve where it lists the corrections staged.
+_APPROVE_COMMITS_AMENDMENT = "Approve commits the amendment with these corrections applied."
+
+
 @posts_in_a_job
 async def _show_appeals_approval_step(
     interaction: discord.Interaction | None, state: PenaltyReviewState
@@ -204,6 +208,8 @@ async def _show_appeals_approval_step(
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
+        if state.is_amendment:
+            lines += ["", _APPROVE_COMMITS_AMENDMENT]
     else:
         lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
     if warning:
