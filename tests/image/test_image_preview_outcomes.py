@@ -253,6 +253,61 @@ class TestResultsPreview:
 
         assert {row.driver_user_id for row in rows} == {d.key for d in context.drivers}
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#839: the race preview scores the DNF and DSQ by position and leaves the "
+        "fastest-lap bonus out of the points cell",
+    )
+    async def test_the_race_preview_draws_the_points_a_posting_would(self, bot, league):
+        """#839 — the DNF and the DSQ score nothing, and the fastest lap's bonus is in its
+        holder's points, as a posted race draws them (image spec, results pictures).
+
+        A division of three teams with no driver seated draws six made-up drivers: three on
+        the lead lap, P2 holding the fastest lap, then the lapped car, the DNF and the DSQ.
+        """
+        from leaguebot.image.utils.svg_document import load_svg
+
+        async with get_connection(bot.db_path) as db:
+            season = await (
+                await db.execute("SELECT season_id FROM divisions WHERE id = ?", (league,))
+            ).fetchone()
+            cursor = await db.execute(
+                "INSERT INTO divisions (season_id, name, mention_role_id, status, tier) "
+                "VALUES (?, 'Six', 1, 'ACTIVE', 2)",
+                (season["season_id"],),
+            )
+            division_id = cursor.lastrowid
+            await db.execute(
+                "INSERT INTO rounds (division_id, round_number, format, track_name, "
+                "scheduled_at, status) VALUES (?, 1, 'NORMAL', ?, ?, 'NOT_RUN')",
+                (division_id, TRACK, (NOW + timedelta(days=14)).isoformat()),
+            )
+            for team_name in ("Redline", "Bluewave", "Greenfield"):
+                cursor = await db.execute(
+                    "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
+                    "is_reserve) VALUES (?, ?, ?, 2, 0)",
+                    (division_id, team_name, team_name),
+                )
+                for seat_number in (1, 2):
+                    await db.execute(
+                        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                        (cursor.lastrowid, seat_number),
+                    )
+            await db.commit()
+
+        context = await resolve_context(bot, "Six", round_number=1, require_teams=True)
+        assert len(context.drivers) == 6
+
+        requests = await build_results_preview(bot, context)
+        spec_builder = next(
+            spec for label, key, spec in requests if key == "results_race_template"
+        )
+        spec = spec_builder(load_svg(_TEMPLATES / "results_race_template.svg"))
+
+        assert [spec.text[f"row_{n}_points"] for n in range(1, 7)] == [
+            "26", "25", "22", "20", "0", "0",
+        ]
+
 
 # ── Standings (T023) ──────────────────────────────────────────────────────
 

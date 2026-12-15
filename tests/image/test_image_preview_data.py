@@ -271,6 +271,85 @@ class TestStandingsScatter:
             assert all(row.outcome is not OutcomeModifier.DSQ for row in qualifying)
             assert all(row.outcome is not OutcomeModifier.DSQ for row in race)
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#839: the fabricators score a DNF, DNS or DSQ by its position",
+    )
+    @pytest.mark.parametrize("session", ["race", "qualifying"])
+    def test_a_driver_not_classified_scores_no_points_whatever_the_points_on_offer(
+        self, session
+    ):
+        """#839 — a preview's points follow the results module's rule, called, not restated.
+
+        Every position of the made-up configuration pays, so a non-finisher given its
+        position's points cannot pass by accident of where it stands: a DNF, a DNS and a DSQ
+        score nothing, and a classified driver scores its position's points (image spec,
+        results pictures; ``compute_points_for_session``).
+        """
+        from leaguebot.results.models.session_result import OutcomeModifier
+        from leaguebot.image.services.preview.image_preview_data import (
+            fabricate_qualifying_rows,
+            fabricate_race_rows,
+        )
+
+        fabricate = fabricate_race_rows if session == "race" else fabricate_qualifying_rows
+        points_map = {position: 30 - position for position in range(1, 21)}
+        rows = fabricate(self._drivers(6), {"Team": 900}, points_map, sources=_SOURCES)
+
+        not_classified = [row for row in rows if row.outcome is not OutcomeModifier.CLASSIFIED]
+        assert len(not_classified) == 2, [row.outcome for row in rows]
+        assert [row.points_awarded for row in not_classified] == [0, 0]
+        assert all(
+            row.points_awarded == points_map[row.finishing_position]
+            for row in rows
+            if row.outcome is OutcomeModifier.CLASSIFIED
+        )
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#839: the standings grid gives the fastest lap to the DSQ where its cycle lands on it",
+    )
+    def test_no_disqualified_driver_holds_a_grid_fastest_lap(self):
+        """#839 — where the grid's fastest-lap cycle lands on the DSQ, the driver just above
+        takes the lap, so a six-driver grid still marks a cell outside the podium (image spec,
+        standings pictures).
+
+        Fields of six and eleven are the two where the cycle reaches the last place, which a
+        large enough field gives to the DSQ.
+        """
+        from leaguebot.results.models.session_result import OutcomeModifier
+        from leaguebot.image.services.preview.image_preview_data import (
+            fabricate_standings_round_results,
+        )
+
+        ordinals = list(range(1, 11))
+        for count in (6, 11):
+            results = fabricate_standings_round_results(
+                ordinals,
+                {ordinal: "NORMAL" for ordinal in ordinals},
+                self._drivers(count),
+                {"Team": 900},
+                sources=_SOURCES,
+            )
+            races = [results[ordinal]["FEATURE_RACE"] for ordinal in ordinals]
+            for race in races:
+                for row in race:
+                    if row.outcome is OutcomeModifier.DSQ:
+                        assert row.fastest_lap is None, f"field of {count}: a DSQ set the lap"
+                        assert not row.fastest_lap_bonus, f"field of {count}: a DSQ scored it"
+                    if row.fastest_lap_bonus:
+                        assert row.outcome.is_fl_eligible, f"field of {count}: {row.outcome}"
+            holders = [
+                row.finishing_position
+                for race in races
+                for row in race
+                if row.fastest_lap_bonus
+            ]
+            if count == 6:
+                assert any(place > 3 for place in holders), (
+                    f"field of six: the fastest lap never fell outside the podium: {holders}"
+                )
+
 
 # ---------------------------------------------------------------------------
 # The standings preview's fabricated totals (#144)
