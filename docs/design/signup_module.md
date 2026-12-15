@@ -399,7 +399,7 @@ is told.
 | `signup.setting.nationality`, `.time_type`, `.time_image`, `.time_slot_add`, `.time_slot_remove`, `signup.setting.channel` | league | the commands |
 | `signup.close_time.add`, `.cancel`, `.modify` | league | the close-time group |
 | `module.on:signup`, `module.off:signup` | league | `/module enable` and `/module disable` |
-| `signup.open`, `signup.close` | league | `/signup open`; `/signup close` and its Confirm Close, the close timer, the restart |
+| `signup.open`, `signup.close` | league | `/signup open`; `/signup close` and its confirmation, the close timer, the restart |
 | `signup.close_timer.arm` | league | the restart, for a close time still ahead |
 | `signup.start`, `signup.end`, `signup.submit` | league | Sign Up, and `/signup start` for a fake driver; Cancel Signup, a Reject reason, a manager's `/signup cancel`, the 24 hours, a channel found gone; the last answer |
 | `signup.approve`, `signup.request_changes`, `signup.correction.choose`, `signup.correction.lapse` | league | the review's buttons; the five minutes' timer and the restart |
