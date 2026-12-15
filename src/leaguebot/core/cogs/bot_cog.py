@@ -832,6 +832,9 @@ class BotCog(commands.Cog):
         bot_user_id = self.bot.user.id
         who = f"{press.user.display_name} (<@{press.user.id}>)"
 
+        async def conclude(text: str) -> None:
+            await _close_progress(press.user, progress, text)
+
         async def close(ending: str, detail: str) -> None:
             await self._post_closing_line(log_channel, who, ending, detail)
 
@@ -843,6 +846,7 @@ class BotCog(commands.Cog):
                 bot_user_id,
                 targets,
                 report,
+                conclude,
                 close,
                 now=self.bot.change_queue.now(),
             ),
@@ -872,18 +876,23 @@ class BotCog(commands.Cog):
         log.warning("factory reset: the closing line could not be posted:\n%s", line)
 
 
-async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: datetime) -> None:
+async def _clean_up(
+    guild, bot_user_id: int, targets, report, conclude, close, *, now: datetime
+) -> None:
     """Run the clean-up, and say so where something it did not expect stops it.
 
-    However it ends, *close(ending, detail)* is then awaited once, to leave the reset's closing
-    line: after the clean-up, so that its deletions leave the line standing. *now* is the
-    moment the clean-up judges a message's age by.
+    *report* carries progress alone. However it ends, *conclude(text)* is awaited once with the
+    closing report to the owner, then *close(ending, detail)* once, to leave the reset's closing
+    line: after the clean-up, so that its deletions leave the line standing. *close* runs even
+    where *conclude* raises, a fault that is not Discord's refusal (a dropped connection) among
+    them: the closing line is the reset's one audit record. *now* is the moment the clean-up
+    judges a message's age by.
 
     A clean-up that stops part-way is caught whatever the fault, logged on the host in full, and
-    said so in the last report and the closing line, which a reset that ends in silence would not.
-    The last report names the step it stopped at, read from the last progress text the clean-up
-    reported, and the kind of fault in plain words (`describe_fault`), never the exception's own
-    text, as for any command's failure; the exception goes to the host's log.
+    said so in the closing report and the closing line, which a reset that ends in silence would
+    not. The closing report names the step it stopped at, read from the last progress text the
+    clean-up reported, and the kind of fault in plain words (`describe_fault`), never the
+    exception's own text, as for any command's failure; the exception goes to the host's log.
     """
     step: list[str] = []
 
@@ -899,16 +908,18 @@ async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: dat
         )
     except Exception as exc:  # noqa: BLE001 — the last report must say it stopped
         log.exception("factory reset: the Discord clean-up stopped")
-        # The owner's private progress message and the log channel's line both say the kind of
+        # The owner's closing report and the log channel's line both say the kind of
         # fault only, the detail staying in the host's log.
         at = f" while {step[0]}" if step else ""
-        await report(
-            f"⛔ Factory reset: the Discord clean-up stopped{at} — {describe_fault(exc)}."
-        )
-        await close(
-            "Clean-up stopped part-way",
-            f"Discord: the clean-up stopped: {describe_fault(exc)}.",
-        )
+        try:
+            await conclude(
+                f"⛔ Factory reset: the Discord clean-up stopped{at} — {describe_fault(exc)}."
+            )
+        finally:
+            await close(
+                "Clean-up stopped part-way",
+                f"Discord: the clean-up stopped: {describe_fault(exc)}.",
+            )
         return
     detail = (
         f"Discord: {outcome.channels_deleted} channel(s) and "
@@ -916,9 +927,12 @@ async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: dat
     )
     if outcome.faults:
         detail += "\n  " + "\n  ".join(outcome.faults)
-        await close("Clean-up finished with faults", detail)
-    else:
-        await close("Clean-up finished", detail)
+    try:
+        await conclude(factory_reset_service.finished_report(outcome))
+    finally:
+        await close(
+            "Clean-up finished with faults" if outcome.faults else "Clean-up finished", detail
+        )
 
 
 async def _open_progress(user: discord.User | discord.Member) -> discord.Message | None:
@@ -934,6 +948,51 @@ async def _open_progress(user: discord.User | discord.Member) -> discord.Message
     except discord.HTTPException:
         log.warning("factory reset: could not message %s; progress goes to the log only", user)
         return None
+
+
+async def _close_progress(
+    user: discord.User | discord.Member, progress: discord.Message | None, text: str
+) -> None:
+    """Tell the owner how the clean-up ended, as a new direct message, and remove the progress.
+
+    Off the change queue, as `_open_progress` is, for the same reason: this is the reply to the
+    owner's own command. Discord does not notify on an edit, so a clean-up of many minutes would
+    end unannounced were its result only edited into the progress message; a new message notifies.
+
+    The constraints, which a later reader might tune away:
+
+    - The first line of *text* goes to the host's log at INFO, whatever else happens.
+    - Where *progress* is None (the owner's direct messages were refused at the start), that is
+      all: no new message is tried.
+    - The new message is sent first, and the progress message deleted only once it is sent, so
+      that a failure between the two never leaves the owner with neither.
+    - Where the new message is refused, *text* is edited into the progress message instead and
+      that message is kept; where that edit is refused too, only the host's log has it.
+    - Where the progress message cannot be deleted, it is left, with a warning on the host. The
+      owner having deleted it already (`NotFound`) is no fault and is not warned of.
+    """
+    log.info("factory reset: %s", text.splitlines()[0])
+    if progress is None:
+        return
+    try:
+        await user.send(text)
+    except discord.HTTPException:
+        log.warning(
+            "factory reset: could not message %s the closing report; "
+            "it goes into the progress message",
+            user,
+        )
+        try:
+            await progress.edit(content=text)
+        except discord.HTTPException:
+            log.warning("factory reset: the progress message could not be edited")
+        return
+    try:
+        await progress.delete()
+    except discord.NotFound:
+        pass  # the owner deleted it already
+    except discord.HTTPException:
+        log.warning("factory reset: the progress message could not be deleted")
 
 
 def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:

@@ -1466,9 +1466,9 @@ The exceptions, each with its reason:
   results"): the first press claims the choice before its edit, so the message names that press's
   choice, and the press puts the message back, buttons and all, where the queue then refuses the
   choice or fails on it. The `_ConfigSelectView` docstring says when the claim is released.
-- **The factory reset's clean-up and its progress.** The reset empties the database the queue
-  lives in and leaves no log channel or roles for Retry and Discard, and its progress is the reply
-  to the owner's own command.
+- **The factory reset's clean-up, its progress and its closing report.** The reset empties the
+  database the queue lives in and leaves no log channel or roles for Retry and Discard, and its
+  progress and closing report are the reply to the owner's own command.
 - **The turn-away.** A message typed into a conversation's channel while an earlier turn there waits
   is answered at once with a note mentioning its author alone, and deleted
   (`OutputRouter.turn_away`). Each is tried once; a refusal of either is logged on the host and

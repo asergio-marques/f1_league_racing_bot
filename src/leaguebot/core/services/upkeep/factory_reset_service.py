@@ -246,11 +246,13 @@ async def clean_discord(
     channel; the author is checked message by message.
 
     **Progress is reported as it goes, and before each channel as well as after it**, through
-    *report* — the command edits one direct message to the owner with it. A run can take far
-    longer than an interaction lives: messages older than fourteen days are deleted one request
-    at a time, under Discord's rate limits. So if the process stops part-way, the last report
-    names the channel it was working in, and the ones before it were finished. A channel that
-    cannot be cleaned is reported and skipped rather than ending the run.
+    *report* — the command edits one direct message to the owner with it. *report* carries
+    progress alone: the closing report, `finished_report` of the outcome returned, is the
+    caller's to send. A run can take far longer than an interaction lives: messages older than
+    fourteen days are deleted one request at a time, under Discord's rate limits. So if the
+    process stops part-way, the last report names the channel it was working in, and the ones
+    before it were finished. A channel that cannot be cleaned is reported and skipped rather than
+    ending the run.
 
     Channels are visited in the order `gather_targets` gives, which is sorted, so a report
     of where it stopped reads the same against a second run.
@@ -286,7 +288,6 @@ async def clean_discord(
                 outcome.faults.append(f"#{channel.name} could not be cleared: {exc}")
         outcome.done += 1
 
-    await report(_finished(outcome))
     for fault in outcome.faults:
         log.warning("factory reset: %s", fault)
     log.info(
@@ -334,7 +335,8 @@ def _progress(outcome: CleanOutcome, doing: str) -> str:
     )
 
 
-def _finished(outcome: CleanOutcome) -> str:
+def finished_report(outcome: CleanOutcome) -> str:
+    """The closing report of a finished clean-up, held to one Discord message."""
     lines = [
         f"✅ Factory reset: Discord cleaned up — {outcome.channels_deleted} channel(s) "
         f"deleted and {outcome.messages_deleted} of the bot's message(s) deleted, across "

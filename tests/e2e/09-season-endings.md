@@ -645,20 +645,21 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       (`factory_reset_service.take_backup`), the same in both names. Where the bot could not send
       you a direct message, the last words read `in the host's log` instead. Either way the host's
       log records each stage of the progress below, as `factory reset: <its first line>`
-      (`BotCog._factory_reset`, `report`).
-    - **Direct message** from the bot, one message edited as the clean-up goes:
+      (`BotCog._factory_reset`, `report`, and `_close_progress` for the closing report).
+    - **Direct message** from the bot, a progress message edited as the clean-up goes:
       - first `🧹 Factory reset: starting the Discord clean-up.`;
       - then, before each channel it works,
         ```
         🧹 Factory reset: cleaning up Discord — <n> of <total> channel(s) done, now clearing #<channel name>.
         If this message stops changing, the clean-up stopped there; every channel before it was finished.
         ```
-      - last:
-        `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and <m: the messages deleted> of the bot's message(s) deleted, across <total> channel(s).`
-        No channel deleted: the bot deletes only the channels it created, a signup wizard's or a
-        round's results submission or amendment channel, and no round was run and no signup
-        window opened. Where a channel could not be cleaned, `These could not be cleaned:` and a
-        line `• <fault>` for each follow.
+    - **Direct message**, once the clean-up ends, a **new** one from the bot, so that Discord
+      notifies you, and the progress message above disappears:
+      `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and <m: the messages deleted> of the bot's message(s) deleted, across <total> channel(s).`
+      No channel deleted: the bot deletes only the channels it created, a signup wizard's or a
+      round's results submission or amendment channel, and no round was run and no signup
+      window opened. Where a channel could not be cleaned, `These could not be cleaned:` and a
+      line `• <fault>` for each follow.
     - **Discord:** every message **of the bot's** is deleted from the channels it posts to, in
       every season: the lineups, calendars, standings and attendance sheets of `00-base.md`
       step 37, the cancellation notices of step 5, and every line in `#bot-log`. A message of
@@ -674,7 +675,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     - **Host log**, at WARNING:
       `/bot factory-reset by <your user> (id=<your id>): the league was erased; backup at <path of bot.factory-<moment>.db>`.
 
-39. **Optional, and only until the direct message of step 38 reads `✅ Factory reset: Discord cleaned up`.**
+39. **Optional, and only until the bot's closing direct message of step 38 (`✅ Factory reset: Discord cleaned up`) arrives.**
     A clean-up of a few hundred recent messages may finish before you can run this; if it has,
     skip the step. If the first command below is not refused, the clean-up had finished: skip the
     second.
@@ -720,15 +721,16 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     - **Reply:** ``⛔ This server has not been set up yet. A server administrator must run `/bot init`.``
     - **Log:** nothing in `#bot-log`; the host's log records it. The bot serves no server.
 
-42. **A repeat.** Once the direct message of step 38 reads `✅ Factory reset: Discord cleaned up`,
+42. **A repeat.** Once the bot's closing direct message of step 38 (`✅ Factory reset: Discord cleaned up`) has arrived,
     **Do:** `/bot factory-reset`, then press `💥 Erase everything` on its panel.
 
     **Expect:**
     - **Reply:** as step 38, the panel and its close included, a new `<moment>` in both names. A second reset is not refused: it
       runs on the fresh install, and takes a backup of it.
-    - **Direct message:** a new one, `🧹 Factory reset: starting the Discord clean-up.`, edited to
-      `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and 0 of the bot's message(s) deleted, across 0 channel(s).`
-      The fresh database names no channel, so the clean-up visits none.
+    - **Direct message:** a new progress message, `🧹 Factory reset: starting the Discord clean-up.`,
+      then a further new one,
+      `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and 0 of the bot's message(s) deleted, across 0 channel(s).`,
+      and the first is deleted. The fresh database names no channel, so the clean-up visits none.
     - **Log:** nothing in `#bot-log`: there is no log channel to post the closing line to. The
       closing line of step 38 still stands there. The host's log has, at WARNING,
       ```
@@ -755,4 +757,5 @@ lock and the pre-restore copies. It does not name the factory reset's backups: d
 `bot.factory-*.db` and `scheduler.factory-*.db` from the bot host folder by hand, or keep them
 elsewhere, since nothing in the bot reads them.
 
-The direct messages of steps 38 and 42 stay in your inbox; the clean-up never deletes them.
+The progress messages of steps 38 and 42 are deleted once each clean-up ends; the closing `✅`
+message of each stays in your inbox, and the clean-up never deletes it.

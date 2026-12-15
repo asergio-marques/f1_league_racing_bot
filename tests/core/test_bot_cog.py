@@ -2453,9 +2453,27 @@ OWNER_ID = 77
 
 
 def _owner_interaction(user_id: int = OWNER_ID) -> MagicMock:
+    """The server owner's command. Each direct message sent to the owner is a fresh message;
+    every send, edit and delete of one is noted in order on `user.dm_log`, as (what, which, text),
+    *which* counting the messages sent from 0."""
     interaction = _deferred(_interaction())
     interaction.user.id = user_id
-    interaction.user.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
+    dm_log: list[tuple[str, int, str | None]] = []
+    interaction.user.dm_log = dm_log
+
+    async def send(content: str, **_kwargs: Any) -> MagicMock:
+        which = sum(1 for what, _, _ in dm_log if what == "sent")
+        dm_log.append(("sent", which, content))
+
+        async def edit(*, content: str, **_kwargs: Any) -> None:
+            dm_log.append(("edited", which, content))
+
+        async def delete(**_kwargs: Any) -> None:
+            dm_log.append(("deleted", which, None))
+
+        return MagicMock(edit=AsyncMock(side_effect=edit), delete=AsyncMock(side_effect=delete))
+
+    interaction.user.send = AsyncMock(side_effect=send)
     interaction.guild = MagicMock()
     interaction.guild.owner_id = OWNER_ID
     interaction.guild.get_channel = MagicMock(return_value=None)
@@ -2582,12 +2600,18 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
     the change queue's time. The wipe clears what the bot holds in memory through the bot's own
     hook for it, called once. The press is told the backup's name and that progress comes by
-    direct message."""
+    direct message. Once the clean-up ends, its closing report reaches the owner as a new direct
+    message, which notifies, and only then is the progress message deleted (#872). The log
+    channel's closing line, "Clean-up finished", is posted once, after the closing report."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
     cog = BotCog(bot)
     interaction = _owner_interaction()
+    bot.output_router.post_log = AsyncMock(
+        side_effect=lambda line, **_kwargs: interaction.user.dm_log.append(("logged", -1, line))
+        or True
+    )
 
     press = await _run(cog, interaction)
 
@@ -2598,9 +2622,20 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     reply = _outcome(press)
     assert backups[0] in reply
     assert "direct message" in reply
-    progress = interaction.user.send.return_value
-    assert progress.edit.await_args_list[-1].kwargs["content"].startswith("✅")
     bot.in_memory_state_cleared.call.assert_called_once_with()
+    dm_log = interaction.user.dm_log
+    sent = [(which, text) for what, which, text in dm_log if what == "sent"]
+    assert [which for which, _ in sent] == [0, 1]
+    assert sent[0][1] == "🧹 Factory reset: starting the Discord clean-up."
+    assert sent[1][1].startswith("✅ Factory reset: Discord cleaned up")
+    assert [entry for entry in dm_log if entry[0] == "deleted"] == [("deleted", 0, None)]
+    assert dm_log.index(("deleted", 0, None)) > dm_log.index(("sent", 1, sent[1][1]))
+    assert not any(
+        what == "edited" and str(text).startswith("✅") for what, _, text in dm_log
+    )
+    [logged] = [i for i, (what, _, _) in enumerate(dm_log) if what == "logged"]
+    assert "/bot factory-reset | Clean-up finished\n" in str(dm_log[logged][2])
+    assert logged > dm_log.index(("sent", 1, sent[1][1]))
 
 
 @pytest.mark.parametrize(
@@ -2629,9 +2664,12 @@ async def test_the_factory_reset_reply_names_the_restart_for_driver_under_test_m
     assert ("/driver" in reply) is ("/signup" in reply) is bool(test_mode)
 
 
-async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path):
+async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path, caplog):
     """The owner, whose direct messages are closed, runs /bot factory-reset and presses "💥 Erase
-    everything": the press is told progress goes to the host's log, and the league is erased."""
+    everything": the press is told progress goes to the host's log, and the league is erased.
+    The closing report goes to the host's log too, and no direct message is tried for it: the
+    owner was messaged once, at the start, and refused (#872)."""
+    caplog.set_level(logging.INFO, logger="leaguebot.core.cogs.bot_cog")
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     cog = BotCog(_resetting_bot(db_path, tmp_path))
@@ -2644,12 +2682,21 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
 
     assert "host's log" in _outcome(press)
     assert await ConfigService(db_path).get_league_server_id() is None
+    assert any(
+        record.getMessage().startswith("factory reset: ✅ Factory reset: Discord cleaned up")
+        for record in caplog.records
+        if record.name == "leaguebot.core.cogs.bot_cog"
+    ), [record.getMessage() for record in caplog.records]
+    interaction.user.send.assert_awaited_once()
 
 
 async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatch):
-    """The clean-up breaks on a fault in the bot while deleting #race-control: the owner's
-    progress message says it stopped, at that channel, and the kind of fault in plain words,
-    never the error's own text."""
+    """The clean-up breaks on a fault in the bot while deleting #race-control. The progress
+    message was edited to name #race-control before the fault; the closing report then reaches
+    the owner as a new direct message saying it stopped, at that channel, and the kind of fault
+    in plain words, never the error's own text; and the progress message is deleted after it
+    (#872). The log channel's closing line, "Clean-up stopped part-way", is posted once, after
+    the closing report."""
     from leaguebot.core.services.upkeep import factory_reset_service
     from leaguebot.framework.utils.interaction_errors import describe_fault
 
@@ -2669,16 +2716,217 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     monkeypatch.setattr(factory_reset_service, "clean_discord", broken)
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
     interaction = _owner_interaction()
+    bot.output_router.post_log = AsyncMock(
+        side_effect=lambda line, **_kwargs: interaction.user.dm_log.append(("logged", -1, line))
+        or True
+    )
 
     await _run(cog, interaction)
 
-    last = interaction.user.send.return_value.edit.await_args_list[-1].kwargs["content"]
+    dm_log = interaction.user.dm_log
+    [logged] = [i for i, (what, _, _) in enumerate(dm_log) if what == "logged"]
+    assert "/bot factory-reset | Clean-up stopped part-way\n" in str(dm_log[logged][2])
+    del dm_log[logged]
+    assert logged == len(dm_log), "the closing line is posted after the closing report"
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    assert edits and "#race-control" in str(edits[-1])
+    assert not str(edits[-1]).startswith("⛔")
+    sent = [text for what, _, text in dm_log if what == "sent"]
+    assert len(sent) == 2
+    last = str(sent[-1])
+    assert dm_log[-2:] == [("sent", 1, last), ("deleted", 0, None)]
+    assert last.startswith("⛔")
     assert "stopped" in last
     assert "#race-control" in last
     assert describe_fault(fault) in last
     assert "gateway lost" not in last
+
+
+async def test_a_clean_up_cut_short_leaves_the_progress_message_naming_where_it_stopped(
+    tmp_path, monkeypatch
+):
+    """The owner runs /bot factory-reset and presses "💥 Erase everything". The clean-up edits
+    the progress direct message to name #race-control, and is cut short while deleting it, as
+    when the bot is shut down mid-clean-up. No closing report is sent and the progress message is
+    not deleted: it still names #race-control, the one record of where the clean-up stopped
+    (#872)."""
+    import asyncio
+    import contextlib
+
+    from leaguebot.core.services.upkeep import factory_reset_service
+
+    clean_discord = factory_reset_service.clean_discord
+    deleting = asyncio.Event()
+
+    async def held(**_kwargs: Any) -> None:
+        deleting.set()
+        await asyncio.Event().wait()
+
+    channel = MagicMock()
+    channel.name = "race-control"
+    channel.delete = AsyncMock(side_effect=held)
+
+    async def cut_short(guild, bot_user_id, _targets, report, *, now):
+        guild.get_channel = MagicMock(return_value=channel)
+        return await clean_discord(
+            guild, bot_user_id, factory_reset_service.DiscordTargets(created=(40,), channels=()),
+            report, now=now,
+        )
+
+    monkeypatch.setattr(factory_reset_service, "clean_discord", cut_short)
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    cog = BotCog(_resetting_bot(db_path, tmp_path))
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+    await view.confirm.callback(_owner_press(cog.bot, interaction))
+    await asyncio.wait_for(deleting.wait(), timeout=5)
+
+    cog._clean_up.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await cog._clean_up
+    await _settle()
+
+    dm_log = interaction.user.dm_log
+    assert [text for what, _, text in dm_log if what == "sent"] == [
+        "🧹 Factory reset: starting the Discord clean-up."
+    ]
+    assert not any(what == "deleted" for what, _, _ in dm_log)
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    assert edits and "now deleting #race-control." in str(edits[-1])
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        pytest.param("closing-dm", id="closing-dm-refused"),
+        pytest.param("delete", id="progress-delete-refused"),
+        pytest.param("already-gone", id="progress-already-deleted"),
+    ],
+)
+async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_owner_told(
+    tmp_path, caplog, refused
+):
+    """The owner runs /bot factory-reset, presses "💥 Erase everything", and the progress direct
+    message opens. As the clean-up ends, Discord refuses one step of the closing report (#872):
+
+    *closing-dm*: the new direct message carrying the `✅` report is refused. The progress message
+    is edited to the report instead and kept, and the host's log carries a warning.
+    *delete*: the progress message cannot be deleted. The `✅` report still arrives as a new
+    direct message, the progress message is left as it is, and the host's log carries a warning.
+    *already-gone*: the owner deleted the progress message already. The `✅` report arrives as a
+    new direct message and no warning is logged.
+
+    Either way the league is erased and the closing line is posted in the log channel."""
+    caplog.set_level(logging.INFO, logger="leaguebot.core.cogs.bot_cog")
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    send = interaction.user.send.side_effect
+    messages: list[MagicMock] = []
+
+    async def refusing(content: str, **kwargs: Any) -> MagicMock:
+        if refused == "closing-dm" and content.startswith("✅"):
+            raise discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "closed")
+        message = await send(content, **kwargs)
+        messages.append(message)
+        if refused == "delete":
+            message.delete.side_effect = discord.Forbidden(
+                MagicMock(status=403, reason="Forbidden"), "Missing Access"
+            )
+        elif refused == "already-gone":
+            message.delete.side_effect = discord.NotFound(
+                MagicMock(status=404, reason="Not Found"), "Unknown Message"
+            )
+        return message
+
+    interaction.user.send.side_effect = refusing
+
+    await _run(cog, interaction)
+
+    dm_log = interaction.user.dm_log
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    sent = [text for what, _, text in dm_log if what == "sent"]
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "leaguebot.core.cogs.bot_cog"
+        and record.levelno == logging.WARNING
+        and "the league was erased" not in record.getMessage()
+    ]
+    assert interaction.user.send.await_count == 2
+    assert not any(what == "deleted" for what, _, _ in dm_log)
+    if refused in ("delete", "already-gone"):
+        assert messages[0].delete.await_count == 1
+    if refused == "closing-dm":
+        assert sent == ["🧹 Factory reset: starting the Discord clean-up."]
+        assert str(edits[-1]).startswith("✅ Factory reset: Discord cleaned up")
+    else:
+        assert len(sent) == 2 and str(sent[1]).startswith("✅ Factory reset: Discord cleaned up")
+        assert not any(str(text).startswith("✅") for text in edits)
+    if refused == "already-gone":
+        assert warnings == []
+    else:
+        assert warnings, "the refusal is warned of on the host"
+    assert await ConfigService(db_path).get_league_server_id() is None
+    [call] = bot.output_router.post_log.await_args_list
+    assert "/bot factory-reset | Clean-up finished" in str(call.args[0])
+
+
+@pytest.mark.parametrize(
+    ("ending", "closing_line"),
+    [
+        pytest.param("finished", "Clean-up finished", id="clean-up-finished"),
+        pytest.param("stopped", "Clean-up stopped part-way", id="clean-up-stopped-part-way"),
+    ],
+)
+async def test_a_closing_report_lost_to_a_dropped_connection_still_leaves_the_closing_line(
+    tmp_path, monkeypatch, caplog, ending, closing_line
+):
+    """The owner runs /bot factory-reset, presses "💥 Erase everything", and the progress direct
+    message opens. The clean-up *ending* (finishes, or is stopped part-way by a fault it
+    catches), and sending the owner's closing report fails on a dropped connection, a fault that
+    is not Discord's refusal (#872). The log channel still gets its closing line, *closing_line*,
+    the reset's one audit record; the dropped connection reaches the host's log; and the
+    progress message is left as it was, neither edited to the report nor deleted."""
+    import aiohttp
+
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    _clean_up_ending(monkeypatch, bot, ending)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    send = interaction.user.send.side_effect
+    dropped = aiohttp.ServerDisconnectedError()
+
+    async def dropping(content: str, **kwargs: Any) -> MagicMock:
+        if content.startswith(("✅", "⛔")):
+            raise dropped
+        return await send(content, **kwargs)
+
+    interaction.user.send.side_effect = dropping
+
+    await _run(cog, interaction)
+
+    assert interaction.user.send.await_count == 2
+    assert interaction.user.dm_log == [
+        ("sent", 0, "🧹 Factory reset: starting the Discord clean-up.")
+    ]
+    [call] = bot.output_router.post_log.await_args_list
+    assert f"/bot factory-reset | {closing_line}\n" in str(call.args[0])
+    assert any(
+        record.levelno >= logging.ERROR and record.exc_info and record.exc_info[1] is dropped
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
+    assert await ConfigService(db_path).get_league_server_id() is None
 
 
 @pytest.mark.parametrize("when", ["command", "press"])
