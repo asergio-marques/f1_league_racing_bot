@@ -305,7 +305,6 @@ def _assert_refusal_recorded(cog, interaction) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the amend review's panel is not yet the shared confirm-or-keep panel")
 async def test_the_panel_shows_the_staged_changes():
     """The diff is the whole basis for the decision — an admin approving a blank panel is
     approving whatever happens to be staged. The panel is the bot's shared confirm-or-keep
@@ -479,7 +478,6 @@ async def test_the_panel_does_not_refuse_the_button():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the amend review's approval does not yet close with the shared confirmed line")
 async def test_approving_asks_the_queue_for_the_season_s_approval():
     """One ask, of the points approval's kind, naming the season by id and number, through
     the press of "📝 Approve the changes" and under the command's name. The panel itself reads
@@ -504,7 +502,6 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the amend review's Keep it does not yet close with the shared kept line")
 async def test_rejecting_leaves_amendment_mode_active():
     """Rejection, now "Keep it", is "not these changes", not "abandon the amendment" —
     conflating the two would throw away an evening's staging on a misread button. The panel

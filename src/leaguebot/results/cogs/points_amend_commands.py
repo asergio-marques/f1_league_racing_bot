@@ -32,25 +32,27 @@ from leaguebot.results.services.points.points_amendment_change import (
 from leaguebot.results.services.points.points_paste import bulk_refusal, parse_bulk_lines
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.interaction_errors import describe
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.league_bot import bot_of
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.core.utils.season_gate import season_for_command
 from leaguebot.utils.messages import chunk_message
 from leaguebot.image.services.render.image_drawing import as_image_drawing
 
-#: What a Reject, and the amend review panel's lapse, leave beneath their line in the log channel.
+#: What Keep it, and the amend review panel's lapse, leave beneath their line in the log channel.
 _NOTHING_APPROVED = (
     "Nothing has been approved. The staged changes and amendment mode remain. "
     "Run /results amend review again."
 )
 
-#: How long the amend review panel waits for Approve or Reject before it lapses.
+#: How long the amend review panel waits for an answer before it lapses.
 _AMEND_REVIEW_LAPSE_SECONDS = 300
+#: What the amend review panel reads once Keep it is pressed.
+_AMEND_REVIEW_KEPT = "\u21a9\ufe0f Kept. Modification store and amendment mode remain active."
 #: What the lapsed amend review panel tells the admin who ran it.
 _AMEND_REVIEW_LAPSED = (
     "\u231b This review lapsed after five minutes. Nothing has been approved. The staged "
@@ -58,15 +60,18 @@ _AMEND_REVIEW_LAPSED = (
 )
 
 
-class _AmendReviewView(OneShotView):
-    """The amend review's panel: approve the staged changes, or reject them.
+class _AmendReviewView(AskOnConfirmView):
+    """The amend review's panel: approve the staged changes, or keep them staged.
 
-    **A league admin's**, as the command that posts it is, and sent only to them. It closes in
-    place, with no buttons, on an approval asked for, a rejection and a lapse (`OneShotView`).
-    The panel is bound to the follow-up that carries it, so that its own text is what is
-    replaced: the command's token lasts fifteen minutes, and the lapse comes after five. A lapse
-    is recorded with one line naming who ran the review, and the approval is the change's from
-    the press on: every check, the approval and its replies are the queue's (#439).
+    The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`):
+    **📝 Approve the changes** closes the panel and asks the season's approval, and **Keep it**
+    and a lapse change nothing, are recorded and close it in place.
+
+    **A league admin's**, as the command that posts it is, and sent only to them. The panel is
+    bound to the follow-up that carries it, so that its own text is what is replaced: the
+    command's token lasts fifteen minutes, and the lapse comes after five, in its own words
+    (`_AMEND_REVIEW_LAPSED`). The approval is the change's from the press on: every check, the
+    approval and its replies are the queue's (#439).
     """
 
     def __init__(
@@ -78,47 +83,18 @@ class _AmendReviewView(OneShotView):
         what: str,
         season: Season,
     ) -> None:
-        self._queue = change_queue
-        self._command = what
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=what,
-            lapse_detail=_NOTHING_APPROVED,
+            question_kind=POINTS_AMENDMENT,
+            payload={"season_id": season.id, "season_number": season.season_number},
+            confirm_label="\U0001f4dd Approve the changes",
+            kept_text=_AMEND_REVIEW_KEPT,
+            not_done_detail=_NOTHING_APPROVED,
             lapse_text=_AMEND_REVIEW_LAPSED,
             timeout=_AMEND_REVIEW_LAPSE_SECONDS,
-        )
-        self._season = season
-
-    @discord.ui.button(label="\u2705 Approve", style=discord.ButtonStyle.success)
-    async def approve(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "\u2705 Approval asked for. The outcome follows.")
-        # The queue's acknowledgement follows the press, whose response closing the panel has
-        # spent (#439). Every check, the approval and its replies are the change's.
-        await self._queue.ask(
-            POINTS_AMENDMENT,
-            {"season_id": self._season.id, "season_number": self._season.season_number},
-            interaction=interaction,
-            what=self._command,
-        )
-
-    @discord.ui.button(label="\u274c Reject", style=discord.ButtonStyle.danger)
-    async def reject(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(
-            interaction,
-            "\u2139\ufe0f Amendment rejected. Modification store and amendment mode remain active.",
-        )
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=self._command,
-            lapsed=False,
-            detail=_NOTHING_APPROVED,
         )
 
 
@@ -451,7 +427,7 @@ class PointsAmendCommands(ResultsSubgroup):
         )
         # Nothing is cut (#722): a panel too long for one message goes in as many as it needs, the
         # buttons and the question on the last, which is the one the panel closes in place.
-        *earlier, last = chunk_message(f"{diff}\n\nApprove or reject these changes?")
+        *earlier, last = chunk_message(f"{diff}\n\nApprove these changes? **Keep it** leaves them staged, with amendment mode still on.")
         for part in earlier:
             await interaction.followup.send(part, ephemeral=True)
         posted = await interaction.followup.send(

@@ -498,7 +498,9 @@ def _cog_with_season(db_path, season_id):
     # The live season, with a stage: `/results amend` reads one now and is refused once
     # the season is pending completion or has ended (issue #224).
     cog.bot.season_service.get_setup_or_active_season = AsyncMock(
-        return_value=SimpleNamespace(id=season_id, stage=SeasonStage.ONGOING)
+        return_value=SimpleNamespace(
+            id=season_id, season_number=1, stage=SeasonStage.ONGOING
+        )
     )
     return cog
 
@@ -716,10 +718,6 @@ async def test_the_amend_review_panel_warns_of_each_sanction_approving_applies(d
     }]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#830: the amend review's question still asks to approve or reject",
-)
 async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_every_line(
     db_path, season
 ):
