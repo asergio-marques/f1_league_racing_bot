@@ -212,10 +212,11 @@ async def pack(
     The refusals are judged in the transaction that clears the server, so that no change can
     start between the judging and the clear. *bot_packed* is the bot's hook for the modules' own
     clear, called once on the pack's connection, after the refusals and before the claim is
-    released; the command's catch of `PackRefused` holds that hook, which is harmless because
-    `PackRefused` is raised by this module alone, so no hook's fault can be taken for it. A part
-    hands back the ids of the scheduled jobs it keeps under `KEPT_JOB_IDS`; the pack clears every
-    other scheduled job, and keeps the union of what the parts handed back.
+    released; the catch of `PackRefused` in `BotCog._pack`, the handler of the panel's press,
+    holds that hook, which is harmless because `PackRefused` is raised by this module alone, so
+    no hook's fault can be taken for it. A part hands back the ids of the scheduled jobs it keeps
+    under `KEPT_JOB_IDS`; the pack clears every other scheduled job, and keeps the union of what
+    the parts handed back.
 
     *in_memory_state_cleared*, the bot's hook for the clear, where given with *queue*, has its
     in-memory league state dropped too; the command passes both, the queue being handed on to
