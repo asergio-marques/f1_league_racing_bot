@@ -2876,6 +2876,56 @@ async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_o
     assert "/bot factory-reset | Clean-up finished" in str(call.args[0])
 
 
+@pytest.mark.parametrize(
+    ("ending", "closing_line"),
+    [
+        pytest.param("finished", "Clean-up finished", id="clean-up-finished"),
+        pytest.param("stopped", "Clean-up stopped part-way", id="clean-up-stopped-part-way"),
+    ],
+)
+async def test_a_closing_report_lost_to_a_dropped_connection_still_leaves_the_closing_line(
+    tmp_path, monkeypatch, caplog, ending, closing_line
+):
+    """The owner runs /bot factory-reset, presses "💥 Erase everything", and the progress direct
+    message opens. The clean-up *ending* (finishes, or is stopped part-way by a fault it
+    catches), and sending the owner's closing report fails on a dropped connection, a fault that
+    is not Discord's refusal (#872). The log channel still gets its closing line, *closing_line*,
+    the reset's one audit record; the dropped connection reaches the host's log; and the
+    progress message is left as it was, neither edited to the report nor deleted."""
+    import aiohttp
+
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    _clean_up_ending(monkeypatch, bot, ending)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    send = interaction.user.send.side_effect
+    dropped = aiohttp.ServerDisconnectedError()
+
+    async def dropping(content: str, **kwargs: Any) -> MagicMock:
+        if content.startswith(("✅", "⛔")):
+            raise dropped
+        return await send(content, **kwargs)
+
+    interaction.user.send.side_effect = dropping
+
+    await _run(cog, interaction)
+
+    assert interaction.user.send.await_count == 2
+    assert interaction.user.dm_log == [
+        ("sent", 0, "🧹 Factory reset: starting the Discord clean-up.")
+    ]
+    [call] = bot.output_router.post_log.await_args_list
+    assert f"/bot factory-reset | {closing_line}\n" in str(call.args[0])
+    assert any(
+        record.levelno >= logging.ERROR and record.exc_info and record.exc_info[1] is dropped
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
+    assert await ConfigService(db_path).get_league_server_id() is None
+
+
 @pytest.mark.parametrize("when", ["command", "press"])
 async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path, when):
     """The league is set up on server 4242, and a first reset's clean-up is still running.
