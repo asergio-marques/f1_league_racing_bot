@@ -1622,7 +1622,6 @@ def test_bot_init_requires_the_league_admin_role():
     assert parameter.required
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 def test_discord_describes_the_manager_role_in_a_league_manager_s_words():
     """What Discord's command list shows a league beside `/bot init` and `/bot manager-role`: the
     role's option on `/bot init` is `manager_role`, and no option there is still called
