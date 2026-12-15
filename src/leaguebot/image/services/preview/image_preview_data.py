@@ -171,6 +171,9 @@ def fabricate_race_rows(
     """A believable race classification over *drivers*.
 
     The leader carries a total race time; everyone else an interval growing with position.
+    The time is the total the game reports, its in-game penalty already inside it, so the
+    lead-lap finishers stand in the order of their totals whichever of them carries the
+    penalty; the results module stores the base beneath it (#839).
     A driver who did not finish is placed behind every finisher, as the results module
     renumbers them, so the outcome literal is drawn where a league would actually see it.
 
@@ -197,18 +200,18 @@ def fabricate_race_rows(
     lapped_position = count - non_finishers if count >= 4 else None
     for position, driver in enumerate(drivers, start=1):
         outcome = "CLASSIFIED"
-        base_time_ms: int | None = 3_723_000 + (position - 1) * 1_800
+        total_time_ms: int | None = 3_723_000 + (position - 1) * 1_800
         laps_behind = None
 
         if position == dsq_position:
             outcome = "DSQ"
-            base_time_ms = None
+            total_time_ms = None
         elif position == dnf_position:
             outcome = "DNF"
-            base_time_ms = None
+            total_time_ms = None
         elif position == lapped_position:
             laps_behind = 1
-            base_time_ms = None
+            total_time_ms = None
 
         # One entry carrying a penalty the game applied, and the rest none.
         ingame_penalty_ms = 5_000 if position == 3 else 0
@@ -220,9 +223,7 @@ def fabricate_race_rows(
                     getattr(driver, "team_key", "") or driver.team_name, 0
                 ),
                 outcome=outcome,
-                total_time_ms=(
-                    None if base_time_ms is None else base_time_ms + ingame_penalty_ms
-                ),
+                total_time_ms=total_time_ms,
                 laps_behind=laps_behind,
                 ingame_time_penalties_ms=ingame_penalty_ms,
                 fastest_lap="1:29.145" if position == fastest_lap_position else None,

@@ -235,7 +235,6 @@ class TestStandingsScatter:
                 f"qualifying of {count}: {qualifying_order}"
             )
 
-    @pytest.mark.xfail(strict=True, reason="#839: the penalty is added after the order is set")
     def test_the_lead_lap_finishers_stand_in_order_of_their_total_time(self):
         """#839 — a lead-lap finisher's total time, penalty included, grows down the table.
 
