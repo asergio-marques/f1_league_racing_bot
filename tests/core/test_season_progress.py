@@ -606,26 +606,39 @@ async def test_core_lays_out_the_progress_each_module_hands_the_status(tmp_path,
     assert handed == [([1, 2, 3], NOW, {(1, "results")})] * 2
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#717: a clean-up a division's cancellation removed reads passed over, not no timer",
+)
 async def test_the_status_lists_a_called_off_round_and_reads_a_round_without_a_track_as_mystery(
     tmp_path, jobs
 ) -> None:
     """Division A has round 1, with no track yet, racing in three days; round 2 (Jeddah), in five
     days but called off; and round 3 (Miami), raced yesterday and ended because every session was
-    entered as not held. Division B was cancelled. A stand-in module reads every round's step A
-    done. Division A's rounds are listed by race time: round 3 with its line (it was raced, not
-    called off), round 1 with "Mystery" for its track and its line, and round 2 as the one line
-    "called off". Division B's line marks it cancelled."""
+    entered as not held. Division B was cancelled after round 5 (Monza) was raced twelve hours
+    ago, now awaiting its results, and called off round 4 (Imola), which was to race in three days;
+    the cancellation removed round 5's clean-ups, so the scheduler holds no job for them. A
+    stand-in module reads every round's step A done, and two more hand round 5 its forecast
+    clean-up and its check-in clean-up still pending. Division A's rounds are listed by race time:
+    round 3 with its line (it was raced, not called off), round 1 with "Mystery" for its track and
+    its line, and round 2 as the one line "called off". Division B's line marks it cancelled with
+    no round remaining; round 5 keeps its lines, its two clean-ups passed over and neither without
+    a timer, and round 4 is the one line "called off". No remedy closes the status."""
     db_path = await _season(tmp_path, [
         {"id": 1, "at": at(days=3), "track": None},
         {"id": 2, "at": at(days=5), "track": "Jeddah", "status": "CANCELLED"},
         {"id": 3, "at": at(days=-1), "track": "Miami", "status": "CANCELLED", "not_held": True},
-        {"id": 4, "at": at(days=3), "track": "Imola", "division": 2},
-    ])
+        {"id": 4, "at": at(days=3), "track": "Imola", "division": 2, "status": "CANCELLED"},
+        {"id": 5, "at": at(hours=-12), "track": "Monza", "division": 2,
+         "status": "AWAITING_RESULTS"},
+    ], weather=True, attendance=True)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET status = 'CANCELLED' WHERE id = 2")
         await db.commit()
     hook = _progress_hook(
-        {rid: _progress("Stand-in", None, ("Step A", "kind_a", "DONE")) for rid in (1, 2, 3, 4)}
+        {rid: _progress("Stand-in", None, ("Step A", "kind_a", "DONE")) for rid in range(1, 6)},
+        {5: _progress("Forecasts", None, ("Clean-up", "cleanup", "PENDING"))},
+        {5: _progress("Check-in", None, ("Clean-up", "rsvp_cleanup", "PENDING"))},
     )
 
     status = await _status(db_path, jobs, progress=hook)
@@ -635,7 +648,20 @@ async def test_the_status_lists_a_called_off_round_and_reads_a_round_without_a_t
         [f"**Round 1** · Mystery · {ts(at(days=3))}", f"Stand-in — {DONE} Step A done"],
         [f"**Round 2** · Jeddah · {CALLED_OFF} called off"],
     ]
-    assert "CANCELLED" in division_line(status, "Division B").upper()
+    division_b = division_line(status, "Division B")
+    assert "CANCELLED" in division_b.upper()
+    assert division_b.endswith(f"{NEXT} Next round: None remaining")
+    assert round_blocks(status, "Division B") == [
+        [
+            f"**Round 5** · Monza · {ts(at(hours=-12))}",
+            f"Stand-in — {DONE} Step A done",
+            f"Forecasts — {PASSED_OVER} Clean-up passed over",
+            f"Check-in — {PASSED_OVER} Clean-up passed over",
+        ],
+        [f"**Round 4** · Imola · {CALLED_OFF} called off"],
+    ]
+    assert "no timer" not in status
+    assert REARM_REMEDY not in status
 
 
 @pytest.mark.parametrize("stage, header", [
