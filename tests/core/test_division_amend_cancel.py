@@ -622,9 +622,10 @@ async def _approve_the_season(db) -> None:
         ),
         pytest.param(
             "amend", {"tier": 3}, _amend_am_to_tier_3, None,
-            "⛔ A division with tier **3** already exists in this setup.",
+            "⛔ A division with tier **3** already exists in this season.",
             [("Pro", 1, 555), ("Am", 3, 556)], [_amend_line("Am", "tier: 3 (was 2)")],
             id="amend-a-second-amendment-onto-the-same-tier",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
         pytest.param(
             "amend", {"tier": 3}, None, _delete_pro,
@@ -886,8 +887,9 @@ async def test_every_division_rename_and_amend_refusal_is_recorded(
         pytest.param(-1, "⛔ Tier must be 1 or higher.", id="negative"),
         pytest.param(
             2,
-            "⛔ A division with tier **2** already exists in this setup.",
+            "⛔ A division with tier **2** already exists in this season.",
             id="another_divisions_tier",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
     ],
 )
