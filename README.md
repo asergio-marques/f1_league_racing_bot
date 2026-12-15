@@ -862,6 +862,8 @@ are no results to wait for, so nothing holds the season open.
 
 At least one optional field must be provided. Amending `scheduled_at` automatically re-sorts and renumbers all rounds in the division.
 
+> **Before placements** (in configuration, waiting or signups) `/round amend` is refused: it can only be used once the season is in placements.
+>
 > **While the season is in placements**, `/round amend` changes a round of the season being set up, with no confirmation: such a round has no forecasts, check-in or timed work to weigh. It is a change on the queue like the other setup commands (see [Season Setup Workflow](#season-setup-workflow)). A moment another round of the division already holds is refused — two rounds of one division cannot share a start time — and the reply names the round by its number after the division is renumbered. A mystery round loses its track whatever is amended, and a track given to one is refused. What follows describes a round of the season being raced.
 
 | Parameter | Type | Required | Description |
