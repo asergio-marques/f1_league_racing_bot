@@ -675,20 +675,24 @@ async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row
     }
 
 
-@pytest.mark.parametrize("profile,team_role", [
-    pytest.param(LEWIS, ALPHA_ROLE, id="full-time-driver"),
-    pytest.param(STAND_IN, RESERVE_ROLE, marks=pytest.mark.xfail(strict=True, reason=(
+#: Whose autosack is saved: each case is ``(the driver, the role of the team they sit in, the role
+#: the save must name to take back, or None where another test pins it)``. Lewis's Alpha role is
+#: pinned by `test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing`.
+@pytest.mark.parametrize("profile,team_role,revoked", [
+    pytest.param(LEWIS, ALPHA_ROLE, None, id="full-time-driver"),
+    pytest.param(STAND_IN, RESERVE_ROLE, RESERVE_ROLE, marks=pytest.mark.xfail(strict=True, reason=(
         "#840: a Reserve-team driver is never owed an autosack"
     )), id="reserve-team-driver"),
 ])
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(
-    tmp_path, profile, team_role,
+    tmp_path, profile, team_role, revoked,
 ):
     """The driver (Lewis, full-time in Alpha, or the stand-in, in the Reserve team) is over the
     autosack threshold. Saving the autosack on the save handed takes them back to Not Signed Up
     with no placement on that save, records the sack on their attendance row for the round, and
-    names their team's role among those to take back, and commits nothing: rolled back, they are
-    still seated and their row records no sanction. No role is changed and nothing is posted."""
+    commits nothing: rolled back, they are still seated and their row records no sanction. The
+    stand-in's save names the Reserve team's role among those to take back. No role is changed
+    and nothing is posted."""
     db_path = await _db(tmp_path, autoreserve=None)
     await _totals(db_path, LATEST_ROUND, {profile: 25})
     guild = _role_guild((PRO_ROLE, team_role))
@@ -711,7 +715,8 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
         await db.rollback()
 
     assert saved["line"].startswith("ATTENDANCE_AUTOSACK | ")
-    assert team_role in saved["roles"]["revoke"]
+    if revoked is not None:
+        assert revoked in saved["roles"]["revoke"]
     assert await _state(db_path, profile) == ("ASSIGNED", 1)
     async with get_connection(db_path) as db:
         assert await _sanction_on(db, profile) is None
