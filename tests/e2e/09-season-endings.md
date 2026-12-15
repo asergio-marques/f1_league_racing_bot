@@ -494,8 +494,8 @@ refused for the tier, for a current season and for the channel; they are not sho
       The scheduled jobs cleared are **0**, or **1** where step 27 comes within five minutes of
       step 18's question: that review's `review_expiry` timer is still armed, and the pack clears
       it with the rest. Any other number names jobs that outlived the season. The cancellation
-      (step 5) took every round's timed work, and the daily portrait refresh, which the base does
-      not arm, would be kept and not counted.
+      (step 5) took every round's timed work. The results module's sweep of lapsed amendments is
+      kept and not counted, as the daily portrait refresh, which the base does not arm, would be.
 
 28. **Nothing in Discord changed.** Look at the Fixture's channels.
 
@@ -527,6 +527,11 @@ refused for the tier, for a current season and for the channel; they are not sho
 
     The same server, channels and roles as before are allowed: the pack freed the claim, so no
     server is foreign, and the two channels are judged afresh and pass.
+
+    - **Host check (optional):**
+      `sqlite3 scheduler.db "SELECT id FROM apscheduler_jobs WHERE id = 'amend_sweep';"` answers
+      `amend_sweep`: the results module's sweep of lapsed amendments outlived the pack (step 27),
+      so an amendment left unapproved on the new server still lapses.
 
 31. **A repeat.** **Do:** the command of step 30 again, exactly.
 

@@ -507,7 +507,7 @@ Frees the bot from this server so that `/bot init` on another can claim it. What
 | Every driver profile, with its accounts, history and portrait — test drivers too | The four bot settings, which frees the claim |
 | Every completed and cancelled season | The base role and the driver role, every team's role, the hub channel, and the signup channel |
 | The team list and the points configurations | Open signup wizards, undelivered log lines waiting to be retried, the confirmations noted as open, and the season review prompt |
-| Test mode, and every module setting that is not a channel or a role | The bot's record of which messages it posted, and all scheduled work (the daily portrait refresh aside) |
+| Test mode, and every module setting that is not a channel or a role | The bot's record of which messages it posted, and all scheduled work (the daily portrait refresh and the results module's sweep of lapsed amendments aside) |
 
 **Refused while there is a current season** — one at any stage short of completed or cancelled — naming the season and its stage as the stages are named elsewhere ("Ongoing, signups open"; "no stage" where it has none). Complete it, or cancel or abort it, first. **Refused while any lane of the change queue holds a job**, one waiting, running or stopped on a failure; the note that its own question is open, while still waiting, is not such a job, and a stopped job is never passed over. The refusal names the job, and its lane, it would wait on: let the queue finish, or press Retry (a league manager or admin) or Discard (a league admin) on a stopped job's notice in the log channel, then pack again. It is allowed in test mode.
 

@@ -161,7 +161,7 @@ and works on the delete's own connection, in its save, committing nothing:
 | `season_deleted` | `season_deleted_on` | deletes the season's copy of its points, its amendment state and its working copy |
 | `profiles_deleted` | `profiles_deleted_on` | lets go of the drivers' profiles in the driver rows and standings, which keep naming them by account |
 | `profiles_merged` | `profiles_merged_on` | moves the absorbed driver's rows onto the driver kept |
-| `bot_packed` | `bot_packed_on` | clears the ids of the submission prompts, by which they would be edited |
+| `bot_packed` | `bot_packed_on` | clears the ids of the submission prompts, by which they would be edited, and the points-configuration pickers' rows, and hands back the amendment sweep's job id for the pack to keep |
 
 ### What a restart loses
 
@@ -584,7 +584,10 @@ stage of the amendment is in hand, stopped included, so the next run asks again.
 It is armed in results' start-up turn (`arm_amendment_sweep`) and by the switch-on's `After` step,
 and removed by the switch-off's `disarm_sweep`, which calls `cancel_amendment_sweep` handed
 through results' wiring, as a switch-off undoes what the switch-on set up
-(`results_off_change`'s docstring; `test_turning_results_off_removes_the_amendment_sweep`).
+(`results_off_change`'s docstring; `test_turning_results_off_removes_the_amendment_sweep`). The
+pack keeps the sweep because results' subscriber of `bot_packed` hands back its id
+(`AMENDMENT_SWEEP_JOB_ID`), so `/bot init` on the next server need not arm it again
+(`test_pack_clears_the_scheduled_work_but_the_portrait_refresh_and_the_amendment_sweep`).
 
 ### The lapse and the lock's clear
 

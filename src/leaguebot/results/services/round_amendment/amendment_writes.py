@@ -1186,6 +1186,8 @@ def schedule_amendment_sweep(scheduler: SchedulerService) -> None:
     re-reads its rows each time it runs). The scheduler re-arms it itself, so a sweep that raised
     is not the last, and arms it with no lateness limit, so a run due while the bot was down is
     made when it is back. Arming it again replaces it, so a restart does not duplicate it.
+    `/bot pack` keeps it (`results_purge_service.bot_packed_on` hands back its id), so it needs no
+    arming on `/bot init`.
     """
     scheduler.arm_every(
         AMENDMENT_SWEEP_JOB_ID,
