@@ -205,11 +205,11 @@ result for deletion (`superseded`). Pinned by
 `test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded`
 and `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
 
-A prompt or approval message standing over a restart has no view: the review's three views
-(`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`) take their state as a required argument and
+A prompt or approval message standing over a restart has no view: the review's four views
+(`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`, `AppealsApprovalView`) take their state as a required argument and
 are built only for a live message, so every button of an old one, fixed or Remove, matches none after
 a restart and the framework's shared fallback answers it, until the reopened review deletes the
-prompt and, with it, the approval message (`framework.md`, "Posting to Discord"; the core
+prompt and, with it, the approval message or the appeals approval question (`framework.md`, "Posting to Discord"; the core
 specification's "The record of what changed"). A view that answered the fixed buttons for a state it
 no longer held would be a second place that refuses a press, which the fallback is for.
 `test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart` pins that none is left
@@ -344,7 +344,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.review.stage` | a form or press of the review | the item applied to the review held in memory; the approval question withdrawn; the prompt redrawn. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
-| `results.review.confirm` | No Penalties / Confirm, and the like | `post_approval`, its id saved with its mark. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
+| `results.review.confirm` | No Penalties / Confirm and No Changes / Confirm, and the like | `post_approval`, its id saved with its mark, then `withdraw_approval` for the question it replaced. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
 | `results.reports.approve` | Approve, stage one | `names`; **`apply`**: penalties, points, the round's attendance through the hook, the snapshots from the round on, the round's status; the heading and one verdict each; the sheet and the sanctions; the posts, after them; `close`† |
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`; on the round's lane |
@@ -479,18 +479,23 @@ approved on the league lane:
   refuses stops that round alone.
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
-  row names (`report_approval_change`'s docstring). **The one exception is the clear saved with
-  the appeals approval** (the results specification, "Penalties and appeals are settled in the
-  submission channel", stage two). The appeals clear's Yes asks the approval through `ask_after`
-  with the clear saved ahead of it. Each check then lets the other through, and nothing else in
-  hand (an amendment's clear excepted, below): both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
-  the clear saved with that approval, and the clear's start check (`review_stage_change`) the
-  approval saved with it. The two are tied by a token: the clear's payload carries it as
-  `with_approval` and the approval's as `with_clear`, so each check matches its own partner:
-  another clear in hand still refuses either approval, and on the round's own review another approval
-  still refuses the clear. An amendment's clear is not checked against its approvals. The approval carries no corrections in
-  its payload; the clear's `apply` empties `staged_appeals`. *Rejected:* emptying the list at the
-  press, which lost corrections for an approval the queue then refused.
+  row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). **Both stages
+  ask before they commit, and the question is one kind of change.** `review_confirm_change` posts
+  either stage's approval question, whose Approve then commits; the appeals review's clear is a
+  staging of its own, followed by that question asked as a change after it, so no approval check
+  makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
+  tied to it by a token, which let a clearing outlive an approval the queue refused.
+- **The appeals question shares the approval columns.** The two stages never overlap, so the
+  appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
+  stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that its
+  id never makes the appeals question's Approve look current, and a restart's put-back
+  (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
+- **A replaced question is deleted after the new one is up**, on both stages: the confirm job
+  posts the new question and records it, and `withdraw_approval`, a step of its own, then deletes
+  the parts of the one it replaced, so that a post Discord refuses leaves the old question standing
+  and a deletion it refuses stops the lane with both standing until Retry. Staging and Make Changes
+  withdraw at once, since nothing replaces the question there. The old one's Approve is refused
+  meanwhile, since its id is no longer the recorded one.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
@@ -1007,7 +1012,8 @@ results specification's "Penalties and appeals are settled in the submission cha
   review is registered at start-up either: every button an old prompt left is answered by the
   framework's fallback. The review's put-back also deletes the old approval message
   (`withdraw_approval`, planned after the old prompt's deletion, from `old_approval_id`), since it
-  confirms a staged list the restart has lost.
+  confirms a staged list the restart has lost, and the appeals review's put-back the appeals
+  approval question its row names.
 
 **A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
 league sees is the results specification's ("Submitting round results", and "Penalties and appeals

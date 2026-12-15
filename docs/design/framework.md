@@ -168,9 +168,9 @@ each pinned by a test in
 - **A change saved ahead of another is the asker's, or the bot's** (`ChangeQueue.ask_after`). Asked
   with another change to be carried out before it, a request is checked as `ask` checks it and, where
   it passes, the two are saved in one transaction, so that a request the queue refuses leaves the
-  other unsaved. The change ahead names no member where it is the bot's (an approval's take-down of
-  its review) and names the member who asked where it is a member's (the appeals review's clear,
-  saved ahead of the approval it is pressed with), so that its own audit and refusal name them.
+  other unsaved. The change ahead names no member where it is the bot's (the take-down of a season's
+  review, which `season_review_changes` saves ahead of the confirmation that follows it) and names
+  the member who asked where it is a member's, so that its own audit and refusal name them.
   *Rejected:* asking the change ahead first and taking it back on a refusal, which a stop between
   the two would leave queued and carried out (`ask_after`'s docstring;
   `tests/framework/test_change_queue_ask_after.py`).
