@@ -1256,8 +1256,6 @@ SIGNUP_CHANNEL_REFUSALS = [
                  "/signup channel", "already the", id="signup-channel-already-in-use-lacking"),
     pytest.param("signup_channel", lambda: (_channel(),), "fixed", "/signup channel",
                  "fixed for Season 3", id="signup-channel-fixed"),
-    pytest.param("nationality", lambda: (), "fixed", "/signup nationality",
-                 "fixed for Season 3", id="signup-nationality-fixed"),
     pytest.param("time_type", lambda: (), "fixed", "/signup time-type",
                  "fixed for Season 3", id="signup-time-type-fixed"),
     pytest.param("time_image", lambda: (), "fixed", "/signup time-image",

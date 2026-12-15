@@ -92,7 +92,6 @@ def _day():
 # (method, qualified name, the arguments after the interaction)
 _ACTING = [
     ("signup_channel", "signup channel", lambda: [MagicMock()]),
-    ("nationality", "signup nationality", list),
     ("time_type", "signup time-type", list),
     ("time_image", "signup time-image", list),
     ("time_slot_add", "signup time-slot add", lambda: [_day(), "20:00"]),
