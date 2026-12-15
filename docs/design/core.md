@@ -328,10 +328,11 @@ the named permissions, which each part states its channels' needs from, `Need`, 
 way out a module gives beside a permission, with `ways_out_of` and `other_ways_out`, which find and
 word it, and `attaching`, which adds Attach Files to them where a picture attaches a file). The
 change queue's vocabulary and `Refused` are the framework's models (`framework.md`, "How the code is
-laid out"). `round_progress.py` holds the records a module answers `round_progress_read` with: `RoundProgress`
-(its heading, its own word for the round, its steps and its sessions), `StepProgress`, `StepState`
-(done, pending, passed over, in hand), `SessionProgress` and `SessionState`, as `RoundLead` is the
-plain record of a timer; they name no module and no kind of timer.
+laid out"). `round_progress.py` holds the records a module answers `round_progress_read` with:
+`RoundProgress` (its heading, its own word for the round, its steps and its sessions),
+`StepProgress`, `StepState` (done, pending, passed over, in hand), `SessionProgress` and
+`SessionState`, as `RoundLead` is the plain record of a timer; they name no module and no kind of
+timer.
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices a command's autocomplete offers (`team_autocomplete.py`),
@@ -1232,11 +1233,12 @@ the steps passed over at one `now`, for the reason its docstring gives. Each mod
 pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`. The step for each
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
-status reads the same rounds (see "The season lifecycle"). A round called off (cancelled and not
-ended not held) is read too, its division not cancelled: its clean-ups as for any ended round, and
-beside them the steps whose kind is one of `kept_kinds`, so that advance offers a notice still
-owed; the modules' own steps judge whether the notice is given. A round ended not held is not read
-so: its timers are those of any round raced.
+status reads its rounds through the same reader, `read_active_rounds`, cancelled divisions
+included, and asks the modules nothing of a round called off (see "The season lifecycle"). The
+advance reads a round called off too, its division not cancelled: its clean-ups as for any ended
+round, and beside them the steps whose kind is one of `kept_kinds`, so that advance offers a notice
+still owed; the modules' own steps judge whether the notice is given. A round ended not held is not
+read so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service
