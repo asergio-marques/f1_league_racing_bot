@@ -146,7 +146,7 @@ then deletes its own, and the caller commits. The builder makes these hooks in
 | `bot_packed` | signup, weather, attendance, results, image | `pack_service.pack` |
 
 A part may also hand the pack back the ids of the jobs it keeps (`KEPT_JOB_IDS`), as image's does
-for its daily portrait refresh; the pack keeps their union.
+for its daily portrait refresh and results' for its amendment sweep; the pack keeps their union.
 
 `test_every_delete_leaves_no_orphan` fills one row in every table and runs each kind of delete
 against it; `test_a_merge_leaves_nothing_naming_the_driver_absorbed` does the same for a merge.
