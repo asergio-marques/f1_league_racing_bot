@@ -272,7 +272,6 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the round amend's confirmation is not yet on the shared confirm-or-keep panel")
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
     """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
     follow-up sent as a message the panel is bound to. It is the bot's shared confirm-or-keep
@@ -675,7 +674,6 @@ async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path
     assert await _amendments(path) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the round amend's confirmed line is not yet the shared one")
 async def test_a_confirmation_the_rules_still_allow_goes_through(tmp_path):
     """The gate must not cost a manager an amendment that is still perfectly good: the act's
     button asks the change queue for one amendment of round 1 of Div A, carrying the whole change
@@ -874,8 +872,7 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
 
 
 @pytest.mark.parametrize("how", [
-    pytest.param("cancelled", marks=pytest.mark.xfail(
-        strict=True, reason="#830: the round amend's Keep it does not yet close with the shared kept line")),
+    "cancelled",
     "lapsed",
 ])
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):

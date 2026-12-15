@@ -62,9 +62,13 @@ from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
-from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView, OneShotView
+from leaguebot.framework.services.posting.one_shot_view import (
+    CONFIRMED,
+    AskOnConfirmView,
+    ConfirmOrKeepView,
+)
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.utils.messages import discord_ts
 from leaguebot.core.utils.round_import import (
     ParsedDivisionRounds,
@@ -772,13 +776,15 @@ _AMEND_LAPSE_DETAIL = "Nothing was changed. Run `/round amend` again to start ov
 _CANCEL_NOT_DONE_DETAIL = "Nothing was cancelled. Run `/round cancel` again to start over."
 
 
-class _ConfirmView(OneShotView):
+class _ConfirmView(ConfirmOrKeepView):
     """The confirmation `/round amend` offers, for two minutes, before it amends anything.
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
-    Every outcome is recorded in the log channel: a confirmation the rules or the round refuse,
-    a Cancel, a confirmation left to lapse, a failure, and the success with each field it
-    changed from its old value to its new one.
+    The shared confirm-or-keep panel (`ConfirmOrKeepView`), not an `AskOnConfirmView`: its press
+    does more than ask the queue the one change, reading the round again for its number and
+    division before it asks, and refusing where it has gone. Every outcome is recorded in the log
+    channel: a confirmation the rules or the round refuse, a "Keep it", a confirmation left to
+    lapse, a failure, and the success with each field it changed from its old value to its new
+    one.
     """
 
     def __init__(
@@ -796,25 +802,25 @@ class _ConfirmView(OneShotView):
             output_router=output_router,
             member=member,
             what=_round_amend_named(round_number),
-            lapse_detail=_AMEND_LAPSE_DETAIL,
+            confirm_label=(
+                f"\u270f\ufe0f Amend round {round_number}"
+                if round_number is not None
+                else "\u270f\ufe0f Amend the round"
+            ),
+            kept_text=(
+                f"\u21a9\ufe0f Kept. Round {round_number} is unchanged."
+                if round_number is not None
+                else "\u21a9\ufe0f Kept. The round is unchanged."
+            ),
+            not_done_detail=_AMEND_LAPSE_DETAIL,
         )
         self._cog = cog
-        self._user_id = member.id
         self._round_id = round_id
         self._amendments = amendments
         self._round_number = round_number
 
-    @discord.ui.button(label="\u2705 Confirm", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
         what = _round_amend_named(self._round_number)
-        if interaction.user.id != self._user_id:
-            await refuse(interaction, "\u26d4 Not your action.", what=what)
-            return
-        if not await self.claim(interaction):
-            return
-
         # A fault anywhere in the press, the defer included, is reported here rather than left to
         # the view's failure path, so that the reply and the line name the round (see
         # `report_failure`). Every way out stops the buttons, a fault included: left running, the
@@ -822,7 +828,7 @@ class _ConfirmView(OneShotView):
         # failure already recorded for the same press, even where the round had been amended
         # before the fault.
         try:
-            await self.close(interaction, "\u2705 Confirmed. The amendment's outcome follows.")
+            await self.close(interaction, CONFIRMED)
             # The round is read for its number and its division, and the rest is the change
             # type's: the amendment is judged as it is asked for, and again as it comes up to
             # run, since this view stands for two minutes and the queue may hold it longer, and a
@@ -856,21 +862,4 @@ class _ConfirmView(OneShotView):
         except Exception as exc:  # noqa: BLE001 — reported here, naming the round
             await report_failure(interaction, exc, what=what)
         finally:
-            self.stop()
-
-    @discord.ui.button(label="\u274c Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        # Closed first, which stops the view, so that a reply that cannot be sent is not followed
-        # by a lapse too.
-        await self.close(interaction, "\u274c Cancelled. Nothing was changed.")
-        await record_abandoned(
-            self._cog.bot,
-            interaction.user,
-            what=_round_amend_named(self._round_number),
-            lapsed=False,
-            detail=_AMEND_LAPSE_DETAIL,
-        )
+            self.end()
