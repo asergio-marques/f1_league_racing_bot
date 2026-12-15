@@ -2829,11 +2829,13 @@ async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_o
     cog = BotCog(bot)
     interaction = _owner_interaction()
     send = interaction.user.send.side_effect
+    messages: list[MagicMock] = []
 
     async def refusing(content: str, **kwargs: Any) -> MagicMock:
         if refused == "closing-dm" and content.startswith("✅"):
             raise discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "closed")
         message = await send(content, **kwargs)
+        messages.append(message)
         if refused == "delete":
             message.delete.side_effect = discord.Forbidden(
                 MagicMock(status=403, reason="Forbidden"), "Missing Access"
@@ -2860,6 +2862,8 @@ async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_o
     ]
     assert interaction.user.send.await_count == 2
     assert not any(what == "deleted" for what, _, _ in dm_log)
+    if refused in ("delete", "already-gone"):
+        assert messages[0].delete.await_count == 1
     if refused == "closing-dm":
         assert sent == ["🧹 Factory reset: starting the Discord clean-up."]
         assert str(edits[-1]).startswith("✅ Factory reset: Discord cleaned up")
