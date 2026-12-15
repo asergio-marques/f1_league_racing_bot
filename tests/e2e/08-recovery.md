@@ -700,7 +700,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       **1 change staged:**
       Standard, Feature Race, P1: 30 → 35
 
-      Approve or reject these changes?
+      Approve these changes? **Keep it** leaves them staged, with amendment mode still on.
       ```
     - **Log:** `<you> | /results amend review | Review posted`
 

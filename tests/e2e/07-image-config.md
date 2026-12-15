@@ -1473,7 +1473,7 @@ their refusals and their record. No view shows them while the season is under wa
     ```
     Daily driver-portrait updates will run at **15:30 UTC**.
     The bot runs on UTC, so this is not your local time unless you are on it.
-    Confirm to enable them.
+    Press **⏰ Enable daily updates** to turn them on.
     ```
 
     **Do:** press **Keep it**.

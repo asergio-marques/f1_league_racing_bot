@@ -310,7 +310,8 @@ async def test_the_panel_shows_the_staged_changes():
     """The diff is the whole basis for the decision — an admin approving a blank panel is
     approving whatever happens to be staged. The panel is the bot's shared confirm-or-keep
     panel whose press asks the queue (`AskOnConfirmView`), with "📝 Approve the changes" and
-    "Keep it" (#830); its question still asks to approve or reject."""
+    "Keep it" (#830); its question asks to approve and says that Keep it leaves the changes
+    staged, naming no button the panel lacks (#830)."""
     from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     cog = _make_cog()
@@ -320,7 +321,10 @@ async def test_the_panel_shows_the_staged_changes():
 
     panel = _panel(interaction)
     assert "P1: 25 → 26" in panel
-    assert "Approve or reject" in panel
+    assert panel.endswith(
+        "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
+    )
+    assert "reject" not in panel
     view = next(
         call.kwargs["view"] for call in interaction.followup.send.await_args_list
         if call.kwargs.get("view") is not None

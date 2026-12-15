@@ -966,7 +966,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       • Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
       A lower position cannot be worth as much as the one above it. Repair the staged table, or `/results amend revert` to start again from the season's own.
 
-      Approve or reject these changes?
+      Approve these changes? **Keep it** leaves them staged, with amendment mode still on.
       ```
       The fastest-lap bonus and limit of steps 63 and 64 are listed with the positions, as the
       approval installs them (step 74).
@@ -1020,7 +1020,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       Standard, Feature Race, fastest lap: 2 → 5
       Standard, Feature Race, fastest lap position limit: 15 → 10
 
-      Approve or reject these changes?
+      Approve these changes? **Keep it** leaves them staged, with amendment mode still on.
       ```
       P2 is gone from the diff, staged back at the season's own 27.
     - **Log:** `<you> | /results amend review | Review posted`

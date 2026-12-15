@@ -333,9 +333,10 @@ async def test_an_unreadable_time_changes_nothing(tmp_path):
 
 @pytest.mark.xfail(strict=True, reason="#830: the daily portraits' confirmation is not yet the shared confirm-or-keep panel")
 async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path):
-    """Race Control submits "7pm": the reply names 19:00 UTC and asks to confirm, on the bot's
-    shared confirm-or-keep panel whose press asks the queue (`AskOnConfirmView`), with
-    "⏰ Enable daily updates" and "Keep it" (#830). Nothing is committed yet."""
+    """Race Control submits "7pm": the reply names 19:00 UTC and asks them to press
+    "⏰ Enable daily updates", on the bot's shared confirm-or-keep panel whose press asks the
+    queue (`AskOnConfirmView`), with "⏰ Enable daily updates" and "Keep it" (#830); it names no
+    Confirm button the panel lacks. Nothing is committed yet."""
     from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     cog, league = await _league(tmp_path, use_pfp=True)
@@ -347,7 +348,9 @@ async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path)
     await run_queue(league.bot)
 
     reply = said(interaction)
-    assert "19:00 UTC" in reply and "Confirm" in reply
+    assert "19:00 UTC" in reply
+    assert reply.endswith("Press **⏰ Enable daily updates** to turn them on.")
+    assert "Confirm" not in reply
     view = interaction.response.send_message.await_args.kwargs["view"]
     assert isinstance(view, PortraitTimeConfirm)
     assert isinstance(view, AskOnConfirmView)

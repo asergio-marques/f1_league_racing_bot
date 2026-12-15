@@ -716,12 +716,16 @@ async def test_the_amend_review_panel_warns_of_each_sanction_approving_applies(d
     }]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#830: the amend review's question still asks to approve or reject",
+)
 async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_every_line(
     db_path, season
 ):
     """Sixty drivers warned of make the panel several messages long. It is sent in parts, each
     private and within Discord's limit, every line whole and in order, and its buttons and the
-    question on the last part alone."""
+    question on the last part alone. The question names the panel's own buttons (#830)."""
     lines = ["**Attendance limits reached on approval (60):**"] + [
         f"• <@{5000 + n}> — {7 + n % 3} points, limit 6: approving moves them to Reserve."
         for n in range(60)
@@ -736,7 +740,10 @@ async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_e
     assert [call.kwargs.get("view") is not None for call in calls] == (
         [False] * (len(parts) - 1) + [True]
     )
-    assert "Approve or reject these changes?" in parts[-1]
+    assert (
+        "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
+        in parts[-1]
+    )
     posted = "\n".join(parts).splitlines()
     assert [line for line in posted if line in lines] == lines
 
