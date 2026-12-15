@@ -106,6 +106,10 @@ def sessions_for(round_format) -> list[SessionType]:
 # ── Classifications (FR-023, FR-024) ──────────────────────────────────────
 
 
+#: What the fastest lap is worth in the made-up points configuration a race is scored by.
+FASTEST_LAP_POINTS = 1
+
+
 def fabricate_qualifying_rows(drivers, team_keys, points_map, *, sources: PreviewSources):
     """A believable qualifying classification over *drivers*.
 
@@ -159,10 +163,13 @@ def fabricate_qualifying_rows(drivers, team_keys, points_map, *, sources: Previe
                 outcome=outcome,
                 tyre=tyre,
                 best_lap=best_lap,
-                points_awarded=points_map.get(position, 0),
             )
         )
-    return rows
+    # Scored by the results module's own rule, which gives a DNS and a DSQ nothing whatever
+    # the position they stand in (#839).
+    return sources.score_rows(
+        rows, is_qualifying=True, points_map=points_map, fastest_lap_points=None
+    )
 
 
 def fabricate_race_rows(
@@ -227,11 +234,16 @@ def fabricate_race_rows(
                 laps_behind=laps_behind,
                 ingame_time_penalties_ms=ingame_penalty_ms,
                 fastest_lap="1:29.145" if position == fastest_lap_position else None,
-                fastest_lap_bonus=1 if position == fastest_lap_position else 0,
-                points_awarded=points_map.get(position, 0),
             )
         )
-    return rows
+    # Scored by the results module's own rule over the made-up configuration, so a DNF and a
+    # DSQ score nothing and the fastest lap's bonus falls on its holder alone (#839).
+    return sources.score_rows(
+        rows,
+        is_qualifying=False,
+        points_map=points_map,
+        fastest_lap_points=FASTEST_LAP_POINTS,
+    )
 
 
 # ── Standings grid (FR-025, FR-026) ───────────────────────────────────────

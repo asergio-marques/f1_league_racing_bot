@@ -66,9 +66,9 @@ class PreviewSources(Protocol):
         outcome: str,
         tyre: str | None,
         best_lap: str | None,
-        points_awarded: int,
     ) -> Any:
-        """One row of a sample qualifying classification, as the module records one."""
+        """One row of a sample qualifying classification, as the module records one, not yet
+        scored: see ``score_rows``."""
         ...
 
     def race_row(
@@ -82,10 +82,9 @@ class PreviewSources(Protocol):
         laps_behind: int | None,
         ingame_time_penalties_ms: int,
         fastest_lap: str | None,
-        fastest_lap_bonus: int,
-        points_awarded: int,
     ) -> Any:
-        """One row of a sample race classification, as the module records one.
+        """One row of a sample race classification, as the module records one, not yet
+        scored: see ``score_rows``.
 
         *total_time_ms* is the time the game reports, its in-game penalty already added, or
         None where the game reports none; the module stores the row from it as it stores a

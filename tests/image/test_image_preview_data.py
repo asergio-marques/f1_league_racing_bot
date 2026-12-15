@@ -271,10 +271,6 @@ class TestStandingsScatter:
             assert all(row.outcome is not OutcomeModifier.DSQ for row in qualifying)
             assert all(row.outcome is not OutcomeModifier.DSQ for row in race)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#839: the fabricators score a DNF, DNS or DSQ by its position",
-    )
     @pytest.mark.parametrize("session", ["race", "qualifying"])
     def test_a_driver_not_classified_scores_no_points_whatever_the_points_on_offer(
         self, session

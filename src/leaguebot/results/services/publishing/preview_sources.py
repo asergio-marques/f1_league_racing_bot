@@ -61,7 +61,6 @@ class ResultsPreviewSources:
         outcome: str,
         tyre: str | None,
         best_lap: str | None,
-        points_awarded: int,
     ) -> QualifyingSessionResult:
         return QualifyingSessionResult(
             id=position,
@@ -72,7 +71,7 @@ class ResultsPreviewSources:
             outcome=OutcomeModifier(outcome),
             tyre=tyre,
             best_lap=best_lap,
-            points_awarded=points_awarded,
+            points_awarded=0,
         )
 
     def race_row(
@@ -86,8 +85,6 @@ class ResultsPreviewSources:
         laps_behind: int | None,
         ingame_time_penalties_ms: int,
         fastest_lap: str | None,
-        fastest_lap_bonus: int,
-        points_awarded: int,
     ) -> RaceSessionResult:
         # The game's total already carries its in-game penalty; the row stores the base
         # beneath it, as a submitted race does.
@@ -107,8 +104,8 @@ class ResultsPreviewSources:
             postrace_time_penalties_ms=0,
             appeal_time_penalties_ms=0,
             fastest_lap=fastest_lap,
-            fastest_lap_bonus=fastest_lap_bonus,
-            points_awarded=points_awarded,
+            fastest_lap_bonus=0,
+            points_awarded=0,
         )
 
     def score_rows(
