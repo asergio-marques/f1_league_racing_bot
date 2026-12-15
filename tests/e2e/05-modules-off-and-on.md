@@ -142,8 +142,8 @@ channel, so nothing is posted for it.
      ```
      **Division 1**
        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Hungaroring     · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 3 · TBA             · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+       Round 2 · Hungaroring · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+       Round 3 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
      ```
      and Division 2 its three rounds, `Autodromo Nazionale Monza`,
      `Circuit de Spa-Francorchamps` and `Circuit Zandvoort`, with the same cells.
@@ -415,8 +415,8 @@ back on while the season runs, so nothing withdrawn comes back.
       ```
       **Division 1**
         Round 1 · Silverstone Circuit · <YEAR+1>-03-01  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 2 · Hungaroring     · <YEAR+1>-03-08  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · TBA             · <YEAR+1>-03-15  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 2 · Hungaroring · <YEAR+1>-03-08  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 3 · TBA · <YEAR+1>-03-15  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
       ```
       and Division 2's three rounds likewise, each `Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳`.
       No `P1`, `P2`, `P3`, `Cleanup` or `Notice` cell anywhere, Round 1's Phase 1 of step 20 included.
@@ -522,8 +522,8 @@ comes back.
       ```
       **Division 1**
         Round 1 · Silverstone Circuit · <YEAR+1>-03-01  Results: ⏳
-        Round 2 · Hungaroring     · <YEAR+1>-03-08  Results: ⏳
-        Round 3 · TBA             · <YEAR+1>-03-15  Results: ⏳
+        Round 2 · Hungaroring · <YEAR+1>-03-08  Results: ⏳
+        Round 3 · TBA · <YEAR+1>-03-15  Results: ⏳
       ```
       and Division 2's three rounds likewise. No `RSVP`, `Last`, `Deadline` or `Cleared` cell,
       Round 1's call of step 25, deleted at step 27, included.
@@ -709,8 +709,8 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
 
       **Division 1**
         Round 1 · Silverstone Circuit · <YEAR+1>-03-01
-        Round 2 · Hungaroring     · <YEAR+1>-03-08
-        Round 3 · TBA             · <YEAR+1>-03-15
+        Round 2 · Hungaroring · <YEAR+1>-03-08
+        Round 3 · TBA · <YEAR+1>-03-15
 
       **Division 2**
         Round 1 · Autodromo Nazionale Monza · <YEAR+1>-03-01
