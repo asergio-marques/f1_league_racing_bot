@@ -642,14 +642,10 @@ async def _sanctions_by_round(db_path: str, profile_id: int) -> dict[int, str | 
 JUDGED_TOTAL_CASES = [
     # The stand-in sat out rounds 7 and 8: their latest total, 25 at round 3, is the one judged.
     pytest.param(STAND_IN, {AMENDED_ROUND: 25}, True, 25, AMENDED_ROUND,
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a reserve who sat out the round judged is not judged on their latest total"
-                 )), id="reserve-who-sat-out-the-round-judged"),
+                 id="reserve-who-sat-out-the-round-judged"),
     # Lewis is judged on his 25 at round 7, not the 27 he has at round 8 where it is applied.
     pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, True, 25, LATEST_ROUND,
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: the sanction reads its total and notes its kind at the round it is applied"
-                 )), id="driver-whose-total-grew-after-the-round-judged"),
+                 id="driver-whose-total-grew-after-the-round-judged"),
     # A sanction queued before the upgrade names no round judged: it reads at the round handed.
     pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, False, 27, UPCOMING_ROUND,
                  id="candidate-naming-no-round-judged"),
@@ -690,10 +686,6 @@ async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row
     }
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#840: a driver already moved to Reserve is never owed an autosack, and a sack noted on the "
-    "row carrying their move to Reserve would replace that note"
-))
 async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks(tmp_path):
     """Owner's decision (#840, "Keep both marks"). Pro's rounds 3 and 7 are final and round 8 is
     still to run; auto-reserve is at 10 and auto-sack at 12. Max was moved to Reserve at round 7

@@ -92,17 +92,23 @@ async def _judged_round_on(db, subject_round_id: int, division_id: int) -> int |
     return max(judged)[1]
 
 
+async def _round_number_on(db, division_id: int, round_id: int) -> int:
+    """The number of *round_id* in the division, read on *db*."""
+    return (await division_round_states_on(db, division_id))[round_id][0]
+
+
 async def owed_sanctions(
     db_path: str, subject_round_id: int, division_id: int, season_id: int | None = None, *, db=None
 ) -> tuple[list[dict], list[tuple[int, int]]]:
     """The sanctions the division's drivers owe for a change concerning *subject_round_id*, and
     who is passed over.
 
-    The round whose totals are read is `_judged_round_on`'s: the division's latest approved round
-    that is not its last, from the subject on, and none at all, so no sanction, where the subject
-    is the division's last round (see there for the rule set). The first list holds a candidate
-    for each placed driver whose total as at that round is over a threshold and who is not
-    already sanctioned: ``driver_profile_id``,
+    The round judged is `_judged_round_on`'s: the division's latest approved round that is not its
+    last, from the subject on, and none at all, so no sanction, where the subject is the
+    division's last round (see there for the rule set). Each placed driver is judged on their
+    latest total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`),
+    whether or not they raced it. The first list holds a candidate for each placed driver whose
+    total is over a threshold and who is not already sanctioned: ``driver_profile_id``,
     ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
     FR-025), ``other_divisions``, the divisions an autosack reaches (issue #220), as the
     sheet of each is posted again, ``reserve``, whether the driver is in the division's Reserve
@@ -128,14 +134,14 @@ async def owed_sanctions(
         judged_round_id = await _judged_round_on(db, subject_round_id, division_id)
         if judged_round_id is None:
             return [], []
-        cursor = await db.execute(
-            """
-            SELECT driver_profile_id, total_points_after FROM driver_round_attendance
-            WHERE round_id = ? AND division_id = ? AND total_points_after IS NOT NULL
-            """,
-            (judged_round_id, division_id),
-        )
-        totals = {int(row["driver_profile_id"]): row["total_points_after"] for row in await cursor.fetchall()}
+        totals = {
+            profile_id: found.total
+            for profile_id, found in (
+                await attendance_scoring.latest_totals_on(
+                    db, division_id, await _round_number_on(db, division_id, judged_round_id)
+                )
+            ).items()
+        }
         owed, signed_off = await _owed_from_totals_on(db, totals, division_id, season_id)
         for candidate in owed:
             candidate["judged_round_id"] = judged_round_id
@@ -243,22 +249,35 @@ def _sanction_line(
     )
 
 
+async def _judged_total_on(
+    db, division_id: int, round_id: int, candidate: dict
+) -> attendance_scoring.LatestTotal | None:
+    """The driver's latest total up to the round the sanction was judged at, with the round that
+    carries it, None where they have none.
+
+    The round judged is the candidate's ``judged_round_id``, where `owed_sanctions` named one:
+    the sanction is applied at the latest round, which after a late correction is the division's
+    last round, while it was judged one round before it. A sanction queued before the upgrade
+    carries no ``judged_round_id`` and is read at *round_id*, the round handed, as it always was.
+    """
+    judged_round_id = candidate.get("judged_round_id", round_id)
+    totals = await attendance_scoring.latest_totals_on(
+        db, division_id, await _round_number_on(db, division_id, judged_round_id)
+    )
+    return totals.get(candidate["driver_profile_id"])
+
+
 async def _sanction_facts_on(db, division_id: int, round_id: int, candidate: dict,
                              season_id: int | None) -> tuple[int, int, str | None, str]:
-    """The season, the driver's total, the division's Reserve team (None where it has none) and
-    the driver as a line names them, read on *db*."""
+    """The season, the driver's total as judged (`_judged_total_on`), the division's Reserve team
+    (None where it has none) and the driver as a line names them, read on *db*."""
     if season_id is None:
         division = await division_on(db, division_id)
         if division is None:
             raise SanctionNotApplicable(f"division {division_id} is not in a season")
         season_id = division.season_id
-    profile_id = candidate["driver_profile_id"]
-    row = await (await db.execute(
-        "SELECT total_points_after FROM driver_round_attendance "
-        "WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?",
-        (round_id, division_id, profile_id),
-    )).fetchone()
-    total = (row["total_points_after"] if row else None) or 0
+    judged = await _judged_total_on(db, division_id, round_id, candidate)
+    total = (judged.total if judged else None) or 0
     reserve_name = next(
         (team["name"] for team in await division_team_references(db, division_id) if team["is_reserve"]),
         None,
@@ -289,13 +308,28 @@ async def check_sanction(
 
 
 async def _record_kind_on(
-    db, round_id: int, division_id: int, driver_profile_id: int, kind: SanctionKind
+    db, round_id: int, division_id: int, candidate: dict, kind: SanctionKind
 ) -> None:
-    """Write *kind* on the driver's attendance row for the round and division, on *db*."""
+    """Note *kind* on the driver's attendance row carrying the total they were judged on
+    (`_judged_total_on`), on *db*: their latest scored row up to the round judged. The row always
+    exists, the total having come from it.
+
+    The only reader, `attendance_sheet._standing_sanctions`, is division-wide and ignores the
+    round, and a row inserted at the round judged for a driver who did not race it would be an
+    attendance record the sheet would draw. A row holds two kinds at most, `sanction` and
+    `sanction_also`, so that a driver moved to Reserve and then sacked on the same total keeps
+    both notes: the kind goes to the first of the two that is free, and is not written twice.
+    """
+    judged = await _judged_total_on(db, division_id, round_id, candidate)
+    if judged is None:
+        return
     await db.execute(
-        "UPDATE driver_round_attendance SET sanction = ? "
-        "WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?",
-        (kind.value, round_id, division_id, driver_profile_id),
+        "UPDATE driver_round_attendance SET "
+        "sanction = CASE WHEN sanction IS NULL THEN ?1 ELSE sanction END, "
+        "sanction_also = CASE WHEN sanction IS NULL OR sanction = ?1 THEN sanction_also "
+        "ELSE ?1 END "
+        "WHERE round_id = ?2 AND division_id = ?3 AND driver_profile_id = ?4",
+        (kind.value, judged.round_id, division_id, candidate["driver_profile_id"]),
     )
 
 
@@ -317,9 +351,13 @@ async def apply_sanction_on(
     guarded (`check_sanction`'s). The result holds the log line and ``roles``: ``None`` for a
     test driver, who holds none, else the driver's ``user_id`` and ``profile_id`` with the
     role ids to ``revoke`` and to ``grant``, which a job of its own changes (#439).
-    The kind (`SanctionKind`) is recorded on the driver's attendance row for the round and
-    division, on the same connection and so on the same save: every later sheet of the
-    division marks the driver by it while it stands (`attendance_sheet`). The audit entry is stamped with *now* (UTC), the queue's clock. **Raises**
+    The sanction is applied at *round_id*, the latest round reached, but it was judged at the
+    candidate's ``judged_round_id``: the log line names the driver's total up to that round and
+    the kind (`SanctionKind`) is noted on the row carrying it (`_record_kind_on`), on the same
+    connection and so on the same save, so that the warning, the line and the note agree. Every
+    later sheet of the division marks the driver by the kind while it stands
+    (`attendance_sheet`). A sanction queued before the upgrade carries no ``judged_round_id``
+    and is read at *round_id* (`_judged_total_on`), as it always was. The audit entry is stamped with *now* (UTC), the queue's clock. **Raises**
     `SanctionNotApplicable` for a division with no Reserve team, and what the
     placement service raises where the driver can no longer be sanctioned.
     """
@@ -335,7 +373,7 @@ async def apply_sanction_on(
             db, driver_profile_id=profile_id, season_id=season_id,
             acting_user_id=actor_id, acting_user_name=actor_name, now=now,
         )
-        await _record_kind_on(db, round_id, division_id, profile_id, SanctionKind.AUTOSACK)
+        await _record_kind_on(db, round_id, division_id, candidate, SanctionKind.AUTOSACK)
         roles = None if saved.is_test_driver else {
             "user_id": user_id, "profile_id": profile_id,
             "revoke": list(saved.revoke_role_ids), "grant": [],
@@ -353,7 +391,7 @@ async def apply_sanction_on(
         team_name=reserve_team_name, acting_user_id=actor_id, acting_user_name=actor_name,
         now=now,
     )
-    await _record_kind_on(db, round_id, division_id, profile_id, SanctionKind.AUTORESERVE)
+    await _record_kind_on(db, round_id, division_id, candidate, SanctionKind.AUTORESERVE)
     roles = None if moved["is_test_driver"] else {
         "user_id": user_id, "profile_id": profile_id,
         "revoke": list(moved["revoke"]), "grant": list(moved["grant"]),
