@@ -264,7 +264,6 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
     assert await _module_flags(db_path) == (1, 1, 1), "the warning wrote something"
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable is not yet the shared confirm-or-keep panel")
 async def test_the_warning_carries_a_confirmation(tmp_path):
     """The warning carries the confirmation, bound to the command's own reply: the bot's shared
     confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable both" beside "Keep it". Left
@@ -293,7 +292,6 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's Keep it does not yet close with the shared kept line")
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     """"Keep it" changes nothing, and is recorded as a cancel with what stands and what to do
     next beneath it (#482). The panel itself reads "↩️ Kept. Both modules remain enabled.", with
@@ -319,7 +317,6 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     assert any("Run `/module disable` again" in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's Keep it does not yet close with the shared kept line")
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     """With attendance off, "Keep it" is recorded as a cancel with results still enabled and
     nothing deleted beneath it, and what to do next (#482). The panel reads "↩️ Kept. Results &
@@ -398,7 +395,6 @@ async def test_confirming_disables_both_and_names_both(tmp_path):
     assert "Attendance module disabled" in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's refusal of another member's press does not yet name the command")
 async def test_only_the_actor_may_confirm(tmp_path):
     """Another member's press changes nothing, is refused, and the refusal is recorded (#482),
     naming the command as the shared panel names it."""

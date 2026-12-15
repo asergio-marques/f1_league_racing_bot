@@ -1057,7 +1057,6 @@ async def test_turning_results_off_removes_the_amendment_sweep(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's repeat refusal does not yet name the command")
 async def test_a_second_confirmation_before_the_first_starts_is_refused_as_a_repeat(tmp_path):
     seeded = await _seed(tmp_path, attendance=True)
     bot = _league(seeded.db_path)
@@ -1080,7 +1079,6 @@ async def test_a_second_confirmation_before_the_first_starts_is_refused_as_a_rep
     assert [row["kind"] for row in await change_rows(seeded.db_path)] == ["module.off:results"]
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's late refusal does not yet name the command")
 async def test_a_confirmation_after_results_was_turned_off_meanwhile_is_refused(tmp_path):
     """A warning left open while results was turned off by another press is refused at once."""
     seeded = await _seed(tmp_path)

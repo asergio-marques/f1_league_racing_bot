@@ -887,7 +887,6 @@ async def test_the_configuration_survives(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results-only disable is not yet the shared confirm-or-keep panel")
 async def test_a_running_season_is_confirmed_even_with_attendance_off(tmp_path) -> None:
     """The half that was silent: a league without attendance got no warning at all. The warning
     is the bot's shared confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable and
@@ -927,7 +926,6 @@ async def test_the_warning_says_verdicts_are_taken_down(tmp_path) -> None:
     assert "cannot take those back" not in warning
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the results disable's Keep it does not yet close with the shared kept line")
 async def test_cancelling_erases_nothing(tmp_path) -> None:
     """"Keep it" erases nothing, and the panel itself reads "↩️ Kept. Results & Standings remains
     enabled and nothing was deleted.", with no buttons left (#750)."""

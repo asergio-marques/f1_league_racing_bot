@@ -265,6 +265,7 @@ class ConfirmOrKeepView(OneShotView):
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
+        lapse_text: str | None = None,
         timeout: float = 120,
     ) -> None:
         super().__init__(
@@ -273,6 +274,7 @@ class ConfirmOrKeepView(OneShotView):
             member=member,
             what=what,
             lapse_detail=not_done_detail,
+            lapse_text=lapse_text,
             timeout=timeout,
         )
         self._kept_text = kept_text
@@ -336,6 +338,11 @@ class AskOnConfirmView(ConfirmOrKeepView):
     *question_kind* with *payload*, **through the press**, so that the queue's acknowledgement and
     the outcome land on it and the change is judged again as it comes up to run. "Keep it" asks
     nothing (`ConfirmOrKeepView`).
+
+    The queue is asked in *ask_what*'s name, which defaults to *what*: a panel whose cancel and
+    lapse are logged as one command, and whose queued act is refused as another (the results
+    disable's `/module disable` and `/module disable results`), names the second here. Its
+    failure is reported under the same name.
     """
 
     def __init__(
@@ -350,6 +357,8 @@ class AskOnConfirmView(ConfirmOrKeepView):
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
+        ask_what: str | None = None,
+        lapse_text: str | None = None,
         timeout: float = 120,
     ) -> None:
         super().__init__(
@@ -360,10 +369,12 @@ class AskOnConfirmView(ConfirmOrKeepView):
             confirm_label=confirm_label,
             kept_text=kept_text,
             not_done_detail=not_done_detail,
+            lapse_text=lapse_text,
             timeout=timeout,
         )
         self._question_kind = question_kind
         self._payload = payload
+        self._ask_what = ask_what or what
 
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
         # A fault anywhere in the press is reported naming the change, and the view ends whichever
@@ -372,9 +383,9 @@ class AskOnConfirmView(ConfirmOrKeepView):
         try:
             await self.close(interaction, CONFIRMED)
             await self._change_queue.ask(
-                self._question_kind, self._payload, interaction=interaction, what=self._what
+                self._question_kind, self._payload, interaction=interaction, what=self._ask_what
             )
         except Exception as exc:  # noqa: BLE001 — reported here, naming the change
-            await report_failure(interaction, exc, what=self._what)
+            await report_failure(interaction, exc, what=self._ask_what)
         finally:
             self.end()
