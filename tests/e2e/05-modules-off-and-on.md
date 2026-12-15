@@ -274,12 +274,13 @@ the check-in timings may not, so they are read as they stand.
         Open: **No**
 
       **Questions**
-        Nationality required: **ON**
+        Nationality required: **ON** — `/images config nationality-toggle`
         Time type: **Time Trial**
         Time image required: **ON**
       ```
       The three questions are the packaged values: the base never changed them, and a running
-      season may not. The reply is private, so the two roles it names ping nobody.
+      season may not. Whether a nationality is asked is the image module's nationality switch,
+      named by the command that sets it. The reply is private, so the two roles it names ping nobody.
     - **Log:** nothing; it is a view.
 
 12. **Do:** `/results config list scope:Server`
@@ -998,15 +999,15 @@ while it was off is then read back against Part B.
 
 ### The signup module
 
-62. **A setting to tell by.** **Do:** `/signup nationality`
+62. **A setting to tell by.** **Do:** `/signup time-type`
 
     **Expect:**
-    - **Ack:** `Toggling the nationality requirement`
-    - **Then:** `✅ Nationality requirement: **OFF**.`
+    - **Ack:** `Switching the time type`
+    - **Then:** `✅ Time type: **Short Qualification**.`
     - **Log:**
       ```
-      <you> | /signup nationality | Success
-        nationality requirement: off (was on)
+      <you> | /signup time-type | Success
+        time type: Short Qualification (was Time Trial)
       ```
       No season is live, so the signup settings are free to change.
 
@@ -1031,16 +1032,16 @@ while it was off is then read back against Part B.
 64. **Do:** `/signup config view`
 
     **Expect:**
-    - **Reply:** as step 11, but `Nationality required: **OFF**`: the `Channel` is still
-      <#<signup id>>, and `Time type` and `Time image required` as they were. The view reads the
+    - **Reply:** as step 11, but `Time type: **Short Qualification**`: the `Channel` is still
+      <#<signup id>>, and `Nationality required` and `Time image required` as they were. The view reads the
       settings whether or not the module is on.
     - **Log:** nothing; it is a view.
 
-65. **Do:** `/signup nationality`
+65. **Do:** `/signup time-type`
 
     **Expect:**
     - **Reply:** ``⛔ Signup module is not enabled. Use `/module enable signup` first.`` No acknowledgement.
-    - **Log:** ``⛔ `/signup nationality` refused for <you> — Signup module is not enabled. Use `/module enable signup` first.``
+    - **Log:** ``⛔ `/signup time-type` refused for <you> — Signup module is not enabled. Use `/module enable signup` first.``
 
 66. **Do:** `/module disable module_name:signup`
 
@@ -1062,7 +1063,7 @@ while it was off is then read back against Part B.
 
 68. **Do:** `/signup config view`
 
-    **Expect:** as step 64: `Nationality required` still `**OFF**`, `Channel` <#<signup id>>.
+    **Expect:** as step 64: `Time type` still `**Short Qualification**`, `Channel` <#<signup id>>.
 
 ---
 
@@ -1144,7 +1145,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
 
 74. **Do:** `/signup config view`
 
-    **Expect:** as step 11: `Nationality required` `**ON**` again.
+    **Expect:** as step 11: `Time type` `**Time Trial**` again.
 
 Discord is not restored with the database. What this spec posted stays: the withdrawal notes in
 `#d1-weather` and `#d1-rsvp` and the text calendars in `#d1-calendar` and `#d2-calendar`. What it deleted stays
