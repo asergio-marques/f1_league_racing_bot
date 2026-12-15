@@ -1622,6 +1622,25 @@ def test_bot_init_requires_the_league_admin_role():
     assert parameter.required
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
+def test_discord_describes_the_manager_role_in_a_league_manager_s_words():
+    """What Discord's command list shows a league beside `/bot init` and `/bot manager-role`: the
+    role's option on `/bot init` is `manager_role`, and no option there is still called
+    `interaction_role`; both commands, and the role option on each, describe it as the role a
+    league manager holds (#828)."""
+    init = BotCog.handle_bot_init
+    options = {p.name: p.description for p in init.parameters}
+    assert "interaction_role" not in options
+    assert options.get("manager_role") == "The role a league manager holds."
+    assert init.description == "One-time bot setup: register the manager role and channels."
+
+    setting = BotCog.handle_manager_role
+    assert setting.description == "Change the role a league manager holds."
+    assert {p.name: p.description for p in setting.parameters} == {
+        "role": "The role a league manager holds."
+    }
+
+
 async def test_the_claim_persists_the_league_admin_role(tmp_path):
     """No server is claimed; the claim is taken with all four settings, the league admin role among
     them, which is stored and read back."""
