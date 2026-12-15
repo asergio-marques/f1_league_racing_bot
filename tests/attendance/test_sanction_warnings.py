@@ -306,11 +306,21 @@ async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
     assert _named(lines) == {LEWIS: "NONE", MAX: "NONE"}
 
 
-async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path):
+@pytest.mark.parametrize("autosack,named", [
+    pytest.param(10, {LEWIS: "AUTORESERVE"}, id="stand-in-over-the-autoreserve-limit-alone"),
+    pytest.param(8, {LEWIS: "AUTOSACK", STAND_IN: "AUTOSACK"},
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a Reserve-team driver is never named for an autosack"
+                 )), id="stand-in-on-the-autosack-limit"),
+])
+async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path, autosack, named):
     """Round 3 under review takes Lewis to 8 and Max to 10, as in the first test, but Max has
     signed off; and the Reserve team's stand-in, allocated to Alpha in rounds 1 and 3 and a
-    no-show in both, reaches 8. The warning names Lewis alone: a driver in the Reserve team is
-    not moved there, and a signed-off driver is not sacked."""
+    no-show in both, reaches 8. Auto-reserve is at 6. With auto-sack at 10, the warning names
+    Lewis alone, as moved to Reserve: a driver in the Reserve team is not moved there, and a
+    signed-off driver is not sacked. With auto-sack at 8, it names Lewis and the stand-in, each
+    as sacked: an autosack reaches a Reserve-team driver as any other, while Max, signed off,
+    is still not named."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
         attendance={
@@ -318,14 +328,14 @@ async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path):
             2: ROUNDS_1_AND_2[2],
             3: {**BOTH_MISS_ROUND_3, STAND_IN: ("ACCEPTED", False)},
         },
-        signed_off=(MAX,),
+        signed_off=(MAX,), autosack=autosack,
     )
 
     lines = await _hook(db_path).sanction_warnings(
         DIVISION_ID, subject_round_id=3, latest_round_id=3, mode="review"
     )
 
-    assert _named(lines) == {LEWIS: "AUTORESERVE"}
+    assert _named(lines) == named
 
 
 #: Rounds 1 to 3 final with both drivers racing rounds 2 and 3: Lewis at 4 and Max at 5 after
