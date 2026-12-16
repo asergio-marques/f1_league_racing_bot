@@ -1,7 +1,7 @@
 """The test-mode command surface for driver nationality.
 
-`/test-mode roster list` prints each fake driver with its ID, its state, the nationality its signup
-gave and the seats it holds (#600); `/test-mode roster add`, on the change queue, is in
+`/test-mode roster list` prints each fake driver with its ID, its state, the driver's nationality
+and the seats it holds (#600); `/test-mode roster add`, on the change queue, is in
 test_test_mode_roster_add. These tests run the callbacks
 against a migrated database with Discord stubbed — no gateway, no server, no running bot.
 
@@ -183,13 +183,18 @@ async def _seat(cog, driver, *, team="RDL") -> None:
 
 
 async def _signed_up(cog, driver, nationality) -> None:
-    """An approved signup to the season by *driver*, giving *nationality*."""
+    """An approved signup to the season by *driver*, giving *nationality*, which the driver holds
+    as the approval leaves it."""
     async with get_connection(cog.bot.db_path) as db:
         season = await (await db.execute("SELECT id FROM seasons")).fetchone()
         await db.execute(
             "INSERT INTO signup_records (season_id, discord_user_id, nationality, created_at, "
             "approved) VALUES (?, ?, ?, '2026-03-01T12:00:00+00:00', 1)",
             (season["id"], str(driver["discord_user_id"]), nationality),
+        )
+        await db.execute(
+            "UPDATE driver_profiles SET nationality = ? WHERE id = ?",
+            (nationality, driver["profile_id"]),
         )
         await db.commit()
 
@@ -244,9 +249,10 @@ class TestRosterListShowsIt:
         assert "Not Signed Up" in line
         assert "none" in line.lower()
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to list")
     async def test_a_drivers_own_is_printed(self, cog):
-        """Mock Alpha's approved signup to the season gave Brazilian: Mock Alpha's line shows
-        Brazilian."""
+        """Mock Alpha's approved signup to the season gave Brazilian, which Mock Alpha holds:
+        Mock Alpha's line shows Brazilian."""
         driver = await _add(cog, name="Mock Alpha")
         await _signed_up(cog, driver, "Brazilian")
 
@@ -255,18 +261,20 @@ class TestRosterListShowsIt:
         assert "Brazilian" in line
 
     async def test_a_driver_without_one_prints_a_dash(self, cog):
-        """Mock Alpha has no signup, so no nationality: its line marks the nationality with a
-        dash."""
+        """Mock Alpha has no signup and holds no nationality: its line marks the nationality with
+        a dash."""
         await _add(cog, name="Mock Alpha")
 
         line = _line_of(await self._list(cog), "Mock Alpha")
 
         assert "—" in line
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to list")
     async def test_a_driver_added_after_a_signed_up_fake_driver_was_deleted_prints_a_dash(
         self, cog
     ):
-        """Mock Alpha's approved signup to the season gave British. Mock Alpha is then deleted,
+        """Mock Alpha's approved signup to the season gave British, which Mock Alpha holds. Mock
+        Alpha is then deleted,
         as a database from before fake drivers were kept may have had them deleted, and signup
         keeps Mock Alpha's signup. Mock Bravo is created next and has never signed up: Mock Bravo
         takes another ID than Mock Alpha held, and its line marks the nationality with a dash,

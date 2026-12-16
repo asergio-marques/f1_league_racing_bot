@@ -16,8 +16,9 @@ A fourth site, ``image_verdict_post._driver_nationality``, carried the same phan
 and was corrected in 2026-08 alongside test-driver nationality; it is covered here too,
 for the same reason — only a real query against a real schema catches it.
 
-The same tests now also pin where a **mock driver's** nationality comes from: its signup, keyed
-by its synthetic id, as any driver's is. A mock driver that has not signed up has none.
+The same tests now also pin where a driver's nationality comes from, a **mock driver's** as any
+driver's: the one held on its profile, keyed by its synthetic id, never a signup's (#878). A
+driver holding none has none.
 """
 from __future__ import annotations
 
@@ -78,36 +79,47 @@ async def bot(db_path):
     return SimpleNamespace(db_path=db_path)
 
 
-async def _seed_driver(db_path, *, name: str = "Ada Lovelace", nationality: str = "British"):
+async def _seed_driver(db_path, *, name: str = "Ada Lovelace", nationality: str | None = None):
+    """Ada, an Active driver holding *nationality* on her profile where given, and her signup
+    naming her *name*, which gave no nationality."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_profiles (discord_user_id, current_state) "
-            "VALUES (?, 'ACTIVE')",
-            (USER_ID,),
-        )
+        if nationality is None:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                "VALUES (?, 'ACTIVE')",
+                (USER_ID,),
+            )
+        else:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, nationality) "
+                "VALUES (?, 'ACTIVE', ?)",
+                (USER_ID, nationality),
+            )
         await db.execute(
             "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-            "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-            (str(USER_ID), name, "ada", nationality),
+            "discord_username) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?)",
+            (str(USER_ID), name, "ada"),
         )
         await db.commit()
 
 
 async def _seed_test_driver(db_path, *, name: str = "Mock Alpha", nationality=None):
-    """A mock driver as `/test-mode roster add` makes one, and, where *nationality* is given, its
-    signup naming it by its test name and recording *nationality*; with none, no signup at all."""
+    """A mock driver as `/test-mode roster add` makes one, with no signup, holding *nationality*
+    on its profile where given."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_profiles (discord_user_id, current_state, "
-            "is_test_driver, test_display_name) "
-            "VALUES (?, 'ASSIGNED', 1, ?)",
-            (str(TEST_USER_ID), name),
-        )
-        if nationality is not None:
+        if nationality is None:
             await db.execute(
-                "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-                "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-                (str(TEST_USER_ID), name, name, nationality),
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) "
+                "VALUES (?, 'ASSIGNED', 1, ?)",
+                (str(TEST_USER_ID), name),
+            )
+        else:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name, nationality) "
+                "VALUES (?, 'ASSIGNED', 1, ?, ?)",
+                (str(TEST_USER_ID), name, nationality),
             )
         await db.commit()
 
@@ -130,6 +142,11 @@ class TestSignupRecordsJoin:
         assert "driver_profile_id" not in columns
         assert "discord_user_id" in columns
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#878: the nationality reader still takes signup's hook and reads a signup's answer, "
+        "not the nationality the driver holds",
+    )
     @pytest.mark.parametrize(
         ("seed", "user_id", "nationality"),
         [
@@ -144,17 +161,19 @@ class TestSignupRecordsJoin:
     ):
         """`_nationalities` is imported by the attendance and verdict paths too.
 
-        A mock driver's nationality is its signup's, and none where it has not signed up.
+        A driver's nationality, a mock driver's as a real one's, is the one their profile holds,
+        and none where it holds none.
         """
         from leaguebot.core.services.drivers.driver_names import read_driver_nationalities
 
         await seed(db_path, nationality=nationality)
 
-        assert await read_driver_nationalities(db_path, _hook(db_path), [user_id]) == {user_id: nationality}
+        assert await read_driver_nationalities(db_path, [user_id]) == {user_id: nationality}
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
     async def test_the_verdict_lookup_reads_both_kinds_of_driver(self, db_path):
         """The fourth site, which joined the phantom column until this was written. A real
-        driver's nationality and a mock driver's are each their signup's."""
+        driver's nationality and a mock driver's are each the one their profile holds."""
         from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
 
         await _seed_driver(db_path, nationality="Dutch")
@@ -168,12 +187,9 @@ class TestSignupRecordsJoin:
     ):
         """D17. Season 1 is completed and season 2 is under way, with division D1. Mock Alpha, a
         mock driver, signed up to season 1 alone, as "Mock Alpha", giving Brazilian. Read for D1,
-        in season 2, to which it made no signup, it is named "Mock Alpha" and its nationality is
-        Brazilian, from its latest signup, as any driver's is."""
-        from leaguebot.core.services.drivers.driver_names import (
-            read_driver_names,
-            read_driver_nationalities,
-        )
+        in season 2, to which it made no signup, it is named "Mock Alpha", from its latest
+        signup, as any driver's is."""
+        from leaguebot.core.services.drivers.driver_names import read_driver_names
 
         async with get_connection(db_path) as db:
             earlier = (await db.execute(
@@ -203,12 +219,8 @@ class TestSignupRecordsJoin:
             )
             await db.commit()
 
-        hook = _hook(db_path)
-        assert await read_driver_nationalities(
-            db_path, hook, [TEST_USER_ID], division_id=division_id
-        ) == {TEST_USER_ID: "Brazilian"}
         assert await read_driver_names(
-            db_path, hook, None, [TEST_USER_ID], division_id=division_id
+            db_path, _hook(db_path), None, [TEST_USER_ID], division_id=division_id
         ) == {TEST_USER_ID: "Mock Alpha"}
 
     async def test_the_verdict_lookup_yields_none_for_an_unknown_driver(self, db_path):
@@ -226,12 +238,13 @@ class TestSignupRecordsJoin:
 
         assert names.get(USER_ID) == "Ada Lovelace"
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_the_lineup_seat_query_runs_and_finds_its_driver(self, db_path):
         """The lineup picture's seat query, `seated_teams`, run against the migrated schema as
         `build_drawing` runs it. Season 1 is active, with division D1 holding Redline, a one-seat
-        team; Ada (USER_ID) signed up as 'Ada Lovelace', British, is Active and holds its seat,
-        her placement confirmed. D1's lineup is Redline alone, its one seat drawn as Ada, under
-        her signup's name and flag."""
+        team; Ada (USER_ID), who signed up as 'Ada Lovelace' and holds British on her profile, is
+        Active and holds its seat, her placement confirmed. D1's lineup is Redline alone, its one
+        seat drawn as Ada, under her signup's name and her own flag."""
         from leaguebot.image.services.aspects.image_lineup_post import seated_teams
 
         await _seed_driver(db_path, name="Ada Lovelace", nationality="British")

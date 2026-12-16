@@ -176,8 +176,9 @@ async def _seat_driver(
     seat_number: int,
     *,
     name: str,
-    nationality: str | None = "British",
 ) -> int:
+    """A driver signed up as *name*, giving no nationality and holding none, seated at
+    *seat_number* of *team_id*."""
     user_id = 700_000 + seat_number + team_id * 10
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -189,8 +190,8 @@ async def _seat_driver(
         # signup_records is keyed by discord_user_id — it holds no profile id.
         await db.execute(
             "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-            "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-            (str(user_id), name, name.lower(), nationality),
+            "discord_username) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?)",
+            (str(user_id), name, name.lower()),
         )
         seat = await (
             await db.execute(
@@ -365,7 +366,14 @@ class TestTeamsAndDrivers:
         assert context.nationality_collected is False
         assert all(d.nationality is None for d in context.drivers)
 
-    async def test_a_seated_drivers_own_nationality_is_kept(self, bot, league):
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
+    async def test_a_seated_drivers_own_nationality_is_kept(self, bot, db_path, league):
+        """Division 1's four seated drivers each hold British: the preview draws each of them
+        British."""
+        async with get_connection(db_path) as db:
+            await db.execute("UPDATE driver_profiles SET nationality = 'British'")
+            await db.commit()
+
         context = await resolve_context(bot, "Division 1")
         assert all(d.nationality == "British" for d in context.drivers)
 

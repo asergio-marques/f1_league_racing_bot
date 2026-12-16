@@ -8,10 +8,10 @@ chain and is pinned as a rule rather than left to chance, because nothing else a
 What actually blocked test mode was that a test season commonly sits in SETUP, and that is
 covered by the season widening.
 
-And the nationality of a mock driver, which is only ever the one its signup gave, as a real
-driver's is (#600). One with no signup, or whose signup gave none, is drawn without a flag, as a
-real posting would draw them, and the reply says so — otherwise a maintainer reads the blank flags
-as a broken flag directory. One whose signup gave one is drawn with a flag like anybody else.
+And the nationality of a mock driver, which is the one it holds, as a real driver's is (#600,
+#878). One holding none is drawn without a flag, as a real posting would draw them, and the reply
+says so — otherwise a maintainer reads the blank flags as a broken flag directory. One holding one
+is drawn with a flag like anybody else.
 Whether a nationality is accepted at all is the image module's nationality switch
 (`/images config nationality-toggle`), asked of the drawing the command hands the preview.
 
@@ -103,7 +103,8 @@ async def _seed_test_season(
     """A division of two teams, seated entirely with test-mode mock drivers.
 
     *nationalities* is cycled over the mock drivers where given, each given as the nationality an
-    approved signup of theirs to the season gave; where it is empty no mock driver has a signup.
+    approved signup of theirs to the season gave, which the driver holds; where it is empty no
+    mock driver has a signup or holds a nationality.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -195,11 +196,15 @@ async def _seat(db, profile_id: int, team_name: str, season_id: int, division_id
 
 async def _signed_up(db, discord_user_id: int, season_id: int, nationality: str | None) -> None:
     """An approved signup to *season_id* by the driver of *discord_user_id*, giving
-    *nationality*, on *db*."""
+    *nationality*, which the driver holds as the approval leaves it, on *db*."""
     await db.execute(
         "INSERT INTO signup_records (season_id, discord_user_id, nationality, created_at, "
         "approved) VALUES (?, ?, ?, ?, 1)",
         (season_id, str(discord_user_id), nationality, NOW.isoformat()),
+    )
+    await db.execute(
+        "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
+        (nationality, str(discord_user_id)),
     )
 
 
@@ -256,7 +261,7 @@ class TestMockDriversAreDrawnByTheirMockName:
 
 
 class TestTheNationalityTally:
-    """FR-028. A mock driver is drawn under the nationality its signup gave, or none."""
+    """FR-028. A mock driver is drawn under the nationality it holds, or none."""
 
     async def test_mock_drivers_are_counted(self, bot, db_path):
         """The signup module is off and the image module's nationality switch on, as a fresh
@@ -278,11 +283,12 @@ class TestTheNationalityTally:
 
         assert all(d.nationality in (None, "") for d in context.drivers)
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_nothing_is_counted_where_the_league_collects_no_nationality(
         self, bot, db_path
     ):
-        """The image module's nationality switch is off, and every mock driver's signup gave
-        British: no flag is drawn for any of them, and none is counted (XIV.4)."""
+        """The image module's nationality switch is off, and every mock driver holds British,
+        which its signup gave: no flag is drawn for any of them, and none is counted (XIV.4)."""
         await _seed_test_season(db_path, nationalities=("British",))
         async with get_connection(db_path) as db:
             await db.execute("UPDATE image_config SET nationality_accepted = 0")
@@ -294,9 +300,10 @@ class TestTheNationalityTally:
         assert context.drivers_without_nationality == 0
         assert all(d.nationality is None for d in context.drivers)
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_a_driver_who_records_one_is_not_counted(self, bot, db_path):
-        """The tally is of drivers drawn without a flag, not of test drivers: one mock driver's
-        signup gave British, and only the other three are counted."""
+        """The tally is of drivers drawn without a flag, not of test drivers: one mock driver
+        holds British, which its signup gave, and only the other three are counted."""
         seeded = await _seed_test_season(db_path)
         async with get_connection(db_path) as db:
             profile = await (
@@ -312,11 +319,12 @@ class TestTheNationalityTally:
 
         assert context.drivers_without_nationality == len(MOCK_NAMES) - 1
 
+    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_a_roster_created_with_nationalities_is_drawn_with_flags(
         self, bot, db_path
     ):
-        """A mock driver whose signup gave a nationality is drawn with its flag, as any driver
-        is: four mock drivers, their signups giving British, Dutch, Brazilian and British."""
+        """A mock driver holding a nationality is drawn with its flag, as any driver is: four
+        mock drivers holding British, Dutch, Brazilian and British, which their signups gave."""
         await _seed_test_season(db_path, nationalities=("British", "Dutch", "Brazilian"))
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
