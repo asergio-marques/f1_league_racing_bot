@@ -1,0 +1,275 @@
+"""A driver auto-sacked and seated again in the division (#840, slice 3).
+
+A driver removed by an auto-sack and seated again in the division the sack came through has their
+total there set, by the save that commits the seat that seats them again (a confirmation of
+placements, a seat confirmed at once, or a move into the division), to the lower of their total
+as the sheet shows it and the auto-sack limit then set, less one. The rows the figure is held on,
+from the driver's latest scored row through the last round raced before the return, carry it as
+`total_cap`, and the noted row the moment of the return as `sack_returned_at`. The change is
+recorded as an `ATTENDANCE_TOTAL_SET` audit entry and stated beneath the placement's log line.
+
+The league is `ongoing_league`'s with attendance on: Pro's round 1 is final, raced 30 days ago,
+round 2 raced 3 days ago and awaiting its report verdicts, rounds 3 and 4 not run and 90 and 120
+days ahead. The penalties are 1 for no check-in, 2 for an absence and 4 for a no-show, and the
+auto-sack limit is 6. Max (102, profile 42) is on 7 in Pro: 3 at round 1 (no check-in, absent)
+and 4 at round 2 (accepted, no-show), his round-2 row noting the auto-sack that removed him; he is
+Not Signed Up and holds no seat. Lewis (101, profile 41) is on 2: 2 at round 1 (tentative,
+absent), nought at round 2. Each test pins "now" through the league's queue clock.
+"""
+from __future__ import annotations
+
+from datetime import timedelta, timezone
+
+import pytest
+
+from leaguebot.framework.db.database import get_connection
+from tests.support.change_queue import run_queue
+from tests.support.season_league import (
+    ADMIN_ID,
+    AM,
+    AM_ROLE,
+    FERRARI,
+    LEWIS,
+    MAX,
+    MCLAREN,
+    MCLAREN_ROLE,
+    PRO,
+    SEASON_ID,
+    ongoing_league,
+    post_mid_season_review,
+    press_approve,
+    profile_id,
+    round_id,
+)
+from tests.support.settings_league import audit_rows, log_lines
+
+_XFAIL = "#840: a return after an auto-sack sets no total"
+
+#: The kind of the audit entry a total set at a return writes.
+_TOTAL_SET = "ATTENDANCE_TOTAL_SET"
+
+#: Each way back into Pro: the header of the change's log line.
+_HEADERS = {
+    "confirmation": "| /season placements-review | Confirmed",
+    "assign": "| /driver assign |",
+    "assign-bulk": "| /driver assign-bulk |",
+    "move": "| /driver move |",
+}
+
+
+def _detail(total: int, was: int, limit: int) -> str:
+    """The line beneath the placement's log line stating Max's total set in Pro."""
+    return (
+        f"attendance total in Pro: <@{MAX}> (Max) set to {total} (was {was}), "
+        f"the auto-sack limit being {limit}"
+    )
+
+
+async def _row(league, profile: int, rid: int, division: int, *, rsvp: str, attended: int,
+               points: int | None = None, total: int | None = None,
+               sanction: str | None = None) -> None:
+    """Open, or overwrite, *profile*'s full-time row of round *rid* in *division*."""
+    await league.write(
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+        "seat_kind, rsvp_status, attended, points_awarded, total_points_after, sanction) "
+        "VALUES (?, ?, ?, 'FULL_TIME', ?, ?, ?, ?, ?) "
+        "ON CONFLICT (round_id, division_id, driver_profile_id) DO UPDATE SET "
+        "rsvp_status = excluded.rsvp_status, attended = excluded.attended, "
+        "points_awarded = excluded.points_awarded, "
+        "total_points_after = excluded.total_points_after, sanction = excluded.sanction",
+        rid, division, profile, rsvp, attended, points, total, sanction,
+    )
+
+
+async def _league(tmp_path, *, noted: bool = True):
+    """The league of the module docstring, Max sacked. With *noted* False, his round-2 row notes
+    no auto-sack, as `/driver sack` leaves it."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await league.write(
+        "UPDATE attendance_config SET no_rsvp_penalty = 1, absent_penalty = 2, "
+        "no_show_penalty = 4, autoreserve_threshold = NULL, autosack_threshold = 6"
+    )
+    for seat in (2, 3):
+        await league.write(
+            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)", MCLAREN, seat
+        )
+    max_, lewis = profile_id(MAX), profile_id(LEWIS)
+    await _row(league, max_, round_id(PRO, 1), PRO, rsvp="NO_RSVP", attended=0, points=3,
+               total=3)
+    await _row(league, max_, round_id(PRO, 2), PRO, rsvp="ACCEPTED", attended=0, points=4,
+               total=7, sanction="AUTOSACK" if noted else None)
+    await _row(league, lewis, round_id(PRO, 1), PRO, rsvp="TENTATIVE", attended=0, points=2,
+               total=2)
+    await _row(league, lewis, round_id(PRO, 2), PRO, rsvp="ACCEPTED", attended=1, points=0,
+               total=2)
+    await _sacked(league)
+    return league
+
+
+async def _sacked(league) -> None:
+    """Max holds no seat and is Not Signed Up, as a sack leaves him."""
+    max_ = profile_id(MAX)
+    await league.write("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?", max_)
+    await league.write("UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?",
+                       max_)
+    await league.write("UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?",
+                       max_)
+    league.roles_held[MAX] = set()
+
+
+async def _seat(league, team: int, seat: int, division: int, *, committed: int) -> None:
+    """Max sits in *team*'s seat *seat* of *division*, the placement committed as said."""
+    max_ = profile_id(MAX)
+    cursor_rows = await league.rows(
+        "SELECT id FROM team_seats WHERE team_instance_id = ? AND seat_number = ?", team, seat
+    )
+    seat_id = cursor_rows[0]["id"]
+    await league.write("UPDATE team_seats SET driver_profile_id = ? WHERE id = ?", max_, seat_id)
+    await league.write(
+        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+        "team_seat_id, committed) VALUES (?, ?, ?, ?, ?)",
+        max_, SEASON_ID, division, seat_id, committed,
+    )
+    await league.write("UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", max_)
+
+
+async def _confirmed_into(league, division: str = "Pro") -> None:
+    """A mid-season signup window placed Max, not yet committed, at Ferrari's second seat in Pro
+    (or McLaren's second in Am, for *division* "Am"); the admin presses ✅ Confirm placements on a
+    mid-season `/season placements-review`."""
+    await league.write("UPDATE seasons SET stage = 'ONGOING_PLACEMENTS' WHERE id = ?", SEASON_ID)
+    if division == "Pro":
+        await _seat(league, FERRARI, 2, PRO, committed=0)
+    else:
+        await _seat(league, MCLAREN, 2, AM, committed=0)
+    await press_approve(league, await post_mid_season_review(league))
+
+
+async def _in_am(league) -> None:
+    """Max was given a committed seat at McLaren in Am since the sack, holding Am's and McLaren's
+    roles."""
+    await _seat(league, MCLAREN, 2, AM, committed=1)
+    league.roles_held[MAX] = {AM_ROLE, MCLAREN_ROLE}
+
+
+async def _return(league, how: str) -> None:
+    """Max seated again in Pro, at Ferrari, *how*: by the mid-season confirmation, by
+    `/driver assign` confirmed at once while he holds a committed seat in Am, by a line of
+    `/driver assign-bulk` confirmed at once likewise, or by `/driver move` from Am into Pro. The
+    queue runs it."""
+    from tests.core.test_driver_assign import _ask_assign
+    from tests.core.test_driver_assign_bulk import _paste
+    from tests.core.test_driver_move import _ask_move
+
+    if how == "confirmation":
+        await _confirmed_into(league)
+    elif how == "assign":
+        await _in_am(league)
+        await _ask_assign(league, MAX, "Pro", "Ferrari")
+    elif how == "assign-bulk":
+        await _in_am(league)
+        await _paste(league, f"<@{MAX}>, Pro, Ferrari")
+    else:
+        await _in_am(league)
+        await _ask_move(league, MAX, "Am", "Ferrari", "Pro")
+    await run_queue(league.bot)
+
+
+async def _seated_in(league, division: int) -> bool:
+    """Whether Max holds a committed seat in *division*."""
+    return bool(await league.rows(
+        "SELECT 1 FROM driver_season_assignments "
+        "WHERE driver_profile_id = ? AND division_id = ? AND committed = 1",
+        profile_id(MAX), division,
+    ))
+
+
+async def _rows_of(league, profile: int, division: int = PRO) -> dict[int, dict]:
+    """*profile*'s attendance rows in *division*, by round number, every column read."""
+    rows = await league.rows(
+        "SELECT dra.*, r.round_number FROM driver_round_attendance dra "
+        "JOIN rounds r ON r.id = dra.round_id "
+        "WHERE dra.driver_profile_id = ? AND dra.division_id = ?",
+        profile, division,
+    )
+    return {row["round_number"]: row for row in rows}
+
+
+async def _sheet_totals(league, number: int) -> dict[int, int]:
+    """Each driver's total on Pro's attendance sheet after round *number*, by profile id."""
+    from leaguebot.attendance.services.sheet.attendance_sheet import _sheet_rows
+
+    async with get_connection(league.db_path) as db:
+        rows = await _sheet_rows(db, round_id(PRO, number), PRO)
+    return {row["driver_profile_id"]: row["total_points_after"] for row in rows}
+
+
+async def _beneath(league, how: str) -> list[str]:
+    """The lines beneath the success line of the change that seated Max again."""
+    [line] = [each for each in await log_lines(league)
+              if _HEADERS[how] in each.splitlines()[0]]
+    return [row.strip() for row in line.splitlines()[1:]]
+
+
+async def _totals_set(league) -> list[dict]:
+    return [row for row in await audit_rows(league.db_path) if row["change_type"] == _TOTAL_SET]
+
+
+def _returned_at(league) -> str:
+    """The queue's clock as the return records it: ISO 8601 with its UTC offset."""
+    return league.clock.now.astimezone(timezone.utc).isoformat()
+
+
+@pytest.mark.xfail(strict=True, reason=_XFAIL)
+@pytest.mark.parametrize(
+    "how, limit, total",
+    [
+        pytest.param("confirmation", 6, 5, id="mid-season confirmation"),
+        pytest.param("assign", 6, 5, id="assign confirmed at once"),
+        pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line"),
+        pytest.param("move", 6, 5, id="move from Am into Pro"),
+        pytest.param("confirmation", 4, 3, id="limit lowered to 4"),
+        pytest.param("confirmation", 9, 7, id="limit raised to 9"),
+    ],
+)
+async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_the_limit(
+    tmp_path, how, limit, total,
+):
+    """The league of the module docstring, the auto-sack limit set to *limit* since Max was
+    sacked. Max is seated again at Ferrari in Pro as *how* says, and the queue runs it: he then
+    holds a committed seat there.
+
+    His total in Pro is set to the lower of 7 and the limit less one: his round-2 row reads that
+    total and carries the limit less one as its cap, his round-1 row and his unscored round-3 row
+    are untouched and carry none, and the noted round-2 row records the return at the queue's
+    clock, in ISO 8601 with its UTC offset. Pro's sheet reads the set total for him, and Lewis's
+    rows and total stand as they were. Where the total moved, one `ATTENDANCE_TOTAL_SET` entry is
+    written on Pro under the admin, from 7 to the total with the limit, and the line "attendance
+    total in Pro: <@102> (Max) set to 5 (was 7), the auto-sack limit being 6" (its figures the
+    case's) stands beneath the change's success line; where it did not move (the limit raised to
+    9), neither is written though the cap is stored."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE attendance_config SET autosack_threshold = ?", limit)
+    await _return(league, how)
+
+    assert await _seated_in(league, PRO)
+    rows = await _rows_of(league, profile_id(MAX))
+    assert rows[2]["total_points_after"] == total
+    assert rows[2].get("total_cap") == limit - 1
+    assert rows[2].get("sack_returned_at") == _returned_at(league)
+    assert (rows[1]["total_points_after"], rows[1].get("total_cap")) == (3, None)
+    assert (rows[3]["total_points_after"], rows[3].get("total_cap")) == (None, None)
+    assert await _sheet_totals(league, 2) == {profile_id(LEWIS): 2, profile_id(MAX): total}
+    lewis = await _rows_of(league, profile_id(LEWIS))
+    assert [lewis[number]["total_points_after"] for number in (1, 2)] == [2, 2]
+    entries = await _totals_set(league)
+    beneath = await _beneath(league, how)
+    if total == 7:
+        assert entries == []
+        assert not any(row.startswith("attendance total in") for row in beneath)
+        return
+    assert [(entry["old_value"], entry["new_value"], entry["division_id"], entry["actor_id"])
+            for entry in entries] == [
+        ({"total": 7}, {"total": total, "autosack_threshold": limit}, PRO, ADMIN_ID)
+    ]
+    assert _detail(total, 7, limit) in beneath
