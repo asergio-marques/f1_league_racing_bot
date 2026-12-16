@@ -7,6 +7,12 @@ that asks, which commits it. Who is charged is `scored_rows`': the drivers whose
 seat they held for the round, never the seats they hold now. `_shared_or_own` lends a read the connection it was handed, or opens
 one where it was handed none. Carrying the running total through the rounds after is
 `attendance_recompute`'s.
+
+A total is the running sum of the driver's rounds, held at a row's ``total_cap`` where a return
+after an auto-sack set one (`carried_total`): the cap is a recorded fact, written by
+`sack_return` on every row from the driver's latest scored row through the last round raced
+before the return, so a re-score never writes the raw sum over a total set at a return, and a
+round raced before it never takes the driver past it.
 """
 
 from __future__ import annotations
@@ -238,24 +244,45 @@ def _net_points(
     return max(0, net)  # never negative
 
 
+def carried_total(prior: int, points: int, cap: int | None) -> int:
+    """A driver's total after a round: *prior* (their total before it) plus its *points*, held
+    to the round's *cap* where its row carries one (``total_cap``, set at a return after an
+    auto-sack). Points are never negative, so holding every row from the latest scored one at the
+    return through the last round raced before it is taking the lower of the running total and the
+    cap at each of them. The one fold of a total: the stored totals and the warnings' projection
+    both go through it."""
+    total = prior + points
+    return total if cap is None else min(total, cap)
+
+
 async def _prior_totals_on(db, division_id: int, finalised_before: list[int]) -> dict[int, int]:
-    """What each driver was given in the *finalised_before* rounds of the division, summed:
-    the running total a round is scored on top of. Reads only."""
+    """What each driver's total stood at after the *finalised_before* rounds of the division: the
+    running total a round is scored on top of, the rounds' points folded in round order through
+    `carried_total`, a row's ``total_cap`` holding the total where one was set. The rounds' order
+    is core's to give. Reads only."""
     if not finalised_before:
         return {}
+    states = await division_round_states_on(db, division_id)
+    number_of = {round_id: number for round_id, (number, _status) in states.items()}
     marks = ",".join("?" * len(finalised_before))
     cursor = await db.execute(
         f"""
-        SELECT driver_profile_id, SUM(points_awarded) AS prior_total
+        SELECT round_id, driver_profile_id, points_awarded, total_cap
         FROM driver_round_attendance
         WHERE division_id = ?
           AND round_id IN ({marks})
           AND points_awarded IS NOT NULL
-        GROUP BY driver_profile_id
         """,  # noqa: S608
         (division_id, *finalised_before),
     )
-    return {int(r["driver_profile_id"]): int(r["prior_total"]) for r in await cursor.fetchall()}
+    rows = sorted(await cursor.fetchall(), key=lambda r: number_of.get(int(r["round_id"]), 0))
+    totals: dict[int, int] = {}
+    for row in rows:
+        profile_id = int(row["driver_profile_id"])
+        totals[profile_id] = carried_total(
+            totals.get(profile_id, 0), int(row["points_awarded"]), row["total_cap"]
+        )
+    return totals
 
 
 async def distribute_attendance_points(
@@ -278,6 +305,10 @@ async def distribute_attendance_points(
     this, so recomputing round 3 of ten wrote the whole season's figure onto round 3 and every
     round the cascade then touched read the same. Each round's copy is kept precisely so a
     figure that looks wrong can be traced round by round, which a flattened one cannot be.
+
+    A row carrying a ``total_cap`` (a return after an auto-sack set one) holds the total to it:
+    the figure written is `carried_total`, so a recalculation keeps a total set at a return, a
+    correction to an earlier round moving it within the cap and never above it.
 
     It follows that the latest round is where a division's current total stands, and that is
     the round a sheet is drawn against and the sanctions enforced upon — see
@@ -323,7 +354,7 @@ async def distribute_attendance_points(
     # The round's rows are attendance's, read once and sorted by the seat each records.
     cursor = await db.execute(
         """
-        SELECT id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind
+        SELECT id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind, total_cap
         FROM driver_round_attendance
         WHERE round_id = ?
           AND division_id = ?
@@ -353,7 +384,7 @@ async def distribute_attendance_points(
 
         # Compute cumulative total across all finalized rounds in division.
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
-        total_after = prior_total + net
+        total_after = carried_total(prior_total, net, row["total_cap"])
 
         await db.execute(
             """
@@ -386,7 +417,7 @@ async def distribute_attendance_points(
         net = _net_points(row["rsvp_status"], attended, pardons, penalties, allocated_reserve=True)
 
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
-        total_after = prior_total + net
+        total_after = carried_total(prior_total, net, row["total_cap"])
 
         await db.execute(
             """
@@ -460,7 +491,8 @@ async def latest_totals_on(db, division_id: int, up_to_number: int) -> dict[int,
     every round, a reserve only at the rounds they were placed into a seat for. The one reader of
     a driver's total as the sheet shows it: the sheet (`attendance_sheet`), the sanctions owed
     (`attendance_sanctions`) and the warnings' projection (`sanction_warnings`) all read it here,
-    so that all three agree. The division's rounds, in order, are core's to give. Reads only.
+    so that all three agree. A total set at a return (`carried_total`) is read as it stands, the
+    latest row's. The division's rounds, in order, are core's to give. Reads only.
     """
     number_of = {
         rnd.id: rnd.round_number for rnd in await division_rounds_in_order_on(db, division_id)

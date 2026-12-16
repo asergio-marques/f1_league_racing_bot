@@ -454,8 +454,6 @@ async def _rounds_4_and_5_approved(db_file, division_id, round_ids) -> None:
     await _carry_forward(db_file, round_ids[4], division_id)
 
 
-@pytest.mark.xfail(strict=True, reason="#840: a re-score writes the raw sum over a total set at "
-                                       "a return")
 @pytest.mark.parametrize(
     "change, number, total",
     [

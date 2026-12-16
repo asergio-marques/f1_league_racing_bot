@@ -395,7 +395,17 @@ CREATE TABLE driver_round_attendance (
     -- two, a driver moved to Reserve and then sacked on the same total keeping both notes.
     sanction           TEXT    CHECK (sanction IN ('AUTORESERVE', 'AUTOSACK')),
     sanction_also      TEXT    CHECK (sanction_also IN ('AUTORESERVE', 'AUTOSACK')),
-    UNIQUE (round_id, division_id, driver_profile_id)
+    -- total_cap: the auto-sack limit at a return after an auto-sack, less one. Written on the
+    -- driver's rows in the division from their latest scored row at the return through the last
+    -- round raced before it; their total through each such row is held to it, whatever re-scores
+    -- it, so a round raced before the return never takes them past it. A recorded fact, never a
+    -- copy of anything, and never raised once set. NULL where none.
+    total_cap          INTEGER,
+    -- sack_returned_at: on a row noting AUTOSACK, the moment the driver was seated again in the
+    -- division, as ISO 8601 with its UTC offset. NULL while the sack stands unanswered.
+    sack_returned_at   TEXT,
+    UNIQUE (round_id, division_id, driver_profile_id),
+    CHECK (sack_returned_at IS NULL OR sanction IS 'AUTOSACK' OR sanction_also IS 'AUTOSACK')
 );
 CREATE INDEX idx_dra_round_division
     ON driver_round_attendance (round_id, division_id);
