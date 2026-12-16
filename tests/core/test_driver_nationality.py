@@ -156,6 +156,28 @@ def _done(new: str | None, old: str | None, name: str = "Racer") -> str:
     return f"✅ **{name}**'s nationality is now **{_shown(new)}** (was **{_shown(old)}**)."
 
 
+#: The refusal while the signup module is on: the nationality is then the approved signup's.
+_SIGNUP_ON = (
+    "⛔ The signup module is on, so a driver's nationality is the one their approved signup "
+    "gives. `/driver nationality` sets one only while the signup module is off."
+)
+
+
+def _refusal_line(reply: str) -> str:
+    """The log channel's line for a refusal of `/driver nationality`, the reply's first line its
+    reason."""
+    from leaguebot.framework.utils.log_lines import reply_reason
+
+    return f"⛔ `/driver nationality` refused for {_NAMED} — {reply_reason(reply)}"
+
+
+async def _nothing_written(league, held: str | None) -> None:
+    """Racer still holds *held*, and no change was queued or audited."""
+    assert await _held(league) == [held]
+    assert await change_rows(league.db_path) == []
+    assert await audit_rows(league.db_path) == []
+
+
 # ---------------------------------------------------------------------------
 # The nationality field
 # ---------------------------------------------------------------------------
@@ -288,3 +310,37 @@ async def test_a_value_already_held_changes_nothing(league, held, typed):
         f"  driver: Racer (`<@{RACER}>`)\n"
         f"  nationality: {_shown(held)}"
     ]
+
+
+# ---------------------------------------------------------------------------
+# Refusals
+# ---------------------------------------------------------------------------
+
+
+#: A set and a clear, each refused alike: what Racer holds, and what Admin types (None: the value
+#: left out).
+_SET_OR_CLEAR = [
+    pytest.param(None, "British", id="a set"),
+    pytest.param("French", None, id="a clear"),
+]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+@pytest.mark.parametrize("held, typed", _SET_OR_CLEAR)
+async def test_refused_while_the_signup_module_is_on(league, held, typed):
+    """The signup module is on. Racer holds no nationality and Admin (77) runs
+    `/driver nationality` for him with "British"; or Racer holds French and Admin runs it with the
+    value left out. Either way Admin is refused at once: "⛔ The signup module is on, so a
+    driver's nationality is the one their approved signup gives. `/driver nationality` sets one
+    only while the signup module is off." Racer still holds what he held, nothing is queued or
+    audited, and the log channel takes the refusal as its only line."""
+    await _holds(league, held)
+    await set_module_flag(league.db_path, "signup", True)
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, **({} if typed is None else {"nationality": typed}))
+    await run_queue(league.bot)
+
+    assert said(interaction) == [_SIGNUP_ON]
+    await _nothing_written(league, held)
+    assert _lines(league) == [_refusal_line(_SIGNUP_ON)]
