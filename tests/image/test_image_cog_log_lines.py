@@ -256,19 +256,50 @@ async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
     assert time_format not in reply and date_format not in reply
 
 
-@pytest.mark.parametrize(("config", "state"), [
-    pytest.param({}, "on", id="fresh-server"),
-    pytest.param({"nationality_accepted": 0}, "off", id="switched-off"),
+#: Why the view's module-off cases fail until #878 is built.
+_OFF_VIEW_NOT_BUILT = (
+    "#878: /images config view states no nationality switch while the module is off"
+)
+
+
+@pytest.mark.parametrize(("images_on", "config", "state"), [
+    pytest.param(True, {}, "on", id="fresh-server"),
+    pytest.param(True, {"nationality_accepted": 0}, "off", id="switched-off"),
+    pytest.param(
+        False, {"no_configuration": True}, "on", id="module-off-no-configuration",
+        marks=pytest.mark.xfail(strict=True, reason=_OFF_VIEW_NOT_BUILT),
+    ),
+    pytest.param(
+        False, {"nationality_accepted": 0}, "off", id="module-off-switched-off",
+        marks=pytest.mark.xfail(strict=True, reason=_OFF_VIEW_NOT_BUILT),
+    ),
 ])
-async def test_the_view_states_the_nationality_switch(tmp_path, config, state):
+async def test_the_view_states_the_nationality_switch(tmp_path, images_on, config, state):
     """A league with images on, holding the image configuration's defaults, or with the
     nationality switch turned off: `/images config view`'s Presentation section states the switch,
-    `Nationality switch: `on`` on a fresh server and `off` once turned off."""
-    league = await _league(tmp_path, **config)
+    `Nationality switch: `on`` on a fresh server and `off` once turned off.
+
+    With images off, and either no image configuration at all or the switch turned off, the view
+    is refused, and the reply is the refusal followed by the switch's state, `on` where the league
+    holds no configuration: "Nationality switch: `<state>` — `/images config nationality-toggle`
+    sets it, whatever the module's state." The log channel records nothing (#878)."""
+    if images_on:
+        league = await _league(tmp_path, **config)
+    else:
+        league = await _league(tmp_path, modules=(), **config)
+        answer_switch(league.bot.module_service, "images", False)
 
     asked = await _run_with(league, "images config view")
 
     reply = said(asked)
+    if not images_on:
+        assert reply == (
+            "❌ The Image module is not enabled. Use `/module enable images` first.\n"
+            f"Nationality switch: `{state}` — `/images config nationality-toggle` sets it, "
+            "whatever the module's state."
+        )
+        assert logged(league.bot) == []
+        return
     presentation = reply[reply.index("**Presentation**"):].split("\n\n")[0].splitlines()
     assert f"  Nationality switch: `{state}`" in presentation, presentation
 
