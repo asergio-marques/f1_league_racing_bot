@@ -189,7 +189,6 @@ async def test_the_usual_case_keeps_the_seated_driver_on_the_new_account(tmp_pat
     assert await _accounts_of(db_path, a) == [A, B]
 
 
-@pytest.mark.xfail(strict=True, reason="#878: a driver profile holds no nationality to keep")
 @pytest.mark.parametrize(
     ("kept", "absorbed", "holds"),
     [
