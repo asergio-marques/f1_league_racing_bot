@@ -267,7 +267,6 @@ _OFF_VIEW_NOT_BUILT = (
     pytest.param(True, {"nationality_accepted": 0}, "off", id="switched-off"),
     pytest.param(
         False, {"no_configuration": True}, "on", id="module-off-no-configuration",
-        marks=pytest.mark.xfail(strict=True, reason=_OFF_VIEW_NOT_BUILT),
     ),
     pytest.param(
         False, {"nationality_accepted": 0}, "off", id="module-off-switched-off",
