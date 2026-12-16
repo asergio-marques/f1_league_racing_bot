@@ -366,7 +366,6 @@ class TestTeamsAndDrivers:
         assert context.nationality_collected is False
         assert all(d.nationality is None for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_a_seated_drivers_own_nationality_is_kept(self, bot, db_path, league):
         """Division 1's four seated drivers each hold British: the preview draws each of them
         British."""

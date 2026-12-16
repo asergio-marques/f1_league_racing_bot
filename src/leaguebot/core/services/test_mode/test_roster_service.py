@@ -434,7 +434,7 @@ async def list_test_drivers(
                 discord_user_id=int(profile["discord_user_id"]),
                 display_name=profile["test_display_name"] or f"Driver {profile['id']}",
                 state=profile["current_state"],
-                nationality=record.signup_nationality if record else None,
+                nationality=record.nationality if record else None,
                 seats=tuple(seats.get(profile["id"], ())),
             )
         )

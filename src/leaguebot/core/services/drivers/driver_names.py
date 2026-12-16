@@ -3,8 +3,8 @@
 Core owns the drivers, so this is the one reader of a driver's profile, accounts and test-mode
 fields, and of whether the league accepts a nationality. What a signup records of a driver is
 signup's, asked through core's `driver_names_read` hook for the season drawn (`read_driver_records`);
-core merges it with what it holds itself: a fake driver carries its own test name, its nationality
-being the one its signup gave as any driver's is. Whether a nationality is accepted at all is the
+core merges it with what it holds itself: a driver's one nationality, and a fake driver's own test
+name. Whether a nationality is accepted at all is the
 image module's switch, asked of the drawing the caller is handed (`read_nationality_collected`).
 
 A caller is handed the hook (`bot.driver_names_read`) and passes it in: an empty one, as a bare test
@@ -34,23 +34,18 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class DriverRecord:
-    """What is held of one driver to name them by: the signup's name, username and nationality for
-    the season asked about, and the profile's own test name. Each is None where none is held. A fake
-    driver's nationality is its signup's, as a real driver's: the profile holds none.
+    """What is held of one driver to name them by: the signup's name and username for the season
+    asked about, and the profile's own nationality and test name. Each is None where none is held. A
+    fake driver's nationality is held as a real driver's is.
     """
 
     profile_id: int
     discord_user_id: str
     signup_name: str | None
     signup_username: str | None
-    signup_nationality: str | None
+    nationality: str | None
     test_name: str | None
     is_test_driver: bool
-
-    @property
-    def nationality(self) -> str | None:
-        """The nationality the driver is drawn under: the one their signup gave, fake driver or not."""
-        return self.signup_nationality or None
 
 
 def resolve_driver_name(
@@ -108,7 +103,8 @@ async def read_driver_records(
     The driver is found by the account their profile holds now, or, with *any_account*, by any
     account they have held: a verdict names the account the result was recorded under, which may be
     one they have since left. Their signup is the one signup hands back through *driver_names_read*
-    for *season_id* (their latest where it holds none to it, or where *season_id* is None).
+    for *season_id* (their latest where it holds none to it, or where *season_id* is None); their
+    nationality is the profile's, whatever the season.
     """
     ids = sorted({str(user_id) for user_id in user_ids})
     if not ids:
@@ -117,14 +113,14 @@ async def read_driver_records(
     if any_account:
         sql = (
             "SELECT da.discord_user_id AS asked, dp.id, dp.discord_user_id, dp.is_test_driver, "
-            "       dp.test_display_name "
+            "       dp.test_display_name, dp.nationality "
             "FROM driver_accounts da JOIN driver_profiles dp ON dp.id = da.driver_profile_id "
             f"WHERE da.discord_user_id IN ({marks})"
         )
     else:
         sql = (
             "SELECT dp.discord_user_id AS asked, dp.id, dp.discord_user_id, dp.is_test_driver, "
-            "       dp.test_display_name "
+            "       dp.test_display_name, dp.nationality "
             f"FROM driver_profiles dp WHERE dp.discord_user_id IN ({marks})"
         )
     async with get_connection(db_path) as db:
@@ -144,7 +140,7 @@ async def read_driver_records(
                 discord_user_id=str(row["discord_user_id"]),
                 signup_name=signup.name if signup else None,
                 signup_username=signup.username if signup else None,
-                signup_nationality=signup.nationality if signup else None,
+                nationality=row["nationality"] or None,
                 test_name=row["test_display_name"] if row["is_test_driver"] else None,
                 is_test_driver=bool(row["is_test_driver"]),
             ),

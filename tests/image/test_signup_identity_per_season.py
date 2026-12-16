@@ -104,7 +104,6 @@ async def test_a_season_holding_no_signup_falls_back_to_the_latest(db_path):
     assert (await read_driver_names(db_path, _hook(db_path), None, [USER], division_id=11))[USER] == "New Name"
 
 
-@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
 async def test_a_verdict_draws_the_driver_s_one_nationality(db_path):
     """The driver signed up to season 1 giving French and to season 2 giving British, and their
     profile holds German. Round 111 belongs to season 1; the verdict drawn for it carries German,

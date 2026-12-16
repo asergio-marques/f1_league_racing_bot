@@ -170,7 +170,6 @@ class TestSignupRecordsJoin:
 
         assert await read_driver_nationalities(db_path, [user_id]) == {user_id: nationality}
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
     async def test_the_verdict_lookup_reads_both_kinds_of_driver(self, db_path):
         """The fourth site, which joined the phantom column until this was written. A real
         driver's nationality and a mock driver's are each the one their profile holds."""
@@ -238,7 +237,6 @@ class TestSignupRecordsJoin:
 
         assert names.get(USER_ID) == "Ada Lovelace"
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_the_lineup_seat_query_runs_and_finds_its_driver(self, db_path):
         """The lineup picture's seat query, `seated_teams`, run against the migrated schema as
         `build_drawing` runs it. Season 1 is active, with division D1 holding Redline, a one-seat

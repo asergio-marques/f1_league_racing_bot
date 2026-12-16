@@ -283,7 +283,6 @@ class TestTheNationalityTally:
 
         assert all(d.nationality in (None, "") for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_nothing_is_counted_where_the_league_collects_no_nationality(
         self, bot, db_path
     ):
@@ -300,7 +299,6 @@ class TestTheNationalityTally:
         assert context.drivers_without_nationality == 0
         assert all(d.nationality is None for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_a_driver_who_records_one_is_not_counted(self, bot, db_path):
         """The tally is of drivers drawn without a flag, not of test drivers: one mock driver
         holds British, which its signup gave, and only the other three are counted."""
@@ -319,7 +317,6 @@ class TestTheNationalityTally:
 
         assert context.drivers_without_nationality == len(MOCK_NAMES) - 1
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
     async def test_a_roster_created_with_nationalities_is_drawn_with_flags(
         self, bot, db_path
     ):

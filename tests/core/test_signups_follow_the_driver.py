@@ -77,7 +77,6 @@ async def test_placement_still_finds_a_signup_made_on_a_past_account(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
 async def test_the_nationality_is_found_from_either_account(tmp_path):
     """The driver signed up on their past account A giving PT, and their profile holds GB. The
     verdict's reader finds GB, the profile's, by A and by B alike."""
@@ -189,11 +188,6 @@ async def _approvals(db_path: str) -> int:
         return (await cursor.fetchone())[0]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#878: the approval does not yet make its signup's nationality the driver's, so the "
-    "turn-down leaves them read with B's rejected answer",
-)
 async def test_a_turned_down_signup_no_longer_outranks_the_others(tmp_path):
     """The signup specification: a signup ceases to be approved when the approved driver is turned
     down. The signup module is on; the driver's signup on their past account A, giving PT, is

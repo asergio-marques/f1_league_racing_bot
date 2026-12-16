@@ -799,7 +799,6 @@ async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number
     assert (await _change(league))["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason="#878: a driver profile holds no nationality yet")
 async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_path):
     """Lewis, a former driver, holds British on his profile. Admin 77 runs `/season cancel` and
     the queue runs: Lewis is back at Not Signed Up and still holds British; Max, never a former

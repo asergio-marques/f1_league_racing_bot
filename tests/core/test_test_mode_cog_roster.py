@@ -249,7 +249,6 @@ class TestRosterListShowsIt:
         assert "Not Signed Up" in line
         assert "none" in line.lower()
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to list")
     async def test_a_drivers_own_is_printed(self, cog):
         """Mock Alpha's approved signup to the season gave Brazilian, which Mock Alpha holds:
         Mock Alpha's line shows Brazilian."""
@@ -269,7 +268,6 @@ class TestRosterListShowsIt:
 
         assert "—" in line
 
-    @pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to list")
     async def test_a_driver_added_after_a_signed_up_fake_driver_was_deleted_prints_a_dash(
         self, cog
     ):
