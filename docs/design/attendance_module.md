@@ -94,10 +94,11 @@ the pardons and the penalties set) and `total_points_after` (the driver's runnin
 round). A driver's total is the sum of their rounds, but the sheet and the sanctions read the copy,
 so a copy left behind would publish a figure worked out from an old one.
 
-`total_points_after` has one reader of a driver's total, `attendance_scoring.latest_totals_on`: each
-driver's total at their latest scored round up to a round's number, whether or not they raced it. The
-sheet, the sanctions and the warning's projection all read it, so the three cannot disagree about a
-figure.
+`attendance_scoring.latest_totals_on` reads each driver's total at their latest scored round up to a
+round's number. The sheet and the sanctions read the total through it, so the two
+cannot disagree about a figure. The warning's projection is seeded from it and then carries each
+driver's latest total forward through the rounds it simulates, reading each simulated round's own
+stored rows, which it recomputes.
 
 One function recomputes them, as `architecture.md`'s "The database" has a stored copy kept:
 `attendance_recompute._recalculate_forward`. It rebuilds the round asked, as much of its `attended`
@@ -755,11 +756,11 @@ directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core'
 `division_round_states_on` and answers with the round whose totals decide, **J**, or None:
 None where the subject is the division's last round, otherwise the latest approved round that is not
 the last, from the subject on, the subject counting as approved because the change concerns it.
-Each placed driver is judged on their latest total up to J (`latest_totals_on`), whether or not they
-raced J: a reserve's total is stored only for the rounds they were placed into a seat for, and a
-correction to an earlier round can take one over a limit at a round they sat out. Totals only grow,
-which is why a correction judged at J still catches a driver it took over a limit at an earlier
-round.
+Each placed driver is judged on their latest total up to J (`latest_totals_on`), as the
+specification's "Updating attendance sheets" has it. A reserve's total is stored only for the rounds
+they were placed into a seat for, which is why the read goes to the latest stored row and not to J's.
+Totals only grow, which is why a correction judged at J still catches a driver it took over a limit at
+an earlier round.
 
 The sanction is applied (`apply_sanction_on`) and the sheet posted at the latest round, while its
 line's total and its kind are read and noted on the driver's latest scored row up to J
@@ -769,14 +770,13 @@ kind whichever row carries it, so the choice of row decides nothing it draws. **
 notes** (`sanction` and `sanction_also`) because a driver moved to Reserve and sacked on the same
 total, with no round scored between, has both on the one row, and one column would let the second
 overwrite the first: `_record_kind_on` writes the first of the two that is free and never twice.
-`_standing_sanctions` reads both columns: *Sacked* wins while the driver holds no seat, and *Moved to
-Reserve* shows once they are seated in the Reserve team again, until they hold a full-time seat.
+`_standing_sanctions` reads both columns, and which mark shows is the specification's "Updating
+attendance sheets".
 
-Who is owed is written once, in `sanction_owed`: a total at the auto-sack limit owes the sack whether
-the driver is in the Reserve team or not, one already moved to Reserve included, which holds no
-record of the move; the auto-reserve passes a driver in the Reserve team over. `_owed_from_totals_on`
-asks it for every placed driver with a total, one function for the stored totals and for the
-projection below.
+Who is owed is written once, in `sanction_owed`, which holds no record of an earlier move and takes
+the driver's reserve flag; the rule it applies is the specification's "Updating attendance sheets".
+`_owed_from_totals_on` asks it for every placed driver with a total, one function for the stored
+totals and for the projection below.
 
 **The warning is a read-only projection, not a rehearsal.** `sanction_warnings.projected_totals_on`
 works out in memory the totals a change would leave, seeded with each driver's latest total up to
@@ -922,7 +922,8 @@ Each is stated where it lives and pinned by the test named.
 | A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the five tests of "The stored copies of derived figures" |
 | A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
 | The warning's projection mirrors each of the four writers' rebuilds | `sanction_warnings`' module docstring | `test_the_warning_names_exactly_whom_the_change_then_sanctions` |
-| A sanction's kind is noted, and its line totalled, on the driver's latest scored row up to the round judged, and a row keeps two kinds | `_record_kind_on`'s and `_judged_total_on`'s docstrings | `test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it` |
+| A sanction's kind is noted, and its line totalled, on the driver's latest scored row up to the round judged | `_record_kind_on`'s and `_judged_total_on`'s docstrings | `test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it` |
+| A row keeps two kinds, so that a driver moved to Reserve and sacked on the same total has both | `_record_kind_on`'s docstring | `test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks` |
 | The sync's recalculation and sanctions are one save, its cards later jobs | `attendance_sync_change`'s docstring | `test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart` |
 | A penalty's change stops the lane where Discord refuses its posts, as the sync's do | `penalty_recalculation`'s docstring | `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` |
 | A penalty's save refuses to recalculate on a Reserve capacity nobody read | `penalty_recalculation`'s docstring | `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` |
