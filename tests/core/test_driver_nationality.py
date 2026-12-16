@@ -1,0 +1,190 @@
+"""`/driver nationality` on the change queue (#878).
+
+A league without the signup module gives its drivers their nationality by hand: a league manager
+sets or clears it with `/driver nationality`, the value one the signup wizard admits (an
+adjective, a country, or `other`), stored as the canonical adjective. The command is refused while
+the signup module is on, the nationality then being the one the driver's approved signup gives,
+and while the image module's nationality switch is off, naming the switch; a member with no driver
+profile is refused, and text the bot does not read as a nationality is refused at the command. It
+is a change on the league's lane: the queue's acknowledgement its first reply, then one save
+setting the profile's nationality and writing its `DRIVER_NATIONALITY_SET` audit entry and its
+line, "(was …)" naming the value it replaced. A value already held changes nothing, and the line
+says so. The test-mode `/driver` group carries the same command, so a fake driver is given a
+nationality as a real one is.
+
+These run on the bot the entry point builds, its configuration read from the database, with the
+real queue and "now" pinned: Racer (4242) a driver holding a profile and a member of the server,
+no season, the signup module off and the image module on with its nationality switch on, unless a
+case says otherwise. Admin (77) runs every command.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from leaguebot.framework.db.database import get_connection, run_migrations
+from tests.support.change_queue import (
+    Clock,
+    change_rows,
+    league_bot,
+    league_queue,
+    member,
+    run_queue,
+    seed_server,
+    step_rows,
+    tier_member,
+)
+from tests.support.season_league import set_module_flag
+from tests.support.settings_league import audit_rows, last_said, said, unruled
+from tests.support.settings_league import interaction as member_asks
+from tests.support.setup_rounds import acknowledged
+from tests.support.undecorate import undecorate
+
+ACTOR_ID = 77
+_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
+
+RACER = 4242
+
+_KIND = "core.driver_nationality"
+_AUDIT_TYPE = "DRIVER_NATIONALITY_SET"
+_NOT_SET = "not set"
+#: The marker of every test this file adds before the command is built.
+_NOT_BUILT = "#878: /driver nationality is not built yet"
+
+
+@pytest.fixture
+async def league(tmp_path):
+    """The league of the module docstring, on the bot the entry point builds, its real change
+    queue's "now" pinned to `NOW`."""
+    db_path = str(tmp_path / "driver_nationality.db")
+    await run_migrations(db_path)
+    await seed_server(db_path)
+    await set_module_flag(db_path, "images", True)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO driver_profiles (discord_user_id, current_state) "
+            "VALUES (?, 'UNASSIGNED')",
+            (str(RACER),),
+        )
+        await db.commit()
+    bot = await league_bot(db_path, real_config=True)
+    league_queue(bot, db_path, now=Clock(NOW))
+    return SimpleNamespace(bot=bot, db_path=db_path)
+
+
+async def _write(league, sql: str, *args) -> None:
+    """Write to the league's database directly, as nothing the bot offers would."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(sql, args)
+        await db.commit()
+
+
+async def _holds(league, nationality: str | None) -> None:
+    """Racer's profile holds *nationality* (None: none)."""
+    await _write(
+        league, "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
+        nationality, str(RACER),
+    )
+
+
+async def _images_off(league) -> None:
+    """The image module switched off, its nationality switch left on."""
+    await set_module_flag(league.db_path, "images", False)
+
+
+async def _season_ongoing(league) -> None:
+    """A season under way."""
+    await _write(
+        league,
+        "INSERT INTO seasons (id, start_date, status, season_number, stage) "
+        "VALUES (1, '2026-09-01', 'ACTIVE', 1, 'ONGOING')",
+    )
+
+
+def _asks(league):
+    """Admin's (77) interaction for `/driver nationality`, recording every word they are told."""
+    interaction = member_asks(
+        league.bot, "driver nationality",
+        user=member(ACTOR_ID, "Admin", "Admin#0001"),
+    )
+    racer = tier_member(None, member_id=RACER, display_name="Racer", name="racer")
+    interaction.guild = MagicMock()
+    interaction.guild.get_member = MagicMock(return_value=racer)
+    return interaction, racer
+
+
+async def _ask(league, interaction, racer, **nationality) -> None:
+    """Admin runs the member group's `/driver nationality` for Racer, with the `nationality`
+    given in *nationality*, or none, and nothing more: the queue is not run."""
+    from leaguebot.core.cogs.driver_cog import DriverCog
+
+    await undecorate(getattr(DriverCog, "nationality"))(
+        DriverCog(league.bot), interaction, racer, **nationality
+    )
+
+
+async def _held(league) -> list[str | None]:
+    """The nationality of every profile, by id."""
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute("SELECT nationality FROM driver_profiles ORDER BY id")
+        return [row["nationality"] for row in await cursor.fetchall()]
+
+
+def _lines(league) -> list[str]:
+    """Every line the log channel took, without the rule drawn beneath each."""
+    return [unruled(str(line)) for line in league.bot.log_channel.sent]
+
+
+def _shown(nationality: str | None) -> str:
+    return nationality if nationality is not None else _NOT_SET
+
+
+def _doing(nationality: str | None, name: str = "Racer") -> str:
+    """The queue's acknowledgement of the change: setting the nationality asked for, or clearing
+    it where none is."""
+    if nationality is None:
+        return f"Clearing **{name}**'s nationality"
+    return f"Setting **{name}**'s nationality to **{nationality}**"
+
+
+def _done(new: str | None, old: str | None, name: str = "Racer") -> str:
+    """The reply once the change is saved: the nationality held now, and the one it replaced."""
+    return f"✅ **{name}**'s nationality is now **{_shown(new)}** (was **{_shown(old)}**)."
+
+
+# ---------------------------------------------------------------------------
+# The nationality field
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_the_nationality_field_offers_the_canonical_nationalities(league):
+    """Admin starts typing in the `nationality` field of `/driver nationality`. "brit" offers
+    British alone, matched by its adjective; "united king" offers British alone, matched by the
+    country that maps to it; nothing typed offers the first 25 of the canonical nationalities in
+    alphabetical order. Each choice is named and valued by the adjective, and every value offered
+    is one the command reads as itself. In both the member group and the test-mode group the
+    `nationality` field may be left empty, and offers these choices as it is typed in."""
+    from leaguebot.core.cogs.driver_cog import DriverCog
+    from leaguebot.core.cogs.driver_test_cog import DriverTestCog
+    from leaguebot.core.utils.input_validator import parse_nationality
+    from leaguebot.core.utils.nationality_autocomplete import nationality_choices
+    from leaguebot.core.utils.nationality_data import NATIONALITY_LOOKUP
+
+    canonical = sorted(set(NATIONALITY_LOOKUP.values()))
+    offered = {typed: nationality_choices(typed) for typed in ("brit", "united king", "")}
+
+    assert [(c.name, c.value) for c in offered["brit"]] == [("British", "British")]
+    assert [(c.name, c.value) for c in offered["united king"]] == [("British", "British")]
+    assert [c.value for c in offered[""]] == canonical[:25]
+    for choices in offered.values():
+        assert all(c.name == c.value and parse_nationality(c.value) == c.value for c in choices)
+    for cog in (DriverCog(league.bot), DriverTestCog(league.bot)):
+        [group] = [c for c in cog.get_app_commands() if c.name == "driver"]
+        field = group.get_command("nationality").get_parameter("nationality")
+        assert field.required is False
+        assert field.autocomplete
