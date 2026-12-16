@@ -253,9 +253,10 @@ async def resolve_context(
 ) -> PreviewContext:
     """Resolve a league's own data for one preview, or refuse and say why.
 
-    *driver_names_read* is the hook signup answers how each driver is named and whether the league
-    collects a nationality (core's `driver_names_read`), handed by the command; none draws every
-    driver by their account alone, with flags.
+    *driver_names_read* is the hook signup answers how each driver is named (core's
+    `driver_names_read`), handed by the command; none draws every driver by their account alone.
+    Whether a nationality is accepted, and so whether a flag is drawn, is asked of
+    `services.drawing`.
 
     The refusals are evaluated in the order the command contract fixes, so that a mistyped
     division is never reported as a missing round and a wrong round number is never
