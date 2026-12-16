@@ -611,7 +611,7 @@ async def ask_check_in_answers(
     """Ask the queue to set every one of *entries* on *round_id*'s call and redraw it once.
 
     Each entry is `{"line", "shown", "driver_profile_id", "status"}`: the line of the paste it was
-    on, the id as typed, and the driver and answer it gives. *passed_over* are the lines the form
+    on, the mention as typed, and the driver and answer it gives. *passed_over* are the lines the form
     could not use, worded as the reply lists them. *form* names the form for a refusal's line;
     the change is "/attendance test rsvp" in every other. *pressed_at* is the one moment every
     answer is saved at, as the form read it.
