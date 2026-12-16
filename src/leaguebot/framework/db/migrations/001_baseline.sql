@@ -699,6 +699,10 @@ CREATE TABLE "image_config" (
     fastest_lap_colour               TEXT NOT NULL DEFAULT '#A020F0',
     per_tier_colour_enabled          INTEGER NOT NULL DEFAULT 0,
 
+    -- Whether a driver's nationality is accepted at all: given in the signup wizard, or set by
+    -- a league manager. On by default; the league's setting whether the module is on or off.
+    nationality_accepted             INTEGER NOT NULL DEFAULT 1,
+
     -- Driver portraits
     use_pfp                          INTEGER NOT NULL DEFAULT 0,
     pfp_prerender                    INTEGER NOT NULL DEFAULT 1,
