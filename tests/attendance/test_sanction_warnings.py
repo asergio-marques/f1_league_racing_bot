@@ -586,9 +586,6 @@ async def _warned_and_owed(
 
 #: A round in which Lewis races and Max races without having RSVPed (2 points).
 AFTER_A_RETURN = {LEWIS: ("ACCEPTED", True), MAX: ("NO_RSVP", True)}
-RETURN_XFAIL = (
-    "#840: neither the warning's projection nor the stored totals hold a total set at a return"
-)
 
 #: The changes the warning is held to, each with Pro's rounds and attendance:
 #: ``(case, round statuses, attendance, recorded pardons, a step on the league before the
@@ -625,16 +622,14 @@ CONSISTENCY_CASES = [
     pytest.param("review-after-a-return",
                  {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
                  {1: ROUNDS_1_AND_2[1], 2: AFTER_A_RETURN, 3: AFTER_A_RETURN}, {},
-                 _max_returned_after_round_2, id="review-after-a-return",
-                 marks=pytest.mark.xfail(strict=True, reason=RETURN_XFAIL)),
+                 _max_returned_after_round_2, id="review-after-a-return"),
     # Max, on 7 after round 3, came back after round 4 was raced: his rows of rounds 3 and 4
     # are capped at 5. Round 4's review charges him 2, and he stays on 5.
     pytest.param("review-of-a-round-capped-at-a-return",
                  {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: UNDER_REVIEW, 5: "NOT_RUN"},
                  {1: ROUNDS_1_AND_2[1], 2: ROUNDS_1_AND_2[2], 3: AFTER_A_RETURN,
                   4: AFTER_A_RETURN}, {},
-                 _max_returned_with_round_4_raced, id="review-of-a-round-capped-at-a-return",
-                 marks=pytest.mark.xfail(strict=True, reason=RETURN_XFAIL)),
+                 _max_returned_with_round_4_raced, id="review-of-a-round-capped-at-a-return"),
 ]
 
 

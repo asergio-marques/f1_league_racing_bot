@@ -8,7 +8,7 @@ them into the lines results places on its prompt, its question and its panel.
 
 **A read-only projection, sharing the scoring helpers.** The projection restates, in memory, what
 the four writers do to a division's attendance, and calls the same pure rules they do
-(`_net_points`, `_prior_totals_on`'s sum, `_owed_from_totals_on`, `_judged_round_on`), so that the
+(`_net_points`, `carried_total`, `_owed_from_totals_on`, `_judged_round_on`), so that the
 two cannot drift in what a point is worth or who is owed a sanction. Each mode mirrors its writer:
 
 ``"review"``
@@ -121,7 +121,7 @@ async def projected_totals_on(
     marks = ",".join("?" * len(approved))
     cursor = await db.execute(
         "SELECT id, round_id, driver_profile_id, rsvp_status, attended, assigned_team_id, "  # noqa: S608
-        f"seat_kind, points_awarded, total_points_after FROM driver_round_attendance "
+        f"seat_kind, points_awarded, total_points_after, total_cap FROM driver_round_attendance "
         f"WHERE division_id = ? AND round_id IN ({marks}) ORDER BY id",
         (division_id, *approved),
     )
@@ -151,6 +151,12 @@ async def projected_totals_on(
         }
         for round_id, each in rows.items()
     }
+    # A row's ``total_cap`` (set at a return after an auto-sack) holds a total as the stored
+    # totals hold it: every fold below goes through `carried_total`, in round order.
+    caps: dict[int, dict[int, int | None]] = {
+        round_id: {int(row["driver_profile_id"]): row["total_cap"] for row in each}
+        for round_id, each in rows.items()
+    }
     # A driver's total is their latest, as the sheet shows it, whether or not they raced the round
     # (`attendance_scoring.latest_totals_on`): each round's projection starts from the totals the
     # division holds before the first simulated round, and carries every driver's latest forward.
@@ -170,10 +176,12 @@ async def projected_totals_on(
             for row in rows[round_id] if row["total_points_after"] is not None
         }
         priors: dict[int, int] = {}
-        for earlier, each in awarded.items():
+        for earlier in sorted(awarded, key=lambda each: states[each][0]):
             if earlier != round_id and states[earlier][0] < number:
-                for profile_id, points in each.items():
-                    priors[profile_id] = priors.get(profile_id, 0) + points
+                for profile_id, points in awarded[earlier].items():
+                    priors[profile_id] = attendance_scoring.carried_total(
+                        priors.get(profile_id, 0), points, caps[earlier].get(profile_id)
+                    )
         # Who the round charges is the writers' rule, read off the rows' recorded seats.
         scored = attendance_scoring.scored_rows(rows[round_id])
         for row in rows[round_id]:
@@ -203,7 +211,9 @@ async def projected_totals_on(
             else:
                 continue
             awarded[round_id][profile_id] = net
-            totals[profile_id] = priors.get(profile_id, 0) + net
+            totals[profile_id] = attendance_scoring.carried_total(
+                priors.get(profile_id, 0), net, caps[round_id].get(profile_id)
+            )
         carried.update(totals)
         projected[round_id] = dict(carried)
     return projected
