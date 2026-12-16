@@ -526,6 +526,52 @@ async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
     assert (await _record(league))["nationality"] == given
 
 
+#: Why the approval's record of the nationality fails until it is built.
+NOT_NOTED = ("#878: the driver holds no nationality, and the approval's audit entry and log line "
+             "note none it changed")
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_NOTED)
+@pytest.mark.parametrize(
+    ("held", "given", "line"),
+    [
+        pytest.param("French", "British", "  nationality: British (was French)",
+                     id="changed-from-french"),
+        pytest.param(None, "British", "  nationality: British (was not set)",
+                     id="changed-from-none"),
+        pytest.param("British", "British", None, id="already-held"),
+        pytest.param("French", None, None, id="asked-none"),
+    ],
+)
+async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, given, line):
+    """Kimi's driver profile holds *held* (French, none, or British) and his signup gave *given*
+    (British, or none where the league asked no nationality). Manager 77 approves it and the
+    queue runs. Where the approval changed Kimi's nationality, its one SIGNUP_APPROVE audit
+    entry carries the nationality he held before (none where he held none) and British after,
+    and the log channel states beneath the Approved line "nationality: British", with what it
+    replaced as "(was French)" or "(was not set)". Where it changed nothing (he already held
+    British, or the signup gave none), the entry carries no nationality and the log states
+    none."""
+    from tests.support.settings_league import audit_rows
+
+    league = await _league(tmp_path)
+    await _hold(league, held, given)
+
+    await _approve(league)
+
+    [entry] = [row for row in await audit_rows(league.db_path)
+               if row["change_type"] == "SIGNUP_APPROVE"]
+    stated = [text for text in _lines(league) if text.lstrip().startswith("nationality:")]
+    if line is None:
+        assert "nationality" not in entry["old_value"]
+        assert "nationality" not in entry["new_value"]
+        assert stated == [], league.log()
+    else:
+        assert entry["old_value"]["nationality"] == held
+        assert entry["new_value"]["nationality"] == given
+        assert stated == [line], league.log()
+
+
 # ---------------------------------------------------------------------------
 # Rejection
 # ---------------------------------------------------------------------------
