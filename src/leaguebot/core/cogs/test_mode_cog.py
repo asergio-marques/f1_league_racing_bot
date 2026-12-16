@@ -48,7 +48,6 @@ from leaguebot.core.services.drivers.driver_reference import (
     resolve_driver,
 )
 from leaguebot.core.services.test_mode.driver_commands import COMMANDS_NAMED
-from leaguebot.core.services.test_mode.test_mode_settings import NOT_IN_TEST_MODE
 from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
     TEST_ROSTER_SIGN_UP_BULK,
     sign_up_payload,
@@ -66,6 +65,7 @@ from leaguebot.core.services.test_mode.test_mode_purge_change import ALL as _PUR
 from leaguebot.core.services.test_mode.test_mode_purge_change import KIND as _PURGE_KIND
 from leaguebot.core.services.test_mode.test_mode_toggle_change import TEST_MODE_TOGGLE
 from leaguebot.core.services.test_mode.test_mode_service import (
+    NOT_IN_TEST_MODE,
     PhaseEntry,
     AdvanceStatus,
     advance_next_step,

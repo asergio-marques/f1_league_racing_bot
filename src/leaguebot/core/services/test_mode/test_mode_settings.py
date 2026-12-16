@@ -39,6 +39,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
     SIGNUPS_OPEN_STAGES,
     live_season_stage,
 )
+from leaguebot.core.services.test_mode.test_mode_service import NOT_IN_TEST_MODE
 from leaguebot.framework.models.change import AuditRecord, Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
@@ -46,9 +47,6 @@ from leaguebot.framework.utils.log_lines import replaced
 
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
-
-#: What the command tells a member outside test mode, and a server with no configuration.
-NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 
 #: What the command tells a member while a signup window is open.
 SIGNUPS_OPEN = (
@@ -129,4 +127,4 @@ def test_mode_nationality_setting(*, config: "ConfigService") -> Setting:
     )
 
 
-__all__ = ["NOT_IN_TEST_MODE", "test_mode_nationality_setting"]
+__all__ = ["test_mode_nationality_setting"]

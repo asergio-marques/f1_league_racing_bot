@@ -55,7 +55,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.drivers.driver_service import SIGNUP_IN_PROGRESS
-from leaguebot.core.services.test_mode.test_mode_settings import NOT_IN_TEST_MODE
+from leaguebot.core.services.test_mode.test_mode_service import NOT_IN_TEST_MODE
 from leaguebot.core.services.test_mode.test_roster_service import (
     AddPlan,
     BulkPlan,

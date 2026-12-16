@@ -1,6 +1,7 @@
 """test_mode_service — Test mode state management and phase queue.
 
 Provides async functions consumed by TestModeCog, among them:
+  - NOT_IN_TEST_MODE:             what a test-mode command tells a member outside test mode
   - switch_test_mode_off_on:      switch test mode off on a save's connection, the fake drivers
                                   kept
   - count_live_real_drivers:      how many real drivers stand in the way of enabling test mode
@@ -246,6 +247,10 @@ async def advance_next_step(
 # ---------------------------------------------------------------------------
 # Toggle
 # ---------------------------------------------------------------------------
+
+#: What a test-mode command tells a member outside test mode, and a server with no configuration.
+NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
+
 
 async def test_mode_on(db: aiosqlite.Connection) -> bool:
     """Whether the server is in test mode, read on the connection handed."""
