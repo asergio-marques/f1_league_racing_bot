@@ -213,7 +213,8 @@ def _is_bulk(payload: dict[str, Any]) -> bool:
     return "entries" in payload
 
 
-def _doing(payload: dict[str, Any]) -> str:
+def _what(payload: dict[str, Any]) -> str:
+    """What the change does, in lower case, to run on in a sentence."""
     if _is_bulk(payload):
         return (
             f"setting {len(payload['entries'])} test RSVP answer(s) on the check-in call of "
@@ -223,6 +224,12 @@ def _doing(payload: dict[str, Any]) -> str:
         f"saving your answer to the check-in call of round {payload.get('round_number', '?')} "
         f"of **{payload.get('division_name', '?')}**"
     )
+
+
+def _doing(payload: dict[str, Any]) -> str:
+    """`_what` capitalised, for the queue to put after its hourglass and to head a repeat refusal."""
+    what = _what(payload)
+    return what[0].upper() + what[1:]
 
 
 def _saved(ctx: OutcomeContext) -> dict[str, Any] | None:
@@ -370,7 +377,7 @@ def check_in_answer_steps(
         )
 
     async def describe_save(ctx: StepContext) -> str:
-        return _doing(ctx.payload)
+        return _what(ctx.payload)
 
     async def redraw_due(ctx: StepContext) -> bool:
         saved = _saved(ctx)
