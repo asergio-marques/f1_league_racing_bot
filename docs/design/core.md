@@ -890,7 +890,7 @@ attaches it as `bot.image_drawing`. Its methods fall in six groups:
 - **The nationality switch**: `nationality_accepted_on(db)`, whether a driver's nationality is
   accepted at all, read on the connection the caller holds and whatever the image module's own
   switch says, true where the league holds no image configuration. It is asked by core's reader
-  of it, `read_nationality_collected`, which each module that draws a name is handed the drawing
+  of it, `read_nationality_collected`, which each module that asks it is handed the drawing
   for (signup, results, attendance and image itself), and by `/test-mode roster sign-up-bulk`'s
   check. The answer stays the image module's alone: a nationality is a picture's matter, and a
   league without the signup module has the same switch. *Rejected:* a hook the modules answer,

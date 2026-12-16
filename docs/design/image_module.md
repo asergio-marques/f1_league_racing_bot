@@ -34,12 +34,11 @@ declared in `framework/db/migrations/001_baseline.sql`.
 The toggles are kept by aspect, not by template: the sixteen templates are a detail of what each
 aspect draws (`image_constants`'s module docstring; image specification, "Configuration").
 
-None of image's columns sits on core's tables, and none of its tables but one holds a link to one of
-core's that would stop a delete: a tier's colours are keyed by the division's slug, and a portrait
-by the account, so a season's end or a division's deletion is never refused for them. The exception
-is `image_season_config`, which references the season it records; the `season_deleted` subscriber
-deletes the row in the delete's own save ("What is deleted, and by which hook"), so the link stops no
-delete.
+None of image's columns sits on core's tables, and none of its tables but `image_season_config` links
+to one of core's: a tier's colours are keyed by the division's slug, and a portrait by the account, so
+a season's end or a division's deletion is never refused for them. `image_season_config` references
+the season it records, and that link stops no delete either, because the `season_deleted` subscriber
+deletes the row in the delete's own save ("What is deleted, and by which hook").
 
 `image_season_config` is the history `architecture.md`, "The database" names as the stated exception
 to a column nothing reads being removed. The image specification, "Configuration", requires each

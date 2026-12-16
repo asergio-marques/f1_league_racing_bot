@@ -855,8 +855,8 @@ Whether a nationality is asked is the image module's switch, which signup reache
 wiring hands the bot's drawing to the services that ask (the wizard's start, the information post
 and its callers, the review section's partial), and the config view, a cog, reads it off the bot,
 so that no signup service looks the drawing up on the bot. *Rejected:* a setting of signup's own
-beside the image switch, since a league without signup would hold a nationality the wizard never
-asks for, and two switches would disagree.
+beside the image switch, since a league without signup would be counted as collecting a nationality
+nobody asks for, and two switches would disagree.
 
 ---
 
