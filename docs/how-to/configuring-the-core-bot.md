@@ -659,7 +659,7 @@ Things to know before you run it:
   driver signed up again on the new account before you noticed. Deal with that signup first —
   reject it if the driver is still seated on the old account — then run the command. The two
   become one driver; the one holding the live season's seat or signup is kept and the other's
-  results and history join it. It is refused where both hold the live season, or where both
+  results and history join it, and its nationality where the kept driver holds none. It is refused where both hold the live season, or where both
   took part in the same division of the same season, since one person cannot stand twice in
   one season's standings.
 - **It answers at once** ("Making @TheirNewAccount the current account of the driver on …")

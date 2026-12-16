@@ -201,7 +201,7 @@ Question 6 offers your team list, so **add your teams before you confirm the sea
 
 When a driver finishes, the bot posts a **Signup Review** panel in their channel summarising every answer, tells them to wait for an admin, and gives you three buttons.
 
-**Approve** grants the driver role, adds up their lap times, and moves them to Unassigned. They are now in the queue for step 9.
+**Approve** grants the driver role, adds up their lap times, and moves them to Unassigned. The nationality they gave becomes theirs, replacing one they held, and one who gave none keeps the one they hold; the log's Approved line says where it changed. They are now in the queue for step 9.
 
 **Request Changes** sends them back for one field. You type a reason, then pick which of the answers their signup asked they should redo, and only that question is asked again. When they answer, they come straight back to you.
 
