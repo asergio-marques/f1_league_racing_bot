@@ -162,6 +162,19 @@ _SIGNUP_ON = (
     "gives. `/driver nationality` sets one only while the signup module is off."
 )
 
+#: The refusal while the image module's nationality switch is off, naming the switch.
+_SWITCH_OFF = (
+    "⛔ `/images config nationality-toggle` is off, so this league accepts no nationality and "
+    "none can be set."
+)
+
+
+async def _switch_off(league) -> None:
+    """The image module's nationality switch off, as `/images config nationality-toggle
+    enable:False` saves it."""
+    await _write(league, "UPDATE image_config SET nationality_accepted = 0")
+
+
 
 def _refusal_line(reply: str) -> str:
     """The log channel's line for a refusal of `/driver nationality`, the reply's first line its
@@ -344,3 +357,24 @@ async def test_refused_while_the_signup_module_is_on(league, held, typed):
     assert said(interaction) == [_SIGNUP_ON]
     await _nothing_written(league, held)
     assert _lines(league) == [_refusal_line(_SIGNUP_ON)]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+@pytest.mark.parametrize("held, typed", _SET_OR_CLEAR)
+async def test_refused_while_the_nationality_switch_is_off(league, held, typed):
+    """The image module's nationality switch is off, the signup module off. Racer holds no
+    nationality and Admin (77) runs `/driver nationality` for him with "British"; or Racer holds
+    French and Admin runs it with the value left out, a clear being refused as a set is. Either
+    way Admin is refused at once, naming the switch: "⛔ `/images config nationality-toggle` is
+    off, so this league accepts no nationality and none can be set." Racer still holds what he
+    held, nothing is queued or audited, and the log channel takes the refusal as its only line."""
+    await _holds(league, held)
+    await _switch_off(league)
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, **({} if typed is None else {"nationality": typed}))
+    await run_queue(league.bot)
+
+    assert said(interaction) == [_SWITCH_OFF]
+    await _nothing_written(league, held)
+    assert _lines(league) == [_refusal_line(_SWITCH_OFF)]
