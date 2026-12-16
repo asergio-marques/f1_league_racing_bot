@@ -157,6 +157,7 @@ async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
         await db.commit()
     drawing = SimpleNamespace(
         attendance_wanted=AsyncMock(return_value=True),
+        nationality_accepted_on=AsyncMock(return_value=True),
         draw_attendance_sheet=AsyncMock(return_value=(None, ())),
         drawing_fault=str,
     )

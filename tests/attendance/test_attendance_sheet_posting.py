@@ -1091,6 +1091,7 @@ def _drawing_that_draws_nothing(fault: str):
 
     return SimpleNamespace(
         attendance_wanted=AsyncMock(return_value=True),
+        nationality_accepted_on=AsyncMock(return_value=True),
         draw_attendance_sheet=AsyncMock(side_effect=_draw),
         discard_attachment=discard_attachment,
         drawing_fault=_drawing_fault,

@@ -79,6 +79,7 @@ def _module_off_bot(tmp_path):
     bot.db_path = str(tmp_path / "untouched.db")
     answer_switch(bot.module_service, "signup", False)
     bot.output_router.post_log = AsyncMock()
+    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=True)
     return bot
 
 
