@@ -74,8 +74,20 @@ is the league's whether the module is on or off (`image_settings`, `_nationality
 `_module_gate` call for it). Its value is read the same way, by `ImageDrawing.nationality_accepted_on`
 whatever the module's switch says, and kept on re-enabling like the rest of the configuration. It is
 not the module's to gate because it governs what the other modules record and ask, the signup
-wizard's first question and the bulk sign-up's refusal among them, and those run in a league whose
-image module is off.
+wizard's first question, the bulk sign-up's refusal and `/driver nationality`'s among them, and those
+run in a league whose image module is off.
+
+It is also stated while the module is off, in two more places, so that a league can see what it
+sets. `/images config view` answers the gate's refusal and, beneath it, the switch's state
+(`build_module_off_report`, in the report's module, which also holds the refusal's words,
+`MODULE_OFF_REPLY`, so that `_module_gate` and the view cannot word it apart: a service holds them
+and the cog imports them, never the reverse). The view still records nothing, and the cog reads and
+words nothing of it. Both season reviews state the switch alone under their image section
+(`ImageDrawing.nationality_review_lines`), where `review_section` states it among the aspects while
+the module is on, so that the switch is stated once in either state. The default, on where the
+league holds no image configuration, is held by `image_config_service.nationality_accepted`, which
+`nationality_accepted_on`, the review's line, `season_config` and the report's line each ask, so
+that no reader restates it.
 
 ### The portrait register
 
@@ -119,8 +131,8 @@ by any hook.
 A season's configuration is confirmed by one save of core's, which calls `configuration_confirmed`
 with the season's id and the queue's clock, on the save's connection. Image's subscriber,
 `season_config.configuration_confirmed_on`, writes the season's `image_season_config` row from
-`image_config.nationality_accepted`, read on that connection through `read_config_on`, and on where
-the league holds no image configuration; a second confirmation of the same season replaces the row.
+`image_config.nationality_accepted`, read on that connection through `read_config_on` and judged by
+`nationality_accepted`, so on where the league holds no image configuration; a second confirmation of the same season replaces the row.
 It checks no switch, neither the image module's nor signup's: core calls every subscriber and each
 checks its own module's, but the nationality switch governs a league whose module is off, so the
 record is always kept ("Constraints a later reader might tune away"). It commits nothing, and the
@@ -417,8 +429,12 @@ The drawing also answers `nationality_accepted_on(db)`: the nationality switch, 
 connection whatever the module's switch says, and on where no row exists. It opens no new route to
 image's data: core's `read_nationality_collected` asks it of the drawing it is handed, which signup,
 results, attendance and image's own lineup, verdict and previews each hold, and core's bulk sign-up
-asks it for its refusal. It reads through `read_config_on(db)` and never `get_config`, which opens a
-second connection that a save already holding one must not wait on (`architecture.md`, "The database").
+and `/driver nationality` each ask it for their refusal. It reads through `read_config_on(db)` and
+never `get_config`, which opens a second connection that a save already holding one must not wait on
+(`architecture.md`, "The database"). The drawing also answers `nationality_review_lines`, the
+switch's line both season reviews state while the module is off, worded as `review_section` words
+its own through one `_nationality_review_line`; it reads `get_config`, being asked by a cog and not
+by a save.
 
 ### The gate
 
@@ -603,7 +619,11 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   module would stop a league without the module from stating what its seasons accept, and the
   record of a season confirmed while the module was off would be missing. Pinned by
   `tests/image/test_image_drawing_nationality.py`, `test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off`
-  in `tests/image/test_image_settings.py` and `tests/image/test_image_season_config.py`.
+  in `tests/image/test_image_settings.py` and `tests/image/test_image_season_config.py`. So is
+  stating it while the module is off, in the view (`test_the_view_states_the_nationality_switch`,
+  `tests/image/test_image_cog_log_lines.py`) and in both reviews
+  (`test_the_nationality_review_lines_state_the_switch_whatever_the_module_s_switch`,
+  `tests/image/test_image_drawing_review.py`).
 - **A setting writes a column only through the allow-lists** (`SETTABLE_COLUMNS` for text values,
   `FLAG_COLUMNS` for flags, `image_config_service`), so the generic setter cannot reach
   `module_enabled` or `id`.
@@ -647,7 +667,8 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **The image section of the two season reviews keeps no blank line among its lines and indents
   each reason beneath its output**, because `/season placements-review` and `/season config-review`
   divide it between its entries in the same way, as the image specification's "Errors and the
-  rejection of input" requires (`ImageDrawing.review_section`).
+  rejection of input" requires (`ImageDrawing.review_section`; `nationality_review_lines`, the one
+  line the section holds while the module is off, keeps the same shape).
   `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the
   section's lines; no test divides the real section, the reviews' tests standing in a section of
   their own.
