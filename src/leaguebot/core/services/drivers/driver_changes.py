@@ -291,6 +291,10 @@ async def placing_refusal(
     return None
 
 
+#: The refusal of a driver with no profile; a change judging on its own connection words it so too.
+NO_PROFILE_REFUSAL = "⛓ No driver profile found for **{driver_name}**."
+
+
 async def profile_refusal(db_path: str, payload: dict[str, Any]) -> Verdict | None:
     """The refusal of a driver with no profile, else None: a payload naming no profile
     (`driver_profile_id` None) is a member the command found none for."""
@@ -302,7 +306,7 @@ async def profile_refusal(db_path: str, payload: dict[str, Any]) -> Verdict | No
             )
             found = await cursor.fetchone()
     if found is None:
-        return Verdict.refuse(f"⛓ No driver profile found for **{payload['driver_name']}**.")
+        return Verdict.refuse(NO_PROFILE_REFUSAL.format(driver_name=payload["driver_name"]))
     return None
 
 
