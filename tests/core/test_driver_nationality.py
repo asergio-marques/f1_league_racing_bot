@@ -468,3 +468,41 @@ async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwh
     assert await audit_rows(league.db_path) == []
     assert _lines(league) == [_refusal_line(refusal)]
     assert await stopped_job(league.db_path) is None
+
+
+# ---------------------------------------------------------------------------
+# A fault in the save
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_a_discarded_save_changes_nothing(league):
+    """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British",
+    and the audit entry's write fails on the database as the queue runs the change. The
+    nationality is not saved either, the nationality and its audit entry being one save: Racer
+    holds none still, no audit entry stands and the log channel holds no success line. The
+    league's lane stops at the job. Once a league admin discards the stopped job, Admin's reply
+    reads "Nothing was changed: **Racer**'s nationality is still **not set**. Run
+    `/driver nationality` again.", and the lane is clear."""
+    from tests.support.change_queue import discard_job
+    from tests.support.settings_league import fault_in
+
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, nationality="British")
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+
+    assert await _held(league) == [None]
+    assert await audit_rows(league.db_path) == []
+    assert not any("| Success" in line for line in _lines(league))
+    assert await stopped_job(league.db_path) is not None
+
+    await discard_job(league.bot)
+
+    assert last_said(interaction) == (
+        "Nothing was changed: **Racer**'s nationality is still **not set**. "
+        "Run `/driver nationality` again."
+    )
+    assert await _held(league) == [None]
+    assert await stopped_job(league.db_path) is None
