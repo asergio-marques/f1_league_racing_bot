@@ -83,6 +83,8 @@ async def _judge_on(db: aiosqlite.Connection, user_id: str) -> str | aiosqlite.R
     )
     profile = await cursor.fetchone()
     if profile is None:
+        # Named by the account the driver held when the change was asked (the payload's), which is
+        # what was typed unless a past account or a nickname mention was typed.
         return NO_DRIVER.format(text=f"<@{user_id}>")
     return profile
 

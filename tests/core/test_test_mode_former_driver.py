@@ -353,7 +353,7 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     switched off, or Racer's profile is deleted. The change judges again as it starts and is
     refused: nothing is saved or audited, Admin's reply becomes the refusal the command gives at
     the ask, word for word (with the profile gone, "No driver found for `<@4242>`. Give a mention
-    of any account the driver has held.", naming Racer by the mention typed, the one wording the
+    of any account the driver has held.", naming Racer by the account he held when the change was asked, the one wording the
     league sees for that fault), the log channel takes that refusal as its only line, and the
     queue is not stopped."""
     await _seed_racer(league.db_path, former=False)
