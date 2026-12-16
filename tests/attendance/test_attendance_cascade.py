@@ -21,7 +21,12 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.services.scoring import attendance_recompute, attendance_scoring
 from leaguebot.attendance.services.scoring.attendance_scoring import distribute_attendance_points
-from tests.attendance.test_attendance_tracking import _awarded, _make_two_round_db
+from tests.attendance.test_attendance_tracking import (
+    _add_session_result,
+    _awarded,
+    _make_two_round_db,
+    _now_iso,
+)
 
 
 async def _total(db_file: str, round_id: int):
@@ -207,3 +212,121 @@ async def test_a_round_scored_again_keeps_its_own_running_total(tmp_path):
 
     assert await _total(db_file, round_ids[0]) == 3
     assert await _total(db_file, round_ids[1]) == 6
+
+
+async def _driver(db: aiosqlite.Connection) -> int:
+    """The profile id of `_make_two_round_db`'s one driver."""
+    row = await (await db.execute(
+        "SELECT id FROM driver_profiles WHERE discord_user_id = '1001'"
+    )).fetchone()
+    return row[0]
+
+
+async def _reseat(db_file: str, division_id: int, seat_now: str) -> None:
+    """The driver's seat changed after both rounds were scored: moved to the division's
+    Reserve team, sacked from every seat, or moved to a team of another division."""
+    async with get_connection(db_file) as db:
+        profile = await _driver(db)
+        if seat_now == "reserve":
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, is_reserve) "
+                "VALUES (?, 'Reserve', 'Reserve', 1)",
+                (division_id,),
+            )
+            await db.execute(
+                "UPDATE team_seats SET team_instance_id = ? WHERE driver_profile_id = ?",
+                (cursor.lastrowid, profile),
+            )
+        elif seat_now == "sacked":
+            await db.execute(
+                "DELETE FROM driver_season_assignments WHERE driver_profile_id = ?", (profile,)
+            )
+            await db.execute("DELETE FROM team_seats WHERE driver_profile_id = ?", (profile,))
+        else:
+            cursor = await db.execute(
+                "INSERT INTO divisions (season_id, name, mention_role_id) "
+                "SELECT season_id, 'Beta', 778 FROM divisions WHERE id = ?",
+                (division_id,),
+            )
+            other = cursor.lastrowid
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, is_reserve) "
+                "VALUES (?, 'Beta Team', 'Beta Team', 0)",
+                (other,),
+            )
+            await db.execute(
+                "UPDATE team_seats SET team_instance_id = ? WHERE driver_profile_id = ?",
+                (cursor.lastrowid, profile),
+            )
+            await db.execute(
+                "UPDATE driver_season_assignments SET division_id = ? WHERE driver_profile_id = ?",
+                (other, profile),
+            )
+        await db.commit()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#840: a recalculation still skips a driver who no longer holds a full-time seat",
+)
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "seat_now, correction",
+    [
+        ("reserve", "raced"),
+        ("reserve", "absence_pardon"),
+        ("sacked", "raced"),
+        ("other_division", "raced"),
+    ],
+    ids=["moved_to_reserve", "moved_to_reserve_pardon", "sacked", "left_the_division"],
+)
+async def test_a_recalculation_rescores_a_driver_whatever_their_seat_now(
+    tmp_path, seat_now, correction
+):
+    """A recalculation charges the drivers the round scored, by the seat their row records,
+    whatever seat they hold now.
+
+    The driver was full-time in both rounds, answered neither and was absent from both: 2 + 1
+    a round, totals 3 and 6. Their seat then changes, and round 1 is corrected: they raced it
+    after all, or an absence pardon now stands on it. Round 1 awards 2, and the totals become
+    2 and 5. A sacked driver's notes on round 2 stand as they were."""
+    db_file, division_id, round_ids = await _make_two_round_db(tmp_path)
+    await _score_both_rounds(db_file, division_id, round_ids)
+    async with get_connection(db_file) as db:
+        profile = await _driver(db)
+        if correction == "raced":
+            await _add_session_result(db, round_id=round_ids[0], driver_profile_id=profile,
+                                      user_id=1001)
+        else:
+            await db.execute(
+                "INSERT INTO attendance_pardons (attendance_id, pardon_type, justification, "
+                "granted_by, granted_at) SELECT id, 'ABSENT', 'test', 999, ? "
+                "FROM driver_round_attendance WHERE round_id = ?",
+                (_now_iso(), round_ids[0]),
+            )
+        if seat_now == "sacked":
+            await db.execute(
+                "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE', "
+                "sanction_also = 'AUTOSACK' WHERE round_id = ?",
+                (round_ids[1],),
+            )
+        await db.commit()
+    await _reseat(db_file, division_id, seat_now)
+
+    async with get_connection(db_file) as db:
+        await attendance_recompute._recalculate_forward(
+            db_file, round_ids[0], division_id, recompute="round", db=db
+        )
+        await db.commit()
+
+    assert await _awarded(db_file, round_ids[0]) == 2
+    assert await _total(db_file, round_ids[0]) == 2
+    assert await _total(db_file, round_ids[1]) == 5
+    if seat_now == "sacked":
+        async with get_connection(db_file) as db:
+            notes = await (await db.execute(
+                "SELECT sanction, sanction_also FROM driver_round_attendance WHERE round_id = ?",
+                (round_ids[1],),
+            )).fetchone()
+        assert tuple(notes) == ("AUTORESERVE", "AUTOSACK")
+
