@@ -188,3 +188,69 @@ async def test_the_nationality_field_offers_the_canonical_nationalities(league):
         field = group.get_command("nationality").get_parameter("nationality")
         assert field.required is False
         assert field.autocomplete
+
+
+# ---------------------------------------------------------------------------
+# Setting, replacing and clearing
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+@pytest.mark.parametrize(
+    "held, typed, stored, meanwhile",
+    [
+        pytest.param(None, "British", "British", None, id="set"),
+        pytest.param("French", "British", "British", None, id="replaced"),
+        pytest.param(None, "United Kingdom", "British", None, id="a country, stored as its adjective"),
+        pytest.param("British", None, None, None, id="cleared"),
+        pytest.param(None, "British", "British", _images_off, id="the image module off"),
+        pytest.param(None, "British", "British", _season_ongoing, id="a season under way"),
+    ],
+)
+async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored, meanwhile):
+    """Racer's profile holds *held* (none, French or British). In the fifth case the image module
+    is off, its nationality switch still on; in the sixth a season is under way. Admin (77) runs
+    `/driver nationality` for Racer with *typed* ("British", or the country "United Kingdom"), or
+    with the value left out. They are answered at once with the queue's acknowledgement, "Setting
+    **Racer**'s nationality to **British**", or "Clearing **Racer**'s nationality" where the value
+    is left out, naming its first job, and nothing is written until the queue runs the change, of
+    kind `core.driver_nationality`. Once it has, Racer holds *stored* (British, the country being
+    stored as its adjective; none where the value was left out); one audit entry,
+    `DRIVER_NATIONALITY_SET`, by Admin, on no division, stamped with the queue's clock, names Racer
+    and his account and records the nationality before and after; the reply reads "✅ **Racer**'s
+    nationality is now **<new>** (was **<old>**).", "not set" standing for none; and the log
+    channel holds the success line once, naming Racer and mentioning his account, then
+    "nationality: <new> (was <old>)"."""
+    await _holds(league, held)
+    if meanwhile is not None:
+        await meanwhile(league)
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, **({} if typed is None else {"nationality": typed}))
+
+    first_job = (await step_rows(league.db_path))[0]["id"]
+    assert said(interaction)[0] == (
+        f"{acknowledged(_doing(stored))} It begins with job #{first_job}."
+    )
+    assert [row["kind"] for row in await change_rows(league.db_path)] == [_KIND]
+    assert await _held(league) == [held]
+    assert await audit_rows(league.db_path) == []
+    await run_queue(league.bot)
+
+    assert await _held(league) == [stored]
+    assert [
+        (row["change_type"], row["old_value"], row["new_value"],
+         row["actor_id"], row["division_id"], row["timestamp"])
+        for row in await audit_rows(league.db_path)
+    ] == [(
+        _AUDIT_TYPE,
+        {"driver": "Racer", "user_id": str(RACER), "nationality": held},
+        {"driver": "Racer", "user_id": str(RACER), "nationality": stored},
+        ACTOR_ID, None, NOW.isoformat(),
+    )]
+    assert last_said(interaction) == _done(stored, held)
+    assert _lines(league) == [
+        f"{_NAMED} | /driver nationality | Success\n"
+        f"  driver: Racer (`<@{RACER}>`)\n"
+        f"  nationality: {_shown(stored)} (was {_shown(held)})"
+    ]
