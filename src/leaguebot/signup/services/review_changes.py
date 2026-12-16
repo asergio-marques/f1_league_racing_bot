@@ -11,10 +11,11 @@ gone, telling the manager and changing nothing, both when it is asked and again 
 run. Its jobs are:
 
 - `approve` (a save) writes the sum of the driver's lap times on their signup record, moves the
-  driver to Unassigned, marks the signup approved and takes away the timers it leaves, and asks
-  back `signup.closing` on the driver's own lane for the notice, the lock and the channel's
-  deletion a day on, so that a notice Discord refuses stops that driver's lane alone and the
-  league's change is done;
+  driver to Unassigned, marks the signup approved, makes the nationality it gave the driver's
+  (none given leaves the driver's own, and the audit entry notes a change) and takes away the
+  timers it leaves, and asks back `signup.closing` on the driver's own lane for the notice, the
+  lock and the channel's deletion a day on, so that a notice Discord refuses stops that driver's
+  lane alone and the league's change is done;
 - `grant_role` gives the driver the league's driver role and writes the "Approved" line. A role it
   cannot give (it is gone, the driver has left the server, Discord refuses it) is **named, never
   a stop**: the approval stands, and the manager's reply and the line say so (signup specification,

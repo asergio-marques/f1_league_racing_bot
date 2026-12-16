@@ -11,7 +11,7 @@ factories' docstrings; what follows is `core.test_roster_add`'s.
 driver is created at Not Signed Up with no seat and no nationality, its ID allocated by the bot,
 stepping past any ID that holds a signup.
 Its division, team and seat are decided as any driver's, by `/driver assign` once its signup is
-approved, and its nationality is the one its signup gave.
+approved, and its nationality is the one that approval gives it.
 
 **The refusals are the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, in the words the command has always used: test mode not on, and what

@@ -5,8 +5,9 @@ The command is core's and creates the fake drivers it does not already hold (a k
 at Not Signed Up is signed up where it stands); what a signup is, and what moves a driver
 through it, is signup's. A fake driver is never made to answer the wizard: the helper records the
 signup the wizard would have, with the default answers (`default_record`), and moves the driver
-through the states the wizard and the approval would, with no channel, wizard row, review panel,
-role, post or timer. It runs only while signups are open: the flow is obeyed, the helper only
+through the states the wizard and the approval would, and makes the nationality the list gave
+the driver's as the approval does (a blank leaves the driver's own), with no channel, wizard row,
+review panel, role, post or timer. It runs only while signups are open: the flow is obeyed, the helper only
 speeds it up.
 
 **Both read on the connection handed**, never on one of their own, so that the judgement made in

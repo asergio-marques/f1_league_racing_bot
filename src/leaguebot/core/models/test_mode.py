@@ -31,7 +31,7 @@ class TestModePart:
 class FakeSignUp:
     """A fake driver `/test-mode roster sign-up-bulk` has created and hands the modules to sign
     up (`fake_signups_approved`): the driver's account, its test name and the nationality the
-    list gave it, or None where the list left it blank."""
+    list gave it, or None where the list left it blank (a driver's own is then left)."""
 
     discord_user_id: str
     driver_name: str
