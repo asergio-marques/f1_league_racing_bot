@@ -142,16 +142,6 @@ class SignupTestCog(commands.Cog):
             return
         await signup_commands.signup_channel(self.bot, interaction, channel)
 
-    # ── /signup nationality ────────────────────────────────────────────
-
-    @signup.command(name="nationality", description="Toggle whether nationality is required in signups.")
-    @league_manager_only
-    @_after_the_catch_up
-    async def nationality(self, interaction: discord.Interaction) -> None:
-        if not await self._test_mode_on(interaction):
-            return
-        await signup_commands.nationality(self.bot, interaction)
-
     # ── /signup time-type ──────────────────────────────────────────────
 
     @signup.command(name="time-type", description="Toggle the time type setting (Time Trial / Short Qualification).")

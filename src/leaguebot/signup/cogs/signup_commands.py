@@ -412,10 +412,6 @@ async def signup_channel(
     )
 
 
-async def nationality(bot: LeagueBot, interaction: discord.Interaction) -> None:
-    await ask_setting(bot, interaction, "nationality")
-
-
 async def time_type(bot: LeagueBot, interaction: discord.Interaction) -> None:
     await ask_setting(bot, interaction, "time-type")
 

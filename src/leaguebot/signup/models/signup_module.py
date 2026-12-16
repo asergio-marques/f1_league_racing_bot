@@ -61,7 +61,6 @@ class SignupModuleConfig:
 
 @dataclass
 class SignupModuleSettings:
-    nationality_required: bool
     time_type: TimeType
     time_image_required: bool
 

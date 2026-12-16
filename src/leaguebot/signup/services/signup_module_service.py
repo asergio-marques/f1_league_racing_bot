@@ -1036,13 +1036,16 @@ class SignupModuleService:
 
     # ── Config snapshot ───────────────────────────────────────────────
 
-    async def capture_config_snapshot(self) -> ConfigSnapshot:
-        """Capture a copy of current settings + slots + selected tracks for wizard isolation."""
+    async def capture_config_snapshot(self, nationality_required: bool) -> ConfigSnapshot:
+        """Capture a copy of current settings + slots + selected tracks for wizard isolation.
+
+        Whether a nationality is asked is not a setting of this module: the caller hands the
+        image module's switch as it stands (`read_nationality_collected`)."""
         settings = await self.get_settings()
         slots = await self.get_slots()
         cfg = await self.get_config()
         return ConfigSnapshot(
-            nationality_required=settings.nationality_required,
+            nationality_required=nationality_required,
             time_type=settings.time_type,
             time_image_required=settings.time_image_required,
             selected_track_ids=cfg.selected_tracks if cfg else [],
@@ -1124,15 +1127,12 @@ async def window_state_on(db: aiosqlite.Connection) -> bool:
 async def settings_on(db: aiosqlite.Connection) -> SignupModuleSettings:
     """The module's settings, read on *db*; the defaults where none are saved."""
     cursor = await db.execute(
-        "SELECT nationality_required, time_type, time_image_required FROM signup_module_settings"
+        "SELECT time_type, time_image_required FROM signup_module_settings"
     )
     row = await cursor.fetchone()
     if row is None:
-        return SignupModuleSettings(
-            nationality_required=True, time_type="TIME_TRIAL", time_image_required=True
-        )
+        return SignupModuleSettings(time_type="TIME_TRIAL", time_image_required=True)
     return SignupModuleSettings(
-        nationality_required=bool(row["nationality_required"]),
         time_type=row["time_type"],
         time_image_required=bool(row["time_image_required"]),
     )

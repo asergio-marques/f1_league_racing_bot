@@ -839,7 +839,6 @@ CREATE TABLE review_lock_warnings (
 -- signup_module_settings
 CREATE TABLE "signup_module_settings" (
     id                      INTEGER PRIMARY KEY CHECK (id = 1),
-    nationality_required    INTEGER NOT NULL DEFAULT 1,
     time_type               TEXT    NOT NULL DEFAULT 'TIME_TRIAL',
     time_image_required     INTEGER NOT NULL DEFAULT 1
 );

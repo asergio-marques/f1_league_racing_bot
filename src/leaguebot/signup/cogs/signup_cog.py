@@ -3,7 +3,6 @@
 Commands:
   /signup channel  <channel>                  — set signup channel
   /signup config view                         — view current config
-  /signup nationality toggle                  — toggle nationality requirement
   /signup time-type toggle                    — cycle time type setting
   /signup time-image toggle                   — toggle time image requirement
   /signup time-slot add   <day> <time>        — add availability slot
@@ -153,14 +152,6 @@ class SignupCog(commands.Cog):
         self, interaction: discord.Interaction, channel: discord.TextChannel
     ) -> None:
         await signup_commands.signup_channel(self.bot, interaction, channel)
-
-    # ── /signup nationality toggle (T020) ──────────────────────────────
-
-    @signup.command(name="nationality", description="Toggle whether nationality is required in signups.")
-    @league_manager_only
-    @_after_the_catch_up
-    async def nationality(self, interaction: discord.Interaction) -> None:
-        await signup_commands.nationality(self.bot, interaction)
 
     # ── /signup time-type toggle (T021) ────────────────────────────────
 

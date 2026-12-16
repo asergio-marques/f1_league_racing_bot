@@ -617,9 +617,6 @@ def _the_wait_of(callback):
     return None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#878: `/signup nationality` is not yet retired, and still waits for the catch-up"
-))
 async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_path):
     """The bot has restarted and holds its change queue for the catch-up. Of every command the
     signup, attendance, bot and test-mode cogs carry, exactly the twenty-three listed in

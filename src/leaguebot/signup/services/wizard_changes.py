@@ -410,18 +410,17 @@ def start_change(
             ) from error
         # The configuration is frozen as it stands as the channel is made. A driver is offered,
         # and answers with, the name every post shows; the shorthand is the league's own, for
-        # typing, and is not put to a driver (#381).
-        snapshot = await signup().capture_config_snapshot()
+        # typing, and is not put to a driver (#381). Whether a nationality is asked is the image
+        # module's switch, which the frozen copy carries for every later step to read (a
+        # correction among them), and which the first question follows.
+        nationality_asked = await read_nationality_collected(ctx.db_path, drawing)
+        snapshot = await signup().capture_config_snapshot(nationality_asked)
         default_teams = await teams().get_default_teams()
         snapshot.team_names = [t.full_name for t in default_teams if not t.is_reserve]
         snapshot.team_shorthands = {t.name: t.full_name for t in default_teams if not t.is_reserve}
-        # Whether a nationality is asked is the image module's switch, whatever the signup module
-        # was configured with, and the frozen copy, which every later step reads (a correction
-        # among them), carries it.
-        snapshot.nationality_required = await read_nationality_collected(ctx.db_path, drawing)
         first_state = (
             WizardState.COLLECTING_NATIONALITY
-            if snapshot.nationality_required
+            if nationality_asked
             else WizardState.COLLECTING_PLATFORM
         )
         return StepResult(result={
