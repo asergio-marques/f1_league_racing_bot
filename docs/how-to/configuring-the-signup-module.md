@@ -307,7 +307,7 @@ Then settle every one of them:
 
 A driver can hold one seat per division, and a team runs out of seats. The Reserve team is the exception: it has room for everyone.
 
-`/driver assign` is refused for a real driver while test mode is active — a real driver is never seated under test. A fake driver is created by `/test-mode roster add`, signs up, and is placed here once approved, and every `/driver` command acts on it, named by mention or ID; see [Testing with test mode](test-mode.md).
+`/driver assign` is refused for a real driver while test mode is active — a real driver is never seated under test. A fake driver is created by `/test-mode roster add`, signs up, and is placed here once approved, and every `/driver` command acts on it, named by mention; see [Testing with test mode](test-mode.md).
 
 **Nothing is granted or posted when you assign.** A placement stands outside the championship until placements are confirmed from `/season placements-review`: that is when every placed driver is granted their division and team roles, and every lineup is posted. Until then `/driver unassign` takes a placement back without trace, returning the driver to the queue. The driver role is not part of this — it is granted when you approve the signup.
 
