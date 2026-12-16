@@ -442,24 +442,12 @@ async def test_signups_cannot_be_opened_with_no_season(tmp_path):
     assert "can only be opened" in _replied(interaction)
 
 
-#: Why the information post's nationality cases fail until #878 builds the image switch.
-_IMAGE_SWITCH_NOT_BUILT = (
-    "#878: the information post reads signup's nationality setting, not the image module's switch"
-)
-
-
 @pytest.mark.parametrize(
     ("accepted", "nationality"),
     [
         pytest.param(None, "Required", id="fresh league"),
-        pytest.param(
-            True, "Required", id="image switch on",
-            marks=pytest.mark.xfail(strict=True, reason=_IMAGE_SWITCH_NOT_BUILT),
-        ),
-        pytest.param(
-            False, "Not required", id="image switch off",
-            marks=pytest.mark.xfail(strict=True, reason=_IMAGE_SWITCH_NOT_BUILT),
-        ),
+        pytest.param(True, "Required", id="image switch on"),
+        pytest.param(False, "Not required", id="image switch off"),
     ],
 )
 async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(

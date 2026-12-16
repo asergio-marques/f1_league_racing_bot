@@ -318,7 +318,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             modules=bot.module_service, signup=bot.signup_module_service,
             config=bot.config_service,
             arm_once=bot.scheduler_service.arm_once,
-            queue=lambda: bot.change_queue,
+            queue=lambda: bot.change_queue, drawing=bot.image_drawing,
         )
     )
     # The signup, driver and team services are read when a change runs and not handed over in the
@@ -458,7 +458,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             channel_setting(
                 modules=bot.module_service, signup=bot.signup_module_service,
                 config=bot.config_service, channel_uses_read=bot.channel_uses_read,
-                queue=lambda: bot.change_queue,
+                queue=lambda: bot.change_queue, drawing=bot.image_drawing,
             )
         )
     )

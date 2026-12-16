@@ -110,6 +110,7 @@ if TYPE_CHECKING:
 
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -211,7 +212,8 @@ def _set_permissions(config: "ConfigService") -> After:
 
 
 def _post_information(
-    signup: "SignupModuleService", config: "ConfigService", queue: Callable[[], "ChangeQueue"]
+    signup: "SignupModuleService", config: "ConfigService", queue: Callable[[], "ChangeQueue"],
+    drawing: "ImageDrawing",
 ) -> After:
     """The step after the permissions, planned where a window is open: post the information
     message with its Sign Up button in the new channel and keep its id as the window's, with the
@@ -248,7 +250,7 @@ def _post_information(
             message_ids = await post_information(
                 ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
                 track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
-                close_at=ctx.step_payload["close_at"],
+                close_at=ctx.step_payload["close_at"], drawing=drawing,
             )
         except StepFailedOnDiscord as refused:
             # The step ends on a fault and is never tried again, so the parts a refusal part-way
@@ -481,9 +483,11 @@ def channel_setting(
     config: "ConfigService",
     channel_uses_read: "AwaitedHook",
     queue: Callable[[], "ChangeQueue"],
+    drawing: "ImageDrawing",
 ) -> Setting:
     """`/signup channel`: the channel the information message, the closed notice and the
-    wizards' channels are made in. *queue* is the change queue the Sign Up button is handed."""
+    wizards' channels are made in. *queue* is the change queue the Sign Up button is handed, and
+    *drawing* the image module's, which answers the information message's nationality line."""
 
     async def check(ctx: CheckContext) -> Verdict:
         async def stored_channel_gone() -> bool:
@@ -596,7 +600,7 @@ def channel_setting(
         writes=("signup_module_config",),
         after={
             SET_PERMISSIONS: _set_permissions(config),
-            POST_INFORMATION: _post_information(signup, config, queue),
+            POST_INFORMATION: _post_information(signup, config, queue, drawing),
             CARRY_CLOSED: _carry_closed(signup),
             DELETE_CARRIED_CLOSED: _delete_carried_closed(),
         },
