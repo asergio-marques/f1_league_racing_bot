@@ -572,6 +572,29 @@ async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, give
         assert stated == [line], league.log()
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_HELD)
+async def test_a_corrected_nationality_is_the_one_the_approval_gives_the_driver(tmp_path):
+    """Kimi holds no nationality. His signup gave British, and a league manager asked him to
+    correct his nationality: he types "German", and the queue runs, so his signup awaits approval
+    again, now giving German. Manager 77 approves it on the review panel the correction posted,
+    and the queue runs: Kimi is Unassigned and holds German, the corrected answer, and his one
+    signup gives German."""
+    from tests.signup.test_wizard_commit import FULL_DRAFT, _correcting
+    from tests.signup.test_wizard_commit import _type as _driver_types
+
+    league = await _correcting(tmp_path, "COLLECTING_NATIONALITY", FULL_DRAFT)
+    league.roles_held[REVIEWER] = {MANAGER_ROLE_ID}
+    await _driver_types(league, "German")
+    await run_queue(league.bot)
+    assert await _state(league) == "PENDING_ADMIN_APPROVAL"
+
+    await _approve(league, on_latest=True)
+
+    assert await _state(league) == "UNASSIGNED"
+    assert await _nationality(league) == "German"
+    assert (await _record(league))["nationality"] == "German"
+
+
 # ---------------------------------------------------------------------------
 # Rejection
 # ---------------------------------------------------------------------------
