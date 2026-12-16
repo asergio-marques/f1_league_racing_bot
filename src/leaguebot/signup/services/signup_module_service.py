@@ -23,6 +23,7 @@ from leaguebot.core.services.drivers.driver_service import (
     accounts_of_profile,
     driver_names_for_profiles,
     drivers_in_states,
+    set_nationality_on,
 )
 from leaguebot.core.services.upkeep.pack_service import CLEARED_SIGNUP_CHANNEL_ID, CLEARED_WIZARDS
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
@@ -856,15 +857,32 @@ class SignupModuleService:
             ),
         )
 
-    async def mark_approved_on(self, db: aiosqlite.Connection, discord_user_id: str) -> None:
-        """Mark the latest signup of *discord_user_id* approved on the connection handed;
-        commits nothing: the approval's save does."""
-        await db.execute(
-            "UPDATE signup_records SET approved = 1 WHERE id = ("
-            "  SELECT id FROM signup_records WHERE discord_user_id = ?"
-            "  ORDER BY id DESC LIMIT 1)",
+    async def mark_approved_on(
+        self, db: aiosqlite.Connection, discord_user_id: str
+    ) -> tuple[str | None, str] | None:
+        """Mark the latest signup of *discord_user_id* approved on the connection handed, and
+        make the nationality it gave the driver's, through core; commits nothing: the approval's
+        save does.
+
+        A signup that gave none (the league asked none, or a bulk list left it blank) leaves the
+        driver's nationality, and the signup keeps its own answer. Hands back the nationality
+        replaced (None where the driver held none) and the one set, for the approval's audit
+        entry, or None where the approval changed nothing.
+        """
+        cursor = await db.execute(
+            "SELECT id, nationality FROM signup_records WHERE discord_user_id = ? "
+            "ORDER BY id DESC LIMIT 1",
             (discord_user_id,),
         )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        await db.execute("UPDATE signup_records SET approved = 1 WHERE id = ?", (row["id"],))
+        given = row["nationality"]
+        if not given:
+            return None
+        replaced = await set_nationality_on(db, discord_user_id, str(given))
+        return None if replaced == given else (replaced, str(given))
 
     async def set_correction_offered_at_on(
         self, db: aiosqlite.Connection, discord_user_id: str, offered_at: str | None

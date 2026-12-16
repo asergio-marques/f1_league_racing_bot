@@ -73,9 +73,6 @@ _ALPHA_HOLDS_A_SIGNUP = (
     f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
 
-#: Why each test of the driver's one nationality fails until it is built.
-NOT_HELD = "#878: a fake driver holds no nationality of their own, which the sign-up would set"
-
 
 @pytest.fixture
 async def league(tmp_path, request):
@@ -200,7 +197,6 @@ async def _nothing_written(league) -> None:
     assert await audit_rows(league.db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_HELD)
 @pytest.mark.parametrize(
     "league",
     [pytest.param("SIGNUPS", id="signups"),
@@ -624,7 +620,6 @@ async def _alpha_kept(league) -> int:
     return int(profile["id"])
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_HELD)
 async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
     """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
     season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha

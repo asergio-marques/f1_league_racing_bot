@@ -469,10 +469,6 @@ async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome
 # The driver's nationality (#878)
 # ---------------------------------------------------------------------------
 
-#: Why each test of the driver's one nationality fails until it is built.
-NOT_HELD = "#878: the driver holds no nationality of their own, which an approval would set"
-
-
 async def _hold(league: SeasonLeague, nationality: str | None, given: str | None) -> None:
     """Kimi's driver profile holds *nationality* (none where None) before his signup is decided,
     and his signup gave *given* (none where None: the league asked no nationality)."""
@@ -494,7 +490,6 @@ async def _nationality(league: SeasonLeague) -> str | None:
     return None if row["nationality"] is None else str(row["nationality"])
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_HELD)
 @pytest.mark.parametrize(
     ("held", "given", "decision", "holds"),
     [
@@ -526,12 +521,6 @@ async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
     assert (await _record(league))["nationality"] == given
 
 
-#: Why the approval's record of the nationality fails until it is built.
-NOT_NOTED = ("#878: the driver holds no nationality, and the approval's audit entry and log line "
-             "note none it changed")
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_NOTED)
 @pytest.mark.parametrize(
     ("held", "given", "line"),
     [
@@ -579,7 +568,6 @@ async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, give
         assert lines[named + 1] == line, approved
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_HELD)
 async def test_a_corrected_nationality_is_the_one_the_approval_gives_the_driver(tmp_path):
     """Kimi holds no nationality. His signup gave British, and a league manager asked him to
     correct his nationality: he types "German", and the queue runs, so his signup awaits approval
@@ -1361,12 +1349,14 @@ async def test_a_fake_driver_s_approval_with_its_role_job_discarded_notes_no_rol
     his signup, the save of the job granting the driver role fails and stops the queue, and a
     league admin presses Discard. A fake driver is never granted a role, so neither the
     "Approved" line nor the reply to 77 says the driver role could not be granted: the line names
-    Mock Alpha alone, and the reply is "✅ Signup approved."."""
+    Mock Alpha, then the nationality the approval set, and says nothing of a role, and the reply
+    is "✅ Signup approved."."""
     league = await _mock_approval_role_discarded(tmp_path)
 
     [approved] = [entry for entry in league.bot.log_channel.sent if "| Signup | Approved" in entry]
     assert approved.replace("`", "").startswith(
-        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n―"
+        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n"
+        "  nationality: British (was not set)\n―"
     ), approved
     assert "could not be granted" not in league.log()
     assert "could not be granted" not in updated_reply(league.approval)

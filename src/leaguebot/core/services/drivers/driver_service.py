@@ -362,6 +362,30 @@ async def set_former_drivers_on(db, former: Mapping[int, bool]) -> None:
         )
 
 
+async def set_nationality_on(db, discord_user_id, nationality: str) -> str | None:
+    """Set the nationality of the driver holding *discord_user_id*, by any account, on the
+    connection handed and in the save it belongs to; commits nothing. Hands back the nationality
+    it replaced (None where the driver held none), for the audit entry of the change.
+
+    The nationality is core's, as the driver's, so whoever decides one, such as the approval of
+    a signup that gave it, writes it through here and never into the table. A driver no profile
+    holds is left alone, and None is handed back.
+    """
+    cursor = await db.execute(
+        "SELECT dp.id, dp.nationality FROM driver_accounts da "
+        "JOIN driver_profiles dp ON dp.id = da.driver_profile_id "
+        "WHERE da.discord_user_id = ?",
+        (str(discord_user_id),),
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    await db.execute(
+        "UPDATE driver_profiles SET nationality = ? WHERE id = ?", (nationality, row["id"])
+    )
+    return None if row["nationality"] is None else str(row["nationality"])
+
+
 async def _division_exists(db, division_id: int) -> bool:
     cursor = await db.execute("SELECT 1 FROM divisions WHERE id = ?", (division_id,))
     return await cursor.fetchone() is not None

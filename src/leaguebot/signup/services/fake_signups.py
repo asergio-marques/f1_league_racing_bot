@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
@@ -149,10 +149,12 @@ async def fake_signups_approved_on(
         )
         await drivers().transition_on(db, user_id, DriverState.PENDING_ADMIN_APPROVAL)
         await drivers().transition_on(db, user_id, DriverState.UNASSIGNED)
-        await signup().mark_approved_on(db, user_id)
-        audits.append(AuditRecord(
-            "SIGNUP_APPROVE",
-            {"state": DriverState.PENDING_ADMIN_APPROVAL.value, "discord_user_id": user_id},
-            {"new_state": DriverState.UNASSIGNED.value},
-        ))
+        changed = await signup().mark_approved_on(db, user_id)
+        was: dict[str, Any] = {
+            "state": DriverState.PENDING_ADMIN_APPROVAL.value, "discord_user_id": user_id,
+        }
+        now_is: dict[str, Any] = {"new_state": DriverState.UNASSIGNED.value}
+        if changed is not None:
+            was["nationality"], now_is["nationality"] = changed
+        audits.append(AuditRecord("SIGNUP_APPROVE", was, now_is))
     return tuple(audits)

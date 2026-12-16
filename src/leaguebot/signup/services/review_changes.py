@@ -121,7 +121,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import parse_time
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import name_of_member
+from leaguebot.framework.utils.log_lines import NOT_SET, name_of_member, replaced
 from leaguebot.signup.services.driver_naming import (
     fake_name_of, mention_or_name, name_of_driver, named_in_progress,
 )
@@ -226,6 +226,19 @@ def total_lap_ms(lap_times: dict[str, str]) -> int | None:
     return total if total > 0 else None
 
 
+def _nationality_line(approval: dict[str, Any] | None) -> str:
+    """The line the log's "Approved" entry states beneath the driver where the approval changed
+    the driver's nationality ("nationality: British (was French)"), and nothing where it did not.
+
+    *approval* is the approval step's result, which holds the nationality set and the one it
+    replaced (None where the driver held none) only where the approval changed it.
+    """
+    if not approval or "nationality" not in approval:
+        return ""
+    was = approval.get("nationality_was") or NOT_SET
+    return f"\n  nationality: {replaced(approval['nationality'], was)}"
+
+
 async def _prior_state(
     drivers: "DriverService", db: aiosqlite.Connection, user_id: str
 ) -> str | None:
@@ -286,7 +299,7 @@ def approve_change(
             await signup().set_total_lap_ms_on(db, user_id, total_lap_ms(record.lap_times))
         prior = await _prior_state(drivers(), db, user_id)
         await drivers().transition_on(db, user_id, DriverState.UNASSIGNED)
-        await signup().mark_approved_on(db, user_id)
+        changed = await signup().mark_approved_on(db, user_id)
         follow_ons: tuple[FollowOn, ...] = ()
         fake = (await driver_test_names_on(db, [int(user_id)])).get(int(user_id))
         if wizard is not None and wizard.signup_channel_id is not None:
@@ -299,15 +312,21 @@ def approve_change(
                 },
                 "Closing an approved signup",
             ),)
+        old_audit: dict[str, Any] = {"state": prior, "discord_user_id": user_id}
+        new_audit: dict[str, Any] = {"new_state": DriverState.UNASSIGNED.value}
+        # The approval's closing lines are written from its steps' results alone, so a fake
+        # driver's test name and the nationality the approval set are kept here for them, the
+        # name read on this save's own connection.
+        result: dict[str, Any] = {} if fake is None else {"fake_name": fake}
+        if changed is not None:
+            was, set_to = changed
+            old_audit["nationality"] = was
+            new_audit["nationality"] = set_to
+            result["nationality"] = set_to
+            result["nationality_was"] = was
         return StepResult(
-            # The approval's closing lines are written from its steps' results alone, so a fake
-            # driver's test name is kept here for them, read on this save's own connection.
-            result={"fake_name": fake} if fake is not None else {},
-            audits=(AuditRecord(
-                "SIGNUP_APPROVE",
-                {"state": prior, "discord_user_id": user_id},
-                {"new_state": DriverState.UNASSIGNED.value},
-            ),),
+            result=result,
+            audits=(AuditRecord("SIGNUP_APPROVE", old_audit, new_audit),),
             follow_ons=follow_ons,
         )
 
@@ -321,12 +340,19 @@ def approve_change(
         # A fake driver has no member to give a role: core never grants or revokes one for it, so
         # it is named by its test name and no note is made of the role.
         fake_name = await drivers().fake_driver_name(user_id)
+        nationality = _nationality_line(next(
+            (view.result for view in ctx.steps if view.name == APPROVE_JOB), None
+        ))
         if fake_name is not None:
             return StepResult(
-                result={}, lines=(f"{ctx.named} | Signup | Approved\n  driver: {fake_name}",)
+                result={},
+                lines=(f"{ctx.named} | Signup | Approved\n  driver: {fake_name}{nationality}",),
             )
         note = await _grant(ctx, user_id)
-        line = f"{ctx.named} | Signup | Approved\n  driver: {await name_of_member(ctx.bot, int(user_id))}"
+        line = (
+            f"{ctx.named} | Signup | Approved\n"
+            f"  driver: {await name_of_member(ctx.bot, int(user_id))}{nationality}"
+        )
         if note is not None:
             line += f"\n  {note}"
         return StepResult(result={"note": note} if note else {}, lines=(line,))
@@ -372,11 +398,12 @@ def approve_change(
             return ()
         # A fake driver is never granted a role, so no note is made of the role it was not given.
         fake_name = (approved_job.result or {}).get("fake_name")
+        nationality = _nationality_line(approved_job.result)
         if fake_name is not None:
-            return (f"{ctx.named} | Signup | Approved\n  driver: {fake_name}",)
+            return (f"{ctx.named} | Signup | Approved\n  driver: {fake_name}{nationality}",)
         return (
-            f"{ctx.named} | Signup | Approved\n  driver: <@{ctx.payload['user_id']}>\n"
-            "  The driver role could not be granted: the job was discarded.",
+            f"{ctx.named} | Signup | Approved\n  driver: <@{ctx.payload['user_id']}>"
+            f"{nationality}\n  The driver role could not be granted: the job was discarded.",
         )
 
     def outcome(ctx: OutcomeContext) -> str:
