@@ -45,12 +45,16 @@ from tests.support.settings_league import audit_rows, log_lines
 
 _XFAIL = "#840: a return after an auto-sack sets no total"
 
+#: Pro's Reserve team, made by `_confirmed_into` where Max goes back as a reserve.
+PRO_RESERVE = 35
+
 #: The kind of the audit entry a total set at a return writes.
 _TOTAL_SET = "ATTENDANCE_TOTAL_SET"
 
 #: Each way back into Pro: the header of the change's log line.
 _HEADERS = {
     "confirmation": "| /season placements-review | Confirmed",
+    "reserve": "| /season placements-review | Confirmed",
     "assign": "| /driver assign |",
     "assign-bulk": "| /driver assign-bulk |",
     "move": "| /driver move |",
@@ -135,11 +139,21 @@ async def _seat(league, team: int, seat: int, division: int, *, committed: int) 
 
 async def _confirmed_into(league, division: str = "Pro") -> None:
     """A mid-season signup window placed Max, not yet committed, at Ferrari's second seat in Pro
-    (or McLaren's second in Am, for *division* "Am"); the admin presses ✅ Confirm placements on a
-    mid-season `/season placements-review`."""
+    (in the first seat of Pro's Reserve team, made for it, for *division* "Pro Reserve"; or at
+    McLaren's second seat in Am, for *division* "Am"); the admin presses ✅ Confirm placements on
+    a mid-season `/season placements-review`."""
     await league.write("UPDATE seasons SET stage = 'ONGOING_PLACEMENTS' WHERE id = ?", SEASON_ID)
     if division == "Pro":
         await _seat(league, FERRARI, 2, PRO, committed=0)
+    elif division == "Pro Reserve":
+        await league.write(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
+            "is_reserve) VALUES (?, ?, 'Reserve', 'Reserve', 6, 1)", PRO_RESERVE, PRO,
+        )
+        await league.write(
+            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)", PRO_RESERVE
+        )
+        await _seat(league, PRO_RESERVE, 1, PRO, committed=0)
     else:
         await _seat(league, MCLAREN, 2, AM, committed=0)
     await press_approve(league, await post_mid_season_review(league))
@@ -155,14 +169,16 @@ async def _in_am(league) -> None:
 async def _return(league, how: str) -> None:
     """Max seated again in Pro, at Ferrari, *how*: by the mid-season confirmation, by
     `/driver assign` confirmed at once while he holds a committed seat in Am, by a line of
-    `/driver assign-bulk` confirmed at once likewise, or by `/driver move` from Am into Pro. The
-    queue runs it."""
+    `/driver assign-bulk` confirmed at once likewise, or by `/driver move` from Am into Pro; or,
+    for "reserve", in Pro's Reserve team by the mid-season confirmation. The queue runs it."""
     from tests.core.test_driver_assign import _ask_assign
     from tests.core.test_driver_assign_bulk import _paste
     from tests.core.test_driver_move import _ask_move
 
     if how == "confirmation":
         await _confirmed_into(league)
+    elif how == "reserve":
+        await _confirmed_into(league, "Pro Reserve")
     elif how == "assign":
         await _in_am(league)
         await _ask_assign(league, MAX, "Pro", "Ferrari")
@@ -228,6 +244,7 @@ def _returned_at(league) -> str:
         pytest.param("assign", 6, 5, id="assign confirmed at once"),
         pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line"),
         pytest.param("move", 6, 5, id="move from Am into Pro"),
+        pytest.param("reserve", 6, 5, id="mid-season confirmation into Pro's Reserve team"),
         pytest.param("confirmation", 4, 3, id="limit lowered to 4"),
         pytest.param("confirmation", 9, 7, id="limit raised to 9"),
     ],
@@ -236,7 +253,8 @@ async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_t
     tmp_path, how, limit, total,
 ):
     """The league of the module docstring, the auto-sack limit set to *limit* since Max was
-    sacked. Max is seated again at Ferrari in Pro as *how* says, and the queue runs it: he then
+    sacked. Max is seated again in Pro as *how* says, at Ferrari or, for "reserve", in Pro's
+    Reserve team (attendance spec :201, a Reserve seat counting), and the queue runs it: he then
     holds a committed seat there.
 
     His total in Pro is set to the lower of 7 and the limit less one: his round-2 row reads that
