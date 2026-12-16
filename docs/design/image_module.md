@@ -57,7 +57,7 @@ cannot reach `module_enabled` or `id` through the generic setter (the comment ab
 The module's switch is `image_config.module_enabled`, read through `images_enabled_on`
 (`image/services/config/module_switch_settings.py`), which the builder signs up with `ModuleService`
 under the name `images` (`architecture.md`, "How modules and core fit together"). A league that has
-never switched it on has no row and reads as off.
+never switched it on reads as off, and holds no row unless the nationality switch was saved.
 
 The switch-off clears the flag and nothing else: no configuration row is deleted and no toggle
 reset. That is Principle X, rule 6 as every module keeps it: a disable keeps the whole of the
@@ -288,6 +288,11 @@ The switch-off is one save, the flag and the audit entry, with the daily job rem
 it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; image specification,
 "Configuration"; Principle X, rule 3). What that reply says holds because the job reads the switch
 as it fires (below).
+
+The switch-on tells its first run by the output rows (`image_aspect_toggles`), which only it
+creates, and not by the configuration row, which the nationality switch's save can create first
+(`create_config_row_on`'s docstring); a league that set the nationality switch before ever enabling
+the module is still told the first-time reply.
 
 Each switch asks the hub's panel to be refreshed once, as a step after it.
 
