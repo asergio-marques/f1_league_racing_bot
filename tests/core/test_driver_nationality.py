@@ -378,3 +378,42 @@ async def test_refused_while_the_nationality_switch_is_off(league, held, typed):
     assert said(interaction) == [_SWITCH_OFF]
     await _nothing_written(league, held)
     assert _lines(league) == [_refusal_line(_SWITCH_OFF)]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_a_value_the_bot_does_not_know_is_refused_at_the_command(league):
+    """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "Narnian",
+    which is neither a nationality nor a country the bot knows. Admin is refused at once, naming
+    what was typed: "⛔ `Narnian` is not a nationality the bot knows. Pick one from the list, or
+    type `other`." Nothing is asked of the queue: no change is queued, Racer still holds none, no
+    audit entry is written, and the log channel takes the refusal as its only line."""
+    unknown = (
+        "⛔ `Narnian` is not a nationality the bot knows. Pick one from the list, or type `other`."
+    )
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, nationality="Narnian")
+
+    assert said(interaction) == [unknown]
+    await _nothing_written(league, None)
+    assert _lines(league) == [_refusal_line(unknown)]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_a_member_with_no_profile_is_refused(league):
+    """The signup module is off and Racer, a member of the server, holds no driver profile.
+    Admin (77) runs `/driver nationality` for him with "British". Admin is refused at once: "⛓ No
+    driver profile found for **Racer**." No profile is made, nothing is queued or audited, and the
+    log channel takes the refusal as its only line."""
+    no_profile = "⛓ No driver profile found for **Racer**."
+    await _write(league, "DELETE FROM driver_profiles")
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, nationality="British")
+    await run_queue(league.bot)
+
+    assert said(interaction) == [no_profile]
+    assert await _held(league) == []
+    assert await change_rows(league.db_path) == []
+    assert await audit_rows(league.db_path) == []
+    assert _lines(league) == [_refusal_line(no_profile)]
