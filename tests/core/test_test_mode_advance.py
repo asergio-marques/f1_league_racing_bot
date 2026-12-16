@@ -428,7 +428,6 @@ async def test_a_mystery_notice_is_posted(tmp_path, phase_number):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#593: the mystery notice is logged as round: Round 3")
 async def test_a_posted_mystery_notice_is_recorded(tmp_path):
     """The notice is posted to the league, so the rehearsal records it as every other phase is
     recorded: one success line naming the maintainer and what was posted, for which round, the
@@ -504,7 +503,6 @@ async def test_advancing_a_round_start_replies_on_the_change_queue(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#593: the opened submission is logged as round: Round 3")
 async def test_an_opened_submission_is_recorded_as_asked_of_the_queue(tmp_path):
     """Advance's line names the division and the round, and never says the results were
     submitted: the submission is opened, not done (#482). Nor does it say the submission has
@@ -1747,7 +1745,6 @@ async def test_a_called_off_round_s_check_in_step_the_queue_drops_says_its_notic
     assert _log_lines(cog) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#593: a kept step's cancellation notice is logged as round: Round 3")
 @pytest.mark.parametrize("phase,round_format,kind,reply,logged", _KEPT_STEPS_ASKED)
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
     tmp_path, phase, round_format, kind, reply, logged
