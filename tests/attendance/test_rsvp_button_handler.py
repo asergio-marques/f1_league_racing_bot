@@ -1031,11 +1031,13 @@ async def _seed_answer(db_path: str, profile_id: int, status: str, accepted_at=N
 
 
 async def _answer(
-    db_path, profile_id, status, *, starts_in, deadline_hours=DEADLINE_HOURS, at=NOW
+    db_path, profile_id, status, *, starts_in, deadline_hours=DEADLINE_HOURS, at=NOW,
+    is_reserve=None,
 ):
     """`answer_rsvp_on` as the answer's save calls it, pressed *at* (`NOW` where not given), for
     a round *starts_in* from `NOW`, on a connection of the test's own that it then commits, as the
-    job's save does."""
+    job's save does. The press is from a reserve where *is_reserve* says so, and otherwise where
+    the driver is `RESERVE_PROFILE`, the one seated in the Reserve team."""
     async with get_connection(db_path) as db:
         result = await AttendanceService(db_path).answer_rsvp_on(
             db,
@@ -1046,7 +1048,7 @@ async def _answer(
             now=at,
             scheduled_at=NOW + starts_in,
             deadline_hours=deadline_hours,
-            is_reserve=profile_id == RESERVE_PROFILE,
+            is_reserve=profile_id == RESERVE_PROFILE if is_reserve is None else is_reserve,
         )
         await db.commit()
     return result
@@ -1154,16 +1156,52 @@ async def test_answer_rsvp_clears_the_accept_time_of_an_accept_withdrawn(tmp_pat
     assert await _accepted_at(db_path, RESERVE_PROFILE) is None
 
 
-async def test_answer_rsvp_opens_a_row_for_a_driver_placed_after_the_call(tmp_path):
+async def _seat_kind(db_path: str, profile_id: int) -> str | None:
+    """The seat the driver's row for the round records, None where they hold no row."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT seat_kind FROM driver_round_attendance "
+            "WHERE round_id = ? AND driver_profile_id = ?",
+            (ROUND_ID, profile_id),
+        )
+        row = await cursor.fetchone()
+    return row["seat_kind"] if row else None
+
+
+@pytest.mark.parametrize(
+    "profile,starts_in,kind,other",
+    [
+        pytest.param(RESERVE_PROFILE, timedelta(hours=1), "RESERVE", False, id="reserve",
+                     marks=pytest.mark.xfail(
+                         strict=True, reason="#840: an answer opens a row with no seat recorded")),
+        pytest.param(FULL_TIME_PROFILE, timedelta(days=3), "FULL_TIME", True, id="full-timer",
+                     marks=pytest.mark.xfail(
+                         strict=True, reason="#840: an answer opens a row with no seat recorded")),
+    ],
+)
+async def test_answer_rsvp_opens_a_row_for_a_driver_placed_after_the_call(
+    tmp_path, profile, starts_in, kind, other
+):
+    """A driver placed after the call, so holding no row, answers it: the answer opens their row,
+    recording the seat they hold at the press. A later press made from the other kind of seat
+    (moved since) changes the answer and leaves the seat the row was opened with."""
     from leaguebot.attendance.services.check_in.attendance_config_service import RsvpOutcome
 
     db_path = await _make_db(tmp_path, starts_in=timedelta(days=3), call_posted=False)
 
-    result = await _answer(db_path, RESERVE_PROFILE, "ACCEPTED", starts_in=timedelta(hours=1))
+    result = await _answer(db_path, profile, "ACCEPTED", starts_in=starts_in)
 
     assert result.outcome is RsvpOutcome.RECORDED
     assert result.found == "NO_RSVP"
-    assert await _status(db_path, RESERVE_PROFILE) == "ACCEPTED"
+    assert await _status(db_path, profile) == "ACCEPTED"
+    assert await _seat_kind(db_path, profile) == kind
+
+    again = await _answer(db_path, profile, "DECLINED", starts_in=timedelta(days=3),
+                          is_reserve=other)
+
+    assert again.outcome is RsvpOutcome.RECORDED
+    assert await _status(db_path, profile) == "DECLINED"
+    assert await _seat_kind(db_path, profile) == kind
 
 
 async def test_answer_rsvp_reports_an_answer_it_could_not_write(tmp_path):
