@@ -1430,6 +1430,34 @@ async def test_the_nationality_switch_may_be_changed_either_way_while_the_module
     assert await log_lines(league) == [f"{NAMED} | {case.line}"]
 
 
+@pytest.mark.parametrize("enable", [False, True], ids=["off", "on"])
+async def test_the_nationality_switch_with_no_image_configuration_row(tmp_path, enable):
+    """A league that has never switched the image module on, so holding no image configuration
+    at all: `/images config nationality-toggle` asked off stores the switch off, with one
+    `IMAGE_NATIONALITY_SET` entry from on to off, and replies that the switch is now off; asked
+    on, it finds the switch on, as a league holding no configuration reads it, writes no audit
+    entry and replies that nothing changed."""
+    league = await _league(tmp_path, modules=())
+    assert await _rows(league.db_path, NATIONALITY) == []
+
+    asked = await _slash(
+        "config_nationality_toggle", "images config nationality-toggle", enable=enable
+    )(league)
+    await run_queue(league.bot)
+
+    audits = await audit_rows(league.db_path)
+    if enable:
+        assert last_said(asked) == "ℹ️ Nothing changed: the nationality switch is already **on**."
+        assert audits == []
+    else:
+        assert last_said(asked) == NATIONALITY_REPLIES[False]
+        assert await _rows(league.db_path, NATIONALITY) == [(0,)]
+        assert [(a["change_type"], a["old_value"], a["new_value"]) for a in audits] == [
+            ("IMAGE_NATIONALITY_SET", {"nationality_accepted": True},
+             {"nationality_accepted": False}),
+        ]
+
+
 async def test_an_output_may_not_be_switched_on_while_the_module_is_off(tmp_path):
     """The image module switched off with the Calendar off: `/images config toggle Calendar` is
     refused because the module is off, the Calendar stays off, nothing is audited and one "⛔"
