@@ -249,6 +249,30 @@ async def test_the_review_section_lets_a_fault_reading_the_configuration_out():
         await drawing.review_section()
 
 
+@pytest.mark.xfail(strict=True, reason="#878: the drawing has no nationality_review_lines yet")
+@pytest.mark.parametrize(
+    ("images_on", "config", "line"),
+    [
+        pytest.param(False, None, "  ✅ Nationality switch: on", id="no-configuration-module-off"),
+        pytest.param(
+            False, _portraits(nationality_accepted=False), "  ❌ Nationality switch: off",
+            id="switch-off-module-off",
+        ),
+        pytest.param(True, _portraits(), "  ✅ Nationality switch: on", id="switch-on-module-on"),
+    ],
+)
+async def test_the_nationality_review_lines_state_the_switch_whatever_the_module_s_switch(
+    images_on, config, line
+):
+    """The image module off and no image configuration at all, the module off and the nationality
+    switch turned off, or both on: the lines both reviews state beneath core's `**Image output**`
+    heading while the module is off are the switch's one line, worded as the full section words it,
+    on where the league holds no configuration, whatever the module's switch says (#878)."""
+    drawing = _drawing(images_on=images_on, config=config)
+
+    assert await drawing.nationality_review_lines() == [line]
+
+
 # ── The configuration's faults ────────────────────────────────────────────
 
 
