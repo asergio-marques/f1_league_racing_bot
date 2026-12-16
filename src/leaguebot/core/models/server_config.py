@@ -18,11 +18,6 @@ class ServerConfig:
     #: its season. Set by ``/bot admin-role``, and by ``/bot init`` on a new server.
     league_admin_role_id: int | None = None
     test_mode_active: bool = field(default=False)
-    #: The test-mode counterpart of signup nationality collection. While test mode is
-    #: active this stands in for it, so a maintainer may preview a league that collects no
-    #: nationality without disturbing the setting real signups run on. On by default, as
-    #: the setting it parallels is.
-    test_mode_nationality_required: bool = field(default=True)
     #: The league's two roles. The **base role** is held by the league's
     #: members, and the **driver role** by its drivers — granted when a signup is approved and
     #: revoked when the driver returns to Not Signed Up. Both are the league's rather than
