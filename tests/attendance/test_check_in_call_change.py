@@ -337,6 +337,58 @@ async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_afte
     assert (await _answers(league, ROUND_3))[profile_id(LEWIS)] == "ACCEPTED"
 
 
+#: Pro's Reserve team, made by `_to_pro_s_reserve_team`.
+PRO_RESERVE = 35
+
+
+async def _to_pro_s_reserve_team(league: SeasonLeague, user_id: int) -> None:
+    """Move *user_id*'s seat into Pro's Reserve team, making the team where it is missing: the
+    placement stays committed, on the same seat, now the Reserve team's."""
+    await league.write(
+        "INSERT OR IGNORE INTO team_instances (id, division_id, name, full_name, max_seats, "
+        "is_reserve) VALUES (?, ?, 'Reserve', 'Reserve', 6, 1)", PRO_RESERVE, PRO,
+    )
+    await league.write(
+        "UPDATE team_seats SET team_instance_id = ?, seat_number = "
+        "(SELECT COALESCE(MAX(seat_number), 0) + 1 FROM team_seats WHERE team_instance_id = ?) "
+        "WHERE driver_profile_id = ?", PRO_RESERVE, PRO_RESERVE, profile_id(user_id),
+    )
+
+
+async def _seat_kinds(league: SeasonLeague, round_: int = ROUND_4) -> dict[int, str]:
+    """The seat each driver's row for *round_* records, by profile."""
+    rows = await league.rows(
+        "SELECT driver_profile_id, seat_kind FROM driver_round_attendance WHERE round_id = ?",
+        round_,
+    )
+    return {row["driver_profile_id"]: row["seat_kind"] for row in rows}
+
+
+@pytest.mark.xfail(strict=True, reason="#840: a call opens its rows with no record of the seat")
+async def test_a_call_opens_each_driver_s_row_with_the_seat_they_hold(tmp_path):
+    """Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
+    full-time and Max's as reserve. Lewis is then moved to the Reserve team and the call reposted
+    before its deadline: Lewis's row is kept with the seat it was opened with, which only the
+    deadline takes again."""
+    league = await _call_league(tmp_path)
+    await _to_pro_s_reserve_team(league, MAX)
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await _seat_kinds(league) == {profile_id(LEWIS): "FULL_TIME",
+                                         profile_id(MAX): "RESERVE"}
+
+    await _to_pro_s_reserve_team(league, LEWIS)
+    await _ask(league, replacing=True)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(_sent(league)) == 2
+    assert await _seat_kinds(league) == {profile_id(LEWIS): "FULL_TIME",
+                                         profile_id(MAX): "RESERVE"}
+
+
 async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tmp_path):
     """Round 4 is an hour off, inside its two-hour deadline, and Lewis's answer to an earlier call
     is kept. The call is not posted: a job gives it up, closing the round's check-in, clearing
