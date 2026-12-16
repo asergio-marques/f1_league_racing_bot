@@ -519,7 +519,10 @@ async def test_a_deadline_missed_asked_by_the_restart_and_its_timer_announces_on
     pytest.param("released", False, MAX, NOT_SEATED, id="released"),
     pytest.param("moved to another division", False, MAX, NOT_SEATED, id="moved to Am"),
     pytest.param("moved to the Reserve team, not yet committed", False, MAX, NOT_SEATED,
-                 id="moved into an uncommitted seat"),
+                 id="moved into an uncommitted seat",
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: the deadline still places a driver whose Reserve-team placement is "
+                     "not yet committed"))),
     pytest.param("moved to the Reserve team", True, MAX, FULL_TIME, id="moved after the run"),
     pytest.param("placed after the call", False, LATE, None, id="placed late, never answered"),
 ])
@@ -535,7 +538,9 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     placements only: Max moved to the Reserve team is recorded a reserve and placed at Ferrari;
     Rhea promoted into Ferrari is recorded full-time; Max sacked, released, moved to Am or moved
     into a seat not yet committed holds no seat in Pro and is recorded not seated, his row and
-    its answers kept. A move after the run changes nothing. A driver placed after the call who
+    its answers kept; moved into a Reserve-team seat not yet committed, he is neither placed nor
+    put on standby, a placement not yet committed being no seat for the distribution (attendance
+    spec :77). A move after the run changes nothing. A driver placed after the call who
     never answered is given no row. Every other row keeps the seat it opened with."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
@@ -575,6 +580,8 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     )) == 1
     if (move, after_run) == ("moved to the Reserve team", False):
         assert await _placement(league, MAX) == (FERRARI, 0)
+    if (move, after_run) == ("moved to the Reserve team, not yet committed", False):
+        assert await _placement(league, MAX) == (None, 0)
     assert await stopped_job(league.db_path) is None
 
 
@@ -659,3 +666,4 @@ async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadlin
         f"  <@{RHEA}> → **Scuderia Ferrari**\n"
         f"  <@{SAM}> → **Scuderia Ferrari**"
     )
+
