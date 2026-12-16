@@ -799,15 +799,23 @@ async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number
     assert (await _change(league))["state"] == "DONE"
 
 
+@pytest.mark.xfail(strict=True, reason="#878: a driver profile holds no nationality yet")
 async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_path):
+    """Lewis, a former driver, holds British on his profile. Admin 77 runs `/season cancel` and
+    the queue runs: Lewis is back at Not Signed Up and still holds British; Max, never a former
+    driver, is deleted by the driver pass; no history entry is written, and the pass is
+    audited."""
     league = await setup_league(tmp_path)
-    await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
-                       str(LEWIS))
+    await league.write("UPDATE driver_profiles SET former_driver = 1, nationality = 'British' "
+                       "WHERE discord_user_id = ?", str(LEWIS))
     await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
     assert await driver_state(league, LEWIS) == "NOT_SIGNED_UP"
+    assert await league.rows(
+        "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(LEWIS)
+    ) == [{"nationality": "British"}]
     assert await driver_state(league, MAX) is None
     assert await league.rows("SELECT * FROM driver_history_entries") == []
     assert await league.rows("SELECT * FROM audit_entries WHERE change_type = 'DRIVER_PASS'")
