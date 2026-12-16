@@ -330,3 +330,40 @@ async def test_a_recalculation_rescores_a_driver_whatever_their_seat_now(
             )).fetchone()
         assert tuple(notes) == ("AUTORESERVE", "AUTOSACK")
 
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#840: a reserve promoted since is charged as a full-timer for a round they sat out",
+)
+@pytest.mark.asyncio
+async def test_a_reserve_promoted_since_is_not_charged_for_a_round_they_sat_out(tmp_path):
+    """A reserve not distributed for round 1, its row recording the Reserve seat, is
+    promoted full-time before round 2, which they accepted and raced (0 points). Round 1 is
+    synced from its results: it charges them nothing and stays unscored, and round 2's
+    total stays 0."""
+    db_file, division_id, round_ids = await _make_two_round_db(tmp_path)
+    async with get_connection(db_file) as db:
+        profile = await _driver(db)
+        await db.execute(
+            "UPDATE driver_round_attendance SET seat_kind = 'RESERVE' WHERE round_id = ?",
+            (round_ids[0],),
+        )
+        await db.execute(
+            "UPDATE driver_round_attendance SET rsvp_status = 'ACCEPTED', attended = 1 "
+            "WHERE round_id = ?",
+            (round_ids[1],),
+        )
+        await _add_session_result(db, round_id=round_ids[1], driver_profile_id=profile,
+                                  user_id=1001)
+        await db.commit()
+    await _score_both_rounds(db_file, division_id, round_ids[1:])
+    assert await _total(db_file, round_ids[1]) == 0
+
+    async with get_connection(db_file) as db:
+        await attendance_recompute._recalculate_forward(
+            db_file, round_ids[0], division_id, recompute="all", db=db
+        )
+        await db.commit()
+
+    assert await _awarded(db_file, round_ids[0]) is None
+    assert await _total(db_file, round_ids[1]) == 0
