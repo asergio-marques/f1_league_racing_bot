@@ -180,9 +180,9 @@ async def _owed_from_totals_on(
 
     `sanction_owed` decides what each total owes (autosack supersedes autoreserve, FR-025, and a
     driver in the Reserve team is passed over for an autoreserve without a word, FR-026), and a
-    driver over the autosack threshold who is signed off is set apart, not sanctioned. Both lists are empty
-    where no threshold is set (FR-027). Reads only: the one rule of who is owed, whether the
-    totals are the stored ones or a projection's (`sanction_warnings`).
+    driver over the autosack threshold who is signed off is set apart, not sanctioned. Both lists
+    are empty where no threshold is set (FR-027). Reads only: the one rule of who is owed, whether
+    the totals are the stored ones or a projection's (`sanction_warnings`).
     """
     autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
     if not autoreserve_threshold and not autosack_threshold:
@@ -346,20 +346,20 @@ async def apply_sanction_on(
 ) -> dict[str, Any]:
     """Save one driver's sanction on *db* and return its line and the roles to change.
 
-    Every read and every write is on the connection handed, which this commits nothing on and
-    awaits nothing but: no role is changed, no member fetched, nothing posted and no capacity
-    guarded (`check_sanction`'s). The result holds the log line and ``roles``: ``None`` for a
-    test driver, who holds none, else the driver's ``user_id`` and ``profile_id`` with the
-    role ids to ``revoke`` and to ``grant``, which a job of its own changes (#439).
-    The sanction is applied at *round_id*, the latest round reached, but it was judged at the
-    candidate's ``judged_round_id``: the log line names the driver's total up to that round and
-    the kind (`SanctionKind`) is noted on the row carrying it (`_record_kind_on`), on the same
-    connection and so on the same save, so that the warning, the line and the note agree. Every
-    later sheet of the division marks the driver by the kind while it stands
-    (`attendance_sheet`). A sanction queued before the upgrade carries no ``judged_round_id``
-    and is read at *round_id* (`_judged_total_on`), as it always was. The audit entry is stamped with *now* (UTC), the queue's clock. **Raises**
-    `SanctionNotApplicable` for a division with no Reserve team, and what the
-    placement service raises where the driver can no longer be sanctioned.
+    Every read and every write is on the connection handed, which this commits nothing on and awaits
+    nothing but: no role is changed, no member fetched, nothing posted and no capacity guarded
+    (`check_sanction`'s). The result holds the log line and ``roles``: ``None`` for a test driver,
+    who holds none, else the driver's ``user_id`` and ``profile_id`` with the role ids to ``revoke``
+    and to ``grant``, which a job of its own changes (#439). The sanction is applied at *round_id*,
+    the latest round reached, but it was judged at the candidate's ``judged_round_id``: the log line
+    names the driver's total up to that round and the kind (`SanctionKind`) is noted on the row
+    carrying it (`_record_kind_on`), on the same connection and so on the same save, so that the
+    warning, the line and the note agree. Every later sheet of the division marks the driver by the
+    kind while it stands (`attendance_sheet`). A sanction queued before the upgrade carries no
+    ``judged_round_id`` and is read at *round_id* (`_judged_total_on`), as it always was. The audit
+    entry is stamped with *now* (UTC), the queue's clock. **Raises** `SanctionNotApplicable` for a
+    division with no Reserve team, and what the placement service raises where the driver can no
+    longer be sanctioned.
     """
     profile_id = candidate["driver_profile_id"]
     season_id, total, reserve_team_name, driver = await _sanction_facts_on(

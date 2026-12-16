@@ -91,13 +91,13 @@ async def projected_totals_on(
 ) -> dict[int, dict[int, int]]:
     """The totals *mode*'s change would leave, as ``{round id: {profile id: latest total as at that
     round}}``, a driver's total being their latest up to the round, whether or not they raced it
-    (`attendance_scoring.latest_totals_on`, which seeds each projection with the totals before
-    the first round simulated, each round's own rebuilt or stored totals then overriding), for the division's approved rounds from *from_round_id* (the round the change
-    concerns, which counts as approved) to *latest_round_id*; empty where the round is not one of
-    the division's live rounds. See the module for what each mode rebuilds. *pardons* are the
-    staged pardons the review's and the amendment's modes apply, and *penalties* the
-    (no-RSVP, absent, no-show) values a penalty change overrides the configuration with. Reads
-    only."""
+    (`attendance_scoring.latest_totals_on`, which seeds each projection with the totals before the
+    first round simulated, each round's own rebuilt or stored totals then overriding), for the
+    division's approved rounds from *from_round_id* (the round the change concerns, which counts as
+    approved) to *latest_round_id*; empty where the round is not one of the division's live rounds.
+    See the module for what each mode rebuilds. *pardons* are the staged pardons the review's and
+    the amendment's modes apply, and *penalties* the (no-RSVP, absent, no-show) values a penalty
+    change overrides the configuration with. Reads only."""
     if mode not in _MODES:
         raise ValueError(f"unknown projection mode {mode!r}")
     states = await division_round_states_on(db, division_id)

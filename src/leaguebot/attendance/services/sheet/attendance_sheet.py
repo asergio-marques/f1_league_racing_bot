@@ -511,12 +511,12 @@ async def _standing_sanctions(
 ) -> dict[int, str]:
     """The kind of sanction standing against each driver on *division_id*'s sheet, by driver.
 
-    A sanction is noted on the driver's attendance row when it is applied (`apply_sanction_on`;
-    a row holds two kinds at most, `sanction` and `sanction_also`), and stands until the driver is
-    seated again **in this division**, judged on the seats the division holds at posting, as `seat_holders_on` reads them (a
-    placement not yet confirmed is no seat). Every sheet is drawn at the division's latest
-    round, so the seats as they stand are the seats as at the sheet's round, and no seat history
-    is kept or needed.
+    A sanction is noted on the driver's attendance row when it is applied (`apply_sanction_on`; a
+    row holds two kinds at most, `sanction` and `sanction_also`), and stands until the driver is
+    seated again **in this division**, judged on the seats the division holds at posting, as
+    `seat_holders_on` reads them (a placement not yet confirmed is no seat). Every sheet is drawn at
+    the division's latest round, so the seats as they stand are the seats as at the sheet's round,
+    and no seat history is kept or needed.
 
     - ``AUTORESERVE`` recorded on the driver's rows in this division stands while the driver
       holds no full-time seat in it (*seated*).
