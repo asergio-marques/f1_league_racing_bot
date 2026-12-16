@@ -405,6 +405,51 @@ async def test_an_amendment_projects_its_rebuild_and_exact_pardons(tmp_path):
     assert _named(lines) == {LEWIS: "AUTORESERVE"}
 
 
+async def _max_moved_to_reserve(db_path: str) -> None:
+    """Max leaves his seat in Alpha for a seat of the Reserve team, his placement committed, as a
+    manager's move after round 3 leaves him; his attendance rows are untouched."""
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE team_seats SET driver_profile_id = NULL WHERE id = 21")
+        await db.execute(
+            "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+            "VALUES (23, ?, 2, ?)",
+            (RESERVE, MAX),
+        )
+        await db.execute(
+            "UPDATE driver_season_assignments SET team_seat_id = 23 WHERE driver_profile_id = ?",
+            (MAX,),
+        )
+        await db.commit()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#840: the warning's projection skips a driver moved to Reserve since, by the seats now",
+)
+async def test_an_amendment_s_warning_rescores_a_driver_moved_to_reserve_since(tmp_path):
+    """Rounds 1 to 3 of Pro are final, round 4 still to race; auto-sack is at 9. Max held a
+    full-time seat in Alpha for all three, so his rows are recorded full-time: round 1 he neither
+    RSVPed nor raced (5 points), rounds 2 and 3 he raced, and he carries a no-show pardon recorded
+    on round 2. After round 3 he is moved to the Reserve team. An amendment of round 2 commits a
+    classification without him, and its last stage stages no pardon, so Max's is dropped: round 2
+    makes him a no-show (4), taking him to 9. The warning of the amendment's last stage names Max
+    as sacked on 9 points: the round is re-scored by the seat he held for it, not the one he holds
+    now. Lewis, at 4, is not named."""
+    db_path = await _league(
+        tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"},
+        attendance=ALL_FINAL, pardons={(2, MAX): "NO_SHOW"}, autosack=9,
+    )
+    await _max_moved_to_reserve(db_path)
+    await _drop_results(db_path, 2, (MAX,))
+
+    lines = await _hook(db_path).sanction_warnings(
+        DIVISION_ID, subject_round_id=2, latest_round_id=3, mode="amendment", pardons=[]
+    )
+
+    assert _named(lines) == {MAX: "AUTOSACK"}
+    assert "9 points, limit 9" in _line_of(lines, MAX)
+
+
 async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
     """Rounds 1 to 3 of Pro are final, round 4 still to race, and the season is ongoing: Lewis was
     a no-show in round 1 (4 points) and Max neither RSVPed nor raced (5). Raising the no-show
