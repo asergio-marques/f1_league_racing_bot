@@ -21,7 +21,7 @@ that is not found, here, after the stage and an archived season refuse the whole
 the seats, the drivers' states, test mode and the templates allow, by the change
 (`driver_assign_bulk_change`).
 
-**The nationality command** (#878) is refused here for text the signup wizard would not read as a
+**`/driver nationality`** (#878) is refused here for text the signup wizard would not read as a
 nationality (`parse_nationality`), naming the text, and for a driver with no profile; it asks
 `core.driver_nationality` with the canonical adjective, or None where the value is left out. The
 signup module being on and the nationality switch being off are the change's to refuse

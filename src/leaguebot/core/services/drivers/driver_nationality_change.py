@@ -1,4 +1,5 @@
-"""`core.driver_nationality`: the setting or clearing of a driver's nationality, on the change queue.
+"""`core.driver_nationality`: `/driver nationality`, the setting or clearing of a driver's nationality,
+on the change queue.
 
 A change type of its own on the league lane, registered by the builder, **carrying the driver the
 league manager named** (`driver_profile_id`, `discord_user_id`, the name the reply and the line give

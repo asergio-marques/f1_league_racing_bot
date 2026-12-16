@@ -25,7 +25,8 @@ async def configuration_confirmed_on(
     db: aiosqlite.Connection, season_id: int, now: datetime
 ) -> None:
     """Keep whether *season_id* accepts a nationality, on *db*, committing nothing: the switch as
-    it stands, stamped *now*; on where the league holds no image configuration.
+    it stands, stamped *now*; on where the league holds no image configuration
+    (`nationality_accepted` holds that default).
 
     Core hands it the season's id and the queue's clock as the season's configuration is
     confirmed, in the confirmation's own save. It keeps the record whatever the image module's
