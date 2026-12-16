@@ -2,7 +2,8 @@
 
 Restores the base and works through the image module's configuration: the template folder and
 the sixteen template filenames, the eight asset folders, the date, time and fastest-lap colour
-settings, the per-tier colours and the driver portraits taken from Discord. Each change is
+settings, the per-tier colours and the driver portraits taken from Discord, and shows the
+nationality switch fixed while the base's season runs. Each change is
 checked by an `/images test` preview, as the PNG Discord shows, and the spec ends with every
 image setting put back as the base had it. Read [the README](README.md) first for the step
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
@@ -149,6 +150,7 @@ magenta (`#FF00FF`).
        Clock: 24-hour (14:30)
        Date format: Sun 14 Jun 2026
        Fastest-lap colour: `#A020F0`
+       Nationality switch: `on`
 
      **Per-tier colours**
        Enabled: `off`
@@ -885,6 +887,7 @@ packaged fallbacks.
       Clock: 12-hour (2:30 PM)
       Date format: 2026-06-14
       Fastest-lap colour: `#A020F0`
+      Nationality switch: `on`
     ```
 
 56. **Back to the base's three.** **Do**, in turn: `/images config time-zone zone:UTC`, then
@@ -1670,6 +1673,15 @@ spec put in `resources/league/`.
      **Expect:** the calendar identical to step 5's; the lineup as the base draws it, Alpha
      Racing's badge no longer green but the packaged grey one, unless the league's own artwork
      supplies one.
+
+115. **The nationality switch, fixed.** Season #1's configuration is confirmed, so the switch
+     cannot change until the season ends; `06-settings.md` step 77 shows it changed while a season
+     is in configuration. **Do:** `/images config nationality-toggle enable:False`
+
+     **Expect:**
+     - **Reply**, no acknowledgement: ``❌ The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
+     - **Log:** ``⛔ `/images config nationality-toggle` refused for <you> — The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
+     - The switch stays on, as step 113's view showed it.
 
 Every image setting is now as the base had it, the stored tier colours apart. The next spec
 restores the base's backup, which clears them.
