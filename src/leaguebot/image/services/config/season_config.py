@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from leaguebot.image.services.config.image_config_service import read_config_on
+from leaguebot.image.services.config.image_config_service import nationality_accepted, read_config_on
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -34,7 +34,7 @@ async def configuration_confirmed_on(
     this one checks none. Called again for the season it replaces the record, never duplicating it.
     """
     config = await read_config_on(db)
-    accepted = True if config is None else config.nationality_accepted
+    accepted = nationality_accepted(config)
     await db.execute(
         "INSERT INTO image_season_config (season_id, nationality_accepted, captured_at) "
         "VALUES (?, ?, ?) "

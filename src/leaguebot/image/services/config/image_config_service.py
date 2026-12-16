@@ -192,6 +192,18 @@ async def read_config_on(db: aiosqlite.Connection) -> ImageConfig | None:
     return _row_to_config(row)
 
 
+def nationality_accepted(config: ImageConfig | None) -> bool:
+    """Whether a driver's nationality is accepted at all, given the stored configuration: the
+    nationality switch as stored, and on where the league holds no image configuration (*config*
+    None), its default.
+
+    The one place that default is held. `ImageDrawing.nationality_accepted_on`,
+    `ImageDrawing._nationality_review_line` and `season_config.configuration_confirmed_on` ask it,
+    as does the configuration report's `nationality_switch_line`, so no reader restates it.
+    """
+    return True if config is None else config.nationality_accepted
+
+
 async def enabled_aspects_on(db: aiosqlite.Connection) -> frozenset[str]:
     """The outputs switched on, read on *db*: the pictures the bot is drawing now. An output with
     no row reads as off."""

@@ -95,6 +95,7 @@ from leaguebot.image.services.aspects import (
 )
 from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
+    nationality_accepted,
     read_config_on,
 )
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
@@ -1029,10 +1030,9 @@ class ImageDrawing:
         The nationality switch as stored, whatever the image module's own switch says: it governs
         a league whose module is off, and it is read on the caller's connection, never a second
         one, as the save that asks holds its own. True where the league holds no image
-        configuration, the switch's default.
+        configuration, the switch's default (`nationality_accepted`).
         """
-        config = await read_config_on(db)
-        return True if config is None else config.nationality_accepted
+        return nationality_accepted(await read_config_on(db))
 
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
@@ -1435,7 +1435,7 @@ class ImageDrawing:
 
         # The nationality switch, read from the stored value, which defaults to on where no
         # configuration is held.
-        accepted = True if config is None else config.nationality_accepted
+        accepted = nationality_accepted(config)
         icon, state = ("✅", "on") if accepted else ("❌", "off")
         lines.append(f"  {icon} Nationality switch: {state}")
 
