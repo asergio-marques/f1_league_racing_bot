@@ -254,3 +254,37 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
         f"  driver: Racer (`<@{RACER}>`)\n"
         f"  nationality: {_shown(stored)} (was {_shown(held)})"
     ]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+@pytest.mark.parametrize(
+    "held, typed",
+    [
+        pytest.param("British", "British", id="the value held"),
+        pytest.param(None, None, id="a clear with none held"),
+    ],
+)
+async def test_a_value_already_held_changes_nothing(league, held, typed):
+    """The core specification's record of what changed: a setting found already holding the value
+    asked for states that value alone. Racer's profile holds British, and Admin (77) runs
+    `/driver nationality` for Racer with "British"; or it holds none, and Admin runs it with the
+    value left out. The queue runs the change: Racer still holds the same value, no audit entry is
+    written, the reply reads "Nothing changed: **Racer**'s nationality is already **<value>**.",
+    "not set" standing for none, and the log channel holds one line, "Nothing changed", naming
+    Racer and mentioning his account, then the nationality alone, with no "(was …)"."""
+    await _holds(league, held)
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, **({} if typed is None else {"nationality": typed}))
+    await run_queue(league.bot)
+
+    assert await _held(league) == [held]
+    assert await audit_rows(league.db_path) == []
+    assert last_said(interaction) == (
+        f"Nothing changed: **Racer**'s nationality is already **{_shown(held)}**."
+    )
+    assert _lines(league) == [
+        f"{_NAMED} | /driver nationality | Nothing changed\n"
+        f"  driver: Racer (`<@{RACER}>`)\n"
+        f"  nationality: {_shown(held)}"
+    ]
