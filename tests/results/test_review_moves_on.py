@@ -53,11 +53,6 @@ PROMPT_ID = 880001
 # ---------------------------------------------------------------------------
 
 
-#: Why a test fails until #593 is built: every driver a form offers carries the accounts
-#: they have held, which `DriverChoice` does not yet take.
-_ACCOUNTS = "#593: a driver offered carries no accounts"
-
-
 async def _make_db(
     tmp_path,
     *,
@@ -275,7 +270,7 @@ async def test_an_amendments_reports_close_once_approved(tmp_path):
 @pytest.mark.parametrize("control", [
     "pardon_btn",
     "pw_pardon_remove_0",
-    pytest.param("AddPardonModal", marks=pytest.mark.xfail(strict=True, reason=_ACCOUNTS)),
+    "AddPardonModal",
 ])
 async def test_an_amendments_pardons_close_with_its_reports(tmp_path, control):
     """**As a first pass's do** (decided 2026-09-23). They stayed open through an amendment's

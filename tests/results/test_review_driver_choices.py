@@ -55,9 +55,6 @@ MEMBERS = {
 }
 
 
-#: Why a test fails until #593 is built.
-_ACCOUNTS = "#593: a driver offered carries no accounts, and a typed mention names nobody"
-
 
 async def _make_db(tmp_path) -> str:
     """Division 1 of season 1 (with Division 2 beside it), its round 3 a normal round in review."""
@@ -162,7 +159,6 @@ def _choices(count: int):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
 async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_in_name_order(
     tmp_path,
 ):
@@ -270,7 +266,6 @@ async def test_two_drivers_of_one_name_are_ordered_by_id(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
 async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path):
     """Round 3's check-in holds a record for Zoe, alan and Max in Division 1, Max having changed
     his Discord account since he joined; Bea's record is Division 2's round 3. Listed for the
@@ -313,7 +308,6 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
 @pytest.mark.parametrize("form", ["penalty", "pardon"])
 @pytest.mark.parametrize("count", [25, 26])
 async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, form, count):
@@ -357,7 +351,6 @@ async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, for
         assert "user id" not in (field.placeholder or "").casefold()
 
 
-@pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
 @pytest.mark.parametrize("form", ["penalty", "pardon"])
 async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
     """The penalty form, or the pardon form, is built for a round of 26 drivers, so that its driver
@@ -381,7 +374,6 @@ async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
         assert len(payload.get("description", "")) <= 100, payload.get("description")
 
 
-@pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
 @pytest.mark.parametrize(
     "typed,found",
     [
