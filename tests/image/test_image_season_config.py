@@ -27,9 +27,6 @@ from tests.support.season_league import (
     press_approve,
 )
 
-#: Why each test here fails until the image module keeps the season's record.
-NOT_BUILT = "#878: the image module does not yet keep a season's nationality switch"
-
 #: The record's columns, as the tests read them.
 RECORD = "SELECT season_id, nationality_accepted, captured_at FROM image_season_config"
 
@@ -58,7 +55,6 @@ async def _confirm(league: Any) -> None:
     await run_queue(league.bot)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize(
     ("signup", "image_config", "accepted"),
     [
@@ -91,7 +87,6 @@ async def test_confirming_the_configuration_records_the_switch(
     assert _as_naive(captured_at) == league.clock().replace(tzinfo=None)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_fault_in_the_confirmation_s_save_keeps_no_record(tmp_path, monkeypatch):
     """Season 3 is in configuration with the nationality switch off, and a further subscriber to
     the "configuration confirmed" hook, called after the image module's, raises as a fault of the
@@ -157,7 +152,6 @@ async def _confirmed(db_path: str, season_id: int, now: datetime) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_second_confirmation_replaces_the_record(db_path):
     """Season 5's configuration is confirmed with the nationality switch on; the switch is turned
     off and it is confirmed again, a day on. Season 5 keeps one record, the later: off, stamped
@@ -174,7 +168,6 @@ async def test_a_second_confirmation_replaces_the_record(db_path):
     assert _as_naive(captured_at) == later.replace(tzinfo=None)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_deleting_a_season_deletes_its_record_alone(db_path):
     """Seasons 5 and 6 are each recorded with the nationality switch on. Season 5 is deleted: the
     image module's subscriber, called on the delete's connection, deletes season 5's record and

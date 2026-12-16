@@ -228,7 +228,8 @@ def configuration_confirm_change(
         signup_on = await modules.is_enabled_on(db, "signup")
         target = SeasonStage.WAITING if signup_on else SeasonStage.PLACEMENTS
         await confirm_configuration_on(db, season_id, target)
-        # Every subscriber is called, each checking its own module's switch on *db*.
+        # Every subscriber is called, each checking its own module's switch on *db*: all but
+        # image's, which keeps the nationality switch, a league's setting whatever image's own.
         await configuration_confirmed.call(db, season_id, now())
 
         audit = AuditRecord(

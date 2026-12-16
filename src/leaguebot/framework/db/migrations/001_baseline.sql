@@ -710,6 +710,16 @@ CREATE TABLE "image_config" (
     pfp_daily_time                   TEXT    NOT NULL DEFAULT '03:00'
 );
 
+-- image_season_config
+-- Whether a season accepted a driver's nationality, kept when its configuration is confirmed
+-- (the image module's `configuration_confirmed` subscriber) and deleted with the season. The
+-- season's history: nothing reads it yet.
+CREATE TABLE image_season_config (
+    season_id            INTEGER PRIMARY KEY REFERENCES seasons(id),
+    nationality_accepted INTEGER NOT NULL,
+    captured_at          TEXT    NOT NULL
+);
+
 -- image_tier_colour
 CREATE TABLE "image_tier_colour" (
     division_slug  TEXT NOT NULL,

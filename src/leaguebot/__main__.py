@@ -321,12 +321,13 @@ def _sign_up_to_deletes(bot: LeagueBot) -> None:
     bot.season_deleted = AwaitedHook()
     bot.profiles_deleted = AwaitedHook()
     bot.profiles_merged = AwaitedHook()
-    # Attendance's parts, then results', then signup's and weather's, so that each hook is called
-    # in the order it always was.
+    # Attendance's parts, then results', then signup's, weather's and image's, so that each hook
+    # is called in the order it always was.
     attendance_wiring.sign_up_to_deletes(bot)
     results_wiring.sign_up_to_deletes(bot)
     signup_wiring.sign_up_to_season_deleted(bot)
     weather_wiring.sign_up_to_deletes(bot)
+    image_wiring.sign_up_to_season_deleted(bot)
 
 
 def _sign_up_to_pack(bot: LeagueBot) -> None:
