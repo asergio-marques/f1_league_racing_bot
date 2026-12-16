@@ -612,7 +612,12 @@ and each posting is made as text until the module is back. No picture already po
 34. **Do:** `/images config view`
 
     **Expect:**
-    - **Reply:** ``❌ The Image module is not enabled. Use `/module enable images` first.``
+    - **Reply:** the refusal, then the nationality switch's state, which the module's switch does
+      not govern; the base left it on:
+      ```
+      ❌ The Image module is not enabled. Use `/module enable images` first.
+      Nationality switch: `on` — `/images config nationality-toggle` sets it, whatever the module's state.
+      ```
     - **Log:** nothing: a view, refused, records nothing.
 
 35. **A calendar, as text.** **Do:** `/division calendar-sync name:Division 1`
