@@ -17,7 +17,7 @@ from leaguebot.core.services.drivers.driver_changes import PAST_ACCOUNT_REFUSAL
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
-from leaguebot.core.utils.input_validator import parse_user_id
+from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import refuse
@@ -103,8 +103,8 @@ class DriverCog(commands.Cog):
         description="Make another Discord account a driver's current one.",
     )
     @app_commands.describe(
-        old_user="Any account of the driver's (mention; use old_user_id for an account no longer in the server).",
-        old_user_id="Raw Discord snowflake ID of any account of the driver's.",
+        old_user="Any account of the driver's (a member; use old_account for one no longer in the server).",
+        old_account="Any account of the driver's no longer in the server, as a typed mention `<@id>`.",
         new_user="The account to make current: a new one, or one of the driver's past accounts.",
     )
     @league_manager_only
@@ -113,7 +113,7 @@ class DriverCog(commands.Cog):
         interaction: discord.Interaction,
         new_user: discord.Member,
         old_user: discord.Member | None = None,
-        old_user_id: str | None = None,
+        old_account: str | None = None,
     ) -> None:
         """Make *new_user* the current account of the driver the old account names.
 
@@ -122,15 +122,15 @@ class DriverCog(commands.Cog):
         if not await driver_commands.reassign_stage_ok(self.bot, interaction):
             return
 
-        # Resolve old user ID — accept Member mention or raw snowflake string
+        # The old account: a member picked, or a typed mention for one no longer in the server
         if old_user is not None:
             resolved_old_id = str(old_user.id)
-        elif old_user_id is not None:
-            parsed_old_id = parse_user_id(old_user_id)
+        elif old_account is not None:
+            parsed_old_id = parse_user_mention(old_account)
             if parsed_old_id is None:
                 await refuse(
                     interaction,
-                    "⛔ `old_user_id` must be a numeric Discord user ID.",
+                    "⛔ `old_account` must be a mention, typed as `<@id>`, of any account of the driver's.",
                     what=describe(interaction),
                 )
                 return
@@ -138,7 +138,7 @@ class DriverCog(commands.Cog):
         else:
             await refuse(
                 interaction,
-                "⛔ You must supply either `old_user` (mention) or `old_user_id` (raw snowflake).",
+                "⛔ You must supply either `old_user` or `old_account` (a typed mention).",
                 what=describe(interaction),
             )
             return

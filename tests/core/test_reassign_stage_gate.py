@@ -32,9 +32,6 @@ from leaguebot.core.utils.season_gate import LIVE_STAGES, PLACEMENT_STAGES
 #: stages rather than listed, so a stage added to the lifecycle is covered without an edit.
 REFUSED_STAGES = sorted(LIVE_STAGES - PLACEMENT_STAGES, key=lambda s: s.value)
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: reassign still takes the old account as a bare ID, in `old_user_id`"
-
 #: The refusal of an `old_account` that is no mention.
 _NOT_A_MENTION = (
     "⛔ `old_account` must be a mention, typed as `<@id>`, of any account of the driver's."
@@ -105,7 +102,6 @@ def _asked(bot) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("stage", sorted(PLACEMENT_STAGES, key=lambda s: s.value))
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_reassign_runs_while_drivers_are_being_placed(stage):
     """In each placing stage the reassign of 111's driver, named by the typed mention `<@111>`,
     onto 222 is asked of the queue."""
@@ -178,7 +174,6 @@ async def test_the_parameter_check_still_fires_in_a_stage_that_allows_it():
 
 
 @pytest.mark.parametrize("typed", ["abc", "111", "<@&111>", "111x"])
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_reassign_refuses_anything_but_a_mention(typed):
     """Checked where it is typed (#362), a driver being named by mention alone (#593). The
     season is in Placements and the manager types *typed* into `old_account`: text, a bare ID, a
@@ -194,7 +189,6 @@ async def test_reassign_refuses_anything_but_a_mention(typed):
     assert _NOT_A_MENTION in _said(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_reassign_still_takes_a_mention_with_space_around_it():
     """The season is in Placements and the manager types " <@111> " into `old_account`: the
     space is ignored, and the reassign of 111's driver onto 222 is asked of the queue."""
