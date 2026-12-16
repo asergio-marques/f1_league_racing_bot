@@ -43,7 +43,7 @@ from leaguebot.utils.messages import ROLE_MENTION, USER_MENTION, chunk_message
 
 #: Every mention a log line can carry, wrapped whole as code so it names without notifying.
 #: Built from the shared forms, so ``<@!123>`` is wrapped as ``<@123>`` is.
-_MENTION_RE = re.compile(rf"(?<!`)((?:{USER_MENTION})|(?:{ROLE_MENTION}))(?!`)")
+_MENTION_RE = re.compile(rf"((?:{USER_MENTION})|(?:{ROLE_MENTION}))")
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -434,8 +434,7 @@ class OutputRouter:
     @staticmethod
     def _as_log_line(content: str, *, keep_role: int | None = None) -> str:
         """Wrap mentions in code so they name without notifying, and append the separator;
-        *keep_role*'s mention alone is left as it is, and so is a mention already in code, which
-        wrapping again would only show as two pairs of backticks."""
+        *keep_role*'s mention alone is left as it is."""
         kept = None if keep_role is None else f"<@&{keep_role}>"
         content = _MENTION_RE.sub(
             lambda found: found.group(1) if found.group(1) == kept else f"`{found.group(1)}`",
