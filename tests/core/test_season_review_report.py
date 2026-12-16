@@ -317,6 +317,11 @@ def _cog(
     # reader on the league's database: the switch is off.
     bot.signup_module_service._db_path = db_path
     bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
+    # With the image module off, the review's image section states the switch's line alone,
+    # as the drawing words it (#878): the switch is off.
+    bot.image_drawing.nationality_review_lines = AsyncMock(
+        return_value=["  ❌ Nationality switch: off"]
+    )
     if image_faults is not None:
         cog.image_configuration_faults = AsyncMock(return_value=image_faults)
 
@@ -492,16 +497,25 @@ async def test_every_module_is_listed_as_on_or_off(db_path):
     ) in public
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#878: with images off, the review states no nationality switch"
+)
 async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     """A module that is off has no configuration to review; an empty heading is noise a
-    manager has to read past."""
+    manager has to read past. The image module is off too, yet its nationality switch still
+    governs (#878): the review posts an **Image output** message holding the switch's line
+    alone, as the drawing words it, and nothing of the image configuration."""
     cog = _cog(db_path)
+    # The image section is built for real here, on the harness's drawing.
+    del cog._build_image_review_section
     messages = await _review(cog, _interaction())
 
     public = _public(messages)
     assert "Weather Config" not in public
     assert "Signup Config" not in public
     assert "Attendance Config" not in public
+    assert ("**Image output**\n  ❌ Nationality switch: off", False) in messages
+    cog.bot.image_drawing.review_section.assert_not_called()
 
 
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
