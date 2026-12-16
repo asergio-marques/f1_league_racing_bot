@@ -20,22 +20,33 @@ Answers to `architecture.md`, "The database".
 
 ### Image's tables
 
-Image owns four tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Image owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
 declared in `framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `image_config` | the league's whole configuration: the switch (`module_enabled`), the template directory and the sixteen template filenames, the eight asset directories, the time zone and the clock and date formats, the fastest-lap colour, the per-tier colour switch, and the four portrait settings | `CHECK (id = 1)`; every value column `NOT NULL`, its default the value the bot ships |
+| `image_config` | the league's whole configuration: the switch (`module_enabled`), the template directory and the sixteen template filenames, the eight asset directories, the time zone and the clock and date formats, the fastest-lap colour, the per-tier colour switch, the nationality switch (`nationality_accepted`, on by default), and the four portrait settings | `CHECK (id = 1)`; every value column `NOT NULL`, its default the value the bot ships |
 | `image_aspect_toggles` | one of the nine aspects a league switches on and off, and whether it is on | the aspect as primary key |
 | `image_tier_colour` | one colour of one slot of a tier, keyed by the division's normalised name so that a tier's palette survives the season rollover that replaces its `divisions` row (`image_config_service`, `set_tier_colours_on`) | the primary key `(division_slug, slot)` |
+| `image_season_config` | one season's record of whether it accepted a driver's nationality (`nationality_accepted`), stamped `captured_at` as its configuration was confirmed; kept as the season's history, which nothing reads (below) | the season as primary key, linked to core's `seasons` |
 | `driver_portraits` | one portrait the bot obtained: the account it is of, and its key (`avatar_key`, `CLAIMED_KEY` while the portrait is being fetched, else made by `portrait_key` of the avatar it was made from and the shape it was wrapped at) | the account as primary key |
 
 The toggles are kept by aspect, not by template: the sixteen templates are a detail of what each
 aspect draws (`image_constants`'s module docstring; image specification, "Configuration").
 
-None of image's columns sits on core's tables, and none of its tables holds a link to one of core's
-that would stop a delete: a tier's colours are keyed by the division's slug, and a portrait by the
-account, so a season's end or a division's deletion is never refused for them. A column a command
+None of image's columns sits on core's tables, and none of its tables but one holds a link to one of
+core's that would stop a delete: a tier's colours are keyed by the division's slug, and a portrait
+by the account, so a season's end or a division's deletion is never refused for them. The exception
+is `image_season_config`, which references the season it records; the `season_deleted` subscriber
+deletes the row in the delete's own save ("What is deleted, and by which hook"), so the link stops no
+delete.
+
+`image_season_config` is the history `architecture.md`, "The database" names as the stated exception
+to a column nothing reads being removed. The image specification, "Configuration", requires each
+season to keep whether it accepted a nationality, so the record is kept though no reader of image's
+reads it yet: the graphics read the switch itself, which equals the season's
+record from the confirmation on, as the lock below holds it still. Removing the table as unread
+would lose the history the specification requires. A column a command
 may write is in the allow-lists of `image_config_service` (`SETTABLE_COLUMNS` for the text values,
 and the flags apart), which a write outside raises on (`UnknownConfigField`), so that a caller
 cannot reach `module_enabled` or `id` through the generic setter (the comment above
@@ -57,6 +68,15 @@ switch-off removes it and the switch-on arms it again ("How a change is carried 
 The toggle refuses `MODULE_OFF` only where it switches an output on (`image_settings`), the
 exception to the module-off rule that `image_module_specification.md`, "Configuration" makes; the
 cog's gate on the module is likewise made only then.
+
+The nationality switch (`image_config.nationality_accepted`, `/images config nationality-toggle`) is
+the second exception, and is neither refused nor gated by the module's switch in either direction: it
+is the league's whether the module is on or off (`image_settings`, `_nationality`; the cog makes no
+`_module_gate` call for it). Its value is read the same way, by `ImageDrawing.nationality_accepted_on`
+whatever the module's switch says, and kept on re-enabling like the rest of the configuration. It is
+not the module's to gate because it governs what the other modules record and ask, the signup
+wizard's first question and the bulk sign-up's refusal among them, and those run in a league whose
+image module is off.
 
 ### The portrait register
 
@@ -84,11 +104,28 @@ under "Errors and failures").
 
 ### What is deleted, and by which hook
 
-Image deletes only portraits. A season's end, its cancellation and the abort of a season being set
-up hand core's `drivers_deleted` hook the accounts no driver is drawn under any longer, and image's
-`discard_portraits` removes each one's file and then its row (`image/wiring.py`,
+Image deletes portraits and a season's record. A season's end, its cancellation and the abort of a
+season being set up hand core's `drivers_deleted` hook the accounts no driver is drawn under any
+longer, and image's `discard_portraits` removes each one's file and then its row (`image/wiring.py`,
 `sign_up_to_drivers_deleted`); `/driver reassign` asks the same of the drawing
-(`ImageDrawing.discard_portraits`). Nothing else image holds is deleted by any hook.
+(`ImageDrawing.discard_portraits`). When a season is deleted core hands the `season_deleted` hook
+its id, and image's `season_deleted_on` (`image/services/config/season_config.py`) deletes that
+season's `image_season_config` row on the delete's own connection, inside its save, so that the
+record goes with the season or not at all; the entry point signs it up with the other modules'
+(`sign_up_to_season_deleted`), the order the hook is called in. Nothing else image holds is deleted
+by any hook.
+
+### What a season's confirmation keeps
+
+A season's configuration is confirmed by one save of core's, which calls `configuration_confirmed`
+with the season's id and the queue's clock, on the save's connection. Image's subscriber,
+`season_config.configuration_confirmed_on`, writes the season's `image_season_config` row from
+`image_config.nationality_accepted`, read on that connection through `read_config_on`, and on where
+the league holds no image configuration; a second confirmation of the same season replaces the row.
+It checks no switch, neither the image module's nor signup's: core calls every subscriber and each
+checks its own module's, but the nationality switch governs a league whose module is off, so the
+record is always kept ("Constraints a later reader might tune away"). It commits nothing, and the
+record stands or falls with the confirmation.
 
 ---
 
@@ -184,7 +221,11 @@ report `configuration_report`'s, each handed what it reads rather than looking i
 `image/wiring.py` is image's part of the builder (`architecture.md`): it signs image's switch reader
 up with `ModuleService`, its portrait discard to `drivers_deleted`, its fingerprint area to
 `fingerprint_areas_read` and its kept job to `bot_packed`, registers its change types and the
-handler of its one timed job, and names its one start-up step. It holds no rule of image's and no
+handler of its one timed job, and names its one start-up step. It signs up two further
+subscribers, the season's record to `configuration_confirmed` (`sign_up_to_configuration_confirmed`)
+and its deletion to `season_deleted` (`sign_up_to_season_deleted`), the second called by the entry
+point where it signs every module up to the hook, so that the delete's test builds its hooks from
+the same place. It holds no rule of image's and no
 database code.
 
 ---
@@ -212,6 +253,15 @@ fault rather than stopping the lane (`framework.md`, "Settings"). Where a calend
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
 again.", as the calendar's "Generation and posting" in the image specification gives it; a redraw
 of check-in pictures alone adds nothing. Only a value that changes is planned.
+
+The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is
+refused while `configuration_fixed` (core's, `season_lifecycle_service`) names a season, the lock the
+signup module's settings share, run at the ask and again as the change starts. It is never refused
+for the module being off, and has no step after the save: the switch is the whole of what the save
+writes. A value already held changes nothing and writes no audit entry. The save records one
+`IMAGE_NATIONALITY_SET` entry, kept apart from `IMAGE_CONFIG_SET` so that the switch has a kind of
+its own, and creates the configuration row where the league never switched the module on and holds
+none.
 
 A toggle has a step before the save, `picture_channels_check` (core's,
 `core/services/modules/picture_channels.py`), handed the aspect as the change names it only where the
@@ -359,6 +409,13 @@ weather out of image's render, configuration and aspects' services is
 `results-attendance-and-weather-do-not-reach-image-s-services`. Core reaches the same
 object through the protocol it declares (`core/services/modules/image_drawing.py`, `core.md`).
 
+The drawing also answers `nationality_accepted_on(db)`: the nationality switch, read on the caller's
+connection whatever the module's switch says, and on where no row exists. It opens no new route to
+image's data: core's `read_nationality_collected` asks it of the drawing it is handed, which signup,
+results, attendance and image's own lineup, verdict and previews each hold, and core's bulk sign-up
+asks it for its refusal. It reads through `read_config_on(db)` and never `get_config`, which opens a
+second connection that a save already holding one must not wait on (`architecture.md`, "The database").
+
 ### The gate
 
 Every picture drawn for a post or for a command's output, but the weather forecast's and the
@@ -411,12 +468,14 @@ to fill is this protocol (`architecture.md`, "How modules and core fit together"
 
 Image reads core's tables only through core's readers, among them a division's seating as the lineup
 of record shows it (`division_seating`), a round's and a division's context (`round_context`,
-`division_context`), and a driver's name and nationality and whether the league collects one
-(`core/services/drivers/driver_names.py`), which it asks with core's `driver_names_read` hook,
-the one signup answers (`core.md`), and the channels an output posts to, through core's
-`picture_channels_check`, which asks the `picture_channels_read` hook (`core.md`) that image does
-not answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver assigned in the active
-season through `active_season_driver_ids`.
+`division_context`), and a driver's name and nationality
+(`core/services/drivers/driver_names.py`), which it asks with core's `driver_names_read` hook, the
+one signup answers (`core.md`). Whether a nationality is accepted at all is asked of core's
+`read_nationality_collected`, handed image's own drawing, so that the hook answers how a driver is
+named and nothing of the switch. The channels an output posts to are read through core's
+`picture_channels_check`, which asks the `picture_channels_read` hook (`core.md`) that image does not
+answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver
+assigned in the active season through `active_season_driver_ids`.
 
 ### The hooks image signs up to
 
@@ -426,6 +485,8 @@ season through `active_season_driver_ids`.
 | `fingerprint_areas_read` | `fingerprint_areas`: image's configuration, toggles and tier colours |
 | `bot_packed` | `bot_packed_on`: hands back the daily refresh's job id under `KEPT_JOB_IDS`, so the pack keeps it |
 | `starting` | the `portrait refresh job` step, under image's switch key |
+| `configuration_confirmed` | `season_config.configuration_confirmed_on`: the nationality switch as it stands, written to the season's record whatever either module's switch, in the confirmation's save |
+| `season_deleted` | `season_config.season_deleted_on`: the season's record, deleted in the delete's save |
 
 ---
 
@@ -532,6 +593,12 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   (`driver_portrait_service`, `test_a_portrait_cut_off_once_written_stays_the_bot_s`).
 - **A portrait is an SVG wrapping the PNG**, so that asset resolution keeps one extension
   (`driver_portrait_service`'s module docstring).
+- **The nationality switch is read and set, and the season's record written, whatever the module's
+  switch** (`nationality_accepted_on`, `_nationality`, `season_config`): gating any of them on the
+  module would stop a league without the module from stating what its seasons accept, and the
+  record of a season confirmed while the module was off would be missing. Pinned by
+  `tests/image/test_image_drawing_nationality.py`, `test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off`
+  in `tests/image/test_image_settings.py` and `tests/image/test_image_season_config.py`.
 - **A setting writes a column only through the allow-lists** (`SETTABLE_COLUMNS` for text values,
   `FLAG_COLUMNS` for flags, `image_config_service`), so the generic setter cannot reach
   `module_enabled` or `id`.
