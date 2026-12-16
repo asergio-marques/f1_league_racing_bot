@@ -15,9 +15,6 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.switches import answer_switch
 
-#: Why each test here fails until #878 builds the answer.
-NOT_BUILT = "#878: the image drawing does not answer `nationality_accepted_on` yet"
-
 
 def _drawing(*, images_on: bool):
     """Image's drawing over doubles of its services, the module's switch answering *images_on*.
@@ -42,7 +39,6 @@ async def db_path(tmp_path):
     return path
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize("images_on", [True, False], ids=["images-on", "images-off"])
 @pytest.mark.parametrize("accepted", [True, False], ids=["switch-on", "switch-off"])
 async def test_the_drawing_answers_the_stored_switch_whatever_the_module_s_switch(
@@ -63,7 +59,6 @@ async def test_the_drawing_answers_the_stored_switch_whatever_the_module_s_switc
         assert await drawing.nationality_accepted_on(db) is accepted
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_the_drawing_answers_on_where_the_league_holds_no_image_configuration(db_path):
     """A league that has never had the image module on holds no image configuration: asked on
     the caller's connection, the drawing answers that a nationality is accepted, the switch's

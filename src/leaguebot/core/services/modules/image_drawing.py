@@ -29,15 +29,22 @@ lets a fault out, for core to state the section as unreadable; and `colour_short
 and `portrait_fault` are read behind core's own `try`, so a fault in either stands aside rather
 than blocking a season it could not read. A switch nobody signed up for (`SwitchNotSignedUp`) is
 let out of each, and core raises it: a fault in the bot's assembly is not a reading.
+
+`nationality_accepted_on` answers the image module's nationality switch: whether a driver's
+nationality is accepted at all. It is read on the connection the caller holds, whatever the
+module's own switch says, and is on where the league holds no image configuration.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.framework.utils.interaction_errors import BOT_FAULT
+
+if TYPE_CHECKING:
+    import aiosqlite
 
 #: How the converter's absence is worded where a picture's line says what puts it right. A copy
 #: of the image module's `CONVERTER_NAME`, which core cannot import; a test pins that they agree.
@@ -221,6 +228,11 @@ class ImageDrawing(Protocol):
     async def checkin_review_problem(self, sessions: int) -> CapacityProblem | None:
         """Whether a round run over *sessions* sessions would outgrow the configured check-in
         call template, or None. Nothing where the call is not drawn."""
+
+    async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
+        """Whether a driver's nationality is accepted at all, read on *db*: the image module's
+        nationality switch, whatever the module's own switch says. True where the league holds
+        no image configuration."""
 
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the

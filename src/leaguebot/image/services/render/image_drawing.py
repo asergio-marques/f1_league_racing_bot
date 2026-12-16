@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
+    import aiosqlite
     import discord
 
     from leaguebot.core.services.modules.image_drawing import ImageDrawing as CoreImageDrawing
@@ -92,7 +93,10 @@ from leaguebot.image.services.aspects import (
     image_verdict_post,
     image_weather_post,
 )
-from leaguebot.image.services.config.image_config_service import ImageConfigService
+from leaguebot.image.services.config.image_config_service import (
+    ImageConfigService,
+    read_config_on,
+)
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
 from leaguebot.image.services.render.image_render_service import (
     ImageRenderService,
@@ -1017,6 +1021,18 @@ class ImageDrawing:
         """Whether the lineup could cause a file to be attached to a posting: the answer
         `aspect_attaches_files` gives for the `lineup` aspect, for core's channel checks."""
         return await self.aspect_attaches_files("lineup")
+
+    async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
+        """Whether a driver's nationality is accepted at all, read on *db*
+        (core/services/modules/image_drawing.py).
+
+        The nationality switch as stored, whatever the image module's own switch says: it governs
+        a league whose module is off, and it is read on the caller's connection, never a second
+        one, as the save that asks holds its own. True where the league holds no image
+        configuration, the switch's default.
+        """
+        config = await read_config_on(db)
+        return True if config is None else config.nationality_accepted
 
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
