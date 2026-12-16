@@ -861,13 +861,17 @@ async def test_a_disabled_modules_configuration_is_not_reported(monkeypatch):
     cog.bot.image_drawing.review_section.assert_not_called()
 
 
+@pytest.mark.xfail(strict=True, reason="#878: the image section is not yet told that images is on")
 async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch):
     """With the image module on, the review asked of the queue carries its outputs.
 
     The section lists fourteen outputs switched off, each with two reasons indented beneath it,
     as the image module writes them, over 2000 characters in all. It is divided only between
     outputs (#802): every part is within the limit, the heading opens the first part alone, no
-    part begins with a reason, and every reason is posted in the same message as its output."""
+    part begins with a reason, and every reason is posted in the same message as its output.
+
+    The section is built once, told that images is on, and the drawing is never asked for the
+    nationality switch's line alone (#878): the switch is stated once, in the section."""
     bot = _report_bot(images=True)
     cog = _cog(bot)
     outputs = {
@@ -892,6 +896,9 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
     for output, reasons in outputs.items():
         [part] = [part for part in image_parts if output in part.split("\n")]
         assert all(reason in part.split("\n") for reason in reasons)
+    [built] = cog._build_image_review_section.await_args_list
+    assert [*built.args, *built.kwargs.values()] == [True]
+    bot.image_drawing.nationality_review_lines.assert_not_awaited()
 
 
 def _on_a_server_without_the_signup_channel(interaction: MagicMock) -> MagicMock:
