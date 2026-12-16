@@ -1259,14 +1259,12 @@ async def signed_up_on(db: aiosqlite.Connection, accounts: Iterable[str]) -> set
 async def driver_names(
     service: SignupModuleService, profile_ids: Iterable[int], season_id: int | None = None
 ) -> SignupNames:
-    """How each driver of *profile_ids* is named by their signup, keyed by profile id, and whether
-    the league collects a driver's nationality.
+    """How each driver of *profile_ids* is named by their signup, keyed by profile id.
 
     Subscribed to core's `driver_names_read`. A driver with no signup is absent from the answer,
     and core names them by their account. A driver is named by their signup to *season_id*, else
     their latest (`SignupModuleService.driver_signups`). Reads only, and whatever the module's
-    switch says: a signup kept while the module was on still names its driver, and the setting is
-    handed back with none asked for.
+    switch says: a signup kept while the module was on still names its driver.
     """
     return SignupNames(
         drivers={
@@ -1277,7 +1275,6 @@ async def driver_names(
             )
             for profile_id, row in (await service.driver_signups(profile_ids, season_id)).items()
         },
-        nationality_collected=(await service.get_settings()).nationality_required,
     )
 
 

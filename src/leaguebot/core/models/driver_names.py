@@ -1,9 +1,7 @@
 """What a module hands back when core asks how a driver is named by their signup.
 
 Core's `driver_names_read` hook is asked for a season and the drivers to name; the module that
-holds the signups answers with these, so that core reads no signup record. The answer carries more
-than the records: whether the league collects a driver's nationality is a setting of the same
-module, and is handed back beside them even where no driver was asked for.
+holds the signups answers with these, so that core reads no signup record.
 """
 from __future__ import annotations
 
@@ -23,12 +21,9 @@ class SignupName:
 
 @dataclass(frozen=True)
 class SignupNames:
-    """The answer to `driver_names_read`: each driver's signup, by profile id, and whether the
-    league collects a driver's nationality at all.
+    """The answer to `driver_names_read`: each driver's signup, by profile id.
 
-    A driver with no signup is absent from *drivers*. *nationality_collected* is the module's own
-    setting, handed back whether or not any driver was asked for.
+    A driver with no signup is absent from *drivers*.
     """
 
     drivers: Mapping[int, SignupName]
-    nationality_collected: bool

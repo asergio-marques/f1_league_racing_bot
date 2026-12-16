@@ -147,7 +147,7 @@ class LeagueBot(commands.Bot):
     #: A driver's name read (the placements review and its confirmation naming the unsettled
     #: signups, and every picture naming a driver): signup signs up a function handing back, for the
     #: profile ids and the season it is given, a `SignupNames`: the name, username and nationality
-    #: each gave in their signup, and whether the league collects a nationality at all. The builder
+    #: each gave in their signup. The builder
     #: makes it and signs signup up, so that core reads no signup record (architecture.md, "A hook
     #: core declares is a list of subscribers").
     driver_names_read: AwaitedHook
