@@ -81,16 +81,18 @@ async def name_of_member(bot: Any, member_id: int | None) -> str:
     return member_named(getattr(member, "display_name", None), int(member_id))
 
 
-_CODE_WITH_MENTION = re.compile(r"`([^`]*<@[!&]?\d+>[^`]*)`")
+_CODE_SPAN = re.compile(r"`([^`]*)`")
+_MENTION = re.compile(r"<@[!&]?\d+>")
 
 
 def bare_mentions(text: str) -> str:
     """*text* with every code span that holds a user or role mention left bare.
 
     A reply quotes a mention in code, as typed; the log writer puts every mention in code itself,
-    so a reason handed to it with the mention already quoted would be wrapped twice.
+    so a reason handed to it with the mention already quoted would be wrapped twice. The spans are
+    paired left to right, so a mention standing bare between two spans is never taken for one.
     """
-    return _CODE_WITH_MENTION.sub(r"\1", text)
+    return _CODE_SPAN.sub(lambda span: span[1] if _MENTION.search(span[1]) else span[0], text)
 
 
 def reply_reason(reply: str) -> str:
