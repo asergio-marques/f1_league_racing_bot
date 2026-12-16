@@ -81,7 +81,7 @@ Copy mention strings above when submitting results in the format:
 
 Every fake driver is listed, in the order they were created, or, where a division is given, only
 those seated in it. A state is shown in words (`Not Signed Up`, `Unassigned`, `Assigned`), a
-nationality is the one the driver's signup gave (`—` where none), and a seat is the team's
+nationality is the driver's nationality (`—` where none), and a seat is the team's
 shorthand, ` = `, its full name and its division in brackets, as `ALP = Alpha Racing (Division 1)`
 (`none` where the driver holds none), so the shorthand the footer names can be copied from it. A
 long roster comes in more than one message. A step quotes the table alone.
@@ -854,7 +854,7 @@ at Not Signed Up, beside the Fixture's 45, kept from Season #1. The image module
 **Every ID here is above `9000000000000000045`.** The Fixture's 45 drivers each signed up in Season
 #1, the cancellation (step 31) kept them, and an ID that holds a fake driver or a signup is given to
 no new fake driver and is refused to an import (`test_roster_service`). A new driver under one
-would show the old one's nationality and answers.
+would show the old one's answers.
 
 ### Listing
 
