@@ -891,7 +891,6 @@ async def test_a_preview_that_cannot_be_assembled_goes_to_the_failure_path(tmp_p
             season_service=SimpleNamespace(),
             image_config_service=SimpleNamespace(),
             preview_sources=SimpleNamespace(),
-            image_drawing=SimpleNamespace(),
             image_render_service=SimpleNamespace(render=render),
         )
     )
