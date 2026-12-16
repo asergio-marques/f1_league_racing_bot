@@ -29,12 +29,12 @@ runs, on a connection the change queue or a core hook hands in.
 | Table | One row is | Held to it by |
 |---|---|---|
 | `signup_module_config` | the module's configuration: the signup channel, whether the window is open, the Sign Up button's message, every part of the information message and the channel they were posted in, the open window's tracks and close time, and the closed notice's message and its channel | `CHECK (id = 1)` |
-| `signup_module_settings` | the three question settings (nationality, time type, time image) | `CHECK (id = 1)`; the settings are `NOT NULL` with column defaults |
+| `signup_module_settings` | the two question settings (time type, time image) | `CHECK (id = 1)`; the settings are `NOT NULL` with column defaults |
 | `signup_availability_slots` | one time slot a driver may give as available, by day and time | `UNIQUE (day_of_week, time_hhmm)` |
 | `signup_windows` | one opening of the window for a season: its tracks, its close time, when it opened and when it closed | `idx_signup_windows_one_open`, a partial unique index on the season where `closed_at IS NULL`: a season has one open window at a time |
 | `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`), the message carrying its latest review panel's buttons (`review_panel_message_id`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
 | `signup_records` | one completed signup: its season, the window it came through, the account it was made from, its answers, its lap sum (`total_lap_ms`) and whether it is approved | keyed by its id; indexed by account and by season |
-| `season_signup_config` | the signup configuration a season was confirmed with: the three settings and its slots (`slots_json`), stamped `captured_at` | keyed by the season |
+| `season_signup_config` | the signup configuration a season was confirmed with: the two settings and its slots (`slots_json`), stamped `captured_at` | keyed by the season |
 
 **The configuration row and the settings row are apart.** The configuration holds the channel and
 the window's state, which a close and an opening write, and the settings hold what a manager chose,
@@ -126,9 +126,10 @@ would otherwise collide with.
 **The wizard asks against a frozen copy of the configuration.** `config_snapshot_json` is taken as
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
 and the teams' names and shorthands; the wizard judges every answer against it, so a setting changed
-mid-signup changes nothing for a driver part-way through. Under test mode the frozen copy carries
-the test-mode nationality switch in place of the league's own setting (the signup specification,
-"Signup module configuration"), a correction reading the same copy. A slot's display ordinal is
+mid-signup changes nothing for a driver part-way through. Whether the wizard asks a nationality is
+not signup's setting: the copy carries the answer of core's reader at the start
+(`read_nationality_collected`, which asks the image module's nationality switch, test mode or not),
+a correction reading the same copy. A slot's display ordinal is
 never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, pinned by
 `test_no_display_ordinal_is_ever_stored`).
 
@@ -171,7 +172,9 @@ own reader reads `window_id`): they are the stated exception of `architecture.md
 nothing reads is removed, not kept". The season's copy is taken in the configuration's confirmation,
 on its save, while signup is on (`configuration_confirmed_on`, through core's
 `configuration_confirmed` hook; `test_the_season_config_snapshot_holds_settings_and_slots`); each
-window's, as it opens and as its close time is set.
+window's, as it opens and as its close time is set. Whether the season asked a nationality is not in
+the season's copy: the image module keeps that, in its own season record, written whatever
+signup's switch (`image_module.md`, "The database").
 
 The wizard's `config_snapshot_json` is not history: the wizard reads it for every answer (above).
 
@@ -295,7 +298,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | Topic | Files | Holds |
 |---|---|---|
 | The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
-| Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the five `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
+| Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the four `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
 | The window | `window_changes`, `window_close`, `information_post` | `signup.open` and `signup.close`, and the window's close at a season's end; the close timer, its handler and its catch-up; the one post of the information message |
@@ -320,7 +323,7 @@ view, so its buttons answer after a restart.
 
 `/signup` is two groups, each in a cog of its own: the member's in `SignupCog`
 (`signup/cogs/signup_cog.py`), the test-mode one in `SignupTestCog`
-(`signup/cogs/signup_test_cog.py`). `SignupCog` holds `channel`, `nationality`, `time-type`,
+(`signup/cogs/signup_test_cog.py`). `SignupCog` holds `channel`, `time-type`,
 `time-image`, `open`, `close` and `cancel` on the group, and the subgroups `config` (`view` alone,
 `test_the_signup_config_group_holds_only_view`), `time-slot`, `close-time` and `unassigned`. A
 command that changes something parses its own input (the close time, through `_parse_close_time`,
@@ -396,7 +399,7 @@ is told.
 
 | Kind | Lane | Asked by |
 |---|---|---|
-| `signup.setting.nationality`, `.time_type`, `.time_image`, `.time_slot_add`, `.time_slot_remove`, `signup.setting.channel` | league | the commands |
+| `signup.setting.time_type`, `.time_image`, `.time_slot_add`, `.time_slot_remove`, `signup.setting.channel` | league | the commands |
 | `signup.close_time.add`, `.cancel`, `.modify` | league | the close-time group |
 | `module.on:signup`, `module.off:signup` | league | `/module enable` and `/module disable` |
 | `signup.open`, `signup.close` | league | `/signup open`; `/signup close` and its confirmation, the close timer, the restart |
@@ -769,7 +772,7 @@ several modules join a hook the entry point calls the function in its order.
 | `configuration_confirmed` | `configuration_confirmed_on` | the season's copy of the configuration, in the confirmation's save |
 | `confirmation_refused`, `configuration_faults_read` | `signup_prerequisites.confirmation_refusals`, `configuration_faults` | what a season's placements review, approval and configuration lack while signup is on |
 | `review_sections_read` | `review_section` | signup's section of a season review |
-| `driver_names_read` | `driver_names` | each driver's signup to the season asked about, else their latest, as name, username and nationality, and whether the league collects a nationality |
+| `driver_names_read` | `driver_names` | each driver's signup to the season asked about, else their latest, as name, username and nationality |
 | `driver_turned_down` | `driver_turned_down_on` | the approval of the driver's signup withdrawn |
 | `driver_account_changed`, `driver_account_changed_steps` | `driver_account_changed_on`, `held_channel_moves.held_channel_steps` | the held channel's wizard row re-keyed in the save; its timer and permissions moved after it |
 | `season_end_closes`, `drivers_returned`, `driver_returned_jobs`, `season_end_steps` | `closing_steps`, `window_changes.season_end_steps` | the window closed at a season's end, each returned driver's wizard ended, told and their channel closed |
@@ -846,6 +849,14 @@ of it. Core names a driver from their signup through the `driver_names_read` hoo
 reader (`core/services/drivers/driver_names.py`, not signup's `driver_names` subscriber) merges the
 answer with the profile and test-mode fields it holds. The builder hands the hook to image, results
 and attendance, and each asks the reader with it, so that none reads a signup record.
+
+Whether a nationality is asked is the image module's switch, which signup reaches through core's
+`read_nationality_collected` and the drawing it is handed, never by importing image. The signup
+wiring hands the bot's drawing to the services that ask (the wizard's start, the information post
+and its callers, the review section's partial), and the config view, a cog, reads it off the bot,
+so that no signup service looks the drawing up on the bot. *Rejected:* a setting of signup's own
+beside the image switch, since a league without signup would hold a nationality the wizard never
+asks for, and two switches would disagree.
 
 ---
 
