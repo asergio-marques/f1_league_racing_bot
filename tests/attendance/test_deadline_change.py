@@ -617,3 +617,35 @@ async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(tmp_p
         LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE,
     }
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#840: the reserve announcement still names drivers by the seats at its post")
+async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline(tmp_path):
+    """Rhea and Sam, reserves, accepted round 3's call before its deadline, and the deadline
+    places both at Ferrari. Discord refuses the announcement, so the queue stops there; Rhea is
+    then promoted into Ferrari's empty seat, Discord is reachable again, and a league admin
+    presses Retry. The announcement names both reserves, Rhea first, each placed at Scuderia
+    Ferrari, as they stood at the deadline, and mentions both."""
+    league = await _league(tmp_path)
+    deadline = _deadline(league)
+    await _reserves(league, rhea=deadline - timedelta(minutes=30),
+                    sam=deadline - timedelta(minutes=20))
+    checkin = league.channel(CHECK_IN)
+    checkin.send_fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    await _ask(league)
+    await run_queue(league.bot)
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None and stopped["name"] == "announce"
+
+    await _seat(league, RHEA, FERRARI, 3)
+    checkin.send_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [posted] = _sent(league)
+    assert checkin.messages[posted].content == (
+        "📋 **Reserve Distribution Results**\n"
+        f"  <@{RHEA}> → **Scuderia Ferrari**\n"
+        f"  <@{SAM}> → **Scuderia Ferrari**"
+    )
