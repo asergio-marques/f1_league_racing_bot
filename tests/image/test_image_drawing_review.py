@@ -40,9 +40,6 @@ from tests.support.switches import answer_switch
 #: same plain reason and remedy whatever else the report carries.
 _FOLDER_MISSING = "template directory does not exist"
 
-#: Why the sections pinned here fail until the image module carries the nationality switch.
-NATIONALITY_NOT_BUILT = "#878: the image section does not yet state the nationality switch"
-
 
 def _drawing(
     *,
@@ -132,7 +129,6 @@ def test_the_rasteriser_fault_names_a_missing_drawing_program(rasteriser, availa
 # ── The image section of both reviews ─────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 async def test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked(
     rasteriser,
 ):
@@ -221,7 +217,6 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 async def test_the_review_section_states_the_portrait_settings(rasteriser, config, portrait_lines):
     """The portrait settings are always stated, off included: "the bot is not obtaining
     portraits" is an answer for a manager deciding whether the season is configured, and with no

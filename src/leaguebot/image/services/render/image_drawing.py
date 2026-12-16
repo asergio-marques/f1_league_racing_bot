@@ -1433,6 +1433,12 @@ class ImageDrawing:
 
         lines += await self._portrait_review_lines(config)
 
+        # The nationality switch, stated whatever the module's own switch says, as it governs
+        # either way; on where no configuration is held, its default.
+        accepted = True if config is None else config.nationality_accepted
+        icon, state = ("✅", "on") if accepted else ("❌", "off")
+        lines.append(f"  {icon} Nationality switch: {state}")
+
         lines.append(f"  _{ImageValidityService.depth_summary(reports)}_")
         return lines
 
