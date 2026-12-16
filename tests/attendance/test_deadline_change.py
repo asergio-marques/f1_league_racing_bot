@@ -578,3 +578,42 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     if (move, after_run) == ("moved to the Reserve team", False):
         assert await _placement(league, MAX) == (FERRARI, 0)
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#840: the deadline still reads the seats at its run, not at its ask")
+@pytest.mark.parametrize("asker", ["timer", "restart", "advance"])
+async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(tmp_path, asker):
+    """Rhea and Sam, reserves, accepted round 3's call before its deadline; Lewis accepted and
+    Max did not answer, both at Ferrari, which has a seat empty. The deadline is asked, by its
+    timer, by the restart or by `/test-mode advance`, and before the queue reaches it Rhea is
+    promoted into Ferrari's empty seat and Lewis moved to the Reserve team.
+
+    The deadline goes by the seats as they stood when it was asked: Rhea and Sam are both
+    placed at Ferrari (Max's unanswered seat and the empty one), Lewis is not placed, and every
+    row records the seat held at the ask: Lewis and Max full-time, Rhea and Sam reserves."""
+    league = await _league(tmp_path)
+    deadline = _deadline(league)
+    await _reserves(league, rhea=deadline - timedelta(minutes=30),
+                    sam=deadline - timedelta(minutes=20))
+    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
+
+    if asker == "timer":
+        await _ask(league)
+    elif asker == "restart":
+        assert ROUND_3 in await _restart_asks(league)
+    else:
+        from tests.core.test_test_mode_advance import _ask_as_advance
+
+        await _ask_as_advance(league, 7, ROUND_3, 3)
+    await _seat(league, RHEA, FERRARI, 3)
+    await _seat(league, LEWIS, RESERVE_TEAM, 3)
+    await run_queue(league.bot)
+
+    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, SAM) == (FERRARI, 0)
+    assert await _placement(league, LEWIS) == (None, 0)
+    assert await _seat_kinds(league) == {
+        LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE,
+    }
+    assert await stopped_job(league.db_path) is None
