@@ -506,3 +506,57 @@ async def test_a_discarded_save_changes_nothing(league):
     )
     assert await _held(league) == [None]
     assert await stopped_job(league.db_path) is None
+
+
+# ---------------------------------------------------------------------------
+# A fake driver, through the test-mode form
+# ---------------------------------------------------------------------------
+
+
+#: A fake driver, which no member field can name.
+GHOST = "9000000000000000001"
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(league):
+    """The server is in test mode, and Ghost, a fake driver at Not Signed Up with no member behind
+    it, holds no nationality, beside Racer. Admin (77) runs the test-mode group's
+    `/driver nationality`, naming Ghost by its mention, with "British", and the queue runs the
+    change. Ghost holds British and Racer still none; the reply reads "✅ **Ghost**'s nationality
+    is now **British** (was **not set**)."; one `DRIVER_NATIONALITY_SET` audit entry, by Admin,
+    on no division, names Ghost by its test name and its account; and the log channel's success
+    line names Ghost and mentions its account, then "nationality: British (was not set)"."""
+    from leaguebot.core.cogs.driver_test_cog import DriverTestCog
+
+    await _write(league, "UPDATE server_configs SET test_mode_active = 1")
+    await _write(
+        league,
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Ghost')",
+        GHOST,
+    )
+    interaction, _racer = _asks(league)
+
+    await undecorate(getattr(DriverTestCog, "nationality"))(
+        DriverTestCog(league.bot), interaction, user=f"<@{GHOST}>", nationality="British"
+    )
+    assert said(interaction)[0].startswith(acknowledged(_doing("British", "Ghost")))
+    await run_queue(league.bot)
+
+    assert await _held(league) == [None, "British"]
+    assert last_said(interaction) == _done("British", None, "Ghost")
+    assert [
+        (row["change_type"], row["old_value"], row["new_value"], row["actor_id"],
+         row["division_id"])
+        for row in await audit_rows(league.db_path)
+    ] == [(
+        _AUDIT_TYPE,
+        {"driver": "Ghost", "user_id": GHOST, "nationality": None},
+        {"driver": "Ghost", "user_id": GHOST, "nationality": "British"},
+        ACTOR_ID, None,
+    )]
+    assert _lines(league) == [
+        f"{_NAMED} | /driver nationality | Success\n"
+        f"  driver: Ghost (`<@{GHOST}>`)\n"
+        "  nationality: British (was not set)"
+    ]
