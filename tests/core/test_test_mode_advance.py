@@ -834,10 +834,7 @@ CHECK_IN_STEPS = [
 #: seats alone.
 CHECK_IN_ASKS = [
     *CHECK_IN_STEPS[:2],
-    pytest.param(7, CHECK_IN_DEADLINE, "RSVP deadline", id="deadline",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: the deadline's ask still carries every seat as well as the committed "
-                     "ones"))),
+    pytest.param(7, CHECK_IN_DEADLINE, "RSVP deadline", id="deadline"),
     CHECK_IN_STEPS[3],
 ]
 

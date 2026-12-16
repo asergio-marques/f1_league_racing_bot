@@ -607,9 +607,11 @@ async def reserve_distribution_on(
     """Work out the reserve placements of *round_id* in *division_id*: the (answer, team) pairs
     placed and the answers put on standby. Reads the answers on *db*, writes nothing.
 
-    *teams* are the division's teams and seats as `TeamService.division_teams_on` gave them when
-    the deadline's job was asked, which the placement goes by whenever it runs: the seats are
-    never read here, so a deadline run late places against the seats it fell due on.
+    *teams* are the division's teams and seats as `TeamService.division_teams_on` gave them, for
+    committed seats only, when the deadline's job was asked, which the placement goes by whenever
+    it runs: the seats are never read here, so a deadline run late places against the seats it
+    fell due on. A seat held on a placement not yet committed is therefore empty, a vacancy, and
+    its driver is never placed as a reserve.
 
     With *answered_by*, only an answer given by that moment is placed (a check-in's deadline
     places the reserves on the answers as they stood at the deadline: an answer saved after it,
@@ -745,8 +747,9 @@ async def teams_still_short_on(
     seats. A tentative driver is not one: the team is not named for them, though the placement
     algorithm counts them a vacancy. A team is short where its gaps outnumber the reserves placed
     in it; the reserve team never is. Worked out on the answers the placement was, and carried to
-    the post, so that what the post says is what the placement did. *teams* are the seats the
-    placement went by, read when the deadline's job was asked.
+    the post, so that what the post says is what the placement did. *teams* are the committed seats
+    the placement went by, read when the deadline's job was asked: a seat held on a placement not
+    yet committed is empty, and so a gap.
     """
     division_teams = teams
     answers = await _answers_on(db, round_id, division_id)
@@ -927,8 +930,9 @@ async def distribution_announcement(
     of the drivers it names, or None where no reserve accepted (no announcement then).
 
     Composed from the placements as they stand when it is posted, and from the seats the
-    placement went by: *teams* are those read when the deadline's job was asked, so a driver moved
-    since is named against the team they held then. A last line names the teams in *short* (the
+    placement went by: *teams* are the committed seats read when the deadline's job was asked, so
+    a driver moved since is named against the team they held then, and one whose placement was not
+    yet committed is named nowhere. A last line names the teams in *short* (the
     full names `teams_still_short_on` gave at placement) as still short."""
     division_teams = teams
     async with get_connection(db_path) as db:

@@ -519,10 +519,7 @@ async def test_a_deadline_missed_asked_by_the_restart_and_its_timer_announces_on
     pytest.param("released", False, MAX, NOT_SEATED, id="released"),
     pytest.param("moved to another division", False, MAX, NOT_SEATED, id="moved to Am"),
     pytest.param("moved to the Reserve team, not yet committed", False, MAX, NOT_SEATED,
-                 id="moved into an uncommitted seat",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: the deadline still places a driver whose Reserve-team placement is "
-                     "not yet committed"))),
+                 id="moved into an uncommitted seat"),
     pytest.param("moved to the Reserve team", True, MAX, FULL_TIME, id="moved after the run"),
     pytest.param("placed after the call", False, LATE, None, id="placed late, never answered"),
 ])

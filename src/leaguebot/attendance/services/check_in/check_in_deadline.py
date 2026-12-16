@@ -74,17 +74,18 @@ from leaguebot.framework.utils.channels import as_text_channel
 log = logging.getLogger(__name__)
 
 
-#: The payload key of the seats read when the deadline is asked, and the two reads it holds.
+#: The payload key of the seats read when the deadline is asked, and the one read it holds.
 SEATS_AT_DEADLINE = "seats_at_deadline"
-ALL_SEATS = "all"
 COMMITTED_SEATS = "committed"
 
 
 async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> dict[str, Any]:
     """The seats of *division_id* as they stand now, read on *db*, for the deadline's job: the
-    division's teams as the reserve distribution reads them (`ALL_SEATS`) and, for the seat each
-    driver holds at the deadline, the same read for committed seats only (`COMMITTED_SEATS`, as
-    the call's roster reads them), a driver whose placement is not yet committed holding none.
+    division's teams for committed seats only (`COMMITTED_SEATS`, as the call's roster reads
+    them). A driver whose placement is not yet committed holds no seat, so a seat held on such a
+    placement is empty: a vacancy for the distribution, and never a reserve placed in it (a
+    driver stands outside the championship until committed, core specification, Ongoing
+    placements; attendance specification, RSVPing).
 
     Whoever asks the deadline reads them as it asks, so the distribution, the teams named short,
     the seats recorded and the announcement all go by one reading, taken when the deadline fell
@@ -92,7 +93,6 @@ async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> di
     passed and plans in its own save carries them in its step's payload, read in that save.
     """
     return {
-        ALL_SEATS: await TeamService.division_teams_on(db, division_id),
         COMMITTED_SEATS: await TeamService.division_teams_on(db, division_id, committed_only=True),
     }
 
@@ -161,7 +161,7 @@ def check_in_deadline_steps(
             ctx.step_payload.get(SEATS_AT_DEADLINE) or ctx.payload[SEATS_AT_DEADLINE]
         )
         assignments, standby = await rsvp_service.reserve_distribution_on(
-            db, round_id, division_id, teams=seats[ALL_SEATS],
+            db, round_id, division_id, teams=seats[COMMITTED_SEATS],
             answered_by=None if ctx.payload.get("advanced") else deadline_of(row),
         )
         await rsvp_service.retake_seats_on(db, round_id, division_id, seats[COMMITTED_SEATS])
@@ -170,7 +170,7 @@ def check_in_deadline_steps(
         )
         placed = bool(assignments or standby)
         short = await rsvp_service.teams_still_short_on(
-            db, round_id, division_id, assignments, teams=seats[ALL_SEATS]
+            db, round_id, division_id, assignments, teams=seats[COMMITTED_SEATS]
         )
         base = {"round_id": round_id, "division_id": division_id, "distributed": True}
         return StepResult(
@@ -181,7 +181,7 @@ def check_in_deadline_steps(
                     "message_id": int(stored["message_id"]),
                 }),
                 PlannedStep(ANNOUNCE, {
-                    **base, "placed": placed, "short": short, "teams": seats[ALL_SEATS],
+                    **base, "placed": placed, "short": short, "teams": seats[COMMITTED_SEATS],
                 }),
             ),
         )
