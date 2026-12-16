@@ -22,6 +22,11 @@ from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.utils.hooks import AwaitedHook
 
+NO_NATIONALITY_IN_THE_HOOK = (
+    "#878: a signup's name in driver_names_read still carries a nationality, which the driver's "
+    "profile now holds"
+)
+
 LEWIS, GHOST, KIMI_OLD, KIMI = "101", "9000000000000000001", "201", "202"
 
 
@@ -32,7 +37,7 @@ def _names_hook(names: dict[int, str]) -> AwaitedHook:
     async def _answer(profile_ids, _season_id=None):
         return SignupNames(
             drivers={
-                pid: SignupName(name=names[pid], username=None, nationality=None)
+                pid: SignupName(name=names[pid], username=None)
                 for pid in profile_ids if pid in names
             },
         )
@@ -122,6 +127,7 @@ async def test_a_fake_drivers_id_resolves_to_its_profile(tmp_path):
     )
 
 
+@pytest.mark.xfail(strict=True, reason=NO_NATIONALITY_IN_THE_HOOK)
 async def test_drivers_are_offered_by_name_fake_by_test_name_real_by_signup(tmp_path):
     """Every driver is offered by name, each sending its current account's mention, and "gH"
     offers Ghost alone. Asked for fake drivers only, Ghost alone is offered (#593)."""
@@ -141,6 +147,7 @@ async def test_drivers_are_offered_by_name_fake_by_test_name_real_by_signup(tmp_
     assert [(c.name, c.value) for c in fake] == [("Ghost", f"<@{GHOST}>")]
 
 
+@pytest.mark.xfail(strict=True, reason=NO_NATIONALITY_IN_THE_HOOK)
 async def test_the_name_list_is_bounded_to_what_discord_shows(tmp_path):
     from leaguebot.core.services.drivers.driver_reference import driver_choices
 
