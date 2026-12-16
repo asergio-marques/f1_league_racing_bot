@@ -35,6 +35,7 @@ from tests.support.change_queue import (
     run_queue,
     seed_server,
     step_rows,
+    stopped_job,
     tier_member,
 )
 from tests.support.season_league import set_module_flag
@@ -417,3 +418,53 @@ async def test_a_member_with_no_profile_is_refused(league):
     assert await change_rows(league.db_path) == []
     assert await audit_rows(league.db_path) == []
     assert _lines(league) == [_refusal_line(no_profile)]
+
+
+# ---------------------------------------------------------------------------
+# Judged again as the change starts
+# ---------------------------------------------------------------------------
+
+
+async def _signup_on(league) -> None:
+    """The signup module switched on."""
+    await set_module_flag(league.db_path, "signup", True)
+
+
+async def _profile_deleted(league) -> None:
+    """Racer's driver profile deleted."""
+    await _write(league, "DELETE FROM driver_profiles")
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+@pytest.mark.parametrize(
+    "meanwhile, refusal, left",
+    [
+        pytest.param(_signup_on, _SIGNUP_ON, [None], id="signup switched on"),
+        pytest.param(_switch_off, _SWITCH_OFF, [None], id="the switch saved off"),
+        pytest.param(
+            _profile_deleted, "⛓ No driver profile found for **Racer**.", [],
+            id="the profile deleted",
+        ),
+    ],
+)
+async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwhile, refusal, left):
+    """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British"
+    and is acknowledged; before the queue runs the change, the signup module is switched on, the
+    image module's nationality switch is saved off, or Racer's driver profile is deleted. The
+    change judges again as it starts and is refused: Admin's reply becomes the refusal the command
+    gives at the ask, word for word (the signup module's, the switch's naming
+    `/images config nationality-toggle`, or "⛓ No driver profile found for **Racer**."); Racer
+    holds no nationality still (or no profile at all), no audit entry is written, the log channel
+    takes that refusal as its only line, and the league's lane is not stopped."""
+    interaction, racer = _asks(league)
+
+    await _ask(league, interaction, racer, nationality="British")
+    assert said(interaction)[0].startswith(acknowledged(_doing("British")))
+    await meanwhile(league)
+    await run_queue(league.bot)
+
+    assert last_said(interaction) == refusal
+    assert await _held(league) == left
+    assert await audit_rows(league.db_path) == []
+    assert _lines(league) == [_refusal_line(refusal)]
+    assert await stopped_job(league.db_path) is None
