@@ -466,6 +466,67 @@ async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome
 
 
 # ---------------------------------------------------------------------------
+# The driver's nationality (#878)
+# ---------------------------------------------------------------------------
+
+#: Why each test of the driver's one nationality fails until it is built.
+NOT_HELD = "#878: the driver holds no nationality of their own, which an approval would set"
+
+
+async def _hold(league: SeasonLeague, nationality: str | None, given: str | None) -> None:
+    """Kimi's driver profile holds *nationality* (none where None) before his signup is decided,
+    and his signup gave *given* (none where None: the league asked no nationality)."""
+    await league.write(
+        "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
+        nationality, str(SIGNING_UP),
+    )
+    await league.write(
+        "UPDATE signup_records SET nationality = ? WHERE discord_user_id = ?",
+        given, str(SIGNING_UP),
+    )
+
+
+async def _nationality(league: SeasonLeague) -> str | None:
+    """The nationality Kimi's driver profile holds."""
+    [row] = await league.rows(
+        "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP)
+    )
+    return None if row["nationality"] is None else str(row["nationality"])
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_HELD)
+@pytest.mark.parametrize(
+    ("held", "given", "decision", "holds"),
+    [
+        pytest.param(None, "British", "approve", "British", id="approved-gives-the-first"),
+        pytest.param("French", "British", "approve", "British", id="approved-replaces-the-held"),
+        pytest.param("French", None, "approve", "French", id="approved-asking-none-leaves-it"),
+        pytest.param("French", "British", "reject", "French", id="rejected-writes-nothing"),
+    ],
+)
+async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
+    tmp_path, held, given, decision, holds
+):
+    """Kimi's driver profile holds *held* (none, or French) and his signup, awaiting review, gave
+    *given* (British, or none where the league asked no nationality). Manager 77 approves it, or
+    rejects it typing "Lap time unverified", and the queue runs. Once approved, the signup's
+    British is Kimi's nationality, whatever he held before; a signup that gave none leaves the
+    French he held. A rejected signup gives him nothing: he still holds French. Either way his
+    signup keeps its own answer."""
+    league = await _league(tmp_path)
+    await _hold(league, held, given)
+
+    if decision == "approve":
+        await _approve(league)
+    else:
+        await _type_reason(league, "reject", "Lap time unverified")
+
+    assert await _state(league) == ("UNASSIGNED" if decision == "approve" else "NOT_SIGNED_UP")
+    assert await _nationality(league) == holds
+    assert (await _record(league))["nationality"] == given
+
+
+# ---------------------------------------------------------------------------
 # Rejection
 # ---------------------------------------------------------------------------
 
