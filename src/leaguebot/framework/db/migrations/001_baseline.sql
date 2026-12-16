@@ -603,7 +603,6 @@ CREATE INDEX idx_rounds_division ON rounds(division_id);
 -- season_signup_config
 CREATE TABLE season_signup_config (
     season_id            INTEGER PRIMARY KEY REFERENCES seasons(id),
-    nationality_required INTEGER NOT NULL,
     time_type            TEXT    NOT NULL,
     time_image_required  INTEGER NOT NULL,
     -- JSON array of {"slot_id": "Mon_19_00", "day_of_week": 1, "time_hhmm": "19:00"}

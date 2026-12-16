@@ -575,7 +575,7 @@ class SignupModuleService:
         """The signup configuration *season_id* was confirmed with, or None."""
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
-                "SELECT nationality_required, time_type, time_image_required, slots_json, "
+                "SELECT time_type, time_image_required, slots_json, "
                 "captured_at FROM season_signup_config WHERE season_id = ?",
                 (season_id,),
             )
@@ -583,7 +583,6 @@ class SignupModuleService:
         if row is None:
             return None
         return {
-            "nationality_required": bool(row["nationality_required"]),
             "time_type": row["time_type"],
             "time_image_required": bool(row["time_image_required"]),
             "slots": json.loads(row["slots_json"]),
@@ -1191,16 +1190,14 @@ async def configuration_confirmed_on(
     ]
     await db.execute(
         "INSERT INTO season_signup_config "
-        "(season_id, nationality_required, time_type, time_image_required, slots_json, "
-        "captured_at) VALUES (?, ?, ?, ?, ?, ?) "
+        "(season_id, time_type, time_image_required, slots_json, "
+        "captured_at) VALUES (?, ?, ?, ?, ?) "
         "ON CONFLICT(season_id) DO UPDATE SET "
-        "nationality_required = excluded.nationality_required, "
         "time_type = excluded.time_type, "
         "time_image_required = excluded.time_image_required, "
         "slots_json = excluded.slots_json, captured_at = excluded.captured_at",
         (
             season_id,
-            int(settings.nationality_required),
             settings.time_type,
             int(settings.time_image_required),
             json.dumps(slots),
