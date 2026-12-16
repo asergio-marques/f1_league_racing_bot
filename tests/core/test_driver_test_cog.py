@@ -81,13 +81,10 @@ _COMMANDS = {
 }
 _FAKE = {GHOST: (GHOST_PROFILE, "Ghost"), TESTER: (TESTER - 60, "Tester")}
 
-_NOT_BUILT = "#878: /driver nationality is not built yet"
-
 
 def _case(name: str, *rest):
-    """A case naming the command *name*, marked as not yet built where it is `nationality`."""
-    marks = [pytest.mark.xfail(strict=True, reason=_NOT_BUILT)] if name == "nationality" else []
-    return pytest.param(name, *rest, marks=marks)
+    """A case naming the command *name*."""
+    return pytest.param(name, *rest)
 
 
 
@@ -300,10 +297,7 @@ async def _nationality_while_off(league):
     [
         pytest.param("assign", _assign_while_off, id="assign"),
         pytest.param("assign-bulk", _assign_bulk_while_off, id="assign-bulk"),
-        pytest.param(
-            "nationality", _nationality_while_off, id="nationality",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_BUILT),
-        ),
+        pytest.param("nationality", _nationality_while_off, id="nationality"),
     ],
 )
 async def test_a_test_mode_command_given_while_test_mode_is_off_is_refused(tmp_path, name, give):
@@ -582,7 +576,6 @@ async def test_both_groups_load_and_the_global_tree_carries_the_member_group(tmp
     assert bot.tree.get_command("driver") is member_cog.driver
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_both_driver_groups_carry_the_same_commands():
     """The member `/driver` group and the test-mode one, each made for one bot: they carry the
     same commands by name, `assign-bulk` and `nationality` among them, so that whichever group the server shows, a

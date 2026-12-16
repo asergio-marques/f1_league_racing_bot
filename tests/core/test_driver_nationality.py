@@ -53,8 +53,6 @@ RACER = 4242
 _KIND = "core.driver_nationality"
 _AUDIT_TYPE = "DRIVER_NATIONALITY_SET"
 _NOT_SET = "not set"
-#: The marker of every test this file adds before the command is built.
-_NOT_BUILT = "#878: /driver nationality is not built yet"
 
 
 @pytest.fixture
@@ -197,7 +195,6 @@ async def _nothing_written(league, held: str | None) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_nationality_field_offers_the_canonical_nationalities(league):
     """Admin starts typing in the `nationality` field of `/driver nationality`. "brit" offers
     British alone, matched by its adjective; "united king" offers British alone, matched by the
@@ -511,7 +508,6 @@ async def test_a_discarded_save_changes_nothing(league):
 GHOST = "9000000000000000001"
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(league):
     """The server is in test mode, and Ghost, a fake driver at Not Signed Up with no member behind
     it, holds no nationality, beside Racer. Admin (77) runs the test-mode group's
