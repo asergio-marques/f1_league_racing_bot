@@ -298,7 +298,7 @@ format or date format changed or the calendar output switched (each part answers
 draw again what it owns: core with the calendars of the divisions still racing, attendance, only
 while on, with the standing check-in calls' pictures), the factory reset and the test-mode purge
 gathering the channels each module holds, the purge asking each part for the messages it holds, a
-driver's signup name, username and nationality read for a season, which
+driver's signup name and username read for a season, which
 the modules that draw a driver ask through core's reader, the divisions a driver's
 accounts raced in read, the accounts holding a signup read, the faults in the way of signing fake
 drivers up read and the fake drivers signed up and approved, a driver's standing in a division read

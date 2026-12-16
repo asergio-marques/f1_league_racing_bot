@@ -73,7 +73,10 @@ profile. The signup that stands for a driver is chosen across every account core
 (`driver_signup_on`, through core's `accounts_of_profile`), in `SIGNUP_PRECEDENCE_SQL`'s order, as
 the specification's "Signup data" has it. The review, a correction and an approval act instead on
 the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_on`,
-`set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose.
+`set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
+approval also makes the signup's nationality the driver's, the one writer of that copy outside core
+(`core.md`, "The driver profile and its accounts"); the signup keeps its own answer and a signup
+giving none leaves the driver's.
 Records are inserted, never overwritten, save that a correction updates the one it was asked of
 (`save_record_on`; `SignupRecord`'s docstring).
 
@@ -772,7 +775,7 @@ several modules join a hook the entry point calls the function in its order.
 | `configuration_confirmed` | `configuration_confirmed_on` | the season's copy of the configuration, in the confirmation's save |
 | `confirmation_refused`, `configuration_faults_read` | `signup_prerequisites.confirmation_refusals`, `configuration_faults` | what a season's placements review, approval and configuration lack while signup is on |
 | `review_sections_read` | `review_section` | signup's section of a season review |
-| `driver_names_read` | `driver_names` | each driver's signup to the season asked about, else their latest, as name, username and nationality |
+| `driver_names_read` | `driver_names` | each driver's signup to the season asked about, else their latest, as name and username: the nationality is the driver's, which core reads from the profile |
 | `driver_turned_down` | `driver_turned_down_on` | the approval of the driver's signup withdrawn |
 | `driver_account_changed`, `driver_account_changed_steps` | `driver_account_changed_on`, `held_channel_moves.held_channel_steps` | the held channel's wizard row re-keyed in the save; its timer and permissions moved after it |
 | `season_end_closes`, `drivers_returned`, `driver_returned_jobs`, `season_end_steps` | `closing_steps`, `window_changes.season_end_steps` | the window closed at a season's end, each returned driver's wizard ended, told and their channel closed |
@@ -783,7 +786,7 @@ several modules join a hook the entry point calls the function in its order.
 | `in_memory_state_cleared` | `signup_views.clear_pending_reasons` | drops the pending reasons |
 | `fake_signups_ready_read` | `fake_signups.fake_signups_faults_on` | the faults that stand in the way of signing fake drivers up, as values, whatever the switch says: the module off, or else unconfigured, or else signups not open and no availability slot |
 | `signed_up_read` | `signup_module_service.signed_up_on` | which of the accounts asked hold any signup record, in any season, approved or rejected, and whatever the switch says; a wizard begun and abandoned leaves none |
-| `fake_signups_approved` | `fake_signups.fake_signups_approved_on` | the signup each fake driver would have made, recorded with default answers to the open window and approved, the driver moved through Pending Signup Completion and Pending Admin Approval to Unassigned by core's `transition_on`, and the audit records handed back |
+| `fake_signups_approved` | `fake_signups.fake_signups_approved_on` | the signup each fake driver would have made, recorded with default answers to the open window and approved, the driver moved through Pending Signup Completion and Pending Admin Approval to Unassigned by core's `transition_on`, and the nationality it gave made the driver's, and the audit records handed back |
 
 Signup's switch is the keyed hook `ModuleService.register_switch` under `"signup"`. Three of the
 subscribers that write in a save core calls them in whatever the switches say read signup's switch
@@ -802,7 +805,9 @@ sign-up-bulk` is core's command, and core creates the drivers it does not alread
 fake driver at Not Signed Up is signed up where it stands. Signup's subscribers read on the
 connection the save holds (`slots_on`, `config_on`, `window_state_on`), as the save judged them,
 write the signup's own tables through `save_record_on` and `mark_approved_on`, and move the driver
-only through core's `transition_on`, so that no other path writes a driver's state. No channel,
+only through core's `transition_on`, so that no other path writes a driver's state. The one other
+write to core's driver is the nationality, which `mark_approved_on` makes through core's
+`set_nationality_on` on the same connection. No channel,
 wizard row, panel, role, post or timer is made (signup specification, "Wizard flow").
 The approval subscriber **raises** where the module is off or no window is open: core has refused
 the command before its first write on those faults, so that state in the save is a bug or a race,
@@ -836,7 +841,8 @@ neither import signup (the `core-uses-no-module` contract) nor name its tables (
 ### What signup reads of core
 
 A driver's status and profile through `DriverService`, the accounts a driver holds through
-`accounts_of_profile`, drivers by state through `drivers_in_states`, the live season's stage through
+`accounts_of_profile`, the driver's nationality, which `mark_approved_on` writes through
+`set_nationality_on`, drivers by state through `drivers_in_states`, the live season's stage through
 `live_season_stage_on`, the league's roles and tiers through `ConfigService`, and the track registry
 through `track_service`. A league manager's tier at the review's buttons is `_may_review_signup`'s
 one question of core's `is_league_manager` ("Errors and failures", below).

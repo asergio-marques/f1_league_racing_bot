@@ -473,10 +473,11 @@ to fill is this protocol (`architecture.md`, "How modules and core fit together"
 Image reads core's tables only through core's readers, among them a division's seating as the lineup
 of record shows it (`division_seating`), a round's and a division's context (`round_context`,
 `division_context`), and a driver's name and nationality
-(`core/services/drivers/driver_names.py`), which it asks with core's `driver_names_read` hook, the
-one signup answers (`core.md`). Whether a nationality is accepted at all is asked of core's
-`read_nationality_collected`, handed image's own drawing, so that the hook answers how a driver is
-named and nothing of the switch. The channels an output posts to are read through core's
+(`core/services/drivers/driver_names.py`): the name it asks with core's `driver_names_read` hook, the
+one signup answers (`core.md`), the nationality from the driver's profile, whichever season a
+graphic is of. Whether a nationality is accepted at all is asked of core's
+`read_nationality_collected`, handed image's own drawing, so that the reader answers how a driver is
+named and what nationality they hold, and nothing of the switch. The channels an output posts to are read through core's
 `picture_channels_check`, which asks the `picture_channels_read` hook (`core.md`) that image does not
 answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver
 assigned in the active season through `active_season_driver_ids`.
