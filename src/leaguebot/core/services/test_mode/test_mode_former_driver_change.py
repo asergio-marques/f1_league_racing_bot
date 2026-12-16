@@ -83,7 +83,7 @@ async def _judge_on(db: aiosqlite.Connection, user_id: str) -> str | aiosqlite.R
     )
     profile = await cursor.fetchone()
     if profile is None:
-        return NO_DRIVER.format(text=user_id)
+        return NO_DRIVER.format(text=f"<@{user_id}>")
     return profile
 
 

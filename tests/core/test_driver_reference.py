@@ -71,8 +71,6 @@ async def _league(tmp_path, *, extra: int = 0) -> str:
     return db_path
 
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: a driver is still named by a bare ID, and offered by one"
 
 
 @pytest.mark.parametrize("text", [f"<@{LEWIS}>", f"<@!{LEWIS}>", f"  <@{LEWIS}>  "])
@@ -89,7 +87,7 @@ async def test_a_mention_resolves_to_the_driver(tmp_path, text):
     "text",
     [
         "Lewis", "", "<#101>", "555",
-        pytest.param(LEWIS, marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        LEWIS,
     ],
 )
 async def test_text_naming_no_driver_resolves_to_none(tmp_path, text):
@@ -98,7 +96,6 @@ async def test_text_naming_no_driver_resolves_to_none(tmp_path, text):
     assert await resolve_driver(await _league(tmp_path), text) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#593: there is no driver_of_account")
 async def test_a_past_account_resolves_to_the_drivers_current_one(tmp_path):
     """Kimi's past account 201 names him, by its mention to `resolve_driver` and by the account
     itself to `driver_of_account`: each gives his profile and the account he uses now, 202. An
@@ -126,7 +123,6 @@ async def test_a_fake_drivers_id_resolves_to_its_profile(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_drivers_are_offered_by_name_fake_by_test_name_real_by_signup(tmp_path):
     """Every driver is offered by name, each sending its current account's mention, and "gH"
     offers Ghost alone. Asked for fake drivers only, Ghost alone is offered (#593)."""

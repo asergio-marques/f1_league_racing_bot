@@ -28,8 +28,6 @@ _MOCK_NAMED = [
     pytest.param(f"<@{MOCK}>", id="by mention"),
 ]
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: the test-mode /signup group still takes a driver by a bare ID"
 
 
 def _account(named: str) -> int:
@@ -279,7 +277,7 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
     "text",
     [
         "nobody", "555",
-        pytest.param(str(MOCK), marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        str(MOCK),
     ],
 )
 async def test_cancel_naming_no_driver_is_refused_naming_the_text(tmp_path, text):
@@ -306,8 +304,7 @@ async def test_cancel_naming_no_driver_is_refused_naming_the_text(tmp_path, text
 @pytest.mark.parametrize(
     "test_mode",
     [
-        pytest.param(True, id="test mode on",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        pytest.param(True, id="test mode on"),
         pytest.param(False, id="test mode off"),
     ],
 )

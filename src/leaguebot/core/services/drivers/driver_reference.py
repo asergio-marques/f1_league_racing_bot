@@ -1,9 +1,11 @@
 """A driver named as text: found, and offered by name as it is typed (#600).
 
-While test mode is on the `/driver` commands take a driver as a text field, a mention or an ID,
-because Discord's member field cannot carry a fake driver. `resolve_driver` turns that text into the
-driver's profile through any account they have held, as every command already names a driver, and
-`driver_choices` lists the server's drivers by name for the field's autocomplete.
+While test mode is on the `/driver` commands take a driver as a text field, a mention, because
+Discord's member field cannot carry a fake driver. `resolve_driver` turns that text into the
+driver's profile through any account they have held, as every command already names a driver;
+`driver_of_account` does the same for an account already read from a mention, and `driver_choices`
+lists the server's drivers by name for the field's autocomplete, each sending a mention of the
+account they use now, or the fake drivers alone where a command takes no real driver.
 
 A driver is named as `driver_names` names them: a fake driver by its test name, a real one by the
 name their signup gives, asked through core's `driver_names_read` hook so that no table of signup's
@@ -23,7 +25,7 @@ from leaguebot.core.services.drivers.driver_names import (
     resolve_driver_name,
 )
 from leaguebot.core.services.drivers.driver_service import current_account_of
-from leaguebot.core.utils.input_validator import parse_user
+from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.hooks import AwaitedHook
 
@@ -32,7 +34,7 @@ NO_DRIVER_FOUND = "No driver found for `{text}`."
 
 #: What a command refuses text naming no driver with, naming what was typed.
 NO_DRIVER = (
-    f"⛔ {NO_DRIVER_FOUND} Give a mention or an ID of any account the driver has held."
+    f"⛔ {NO_DRIVER_FOUND} Give a mention of any account the driver has held."
 )
 
 #: The most choices Discord shows for one autocomplete.
@@ -51,11 +53,16 @@ class DriverReference:
 
 
 async def resolve_driver(db_path: str, text: str | None) -> DriverReference | None:
-    """The driver *text* names, a user mention or an ID of any account they have held, or None
-    where it is neither, or names no driver."""
-    account = parse_user(text)
+    """The driver *text* names, a user mention of any account they have held, or None where it is
+    not a mention, or names no driver."""
+    account = parse_user_mention(text)
     if account is None:
         return None
+    return await driver_of_account(db_path, account)
+
+
+async def driver_of_account(db_path: str, account: int) -> DriverReference | None:
+    """The driver holding *account*, as any account they have held, or None where none does."""
     async with get_connection(db_path) as db:
         current = await current_account_of(db, account)
         row = await (
@@ -94,15 +101,25 @@ async def reference_name(
 
 
 async def driver_choices(
-    db_path: str, driver_names_read: AwaitedHook, current: str | None
+    db_path: str,
+    driver_names_read: AwaitedHook,
+    current: str | None,
+    *,
+    fake_only: bool = False,
 ) -> list[app_commands.Choice[str]]:
-    """The drivers *current* could be the start of, by name, each sending the account they use now.
+    """The drivers *current* could be the start of, by name, each sending a mention of the account
+    they use now: the fake drivers alone where *fake_only*.
 
     Matched anywhere in the name, ignoring case, and offered in name order: at most the 25 Discord
     shows.
     """
     async with get_connection(db_path) as db:
-        rows = await (await db.execute("SELECT discord_user_id FROM driver_profiles")).fetchall()
+        rows = await (
+            await db.execute(
+                "SELECT discord_user_id FROM driver_profiles"
+                + (" WHERE is_test_driver = 1" if fake_only else "")
+            )
+        ).fetchall()
     accounts = [str(row["discord_user_id"]) for row in rows]
     records = await read_driver_records(db_path, driver_names_read, accounts)
 
@@ -120,6 +137,6 @@ async def driver_choices(
             named.append((name, account))
     named.sort(key=lambda pair: (pair[0].casefold(), pair[1]))
     return [
-        app_commands.Choice(name=name[:100], value=account)
+        app_commands.Choice(name=name[:100], value=f"<@{account}>")
         for name, account in named[:_MAX_CHOICES]
     ]

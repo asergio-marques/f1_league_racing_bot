@@ -57,8 +57,6 @@ GHOST = "9000000000000000001"
 _AUDIT_TYPE = "TEST_FORMER_DRIVER_FLAG_SET"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: set-former-driver still takes a driver by a bare ID, and asks for one"
 
 
 def _no_driver(text: str) -> str:
@@ -269,12 +267,9 @@ async def _test_mode_off(league) -> None:
 @pytest.mark.parametrize(
     "racer_held, meanwhile, typed, refusal",
     [
-        pytest.param(False, None, f"<@{RACER}>", _no_driver(f"<@{RACER}>"), id="no profile",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
-        pytest.param(True, None, "nobody", _no_driver("nobody"), id="text that is no account",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
-        pytest.param(True, None, RACER, _no_driver(RACER), id="a bare ID",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        pytest.param(False, None, f"<@{RACER}>", _no_driver(f"<@{RACER}>"), id="no profile"),
+        pytest.param(True, None, "nobody", _no_driver("nobody"), id="text that is no account"),
+        pytest.param(True, None, RACER, _no_driver(RACER), id="a bare ID"),
         pytest.param(True, _test_mode_off, f"<@{RACER}>", _NOT_IN_TEST_MODE, id="test mode off"),
     ],
 )
@@ -309,8 +304,7 @@ async def test_it_is_refused_at_the_ask(league, racer_held, meanwhile, typed, re
 @pytest.mark.parametrize(
     "test_mode",
     [
-        pytest.param(True, id="test mode on",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        pytest.param(True, id="test mode on"),
         pytest.param(False, id="test mode off"),
     ],
 )
@@ -350,8 +344,7 @@ async def test_the_driver_field_offers_drivers_only_in_test_mode(league, test_mo
     "meanwhile",
     [
         "test mode turned off",
-        pytest.param("profile deleted",
-                     marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        pytest.param("profile deleted"),
     ],
 )
 async def test_it_is_judged_again_as_it_starts(league, meanwhile):

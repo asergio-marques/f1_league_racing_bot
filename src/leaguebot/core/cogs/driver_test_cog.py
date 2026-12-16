@@ -28,11 +28,12 @@ from leaguebot.core.services.drivers.driver_reference import (
     NO_DRIVER_FOUND,
     DriverReference,
     driver_choices,
+    driver_of_account,
     reference_name,
     resolve_driver,
 )
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
-from leaguebot.core.utils.input_validator import parse_user
+from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.framework.utils.interaction_errors import describe
@@ -103,7 +104,7 @@ class DriverTestCog(commands.Cog):
             return ResolvedDriver(
                 reference.discord_user_id, await self._name_of(interaction, reference)
             )
-        parsed = parse_user(text)
+        parsed = parse_user_mention(text)
         if parsed is None:
             await _refuse_unknown(interaction, text)
             return None
@@ -197,10 +198,10 @@ class DriverTestCog(commands.Cog):
     async def _resolve_pasted(
         self, interaction: discord.Interaction, account: int
     ) -> ResolvedDriver | str:
-        """The driver a pasted mention names, found as a typed field is (`resolve_driver`), or the
-        words that say none was found. The paste takes mentions only, so the words do not invite an
-        ID."""
-        reference = await resolve_driver(self.bot.db_path, str(account))
+        """The driver a pasted mention names, found through any account they have held
+        (`driver_of_account`), or the words that say none was found. The paste takes mentions only,
+        so the words do not invite an ID."""
+        reference = await driver_of_account(self.bot.db_path, account)
         if reference is None:
             return NO_DRIVER_FOUND.format(text=account)
         return ResolvedDriver(reference.discord_user_id, await self._name_of(interaction, reference))

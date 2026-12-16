@@ -379,7 +379,7 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
     await league.write(
         "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 2)", MCLAREN
     )
-    await _run_variant(league, "assign", user=str(MOCK), division="Am", team="McLaren")
+    await _run_variant(league, "assign", user=f"<@{MOCK}>", division="Am", team="McLaren")
     await run_queue(league.bot)
 
     placed = await league.rows(
@@ -929,13 +929,13 @@ async def _mock_withdrew(tmp_path: Any) -> SeasonLeague:
 
 async def _mock_cancelled(tmp_path: Any) -> SeasonLeague:
     """Kimi, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
-    `/signup cancel` naming his ID and gives the reason "Signed up twice"."""
+    `/signup cancel` naming his mention and gives the reason "Signed up twice"."""
     from tests.signup.test_signup_test_cog import _run_test_command
     from tests.signup.test_wizard_changes import _submit_cancel
 
     league = await _league(tmp_path)
     await _as_mock(league)
-    asked = await _run_test_command(league, "signup cancel", str(SIGNING_UP))
+    asked = await _run_test_command(league, "signup cancel", f"<@{SIGNING_UP}>")
     await _submit_cancel(league, asked, "Signed up twice")
     await run_queue(league.bot)
     return league
@@ -961,14 +961,14 @@ async def _mock_expired(tmp_path: Any) -> SeasonLeague:
 
 async def _mock_cancel_refused_on_the_queue(tmp_path: Any) -> SeasonLeague:
     """Kimi, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
-    `/signup cancel` naming his ID and submits the form, and before the queue runs it his signup
+    `/signup cancel` naming his mention and submits the form, and before the queue runs it his signup
     is approved, so that the queued cancellation is refused as it runs."""
     from tests.signup.test_signup_test_cog import _run_test_command
     from tests.signup.test_wizard_changes import _submit_cancel
 
     league = await _league(tmp_path)
     await _as_mock(league)
-    asked = await _run_test_command(league, "signup cancel", str(SIGNING_UP))
+    asked = await _run_test_command(league, "signup cancel", f"<@{SIGNING_UP}>")
     await _submit_cancel(league, asked, "Signed up twice")
     await league.write(
         "UPDATE driver_profiles SET current_state = 'UNASSIGNED' WHERE discord_user_id = ?",

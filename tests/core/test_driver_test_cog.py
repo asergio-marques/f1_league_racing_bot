@@ -80,8 +80,6 @@ _COMMANDS = {
 }
 _FAKE = {GHOST: (GHOST_PROFILE, "Ghost"), TESTER: (TESTER - 60, "Tester")}
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: the test-mode /driver group still takes a driver by a bare ID"
 
 
 @pytest.mark.parametrize("name", sorted(_COMMANDS))
@@ -223,7 +221,7 @@ async def test_a_real_driver_named_by_id_is_still_refused_an_assignment(tmp_path
     "text",
     [
         "nobody", "555",
-        pytest.param(str(GHOST), marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+        str(GHOST),
     ],
 )
 async def test_text_naming_no_driver_is_refused_naming_the_text(tmp_path, text):
@@ -477,7 +475,6 @@ async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_reassign_refuses_a_bare_id_as_the_account_to_make_current(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
     of Charles, by mention, to `555`, a bare ID, though 555 is a member of the server with no
@@ -502,7 +499,6 @@ async def test_reassign_refuses_a_bare_id_as_the_account_to_make_current(tmp_pat
     [
         pytest.param(
             True, id="test mode on",
-            marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY),
         ),
         pytest.param(False, id="test mode off"),
     ],

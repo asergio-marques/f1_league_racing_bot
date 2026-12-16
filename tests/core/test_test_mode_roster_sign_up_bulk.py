@@ -315,7 +315,7 @@ async def test_its_drivers_are_placed_as_any_approved_driver_is(league):
     )
     assigning = _asks(league)
     await undecorate(DriverTestCog.assign)(
-        DriverTestCog(league.bot), assigning, user=ALPHA, division="Am", team="McLaren"
+        DriverTestCog(league.bot), assigning, user=f"<@{ALPHA}>", division="Am", team="McLaren"
     )
     await run_queue(league.bot)
 
