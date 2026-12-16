@@ -667,6 +667,9 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.drivers.driver_assign_bulk_change import (
         driver_assign_bulk_change,
     )
+    from leaguebot.core.services.drivers.driver_nationality_change import (
+        driver_nationality_change,
+    )
     from leaguebot.core.services.drivers.driver_changes import (
         driver_assign_change,
         driver_move_change,
@@ -1009,6 +1012,9 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(test_mode_former_driver_change())
+    bot.change_queue.register(
+        driver_nationality_change(modules=bot.module_service, drawing=bot.image_drawing)
+    )
     bot.change_queue.register(test_mode_purge_change(held_messages_read=bot.held_messages_read))
     bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
     bot.change_queue.register(
