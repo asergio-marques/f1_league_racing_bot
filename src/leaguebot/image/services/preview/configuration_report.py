@@ -101,6 +101,7 @@ async def build_configuration_report(
         f"  Clock: {format_name('time_format', config.time_format)}",
         f"  Date format: {format_name('date_format', config.date_format)}",
         f"  Fastest-lap colour: `{config.fastest_lap_colour}`",
+        f"  Nationality switch: `{'on' if config.nationality_accepted else 'off'}`",
         "",
     ]
 

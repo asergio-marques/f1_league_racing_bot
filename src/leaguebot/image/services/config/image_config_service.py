@@ -51,7 +51,7 @@ _CONFIG_COLUMNS: tuple[str, ...] = (
     + tuple(ASSET_DIRECTORIES)
     + ("use_pfp", "pfp_prerender", "pfp_daily", "pfp_daily_time")
     + ("time_zone", "time_format", "date_format", "fastest_lap_colour")
-    + ("per_tier_colour_enabled",)
+    + ("per_tier_colour_enabled", "nationality_accepted")
 )
 
 
@@ -433,6 +433,8 @@ def tier_name_refusal(division_name: str) -> str | None:
 def _row_to_config(row) -> ImageConfig:
     values = {name: row[name] for name in _CONFIG_COLUMNS}
     values["module_enabled"] = bool(values["module_enabled"])
-    for name in ("use_pfp", "pfp_prerender", "pfp_daily", "per_tier_colour_enabled"):
+    for name in (
+        "use_pfp", "pfp_prerender", "pfp_daily", "per_tier_colour_enabled", "nationality_accepted"
+    ):
         values[name] = bool(values[name])
     return ImageConfig(**values)
