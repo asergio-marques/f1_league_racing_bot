@@ -559,3 +559,46 @@ async def test_a_second_auto_sack_and_return_sets_the_total_again(
     *_, second = [each for each in await log_lines(league)
                   if _HEADERS["confirmation"] in each.splitlines()[0]]
     assert _detail(total, was, limit) in [row.strip() for row in second.splitlines()[1:]]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#840: a driver placed again but not yet committed is judged for a sanction"
+)
+async def test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction(tmp_path):
+    """The league of the module docstring, Pro's round 2 since approved and round 3, raced two
+    days ago, under review, Lewis having raced it. Max, on 7 in Pro over the auto-sack limit of
+    6, has been placed again at Ferrari in Pro, the placement not yet committed.
+
+    The warning on round 3's review names nobody, and once the review's own writes are made
+    (round 3 approved and its attendance recorded) no sanction is owed in Pro, so none is tried
+    and nothing stops the queue: Max stands outside the championship until his placement is
+    committed (core specification, Ongoing placements)."""
+    from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
+    from leaguebot.attendance.services.sanctions.attendance_sanctions import owed_sanctions
+
+    league = await _league(tmp_path)
+    when = (league.clock.now - timedelta(days=2)).astimezone(timezone.utc).isoformat()
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
+    await league.write(
+        "UPDATE rounds SET status = 'AWAITING_REPORT_VERDICTS', scheduled_at = ? WHERE id = ?",
+        when, round_id(PRO, 3),
+    )
+    await _row(league, profile_id(LEWIS), round_id(PRO, 3), PRO, rsvp="ACCEPTED", attended=1)
+    await _seat(league, FERRARI, 2, PRO, committed=0)
+    hook = AttendanceAfterReview(league.bot, league.bot.placement_service)
+
+    warned = await hook.sanction_warnings(
+        PRO, subject_round_id=round_id(PRO, 3), latest_round_id=round_id(PRO, 3), mode="review",
+    )
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'AWAITING_APPEAL_VERDICTS' WHERE id = ?",
+                         (round_id(PRO, 3),))
+        await hook.record_on(db, round_id(PRO, 3), PRO, [], league.clock.now)
+        owed, _signed_off = await owed_sanctions(
+            league.db_path, round_id(PRO, 3), PRO, SEASON_ID, db=db
+        )
+        await db.rollback()
+
+    assert warned == []
+    assert owed == []
+    assert not await _seated_in(league, PRO)
