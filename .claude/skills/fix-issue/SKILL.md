@@ -356,7 +356,10 @@ it may remove the issue's markers, delete the ratchet lines the plan names, rewr
 patched paths that a move of the plan's rewrites, and adjust a stub, fake, fixture or exact-call
 assertion that the plan's own change breaks, to the new shape and no further. It lists each
 adjustment in `adjusted`, the code reviewer judges each, and Gate 3 shows each to the user (decided
-2026-09-30, #483); nothing else under `tests/`. The tester runs `tools/changed_tests.py` from `testsHead` each round, and any other
+2026-09-30, #483). And it may add a new test function, never change, delete or move one, nor a
+fixture or helper, that pins a fix it made for an open material finding, listed in `pinned` by that
+finding's id: the code reviewer judges each, and Gate 3 shows each (decided 2026-12-16, #892). Nothing
+else under `tests/`. The tester runs `tools/changed_tests.py` from `testsHead` each round, and any other
 change goes back to the builder to revert. A test change the build needs, including one a checker's
 finding calls for, is proposed in `testChanges`, and the stage stops for the user.
 
@@ -375,7 +378,7 @@ workflow script into `.claude/gates/` as `<N>-<stage>-<run>.js`, write the saved
 working directory. The Workflow tool takes a script of 512 KiB at most, so bake in only the fields
 the workflow reads from `previous`: `stage`, `status`, `lastRound`, `roundBudget`, `decisionsDigest`,
 `ledger`, `citations`, `provisional`, `commits`, `separateDefects`, `lastFailures`, `lastRed`,
-`stallStreak`, `reviewedAt`, `designFiles`, `testsHead`, `testChanges`, `adjusted`, `tests` and
+`stallStreak`, `reviewedAt`, `designFiles`, `testsHead`, `testChanges`, `adjusted`, `pinned`, `tests` and
 `support`, and for the tests stage `shown` and `listSeen` as well. Leave out the rest, `report` and `lastTest` above
 all. Keep `listSeen` and `shown`: without them the next run sends its reviewers the whole list again
 and the next Gate 2 loses its marks.
@@ -445,7 +448,8 @@ behind the lock, and check the output as PNG, never as SVG in a browser. CI dese
 When the build returns `passed`, put the result to the user through `AskUserQuestion`. Show the
 product owner's acceptance `summary`: what a league will now see, criterion by criterion, with the
 test that proves each, and every rule it cited. List beside it, once, every `provisional` call,
-every `minor` finding, and every test in `adjusted`, with why the build changed it after Gate 2,
+every `minor` finding, every test in `adjusted`, with why the build changed it after Gate 2, and
+every test in `pinned`, with the finding whose fix it pins,
 for the user to overrule or name in the same answer. The options are to
 accept it or to reject it.
 

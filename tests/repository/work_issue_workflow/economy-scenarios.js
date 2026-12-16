@@ -124,7 +124,7 @@ const stubRun = (listed, o = {}) => ({
   args: { ...B, testsHead: 't0', maxRounds: 1 },
   respond(label, prompt) {
     if (label.endsWith(':builder')) {
-      if (!prompt.includes('adjusted[]') || !prompt.includes('but four things')) throw new Error('the builder was not told it may adjust a broken stub')
+      if (!prompt.includes('adjusted[]') || !prompt.includes('but five things')) throw new Error('the builder was not told it may adjust a broken stub')
       return builder({ tests: [], adjusted: listed ? [{ target: STUB, why: 'the plan adds season_number to Season' }] : [] })
     }
     if (label.endsWith(':tester')) return suite({ changes: changes([], [['tests/x/conftest.py', 'season_stub', 'modified']], [], 'h1') })
