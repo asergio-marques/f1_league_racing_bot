@@ -369,7 +369,7 @@ class TestModeCog(commands.Cog):
         description="Manually set the former-driver flag on a driver profile (test mode only).",
     )
     @app_commands.describe(
-        user="The driver whose flag is being updated: a mention or an ID, a fake driver's too.",
+        user="The driver whose flag is being updated: a mention, a fake driver's too.",
         value="The new value for the former-driver flag.",
     )
     @league_admin_only
@@ -381,7 +381,7 @@ class TestModeCog(commands.Cog):
     ) -> None:
         """Ask the change that sets the flag of the driver *user* names.
 
-        The driver is a text field, a mention or an ID of any account they have held, because
+        The driver is a text field, a mention of any account they have held, because
         Discord's member field cannot carry a fake driver; text naming no driver is refused here,
         naming what was typed. Test mode and the profile are judged by the change, as it is asked
         and as it starts (`test_mode_former_driver_change`).
@@ -408,7 +408,7 @@ class TestModeCog(commands.Cog):
     async def _driver_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its ID.
+        """A driver is offered by name, a fake driver by its test name, each sending its mention.
 
         While test mode is off none is offered: the command is refused then, and a kept fake driver
         is named by no command (core specification, Test mode)."""

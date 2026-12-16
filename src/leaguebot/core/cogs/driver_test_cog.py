@@ -3,7 +3,7 @@
 Discord's member field is filled with a real account only, so a fake driver's ID never reaches a
 command that takes a `discord.Member`. While test mode is on, `/driver` is this group instead of the
 member one (`driver_cog`): the same commands at the same tiers, each driver field a text field
-taking a mention or an ID, with the server's drivers offered by name as it is typed. The text is
+taking a mention, with the server's drivers offered by name as it is typed. The text is
 resolved to a driver through any account they have held (`driver_reference`), and what the command
 then does is `driver_commands`', as for the member group, so a fake driver is acted on as a real
 one is. `/driver assign-bulk` takes a mention a line in its pasted list, as the member group does,
@@ -134,7 +134,7 @@ class DriverTestCog(commands.Cog):
         description="Make another Discord account a driver's current one.",
     )
     @app_commands.describe(
-        old_user="Any account of the driver's: a mention or an ID.",
+        old_user="Any account of the driver's: a mention.",
         new_user="The account to make current: any member of the server, or one of the driver's past accounts.",
     )
     @league_manager_only
@@ -171,7 +171,7 @@ class DriverTestCog(commands.Cog):
         description="Assign a driver to a team and division.",
     )
     @app_commands.describe(
-        user="The driver to assign: a mention or an ID.",
+        user="The driver to assign: a mention.",
         division="Division tier number or name.",
         team="The team's shorthand.",
     )
@@ -232,7 +232,7 @@ class DriverTestCog(commands.Cog):
         description="Remove a driver's placement from a specific division.",
     )
     @app_commands.describe(
-        user="The driver to unassign: a mention or an ID.",
+        user="The driver to unassign: a mention.",
         division="Division tier number or name.",
     )
     @league_manager_only
@@ -259,7 +259,7 @@ class DriverTestCog(commands.Cog):
         description="Move a confirmed driver to another team, in the same division or another.",
     )
     @app_commands.describe(
-        user="The driver to move: a mention or an ID.",
+        user="The driver to move: a mention.",
         from_division="Division tier number or name the driver is moved from.",
         team="The shorthand of the team the driver is moved into.",
         to_division="Division tier number or name moved into. Omit for the same division.",
@@ -291,7 +291,7 @@ class DriverTestCog(commands.Cog):
         description="Release a confirmed driver from one division, keeping their other seats.",
     )
     @app_commands.describe(
-        user="The driver to release: a mention or an ID.",
+        user="The driver to release: a mention.",
         division="Division tier number or name to release them from.",
     )
     @league_manager_only
@@ -318,7 +318,7 @@ class DriverTestCog(commands.Cog):
         name="reject",
         description="Turn down a driver, returning them to Not Signed Up.",
     )
-    @app_commands.describe(user="The driver to turn down: a mention or an ID.")
+    @app_commands.describe(user="The driver to turn down: a mention.")
     @league_manager_only
     async def reject(self, interaction: discord.Interaction, user: str) -> None:
         """Turn down a driver (`driver_commands.reject`)."""
@@ -338,7 +338,7 @@ class DriverTestCog(commands.Cog):
         name="sack",
         description="Sack a driver: revoke any roles held, clear assignments, revert to Not Signed Up.",
     )
-    @app_commands.describe(user="The driver to sack: a mention or an ID.")
+    @app_commands.describe(user="The driver to sack: a mention.")
     @league_admin_only
     async def sack(self, interaction: discord.Interaction, user: str) -> None:
         await interaction.response.defer(ephemeral=True)
@@ -357,7 +357,7 @@ class DriverTestCog(commands.Cog):
     async def _driver_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its ID.
+        """A driver is offered by name, a fake driver by its test name, each sending its mention.
 
         While test mode is off none is offered: the command is refused then, and a kept fake driver
         is named by no command (core specification, Test mode)."""
