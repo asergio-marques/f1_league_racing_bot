@@ -291,7 +291,7 @@ The other modules' settings stay open after confirmation, but none of them can b
 /season config-review
 ```
 
-The bot posts the configuration to the channel, a message per subject: test mode, each module on or off with whether that can still change, the team list with its roles, and the settings of each module you turned on — signup, attendance, the points configurations attached, the weather deadlines and the image outputs — in the same words the placements review uses later. Then it checks everything that can be checked before the season has any divisions:
+The bot posts the configuration to the channel, a message per subject: test mode, each module on or off with whether that can still change, the team list with its roles, and the settings of each module you turned on — signup, attendance, the points configurations attached, the weather deadlines and the image outputs — in the same words the placements review uses later. With the image module off, the image outputs message is still there and holds one line, the nationality switch (*✅ Nationality switch: on*), which governs a league whose image module is off. Then it checks everything that can be checked before the season has any divisions:
 
 | The check | Only with |
 |---|---|
@@ -459,6 +459,7 @@ The other six belong to modules, and each is set by its module's own command. Se
 /driver unassign user:@Alice division:1
 /driver reject user:@Bob
 /driver assign-bulk
+/driver nationality user:@Alice nationality:British
 ```
 
 Every driver the signup window let through is **Unassigned**, and each of them has to be **settled** before placements can be confirmed: placed in a team with `/driver assign`, or turned down with `/driver reject`. A signup still awaiting approval, or sent back for a correction, is unsettled too — finish reviewing it. [The signup guide](configuring-the-signup-module.md) covers reading the queue and its seeds.
@@ -468,6 +469,8 @@ Every driver the signup window let through is **Unassigned**, and each of them h
 **A placement is not live until it is confirmed.** Nothing is granted and nothing is posted when you assign: the division and team roles (and, with the signup module off, the driver role) are handed out, and every lineup posted, when you confirm placements in step 12. Until then, `/driver unassign` takes a placement back without trace.
 
 A driver may hold one seat per division. A team runs out of seats; the Reserve team always has room.
+
+**With the signup module off, you give each driver's nationality yourself.** The wizard that would have asked is not running, so a flag on the lineup, the standings and the other graphics comes from `/driver nationality user:@Alice nationality:British` — a nationality, a country or `other`, offered as you type — and `/driver nationality user:@Alice` with no value clears it. The member needs a profile first, which `/driver assign` gives; any stage of the season will do, and nothing is redrawn when it changes, the next graphic showing it. With the signup module on the command is refused: the nationality is the one the approved signup gave. It is refused too while the league's nationality switch is off (`/images config nationality-toggle`, whose state the configuration review states even with the image module off), since a league that accepts none has none to set.
 
 **To seat a whole grid at once, `/driver assign-bulk`.** It opens a box: paste one driver to a line, `<@driver>, division, team`, with the division by its tier number or name and the team by its shorthand, and every driver is placed in the order of the list, or none is. Each line is judged as `/driver assign` judges it and against the lines above it too, so a driver listed twice for one division, or more drivers than a team has seats, has the later lines refused. The list is refused at the first of three checks it fails, each naming every line at fault of its kind by number and reason: a line that cannot be read; a driver, division or team not found (or a driver with no profile); then what the seats, the drivers' states, test mode and the templates allow. Once the lines are read, and before any is looked up, a season whose stage places no drivers, or an archived one, refuses the whole list once, naming no line. Correct those lines and paste again; correcting one kind may bring the refusal of the next, and nothing was placed. The box holds about a hundred lines, so a larger grid goes in two pastes. Like `/driver assign`, it grants and posts nothing for a driver not yet seated until placements are confirmed in step 12; a line giving a driver who holds a confirmed seat a further one mid-season is confirmed at once, and its roles are given and its division's lineup posted once the list is saved. Mid-season, a line for a driver holding no confirmed seat is refused by its number outside the placements of a closed signup window.
 
@@ -490,13 +493,13 @@ The bot posts the whole season to the channel, **as several messages rather than
 3. Attendance settings.
 4. Points configurations.
 5. Weather deadlines.
-6. Image outputs — which of the eight are on, and what is wrong with any that are not.
+6. Image outputs — which of the eight are on, and what is wrong with any that are not. With the image module off, the nationality switch alone.
 
 Then a block per division giving its role, its channels, its full calendar and its lineup.
 
 With the image module on and the calendar or lineup output switched on, that division's calendar and lineup arrive as the drawn pictures rather than as text, so what you approve is what your league will actually receive. See [Configuring the image module](configuring-the-image-module.md) for the switches. A picture that cannot be drawn takes the **Approve** button away until you fix it. So does anything else the image module's own checks find, though the review draws only those two pictures: the program that draws them missing, a drawing for another output you have switched on that will not load, a lineup drawing too small for one of your divisions, a driver-photo setting that could never fetch anything, and — if you have turned per-tier colours on — a colour slot one of your drawings uses that a division has no colour for. The review names each.
 
-A module you have not switched on has no settings to show, so its message is simply not posted — six is the most you will see, not the number you should expect.
+A module you have not switched on has no settings to show, so its message is simply not posted — six is the most you will see, not the number you should expect. The image outputs are the exception: with the image module off, their message states the nationality switch alone.
 
 Read it properly. It is the last look you get at the season as a whole before it goes live, and it names anything that will stop confirmation.
 
