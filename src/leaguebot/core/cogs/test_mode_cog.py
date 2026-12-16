@@ -5,8 +5,6 @@ APScheduler triggers:
 
   /test-mode toggle            — enable or disable test mode (state persists), a change on
                                  the change queue
-  /test-mode nationality       — toggle whether the signup wizard asks a fake driver's
-                                 nationality, refused while signups are open
   /test-mode advance           — immediately execute the next pending phase
   /test-mode set-former-driver — set or clear a driver's former-driver flag
   /test-mode roster …          — create, list and remove fake drivers; `sign-up-bulk` also signs
@@ -169,36 +167,6 @@ class TestModeCog(commands.Cog):
         entering = config is not None and not config.test_mode_active
         await self.bot.change_queue.ask(
             TEST_MODE_TOGGLE, {"on": entering}, interaction=interaction, what=describe(interaction)
-        )
-
-    # ------------------------------------------------------------------
-    # /test-mode nationality
-    # ------------------------------------------------------------------
-
-    @test_mode.command(
-        name="nationality",
-        description="Toggle whether the signup wizard asks a fake driver's nationality.",
-    )
-    @league_admin_only
-    async def nationality(self, interaction: discord.Interaction) -> None:
-        """The test-mode counterpart of /signup nationality.
-
-        While test mode is active this switch stands in for the signup one: it decides whether
-        a fake driver's signup wizard asks nationality, and so whether the graphics of a server
-        under test show flags, without the setting real signups run on being touched. It is
-        refused while a signup window is open, so that every driver signing up in one window is
-        asked the same questions; the refusal is the setting's check, not this command's.
-        """
-        config = await self.bot.config_service.get_server_config()
-        if config is None or not config.test_mode_active:
-            await refuse(interaction, NOT_IN_TEST_MODE, what=describe(interaction))
-            return
-
-        await self.bot.change_queue.ask(
-            "core.setting.test_mode_nationality_required",
-            {"value": not config.test_mode_nationality_required},
-            interaction=interaction,
-            what=describe(interaction),
         )
 
     # ------------------------------------------------------------------

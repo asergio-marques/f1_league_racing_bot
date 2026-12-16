@@ -234,14 +234,6 @@ SETTING_KINDS = (
 )
 
 
-#: The image nationality switch replaces signup's and test mode's (#878).
-SETTINGS_NOT_BUILT = (
-    "#878: `image.setting.nationality` is not yet registered, and `signup.setting.nationality` "
-    "and `core.setting.test_mode_nationality_required` still are"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=SETTINGS_NOT_BUILT)
 def test_the_settings_changes_are_registered():
     """The builder registers the fifty-four settings changes of core, results, weather, images,
     attendance and signup, once each, and no other kind carrying ".setting." (#439, slice 7; #283;
