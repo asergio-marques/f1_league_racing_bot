@@ -539,9 +539,9 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     Rhea promoted into Ferrari is recorded full-time; Max sacked, released, moved to Am or moved
     into a seat not yet committed holds no seat in Pro and is recorded not seated, his row and
     its answers kept; moved into a Reserve-team seat not yet committed, he is neither placed nor
-    put on standby, a placement not yet committed being no seat for the distribution (attendance
-    spec :77). A move after the run changes nothing. A driver placed after the call who
-    never answered is given no row. Every other row keeps the seat it opened with."""
+    put on standby and the distribution post does not name him, a placement not yet committed
+    being no seat for the distribution (attendance spec :77). A move after the run changes
+    nothing. A driver placed after the call who never answered is given no row. Every other row keeps the seat it opened with."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await _reserves(league, rhea=deadline - timedelta(minutes=30),
@@ -582,6 +582,8 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
         assert await _placement(league, MAX) == (FERRARI, 0)
     if (move, after_run) == ("moved to the Reserve team, not yet committed", False):
         assert await _placement(league, MAX) == (None, 0)
+        [posted] = _sent(league)
+        assert f"<@{MAX}>" not in league.channel(CHECK_IN).messages[posted].content
     assert await stopped_job(league.db_path) is None
 
 
