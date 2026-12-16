@@ -1,8 +1,9 @@
 """Graphics draw a driver under the signup they gave for the season being drawn (issue #220).
 
 Signups are kept, never overwritten, so a driver who has signed up in two seasons holds a
-record for each. A graphic of one season reads the name and nationality from that season's
-signup; with no season named, or none held for it, it reads the driver's latest signup.
+record for each. A graphic of one season reads the name from that season's signup; with no
+season named, or none held for it, it reads the driver's latest signup. The nationality is not
+a signup's: a driver holds one, on their profile (#878).
 """
 from __future__ import annotations
 
@@ -12,7 +13,6 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.drivers.driver_names import read_driver_names, read_driver_nationalities
-from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
 from leaguebot.image.services.aspects.image_verdict_service import VerdictKind
 
 SERVER_ID = 22060
@@ -86,12 +86,10 @@ async def db_path(tmp_path):
 
 async def test_a_graphic_of_the_earlier_season_draws_that_seasons_signup(db_path):
     assert (await read_driver_names(db_path, _hook(db_path), None, [USER], division_id=11))[USER] == "Old Name"
-    assert (await read_driver_nationalities(db_path, _hook(db_path), [USER], division_id=11))[USER] == "French"
 
 
 async def test_a_graphic_of_the_later_season_draws_its_own_signup(db_path):
     assert (await read_driver_names(db_path, _hook(db_path), None, [USER], division_id=21))[USER] == "New Name"
-    assert (await read_driver_nationalities(db_path, _hook(db_path), [USER], division_id=21))[USER] == "British"
 
 
 async def test_with_no_season_named_the_latest_signup_is_read(db_path):
@@ -103,13 +101,22 @@ async def test_a_season_holding_no_signup_falls_back_to_the_latest(db_path):
         await db.execute("DELETE FROM signup_records WHERE season_id = 1")
         await db.commit()
 
-    assert (await read_driver_nationalities(db_path, _hook(db_path), [USER], division_id=11))[USER] == "British"
+    assert (await read_driver_names(db_path, _hook(db_path), None, [USER], division_id=11))[USER] == "New Name"
 
 
-async def test_a_verdict_reads_the_nationality_of_its_rounds_season(db_path):
-    """Round 111 belongs to season 1, so the verdict drawn for it carries the nationality of
-    that season's signup; a driver read with no season named carries their latest."""
+@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to draw")
+async def test_a_verdict_draws_the_driver_s_one_nationality(db_path):
+    """The driver signed up to season 1 giving French and to season 2 giving British, and their
+    profile holds German. Round 111 belongs to season 1; the verdict drawn for it carries German,
+    the driver's own nationality, not that season's signup's."""
     from unittest.mock import MagicMock
+
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET nationality = 'German' WHERE discord_user_id = ?",
+            (str(USER),),
+        )
+        await db.commit()
 
     from leaguebot.image.services.aspects.image_verdict_post import build_drawing
 
@@ -121,8 +128,7 @@ async def test_a_verdict_reads_the_nationality_of_its_rounds_season(db_path):
         penalty_description="+5s", description_text="", justification_text="",
     )
 
-    assert drawing.driver_nationality == "French"
-    assert await _driver_nationality(db_path, _hook(db_path), USER) == "British"
+    assert drawing.driver_nationality == "German"
 
 
 #: The account the driver of the fixture moves to, leaving USER a past account of theirs.

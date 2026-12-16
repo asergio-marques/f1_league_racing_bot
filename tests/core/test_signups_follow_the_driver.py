@@ -2,9 +2,10 @@
 
 A signup keeps the account it was made from; nothing moves it when the driver changes
 account. Every reader of "the driver's signup" therefore matches across all their accounts —
-placement's seeded list, the review's unsettled list and the graphics' nationality — and takes
-the most recent of them, save that within a season an approved signup outranks a later one
-that was not (decided 2026-09-18).
+placement's seeded list, the review's unsettled list and the graphics' names — and takes the
+most recent of them, save that within a season an approved signup outranks a later one that was
+not (decided 2026-09-18). The driver's nationality is not a signup's but their profile's, found
+by any account they have held (#878).
 """
 from __future__ import annotations
 
@@ -76,11 +77,19 @@ async def test_placement_still_finds_a_signup_made_on_a_past_account(tmp_path):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
 async def test_the_nationality_is_found_from_either_account(tmp_path):
-    db_path, _ = await _make_db(tmp_path)
+    """The driver signed up on their past account A giving PT, and their profile holds GB. The
+    verdict's reader finds GB, the profile's, by A and by B alike."""
+    db_path, profile_id = await _make_db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET nationality = 'GB' WHERE id = ?", (profile_id,)
+        )
+        await db.commit()
 
-    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "PT"
-    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "PT"
+    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "GB"
+    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "GB"
 
 
 async def test_the_most_recent_signup_across_accounts_is_the_drivers(tmp_path):
@@ -97,7 +106,6 @@ async def test_the_most_recent_signup_across_accounts_is_the_drivers(tmp_path):
     drivers = await SignupModuleService(db_path).get_unassigned_drivers_seeded()
 
     assert drivers[0]["server_display_name"] == "Racer Now"
-    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "BR"
 
 
 async def _newer_rejected_signup_on_b(db_path: str) -> None:
@@ -119,7 +127,6 @@ async def test_an_approved_signup_outranks_a_later_one_that_was_not(tmp_path):
     drivers = await SignupModuleService(db_path).get_unassigned_drivers_seeded()
 
     assert drivers[0]["server_display_name"] == "Racer"
-    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "PT"
 
 
 async def _in_two_seasons(db_path: str) -> None:
