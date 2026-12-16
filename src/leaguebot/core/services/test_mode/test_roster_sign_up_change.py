@@ -17,8 +17,8 @@ lane stopping, rather than leaving drivers created at Not Signed Up under a succ
 **The refusals are the check's**, judged at the ask and again as the change starts, and once more
 in the save before the first write, on the connection the save holds, so that each is judged
 against what the save then sees: test mode not on, the faults the database shows in the roster
-(`judge_bulk_on`), a nationality given while `/test-mode nationality` is off, and what the signup
-module answers. Every fault is named in one reply, and nothing is written. A fault the text shows on
+(`judge_bulk_on`), a nationality given while the image module's nationality switch is off, and
+what the signup module answers. Every fault is named in one reply, and nothing is written. A fault the text shows on
 its own is the form's. **After the first write nothing is turned into a refusal**: a fault in a
 subscriber raises and rolls the save back, the lane stopping until a league admin discards the job.
 
@@ -39,6 +39,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.core.models.test_mode import FakeSignUp
+from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.test_mode.test_roster_changes import SAVE, standing_refusal_on
 from leaguebot.core.services.test_mode.test_roster_service import (
@@ -102,18 +103,16 @@ def _drivers_of(payload: dict[str, Any]) -> list[ParsedDriver]:
 
 
 async def _nationality_faults_on(
-    db: aiosqlite.Connection, drivers: list[ParsedDriver]
+    db: aiosqlite.Connection, drivers: list[ParsedDriver], drawing: ImageDrawing
 ) -> list[str]:
-    """A fault for each row naming a nationality while `/test-mode nationality` is off: the switch
-    stands in for the league's own setting under test mode, and a switch off means no nationality is
-    collected."""
-    cursor = await db.execute("SELECT test_mode_nationality_required FROM server_configs")
-    row = await cursor.fetchone()
-    if row is not None and row["test_mode_nationality_required"]:
+    """A fault for each row naming a nationality while the image module's nationality switch is
+    off: the switch decides whether a league accepts a nationality at all, test mode or not, and
+    it is read on *db* whatever the image module's own switch says."""
+    if await drawing.nationality_accepted_on(db):
         return []
     return [
-        f"Line {driver.line}: a nationality is given, but `/test-mode nationality` is off. "
-        "Leave it blank: the switch cannot be changed while signups are open."
+        f"Line {driver.line}: a nationality is given, but `/images config nationality-toggle` is "
+        "off. Leave it blank: the switch is fixed until the season ends."
         for driver in drivers if driver.nationality is not None
     ]
 
@@ -124,12 +123,14 @@ def test_roster_sign_up_bulk_change(
     fake_signups_approved: AwaitedHook,
     signed_up_read: AwaitedHook,
     modules: ModuleService,
+    drawing: ImageDrawing,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.test_roster_sign_up_bulk` change type, for the builder to register:
     *fake_signups_ready_read*, *fake_signups_approved* and *signed_up_read* are the hooks signup
     signs up to, *modules* the league's modules, asked whether signup is on to word the refusal of a
-    held driver past Not Signed Up, and *now* the queue's clock, read when the save runs."""
+    held driver past Not Signed Up, *drawing* the image module's drawing, asked whether a
+    nationality is accepted, and *now* the queue's clock, read when the save runs."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:
         """The plan to create and sign up the list, or the reply refusing it, every fault named."""
@@ -143,7 +144,7 @@ def test_roster_sign_up_bulk_change(
         judged = await judge_bulk_on(db, drivers, signed_up_read, modules)
         plan = None if isinstance(judged, list) else judged
         faults += judged if isinstance(judged, list) else []
-        faults += await _nationality_faults_on(db, drivers)
+        faults += await _nationality_faults_on(db, drivers, drawing)
         return format_sign_up_errors(faults) if plan is None or faults else plan
 
     async def check(ctx: CheckContext) -> Verdict:

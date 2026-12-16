@@ -447,9 +447,6 @@ async def _nationality_switch_off(league) -> None:
     await league.write("UPDATE image_config SET nationality_accepted = 0")
 
 
-#: The bulk sign-up does not yet ask the image module's switch whether a nationality is accepted.
-SWITCH_NOT_BUILT = "#878: the bulk sign-up reads the test-mode switch, not the image module's"
-
 #: The fault named for Mock Alpha's line giving a nationality while the switch is off: the switch
 #: is fixed from the season's configuration confirmation to its end, and the helper runs only
 #: while signups are open.
@@ -486,7 +483,6 @@ _REFUSALS = [
     pytest.param(
         _nationality_switch_off, SIGN_UPS, _NATIONALITY_WHILE_OFF,
         id="a nationality while the switch is off",
-        marks=pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT),
     ),
 ]
 
@@ -549,7 +545,6 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
         await _nothing_written(league)
 
 
-@pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT)
 async def test_a_list_without_nationalities_is_taken_while_the_switch_is_off(league):
     """The image module's nationality switch is off and signups are open. Admin (77) submits Mock Alpha
     and Mock Beta with their nationality column blank, and the queue runs: both end Unassigned,

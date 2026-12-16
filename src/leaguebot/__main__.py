@@ -1021,6 +1021,7 @@ def register_change_types(bot: LeagueBot) -> None:
             fake_signups_approved=bot.fake_signups_approved,
             signed_up_read=bot.signed_up_read,
             modules=bot.module_service,
+            drawing=bot.image_drawing,
             now=lambda: bot.change_queue.now(),
         )
     )
