@@ -273,3 +273,89 @@ async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_t
         ({"total": 7}, {"total": total, "autosack_threshold": limit}, PRO, ADMIN_ID)
     ]
     assert _detail(total, 7, limit) in beneath
+
+
+async def _sacked_at_round_3(league, *, raced: bool) -> None:
+    """`_league`'s league moved on: rounds 1 to 3 of Pro are final, round 3 raced two days ago,
+    and Max was sacked at round 3's approval on 7 (3 at round 1, nought at round 2, 4 at round
+    3, the auto-sack noted on his round-3 row), after round 4's check-in deadline, so his round-4
+    row stands full-time (tentative, absent) and is not yet scored. With *raced*, round 4 was
+    raced yesterday and awaits its report verdicts; otherwise its moment is still 120 days ahead
+    and it is not run. Round 5 is 150 days ahead and not run."""
+    now = league.clock.now
+    max_, lewis = profile_id(MAX), profile_id(LEWIS)
+    for number, status, when in (
+        (2, "FINAL", now - timedelta(days=3)), (3, "FINAL", now - timedelta(days=2)),
+        (4, "AWAITING_REPORT_VERDICTS" if raced else "NOT_RUN",
+         now - timedelta(days=1) if raced else now + timedelta(days=120)),
+    ):
+        await league.write("UPDATE rounds SET status = ?, scheduled_at = ? WHERE id = ?",
+                           status, when.astimezone(timezone.utc).isoformat(),
+                           round_id(PRO, number))
+    await league.write(
+        "INSERT INTO rounds (id, division_id, round_number, format, track_name, scheduled_at, "
+        "status) VALUES (?, ?, 5, 'NORMAL', 'Silverstone', ?, 'NOT_RUN')",
+        round_id(PRO, 5), PRO, (now + timedelta(days=150)).astimezone(timezone.utc).isoformat(),
+    )
+    await _row(league, max_, round_id(PRO, 2), PRO, rsvp="ACCEPTED", attended=1, points=0,
+               total=3)
+    await _row(league, max_, round_id(PRO, 3), PRO, rsvp="ACCEPTED", attended=0, points=4,
+               total=7, sanction="AUTOSACK")
+    await _row(league, max_, round_id(PRO, 4), PRO, rsvp="TENTATIVE", attended=0)
+    await _row(league, lewis, round_id(PRO, 3), PRO, rsvp="ACCEPTED", attended=1, points=0,
+               total=2)
+
+
+async def _approved(league, number: int) -> None:
+    """Pro's round *number* is approved: final, and its attendance scored as an approval's save
+    scores it (`AttendanceAfterReview.record_on`), at the queue's clock."""
+    from unittest.mock import MagicMock
+
+    from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
+
+    rid = round_id(PRO, number)
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", rid)
+    async with get_connection(league.db_path) as db:
+        await AttendanceAfterReview(league.bot, MagicMock()).record_on(
+            db, rid, PRO, [], league.clock.now
+        )
+        await db.commit()
+
+
+@pytest.mark.xfail(strict=True, reason=_XFAIL)
+@pytest.mark.parametrize(
+    "raced, capped_4, after_4, after_5",
+    [
+        pytest.param(True, 5, 5, 8, id="round 4 raced before the return"),
+        pytest.param(False, None, 7, 10, id="round 4 still ahead at the return"),
+    ],
+)
+async def test_a_round_raced_before_the_return_is_held_inside_the_set_total(
+    tmp_path, raced, capped_4, after_4, after_5,
+):
+    """`_sacked_at_round_3`'s league, round 4 raced before the return or still ahead as the case
+    says. Max is placed again at Ferrari in Pro and the admin confirms the placements mid-season;
+    the queue runs it. His total is set to 5: his round-3 row reads 5 and carries the cap 5, and
+    his round-4 row carries the cap 5 where round 4 was raced before the return, none where its
+    moment was still ahead.
+
+    Round 4 is then approved, charging him 2 (tentative, absent): where it was raced before the
+    return its points are held inside the set figure and his total stays 5; where it was ahead,
+    they count fresh, 7. Round 5, raced after the return, is approved charging him 3 (no
+    check-in, absent), which counts fresh: 8, or 10."""
+    league = await _league(tmp_path)
+    await _sacked_at_round_3(league, raced=raced)
+    await _return(league, "confirmation")
+
+    assert await _seated_in(league, PRO)
+    rows = await _rows_of(league, profile_id(MAX))
+    assert (rows[3]["total_points_after"], rows[3].get("total_cap")) == (5, 5)
+    assert (rows[4]["total_points_after"], rows[4].get("total_cap")) == (None, capped_4)
+
+    await _approved(league, 4)
+    assert (await _rows_of(league, profile_id(MAX)))[4]["total_points_after"] == after_4
+
+    await _row(league, profile_id(MAX), round_id(PRO, 5), PRO, rsvp="NO_RSVP", attended=0)
+    await _approved(league, 5)
+    rows = await _rows_of(league, profile_id(MAX))
+    assert (rows[5]["points_awarded"], rows[5]["total_points_after"]) == (3, after_5)
