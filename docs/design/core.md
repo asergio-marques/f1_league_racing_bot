@@ -140,7 +140,7 @@ then deletes its own, and the caller commits. The builder makes these hooks in
 |---|---|---|
 | `rounds_deleted` | attendance, results, weather | `delete_round_on`, `delete_division_on`, `delete_season` |
 | `divisions_deleted` | attendance, results | `delete_division_on`, `delete_season` |
-| `season_deleted` | results, signup | `delete_season` |
+| `season_deleted` | results, signup, image | `delete_season` |
 | `profiles_deleted` | attendance, results | `delete_driver_profiles` |
 | `profiles_merged` | attendance, results | `DriverService._merge` |
 | `bot_packed` | signup, weather, attendance, results, image | `pack_service.pack` |
@@ -172,7 +172,7 @@ folder.
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
 | Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
 | Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
-| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; history is written by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's name, username and nationality, and whether the league collects a nationality, from the profile, the accounts, the test-mode fields and signup's hook; nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
+| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; history is written by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's name, username and nationality from the profile, the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
 | Channels | `channel_registry_service` | nothing: it reads core's channel columns, and the modules' through a hook, and asks Discord, through `judged_presence`, whether a channel being set can be used as its needs ask (`unusable_refusal`) |
 | The image module | `image_drawing` (the `ImageDrawing` protocol) | nothing: it declares what core asks |
@@ -229,7 +229,7 @@ The services core runs on, the change queue, the scheduler, posting, the record 
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
 
 The change types core registers each sit in a file of their own beside these (`*_change.py`,
-`*_changes.py`, `bot_settings.py`, `division_settings.py`, `test_mode_settings.py`), and are listed
+`*_changes.py`, `bot_settings.py`, `division_settings.py`), and are listed
 under "How a change is carried out".
 
 **`season_lifecycle_service` is module functions, not a class on the bot.** It reads the database
@@ -376,7 +376,7 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, in each |
 | `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup` |
 | `/module` | `module_cog` | `enable`, `disable` |
-| `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
+| `/test-mode` | `test_mode_cog` | `toggle`, `advance`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
 
 Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
@@ -456,7 +456,6 @@ Core's settings, each of kind `core.setting.<name>`:
 | `/bot driver-role` | no | the role granted to every driver where the season's configuration is fixed, with the signup module off to drivers holding a confirmed placement |
 | `/bot hub-channel` | yes | the old hub stood down and the new one's permissions set, then the panel's refresh asked |
 | `/division lineup-channel`, `/division calendar-channel` | yes | none |
-| `/test-mode nationality` | no | none |
 
 Which settings overtake a stop is `Setting.repairs_the_bot` (`architecture.md`, "A job that fails
 stops its lane"), set in `bot_settings.py` and `division_settings.py`. A step that carries
@@ -800,13 +799,13 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `cancellation_steps` | P | results, attendance (four, the last its sheet's redraw), weather (twice: its note, and a round's forecast deletions), results (twice: its notes, its standings' redraw) | `cancellation_changes` |
 | `rounds_made_final` | A | results | `season_service` (`end_rounds_awaiting_results_on`, `close_raced_rounds_on`) |
 | `placements_confirmed`, `placements_confirmed_steps` | A, P | results, attendance | `season_approval_change` |
-| `configuration_confirmed` | A | signup | `configuration_confirm_change` |
+| `configuration_confirmed` | A | signup, image | `configuration_confirm_change` |
 | `confirmation_refused` | A | results, signup | `confirmation_refusals.read_refusals`, called by the placements report, the press, `approval_checks` and `season_approval_change`'s queued check, which hands every subscriber the season and the server where its caller has one; a caller with none passes None, and a subscriber that needs the server then judges what it can without |
 | `configuration_faults_read` | A | signup | `approval_checks` |
 | `review_sections_read` | A | signup, attendance, results, weather | `review_sections` |
 | `division_lines_read` | A | results, attendance, weather | `review_sections` |
 | `division_channel_faults_read` | A | core, weather, results, attendance | `approval_checks` (core's own subscriber, `core_division_channel_faults`, names the lineup and calendar channels, and `division_channel_faults` asks for the rest) |
-| `driver_names_read` | A | signup | `approval_checks` (the unsettled signups, named by their latest signup) and `driver_names`, core's reader of how a driver is named and of whether a nationality is collected; the builder hands the hook, and image, results and attendance each ask the reader with it for every picture and ordering that names a driver |
+| `driver_names_read` | A | signup | `approval_checks` (the unsettled signups, named by their latest signup) and `driver_names`, core's reader of how a driver is named, which answers nothing about whether a nationality is accepted; the builder hands the hook, and image, results and attendance each ask the reader with it for every picture and ordering that names a driver |
 | `fingerprint_areas_read` | A | weather, results, attendance, signup, image | `season_fingerprint_service` |
 | `channel_uses_read` | A | weather, results, attendance, signup | `channel_registry_service.find_channel_use`, and `kept_channels_check`, which asks it as a module is switched on; weather, results, attendance and signup answer it only while their own switch is on |
 | `picture_channels_read` | A | core, weather, results, attendance | `picture_channels_check`, which the image module runs before an output is switched to a picture and before it is switched on; core answers for the lineup and calendar outputs alone (its own channels and the command channel), and weather, results and attendance answer only while their own switch is on |
@@ -873,7 +872,7 @@ without naming attendance's kind.
 
 `ImageDrawing` (`core/services/modules/image_drawing.py`) declares what core asks of the image
 module, and the image module's class of the same name implements it; the builder makes it and
-attaches it as `bot.image_drawing`. Its methods fall in five groups:
+attaches it as `bot.image_drawing`. Its methods fall in six groups:
 
 - **Capacity questions**, each answering what the template cannot hold, or nothing: the four
   placement guards (`TemplateCapacityService`), a round's (`round_add_changes`), and the season
@@ -888,6 +887,14 @@ attaches it as `bot.image_drawing`. Its methods fall in five groups:
   `template_faults`, `colour_shortfall_problems`, `portrait_fault`. The image module words each;
   core decides which refuse. The module docstring says which faults each lets out.
 - **The fingerprint's part**: `artwork_signature`.
+- **The nationality switch**: `nationality_accepted_on(db)`, whether a driver's nationality is
+  accepted at all, read on the connection the caller holds and whatever the image module's own
+  switch says, true where the league holds no image configuration. It is asked by core's reader
+  of it, `read_nationality_collected`, which each module that draws a name is handed the drawing
+  for (signup, results, attendance and image itself), and by `/test-mode roster sign-up-bulk`'s
+  check. The answer stays the image module's alone: a nationality is a picture's matter, and a
+  league without the signup module has the same switch. *Rejected:* a hook the modules answer,
+  since there is one answer and one owner.
 - **Portraits**: `discard_portraits`, for a reassign. A season's driver pass discards through the
   `drivers_deleted` hook instead.
 
@@ -1123,9 +1130,8 @@ followed by the jobs the modules hand back through `test_mode_flushed` to clear 
 posted, and the deletion of the saved backup. A season's end switches it off in its own `end` save.
 After the save of the toggle and of a season's end the swap of the `/driver` and `/signup` commands
 is the first job (`swap_test_mode_commands_step`). Whether a real driver stands in the way is
-counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`, whose check reads
-the season's own stage (`SIGNUPS_OPEN_STAGES`), which moves in the same save as the window.
-*Rejected:* asking signup through a hook, where core already holds the fact.
+counted by `count_live_real_drivers`. Test mode holds no nationality switch of its own: the image
+module's switch governs a test season as it does a live one.
 
 **The purge clears what the parts do not hold, and asks each part what it holds.**
 `/test-mode purge` (`core.test_mode_purge`, `test_mode_purge_change`) carries out the core
@@ -1207,7 +1213,10 @@ subscriber to the first, core refuses; with none to the second, the save raises 
 Every refusal is judged at the ask, as the change starts and in the save before the first write;
 after the first write a fault in a subscriber raises and rolls the save back, the lane stopping. The
 command is core's and sits in core's `roster` group, the exception `architecture.md` records ("What
-each part may do"). It posts nothing but its log line, and the queue's clock is passed in.
+each part may do"). It posts nothing but its log line, and the queue's clock is passed in. A nationality given while
+the image drawing answers the nationality switch off is refused by line, among the roster's own
+faults: the builder hands the change the drawing, and it asks `nationality_accepted_on` on the
+connection it holds, at the ask, as the change starts and in the save.
 
 **Fake drivers are seeded, not moved through the state machine.** `test_roster_service` inserts a
 fake driver at Not Signed Up with no seat, flagged as a test driver, with a synthetic id above any
