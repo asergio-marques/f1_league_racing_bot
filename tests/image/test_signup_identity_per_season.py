@@ -125,6 +125,47 @@ async def test_a_verdict_reads_the_nationality_of_its_rounds_season(db_path):
     assert await _driver_nationality(db_path, _hook(db_path), USER) == "British"
 
 
+#: The account the driver of the fixture moves to, leaving USER a past account of theirs.
+USER_NOW = 5151
+
+
+@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
+@pytest.mark.parametrize(
+    ("season_id", "name"),
+    [
+        pytest.param(1, "Old Name", id="season-1"),
+        pytest.param(2, "New Name", id="season-2"),
+        pytest.param(None, "New Name", id="no-season-named"),
+    ],
+)
+async def test_a_driver_is_read_with_the_nationality_their_profile_holds(db_path, season_id, name):
+    """The driver signed up to season 1 as Old Name, French, and to season 2 as New Name,
+    British, and their profile holds German as their one nationality. They then move from account
+    5150 to 5151. Read for season *season_id* (none named reads the latest signup), through
+    their current account and, as a verdict reads, through their past one, the driver carries
+    that season's signup name and German, the profile's nationality, not a signup's; and the
+    graphics' nationality reader, asked for the current account, answers German."""
+    from leaguebot.core.services.drivers.driver_names import read_driver_records
+
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET nationality = 'German', discord_user_id = ? "
+            "WHERE discord_user_id = ?",
+            (str(USER_NOW), str(USER)),
+        )
+        await db.commit()
+
+    now = await read_driver_records(db_path, _hook(db_path), [USER_NOW], season_id=season_id)
+    past = await read_driver_records(
+        db_path, _hook(db_path), [USER], season_id=season_id, any_account=True
+    )
+
+    for records, asked in ((now, USER_NOW), (past, USER)):
+        record = records[str(asked)]
+        assert (record.signup_name, record.nationality) == (name, "German")
+    assert await read_driver_nationalities(db_path, [USER_NOW]) == {USER_NOW: "German"}
+
+
 async def test_a_server_display_name_is_cleaned_before_it_is_drawn(db_path):
     """Every graphic's names come through here, and are cleaned by the lineup's chain (#362)."""
     from unittest.mock import MagicMock
