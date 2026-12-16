@@ -675,9 +675,6 @@ async def test_a_form_whose_state_changed_while_open_is_refused(tmp_path, change
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#593: the refused paste's log line puts each mention in code itself"
-)
 async def test_a_paste_with_every_entry_rejected_records_each_one(tmp_path):
     """A10: the reply is unchanged, and the one refusal line lists every entry turned away. A
     paste of a line with no comma, one with an unknown status, a mention of an account with no

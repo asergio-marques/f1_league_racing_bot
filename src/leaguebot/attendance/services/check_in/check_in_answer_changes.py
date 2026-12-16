@@ -40,6 +40,7 @@ drivers it cannot find) and passes those over; the save passes over an entry it 
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -239,6 +240,16 @@ def _saved(ctx: OutcomeContext) -> dict[str, Any] | None:
     return None
 
 
+_QUOTED_MENTION = re.compile(r"`(<@!?\d+>)`")
+
+
+def bare_mentions(text: str) -> str:
+    """*text* with a mention quoted in code left bare. The reply to the maintainer quotes each
+    entry as typed, in code; a log line goes through the log writer, which puts every mention in
+    code itself, so a mention it is given already quoted would be wrapped twice."""
+    return _QUOTED_MENTION.sub(r"\1", text)
+
+
 def _bulk_success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:
     saved = _saved(ctx) or {}
     applied, errors = saved.get("applied", []), saved.get("errors", [])
@@ -246,10 +257,10 @@ def _bulk_success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:
         f"division: {ctx.payload['division_name']}",
         f"round: {saved.get('round_number') or '?'}",
         f"updates: {len(applied)}",
-        f"changes: {', '.join(applied)}",
+        f"changes: {bare_mentions(', '.join(applied))}",
     ]
     if errors:
-        details.append("passed over: " + "; ".join(errors))
+        details.append("passed over: " + bare_mentions("; ".join(errors)))
     if not_redrawn:
         details.append("call not redrawn")
     return f"{ctx.named} | {ctx.what} | Success" + "".join(f"\n  {detail}" for detail in details)
@@ -373,7 +384,7 @@ def check_in_answer_steps(
         # call is not drawn again.
         return StepResult(
             result=result,
-            lines=(refusal_line(ctx.named, payload["form"], "\n".join(errors)),),
+            lines=(refusal_line(ctx.named, payload["form"], bare_mentions("\n".join(errors))),),
         )
 
     async def describe_save(ctx: StepContext) -> str:

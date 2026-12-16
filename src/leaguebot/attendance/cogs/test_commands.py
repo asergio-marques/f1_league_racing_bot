@@ -17,7 +17,10 @@ from leaguebot.attendance.cogs.attendance_group import (
     AttendanceSubgroup,
     record,
 )
-from leaguebot.attendance.services.check_in.check_in_answer_changes import ask_check_in_answers
+from leaguebot.attendance.services.check_in.check_in_answer_changes import (
+    ask_check_in_answers,
+    bare_mentions,
+)
 from leaguebot.core.services.seasons.season_service import division_in_ongoing_season
 from leaguebot.core.utils.channel_guard import league_admin_only
 from leaguebot.core.utils.input_validator import parse_user_mention
@@ -238,7 +241,7 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
         if not entries:
             if errors:
                 lines = "⚠️ Errors:\n" + "\n".join(f"  • {e}" for e in errors)
-                await refuse(interaction, lines, what=form, reason="\n".join(errors))
+                await refuse(interaction, lines, what=form, reason=bare_mentions("\n".join(errors)))
                 return
             await interaction.response.send_message("No valid entries.", ephemeral=True)
             await record(
