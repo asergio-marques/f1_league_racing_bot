@@ -155,57 +155,82 @@ async def test_the_review_and_the_approval_read_the_same_evaluation():
 # ── The image section of both reviews ─────────────────────────────────────
 
 
-def _section_cog(section):
-    """A cog whose drawing answers the image section's lines with *section*, or raises it where
-    it is an exception."""
+#: The section is asked whether images is on, and words the switch's line alone while it is off.
+_NOT_TOLD = (
+    "#878: the image section is not yet told whether images is on, nor states the switch's line "
+    "while it is off"
+)
+
+#: Each review asks the drawing for the section by whether images is on: the drawing's own
+#: review while it is on, and the nationality switch's line alone while it is off.
+_SECTIONS = [
+    pytest.param(True, "review_section", id="images_on"),
+    pytest.param(False, "nationality_review_lines", id="images_off"),
+]
+
+
+def _section_cog(section, method="review_section"):
+    """A cog whose drawing answers *method* with *section*, or raises it where it is an
+    exception; the drawing's other answer is a line the section must not carry."""
     from leaguebot.core.cogs.season_cog import SeasonCog
 
     bot = MagicMock()
+    for name in ("review_section", "nationality_review_lines"):
+        setattr(bot.image_drawing, name, AsyncMock(return_value=["  not this section"]))
     if isinstance(section, Exception):
-        bot.image_drawing.review_section = AsyncMock(side_effect=section)
+        setattr(bot.image_drawing, method, AsyncMock(side_effect=section))
     else:
-        bot.image_drawing.review_section = AsyncMock(return_value=list(section))
+        setattr(bot.image_drawing, method, AsyncMock(return_value=list(section)))
     cog = SeasonCog.__new__(SeasonCog)
     cog.bot = bot
     return cog
 
 
-async def test_the_image_section_is_the_drawings_lines_beneath_cores_heading():
+@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
+@pytest.mark.parametrize("images_on, method", _SECTIONS)
+async def test_the_image_section_is_the_drawings_lines_beneath_cores_heading(images_on, method):
     """Both reviews head the image module's section **Image output**, place its lines beneath
-    unchanged, and close it with a blank line. What the lines say is the image module's
-    (`tests/image/test_image_drawing_review.py`)."""
-    cog = _section_cog(["  Templates: 0/0 resolve", "  _No templates were checked._"])
+    unchanged, and close it with a blank line: the drawing's review while images is on, and the
+    nationality switch's line alone while it is off, the other never asked. What the lines say
+    is the image module's (`tests/image/test_image_drawing_review.py`)."""
+    cog = _section_cog(["  Templates: 0/0 resolve", "  _No templates were checked._"], method)
 
-    assert await cog._build_image_review_section() == [
+    assert await cog._build_image_review_section(images_on) == [
         "**Image output**",
         "  Templates: 0/0 resolve",
         "  _No templates were checked._",
         "",
     ]
+    other = "nationality_review_lines" if images_on else "review_section"
+    getattr(cog.bot.image_drawing, other).assert_not_awaited()
 
 
-async def test_the_review_section_survives_a_configuration_it_cannot_read():
+@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
+@pytest.mark.parametrize("images_on, method", _SECTIONS)
+async def test_the_review_section_survives_a_configuration_it_cannot_read(images_on, method):
     """A review must never fail because of this section: where the image module cannot read its
-    configuration, the section says so and the review goes on."""
-    cog = _section_cog(RuntimeError("gone"))
+    configuration, whether images is on or off, the section says so and the review goes on."""
+    cog = _section_cog(RuntimeError("gone"), method)
 
-    assert await cog._build_image_review_section() == [
+    assert await cog._build_image_review_section(images_on) == [
         "**Image output**",
         "  ⚠️ Could not be read.",
         "",
     ]
 
 
-async def test_the_review_section_raises_a_switch_nobody_signed_up_for():
+@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
+@pytest.mark.parametrize("images_on, method", _SECTIONS)
+async def test_the_review_section_raises_a_switch_nobody_signed_up_for(images_on, method):
     """A module's switch reader was never signed up, so the image module's section raises
-    `SwitchNotSignedUp`: a fault in the bot's assembly, which the section raises rather than
-    stating as a configuration it cannot read."""
+    `SwitchNotSignedUp`, whether images is on or off: a fault in the bot's assembly, which the
+    section raises rather than stating as a configuration it cannot read."""
     from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 
-    cog = _section_cog(SwitchNotSignedUp("results"))
+    cog = _section_cog(SwitchNotSignedUp("results"), method)
 
     with pytest.raises(SwitchNotSignedUp, match="results"):
-        await cog._build_image_review_section()
+        await cog._build_image_review_section(images_on)
 
 
 def test_the_approval_gate_returns_rather_than_merely_reporting():
