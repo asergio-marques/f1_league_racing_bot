@@ -326,7 +326,7 @@ async def _signed_up_meanwhile(league) -> None:
         pytest.param(_test_mode_off, f"<@{MOCK_ID}>", _NOT_IN_TEST_MODE, id="test mode off"),
         pytest.param(None, "<@9000000000000000009>", _NOT_FOUND, id="a mention no driver holds"),
         pytest.param(None, f"<@{CHARLES}>", _NOT_FOUND, id="a real driver's mention"),
-        pytest.param(None, f"<@{MOCK_ID}>", _NOT_A_MENTION, id="Mock Alpha's bare ID"),
+        pytest.param(None, MOCK_ID, _NOT_A_MENTION, id="Mock Alpha's bare ID"),
         *(
             pytest.param(
                 _signing_up(state), f"<@{MOCK_ID}>", _MID_SIGNUP, id=f"a driver at {state}"
