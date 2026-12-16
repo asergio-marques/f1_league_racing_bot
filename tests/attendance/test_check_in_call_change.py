@@ -364,7 +364,6 @@ async def _seat_kinds(league: SeasonLeague, round_: int = ROUND_4) -> dict[int, 
     return {row["driver_profile_id"]: row["seat_kind"] for row in rows}
 
 
-@pytest.mark.xfail(strict=True, reason="#840: a call opens its rows with no record of the seat")
 async def test_a_call_opens_each_driver_s_row_with_the_seat_they_hold(tmp_path):
     """Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
     full-time and Max's as reserve. Lewis is then moved to the Reserve team and the call reposted
@@ -397,7 +396,7 @@ async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tm
     await _round_4_in(league, timedelta(hours=1))
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-        "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')", ROUND_4, PRO, profile_id(LEWIS),
+        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')", ROUND_4, PRO, profile_id(LEWIS),
     )
 
     await _ask(league)

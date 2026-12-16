@@ -52,7 +52,7 @@ import aiohttp
 import aiosqlite
 import discord
 
-from leaguebot.attendance.models.attendance import CHECK_IN_CALL, AttendanceConfig
+from leaguebot.attendance.models.attendance import CHECK_IN_CALL, AttendanceConfig, SeatKind
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_changes import (
@@ -409,6 +409,8 @@ def check_in_steps(
 
         roster = await rsvp_service.query_division_roster(ctx.db_path, division_id)
         driver_ids = [d["driver_profile_id"] for team in roster for d in team["drivers"]]
+        reserve_ids = [d["driver_profile_id"] for team in roster if team["is_reserve"]
+                       for d in team["drivers"]]
         embed = rsvp_service.build_rsvp_embed(
             season_number=row["season_number"],
             round_number=row["round_number"],
@@ -515,6 +517,7 @@ def check_in_steps(
             result={
                 "new": [posted_id], "channel_id": channel.id,
                 "round_id": round_id, "division_id": division_id, "driver_ids": driver_ids,
+                "reserve_ids": reserve_ids,
                 "replacing": earlier is not None or amending,
                 **picture_lines.result(),
             },
@@ -530,9 +533,17 @@ def check_in_steps(
             db, round_id, division_id, str(saved["new"][0]), str(saved["channel_id"]),
             posted_at=now(),
         )
+        # Each row opens with the seat its driver holds as the call is posted: the roster's
+        # Reserve team is the reserves, every other team full-time. The result carries both lists,
+        # so the record needs no read of the seats, and the deadline takes the seat again.
         drivers = [int(each) for each in saved["driver_ids"]]
+        reserves = {int(each) for each in saved["reserve_ids"]}
         if drivers:
-            await service.bulk_insert_attendance_rows_on(db, round_id, division_id, drivers)
+            await service.bulk_insert_attendance_rows_on(
+                db, round_id, division_id,
+                {each: SeatKind.RESERVE if each in reserves else SeatKind.FULL_TIME
+                 for each in drivers},
+            )
         if saved["replacing"]:
             # The answers carried over are those of drivers the division still holds.
             marks = ", ".join("?" for _ in drivers)

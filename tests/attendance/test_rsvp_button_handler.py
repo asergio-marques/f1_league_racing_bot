@@ -211,8 +211,8 @@ async def _make_db(
             for profile_id in (FULL_TIME_PROFILE, RESERVE_PROFILE):
                 await db.execute(
                     "INSERT INTO driver_round_attendance "
-                    "(round_id, division_id, driver_profile_id, rsvp_status) "
-                    "VALUES (?, ?, ?, 'NO_RSVP')",
+                    "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) "
+                    "VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
                     (ROUND_ID, DIVISION_ID, profile_id),
                 )
         await db.commit()
@@ -1171,12 +1171,8 @@ async def _seat_kind(db_path: str, profile_id: int) -> str | None:
 @pytest.mark.parametrize(
     "profile,starts_in,kind,other",
     [
-        pytest.param(RESERVE_PROFILE, timedelta(hours=1), "RESERVE", False, id="reserve",
-                     marks=pytest.mark.xfail(
-                         strict=True, reason="#840: an answer opens a row with no seat recorded")),
-        pytest.param(FULL_TIME_PROFILE, timedelta(days=3), "FULL_TIME", True, id="full-timer",
-                     marks=pytest.mark.xfail(
-                         strict=True, reason="#840: an answer opens a row with no seat recorded")),
+        pytest.param(RESERVE_PROFILE, timedelta(hours=1), "RESERVE", False, id="reserve"),
+        pytest.param(FULL_TIME_PROFILE, timedelta(days=3), "FULL_TIME", True, id="full-timer"),
     ],
 )
 async def test_answer_rsvp_opens_a_row_for_a_driver_placed_after_the_call(

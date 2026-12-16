@@ -351,10 +351,16 @@ def check_in_answer_steps(
         now = _aware(payload["pressed_at"])
         applied: list[str] = []
         errors: list[str] = list(payload["passed_over"])
+        # The seats are read once for the paste: a row an entry opens records the seat held now.
+        reserves = {
+            h.profile_id for h in await TeamService.seat_holders_on(db, int(payload["division_id"]))
+            if h.is_reserve
+        }
         for entry in payload["entries"]:
             saved = await service.upsert_rsvp_status_on(
                 db, int(payload["round_id"]), int(payload["division_id"]),
                 int(entry["driver_profile_id"]), entry["status"], now=now,
+                is_reserve=int(entry["driver_profile_id"]) in reserves,
             )
             if saved:
                 applied.append(f"`{entry['shown']}` → {entry['status'].lower()}")

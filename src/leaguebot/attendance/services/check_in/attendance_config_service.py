@@ -298,18 +298,19 @@ class AttendanceService:
         db: aiosqlite.Connection,
         round_id: int,
         division_id: int,
-        driver_profile_ids: list[int],
+        seats: Mapping[int, SeatKind],
     ) -> None:
-        """Insert NO_RSVP rows for every driver in the list (ignore if already exists) on *db*,
-        committing nothing: the call's record writes its rows in the save that marks the posting
-        job done."""
+        """Insert NO_RSVP rows for every driver in *seats*, each recording the seat it maps to
+        (ignore if already exists) on *db*, committing nothing: the call's record writes its rows
+        in the save that marks the posting job done. A row kept from an earlier call keeps the
+        seat it was opened with; the check-in's deadline takes the seat again."""
         await db.executemany(
             """
             INSERT OR IGNORE INTO driver_round_attendance
-                (round_id, division_id, driver_profile_id)
-            VALUES (?, ?, ?)
+                (round_id, division_id, driver_profile_id, seat_kind)
+            VALUES (?, ?, ?, ?)
             """,
-            [(round_id, division_id, dp_id) for dp_id in driver_profile_ids],
+            [(round_id, division_id, dp_id, kind.value) for dp_id, kind in seats.items()],
         )
 
     @staticmethod
@@ -321,6 +322,7 @@ class AttendanceService:
         status: str,
         *,
         now: datetime,
+        is_reserve: bool,
     ) -> bool:
         """Record *status* for one driver of one round on *db*, and manage accepted_at with it.
 
@@ -355,12 +357,15 @@ class AttendanceService:
         A row created here is written carrying the answered status in one statement, never
         created as NO_RSVP and then updated: the intermediate state has no reader, and
         ``accepted_at`` follows the ordinary rule above rather than a special case of it.
-        Every other column takes the same default ``bulk_insert_attendance_rows_on`` gives it.
+        Every other column takes the same default ``bulk_insert_attendance_rows_on`` gives it, and
+        the seat the row records is the one *is_reserve* names, the seat the driver holds as the
+        answer is written: a row this opens is a record of the seat at the press, which the
+        check-in's deadline takes again, and an answer to a row already open leaves its kind.
         """
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         return await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,
-            answered_at=now, judged_against=None,
+            answered_at=now, judged_against=None, seat_kind=_seat_kind_of(is_reserve),
         )
 
     @staticmethod
@@ -374,6 +379,7 @@ class AttendanceService:
         *,
         answered_at: datetime,
         judged_against: datetime | None,
+        seat_kind: SeatKind,
     ) -> bool:
         """Write one driver's answer on *db* without committing, and say whether a row holds it.
 
@@ -385,19 +391,23 @@ class AttendanceService:
         never written apart: *answered_at* is the moment it was given, and *judged_against* the
         lock moment (`lock_moment`) the press was compared with, None for a test-mode form entry,
         which no lock judges. That moment is a record of the judgement made, not a copy to keep in
-        step with the deadline. A write that changed no row appends nothing. A press that was
+        step with the deadline. A write that changed no row appends nothing.
+
+        *seat_kind* is written where the answer opens the row, the seat the driver holds as it is
+        given; the update of a row already open sets the answer and `accepted_at` alone, so an
+        answer never overwrites the seat a row records. A press that was
         refused is kept by `_keep_refused_on`, which this does not call.
         """
         cursor = await db.execute(
             """
             INSERT INTO driver_round_attendance
-                (round_id, division_id, driver_profile_id, rsvp_status, accepted_at)
-            VALUES (?, ?, ?, ?, ?)
+                (round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT (round_id, division_id, driver_profile_id) DO UPDATE
                SET rsvp_status = excluded.rsvp_status,
                    accepted_at = excluded.accepted_at
             """,
-            (round_id, division_id, driver_profile_id, status, accepted_at),
+            (round_id, division_id, driver_profile_id, status, accepted_at, seat_kind.value),
         )
         if cursor.rowcount <= 0:
             return False
@@ -510,7 +520,7 @@ class AttendanceService:
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         recorded = await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,
-            answered_at=now, judged_against=judged,
+            answered_at=now, judged_against=judged, seat_kind=_seat_kind_of(is_reserve),
         )
         return RsvpAnswer(RsvpOutcome.RECORDED if recorded else RsvpOutcome.NOT_RECORDED, found)
 
@@ -673,6 +683,11 @@ class AttendanceService:
             " WHERE round_id = ? AND division_id = ?",
             (msg_id, channel_id, round_id, division_id),
         )
+
+
+def _seat_kind_of(is_reserve: bool) -> SeatKind:
+    """The seat a row an answer opens records: the Reserve team's, or a named team's."""
+    return SeatKind.RESERVE if is_reserve else SeatKind.FULL_TIME
 
 
 def _dra_from_row(row: aiosqlite.Row) -> DriverRoundAttendance:
