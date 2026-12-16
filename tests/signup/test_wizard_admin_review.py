@@ -548,10 +548,11 @@ async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, give
     (British, or none where the league asked no nationality). Manager 77 approves it and the
     queue runs. Where the approval changed Kimi's nationality, its one SIGNUP_APPROVE audit
     entry carries the nationality he held before (none where he held none) and British after,
-    and the log channel states beneath the Approved line "nationality: British", with what it
-    replaced as "(was French)" or "(was not set)". Where it changed nothing (he already held
-    British, or the signup gave none), the entry carries no nationality and the log states
-    none."""
+    and the Approved entry in the log channel states, on the line straight beneath the one
+    naming Kimi, "nationality: British", with what it replaced as "(was French)" or
+    "(was not set)"; no other line of the log states a nationality. Where it changed nothing
+    (he already held British, or the signup gave none), the entry carries no nationality and no
+    line of the log states one."""
     from tests.support.settings_league import audit_rows
 
     league = await _league(tmp_path)
@@ -570,6 +571,12 @@ async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, give
         assert entry["old_value"]["nationality"] == held
         assert entry["new_value"]["nationality"] == given
         assert stated == [line], league.log()
+        [approved] = [message.replace("`", "") for message in league.bot.log_channel.sent
+                      if "| Signup | Approved" in message]
+        lines = approved.splitlines()
+        [named] = [at for at, text in enumerate(lines)
+                   if text.startswith("  driver:") and f"<@{SIGNING_UP}>" in text]
+        assert lines[named + 1] == line, approved
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_HELD)
