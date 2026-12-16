@@ -141,7 +141,7 @@ A module's own services stay in its `services/` folder unless its design file gr
 
 | Package | Holds |
 |---|---|
-| `config/` | the configuration's reads and writes (`image_config_service`), its settings on the queue (`image_settings`) and what a setting says beside its value once saved (`image_setting_advice`), the module's switch (`module_switch_settings`), and the fingerprint's area (`fingerprint_areas`) |
+| `config/` | the configuration's reads and writes (`image_config_service`), its settings on the queue (`image_settings`) and what a setting says beside its value once saved (`image_setting_advice`), the module's switch (`module_switch_settings`), the season's record of the nationality switch (`season_config`), and the fingerprint's area (`fingerprint_areas`) |
 | `validity/` | the layered template check (`image_validity_service`) and the roll-up of its reports into each aspect's state (`aspect_status`) |
 | `render/` | the render (`image_render_service`) and the one object every other part of the bot asks to draw (`image_drawing`) |
 | `aspects/` | for each of the nine aspects, its resolution (`image_<aspect>_service`) and, where it has one, its post module (`image_<aspect>_post`): the drawing for a caller, or for the lineup, which `ImageDrawing` draws, the resolution of its seats |
