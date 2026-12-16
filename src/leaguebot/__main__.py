@@ -194,6 +194,7 @@ def _make_hooks(bot: LeagueBot) -> None:
     bot.configuration_confirmed = AwaitedHook()
     bot.driver_names_read = AwaitedHook()
     bot.driver_turned_down = AwaitedHook()
+    bot.seats_committed = AwaitedHook()
     bot.driver_account_changed = AwaitedHook()
     bot.driver_account_changed_steps = Hook()
     bot.season_end_closes = Hook()
