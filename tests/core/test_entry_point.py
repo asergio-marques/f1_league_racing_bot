@@ -529,6 +529,15 @@ _DRIVER_TURNED_DOWN_PARTS = (
      "signup's withdrawal of the approval"),
 )
 
+#: Each module's part of seats committed, as the module names it: the module, the subscriber, and
+#: what the test calls it, in the order the builder signs them up. Each is handed what the module
+#: binds it to, then the save's connection, the season's id and the seats the save committed, and
+#: the queue's clock, and hands back its part of the save: its audit entries and its log lines.
+_SEATS_COMMITTED_PARTS = (
+    ("leaguebot.attendance.services.sanctions.sack_return", "seats_committed_on",
+     "attendance's total set at a return"),
+)
+
 #: The steps of an amendment attendance defines, by name, as the amendment names them today.
 _ATTENDANCE_AMENDMENT_STEPS = [
     "announce", "clean_up_check_in", "close_without_call", "delete_message", "distribute",
@@ -536,6 +545,7 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
+@pytest.mark.xfail(strict=True, reason="#840: no module signs up to seats committed yet")
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The
@@ -585,7 +595,9 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     final standings, then attendance's final sheet. A season's configuration confirmed, handed the
     confirmation's save's connection, the season's id and the queue's clock: signup's keeping of
     its settings for the season, then image's record of its nationality switch. A driver turned down, handed the save's connection and the
-    driver's profile id: signup's withdrawal of their signup's approval."""
+    driver's profile id: signup's withdrawal of their signup's approval. Seats committed, handed
+    the save's connection, the season's id, the seats committed and the queue's clock: attendance's
+    setting of a returned driver's total, bound to the bot's module switches and database."""
     import importlib
 
     import leaguebot.__main__ as entry_point
@@ -648,6 +660,13 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
             called.append(part)
             handed.append(args)
         monkeypatch.setattr(importlib.import_module(module_name), name, delete_spy,
+                            raising=False)
+    seats_handed: list[tuple] = []
+    for module_name, name, part in _SEATS_COMMITTED_PARTS:
+        async def seats_spy(*args, part=part, **kwargs):
+            called.append(part)
+            seats_handed.append((args, kwargs))
+        monkeypatch.setattr(importlib.import_module(module_name), name, seats_spy,
                             raising=False)
     monkeypatch.setattr(importlib.import_module("leaguebot.signup.services.closing_steps"),
                         "driver_returned_jobs",
@@ -775,6 +794,15 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     assert called == [part for _module, _name, part in _DRIVER_TURNED_DOWN_PARTS]
     # Each part is handed the save's connection, then the driver's profile id.
     assert handed == [(None, 0)] * len(called)
+    called.clear()
+    seats = ((7, 3),)
+    await bot.seats_committed.call(None, 0, seats, now=_NOW)
+    assert called == [part for _module, _name, part in _SEATS_COMMITTED_PARTS]
+    # Attendance's part is bound to the bot's module switches and database, then handed the save's
+    # connection, the season's id and the seats committed, and the queue's clock.
+    assert seats_handed == [
+        ((bot.module_service, bot.db_path, None, 0, seats), {"now": _NOW}),
+    ]
 
 
 async def test_the_builder_signs_signup_up_to_a_driver_s_account_changed(tmp_path, monkeypatch):
