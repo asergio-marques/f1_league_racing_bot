@@ -61,8 +61,8 @@ async def db_path(tmp_path):
                     (pid, cursor.lastrowid),
                 )
                 await db.execute(
-                    "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id) "
-                    "VALUES (1, 1, ?)",
+                    "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, seat_kind) "
+                    "VALUES (1, 1, ?, 'FULL_TIME')",
                     (pid,),
                 )
             await db.execute(

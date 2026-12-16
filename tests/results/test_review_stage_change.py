@@ -637,7 +637,7 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, ?, 'NO_RSVP')",
+            "rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, MAX_PROFILE),
         )
         await db.commit()

@@ -280,7 +280,7 @@ async def test_the_rounds_pardons_come_back_as_they_were(tmp_path):
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (41, ?, ?, 31, 'NO_RSVP')",
+            "rsvp_status, seat_kind) VALUES (41, ?, ?, 31, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.execute(
@@ -338,7 +338,7 @@ async def test_the_round_s_pardons_are_kept_and_put_back_through_attendance(tmp_
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (41, ?, ?, 31, 'NO_RSVP')",
+            "rsvp_status, seat_kind) VALUES (41, ?, ?, 31, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.execute(

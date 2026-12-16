@@ -168,8 +168,8 @@ class TestRemovingOneDriver:
             )
             round_id = cursor.lastrowid
             await db.execute(
-                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id) "
-                "VALUES (?, ?, ?)",
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, seat_kind) "
+                "VALUES (?, ?, ?, 'FULL_TIME')",
                 (round_id, division_id, pid),
             )
             await db.execute(

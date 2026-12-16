@@ -79,7 +79,7 @@ async def _seed(path: str) -> None:
             if committed:
                 await db.execute(
                     "INSERT INTO driver_round_attendance (round_id, division_id, "
-                    "driver_profile_id) VALUES (?, ?, ?)",
+                    "driver_profile_id, seat_kind) VALUES (?, ?, ?, 'FULL_TIME')",
                     (division_id, division_id, profile),
                 )
         await db.commit()

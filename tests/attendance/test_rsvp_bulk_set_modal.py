@@ -149,7 +149,7 @@ async def _make_db(tmp_path, *, name: str = "rsvp_bulk") -> str:
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, "
-                "driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'NO_RSVP')",
+                "driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
                 (ROUND_ID, DIVISION_ID, profile_id),
             )
         await db.commit()

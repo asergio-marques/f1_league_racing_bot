@@ -105,8 +105,8 @@ async def grid_db(tmp_path):
         )
         await db.executemany(
             "INSERT INTO driver_round_attendance "
-            "(id, round_id, division_id, driver_profile_id, points_awarded) "
-            "VALUES (?, ?, 7, ?, ?)",
+            "(id, round_id, division_id, driver_profile_id, points_awarded, seat_kind) "
+            "VALUES (?, ?, 7, ?, ?, 'FULL_TIME')",
             [(1, 10, 501, 2), (2, 11, 501, 0), (3, 10, 502, None)],
         )
         await db.commit()

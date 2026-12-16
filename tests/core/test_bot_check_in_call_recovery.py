@@ -456,7 +456,7 @@ async def test_a_call_given_up_clears_the_answers_left_for_its_round(tmp_path):
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, assigned_team_id) VALUES (?, ?, 201, 'ACCEPTED', 10)",
+            "rsvp_status, assigned_team_id, seat_kind) VALUES (?, ?, 201, 'ACCEPTED', 10, 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.commit()
@@ -484,8 +484,8 @@ async def test_a_round_whose_results_are_in_is_not_given_up_and_keeps_its_attend
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, attended, points_awarded, total_points_after) "
-            "VALUES (?, ?, 201, 'NO_RSVP', 1, 1, 1)",
+            "rsvp_status, attended, points_awarded, total_points_after, seat_kind) "
+            "VALUES (?, ?, 201, 'NO_RSVP', 1, 1, 1, 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.execute(
@@ -528,7 +528,7 @@ async def test_a_give_up_leaves_a_round_whose_results_are_in_or_whose_check_in_i
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, 201, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (?, ?, 201, 'ACCEPTED', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.commit()

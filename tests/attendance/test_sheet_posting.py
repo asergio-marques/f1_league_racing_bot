@@ -58,7 +58,7 @@ async def _scored_league(tmp_path: Any, **options: Any) -> Any:
     league = await ongoing_league(tmp_path, attendance=True, **options)
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-        "rsvp_status, attended, total_points_after) VALUES (?, ?, ?, 'NO_RSVP', 1, 3)",
+        "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 3, 'FULL_TIME')",
         ROUND_1, PRO, profile_id(LEWIS),
     )
     return league

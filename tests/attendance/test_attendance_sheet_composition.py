@@ -88,7 +88,7 @@ async def db_path(tmp_path):
         async def attendance(round_id, pid, total, assigned=None):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "assigned_team_id, total_points_after) VALUES (?, ?, ?, ?, ?)",
+                "assigned_team_id, total_points_after, seat_kind) VALUES (?, ?, ?, ?, ?, 'FULL_TIME')",
                 (round_id, round_id // 100, pid, assigned, total),
             )
 

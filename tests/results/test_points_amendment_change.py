@@ -1273,8 +1273,8 @@ async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_lates
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, points_awarded, total_points_after) "
-                "VALUES (?, ?, ?, 'ACCEPTED', 1, 0, 0)",
+                "rsvp_status, attended, points_awarded, total_points_after, seat_kind) "
+                "VALUES (?, ?, ?, 'ACCEPTED', 1, 0, 0, 'FULL_TIME')",
                 (round_id(PRO, 2), PRO, profile),
             )
         await db.execute(

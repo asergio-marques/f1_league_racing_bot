@@ -113,7 +113,7 @@ async def _reserves(league: SeasonLeague, *, rhea: Any, sam: Any) -> None:
         )
         await league.write(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, accepted_at) VALUES (?, ?, ?, 'ACCEPTED', ?)",
+            "rsvp_status, accepted_at, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', ?, 'FULL_TIME')",
             ROUND_3, PRO, profile, accepted.isoformat(),
         )
 

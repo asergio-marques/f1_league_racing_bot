@@ -223,7 +223,7 @@ async def _second_division(league: _League) -> None:
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (OTHER_ROUND, OTHER_DIVISION, DRIVER_PROFILE),
         )
         await db.commit()
@@ -244,7 +244,7 @@ async def _two_divisions(tmp_path: Any, *, rsvp: str = "ACCEPTED") -> _League:
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (2, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (2, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (DIVISION_ID, DRIVER_PROFILE),
         )
         await db.commit()
@@ -871,7 +871,7 @@ async def _a_crowd_seated(league: _League) -> list[str]:
             for round_id in (1, 2):
                 await db.execute(
                     "INSERT INTO driver_round_attendance (round_id, division_id, "
-                    "driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+                    "driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
                     (round_id, DIVISION_ID, profile),
                 )
         await db.commit()

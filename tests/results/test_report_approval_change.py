@@ -1541,7 +1541,7 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, total_points_after) VALUES (?, ?, ?, 'ACCEPTED', 1, 4)",
+                "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, 4, 'FULL_TIME')",
                 (OTHER_ROUND_ID, OTHER_DIVISION_ID, MAX_PROFILE),
             )
             await db.commit()
@@ -1705,7 +1705,7 @@ async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
             (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
         )
         await db.commit()
@@ -1816,7 +1816,7 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 2")
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
         )
         await db.execute(

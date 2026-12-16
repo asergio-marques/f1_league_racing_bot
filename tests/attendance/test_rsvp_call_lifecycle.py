@@ -176,7 +176,7 @@ async def _seed_answers(db_path: str, answers: dict[int, str]) -> None:
         for profile_id, status in answers.items():
             await db.execute(
                 "INSERT INTO driver_round_attendance "
-                "(round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, ?, ?)",
+                "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
                 (ROUND_ID, DIVISION_ID, profile_id, status),
             )
         await db.commit()
@@ -709,8 +709,8 @@ async def _accept(db_path: str, profile_id: int, at: datetime) -> None:
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status, accepted_at) "
-            "VALUES (?, ?, ?, 'ACCEPTED', ?)",
+            "(round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind) "
+            "VALUES (?, ?, ?, 'ACCEPTED', ?, 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, profile_id, at.isoformat()),
         )
         await db.commit()
@@ -720,8 +720,8 @@ async def _decline(db_path: str, profile_id: int) -> None:
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status) "
-            "VALUES (?, ?, ?, 'DECLINED')",
+            "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) "
+            "VALUES (?, ?, ?, 'DECLINED', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, profile_id),
         )
         await db.commit()
@@ -1011,7 +1011,7 @@ async def test_reopening_a_check_in_on_the_connection_handed_commits_nothing(tmp
         for profile_id, team_id, standby in ((RESERVE_PROFILE, 10, 0), (STANDBY_PROFILE, None, 1)):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, assigned_team_id, is_standby) VALUES (?, ?, ?, 'ACCEPTED', ?, ?)",
+                "rsvp_status, assigned_team_id, is_standby, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', ?, ?, 'FULL_TIME')",
                 (ROUND_ID, DIVISION_ID, profile_id, team_id, standby),
             )
         await db.commit()
@@ -1050,7 +1050,7 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
         for profile_id, team_id, standby in ((RESERVE_PROFILE, 10, 0), (STANDBY_PROFILE, None, 1)):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, assigned_team_id, is_standby) VALUES (?, ?, ?, 'ACCEPTED', ?, ?)",
+                "rsvp_status, assigned_team_id, is_standby, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', ?, ?, 'FULL_TIME')",
                 (ROUND_ID, DIVISION_ID, profile_id, team_id, standby),
             )
         await db.execute(

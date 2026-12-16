@@ -192,7 +192,7 @@ async def _second_call(league: Any) -> None:
     )
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-        "rsvp_status) VALUES (?, ?, ?, 'DECLINED')",
+        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'DECLINED', 'FULL_TIME')",
         R4, PRO, profile_id(LEWIS),
     )
     for message_id in R4_CALL:

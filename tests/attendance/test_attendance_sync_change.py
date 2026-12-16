@@ -169,7 +169,7 @@ async def _league(tmp_path, *, rounds: dict[int, str] | None = None,
             if status == "FINAL":
                 await db.execute(
                     "INSERT INTO driver_round_attendance (round_id, division_id, "
-                    "driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+                    "driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
                     (number, DIVISION_ID, DRIVER_PROFILE),
                 )
         await db.execute(
@@ -576,7 +576,7 @@ async def test_a_sanction_the_sync_cannot_apply_never_stops_the_others(tmp_path,
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (1, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (1, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (DIVISION_ID, other_profile),
         )
         await db.commit()
@@ -845,8 +845,8 @@ async def test_a_sync_s_sack_of_a_driver_in_two_divisions_posts_both_lineups(
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, points_awarded, total_points_after) "
-                "VALUES (201, ?, ?, 'ACCEPTED', 1, 0, 0)",
+                "rsvp_status, attended, points_awarded, total_points_after, seat_kind) "
+                "VALUES (201, ?, ?, 'ACCEPTED', 1, 0, 0, 'FULL_TIME')",
                 (OTHER_DIVISION, DRIVER_PROFILE),
             )
         await db.commit()

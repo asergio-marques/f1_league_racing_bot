@@ -102,7 +102,7 @@ async def _add_driver(db, *, profile_id, user_id, team_instance_id, division_id=
 async def _add_dra(db, *, round_id, division_id=10, driver_profile_id, rsvp_status="NO_RSVP"):
     """Insert a driver_round_attendance row."""
     await db.execute(
-        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, ?, ?)",
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
         (round_id, division_id, driver_profile_id, rsvp_status),
     )
 
@@ -306,8 +306,8 @@ async def _make_single_driver_db(tmp_path, *, rsvp_status: str, attended: int) -
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=1)
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status, attended) "
-            "VALUES (1, 10, 1, ?, ?)",
+            "(round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) "
+            "VALUES (1, 10, 1, ?, ?, 'FULL_TIME')",
             (rsvp_status, attended),
         )
         await db.commit()
@@ -397,7 +397,7 @@ async def test_point_distribution_all_scenarios(tmp_path):
         for profile_id, rsvp, att, _ in scenarios:
             await _add_driver(db, profile_id=profile_id, user_id=1000 + profile_id, team_instance_id=1)
             await db.execute(
-                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (1, 10, ?, ?, ?)",
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (1, 10, ?, ?, ?, 'FULL_TIME')",
                 (profile_id, rsvp, att),
             )
         await db.commit()
@@ -431,7 +431,7 @@ async def test_point_distribution_with_pardons(tmp_path):
         # Driver: NO_RSVP + absent → base = 2+1 = 3; with NO_RSVP pardon → net = 1
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=1)
         await db.execute(
-            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (10, 1, 10, 1, 'NO_RSVP', 0)"
+            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (10, 1, 10, 1, 'NO_RSVP', 0, 'FULL_TIME')"
         )
         # Stage NO_RSVP pardon only
         await db.execute(
@@ -465,13 +465,13 @@ async def test_total_points_after_accumulates_across_rounds(tmp_path):
         # Round 1 — already finalized — driver earned 2 points
         await _add_round(db, round_id=1, round_number=1, status="AWAITING_APPEAL_VERDICTS")
         await db.execute(
-            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, points_awarded, total_points_after) VALUES (1, 10, 1, 'NO_RSVP', 1, 2, 2)"
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, points_awarded, total_points_after, seat_kind) VALUES (1, 10, 1, 'NO_RSVP', 1, 2, 2, 'FULL_TIME')"
         )
 
         # Round 2 — being finalized now
         await _add_round(db, round_id=2, round_number=2, status="AWAITING_APPEAL_VERDICTS")
         await db.execute(
-            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (2, 10, 1, 'NO_RSVP', 1)"
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (2, 10, 1, 'NO_RSVP', 1, 'FULL_TIME')"
         )
         await db.commit()
 
@@ -512,8 +512,8 @@ async def _make_reserve_driver_db(
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=2)
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(id, round_id, division_id, driver_profile_id, rsvp_status, attended, assigned_team_id) "
-            "VALUES (10, 1, 10, 1, ?, ?, ?)",
+            "(id, round_id, division_id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind) "
+            "VALUES (10, 1, 10, 1, ?, ?, ?, 'FULL_TIME')",
             (rsvp_status, attended, assigned_team_id),
         )
         if with_no_show_pardon:
@@ -631,7 +631,7 @@ async def test_amendment_recalculation_preserves_pardons(tmp_path):
         await _add_round(db, round_id=1, round_number=1, status="AWAITING_APPEAL_VERDICTS")
         # DRA row with id=10 — driver was absent with NO_RSVP
         await db.execute(
-            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (10, 1, 10, 1, 'NO_RSVP', 0)"
+            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (10, 1, 10, 1, 'NO_RSVP', 0, 'FULL_TIME')"
         )
         # Pre-existing pardon from before amendment
         await db.execute(
@@ -743,8 +743,8 @@ async def _make_two_round_db(tmp_path):
             round_ids.append(round_id)
             await db.execute(
                 "INSERT INTO driver_round_attendance "
-                "(round_id, division_id, driver_profile_id, rsvp_status, attended) "
-                "VALUES (?, ?, ?, 'NO_RSVP', 0)",
+                "(round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) "
+                "VALUES (?, ?, ?, 'NO_RSVP', 0, 'FULL_TIME')",
                 (round_id, division_id, profile_id),
             )
         await db.commit()

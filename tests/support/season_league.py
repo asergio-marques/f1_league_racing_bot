@@ -929,7 +929,7 @@ async def ongoing_league(
         for user_id, answer in ((LEWIS, "ACCEPTED"), (MAX, "NO_RSVP")):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status) VALUES (?, ?, ?, ?)",
+                "rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
                 (round_id(PRO, 3), PRO, profile_id(user_id), answer),
             )
         await db.execute("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
@@ -1088,7 +1088,7 @@ async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, total_points_after) VALUES (?, ?, ?, 'NO_RSVP', 1, 3)",
+                "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 3, 'FULL_TIME')",
                 (rid, division, profile_id(user_id)),
             )
         await set_standings_message_id_on(
