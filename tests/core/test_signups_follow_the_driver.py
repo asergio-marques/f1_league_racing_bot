@@ -182,14 +182,21 @@ async def _approvals(db_path: str) -> int:
         return (await cursor.fetchone())[0]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#878: the approval does not yet make its signup's nationality the driver's, so the "
+    "turn-down leaves them read with B's rejected answer",
+)
 async def test_a_turned_down_signup_no_longer_outranks_the_others(tmp_path):
     """The signup specification: a signup ceases to be approved when the approved driver is turned
-    down. The signup module is on; the driver's signup on their past account A is approved, and a
-    later one on their current account B was rejected. Signup's part of core's
-    driver-turned-down hook, `driver_turned_down_on`, is called on a connection, as core's save
-    would call it, and the connection commits. A's signup no longer outranks B's: the
-    driver's nationality is read from B's (BR), and no signup of theirs is approved."""
-    from leaguebot.signup.services.signup_module_service import driver_turned_down_on
+    down. The signup module is on; the driver's signup on their past account A, giving PT, is
+    approved, and a later one on their current account B, giving BR, was rejected. Signup's part
+    of core's driver-turned-down hook, `driver_turned_down_on`, is called on a connection, as
+    core's save would call it, and the connection commits. A's signup no longer outranks B's:
+    signup names the driver from B's (Rejected Answers), and no signup of theirs is approved. The
+    driver's nationality, which the approval made PT, stands, by either account (#878: "No, it
+    stays")."""
+    from leaguebot.signup.services.signup_module_service import driver_names, driver_turned_down_on
 
     db_path, profile_id = await _make_db(tmp_path)
     await _signup_on(db_path)
@@ -200,8 +207,11 @@ async def test_a_turned_down_signup_no_longer_outranks_the_others(tmp_path):
         await driver_turned_down_on(db, profile_id)
         await db.commit()
 
-    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "BR"
+    handed = await driver_names(SignupModuleService(db_path), [profile_id])
+    assert handed.drivers[profile_id].name == "Rejected Answers"
     assert await _approvals(db_path) == 0
+    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "PT"
+    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "PT"
 
 
 async def _rolled_back(db_path: str, profile_id: int) -> None:
