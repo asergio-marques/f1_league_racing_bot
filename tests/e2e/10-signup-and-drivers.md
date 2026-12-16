@@ -8,7 +8,8 @@ account; the review panel, with one signup approved, one rejected and one sent b
 correction and approved once corrected; `/test-mode roster sign-up-bulk`, the quick route; then
 `/signup close`, `/driver assign`, a refused `/driver assign-bulk` and the mid-season confirmation of the placements; and last
 `/driver sack` and `/driver move` on fake drivers, and a further seat in another division given
-two seated drivers mid-season, confirmed at once, by `/driver assign` and `/driver assign-bulk`. Every post and line of the signup names a fake
+two seated drivers mid-season, confirmed at once, by `/driver assign` and `/driver assign-bulk`, and
+`/driver nationality` refused while the signup module is on. Every post and line of the signup names a fake
 driver by its test name, never by a mention. Read [the README](README.md) first for the step format and how to
 report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture**
 throughout, every name, value and driver, and its conventions for the acknowledgement and the
@@ -984,17 +985,29 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         Yuri Yashin (<@9000000000000000048>) → Reserve in Division 1 (confirmed at once)
       ```
 
+52. **A nationality while the signup module is on.** With the signup module on, a driver's
+    nationality is the one their approved signup gives: Yuri Yashin's is Japanese, from step 37.
+    `/driver nationality` sets one only while the module is off, so it is refused here, a value
+    and a clear alike.
+
+    **Do:** `/driver nationality user:<@9000000000000000048> nationality:Italian`
+
+    **Expect:**
+    - **Reply:** ``⛔ The signup module is on, so a driver's nationality is the one their approved signup gives. `/driver nationality` sets one only while the signup module is off.``
+    - **Log:** ``⛔ `/driver nationality` refused for <you> — The signup module is on, so a driver's nationality is the one their approved signup gives. `/driver nationality` sets one only while the signup module is off.``
+    - Nothing is asked of the change queue, and Yuri Yashin still holds Japanese.
+
 ---
 
 ## Part K — Restoring the base
 
-52. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore` and
+53. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore` and
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 4: still `Readable: yes` and locked; `Started on a restored
     database.` in the host's log.
 
-53. **Do:** `/signup config view`
+54. **Do:** `/signup config view`
 
     **Expect:** as step 5: `Open: **No**`. The window, the five fake drivers and their
     signups, and every placement of Parts I and J are gone from the bot.
