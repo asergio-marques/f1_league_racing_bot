@@ -1433,8 +1433,8 @@ class ImageDrawing:
 
         lines += await self._portrait_review_lines(config)
 
-        # The nationality switch, stated whatever the module's own switch says, as it governs
-        # either way; on where no configuration is held, its default.
+        # The nationality switch, read from the stored value, which defaults to on where no
+        # configuration is held.
         accepted = True if config is None else config.nationality_accepted
         icon, state = ("✅", "on") if accepted else ("❌", "off")
         lines.append(f"  {icon} Nationality switch: {state}")
