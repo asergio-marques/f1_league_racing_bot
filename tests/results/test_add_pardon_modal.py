@@ -210,16 +210,25 @@ def _drivers(*user_ids: int, count: int = 0):
     many, Rafael Rossi among them, so many that the form types the driver's name instead."""
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
-    rossi = DriverChoice(user_id=DRIVER_USER_ID, label="Rafael Rossi", account_name="rrossi")
+    rossi = DriverChoice(
+        user_id=DRIVER_USER_ID, label="Rafael Rossi", account_name="rrossi",
+        accounts=frozenset({DRIVER_USER_ID}),
+    )
     if count:
         return [rossi, *(
-            DriverChoice(user_id=5000 + n, label=f"Driver {n}", account_name=f"driver{n}")
+            DriverChoice(
+                user_id=5000 + n, label=f"Driver {n}", account_name=f"driver{n}",
+                accounts=frozenset({5000 + n}),
+            )
             for n in range(1, count)
         )]
     return [
         rossi,
         *(
-            DriverChoice(user_id=user_id, label=str(user_id), account_name=None)
+            DriverChoice(
+                user_id=user_id, label=str(user_id), account_name=None,
+                accounts=frozenset({user_id}),
+            )
             for user_id in user_ids if user_id != DRIVER_USER_ID
         ),
     ]
@@ -630,13 +639,13 @@ async def test_a_superseded_result_does_not_count_as_being_there(tmp_path):
 async def test_a_driver_with_no_profile_here_is_refused(tmp_path):
     """The steward chooses a driver (900000009) the server holds no profile for: the form can
     stand open across a change to the roster, so the driver chosen is looked up again on submit,
-    and one who resolves to nobody is refused."""
+    and one who resolves to nobody is refused, naming the driver by mention (#593)."""
     db_path = await _make_db(tmp_path, name="refuse_noprofile")
     state = _state(db_path)
 
     interaction, _ = await _submit(state, driver_id=900000009)
 
-    assert "No driver profile found" in _replied(interaction)
+    assert "No driver profile found for <@900000009>" in _replied(interaction)
     assert state.staged_pardons == []
 
 

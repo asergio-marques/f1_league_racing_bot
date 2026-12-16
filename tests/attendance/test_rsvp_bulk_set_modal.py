@@ -11,11 +11,12 @@ the whole paste to fix one character. So the contract is partial success, and ev
 reported by its own number — a list of errors that did not say *which* line would be no better
 than refusing.
 
-**Five ways a line can be wrong, and each says which.** No comma, a non-numeric id, a status
-that is not one of the three, an id nobody in this server has a profile for, and a driver with
-no attendance row for this round. They are different mistakes with different fixes, so they are
-tested separately rather than as "an error is reported": a maintainer told only "line 4 is
-invalid" has to guess between an id they mistyped and a driver who is not in this division.
+**Five ways a line can be wrong, and each says which.** No comma, a driver given as anything
+but a mention (`<@id>`, #593), a status that is not one of the three, a mention of an account
+nobody in this server has a profile for, and a driver with no attendance row for this round.
+They are different mistakes with different fixes, so they are tested separately rather than as
+"an error is reported": a maintainer told only "line 4 is invalid" has to guess between an id
+they mistyped and a driver who is not in this division.
 
 **The status vocabulary is the maintainer's, not the database's.** `accept` and `accepted` both
 mean `ACCEPTED`, and case does not matter, because this is typed by hand under time pressure
@@ -75,6 +76,7 @@ EMBED_MESSAGE = 800
 
 #: discord_user_id -> driver_profile_id, for the two drivers the fixture seeds.
 DRIVERS = {900000001: 31, 900000002: 32}
+
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -296,7 +298,7 @@ async def _applied(bot) -> list[tuple[int, str]]:
 async def test_a_single_entry_is_applied(tmp_path):
     bot = await _bot(await _make_db(tmp_path))
 
-    interaction, _ = await _submit(bot, "900000001, accept")
+    interaction, _ = await _submit(bot, "<@900000001>, accept")
 
     assert (await _applied(bot)) == [(31, "ACCEPTED")]
     assert "Applied 1 update(s)" in _replied(interaction)
@@ -307,7 +309,7 @@ async def test_every_entry_of_a_paste_is_applied(tmp_path):
     whole reason the modal exists."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_many"))
 
-    await _submit(bot, "900000001, accept\n900000002, decline")
+    await _submit(bot, "<@900000001>, accept\n<@900000002>, decline")
 
     assert (await _applied(bot)) == [(31, "ACCEPTED"), (32, "DECLINED")]
 
@@ -329,7 +331,7 @@ async def test_the_vocabulary_is_the_maintainers(tmp_path, typed, stored):
     participle are accepted, and the status is read regardless of case."""
     bot = await _bot(await _make_db(tmp_path, name=f"bulk_{typed}"))
 
-    await _submit(bot, f"900000001, {typed}")
+    await _submit(bot, f"<@900000001>, {typed}")
 
     assert (await _applied(bot)) == [(31, stored)]
 
@@ -339,7 +341,7 @@ async def test_surrounding_whitespace_is_ignored(tmp_path):
     would be a puzzle rather than a message."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_spaces"))
 
-    await _submit(bot, "   900000001 ,   accept   ")
+    await _submit(bot, "   <@900000001> ,   accept   ")
 
     assert (await _applied(bot)) == [(31, "ACCEPTED")]
 
@@ -348,7 +350,7 @@ async def test_blank_lines_are_skipped_silently(tmp_path):
     """They are how a paste is spaced, not a mistake to report."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_blanks"))
 
-    interaction, _ = await _submit(bot, "900000001, accept\n\n   \n900000002, accept")
+    interaction, _ = await _submit(bot, "<@900000001>, accept\n\n   \n<@900000002>, accept")
 
     assert len((await _applied(bot))) == 2
     assert "Errors" not in _replied(interaction)
@@ -359,7 +361,7 @@ async def test_a_status_containing_a_comma_is_kept_whole(tmp_path):
     error name the whole status a maintainer typed rather than its first word."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_comma"))
 
-    interaction, _ = await _submit(bot, "900000001, accept, maybe")
+    interaction, _ = await _submit(bot, "<@900000001>, accept, maybe")
 
     assert "accept, maybe" in _replied(interaction)
 
@@ -369,11 +371,11 @@ async def test_the_reply_lists_what_was_applied(tmp_path):
     count — the point of the paste is the arrangement it produces."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_reply"))
 
-    interaction, _ = await _submit(bot, "900000001, accept\n900000002, tentative")
+    interaction, _ = await _submit(bot, "<@900000001>, accept\n<@900000002>, tentative")
 
     replied = _replied(interaction)
-    assert "900000001` → accepted" in replied
-    assert "900000002` → tentative" in replied
+    assert "`<@900000001>` → accepted" in replied
+    assert "`<@900000002>` → tentative" in replied
     assert "Pro" in replied
 
 
@@ -385,18 +387,40 @@ async def test_the_reply_lists_what_was_applied(tmp_path):
 async def test_a_line_without_a_comma_is_refused(tmp_path):
     bot = await _bot(await _make_db(tmp_path, name="bulk_nocomma"))
 
-    interaction, _ = await _submit(bot, "900000001 accept")
+    interaction, _ = await _submit(bot, "<@900000001> accept")
 
-    assert "Line 1: expected `ID, status`" in _replied(interaction)
+    assert "Line 1: expected `<@driver>, status`" in _replied(interaction)
     assert (await _applied(bot)) == []
 
 
-async def test_a_non_numeric_id_is_refused(tmp_path):
+async def test_the_form_asks_for_a_mention_per_line():
+    """A maintainer opens `/attendance test rsvp`'s form for Pro. Its field is labelled
+    "Mention, status — one entry per line", and its example lines each name a driver by mention
+    (`<@900000001>, accept` first), none by a bare ID, so the form never invites what it refuses."""
+    modal = _RsvpBulkSetModal(
+        division_name="Pro",
+        division_id=DIVISION_ID,
+        round_id=ROUND_ID,
+        embed_message_id=EMBED_MESSAGE,
+        bot=MagicMock(),
+    )
+
+    assert modal.entries.label == "Mention, status — one entry per line"
+    placeholder = modal.entries.placeholder or ""
+    assert placeholder.startswith("<@900000001>, accept")
+    lines = placeholder.splitlines()
+    assert lines and all(re.fullmatch(r"<@\d+>, \w+", line) for line in lines)
+
+
+@pytest.mark.parametrize("typed", ["driver-one", "900000001"], ids=["a-name", "a-bare-id"])
+async def test_anything_but_a_mention_is_refused(tmp_path, typed):
+    """A driver is named by mention alone: a name, or Lewis's account (900000001) typed as a
+    bare ID, is reported as not a mention, quoting what was typed, and nothing is set."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_badid"))
 
-    interaction, _ = await _submit(bot, "driver-one, accept")
+    interaction, _ = await _submit(bot, f"{typed}, accept")
 
-    assert "not a valid numeric ID" in _replied(interaction)
+    assert f"Line 1: `{typed}` is not a mention" in _replied(interaction)
     assert (await _applied(bot)) == []
 
 
@@ -405,7 +429,7 @@ async def test_an_unknown_status_is_refused_and_the_options_given(tmp_path):
     than to be told their guess was wrong."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_badstatus"))
 
-    interaction, _ = await _submit(bot, "900000001, yes")
+    interaction, _ = await _submit(bot, "<@900000001>, yes")
 
     replied = _replied(interaction)
     assert "unknown status `yes`" in replied
@@ -417,9 +441,9 @@ async def test_an_id_with_no_driver_profile_is_refused(tmp_path):
     driver in the wrong division, and they are fixed differently."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_noprofile"))
 
-    interaction, _ = await _submit(bot, "900000009, accept")
+    interaction, _ = await _submit(bot, "<@900000009>, accept")
 
-    assert "no driver profile for ID `900000009`" in _replied(interaction)
+    assert "no driver profile for `<@900000009>`" in _replied(interaction)
     assert (await _applied(bot)) == []
 
 
@@ -428,7 +452,7 @@ async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     a status on."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_norow"), attendance_rows={31})
 
-    interaction, _ = await _submit(bot, "900000002, accept")
+    interaction, _ = await _submit(bot, "<@900000002>, accept")
 
     assert "no attendance row for this round" in _replied(interaction)
     assert (await _applied(bot)) == []
@@ -445,7 +469,7 @@ async def test_a_bad_line_does_not_stop_the_good_ones(tmp_path):
     bot = await _bot(await _make_db(tmp_path, name="bulk_partial"))
 
     interaction, _ = await _submit(
-        bot, "900000001, accept\nrubbish\n900000002, decline"
+        bot, "<@900000001>, accept\nrubbish\n<@900000002>, decline"
     )
 
     assert (await _applied(bot)) == [(31, "ACCEPTED"), (32, "DECLINED")]
@@ -458,7 +482,7 @@ async def test_an_error_names_the_line_it_was_on(tmp_path):
     whole paste."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_lineno"))
 
-    interaction, _ = await _submit(bot, "900000001, accept\n900000002, maybe")
+    interaction, _ = await _submit(bot, "<@900000001>, accept\n<@900000002>, maybe")
 
     assert "Line 2:" in _replied(interaction)
 
@@ -468,7 +492,7 @@ async def test_line_numbers_count_blank_lines_too(tmp_path):
     blanks would point at the wrong line of their own text."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_lineno_blank"))
 
-    interaction, _ = await _submit(bot, "\n\n900000001, maybe")
+    interaction, _ = await _submit(bot, "\n\n<@900000001>, maybe")
 
     assert "Line 3:" in _replied(interaction)
 
@@ -494,7 +518,7 @@ async def test_the_embed_is_rebuilt_once_for_the_whole_paste(tmp_path):
     channel = _channel()
     bot = await _bot(await _make_db(tmp_path, name="bulk_rebuild"), channel=channel)
 
-    _, rebuild = await _submit(bot, "900000001, accept\n900000002, decline")
+    _, rebuild = await _submit(bot, "<@900000001>, accept\n<@900000002>, decline")
 
     rebuild.assert_awaited_once()
     channel._message.edit.assert_awaited_once()
@@ -520,7 +544,7 @@ async def test_a_failed_rebuild_does_not_fail_the_updates(tmp_path):
         channel=_channel(refuses=True),
     )
 
-    await _submit(bot, "900000001, accept")
+    await _submit(bot, "<@900000001>, accept")
 
     assert (await _applied(bot)) == [(31, "ACCEPTED")]
     stopped = await stopped_job(bot.db_path)
@@ -533,7 +557,7 @@ async def test_a_missing_embed_channel_does_not_fail_the_updates(tmp_path):
     stopped, and the answer is applied."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_nochannel"), channel=None)
 
-    interaction, _ = await _submit(bot, "900000001, accept")
+    interaction, _ = await _submit(bot, "<@900000001>, accept")
 
     assert (await _applied(bot)) == [(31, "ACCEPTED")]
     assert "Applied 1 update(s)" in _replied(interaction)
@@ -544,24 +568,25 @@ async def test_the_changes_are_logged(tmp_path):
     """Test mode changes what a league's data says, so the log is what distinguishes a
     rehearsal's state from a real one afterwards. Pro's round 1 (stored as round 21) answered
     for one driver: the line names the division, the round by its number, never its database
-    id, and the driver."""
+    id, and the driver by the mention typed, left bare for the log writer to put in code once,
+    as it does every mention a log line carries (#593)."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_log"))
 
-    await _submit(bot, "900000001, accept")
+    await _submit(bot, "<@900000001>, accept")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
     assert "/attendance test rsvp" in logged
     assert "Pro" in logged
     assert "  round: 1" in logged.splitlines()
     assert "round_id:" not in logged
-    assert "900000001" in logged
+    assert "  changes: <@900000001> → accepted" in logged.splitlines()
 
 
 async def test_the_changes_are_logged_as_attendance_test_rsvp(tmp_path):
     """The log names the command a maintainer now types, the attendance module's test tool."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_log_name"))
 
-    await _submit(bot, "900000001, accept")
+    await _submit(bot, "<@900000001>, accept")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
     assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
@@ -582,7 +607,7 @@ async def test_a_paste_with_nothing_applied_records_its_refusal(tmp_path):
         "\u26d4 the \u201cBulk Set RSVP Statuses\u201d form for Pro refused for "
         "Maintainer (<@77>) \u2014 "
     )
-    assert "Line 1: expected `ID, status`" in logged[0]
+    assert "Line 1: expected `<@driver>, status`" in logged[0]
 
 
 # ---------------------------------------------------------------------------
@@ -632,7 +657,7 @@ async def test_a_form_whose_state_changed_while_open_is_refused(tmp_path, change
     bot = await _bot(await _make_db(tmp_path, name="bulk_stale"), channel=channel)
     await change(bot)
 
-    interaction, rebuild = await _submit(bot, "900000001, accept")
+    interaction, rebuild = await _submit(bot, "<@900000001>, accept")
 
     assert reply in _replied(interaction)
     assert (await _applied(bot)) == []
@@ -651,16 +676,24 @@ async def test_a_form_whose_state_changed_while_open_is_refused(tmp_path, change
 
 
 async def test_a_paste_with_every_entry_rejected_records_each_one(tmp_path):
-    """A10: the reply is unchanged, and the one refusal line lists every entry turned away."""
-    bot = await _bot(await _make_db(tmp_path, name="bulk_allbad_log"))
+    """A10: the reply is unchanged, and the one refusal line lists every entry turned away. A
+    paste of a line with no comma, one with an unknown status, a mention of an account with no
+    driver profile and a mention of a driver (900000002) with no attendance row this round: the
+    line names each, the mentions left bare for the log writer to put in code once, as it does
+    every mention a log line carries (#593)."""
+    bot = await _bot(await _make_db(tmp_path, name="bulk_allbad_log"), attendance_rows={31})
 
-    interaction, _ = await _submit(bot, "rubbish\n123, maybe")
+    interaction, _ = await _submit(
+        bot, "rubbish\n<@123>, maybe\n<@900000009>, accept\n<@900000002>, accept"
+    )
 
     assert "Errors" in _replied(interaction)
     logged = [str(c.args[0]) for c in bot.output_router.post_log.await_args_list]
     assert len(logged) == 1
     assert "Line 1:" in logged[0]
     assert "Line 2:" in logged[0]
+    assert "Line 3: no driver profile for <@900000009>" in logged[0]
+    assert "Line 4: driver <@900000002> has no attendance row for this round" in logged[0]
 
 
 async def test_an_empty_paste_records_that_nothing_changed(tmp_path):
@@ -683,11 +716,11 @@ async def test_a_part_applied_paste_names_what_it_passed_over(tmp_path):
     """A12: the success line lists every entry passed over beside those applied."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_part_log"))
 
-    await _submit(bot, "900000001, accept\nrubbish")
+    await _submit(bot, "<@900000001>, accept\nrubbish")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
     assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
-    assert "passed over: Line 2: expected `ID, status`" in logged
+    assert "passed over: Line 2: expected `<@driver>, status`" in logged
 
 
 @pytest.mark.parametrize(
@@ -699,7 +732,7 @@ async def test_a_call_not_redrawn_is_named_in_the_line(tmp_path, channel):
     (`test_a_failed_rebuild_does_not_fail_the_updates`)."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_noredraw_log"), channel=channel)
 
-    await _submit(bot, "900000001, accept")
+    await _submit(bot, "<@900000001>, accept")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
     assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
@@ -710,7 +743,7 @@ async def test_a_call_redrawn_is_not_named_as_failed(tmp_path):
     """A13's counterpart: a call redrawn says nothing of a redraw."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_redraw_log"), channel=_channel())
 
-    await _submit(bot, "900000001, accept")
+    await _submit(bot, "<@900000001>, accept")
 
     assert "call not redrawn" not in str(bot.output_router.post_log.await_args.args[0])
 
@@ -725,7 +758,7 @@ async def test_an_entry_not_saved_is_passed_over(tmp_path):
     cannot be applied: it is neither counted, listed nor logged as applied."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_unsaved"), saved={31})
 
-    interaction, _ = await _submit(bot, "900000001, accept\n900000002, decline")
+    interaction, _ = await _submit(bot, "<@900000001>, accept\n<@900000002>, decline")
 
     replied = _replied(interaction)
     applied, _, errors = replied.partition("Errors")
@@ -739,7 +772,8 @@ async def test_an_entry_not_saved_is_passed_over(tmp_path):
     changes = next(line for line in logged.splitlines() if line.startswith("  changes: "))
     assert "900000002" not in changes
     passed_over = next(line for line in logged.splitlines() if line.startswith("  passed over: "))
-    assert "Line 2:" in passed_over and "900000002" in passed_over
+    # The mention is left bare, for the log writer to put in code once (#593).
+    assert "Line 2: the answer for <@900000002> could not be saved" in passed_over
 
 
 async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
@@ -750,7 +784,7 @@ async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
         await _make_db(tmp_path, name="bulk_none_saved"), channel=channel, saved=set()
     )
 
-    interaction, rebuild = await _submit(bot, "900000001, accept\n900000002, decline")
+    interaction, rebuild = await _submit(bot, "<@900000001>, accept\n<@900000002>, decline")
 
     replied = _replied(interaction)
     assert "Applied" not in replied
@@ -779,7 +813,7 @@ async def test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read(tmp_pa
     queue_now = datetime.now(timezone.utc) + timedelta(hours=1)
     league_queue(bot, bot.db_path, now=queue_now)
 
-    await _submit(bot, "900000001, accept\n900000002, accept")
+    await _submit(bot, "<@900000001>, accept\n<@900000002>, accept")
 
     async with get_connection(bot.db_path) as db:
         cursor = await db.execute(

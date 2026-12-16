@@ -107,8 +107,8 @@ Discord timestamp, `<t:<unix time>:F>`, which Discord shows in your own time zon
      ```
      **Division 1**
        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Hungaroring     · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 3 · TBA             · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+       Round 2 · Hungaroring · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+       Round 3 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
      ```
      and Division 2 its three rounds, `Autodromo Nazionale Monza`,
      `Circuit de Spa-Francorchamps` and `Circuit Zandvoort`, on `<YEAR+1>-03-01`, `-03-08` and
@@ -504,8 +504,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
       ```
       **Division 1**
         Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 2 · TBA             · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring     · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
       ```
       Every mark of the moved round ⏳, not ⚠️: the amendment took its timed work down and armed
       it again for `<YEAR+1>-03-22`. Division 2 is as in step 5; a format leaves the moment alone.
@@ -650,22 +650,22 @@ round has started cannot be reached with a round dated a year ahead.
       `📍 Location` `Silverstone Circuit`, every driver `()`, and the three buttons.
 
 42. **Do:** `/attendance test rsvp division:Division 1`. In the form **Bulk Set RSVP Statuses**,
-    paste into **ID, status — one entry per line**, and submit:
+    paste into **Mention, status — one entry per line**, and submit:
 
     ```
-    9000000000000000001, accept
-    9000000000000000002, decline
-    9000000000000000003, tentative
+    <@9000000000000000001>, accept
+    <@9000000000000000002>, decline
+    <@9000000000000000003>, tentative
     ```
 
     **Expect:**
-    - **Ack:** `setting 3 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 3 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 3 update(s) in **Division 1**:
-        `9000000000000000001` → accepted
-        `9000000000000000002` → declined
-        `9000000000000000003` → tentative
+        `<@9000000000000000001>` → accepted
+        `<@9000000000000000002>` → declined
+        `<@9000000000000000003>` → tentative
       🔄 The check-in call is redrawn on the change queue.
       ```
     - **Posts** (`#d1-rsvp`): the call edited: `(✅)` beside Adam Archer, `(❌)` beside Bruno
@@ -676,7 +676,7 @@ round has started cannot be reached with a round dated a year ahead.
         division: Division 1
         round: 1
         updates: 3
-        changes: `9000000000000000001` → accepted, `9000000000000000002` → declined, `9000000000000000003` → tentative
+        changes: `<@9000000000000000001>` → accepted, `<@9000000000000000002>` → declined, `<@9000000000000000003>` → tentative
       ```
 
 43. **Do:** `/round amend division_name:Division 1 round_number:1 track:3`
@@ -905,8 +905,8 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Reply:** the two cancelled rounds are gone from it:
       ```
       **Division 1**
-        Round 2 · TBA             · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring     · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
 
       **Division 2**
         Round 1 · Autodromo Nazionale Monza · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
@@ -927,7 +927,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       <you> | /test-mode advance | Success
         phase: cancellation notes
         division: Division 1
-        round: Round 1
+        round: 1
       ```
     - **Posts**, each silently, mentioning nobody:
       - `#d1-results`:
@@ -1088,8 +1088,8 @@ stays ongoing.
     - **Reply:** Division 2 is gone from it, and Division 1 is as in step 54:
       ```
       **Division 1**
-        Round 2 · TBA             · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring     · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
       ```
       and the legend.
     - **Log:** nothing; it is a view.
@@ -1106,7 +1106,7 @@ stays ongoing.
       <you> | /test-mode advance | Success
         phase: Mystery Round notice
         division: Division 1
-        round: Round 2
+        round: 2
       ```
 
 Season #1 is still ongoing in test mode: Division 1 holds rounds 2 and 3, Division 2 is

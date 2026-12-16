@@ -1,7 +1,7 @@
 """`/test-mode set-former-driver` on the change queue (#283).
 
 The command is a change on the league's lane: the driver named at the ask by the text the league
-admin typed, a mention or an ID of any account the driver has held, so that a fake driver, which no
+admin typed, a mention of any account the driver has held (#593), so that a fake driver, which no
 Discord member field can carry, is named as a real one is (#600); text naming no driver is refused
 at the ask, naming what was typed. The value is carried with it, the queue's acknowledgement its first reply, and
 one save setting the driver's former-driver flag and writing its `TEST_FORMER_DRIVER_FLAG_SET`
@@ -62,8 +62,7 @@ def _no_driver(text: str) -> str:
     """The refusal of text naming no driver, naming what was typed, as the test-mode `/driver`
     group words it."""
     return (
-        f"⛔ No driver found for `{text}`. Give a mention or an ID of any account the driver has "
-        "held."
+        f"⛔ No driver found for `{text}`. Give a mention of any account the driver has held."
     )
 
 
@@ -131,8 +130,8 @@ def _asks(league):
     return interaction
 
 
-async def _ask(league, interaction, value: bool, user: str = RACER) -> None:
-    """Admin runs the command with *value*, naming the driver by the text *user* (Racer's ID
+async def _ask(league, interaction, value: bool, user: str = f"<@{RACER}>") -> None:
+    """Admin runs the command with *value*, naming the driver by the text *user* (Racer's mention
     unless said otherwise), and nothing more: the queue is not run."""
     await undecorate(test_mode_cog.TestModeCog.set_former_driver)(
         league.cog, interaction, user, value
@@ -164,12 +163,11 @@ def _doing(value: bool, name: str = "Racer") -> str:
 @pytest.mark.parametrize(
     "former, value, named_by",
     [
-        pytest.param(False, True, "id", id="set"),
-        pytest.param(True, False, "id", id="cleared"),
+        pytest.param(False, True, "racer", id="set"),
+        pytest.param(True, False, "racer", id="cleared"),
         pytest.param(False, True, "past account", id="through an account Racer has left"),
-        pytest.param(False, False, "id", id="unchanged"),
-        pytest.param(False, True, "mention", id="by mention"),
-        pytest.param(False, True, "fake driver", id="a fake driver by its ID"),
+        pytest.param(False, False, "racer", id="unchanged"),
+        pytest.param(False, True, "fake driver", id="a fake driver by its mention"),
     ],
 )
 async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
@@ -177,11 +175,11 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
 ):
     """The core specification's former-driver flag set by hand under test mode, and its record of
     what changed. The server is in test mode; Racer holds a profile whose flag is *former*, and
-    Admin names him by his ID; in the third case Racer has since moved to another account, and
-    Admin names him by the ID of the account he left; in the fourth the flag already reads
-    *value*, and the change is saved, audited and answered all the same, as the command always
-    has; in the fifth Admin names Racer by his mention; in the sixth the driver is instead Ghost,
-    a fake driver at Not Signed Up with no member behind it, named by its ID. Admin (77) runs
+    Admin names him by his mention; in the third case Racer has since moved to another account,
+    and Admin names him by the mention of the account he left; in the fourth the flag already
+    reads *value*, and the change is saved, audited and answered all the same, as the command
+    always has; in the fifth the driver is instead Ghost, a fake driver at Not Signed Up with no
+    member behind it, named by its mention. Admin (77) runs
     `/test-mode set-former-driver` for the driver with *value*. They are answered at once with the
     queue's acknowledgement, "Setting **<name>**'s former-driver flag to **<value>**", the value
     as "yes" or "no", never True or False (#803), naming its first job, and nothing is written until the queue runs the change, of kind
@@ -202,7 +200,7 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
         await reassigned(league.db_path, RACER, RACER_NOW)
     held = GHOST if fake else RACER_NOW if named_by == "past account" else RACER
     name = "Ghost" if fake else "Racer"
-    typed = f"<@{RACER}>" if named_by == "mention" else GHOST if fake else RACER
+    typed = f"<@{GHOST}>" if fake else f"<@{RACER}>"
     interaction = _asks(league)
 
     await _ask(league, interaction, value, user=typed)
@@ -268,18 +266,19 @@ async def _test_mode_off(league) -> None:
 @pytest.mark.parametrize(
     "racer_held, meanwhile, typed, refusal",
     [
-        pytest.param(False, None, RACER, _no_driver(RACER), id="no profile"),
+        pytest.param(False, None, f"<@{RACER}>", _no_driver(f"<@{RACER}>"), id="no profile"),
         pytest.param(True, None, "nobody", _no_driver("nobody"), id="text that is no account"),
-        pytest.param(True, _test_mode_off, RACER, _NOT_IN_TEST_MODE, id="test mode off"),
+        pytest.param(True, None, RACER, _no_driver(RACER), id="a bare ID"),
+        pytest.param(True, _test_mode_off, f"<@{RACER}>", _NOT_IN_TEST_MODE, id="test mode off"),
     ],
 )
 async def test_it_is_refused_at_the_ask(league, racer_held, meanwhile, typed, refusal):
-    """The server is in test mode and Racer holds no profile, Admin naming him by his ID; or Racer
-    holds a profile whose flag is false and Admin types "nobody", which is neither a mention nor an
-    ID; or Racer holds one, test mode is switched off, and Admin names him by his ID. Admin (77)
-    runs the command with true: they are refused at once, seen by them alone, for text naming no
-    driver with "No driver found for `<what was typed>`. Give a mention or an ID of any account
-    the driver has held.", and with test mode off in the words the command has always used;
+    """The server is in test mode and Racer holds no profile, Admin naming him by his mention; or
+    Racer holds a profile whose flag is false and Admin types "nobody", which is no mention, or
+    Racer's bare ID, which names nobody since #593; or Racer holds one, test mode is switched off,
+    and Admin names him by his mention. Admin (77) runs the command with true: they are refused at
+    once, seen by them alone, for text naming no driver with "No driver found for `<what was
+    typed>`. Give a mention of any account the driver has held.", and with test mode off in the words the command has always used;
     nothing is queued or audited, Racer's flag is untouched, and the log channel takes the
     refusal line."""
     if racer_held:
@@ -301,11 +300,17 @@ async def test_it_is_refused_at_the_ask(league, racer_held, meanwhile, typed, re
     ]
 
 
-@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
+@pytest.mark.parametrize(
+    "test_mode",
+    [
+        pytest.param(True, id="test mode on"),
+        pytest.param(False, id="test mode off"),
+    ],
+)
 async def test_the_driver_field_offers_drivers_only_in_test_mode(league, test_mode):
     """Racer holds a profile, and Ghost, a fake driver, is kept. Admin (77) starts typing in the
     `user` field of the command, "gH" and nothing alike. With test mode on it offers the drivers
-    by name, "gH" offering Ghost alone by his test name; with it off, the command still shown as
+    by name, "gH" offering Ghost alone by his test name, picking him filling in his mention; with it off, the command still shown as
     every `/test-mode` command is, it offers no driver at all, so that a kept fake driver is named
     nowhere."""
     from leaguebot.core.services.drivers.driver_reference import driver_choices
@@ -331,17 +336,24 @@ async def test_the_driver_field_offers_drivers_only_in_test_mode(league, test_mo
         listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
         assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
         if typed:
-            assert [(c.name, c.value) for c in offered] == [("Ghost", GHOST)]
+            assert [(c.name, c.value) for c in offered] == [("Ghost", f"<@{GHOST}>")]
 
 
-@pytest.mark.parametrize("meanwhile", ["test mode turned off", "profile deleted"])
+@pytest.mark.parametrize(
+    "meanwhile",
+    [
+        "test mode turned off",
+        pytest.param("profile deleted"),
+    ],
+)
 async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     """The server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs the
     command for Racer with true and is acknowledged; before the queue runs it, test mode is
     switched off, or Racer's profile is deleted. The change judges again as it starts and is
     refused: nothing is saved or audited, Admin's reply becomes the refusal the command gives at
-    the ask, word for word (with the profile gone, "No driver found for `4242`", the one wording
-    the league sees for that fault), the log channel takes that refusal as its only line, and the
+    the ask, word for word (with the profile gone, "No driver found for `<@4242>`. Give a mention
+    of any account the driver has held.", naming Racer by the account he held when the change was asked, the one wording the
+    league sees for that fault), the log channel takes that refusal as its only line, and the
     queue is not stopped."""
     await _seed_racer(league.db_path, former=False)
     interaction = _asks(league)
@@ -356,7 +368,7 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
         await db.commit()
     await run_queue(league.bot)
 
-    refusal = _NOT_IN_TEST_MODE if meanwhile == "test mode turned off" else _no_driver(RACER)
+    refusal = _NOT_IN_TEST_MODE if meanwhile == "test mode turned off" else _no_driver(f"<@{RACER}>")
     assert last_said(interaction) == refusal
     assert await _flags(league.db_path) == ([False] if meanwhile == "test mode turned off" else [])
     assert await audit_rows(league.db_path) == []

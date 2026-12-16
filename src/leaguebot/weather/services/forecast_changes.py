@@ -860,7 +860,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                     f"📢 The **cancellation note** for **{division}** — **Round {number}** is on "
                     f"the change queue: it goes to the forecast channel as soon as the queue "
                     f"reaches it.",
-                    f"  phase: cancellation note\n  division: {division}\n  round: Round {number}",
+                    f"  phase: cancellation note\n  division: {division}\n  round: {number}",
                 )
             if asked is not None and asked.phase == 0:
                 if asked.change is None:
@@ -873,7 +873,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                     f"is on the change queue: it goes to the division forecast channel as soon "
                     f"as the queue reaches it.",
                     f"  phase: Mystery Round notice\n  division: {division}\n"
-                    f"  round: Round {number}",
+                    f"  round: {number}",
                 )
             if asked is None or asked.change is None:
                 # The forecast's check dropped it (A25): its race has been run. Nothing is on the

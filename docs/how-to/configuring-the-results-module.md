@@ -285,7 +285,7 @@ The prompt carries five buttons:
 
 | Button | What it does |
 |---|---|
-| **➕ Add Penalty** | Opens one form at once. Choose the session from the round's own, and the driver from the drivers in the round's results (typed by account name, test name or user ID where the round has more than 25), then give the sanction, a description and a justification. A driver absent from the chosen session's results is refused, naming the session. A form you close without submitting leaves nothing behind |
+| **➕ Add Penalty** | Opens one form at once. Choose the session from the round's own, and the driver from the drivers in the round's results (typed by account name, test name or mention where the round has more than 25, a bare ID being refused), then give the sanction, a description and a justification. A driver absent from the chosen session's results is refused, naming the session. A form you close without submitting leaves nothing behind |
 | **No Penalties / Confirm** | Move to approval with no penalty applied. If you have penalties staged, it asks whether you really mean to discard them, and the question, with **🗑️ Clear and proceed with no penalties** and **Keep it**, closes where it stands on either and when it lapses, with the cancel and the lapse recorded in the log channel. Staged attendance pardons are kept |
 | **✅ Approve** | Commit what you have staged, immediately. It is greyed out while no penalty is staged, even with pardons staged — finish with **No Penalties / Confirm** instead |
 | **🔄 Resubmit Initial Results** | Start collecting the whole round again from the first session. The results already submitted stay in place until the last session is in |

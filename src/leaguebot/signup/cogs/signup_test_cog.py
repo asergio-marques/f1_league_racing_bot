@@ -3,8 +3,8 @@
 Discord's member field is filled with a real account only, so a fake driver's ID never reaches a
 command that takes a `discord.Member`. While test mode is on, `/signup` is this group instead of
 the member one (`signup_cog`): the same commands at the same tiers, each doing what the member
-group's does (`signup_commands`), with two differences. `cancel` takes its driver as text, a mention
-or an ID, offered by name as it is typed and resolved through any account the driver has held
+group's does (`signup_commands`), with two differences. `cancel` takes its driver as text, a mention,
+offered by name as it is typed and resolved through any account the driver has held
 (`driver_reference`), so a fake driver's signup may be ended; and `start`, which the member group
 has not, starts a fake driver's signup in the stead of the Sign Up press it cannot make.
 
@@ -268,7 +268,7 @@ class SignupTestCog(commands.Cog):
         name="cancel",
         description="End the signup a driver has under way.",
     )
-    @app_commands.describe(user="The driver whose signup to end: a mention or an ID.")
+    @app_commands.describe(user="The driver whose signup to end: a mention.")
     @league_manager_only
     async def signup_cancel(self, interaction: discord.Interaction, user: str) -> None:
         """End the signup of the driver *user* names, a fake driver's as a real one's."""
@@ -290,7 +290,7 @@ class SignupTestCog(commands.Cog):
         name="start",
         description="Start a fake driver's signup, in the stead of the Sign Up button.",
     )
-    @app_commands.describe(user="The fake driver to sign up: a mention or an ID.")
+    @app_commands.describe(user="The fake driver to sign up: a mention.")
     @league_admin_only
     async def signup_start(self, interaction: discord.Interaction, user: str) -> None:
         """Ask `signup.start` for the fake driver *user* names, as its Sign Up press would, the
@@ -377,7 +377,7 @@ class SignupTestCog(commands.Cog):
     async def _driver_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its ID.
+        """A driver is offered by name, a fake driver by its test name, each sending its mention.
 
         While test mode is off none is offered: the command is refused then, and a kept fake driver
         is named by no command (core specification, Test mode)."""

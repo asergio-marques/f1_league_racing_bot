@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from leaguebot.core.services.drivers.driver_reference import resolve_driver
+from leaguebot.core.services.drivers.driver_reference import driver_of_account
 from leaguebot.framework.utils.log_lines import name_of_member
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ def named_in_progress(payload: dict[str, Any]) -> str:
 async def fake_name_of(db_path: str, user_id: int | str) -> str | None:
     """The test name of the fake driver holding *user_id*, or None for a real driver or no driver,
     for a job whose change type is handed no driver service."""
-    reference = await resolve_driver(db_path, str(user_id))
+    reference = await driver_of_account(db_path, int(user_id))
     return reference.test_name if reference is not None and reference.is_test_driver else None
 
 

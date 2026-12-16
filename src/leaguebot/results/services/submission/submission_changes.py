@@ -445,7 +445,7 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
                 f"📢 The **cancellation notes** for **{division}** — **Round {number}** are on "
                 f"the change queue: they go to the results and standings channels as soon as the "
                 f"queue reaches them.",
-                f"  phase: cancellation notes\n  division: {division}\n  round: Round {number}",
+                f"  phase: cancellation notes\n  division: {division}\n  round: {number}",
             )
         if await is_submission_open(db_path, entry["round_id"]):
             status = await round_result_status(db_path, entry["round_id"])
@@ -479,7 +479,7 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
             f"(**{entry['track_name']}**) is on the change queue: its submission channel "
             f"appears as soon as the queue reaches it.",
             f"  phase: result submission (on the change queue)\n  division: {division}\n"
-            f"  round: Round {number}",
+            f"  round: {number}",
         )
 
     return step

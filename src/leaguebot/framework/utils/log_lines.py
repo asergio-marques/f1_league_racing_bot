@@ -35,6 +35,7 @@ them and so still offers them to its callers.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -80,8 +81,23 @@ async def name_of_member(bot: Any, member_id: int | None) -> str:
     return member_named(getattr(member, "display_name", None), int(member_id))
 
 
+_CODE_SPAN = re.compile(r"`([^`]*)`")
+_MENTION = re.compile(r"<@[!&]?\d+>")
+
+
+def bare_mentions(text: str) -> str:
+    """*text* with every code span that holds a user or role mention left bare.
+
+    A reply quotes a mention in code, as typed; the log writer puts every mention in code itself,
+    so a reason handed to it with the mention already quoted would be wrapped twice. The spans are
+    paired left to right, so a mention standing bare between two spans is never taken for one.
+    """
+    return _CODE_SPAN.sub(lambda span: span[1] if _MENTION.search(span[1]) else span[0], text)
+
+
 def reply_reason(reply: str) -> str:
-    """The reply's first line, without the mark it opens with: a refusal's line gives it as its reason.
+    """The reply's first line, without the mark it opens with and with a mention it quotes in code
+    left bare for the log writer to put in code: a refusal's line gives it as its reason.
 
     `refuse` takes it by default, and so does the change queue where it refuses a change when it
     runs.
@@ -90,8 +106,8 @@ def reply_reason(reply: str) -> str:
     first = lines[0].strip() if lines else ""
     for mark in _REPLY_MARKS:
         if first.startswith(mark):
-            return first[len(mark):].lstrip("️").strip()
-    return first
+            return bare_mentions(first[len(mark):].lstrip("️").strip())
+    return bare_mentions(first)
 
 
 def reply_reasons(reply: str) -> str:

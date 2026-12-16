@@ -78,7 +78,7 @@ from leaguebot.core.services.upkeep import backup_service, restore_staging
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.framework.utils.catch_up_gate import after_the_catch_up
 from leaguebot.core.utils.channel_guard import league_admin_only, changes_nothing
-from leaguebot.core.utils.input_validator import parse_user_id
+from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import chunk_message, paginate_fenced
@@ -369,7 +369,7 @@ class TestModeCog(commands.Cog):
         description="Manually set the former-driver flag on a driver profile (test mode only).",
     )
     @app_commands.describe(
-        user="The driver whose flag is being updated: a mention or an ID, a fake driver's too.",
+        user="The driver whose flag is being updated: a mention, a fake driver's too.",
         value="The new value for the former-driver flag.",
     )
     @league_admin_only
@@ -381,7 +381,7 @@ class TestModeCog(commands.Cog):
     ) -> None:
         """Ask the change that sets the flag of the driver *user* names.
 
-        The driver is a text field, a mention or an ID of any account they have held, because
+        The driver is a text field, a mention of any account they have held, because
         Discord's member field cannot carry a fake driver; text naming no driver is refused here,
         naming what was typed. Test mode and the profile are judged by the change, as it is asked
         and as it starts (`test_mode_former_driver_change`).
@@ -408,7 +408,7 @@ class TestModeCog(commands.Cog):
     async def _driver_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its ID.
+        """A driver is offered by name, a fake driver by its test name, each sending its mention.
 
         While test mode is off none is offered: the command is refused then, and a kept fake driver
         is named by no command (core specification, Test mode)."""
@@ -814,27 +814,28 @@ class TestModeCog(commands.Cog):
 
     @roster.command(
         name="remove",
-        description="Remove a single fake driver by their synthetic user ID.",
+        description="Remove a single fake driver, named by mention.",
     )
     @app_commands.describe(
-        user_id="Synthetic user ID of the fake driver (shown in /test-mode roster list or roster add).",
+        user="The fake driver to remove: a mention, offered by name as you type.",
     )
     @league_admin_only
     async def roster_remove(
         self,
         interaction: discord.Interaction,
-        user_id: str,
+        user: str,
     ) -> None:
-        """Ask the change that removes the fake driver, once the ID reads as a number.
+        """Ask the change that removes the fake driver, once *user* reads as a mention.
 
-        Test mode and the driver are judged by the change, as it is asked and
-        as it starts (`test_roster_changes`).
+        The fake driver is typed as a mention, as `/test-mode roster list` shows it, and offered by
+        name as it is typed (`_fake_driver_autocomplete`). Test mode and the driver are judged by
+        the change, as it is asked and as it starts (`test_roster_changes`).
         """
-        discord_uid = parse_user_id(user_id)
+        discord_uid = parse_user_mention(user)
         if discord_uid is None:
             await refuse(
                 interaction,
-                "❌ `user_id` must be a numeric Discord user ID.",
+                "❌ `user` must be a mention of the fake driver, as `/test-mode roster list` shows it.",
                 what=describe(interaction),
             )
             return
@@ -844,6 +845,23 @@ class TestModeCog(commands.Cog):
             interaction=interaction,
             what=describe(interaction),
         )
+
+    @bounded_autocomplete()
+    async def _fake_driver_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        """The fake drivers alone are offered by their test name, each sending its mention.
+
+        While test mode is off none is offered: the command is refused then, as it is for
+        `_driver_autocomplete`."""
+        config = await self.bot.config_service.get_server_config()
+        if config is None or not config.test_mode_active:
+            return []
+        return await driver_choices(
+            self.bot.db_path, self.bot.driver_names_read, current, fake_only=True
+        )
+
+    roster_remove.autocomplete("user")(_fake_driver_autocomplete)
 
     # /test-mode roster list -----------------------------------------------
 

@@ -295,7 +295,7 @@ _CASES = {
         "test-mode roster remove",
         _command("roster_remove", "not-a-number"),
         None,
-        "`user_id` must be a numeric Discord user ID",
+        "`user` must be a mention of the fake driver, as `/test-mode roster list` shows it.",
     ),
     "import form with an unreadable paste": (
         None,

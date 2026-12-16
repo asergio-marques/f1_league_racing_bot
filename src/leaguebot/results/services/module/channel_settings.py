@@ -359,18 +359,13 @@ def verdicts_channel_audit(old: int | None, new: int | None, division_id: int) -
 
 
 def _mentioned(label: str) -> Callable[[str, str, int, str], str]:
-    """The reply of a results or standings channel saved: the division in bold, the channel by
+    """The reply of a results, standings or verdicts channel saved: the division in bold, the channel by
     its mention."""
 
     def said(verb: str, name: str, channel_id: int, _channel_name: str) -> str:
         return f"✅ {label} channel for **{name}** {verb} to <#{channel_id}>."
 
     return said
-
-
-def _named(verb: str, name: str, _channel_id: int, channel_name: str) -> str:
-    """The reply of a verdicts channel saved: the division plain, the channel by its name."""
-    return f"✅ Verdicts channel for {name} {verb} to #{channel_name}."
 
 
 def results_channel_settings(
@@ -401,7 +396,7 @@ def results_channel_settings(
             channel_uses_read=channel_uses_read, drawing=drawing,
         ),
         _channel_setting(
-            kind=VERDICTS_CHANNEL, key="verdicts", said=_named,
+            kind=VERDICTS_CHANNEL, key="verdicts", said=_mentioned("Verdicts"),
             write=set_division_penalty_channel, not_found=verdicts_division_not_found,
             audit=verdicts_channel_audit,
             modules=modules, seasons=seasons,

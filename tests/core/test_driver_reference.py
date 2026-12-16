@@ -1,10 +1,11 @@
 """A driver named as text: resolved to their profile, and offered by name as it is typed (#600).
 
-Under test mode the `/driver` commands take a driver as a text field, a mention or an ID, since
+Under test mode the `/driver` commands take a driver as a text field, a mention alone (#593), since
 Discord's member field cannot carry a fake driver. `driver_reference` turns that text into the
-driver's profile through any account they have held, and lists the server's drivers by name for
-the field's autocomplete: a fake driver by its test name, a real one by the name their signup
-gives through core's `driver_names_read` hook, which a stub answers here so that no signup table is
+driver's profile through any account they have held, finds the driver holding an account
+(`driver_of_account`), and lists the server's drivers by name for the field's autocomplete, each
+sending its mention: a fake driver by its test name, a real one by the name their signup gives
+through core's `driver_names_read` hook, which a stub answers here so that no signup table is
 read.
 
 The drivers: Lewis (profile 1, account 101, signed up as "Lewis"); Ghost, a fake driver (profile 2,
@@ -70,8 +71,10 @@ async def _league(tmp_path, *, extra: int = 0) -> str:
     return db_path
 
 
-@pytest.mark.parametrize("text", [f"<@{LEWIS}>", LEWIS, f"  {LEWIS}  "])
-async def test_a_mention_or_an_id_resolves_to_the_driver(tmp_path, text):
+
+
+@pytest.mark.parametrize("text", [f"<@{LEWIS}>", f"<@!{LEWIS}>", f"  <@{LEWIS}>  "])
+async def test_a_mention_resolves_to_the_driver(tmp_path, text):
     from leaguebot.core.services.drivers.driver_reference import resolve_driver
 
     driver = await resolve_driver(await _league(tmp_path), text)
@@ -80,7 +83,13 @@ async def test_a_mention_or_an_id_resolves_to_the_driver(tmp_path, text):
     assert (driver.profile_id, driver.discord_user_id, driver.is_test_driver) == (1, LEWIS, False)
 
 
-@pytest.mark.parametrize("text", ["Lewis", "", "<#101>", "555"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Lewis", "", "<#101>", "555",
+        LEWIS,
+    ],
+)
 async def test_text_naming_no_driver_resolves_to_none(tmp_path, text):
     from leaguebot.core.services.drivers.driver_reference import resolve_driver
 
@@ -88,18 +97,25 @@ async def test_text_naming_no_driver_resolves_to_none(tmp_path, text):
 
 
 async def test_a_past_account_resolves_to_the_drivers_current_one(tmp_path):
-    from leaguebot.core.services.drivers.driver_reference import resolve_driver
+    """Kimi's past account 201 names him, by its mention to `resolve_driver` and by the account
+    itself to `driver_of_account`: each gives his profile and the account he uses now, 202. An
+    account no driver has held gives none."""
+    from leaguebot.core.services.drivers.driver_reference import driver_of_account, resolve_driver
 
-    driver = await resolve_driver(await _league(tmp_path), KIMI_OLD)
+    db_path = await _league(tmp_path)
+    driver = await resolve_driver(db_path, f"<@{KIMI_OLD}>")
+    held = await driver_of_account(db_path, int(KIMI_OLD))
 
     assert driver is not None
     assert (driver.profile_id, driver.discord_user_id) == (3, KIMI)
+    assert held == driver
+    assert await driver_of_account(db_path, 555) is None
 
 
 async def test_a_fake_drivers_id_resolves_to_its_profile(tmp_path):
     from leaguebot.core.services.drivers.driver_reference import resolve_driver
 
-    driver = await resolve_driver(await _league(tmp_path), GHOST)
+    driver = await resolve_driver(await _league(tmp_path), f"<@{GHOST}>")
 
     assert driver is not None
     assert (driver.profile_id, driver.discord_user_id, driver.is_test_driver, driver.test_name) == (
@@ -108,6 +124,8 @@ async def test_a_fake_drivers_id_resolves_to_its_profile(tmp_path):
 
 
 async def test_drivers_are_offered_by_name_fake_by_test_name_real_by_signup(tmp_path):
+    """Every driver is offered by name, each sending its current account's mention, and "gH"
+    offers Ghost alone. Asked for fake drivers only, Ghost alone is offered (#593)."""
     from leaguebot.core.services.drivers.driver_reference import driver_choices
 
     db_path = await _league(tmp_path)
@@ -115,11 +133,13 @@ async def test_drivers_are_offered_by_name_fake_by_test_name_real_by_signup(tmp_
 
     offered = await driver_choices(db_path, hook, "")
     filtered = await driver_choices(db_path, hook, "gH")
+    fake = await driver_choices(db_path, hook, "", fake_only=True)
 
     assert sorted((c.name, c.value) for c in offered) == [
-        ("Ghost", GHOST), ("Kimi", KIMI), ("Lewis", LEWIS),
+        ("Ghost", f"<@{GHOST}>"), ("Kimi", f"<@{KIMI}>"), ("Lewis", f"<@{LEWIS}>"),
     ]
-    assert [(c.name, c.value) for c in filtered] == [("Ghost", GHOST)]
+    assert [(c.name, c.value) for c in filtered] == [("Ghost", f"<@{GHOST}>")]
+    assert [(c.name, c.value) for c in fake] == [("Ghost", f"<@{GHOST}>")]
 
 
 async def test_the_name_list_is_bounded_to_what_discord_shows(tmp_path):

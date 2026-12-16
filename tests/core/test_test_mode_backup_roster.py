@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 
 # Aliased on import: pytest tries to collect any module-level name starting with `Test`
 # as a test class, and warns that it cannot because the cog has an `__init__`.
@@ -201,16 +202,20 @@ async def test_an_unlocked_backup_reports_no_lock():
 # ---------------------------------------------------------------------------
 
 
-async def _remove(cog, interaction, user_id: str = "4242"):
-    await undecorate(_Cog.roster_remove)(cog, interaction, user_id)
+async def _remove(cog, interaction, user: str = "<@4242>"):
+    await undecorate(_Cog.roster_remove)(cog, interaction, user)
 
 
 async def test_a_non_numeric_user_id_is_refused_in_its_own_words():
     """Refused here rather than deeper, where the error would name a column instead of the
-    thing the maintainer typed."""
+    thing the maintainer typed: text that is no mention is refused asking for the fake driver's
+    mention, as `/test-mode roster list` shows it (#593)."""
     cog = _make_cog()
     interaction = _interaction()
 
-    await _remove(cog, interaction, user_id="not-a-number")
+    await _remove(cog, interaction, user="not-a-number")
 
-    assert "must be a numeric Discord user ID" in _replied(interaction)
+    assert (
+        "`user` must be a mention of the fake driver, as `/test-mode roster list` shows it."
+        in _replied(interaction)
+    )

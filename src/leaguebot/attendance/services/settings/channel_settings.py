@@ -156,7 +156,7 @@ def _channel_setting(
             # answers in the same words should the save ever find it so.
             return refusal(mention, ChannelUse(key, name), same_setting=True)
         verb = "set" if saved["replaced"] is None else "updated"
-        return f"✅ {called[:1].upper()}{called[1:]} channel for {name} {verb} to {mention}."
+        return f"✅ {called[:1].upper()}{called[1:]} channel for **{name}** {verb} to {mention}."
 
     return Setting(
         kind=kind,

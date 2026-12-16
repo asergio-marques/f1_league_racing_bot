@@ -307,7 +307,9 @@ async def test_review_no_active_season(tmp_path) -> None:
 
 
 async def test_review_shows_phase_status(tmp_path) -> None:
-    """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds."""
+    """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds, each round's line
+    giving its track with no padding after it: Discord's font is not fixed-width, so padding
+    never lines the rounds up (#593)."""
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [
@@ -316,7 +318,7 @@ async def test_review_shows_phase_status(tmp_path) -> None:
     summary = await build_review_summary(
         db_path, now=NOW, review_marks_read=review_marks_read()
     )
-    assert "Monaco" in summary
+    assert "  Round 1 · Monaco · " in summary
     assert "P1: ✅" in summary
     assert "P2: ⏳" in summary
     assert "P3: ⏳" in summary
@@ -1999,11 +2001,11 @@ async def test_core_lays_out_the_marks_each_module_hands_the_review(tmp_path, sc
         "**Season 1 — Ongoing**",
         "",
         "**Division A**",
-        f"  Round 1 · {'Bahrain':<15} · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
-        f"  Round 2 · {'Jeddah':<15} · {day(7)}  Results: ✅ finalized",
+        f"  Round 1 · Bahrain · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
+        f"  Round 2 · Jeddah · {day(7)}  Results: ✅ finalized",
         "",
         "**Division B**",
-        f"  Round 3 · {'Imola':<15} · {day(3)}  P1: ⚠️",
+        f"  Round 3 · Imola · {day(3)}  P1: ⚠️",
     ]
     if stub is not None:
         lines += [
@@ -2047,7 +2049,7 @@ async def test_the_review_leaves_out_cancelled_rounds_and_reads_a_round_without_
         "**Season 1 — Ongoing**",
         "",
         "**Division A**",
-        f"  Round 1 · {'TBA':<15} · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
+        f"  Round 1 · TBA · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
     ])
     assert handed == [([1], NOW, None)]
 

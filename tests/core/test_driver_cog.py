@@ -191,14 +191,14 @@ async def test_reassign_with_neither_old_user_nor_id_is_refused(tmp_path):
 
 async def test_a_mentioned_old_user_wins_over_a_raw_id(tmp_path):
     """Both may be given. The mention is the more specific of the two and is taken: the season is
-    in Placements, the league manager runs `/driver reassign` onto account 2 mentioning account 1
-    and typing 4242, and the queue is asked for one `core.driver_reassign` of account 1's driver
+    in Placements, the league manager runs `/driver reassign` onto account 2 picking account 1 in
+    `old_user` and typing `<@4242>` in `old_account`, and the queue is asked for one `core.driver_reassign` of account 1's driver
     onto account 2."""
     cog = _make_cog(season=_season())
     interaction = _interaction()
 
     await undecorate(DriverCog.reassign)(
-        cog, interaction, _member(2, "New"), _member(1, "Old"), "4242"
+        cog, interaction, _member(2, "New"), _member(1, "Old"), "<@4242>"
     )
 
     cog.bot.change_queue.ask.assert_awaited_once()

@@ -196,7 +196,9 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
        drivers added: 1
      ```
 
-7. **A driver in a confirmed seat.** **Do:** `/test-mode roster remove user_id:9000000000000000001`
+7. **A driver in a confirmed seat.** **Do:** `/test-mode roster remove user:<@9000000000000000001>`.
+   The field `user` offers the fake drivers alone by test name as you type; picking **Adam Archer**
+   fills in the same mention.
 
    **Expect:**
    - **Reply:** `⛔ **Adam Archer** has signed up, and a fake driver who has signed up is never removed.`
@@ -213,14 +215,14 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
    - Every one of the 24 has signed up, so all are named in this one sentence, each once, and no
      sentence of drivers who raced, carry the former-driver flag or hold a seat follows it.
 
-9. **`/test-mode set-former-driver` takes a mention or an ID**, a fake driver's included. **Do:**
-   `/test-mode set-former-driver user:1234 value:True`
+9. **`/test-mode set-former-driver` takes a mention**, a fake driver's included, and a bare ID
+   names no driver. **Do:** `/test-mode set-former-driver user:1234 value:True`
 
    **Expect:**
-   - **Reply:** ``⛔ No driver found for `1234`. Give a mention or an ID of any account the driver has held.``
-   - **Log:** ``⛔ `/test-mode set-former-driver` refused for <you> — No driver found for `1234`. Give a mention or an ID of any account the driver has held.``
+   - **Reply:** ``⛔ No driver found for `1234`. Give a mention of any account the driver has held.``
+   - **Log:** ``⛔ `/test-mode set-former-driver` refused for <you> — No driver found for `1234`. Give a mention of any account the driver has held.``
 
-10. **Do:** `/test-mode set-former-driver user:9000000000000000101 value:True`
+10. **Do:** `/test-mode set-former-driver user:<@9000000000000000101> value:True`
 
     **Expect:**
     - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **yes**`
@@ -240,14 +242,14 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 
 11. **A driver who carries the former-driver flag.** The flag counts as racing, but no result is
     recorded for Zoe Zimmer, so the reply names the flag and gives no `/driver sack` advice. **Do:**
-    `/test-mode roster remove user_id:9000000000000000101`
+    `/test-mode roster remove user:<@9000000000000000101>`
 
     **Expect:**
     - **Reply:** ``⛔ **Zoe Zimmer** carries the former-driver flag, and a fake driver who carries it is never removed.``
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Zoe Zimmer** carries the former-driver flag, and a fake driver who carries it is never removed.``
     - Zoe Zimmer is never removed: the season's end keeps every fake driver (step 31).
 
-12. **A driver nobody placed.** **Do:** `/test-mode roster remove user_id:9000000000000000046`
+12. **A driver nobody placed.** **Do:** `/test-mode roster remove user:<@9000000000000000046>`
 
     **Expect:**
     - **Ack:** `Removing fake driver **Yann Young**`
@@ -1038,7 +1040,7 @@ would show the old one's nationality and answers.
 
 ### A signup in progress
 
-69. **Do:** `/signup start user:9000000000000000046`
+69. **Do:** `/signup start user:<@9000000000000000046>`
 
     **Expect:**
     - **Ack:** `Signing up`
@@ -1056,13 +1058,13 @@ would show the old one's nationality and answers.
         driver: Emil Engel
       ```
 
-70. **Do:** `/test-mode roster remove user_id:9000000000000000046`
+70. **Do:** `/test-mode roster remove user:<@9000000000000000046>`
 
     **Expect:**
     - **Reply:** `⛔ **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.``
 
-71. **Do:** `/signup cancel user:9000000000000000046`. In the form **Cancel signup**, leave
+71. **Do:** `/signup cancel user:<@9000000000000000046>`. In the form **Cancel signup**, leave
     **Reason (told to the driver)** empty, and submit.
 
     **Expect:**
@@ -1146,7 +1148,7 @@ would show the old one's nationality and answers.
 
 Each division holds the Fixture's eleven teams of two seats and a Reserve team, all empty.
 
-76. **A driver who never signed up.** **Do:** `/driver assign user:9000000000000000047 division:Division 1 team:ALP`
+76. **A driver who never signed up.** **Do:** `/driver assign user:<@9000000000000000047> division:Division 1 team:ALP`
 
     **Expect:**
     - **Reply:** `⛔ Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up).`
@@ -1154,7 +1156,7 @@ Each division holds the Fixture's eleven teams of two seats and a Reserve team, 
     - A fake driver made by `roster add` or `add-bulk` is seated only once its signup is approved.
 
 77. **Do**, once for each row below, in this order:
-    `/driver assign user:<ID> division:Division 1 team:<Team>`
+    `/driver assign user:<@<ID>> division:Division 1 team:<Team>`
 
     | ID | Driver | Team | Full name |
     |---|---|---|---|
@@ -1197,19 +1199,20 @@ An unconfirmed seat is no confirmed one, but a seated driver here has signed up,
 has signed up is never removed, whatever its seat. Only a driver who never signed up, made
 by `roster add` or `add-bulk`, is removed.
 
-79. **Do:** `/test-mode roster remove user_id:abc`
+79. **A bare ID.** **Do:** `/test-mode roster remove user:9000000000000000049`
 
     **Expect:**
-    - **Reply:** ``❌ `user_id` must be a numeric Discord user ID.``
-    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — `user_id` must be a numeric Discord user ID.``
+    - **Reply:** ``❌ `user` must be a mention of the fake driver, as `/test-mode roster list` shows it.``
+    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — `user` must be a mention of the fake driver, as `/test-mode roster list` shows it.``
+    - Dirk Dekker is kept: the ID is his, but only a mention names him (step 83).
 
-80. **Do:** `/test-mode roster remove user_id:9000000000000000099`
+80. **Do:** `/test-mode roster remove user:<@9000000000000000099>`
 
     **Expect:**
-    - **Reply:** `⛔ No test driver found with that user ID on this server.`
-    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — No test driver found with that user ID on this server.``
+    - **Reply:** `⛔ No test driver found for that mention on this server.`
+    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — No test driver found for that mention on this server.``
 
-81. **A seated driver who has signed up.** **Do:** `/test-mode roster remove user_id:9000000000000000067`
+81. **A seated driver who has signed up.** **Do:** `/test-mode roster remove user:<@9000000000000000067>`
 
     **Expect:**
     - **Reply:** `⛔ **Gabriel Gomes** has signed up, and a fake driver who has signed up is never removed.`
@@ -1220,7 +1223,7 @@ by `roster add` or `add-bulk`, is removed.
 
     **Expect:** as step 81: refused in the same words, and the driver is still there.
 
-83. **An unseated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000049`
+83. **An unseated driver.** **Do:** `/test-mode roster remove user:<@9000000000000000049>`
 
     **Expect:**
     - **Ack:** `Removing fake driver **Dirk Dekker**`

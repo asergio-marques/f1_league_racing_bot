@@ -132,7 +132,10 @@ class TestAddPenaltyModal:
             queue=MagicMock(), server_config=AsyncMock(return_value=None), router=MagicMock(), attendance=MagicMock(),
         )
         state.is_sprint = is_sprint
-        drivers = [DriverChoice(user_id=4001, label="Rafael Rossi", account_name="rrossi")]
+        drivers = [DriverChoice(
+            user_id=4001, label="Rafael Rossi", account_name="rrossi",
+            accounts=frozenset({4001}),
+        )]
         return AddPenaltyModal(state, drivers, use_appeals_staging=use_appeals_staging)
 
     @pytest.mark.parametrize(

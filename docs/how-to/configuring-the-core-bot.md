@@ -473,7 +473,7 @@ A driver may hold one seat per division. A team runs out of seats; the Reserve t
 
 **Each of the three answers at once** — "Assigning **Alice** to **Ferrari** in **Pro**", "Unassigning …", "Turning down **Bob**" — and updates that reply once it has run, judged again as it starts: a seat filled, a season moved on or a driver no longer Unassigned meanwhile refuses it then. `/driver reject` takes the driver role back once the driver is turned down (with the signup module off none is taken, none having been given); where Discord refuses that, the reply says so under **⚠️ Done, but on Discord:**, for you to take it by hand, and the rejection stands. With the signup module on, a rejection also withdraws the approval of the driver's signup. If a save fails it stops the queue (see [When a job stops the queue](#when-a-job-stops-the-queue)); if a league admin discards it, nothing was changed, and the reply says so and to run the command again.
 
-With test mode on, a fake driver is created by `/test-mode roster add`, signed up by `/signup start` and placed here once approved (with the signup module off, placed here straight away), and `/driver assign` and `/driver assign-bulk` are refused for real ones, a member with no profile among them. Every `/driver` command then names its driver by mention or ID (a pasted list, by mention), and acts on a fake driver as on a real one — see [Testing with test mode](test-mode.md).
+With test mode on, a fake driver is created by `/test-mode roster add`, signed up by `/signup start` and placed here once approved (with the signup module off, placed here straight away), and `/driver assign` and `/driver assign-bulk` are refused for real ones, a member with no profile among them. Every `/driver` command then names its driver by mention (a pasted list too), and acts on a fake driver as on a real one — see [Testing with test mode](test-mode.md).
 
 ---
 
@@ -628,11 +628,11 @@ A driver who loses their Discord account, or moves to a new one, keeps everythin
 earned. Make the new account their current one:
 
 ```
-/driver reassign new_user:@TheirNewAccount old_user_id:123456789012345678
+/driver reassign new_user:@TheirNewAccount old_account:<@123456789012345678>
 ```
 
 Name the driver by any account of theirs — with `old_user` where it is still in the server, or
-with `old_user_id`, the raw snowflake, where it has gone, which is the usual case.
+with `old_account`, a mention typed as `<@id>`, where it has gone, which is the usual case.
 
 The old account becomes one of the driver's **past** accounts. Nothing is rewritten: every
 result, standing and history entry keeps the account it was recorded under, and a completed

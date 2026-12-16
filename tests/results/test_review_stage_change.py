@@ -107,7 +107,9 @@ async def _add_penalty(state: Any, interaction: Any, *, driver: int = LEWIS,
     from leaguebot.results.services.review.penalty_review_views import AddPenaltyModal
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
-    drivers = [DriverChoice(user_id=driver, label=str(driver), account_name=None)]
+    drivers = [DriverChoice(
+        user_id=driver, label=str(driver), account_name=None, accounts=frozenset({driver}),
+    )]
     modal = AddPenaltyModal(state, drivers, use_appeals_staging=appeals)
     modal.session_input._values = [SessionType.FEATURE_RACE.value]
     modal.driver_input._values = [str(driver)]
@@ -642,7 +644,9 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
     modal = AddPardonModal(
-        _state(league), [DriverChoice(user_id=MAX, label="Max", account_name="max")]
+        _state(league), [DriverChoice(
+            user_id=MAX, label="Max", account_name="max", accounts=frozenset({MAX}),
+        )]
     )
     modal.driver_id_input._values = [str(MAX)]
     modal.pardon_type_input._values = ["NO_RSVP"]

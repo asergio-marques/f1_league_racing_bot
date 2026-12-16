@@ -174,7 +174,7 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     await run_queue(league.bot)
 
     ack = acknowledgement(interaction)
-    assert "saving your answer to the check-in call of round 3" in ack
+    assert "⏳ Saving your answer to the check-in call of round 3 of **Pro**." in ack
     assert "The RSVP deadline has passed" not in ack
     assert "The RSVP deadline has passed" in updated_reply(interaction)
     assert await _answer(league, MAX) == "NO_RSVP"
@@ -198,7 +198,7 @@ async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped
     await run_queue(league.bot)
 
     ack = acknowledgement(interaction)
-    assert "saving your answer to the check-in call of round 3" in ack
+    assert "⏳ Saving your answer to the check-in call of round 3 of **Pro**." in ack
     assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
     assert "The RSVP deadline has passed" not in ack + updated_reply(interaction)
     assert await _kept_presses(league, MAX) == []
@@ -278,10 +278,11 @@ async def test_an_answer_is_acknowledged_privately_and_updated_and_kept_while_th
 
 async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path):
     """Test mode is on. A maintainer (77) submits `/attendance test rsvp`'s form for Pro's round 3
-    with two entries: Lewis declines and Max accepts. Nothing is saved or redrawn as the form is
-    submitted; the queue then saves both answers in one change and redraws the call (7001) once,
-    and the maintainer's reply says both entries were applied and the call is redrawn on the
-    queue."""
+    with two entries, each naming its driver by mention: Lewis declines and Max accepts. Nothing is
+    saved or redrawn as the form is submitted, and the acknowledgement reads, capitalised, "⏳
+    Setting 2 test RSVP answer(s) on the check-in call of **Pro**."; the queue then saves both
+    answers in one change and redraws the call (7001) once, and the maintainer's reply says both
+    entries were applied and the call is redrawn on the queue."""
     from leaguebot.attendance.cogs.test_commands import _RsvpBulkSetModal
 
     league = await _league(tmp_path)
@@ -292,7 +293,7 @@ async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path)
         division_name="Pro", division_id=PRO, round_id=ROUND_3,
         embed_message_id=CALL, bot=league.bot,
     )
-    modal.entries._value = f"{LEWIS}, decline\n{MAX}, accept"  # type: ignore[attr-defined]
+    modal.entries._value = f"<@{LEWIS}>, decline\n<@{MAX}>, accept"  # type: ignore[attr-defined]
 
     await modal.on_submit(interaction)
     assert await _answer(league, LEWIS) == "ACCEPTED"
@@ -307,6 +308,9 @@ async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path)
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == [
         "save_answers", "redraw",
     ]
+    assert acknowledgement(interaction).startswith(
+        "⏳ Setting 2 test RSVP answer(s) on the check-in call of **Pro**."
+    )
     replied = acknowledgement(interaction) + "\n" + updated_reply(interaction)
     assert "Applied 2 update(s)" in replied
     assert "queue" in replied
@@ -392,7 +396,7 @@ async def test_a_discarded_redraw_of_a_paste_says_the_call_could_not_be_redrawn(
         division_name="Pro", division_id=PRO, round_id=ROUND_3,
         embed_message_id=CALL, bot=league.bot,
     )
-    modal.entries._value = f"{MAX}, accept"  # type: ignore[attr-defined]
+    modal.entries._value = f"<@{MAX}>, accept"  # type: ignore[attr-defined]
 
     await modal.on_submit(interaction)
     await run_queue(league.bot)

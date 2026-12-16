@@ -141,9 +141,18 @@ def _already(which: str, channel_id: int = CHANNEL_ID) -> str:
 
 def _reply(which: str, verb: str, *, name: str = "Division 1",
            channel_id: int = CHANNEL_ID) -> str:
-    """The reply once the channel is saved, *verb* "set" or "updated": the division as typed,
-    unbolded, and the channel by its mention."""
-    return f"✅ {COMMANDS[which][3]} channel for {name} {verb} to <#{channel_id}>."
+    """The reply once the channel is saved, *verb* "set" or "updated": the division as typed, in
+    bold, and the channel by its mention, as every other channel command's reply reads (#593)."""
+    return f"✅ {COMMANDS[which][3]} channel for **{name}** {verb} to <#{channel_id}>."
+
+
+#: Each command with and without a picture attaching a file, ids as the two stacked
+#: parametrisations gave them; only the cases without one reach the saved reply.
+_ATTACH_CASES = [
+    pytest.param(which, attaches, id=f"{attach_id}-{which}")
+    for attaches, attach_id in ((True, "picture-attaches-a-file"), (False, "no-picture"))
+    for which in BOTH
+]
 
 
 def _acknowledged(which: str, first_job: int) -> str:
@@ -340,7 +349,7 @@ async def test_another_modules_state_does_not_refuse_the_assignment(tmp_path, wh
 async def test_the_division_is_matched_regardless_of_case(tmp_path, which):
     """A manager typing `dIvIsIoN 1` means Division 1: refusing it would be a puzzle. Once the
     queue has run, Division 1 has #notices as its channel, one audit entry stands, and the reply
-    names the division as the manager typed it."""
+    names the division as the manager typed it, in bold."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     interaction = _interaction(cog, which)
@@ -551,14 +560,7 @@ async def test_every_refusal_of_a_channel_command_is_recorded(tmp_path, which, c
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("which", BOTH)
-@pytest.mark.parametrize(
-    "attaches",
-    [
-        pytest.param(True, id="picture-attaches-a-file"),
-        pytest.param(False, id="no-picture"),
-    ],
-)
+@pytest.mark.parametrize("which,attaches", _ATTACH_CASES)
 async def test_attach_files_is_asked_only_where_the_picture_could_attach_a_file(
     tmp_path, which, attaches
 ):

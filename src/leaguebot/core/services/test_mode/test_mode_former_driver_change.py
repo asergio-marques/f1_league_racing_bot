@@ -2,7 +2,7 @@
 
 A change type of its own on the league lane, registered by the builder, **carrying the account of
 the driver the league admin named** (`user_id`, the account the driver holds when it is asked: the
-command resolves the text a mention or an ID, a fake driver's included, through `driver_reference`),
+command resolves the text, a mention, a fake driver's included, through `driver_reference`),
 the name as the reply and the line give it (`name`) and **the value it sets** (`value`). The flag is
 set on that driver's profile, and the audit entry names the account they hold now.
 
@@ -83,7 +83,9 @@ async def _judge_on(db: aiosqlite.Connection, user_id: str) -> str | aiosqlite.R
     )
     profile = await cursor.fetchone()
     if profile is None:
-        return NO_DRIVER.format(text=user_id)
+        # Named by the account the driver held when the change was asked (the payload's), which is
+        # what was typed unless a past account or a nickname mention was typed.
+        return NO_DRIVER.format(text=f"<@{user_id}>")
     return profile
 
 

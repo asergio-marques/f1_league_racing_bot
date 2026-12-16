@@ -2,7 +2,7 @@
 
 Discord's member field cannot carry a fake driver, so while test mode is on `/signup` is a group of
 its own, the test-mode `/signup` cog, as the test-mode `/driver` is. Its `cancel` takes a driver as
-text, a mention or an ID, offered by name; its `start` asks `signup.start` for a fake driver in the
+text, a mention alone (#593), offered by name; its `start` asks `signup.start` for a fake driver in the
 stead of the Sign Up press it cannot make, a league admin's; every other subcommand runs the member
 group's body, so it acts as the member one does. Every one of them is refused while test mode is
 off, and the group is kept off the global tree as its cog loads.
@@ -23,11 +23,15 @@ from leaguebot.signup.cogs.signup_cog import SignupCog
 from tests.signup.test_wizard_changes import MOCK, MOCK_NAME, START_KIND
 from tests.support.season_league import ADMIN_ID, LEWIS, SIGNING_UP, SeasonLeague
 
-#: The two ways a driver field names Mock Alpha: by its ID, and by mention.
+#: How a driver field names Mock Alpha: by mention, the one way since #593.
 _MOCK_NAMED = [
-    pytest.param(str(MOCK), id="by its ID"),
     pytest.param(f"<@{MOCK}>", id="by mention"),
 ]
+
+
+def _account(named: str) -> int:
+    """The account a mention typed as `<@id>` names."""
+    return int(named.strip("<@!>"))
 
 #: Every subcommand of the member `/signup`, by its qualified name, read off the member group.
 _MEMBER_COMMANDS = sorted(
@@ -112,7 +116,7 @@ async def test_signup_start_asks_a_fake_driver_s_signup_with_the_admin_as_its_ac
     tmp_path, named
 ):
     """Test mode is on, at Signups with the window open, and Mock Alpha a fake driver at Not
-    Signed Up. Admin runs the test-mode `/signup start` naming Mock Alpha by its ID, or by mention,
+    Signed Up. Admin runs the test-mode `/signup start` naming Mock Alpha by mention,
     and the queue runs. One `signup.start` was asked, for Mock Alpha's ID, recorded as asked by Admin, and ran
     to its end; the log channel's "Signup | Started" line names Admin as the one who acted and
     Mock Alpha by its test name; and beside it one `SIGNUP_START` audit entry, by Admin, records
@@ -143,8 +147,8 @@ async def test_signup_start_asks_a_fake_driver_s_signup_with_the_admin_as_its_ac
 @pytest.mark.parametrize("discarded", [False, True], ids=["channel created", "channel discarded"])
 async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
     """Test mode is on, at Signups with the window open, and Mock Alpha a fake driver at Not
-    Signed Up. Admin runs the test-mode `/signup start` naming Mock Alpha by its ID, and the queue
-    runs; where the case says so, Discord refuses to create the signup channel and an admin
+    Signed Up. Admin runs the test-mode `/signup start` naming Mock Alpha by mention, and the
+    queue runs; where the case says so, Discord refuses to create the signup channel and an admin
     discards the job. All Admin is told names Mock Alpha, and never "Your signup channel"; where
     the channel was discarded, it says to run `/signup start` again, never to press Sign Up."""
     import discord
@@ -167,7 +171,7 @@ async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
             league.guild.create_text_channel
         )
 
-    asked = await _run_test_command(league, "signup start", str(MOCK))
+    asked = await _run_test_command(league, "signup start", f"<@{MOCK}>")
     await run_queue(league.bot)
     if discarded:
         await discard_job(league.bot)
@@ -179,15 +183,15 @@ async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
         assert "/signup start" in told and "Press Sign Up" not in told, told
 
 
-#: Each refusal of `/signup start`: how the league stands, the driver named, and words the reply
-#: carries. A fake driver's signup under way or approved is named by its test name, not addressed
+#: Each refusal of `/signup start`: how the league stands, the driver named by mention, and words
+#: the reply carries. A fake driver's signup under way or approved is named by its test name, not addressed
 #: as "you" as a member's own Sign Up is.
 _START_REFUSALS = [
-    pytest.param("real", str(LEWIS), "only a fake driver is signed up this way", id="a real driver"),
-    pytest.param("closed", str(MOCK), "Signups are closed.", id="signups closed"),
-    pytest.param("PENDING_SIGNUP_COMPLETION", str(MOCK),
+    pytest.param("real", f"<@{LEWIS}>", "only a fake driver is signed up this way", id="a real driver"),
+    pytest.param("closed", f"<@{MOCK}>", "Signups are closed.", id="signups closed"),
+    pytest.param("PENDING_SIGNUP_COMPLETION", f"<@{MOCK}>",
                  f"**{MOCK_NAME}** already has a signup in progress.", id="its signup under way"),
-    pytest.param("UNASSIGNED", str(MOCK),
+    pytest.param("UNASSIGNED", f"<@{MOCK}>",
                  f"**{MOCK_NAME}**'s signup has already been approved.", id="its signup approved"),
 ]
 
@@ -212,7 +216,7 @@ async def test_signup_start_is_refused(tmp_path, standing, named, words):
             "UPDATE driver_profiles SET current_state = ? WHERE discord_user_id = ?",
             standing, str(MOCK),
         )
-    before = await _driver_state(league, int(named))
+    before = await _driver_state(league, _account(named))
 
     asked = await _run_test_command(league, "signup start", named)
     await run_queue(league.bot)
@@ -221,7 +225,7 @@ async def test_signup_start_is_refused(tmp_path, standing, named, words):
     assert reply.startswith("⛔")
     assert words.casefold() in reply.casefold()
     assert league.created == []
-    assert await _driver_state(league, int(named)) == before
+    assert await _driver_state(league, _account(named)) == before
     assert [line for line in await log_lines(league)
             if line.startswith("⛔") and reply_reason(reply) in line]
 
@@ -237,7 +241,7 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
 ):
     """Test mode is on. Kimi, a real driver, and Mock Alpha, a fake one, each have a signup
     awaiting review. Admin runs the member `/signup cancel` of Kimi and the test-mode one of Mock
-    Alpha by its ID, or by mention, submitting each form with the same reason. Each asks the queue for the same
+    Alpha by mention, submitting each form with the same reason. Each asks the queue for the same
     change with the same payload, but for its own driver: Mock Alpha's ID in place of Kimi's."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
     from tests.signup.test_wizard_changes import _submit_cancel
@@ -268,10 +272,17 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
     assert fake_payload == {**real_payload, "user_id": str(MOCK)}
 
 
-@pytest.mark.parametrize("text", ["nobody", "555"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "nobody", "555",
+        str(MOCK),
+    ],
+)
 async def test_cancel_naming_no_driver_is_refused_naming_the_text(tmp_path, text):
-    """Test mode is on. Admin runs the test-mode `/signup cancel` naming *text*, which is neither
-    a mention nor an ID of any driver. The reply refuses it, naming what was typed; no form is
+    """Test mode is on. Admin runs the test-mode `/signup cancel` naming *text*, which is no
+    mention of any driver: a name, or a bare ID, Mock Alpha's own included, a bare ID naming nobody
+    since #593. The reply refuses it, naming what was typed; no form is
     opened; the log channel takes the refusal as a line; and nothing is asked of the queue."""
     from leaguebot.framework.utils.log_lines import reply_reason
     from tests.support.change_queue import change_rows
@@ -289,13 +300,19 @@ async def test_cancel_naming_no_driver_is_refused_naming_the_text(tmp_path, text
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
+@pytest.mark.parametrize(
+    "test_mode",
+    [
+        pytest.param(True, id="test mode on"),
+        pytest.param(False, id="test mode off"),
+    ],
+)
 @pytest.mark.parametrize("qualified", ["signup cancel", "signup start"])
 async def test_each_driver_field_offers_drivers_by_name(tmp_path, qualified, test_mode):
     """Test mode is on or off. Admin starts typing in the driver field of the test-mode
     `/<qualified>`: the field is a text field. With test mode on it offers the drivers the server's
     name list gives, by name, for what is typed, nothing typed and "mOCK" alike, "mOCK" offering
-    Mock Alpha alone. With it off, the group still shown where the swap failed, it offers no driver
+    Mock Alpha alone, picking it filling in its mention. With it off, the group still shown where the swap failed, it offers no driver
     at all, so that a kept fake driver such as Mock Alpha is named nowhere."""
     from types import SimpleNamespace
 
@@ -322,7 +339,7 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, qualified, tes
         listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
         assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
         if typed:
-            assert [(c.name, c.value) for c in offered] == [(MOCK_NAME, str(MOCK))]
+            assert [(c.name, c.value) for c in offered] == [(MOCK_NAME, f"<@{MOCK}>")]
 
 
 # ---------------------------------------------------------------------------

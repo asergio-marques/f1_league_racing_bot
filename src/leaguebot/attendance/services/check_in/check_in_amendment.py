@@ -661,7 +661,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 # Logged as weather's and results' notices of a round called off are.
                 log = (
                     f"  phase: cancellation notice\n  division: {division}\n"
-                    f"  round: Round {number}"
+                    f"  round: {number}"
                 )
             else:
                 log = f"  phase: {job}\n  division: {division}\n  round: {number}"

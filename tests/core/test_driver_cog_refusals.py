@@ -155,13 +155,13 @@ _CASES = {
         "driver reassign",
         lambda cog, i: undecorate(DriverCog.reassign)(cog, i, _driver(), None, "not-a-number"),
         None,
-        "`old_user_id` must be a numeric Discord user ID",
+        "`old_account` must be a mention, typed as `<@id>`, of any account of the driver's.",
     ),
     "reassign no old account": (
         "driver reassign",
         lambda cog, i: undecorate(DriverCog.reassign)(cog, i, _driver(), None, None),
         None,
-        "You must supply either `old_user`",
+        "You must supply either `old_user` or `old_account` (a typed mention).",
     ),
     "assign past account gone": (
         "driver assign",

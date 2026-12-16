@@ -14,8 +14,9 @@ now.
 that the order never rests on what a query or a dict happens to yield.
 
 **Over 25 drivers, Discord's limit for a list, the form takes a typed name instead:** a driver's
-Discord account name, a test driver's test name, or a user id, matched ignoring case and the spaces
-around it. A name matching nobody, or more than one driver, is refused.
+Discord account name or a test driver's test name, matched ignoring case and the spaces around it,
+or a mention of any account the driver has held (#593); a bare user id matches nobody. A name
+matching nobody, or more than one driver, is refused.
 
 Round 3 of Division 1 throughout, as the review's other tests use.
 """
@@ -44,6 +45,8 @@ OTHER_ROUND_ID = 6
 ZOE, ALAN, MAX, BEA = 5001, 5002, 5003, 5004
 #: Bea's account before she changed it; her race result still stands under it.
 BEA_OLD = 5094
+#: Max's account before he changed it, which a mention of may still name him (#593).
+MAX_OLD = 5093
 MEMBERS = {
     ZOE: ("Zoe", "zoe.w"),
     ALAN: ("alan", "alan_p"),
@@ -143,7 +146,10 @@ def _choices(count: int):
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
     return [
-        DriverChoice(user_id=6000 + n, label=f"Driver {n:02d}", account_name=f"driver{n:02d}")
+        DriverChoice(
+            user_id=6000 + n, label=f"Driver {n:02d}", account_name=f"driver{n:02d}",
+            accounts=frozenset({6000 + n}),
+        )
         for n in range(count)
     ]
 
@@ -160,8 +166,8 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
     stands under the account she uses now, her Race result under the one she used before. Its
     Qualifying holds Zoe, alan, Max and Bea; its Race holds Max and Bea. Listed for the penalty
     form, the round's drivers read alan, Bea, Max, Zoe, by name ignoring case, each once (Bea once
-    across her two accounts), each valued by their user id, Bea by her current one, and each
-    carrying their account name."""
+    across her two accounts), each valued by their user id, Bea by her current one, each carrying
+    their account name and every account they have held: Bea both of hers."""
     from leaguebot.results.services.review.review_driver_choices import results_drivers
 
     db_path = await _make_db(tmp_path)
@@ -178,11 +184,11 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
 
     choices = await results_drivers(_state(db_path), _guild(MEMBERS))
 
-    assert [(c.label, c.user_id, c.account_name) for c in choices] == [
-        ("alan", ALAN, "alan_p"),
-        ("Bea", BEA, "bea.k"),
-        ("Max", MAX, "maxv"),
-        ("Zoe", ZOE, "zoe.w"),
+    assert [(c.label, c.user_id, c.account_name, c.accounts) for c in choices] == [
+        ("alan", ALAN, "alan_p", {ALAN}),
+        ("Bea", BEA, "bea.k", {BEA_OLD, BEA}),
+        ("Max", MAX, "maxv", {MAX}),
+        ("Zoe", ZOE, "zoe.w", {ZOE}),
     ]
 
 
@@ -261,16 +267,22 @@ async def test_two_drivers_of_one_name_are_ordered_by_id(tmp_path):
 
 
 async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path):
-    """Round 3's check-in holds a record for Zoe, alan and Max in Division 1; Bea's record is
-    Division 2's round 3. Listed for the pardon form, the drivers read alan, Max, Zoe, in name
-    order, each valued by their user id: Bea, called to another division's round, is not offered,
-    and nobody is offered for having raced (no results are held)."""
+    """Round 3's check-in holds a record for Zoe, alan and Max in Division 1, Max having changed
+    his Discord account since he joined; Bea's record is Division 2's round 3. Listed for the
+    pardon form, the drivers read alan, Max, Zoe, in name order, each valued by their user id and
+    carrying every account they have held, Max both of his: Bea, called to another division's
+    round, is not offered, and nobody is offered for having raced (no results are held)."""
     from leaguebot.results.services.review.review_driver_choices import check_in_drivers
 
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
-        for user_id in (ZOE, ALAN, MAX):
+        for user_id in (ZOE, ALAN, MAX_OLD):
             profile = await _profile(db, user_id)
+            if user_id == MAX_OLD:
+                await db.execute(
+                    "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
+                    (str(MAX), profile),
+                )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
                 "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
@@ -286,8 +298,8 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
 
     choices = await check_in_drivers(_state(db_path), _guild(MEMBERS))
 
-    assert [(c.label, c.user_id) for c in choices] == [
-        ("alan", ALAN), ("Max", MAX), ("Zoe", ZOE),
+    assert [(c.label, c.user_id, c.accounts) for c in choices] == [
+        ("alan", ALAN, {ALAN}), ("Max", MAX, {MAX_OLD, MAX}), ("Zoe", ZOE, {ZOE}),
     ]
 
 
@@ -301,8 +313,9 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
 async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, form, count):
     """The penalty form, or the pardon form, is built for a round of 25 drivers, or of 26. At 25 the
     driver field is a required one-choice list of the 25, each labelled by name and valued by user
-    id, in the order handed; at 26, more than Discord lets a list hold, it is a typed field. The
-    penalty form holds five fields either way, Discord's limit, and the pardon form three."""
+    id, in the order handed; at 26, more than Discord lets a list hold, it is a typed field, which
+    says it takes an account name, a test name or a mention, never a user ID (#593). The penalty
+    form holds five fields either way, Discord's limit, and the pardon form three."""
     from leaguebot.results.services.review.penalty_review_views import (
         AddPardonModal,
         AddPenaltyModal,
@@ -327,6 +340,15 @@ async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, for
     else:
         assert isinstance(field, discord.ui.TextInput)
         assert field.required
+        [label] = [
+            child for child in modal.children
+            if isinstance(child, discord.ui.Label) and child.component is field
+        ]
+        assert label.description == (
+            "Account name, test name or mention: too many drivers for a list"
+        )
+        assert "mention" in (field.placeholder or "")
+        assert "user id" not in (field.placeholder or "").casefold()
 
 
 @pytest.mark.parametrize("form", ["penalty", "pardon"])
@@ -357,29 +379,45 @@ async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
     [
         pytest.param("  MaxV ", MAX, id="an-account-name-in-any-case-with-spaces-around-it"),
         pytest.param("kai kimura", 7001, id="a-test-driver-by-test-name"),
-        pytest.param(f" {ZOE} ", ZOE, id="a-user-id"),
+        pytest.param(f" <@{ZOE}> ", ZOE, id="a-mention"),
+        pytest.param(f"<@{BEA_OLD}>", BEA, id="a-mention-of-a-past-account"),
+        pytest.param(str(ZOE), "no driver", id="a-bare-user-id"),
         pytest.param("lewis", "no driver", id="a-name-matching-nobody"),
         pytest.param("Sam Stand-in", "more than one", id="a-name-matching-two-drivers"),
     ],
 )
 async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
-    """The round's drivers are Max (account maxv), Zoe (zoe.w), the test driver "Kai Kimura" and two
-    test drivers both named "Sam Stand-in". A typed name is matched against each driver's account
-    name, test name or user id, ignoring case and the spaces around it: one match gives that
-    driver's user id. A name matching nobody is refused, saying no driver of the round goes by it;
-    a name matching two is refused, saying more than one does and to give the user ID instead. Each
-    refusal quotes what was typed."""
+    """The round's drivers are Max (account maxv), Zoe (zoe.w), Bea (bea.k, who held the account
+    5094 before her present one), the test driver "Kai Kimura" and two test drivers both named
+    "Sam Stand-in". A typed name is matched against each driver's account name or test name,
+    ignoring case and the spaces around it, and a typed mention against every account each driver
+    has held: one match gives that driver's user id, a mention of Bea's old account her current
+    one. Zoe's user id typed bare matches nobody (#593). A name matching nobody is refused, saying
+    no driver of the round goes by it; a name matching two is refused, saying more than one does
+    and to give a mention instead. Each refusal quotes what was typed."""
     from leaguebot.results.services.review.review_driver_choices import (
         DriverChoice,
         match_typed_driver,
     )
 
     choices = [
-        DriverChoice(user_id=MAX, label="Max", account_name="maxv"),
-        DriverChoice(user_id=ZOE, label="Zoe", account_name="zoe.w"),
-        DriverChoice(user_id=7001, label="Kai Kimura", account_name="Kai Kimura"),
-        DriverChoice(user_id=7002, label="Sam Stand-in", account_name="Sam Stand-in"),
-        DriverChoice(user_id=7003, label="Sam Stand-in", account_name="Sam Stand-in"),
+        DriverChoice(user_id=MAX, label="Max", account_name="maxv", accounts=frozenset({MAX})),
+        DriverChoice(user_id=ZOE, label="Zoe", account_name="zoe.w", accounts=frozenset({ZOE})),
+        DriverChoice(
+            user_id=BEA, label="Bea", account_name="bea.k", accounts=frozenset({BEA_OLD, BEA}),
+        ),
+        DriverChoice(
+            user_id=7001, label="Kai Kimura", account_name="Kai Kimura",
+            accounts=frozenset({7001}),
+        ),
+        DriverChoice(
+            user_id=7002, label="Sam Stand-in", account_name="Sam Stand-in",
+            accounts=frozenset({7002}),
+        ),
+        DriverChoice(
+            user_id=7003, label="Sam Stand-in", account_name="Sam Stand-in",
+            accounts=frozenset({7003}),
+        ),
     ]
 
     result = match_typed_driver(choices, typed)
@@ -391,4 +429,4 @@ async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
         assert found in result.casefold()
         assert typed.strip() in result
         if found == "more than one":
-            assert "user id" in result.casefold()
+            assert "mention" in result.casefold()

@@ -12,7 +12,7 @@ re-keyed once the next season reaches placements, which is the moment they would
 anyway.
 
 The gate is checked **before** the parameters, so a manager running it in the wrong stage is
-told the rule rather than told they mis-typed a snowflake. `test_the_stage_is_read_before_the
+told the rule rather than told they mis-typed an account. `test_the_stage_is_read_before_the
 _parameters` pins that ordering. A reassign the stage and the parameters allow is asked of the
 change queue, which judges the rest; one they refuse is never asked.
 """
@@ -31,6 +31,11 @@ from leaguebot.core.utils.season_gate import LIVE_STAGES, PLACEMENT_STAGES
 #: Every stage the command is refused in, plus the no-season case. Derived from the live
 #: stages rather than listed, so a stage added to the lifecycle is covered without an edit.
 REFUSED_STAGES = sorted(LIVE_STAGES - PLACEMENT_STAGES, key=lambda s: s.value)
+
+#: The refusal of an `old_account` that is no mention.
+_NOT_A_MENTION = (
+    "⛔ `old_account` must be a mention, typed as `<@id>`, of any account of the driver's."
+)
 
 
 def _bot(stage: SeasonStage | None) -> MagicMock:
@@ -75,12 +80,12 @@ def _said(interaction) -> str:
     )
 
 
-async def _run(bot, interaction, *, old_user_id: str | None = "111"):
+async def _run(bot, interaction, *, old_account: str | None = "<@111>"):
     cog = DriverCog.__new__(DriverCog)
     cog.bot = bot
     new_user = MagicMock(id=222, display_name="New")
     await undecorate(DriverCog.reassign)(
-        cog, interaction, new_user, None, old_user_id
+        cog, interaction, new_user, None, old_account
     )
 
 
@@ -98,7 +103,8 @@ def _asked(bot) -> tuple[str, str]:
 
 @pytest.mark.parametrize("stage", sorted(PLACEMENT_STAGES, key=lambda s: s.value))
 async def test_a_reassign_runs_while_drivers_are_being_placed(stage):
-    """In each placing stage the reassign of 111's driver onto 222 is asked of the queue."""
+    """In each placing stage the reassign of 111's driver, named by the typed mention `<@111>`,
+    onto 222 is asked of the queue."""
     bot = _bot(stage)
     interaction = _interaction()
 
@@ -145,14 +151,14 @@ async def test_pending_completion_is_among_the_stages_refused():
 
 
 async def test_the_stage_is_read_before_the_parameters():
-    """Neither `old_user` nor `old_user_id` given — a refusal the command makes for itself.
+    """Neither `old_user` nor `old_account` given — a refusal the command makes for itself.
 
     In a stage where the reassign is closed, the manager hears the rule, not the parameter
-    complaint: the parameter one would send them off to find a snowflake they cannot use.
+    complaint: the parameter one would send them off to find an account they cannot use.
     """
     interaction = _interaction()
 
-    await _run(_bot(SeasonStage.ONGOING), interaction, old_user_id=None)
+    await _run(_bot(SeasonStage.ONGOING), interaction, old_account=None)
 
     said = _said(interaction)
     assert "drivers are being placed" in said, said
@@ -162,29 +168,34 @@ async def test_the_stage_is_read_before_the_parameters():
 async def test_the_parameter_check_still_fires_in_a_stage_that_allows_it():
     interaction = _interaction()
 
-    await _run(_bot(SeasonStage.PLACEMENTS), interaction, old_user_id=None)
+    await _run(_bot(SeasonStage.PLACEMENTS), interaction, old_account=None)
 
     assert "old_user" in _said(interaction)
 
 
-@pytest.mark.parametrize("typed", ["abc", "<@111>", "-111", "111x"])
-async def test_reassign_refuses_a_non_numeric_old_user_id(typed):
-    """Checked where it is typed, by the one rule every typed id follows (#362). It used to be
-    handed on unchecked and fail further in, as no account."""
+@pytest.mark.parametrize("typed", ["abc", "111", "<@&111>", "111x"])
+async def test_reassign_refuses_anything_but_a_mention(typed):
+    """Checked where it is typed (#362), a driver being named by mention alone (#593). The
+    season is in Placements and the manager types *typed* into `old_account`: text, a bare ID, a
+    role's mention, or digits with a letter after. They are refused with "`old_account` must be a
+    mention, typed as `<@id>`, of any account of the driver's.", and nothing is asked of the
+    queue."""
     bot = _bot(SeasonStage.PLACEMENTS)
     interaction = _interaction()
 
-    await _run(bot, interaction, old_user_id=typed)
+    await _run(bot, interaction, old_account=typed)
 
     bot.change_queue.ask.assert_not_awaited()
-    assert "numeric Discord user ID" in _said(interaction)
+    assert _NOT_A_MENTION in _said(interaction)
 
 
-async def test_reassign_still_takes_a_numeric_old_user_id_with_space_around_it():
+async def test_reassign_still_takes_a_mention_with_space_around_it():
+    """The season is in Placements and the manager types " <@111> " into `old_account`: the
+    space is ignored, and the reassign of 111's driver onto 222 is asked of the queue."""
     bot = _bot(SeasonStage.PLACEMENTS)
     interaction = _interaction()
 
-    await _run(bot, interaction, old_user_id=" 111 ")
+    await _run(bot, interaction, old_account=" <@111> ")
 
     assert _asked(bot) == ("111", "222")
 

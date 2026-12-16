@@ -575,7 +575,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             profile_id = await resolve_driver_profile_id(driver_user_id, db)
             if profile_id is None:
                 await refuse(
-                    interaction, f"❌ No driver profile found for user ID `{driver_user_id}` in this server.", what=describe_form(self)
+                    interaction, f"❌ No driver profile found for <@{driver_user_id}> in this server.", what=describe_form(self)
                 )
                 return
             # Any account the driver has held names them; the pardon is staged, and every

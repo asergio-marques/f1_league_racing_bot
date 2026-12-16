@@ -52,7 +52,7 @@ async def test_the_roster_changes_in_every_stage_under_test_mode(tmp_path, stage
     Ongoing or Ongoing Signups, with Mock Bravo a fake driver in McLaren's second seat in Am, not yet committed. Admin
     (77) runs `/test-mode roster add` naming Mock Alpha, and the queue runs it: Mock Alpha is a
     fake driver. Admin runs `/test-mode roster add-bulk`: the import form opens. Admin runs
-    `/test-mode roster remove` with Mock Alpha's ID, and `/test-mode roster clear` of Am, and the
+    `/test-mode roster remove` with Mock Alpha's mention, and `/test-mode roster clear` of Am, and the
     queue runs both: neither Mock Alpha nor Mock Bravo stands. None of the four is refused, and
     the log channel takes no refusal line."""
     from leaguebot.core.cogs import test_mode_cog
@@ -85,7 +85,7 @@ async def test_the_roster_changes_in_every_stage_under_test_mode(tmp_path, stage
     await undecorate(test_mode_cog.TestModeCog.roster_add_bulk)(cog, bulk)
     bulk.response.send_modal.assert_awaited_once()
     await undecorate(test_mode_cog.TestModeCog.roster_remove)(
-        cog, asks("remove"), str(alpha["discord_user_id"])
+        cog, asks("remove"), f"<@{alpha['discord_user_id']}>"
     )
     await undecorate(test_mode_cog.TestModeCog.roster_clear)(cog, asks("clear"), "Am")
     await run_queue(league.bot)

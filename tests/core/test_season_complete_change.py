@@ -1621,7 +1621,7 @@ async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_wi
         (TEST_DRIVER, "NOT_SIGNED_UP", ())
     ]
 
-    await _run_test_command(league, "signup start", str(TEST_DRIVER))
+    await _run_test_command(league, "signup start", f"<@{TEST_DRIVER}>")
     await run_queue(league.bot)
 
     [change] = [row for row in await change_rows(league.db_path) if row["kind"] == START_KIND]

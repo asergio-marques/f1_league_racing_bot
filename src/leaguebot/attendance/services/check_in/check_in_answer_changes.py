@@ -84,7 +84,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import resolve_driver_profile_id
 from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons.season_service import round_facts_on
-from leaguebot.framework.utils.log_lines import refusal_line, refuse, reply_reason
+from leaguebot.framework.utils.log_lines import bare_mentions, refusal_line, refuse, reply_reason
 
 log = logging.getLogger(__name__)
 
@@ -213,7 +213,8 @@ def _is_bulk(payload: dict[str, Any]) -> bool:
     return "entries" in payload
 
 
-def _doing(payload: dict[str, Any]) -> str:
+def _what(payload: dict[str, Any]) -> str:
+    """What the change does, in lower case, to run on in a sentence."""
     if _is_bulk(payload):
         return (
             f"setting {len(payload['entries'])} test RSVP answer(s) on the check-in call of "
@@ -223,6 +224,12 @@ def _doing(payload: dict[str, Any]) -> str:
         f"saving your answer to the check-in call of round {payload.get('round_number', '?')} "
         f"of **{payload.get('division_name', '?')}**"
     )
+
+
+def _doing(payload: dict[str, Any]) -> str:
+    """`_what` capitalised, for the queue to put after its hourglass and to head a repeat refusal."""
+    what = _what(payload)
+    return what[0].upper() + what[1:]
 
 
 def _saved(ctx: OutcomeContext) -> dict[str, Any] | None:
@@ -239,10 +246,10 @@ def _bulk_success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:
         f"division: {ctx.payload['division_name']}",
         f"round: {saved.get('round_number') or '?'}",
         f"updates: {len(applied)}",
-        f"changes: {', '.join(applied)}",
+        f"changes: {bare_mentions(', '.join(applied))}",
     ]
     if errors:
-        details.append("passed over: " + "; ".join(errors))
+        details.append("passed over: " + bare_mentions("; ".join(errors)))
     if not_redrawn:
         details.append("call not redrawn")
     return f"{ctx.named} | {ctx.what} | Success" + "".join(f"\n  {detail}" for detail in details)
@@ -366,11 +373,11 @@ def check_in_answer_steps(
         # call is not drawn again.
         return StepResult(
             result=result,
-            lines=(refusal_line(ctx.named, payload["form"], "\n".join(errors)),),
+            lines=(refusal_line(ctx.named, payload["form"], bare_mentions("\n".join(errors))),),
         )
 
     async def describe_save(ctx: StepContext) -> str:
-        return _doing(ctx.payload)
+        return _what(ctx.payload)
 
     async def redraw_due(ctx: StepContext) -> bool:
         saved = _saved(ctx)
@@ -604,7 +611,7 @@ async def ask_check_in_answers(
     """Ask the queue to set every one of *entries* on *round_id*'s call and redraw it once.
 
     Each entry is `{"line", "shown", "driver_profile_id", "status"}`: the line of the paste it was
-    on, the id as typed, and the driver and answer it gives. *passed_over* are the lines the form
+    on, the mention as typed, and the driver and answer it gives. *passed_over* are the lines the form
     could not use, worded as the reply lists them. *form* names the form for a refusal's line;
     the change is "/attendance test rsvp" in every other. *pressed_at* is the one moment every
     answer is saved at, as the form read it.

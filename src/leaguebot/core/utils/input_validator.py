@@ -341,12 +341,6 @@ def parse_role_mention(text: str | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def parse_user(text: str | None) -> int | None:
-    """A user given either way a form asks for one: a mention, or the id typed out."""
-    mentioned = parse_user_mention(text)
-    return mentioned if mentioned is not None else parse_user_id(text)
-
-
 # ── Formats: a sanction ───────────────────────────────────────────────────
 
 #: A time penalty: a signed whole number of seconds, with an optional ``s``. A fraction of a
