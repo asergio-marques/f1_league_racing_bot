@@ -77,10 +77,6 @@ EMBED_MESSAGE = 800
 #: discord_user_id -> driver_profile_id, for the two drivers the fixture seeds.
 DRIVERS = {900000001: 31, 900000002: 32}
 
-#: Why a test fails until #593 is built: the form reads a bare ID per line, never a mention.
-_MENTION_ONLY = "#593: the form still takes a bare ID per line, and refuses a mention"
-#: Why a test fails until #593 is built: a line is still asked for as an ID.
-_LINE_WORDS = "#593: a line is still asked for as `ID, status`"
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -299,7 +295,6 @@ async def _applied(bot) -> list[tuple[int, str]]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_single_entry_is_applied(tmp_path):
     bot = await _bot(await _make_db(tmp_path))
 
@@ -309,7 +304,6 @@ async def test_a_single_entry_is_applied(tmp_path):
     assert "Applied 1 update(s)" in _replied(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_every_entry_of_a_paste_is_applied(tmp_path):
     """Twenty test drivers into a particular state without twenty button presses is the
     whole reason the modal exists."""
@@ -320,7 +314,6 @@ async def test_every_entry_of_a_paste_is_applied(tmp_path):
     assert (await _applied(bot)) == [(31, "ACCEPTED"), (32, "DECLINED")]
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 @pytest.mark.parametrize(
     "typed,stored",
     [
@@ -343,7 +336,6 @@ async def test_the_vocabulary_is_the_maintainers(tmp_path, typed, stored):
     assert (await _applied(bot)) == [(31, stored)]
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_surrounding_whitespace_is_ignored(tmp_path):
     """A paste out of a spreadsheet or a chat message carries it, and refusing over a space
     would be a puzzle rather than a message."""
@@ -354,7 +346,6 @@ async def test_surrounding_whitespace_is_ignored(tmp_path):
     assert (await _applied(bot)) == [(31, "ACCEPTED")]
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_blank_lines_are_skipped_silently(tmp_path):
     """They are how a paste is spaced, not a mistake to report."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_blanks"))
@@ -365,7 +356,6 @@ async def test_blank_lines_are_skipped_silently(tmp_path):
     assert "Errors" not in _replied(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_status_containing_a_comma_is_kept_whole(tmp_path):
     """The line is split once, so only the first comma separates — which is what lets the
     error name the whole status a maintainer typed rather than its first word."""
@@ -376,7 +366,6 @@ async def test_a_status_containing_a_comma_is_kept_whole(tmp_path):
     assert "accept, maybe" in _replied(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_reply_lists_what_was_applied(tmp_path):
     """A maintainer setting up a scenario needs to see the state they now have, not a
     count — the point of the paste is the arrangement it produces."""
@@ -395,7 +384,6 @@ async def test_the_reply_lists_what_was_applied(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_LINE_WORDS)
 async def test_a_line_without_a_comma_is_refused(tmp_path):
     bot = await _bot(await _make_db(tmp_path, name="bulk_nocomma"))
 
@@ -405,7 +393,6 @@ async def test_a_line_without_a_comma_is_refused(tmp_path):
     assert (await _applied(bot)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_LINE_WORDS)
 async def test_the_form_asks_for_a_mention_per_line():
     """A maintainer opens `/attendance test rsvp`'s form for Pro. Its field is labelled
     "Mention, status — one entry per line", and its example lines each name a driver by mention
@@ -425,7 +412,6 @@ async def test_the_form_asks_for_a_mention_per_line():
     assert lines and all(re.fullmatch(r"<@\d+>, \w+", line) for line in lines)
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 @pytest.mark.parametrize("typed", ["driver-one", "900000001"], ids=["a-name", "a-bare-id"])
 async def test_anything_but_a_mention_is_refused(tmp_path, typed):
     """A driver is named by mention alone: a name, or Lewis's account (900000001) typed as a
@@ -438,7 +424,6 @@ async def test_anything_but_a_mention_is_refused(tmp_path, typed):
     assert (await _applied(bot)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_an_unknown_status_is_refused_and_the_options_given(tmp_path):
     """The three words are the fix, and a maintainer who guessed "yes" needs them rather
     than to be told their guess was wrong."""
@@ -451,7 +436,6 @@ async def test_an_unknown_status_is_refused_and_the_options_given(tmp_path):
     assert "accept, tentative, or decline" in replied
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_an_id_with_no_driver_profile_is_refused(tmp_path):
     """Distinct from a driver with no attendance row: one is a wrong id, the other is a
     driver in the wrong division, and they are fixed differently."""
@@ -463,7 +447,6 @@ async def test_an_id_with_no_driver_profile_is_refused(tmp_path):
     assert (await _applied(bot)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     """They are in the league but not in this round's division, so there is nothing to set
     a status on."""
@@ -480,7 +463,6 @@ async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_bad_line_does_not_stop_the_good_ones(tmp_path):
     """A maintainer pasting twenty lines with a typo in the fourth wants the other
     nineteen applied."""
@@ -530,7 +512,6 @@ async def test_an_entirely_wrong_paste_says_so(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_embed_is_rebuilt_once_for_the_whole_paste(tmp_path):
     """A Discord message edit per rebuild; per line it would be twenty edits for one paste,
     straight into a rate limit and showing states that were stale when they were drawn."""
@@ -554,7 +535,6 @@ async def test_nothing_applied_rebuilds_nothing(tmp_path):
     channel._message.edit.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_failed_rebuild_does_not_fail_the_updates(tmp_path):
     """The statuses are already written by then; the embed is a view of them. Discord refuses
     every edit of the call (800): the answer is saved all the same, and the queue stops at the
@@ -571,7 +551,6 @@ async def test_a_failed_rebuild_does_not_fail_the_updates(tmp_path):
     assert stopped is not None and stopped["name"] == "redraw"
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_missing_embed_channel_does_not_fail_the_updates(tmp_path):
     """A rehearsal's channels get deleted between runs, and that must not stop the next
     rehearsal being set up: the redraw finds the call gone and completes, the queue is not
@@ -585,7 +564,6 @@ async def test_a_missing_embed_channel_does_not_fail_the_updates(tmp_path):
     assert await stopped_job(bot.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_changes_are_logged(tmp_path):
     """Test mode changes what a league's data says, so the log is what distinguishes a
     rehearsal's state from a real one afterwards. Pro's round 1 (stored as round 21) answered
@@ -603,7 +581,6 @@ async def test_the_changes_are_logged(tmp_path):
     assert "900000001" in logged
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_changes_are_logged_as_attendance_test_rsvp(tmp_path):
     """The log names the command a maintainer now types, the attendance module's test tool."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_log_name"))
@@ -615,7 +592,6 @@ async def test_the_changes_are_logged_as_attendance_test_rsvp(tmp_path):
     assert "  updates: 1" in logged.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason=_LINE_WORDS)
 async def test_a_paste_with_nothing_applied_records_its_refusal(tmp_path):
     """A paste that changed nothing is a refusal, recorded as one (#482): one ⛔ line naming
     the form and each entry turned away, and no success line, which would be a false record
@@ -727,7 +703,6 @@ async def test_an_empty_paste_records_that_nothing_changed(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_part_applied_paste_names_what_it_passed_over(tmp_path):
     """A12: the success line lists every entry passed over beside those applied."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_part_log"))
@@ -739,7 +714,6 @@ async def test_a_part_applied_paste_names_what_it_passed_over(tmp_path):
     assert "passed over: Line 2: expected `<@driver>, status`" in logged
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 @pytest.mark.parametrize(
     "channel", [_channel(call_gone=True), None], ids=["call-gone", "no-channel"]
 )
@@ -770,7 +744,6 @@ async def test_a_call_redrawn_is_not_named_as_failed(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_an_entry_not_saved_is_passed_over(tmp_path):
     """An answer the bot did not save is reported and passed over like any other entry that
     cannot be applied: it is neither counted, listed nor logged as applied."""
@@ -817,7 +790,6 @@ async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
     assert "900000001" in logged[0] and "900000002" in logged[0]
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read(tmp_path):
     """The service takes the time rather than reading the clock: the form reads it once, from
     the queue's clock, and hands the same moment to every answer it saves. The queue's clock, the

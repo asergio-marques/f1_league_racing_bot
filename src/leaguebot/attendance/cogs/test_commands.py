@@ -20,7 +20,7 @@ from leaguebot.attendance.cogs.attendance_group import (
 from leaguebot.attendance.services.check_in.check_in_answer_changes import ask_check_in_answers
 from leaguebot.core.services.seasons.season_service import division_in_ongoing_season
 from leaguebot.core.utils.channel_guard import league_admin_only
-from leaguebot.core.utils.input_validator import parse_user_id
+from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
@@ -122,9 +122,9 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
     """Modal for bulk-setting test-driver RSVP statuses in a single division."""
 
     entries: discord.ui.TextInput = discord.ui.TextInput(
-        label="ID, status — one entry per line",
+        label="Mention, status — one entry per line",
         style=discord.TextStyle.paragraph,
-        placeholder="900000001, accept\n900000002, tentative\n900000003, decline",
+        placeholder="<@900000001>, accept\n<@900000002>, tentative\n<@900000003>, decline",
         required=True,
         max_length=4000,
     )
@@ -198,12 +198,12 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
                 continue
             parts = [p.strip() for p in line.split(",", 1)]
             if len(parts) != 2:
-                errors.append(f"Line {line_no}: expected `ID, status` — got `{line}`")
+                errors.append(f"Line {line_no}: expected `<@driver>, status` — got `{line}`")
                 continue
-            id_str, status_str = parts
-            discord_uid = parse_user_id(id_str)
+            typed, status_str = parts
+            discord_uid = parse_user_mention(typed)
             if discord_uid is None:
-                errors.append(f"Line {line_no}: `{id_str}` is not a valid numeric ID")
+                errors.append(f"Line {line_no}: `{typed}` is not a mention")
                 continue
             new_status = _STATUS_MAP.get(status_str.lower())
             if new_status is None:
@@ -217,7 +217,7 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
                 discord_uid
             )
             if driver_profile_id is None:
-                errors.append(f"Line {line_no}: no driver profile for ID `{id_str}`")
+                errors.append(f"Line {line_no}: no driver profile for `{typed}`")
                 continue
 
             dra = await self._bot.attendance_service.get_attendance_row_for_driver(
@@ -227,11 +227,11 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
             )
             if dra is None:
                 errors.append(
-                    f"Line {line_no}: driver `{id_str}` has no attendance row for this round"
+                    f"Line {line_no}: driver `{typed}` has no attendance row for this round"
                 )
                 continue
             entries.append({
-                "line": line_no, "shown": id_str, "driver_profile_id": driver_profile_id,
+                "line": line_no, "shown": typed, "driver_profile_id": driver_profile_id,
                 "status": new_status,
             })
 
