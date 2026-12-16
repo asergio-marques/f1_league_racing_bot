@@ -582,16 +582,25 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
 
 @pytest.mark.xfail(strict=True,
                    reason="#840: the deadline still reads the seats at its run, not at its ask")
+@pytest.mark.parametrize("promote_rhea", [
+    pytest.param(True, id="Rhea promoted and Lewis moved"),
+    pytest.param(False, id="Lewis moved"),
+])
 @pytest.mark.parametrize("asker", ["timer", "restart", "advance"])
-async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(tmp_path, asker):
+async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(
+    tmp_path, asker, promote_rhea,
+):
     """Rhea and Sam, reserves, accepted round 3's call before its deadline; Lewis accepted and
     Max did not answer, both at Ferrari, which has a seat empty. The deadline is asked, by its
-    timer, by the restart or by `/test-mode advance`, and before the queue reaches it Rhea is
-    promoted into Ferrari's empty seat and Lewis moved to the Reserve team.
+    timer, by the restart or by `/test-mode advance`, and before the queue reaches it Lewis is
+    moved to the Reserve team and, in one case, Rhea promoted into Ferrari's empty seat.
 
     The deadline goes by the seats as they stood when it was asked: Rhea and Sam are both
     placed at Ferrari (Max's unanswered seat and the empty one), Lewis is not placed, and every
-    row records the seat held at the ask: Lewis and Max full-time, Rhea and Sam reserves."""
+    row records the seat held at the ask: Lewis and Max full-time, Rhea and Sam reserves. The
+    post names the two reserves placed at Ferrari and no team still short: at the ask Ferrari
+    had two gaps and two reserves placed in it, where by the seats at the run, with Lewis gone,
+    it would have three."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await _reserves(league, rhea=deadline - timedelta(minutes=30),
@@ -606,7 +615,8 @@ async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(tmp_p
         from tests.core.test_test_mode_advance import _ask_as_advance
 
         await _ask_as_advance(league, 7, ROUND_3, 3)
-    await _seat(league, RHEA, FERRARI, 3)
+    if promote_rhea:
+        await _seat(league, RHEA, FERRARI, 3)
     await _seat(league, LEWIS, RESERVE_TEAM, 3)
     await run_queue(league.bot)
 
@@ -617,6 +627,12 @@ async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(tmp_p
         LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE,
     }
     assert await stopped_job(league.db_path) is None
+    [posted] = _sent(league)
+    assert league.channel(CHECK_IN).messages[posted].content == (
+        "📋 **Reserve Distribution Results**\n"
+        f"  <@{RHEA}> → **Scuderia Ferrari**\n"
+        f"  <@{SAM}> → **Scuderia Ferrari**"
+    )
 
 
 @pytest.mark.xfail(strict=True,
