@@ -1349,12 +1349,14 @@ async def test_a_fake_driver_s_approval_with_its_role_job_discarded_notes_no_rol
     his signup, the save of the job granting the driver role fails and stops the queue, and a
     league admin presses Discard. A fake driver is never granted a role, so neither the
     "Approved" line nor the reply to 77 says the driver role could not be granted: the line names
-    Mock Alpha alone, and the reply is "✅ Signup approved."."""
+    Mock Alpha, then the nationality the approval set, and nothing of a role, and the reply is
+    "✅ Signup approved."."""
     league = await _mock_approval_role_discarded(tmp_path)
 
     [approved] = [entry for entry in league.bot.log_channel.sent if "| Signup | Approved" in entry]
     assert approved.replace("`", "").startswith(
-        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n―"
+        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n"
+        "  nationality: British (was not set)\n―"
     ), approved
     assert "could not be granted" not in league.log()
     assert "could not be granted" not in updated_reply(league.approval)
