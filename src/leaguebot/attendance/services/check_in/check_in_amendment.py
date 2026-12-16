@@ -75,7 +75,12 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
 )
 from leaguebot.attendance.services.check_in.check_in_amendment_rules import judge_check_in
 from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_clean_up_steps, take_down_steps
-from leaguebot.attendance.services.check_in.check_in_deadline import check_in_deadline_steps
+from leaguebot.attendance.services.check_in.check_in_deadline import (
+    SEATS_AT_DEADLINE,
+    check_in_deadline_steps,
+    seats_at_deadline_of,
+    seats_at_deadline_on,
+)
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
@@ -227,7 +232,8 @@ async def amendment_posts(
     taken by the old call. Otherwise the call is planned only where none stands and the check-in
     is not over and it has fallen due as the round is armed, saved or not; one still to come is
     the timer's. A standing call left in place whose deadline has passed with no distribution
-    recorded has its deadline run, as the start-up recovery runs it.
+    recorded has its deadline run, as the start-up recovery runs it, on the seats read in the
+    amendment's own save (`seats_at_deadline_on`).
     """
     attendance = windows_kept(kept) or await windows_if_on(db)
     found = await _amendment_standing(db, round_id)
@@ -250,7 +256,9 @@ async def amendment_posts(
         planned.append(PlannedStep(POST_CALL, {"repost": False}))
     if (attendance is not None and call_left and found["undistributed"]
             and _deadline_passed(rnd, attendance, now)):
-        planned.append(PlannedStep(DISTRIBUTE))
+        planned.append(PlannedStep(DISTRIBUTE, {
+            SEATS_AT_DEADLINE: await seats_at_deadline_on(db, rnd.division_id),
+        }))
     armed = attendance is not None and await attendance_enabled_on(db)
     return RoundArming(
         steps=tuple(planned),
@@ -599,9 +607,11 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
     **Each is asked as advance's** (`advanced`): judged by no clock, so that under test mode the
     step that ends the check-in is the one advance fires, a past-dated round's call being posted
     however late it is. The payload carries the entry's division and round numbers and no
-    division id, as the timers' does not carry the flag; the call's also says it replaces nothing
-    and is not late. A fault is named as the command words the step ("the RSVP notice"). Each
-    step's words, and the change it asks, are what advance has always said and asked.
+    division id, as the timers' does not carry the flag, but for the deadline's, which carries
+    its division with the seats it is asked on (as the timers' does); the call's also says it
+    replaces nothing and is not late. A fault is named as the command words the step ("the RSVP
+    notice"). Each step's words, and the change it asks, are what advance has always said and
+    asked.
     """
 
     def step_for(
@@ -614,6 +624,16 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 "round_number": number, "advanced": True,
             }
             called_off = False
+            if kind == CHECK_IN_DEADLINE:
+                # Read as the timer's ask reads them, so that an advanced deadline goes by the
+                # seats it was asked on like any other.
+                async with get_connection(db_path) as db:
+                    facts = await season_service.round_facts_on(db, entry["round_id"])
+                if facts is not None:
+                    payload |= {
+                        "division_id": facts.division_id,
+                        SEATS_AT_DEADLINE: await seats_at_deadline_of(db_path, facts.division_id),
+                    }
             if kind == CHECK_IN_CALL:
                 payload |= {"replaces": None, "late": False}
                 async with get_connection(db_path) as db:

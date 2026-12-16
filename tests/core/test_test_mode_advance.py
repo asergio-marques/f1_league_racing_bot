@@ -898,6 +898,9 @@ async def test_advancing_a_check_in_step_replies_on_the_change_queue(
                "advanced": True}
     if phase == 5:
         payload |= {"replaces": None, "late": False}
+    if phase == 7:
+        # The deadline carries its division and the seats read when it is asked (none seated here).
+        payload |= {"division_id": DIVISION_ID, "seats_at_deadline": {"all": [], "committed": []}}
     assert _asked(cog) == [(kind, payload, CHECK_IN_WHAT[phase], ChangeOrigin.BOT)]
     assert _replied(interaction) == CHECK_IN_ASKED[phase]
     for name in _CHECK_IN_RUNNERS:

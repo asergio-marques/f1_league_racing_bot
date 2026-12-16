@@ -25,6 +25,7 @@ from leaguebot.attendance.services.check_in.rsvp_service import (
     reserve_distribution_on,
     write_distribution_on,
 )
+from leaguebot.core.services.drivers.team_service import TeamService
 from tests.support.switches import answer_switch
 
 
@@ -47,7 +48,9 @@ async def _distribute(round_id: int, division_id: int, bot: MagicMock) -> bool:
     """Place the round's reserves in a save of the test's own: the placements worked out, then
     written (each run is the whole answer), then committed. Returns whether any were placed."""
     async with get_connection(bot.db_path) as db:
-        assignments, standby = await reserve_distribution_on(db, round_id, division_id)
+        assignments, standby = await reserve_distribution_on(
+            db, round_id, division_id, teams=await TeamService.division_teams_on(db, division_id)
+        )
         await write_distribution_on(db, round_id, division_id, assignments, standby, at=_NOW)
         await db.commit()
     return bool(assignments or standby)
@@ -703,8 +706,9 @@ async def test_the_teams_still_short_are_those_with_gaps_no_reserve_filled(
         await db.commit()
 
     async with get_connection(db_path) as db:
-        assignments, _standby = await reserve_distribution_on(db, 42, 10)
-        short = await teams_still_short_on(db, 42, 10, assignments)
+        teams = await TeamService.division_teams_on(db, 10)
+        assignments, _standby = await reserve_distribution_on(db, 42, 10, teams=teams)
+        short = await teams_still_short_on(db, 42, 10, assignments, teams=teams)
 
     assert short == expected
 

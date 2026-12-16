@@ -512,8 +512,6 @@ async def test_a_deadline_missed_asked_by_the_restart_and_its_timer_announces_on
     assert (await _call_row(league))["deadline_run_at"] is not None
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#840: the deadline does not yet record the seat each driver holds")
 @pytest.mark.parametrize("move, after_run, who, kind", [
     pytest.param("moved to the Reserve team", False, MAX, RESERVE, id="full-timer moved to reserve"),
     pytest.param("promoted", False, RHEA, FULL_TIME, id="reserve promoted"),
@@ -580,8 +578,6 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#840: the deadline still reads the seats at its run, not at its ask")
 @pytest.mark.parametrize("promote_rhea", [
     pytest.param(True, id="Rhea promoted and Lewis moved"),
     pytest.param(False, id="Lewis moved"),
@@ -635,8 +631,6 @@ async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(
     )
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#840: the reserve announcement still names drivers by the seats at its post")
 async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline(tmp_path):
     """Rhea and Sam, reserves, accepted round 3's call before its deadline, and the deadline
     places both at Ferrari. Discord refuses the announcement, so the queue stops there; Rhea is
