@@ -5,7 +5,8 @@ does: no window, no wizard, no approval. The configuration is confirmed straight
 four fake drivers are created by `/test-mode roster add-bulk` and seated by `/driver assign`
 straight from Not Signed Up; `/driver unassign` of a last placement and `/driver reject` of a
 driver holding only unconfirmed placements are shown returning a driver to Not Signed Up; a
-refusal is read naming a state in plain words; and the placements are confirmed. Read
+refusal is read naming a state in plain words; the placements are confirmed; and a league
+manager sets, and clears, a fake driver's nationality with `/driver nationality`. Read
 [the README](README.md) first for the step format and how to report a failure. This spec reuses
 `00-base.md`'s **Fixture** (its roles, channels, divisions, teams and calendar) and its
 conventions for the acknowledgement and the log line, and its steps by reference, where it says
@@ -272,7 +273,68 @@ shorthand, as in `02-roster-changes.md` step 77.
         season: 1
       ```
 
+## Part E — A nationality set by a league manager
+
+With the signup module off no driver is asked for a nationality, so a league manager gives one
+with `/driver nationality`, and the image module's nationality switch is on, as a fresh database
+holds it. A change of nationality posts nothing and redraws nothing: the next graphic of the season
+draws it.
+
+27. **A nationality is set.** **Do:** `/driver nationality user:<@9000000000000000001> nationality:British`
+
+    **Expect:**
+    - **Ack:** `Setting **Adam Archer**'s nationality to **British**`
+    - **Then:** `✅ **Adam Archer**'s nationality is now **British** (was **not set**).`
+    - **Posts:** none.
+    - **Log:**
+      ```
+      <you> | /driver nationality | Success
+        driver: Adam Archer (<@9000000000000000001>)
+        nationality: British (was not set)
+      ```
+
+28. **Do:** `/test-mode roster list`
+
+    **Expect:**
+    - **Reply:** under `**Fake Driver Roster**`, the four drivers of this spec in the order step 12
+      created them: Adam Archer with the nationality `British`, and Bruno Bianchi, Carlos Cortes
+      and Dirk Dekker with `—`, none of them having been given one.
+    - **Log:** nothing; it is a view.
+
+29. **The nationality already held changes nothing.** **Do:** `/driver nationality user:<@9000000000000000001> nationality:British`
+
+    **Expect:**
+    - **Ack:** `Setting **Adam Archer**'s nationality to **British**`
+    - **Then:** `Nothing changed: **Adam Archer**'s nationality is already **British**.`
+    - **Log:**
+      ```
+      <you> | /driver nationality | Nothing changed
+        driver: Adam Archer (<@9000000000000000001>)
+        nationality: British
+      ```
+
+30. **A nationality left out clears it.** **Do:** `/driver nationality user:<@9000000000000000001>`
+
+    **Expect:**
+    - **Ack:** `Clearing **Adam Archer**'s nationality`
+    - **Then:** `✅ **Adam Archer**'s nationality is now **not set** (was **British**).`
+    - **Posts:** none.
+    - **Log:**
+      ```
+      <you> | /driver nationality | Success
+        driver: Adam Archer (<@9000000000000000001>)
+        nationality: not set (was British)
+      ```
+
+31. **A nationality the bot does not know.** **Do:** `/driver nationality user:<@9000000000000000001> nationality:Narnian`
+
+    **Expect:**
+    - **Reply:** ``⛔ `Narnian` is not a nationality the bot knows. Pick one from the list, or type `other`.``
+    - **Log:** ``⛔ `/driver nationality` refused for <you> — `Narnian` is not a nationality the bot knows. Pick one from the list, or type `other`.``
+    - Nothing is asked of the change queue, and Adam Archer still holds no nationality.
+
 ## Where this leaves the server
 
-A season in which the signup module has never been on, ongoing, with four fake drivers placed.
+A season in which the signup module has never been on, ongoing, with four fake drivers placed,
+none of them holding a nationality: step 30 cleared the one step 27 gave Adam Archer.
 No backup is saved. **Run `00-base.md` again, from its step 1, before any other spec.**
