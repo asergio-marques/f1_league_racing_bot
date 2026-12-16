@@ -548,8 +548,10 @@ async def test_an_allocated_reserve_who_accepted_is_scored_as_a_full_timer(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "seat_kind, seat_now, expected",
-    [("FULL_TIME", "reserve", 3), ("FULL_TIME", "sacked", 3), ("RESERVE", "full_time", None)],
-    ids=["full_timer_moved_to_reserve", "full_timer_sacked", "reserve_promoted"],
+    [("FULL_TIME", "reserve", 3), ("FULL_TIME", "sacked", 3), ("RESERVE", "full_time", None),
+     ("NOT_SEATED", "full_time", None)],
+    ids=["full_timer_moved_to_reserve", "full_timer_sacked", "reserve_promoted",
+         "unseated_at_the_deadline_seated_since"],
 )
 async def test_a_round_is_first_scored_by_the_seat_each_driver_held_for_it(
     tmp_path, seat_kind, seat_now, expected
@@ -560,7 +562,9 @@ async def test_a_round_is_first_scored_by_the_seat_each_driver_held_for_it(
     Driver 1 answered nothing and did not race; driver 2, a full-timer, raced. A full-timer
     at the deadline moved to the Reserve team or sacked before the approval is charged
     no-RSVP plus absent (2 + 1); a reserve not distributed at the deadline and promoted
-    before the approval sat the round out and is charged nothing."""
+    before the approval sat the round out and is charged nothing; and a driver called to the
+    round who held no seat in the division by its deadline, seated full-time since, keeps their
+    record and is charged nothing for it."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
