@@ -40,7 +40,6 @@ drivers it cannot find) and passes those over; the save passes over an entry it 
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -85,7 +84,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import resolve_driver_profile_id
 from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons.season_service import round_facts_on
-from leaguebot.framework.utils.log_lines import refusal_line, refuse, reply_reason
+from leaguebot.framework.utils.log_lines import bare_mentions, refusal_line, refuse, reply_reason
 
 log = logging.getLogger(__name__)
 
@@ -238,16 +237,6 @@ def _saved(ctx: OutcomeContext) -> dict[str, Any] | None:
         if step.name in (SAVE_ANSWER, SAVE_ANSWERS):
             return step.result
     return None
-
-
-_QUOTED_MENTION = re.compile(r"`(<@!?\d+>)`")
-
-
-def bare_mentions(text: str) -> str:
-    """*text* with a mention quoted in code left bare. The reply to the maintainer quotes each
-    entry as typed, in code; a log line goes through the log writer, which puts every mention in
-    code itself, so a mention it is given already quoted would be wrapped twice."""
-    return _QUOTED_MENTION.sub(r"\1", text)
 
 
 def _bulk_success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:

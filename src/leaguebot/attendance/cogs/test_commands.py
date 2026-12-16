@@ -17,17 +17,14 @@ from leaguebot.attendance.cogs.attendance_group import (
     AttendanceSubgroup,
     record,
 )
-from leaguebot.attendance.services.check_in.check_in_answer_changes import (
-    ask_check_in_answers,
-    bare_mentions,
-)
+from leaguebot.attendance.services.check_in.check_in_answer_changes import ask_check_in_answers
 from leaguebot.core.services.seasons.season_service import division_in_ongoing_season
 from leaguebot.core.utils.channel_guard import league_admin_only
 from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.log_lines import bare_mentions, refuse
 
 
 class TestCommands(AttendanceSubgroup):
