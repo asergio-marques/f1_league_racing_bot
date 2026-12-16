@@ -142,11 +142,6 @@ class TestSignupRecordsJoin:
         assert "driver_profile_id" not in columns
         assert "discord_user_id" in columns
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#878: the nationality reader still takes signup's hook and reads a signup's answer, "
-        "not the nationality the driver holds",
-    )
     @pytest.mark.parametrize(
         ("seed", "user_id", "nationality"),
         [

@@ -134,7 +134,6 @@ async def test_a_verdict_draws_the_driver_s_one_nationality(db_path):
 USER_NOW = 5151
 
 
-@pytest.mark.xfail(strict=True, reason="#878: the driver holds no nationality of their own to read")
 @pytest.mark.parametrize(
     ("season_id", "name"),
     [

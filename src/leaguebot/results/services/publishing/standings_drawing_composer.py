@@ -591,9 +591,7 @@ async def build_drawings(
     names = await read_driver_names(
         db_path, driver_names_read, guild, driver_keys, division_id=division_id
     )
-    nationalities = await read_driver_nationalities(
-        db_path, driver_names_read, driver_keys, division_id=division_id
-    )
+    nationalities = await read_driver_nationalities(db_path, driver_keys)
     collected = await read_nationality_collected(db_path, drawing)
 
     # A constructors row *is* a team, so that graphic's names are keyed by the team. A

@@ -648,9 +648,10 @@ async def _sheet_attachment(
     drawn, is added to *lines*, if given, already worded, for the job to write beside them.
 
     *drawing* is the image module's: none draws no picture. *driver_names_read* is the hook signup
-    answers how a driver is named, which the flags are read through. *display_names* is the name
-    each driver is drawn under, read by the caller, which ordered *sorted_drivers* by it; none, or a
-    driver it lacks, names the driver by their account alone. *seat_holders* are the division's seats,
+    answers how a driver is named; the flags no longer ask it, a driver's nationality being the
+    profile's. *display_names* is the name each driver is drawn under, read by the caller, which
+    ordered *sorted_drivers* by it; none, or a driver it lacks, names the driver by their account
+    alone. *seat_holders* are the division's seats,
     as the sheet's rows were read from them; none, they not having been read, draws no team named
     and none keyed.
     """
@@ -669,8 +670,6 @@ async def _sheet_attachment(
             read_driver_nationalities,
             read_nationality_collected,
         )
-
-        names_read = driver_names_read if driver_names_read is not None else AwaitedHook()
 
         records: list[DriverRecord] = []
         user_ids = [int(row["discord_user_id"]) for row in sorted_drivers]
@@ -691,9 +690,7 @@ async def _sheet_attachment(
         # their flag is read here, through the convention every graphic shares, called rather than
         # restated (wip-spec § "The name of a person").
         display_names = dict(display_names or {})
-        nationalities = await read_driver_nationalities(
-            db_path, names_read, user_ids, division_id=division_id
-        )
+        nationalities = await read_driver_nationalities(db_path, user_ids)
         collected = await read_nationality_collected(db_path, drawing)
 
         # The team of a row is the team of the division seating the driver **at the moment of

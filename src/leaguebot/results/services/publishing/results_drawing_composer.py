@@ -308,9 +308,7 @@ async def build_drawing(
         ),
         team_names=await team_names_for_instances(db_path, team_ids),
         team_keys=await team_artwork_keys_for_instances(db_path, team_ids),
-        nationalities=await read_driver_nationalities(
-            db_path, driver_names_read, user_ids, division_id=division_id
-        ),
+        nationalities=await read_driver_nationalities(db_path, user_ids),
         dsq_phase_map=dsq_phase_map or {},
         nationality_collected=await read_nationality_collected(db_path, drawing),
         fastest_lap_override=fastest_lap_override,

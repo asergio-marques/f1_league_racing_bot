@@ -210,22 +210,12 @@ async def read_driver_names(
     return names
 
 
-async def read_driver_nationalities(
-    db_path: str,
-    driver_names_read: AwaitedHook,
-    user_ids: list[int],
-    *,
-    division_id: int | None = None,
-) -> dict[int, str | None]:
-    """Each driver's recorded nationality, or None where they stated none.
+async def read_driver_nationalities(db_path: str, user_ids: list[int]) -> dict[int, str | None]:
+    """Each driver's nationality, or None where they hold none.
 
-    Read from their signup to the season of *division_id*, where one is named, a fake
-    driver's as a real driver's: the profile holds none of its own.
+    The one the driver's profile holds, a fake driver's as a real driver's, found by the account
+    their profile holds now. A driver core holds no profile for is absent. It reads no signup: a
+    driver holds one nationality, whichever season is drawn.
     """
-    records = await read_driver_records(
-        db_path,
-        driver_names_read,
-        user_ids,
-        season_id=await season_of_division(db_path, division_id),
-    )
+    records = await read_driver_records(db_path, AwaitedHook(), user_ids)
     return {int(user_id): record.nationality for user_id, record in records.items()}
