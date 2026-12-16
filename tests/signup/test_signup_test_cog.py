@@ -29,7 +29,6 @@ _MOCK_NAMED = [
 ]
 
 
-
 def _account(named: str) -> int:
     """The account a mention typed as `<@id>` names."""
     return int(named.strip("<@!>"))

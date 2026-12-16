@@ -58,7 +58,6 @@ _AUDIT_TYPE = "TEST_FORMER_DRIVER_FLAG_SET"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 
 
-
 def _no_driver(text: str) -> str:
     """The refusal of text naming no driver, naming what was typed, as the test-mode `/driver`
     group words it."""
