@@ -61,7 +61,8 @@ alone misses most defects.
   no seated drivers reaches line 212 with `rows == []`, and `rows[0]` raises `IndexError`, so the
   command reports a failure instead of posting an empty lineup".
 - **It is sized.** A defect with a failure scenario is **material** and keeps the loop going. A
-  clean-up with none (a clearer name, a simpler shape, reuse that changes no behaviour) is **minor**,
+  clean-up with none (a clearer name, a simpler shape, reuse that changes no behaviour, the layout of
+  a docstring or a comment) is **minor**,
   and goes to the owner without holding the loop.
 - **It is new, or not fixed.** For each earlier finding, say whether it is fixed. Where the builder
   disputed one, judge the dispute on its evidence: accept it, or uphold the finding. An upheld
