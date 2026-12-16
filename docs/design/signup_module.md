@@ -141,7 +141,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | | `channel_setting` | the channel; the Sign Up button's id, and every part's, where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
 | | `signup_module_service` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
 | | `signup_module_service` (`switch_off_on`, `bot_packed_on`) | the window's state cleared by the switch-off, the row and its channel kept; the ids of Discord objects cleared by a pack |
-| `signup_module_settings` | `signup_settings` | the three settings |
+| `signup_module_settings` | `signup_settings` | the two settings |
 | `signup_availability_slots` | `signup_settings` | a slot added or removed |
 | `signup_windows` | `signup_module_service` | a window opened, its close time, its closing; a season's windows deleted |
 | | `signup_off_change` (`switch_off`) | the open window stamped closed |
@@ -188,7 +188,7 @@ channels do: a channel can be deleted or given another job while the module is o
 switch-on checks it (below). The window's state is cleared because a switch-off whose close job was
 discarded never ran the close, and a kept row reading an open window would bring signup back on with
 one (`switch_off_on`'s docstring;
-`test_a_discarded_return_of_the_drivers_says_the_button_was_left_standing`). The slots and the three
+`test_a_discarded_return_of_the_drivers_says_the_button_was_left_standing`). The slots and the two
 settings sit in tables no key joins to the row, and stand again when the module is switched back on
 (`test_time_slots_and_settings_stand_again_after_a_re_enable`). The closed notice's place is the
 configuration's own, kept with it, so the first opening after a switch-on still takes the notice
@@ -338,7 +338,7 @@ reads the state again and asks `signup.end` with `CANCELLED`, the change's check
 time when its turn comes. Six command bodies run `module_gate` (`signup_commands.py`) after the
 cog's tier guard: `time-slot list`, `open`, `close`, `cancel`, `unassigned list` and `unassigned
 export`. The setting commands go straight to the queue and leave the module-on refusal to their
-change's check: `open_to_change` for the five settings and `/signup channel`, the close-time
+change's check: `open_to_change` for the four settings and `/signup channel`, the close-time
 group's own check for its three.
 
 **Each command's body is a function of the bot** (`signup/cogs/signup_commands.py`), the cogs
@@ -472,12 +472,12 @@ subject column. Three of the shape's consequences:
 
 ### Settings are `Setting` changes
 
-The five settings, the channel and the switch-on are each a `Setting`
+The four settings, the channel and the switch-on are each a `Setting`
 (`framework/services/queue/setting_change.py`); the close-time group's three are too, under kinds
 that do not carry `.setting.`, since a close time repairs nothing and is not among the settings that
 overtake a stopped lane (`close_time_settings`' docstring). The refusals are the check's, in the
 command's order and words, made at the ask and again as the change starts. `open_to_change` holds
-the two the five settings and the channel share (the module on, the configuration not fixed by a
+the two the four settings and the channel share (the module on, the configuration not fixed by a
 confirmed season); the close-time group's check reads the switch itself and judges no fixed
 configuration, and the switch-on refuses where the module is already on. **The close-time group
 judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
