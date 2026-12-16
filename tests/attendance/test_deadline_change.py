@@ -667,3 +667,42 @@ async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadlin
         f"  <@{SAM}> → **Scuderia Ferrari**"
     )
 
+
+@pytest.mark.xfail(strict=True, reason=(
+    "#840: a seat held on a placement not yet committed still counts as filled at the deadline"))
+async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline(tmp_path):
+    """Ferrari has two seats: Lewis holds one and accepted round 3's call; Max holds the other on
+    a placement not yet committed, his acceptance given twenty minutes before the deadline while
+    he was committed. Rhea, a committed reserve, accepted half an hour before it; Sam accepted
+    after it.
+
+    A placement not yet committed is no seat for the distribution (attendance spec :77, core
+    spec :383): Max's seat is empty for the round, so Rhea is placed at Ferrari, the post names
+    her there and no team short, and Max is neither placed nor on standby, his row recorded as
+    holding no seat."""
+    league = await _league(tmp_path)
+    deadline = _deadline(league)
+    await league.write("UPDATE team_instances SET max_seats = 2 WHERE id = ?", FERRARI)
+    await _reserves(league, rhea=deadline - timedelta(minutes=30),
+                    sam=deadline + timedelta(minutes=10))
+    await league.write(
+        "UPDATE driver_round_attendance SET rsvp_status = 'ACCEPTED', accepted_at = ? "
+        "WHERE round_id = ? AND driver_profile_id = ?",
+        (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MAX - 60,
+    )
+    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
+    await league.write("UPDATE driver_season_assignments SET committed = 0 "
+                       "WHERE driver_profile_id = ?", MAX - 60)
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, MAX) == (None, 0)
+    assert (await _seat_kinds(league))[MAX] == NOT_SEATED
+    assert await stopped_job(league.db_path) is None
+    [posted] = _sent(league)
+    assert league.channel(CHECK_IN).messages[posted].content == (
+        "📋 **Reserve Distribution Results**\n"
+        f"  <@{RHEA}> → **Scuderia Ferrari**"
+    )
