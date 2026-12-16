@@ -68,7 +68,7 @@ write.
 | | `rsvp_service` | the reserves' placement, made at the deadline and cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
 | | `check_in_call` | the answers of drivers the division no longer holds, deleted when a call replaces one |
 | | `attendance_scoring` | `attended`, `points_awarded` and `total_points_after` |
-| | `attendance_sanctions` (`apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which after a late correction is not the row of the round it is applied at, on the connection the caller hands it |
+| | `attendance_sanctions` (`apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it |
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
 | `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
@@ -97,8 +97,8 @@ so a copy left behind would publish a figure worked out from an old one.
 `attendance_scoring.latest_totals_on` reads each driver's total at their latest scored round up to a
 round's number. The sheet and the sanctions read the total through it, so the two
 cannot disagree about a figure. The warning's projection is seeded from it and then carries each
-driver's latest total forward through the rounds it simulates, reading each simulated round's own
-stored rows, which it recomputes.
+driver's latest total forward through the rounds it simulates, each simulated round's own rows,
+rebuilt in memory or read as stored, overriding it.
 
 One function recomputes them, as `architecture.md`'s "The database" has a stored copy kept:
 `attendance_recompute._recalculate_forward`. It rebuilds the round asked, as much of its `attended`
@@ -739,9 +739,9 @@ autosack reaches, `reserve` and `judged_round_id`, and the thresholds and the dr
 again when the sanction is applied or announced. `reserve` chooses the sack card's wording and cannot
 be read again, the sack having freed the Reserve seat by then. `judged_round_id` names the round the
 sanction was judged at, up to which the total is read again, the sanction being applied at the latest
-round, which differs from it once the last round is approved. A candidate queued before the upgrade
-carries neither key: `announce_sanction` words its card as a full-timer's, and `apply_sanction_on`
-reads at the round it is handed, as it always did. It is checked (`check_sanction`, with an autoreserve's capacity guards), saved
+round, which differs from it once the last round is approved. A candidate carrying neither key is
+worded as a full-timer's card by `announce_sanction` and read at the round it is handed by
+`apply_sanction_on`. It is checked (`check_sanction`, with an autoreserve's capacity guards), saved
 on the caller's save (`apply_sanction_on`, through core's `move_on` and `sack_on`, which stamp the
 queue's clock; it also records the kind on the driver's attendance row) and has its roles changed
 (`change_sanction_roles`) in three calls.
