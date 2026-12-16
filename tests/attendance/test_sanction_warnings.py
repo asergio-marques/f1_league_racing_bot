@@ -310,7 +310,7 @@ async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
     pytest.param(10, {LEWIS: "AUTORESERVE"}, id="stand-in-over-the-autoreserve-limit-alone"),
     pytest.param(8, {LEWIS: "AUTOSACK", STAND_IN: "AUTOSACK"}, id="stand-in-on-the-autosack-limit"),
 ])
-async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path, autosack, named):
+async def test_a_reserve_team_driver_is_named_for_an_autosack_only_and_a_signed_off_driver_never(tmp_path, autosack, named):
     """Round 3 under review takes Lewis to 8 and Max to 10, as in the first test, but Max has
     signed off; and the Reserve team's stand-in, allocated to Alpha in rounds 1 and 3 and a
     no-show in both, reaches 8. Auto-reserve is at 6. With auto-sack at 10, the warning names
