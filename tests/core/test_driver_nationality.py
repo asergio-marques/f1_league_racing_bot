@@ -256,7 +256,8 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
     and his account and records the nationality before and after; the reply reads "✅ **Racer**'s
     nationality is now **<new>** (was **<old>**).", "not set" standing for none; and the log
     channel holds the success line once, naming Racer and mentioning his account, then
-    "nationality: <new> (was <old>)"."""
+    "nationality: <new> (was <old>)". The change holds its save alone, a single job, so nothing is
+    posted, reposted or redrawn beside it."""
     await _holds(league, held)
     if meanwhile is not None:
         await meanwhile(league)
@@ -274,6 +275,7 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
     await run_queue(league.bot)
 
     assert await _held(league) == [stored]
+    assert len(await step_rows(league.db_path)) == 1
     assert [
         (row["change_type"], row["old_value"], row["new_value"],
          row["actor_id"], row["division_id"], row["timestamp"])
@@ -525,7 +527,8 @@ async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(l
     change. Ghost holds British and Racer still none; the reply reads "✅ **Ghost**'s nationality
     is now **British** (was **not set**)."; one `DRIVER_NATIONALITY_SET` audit entry, by Admin,
     on no division, names Ghost by its test name and its account; and the log channel's success
-    line names Ghost and mentions its account, then "nationality: British (was not set)"."""
+    line names Ghost and mentions its account, then "nationality: British (was not set)". The
+    change holds its save alone, a single job, so nothing is posted or redrawn beside it."""
     from leaguebot.core.cogs.driver_test_cog import DriverTestCog
 
     await _write(league, "UPDATE server_configs SET test_mode_active = 1")
@@ -544,6 +547,7 @@ async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(l
     await run_queue(league.bot)
 
     assert await _held(league) == [None, "British"]
+    assert len(await step_rows(league.db_path)) == 1
     assert last_said(interaction) == _done("British", None, "Ghost")
     assert [
         (row["change_type"], row["old_value"], row["new_value"], row["actor_id"],
