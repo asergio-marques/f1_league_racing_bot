@@ -637,7 +637,7 @@ async def build_review_summary(
         track = rnd.track_name or "TBA"
         date_str = rnd.scheduled_at.date().isoformat()
         lines.append(
-            f"  Round {rnd.round_number} · {track:<15} · {date_str}  " + "  |  ".join(parts)
+            f"  Round {rnd.round_number} · {track} · {date_str}  " + "  |  ".join(parts)
         )
     lines.append("")
 

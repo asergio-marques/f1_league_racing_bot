@@ -306,7 +306,6 @@ async def test_review_no_active_season(tmp_path) -> None:
     assert "No active season" in summary
 
 
-@pytest.mark.xfail(strict=True, reason="#593: the review pads the track name to 15 characters")
 async def test_review_shows_phase_status(tmp_path) -> None:
     """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds, each round's line
     giving its track with no padding after it: Discord's font is not fixed-width, so padding
@@ -2002,11 +2001,11 @@ async def test_core_lays_out_the_marks_each_module_hands_the_review(tmp_path, sc
         "**Season 1 — Ongoing**",
         "",
         "**Division A**",
-        f"  Round 1 · {'Bahrain':<15} · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
-        f"  Round 2 · {'Jeddah':<15} · {day(7)}  Results: ✅ finalized",
+        f"  Round 1 · Bahrain · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
+        f"  Round 2 · Jeddah · {day(7)}  Results: ✅ finalized",
         "",
         "**Division B**",
-        f"  Round 3 · {'Imola':<15} · {day(3)}  P1: ⚠️",
+        f"  Round 3 · Imola · {day(3)}  P1: ⚠️",
     ]
     if stub is not None:
         lines += [
@@ -2050,7 +2049,7 @@ async def test_the_review_leaves_out_cancelled_rounds_and_reads_a_round_without_
         "**Season 1 — Ongoing**",
         "",
         "**Division A**",
-        f"  Round 1 · {'TBA':<15} · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
+        f"  Round 1 · TBA · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
     ])
     assert handed == [([1], NOW, None)]
 
