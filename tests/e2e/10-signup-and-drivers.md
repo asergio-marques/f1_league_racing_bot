@@ -598,6 +598,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
       <you> | Signup | Approved
         driver: Wade Walsh
+        nationality: British (was not set)
       ```
       and no line reading `The driver role could not be granted: …`, none reading `The buttons
       in … could not all be removed` and none reading `… already gone`.
@@ -709,6 +710,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
       <you> | Signup | Approved
         driver: Yuri Yashin
+        nationality: Japanese (was not set)
       ```
 
 38. **The first panel.** **Do:** look at step 28's panel, the one posted before the correction.
