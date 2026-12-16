@@ -160,13 +160,24 @@ class ImageConfigService:
 # nothing.
 
 
+async def create_config_row_on(db: aiosqlite.Connection) -> None:
+    """Create the config row on *db* where missing, every column at its default, committing nothing.
+
+    The nationality switch is saved whatever the module's state, and a league that has never
+    switched the module on has no row to write it to: its save creates the row first, so the
+    switch stands as the default it reads as and the write has a row to land on. The module's
+    first switch-on is told apart by the output rows, which only it creates.
+    """
+    await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+
+
 async def create_defaults_on(db: aiosqlite.Connection) -> None:
     """Create the config row and all nine toggle rows on *db*, where missing, committing nothing.
 
     Called by the switch-on's save (`module_switch_settings.py`), on the save's own connection, so
     that the module stays off until everything the switch-on writes has been written too.
     """
-    await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+    await create_config_row_on(db)
     await db.executemany(
         "INSERT OR IGNORE INTO image_aspect_toggles (aspect, enabled) VALUES (?, 0)",
         [(aspect,) for aspect in ASPECTS],

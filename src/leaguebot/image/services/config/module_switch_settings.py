@@ -169,7 +169,11 @@ def module_on_images(
         return Verdict.go()
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
-        had_config = await read_config_on(db) is not None
+        # The output rows are made by this switch-on alone: the config row can predate it, made
+        # by a save of the nationality switch while the module was off.
+        had_config = await (
+            await db.execute("SELECT 1 FROM image_aspect_toggles LIMIT 1")
+        ).fetchone() is not None
         await create_defaults_on(db)
         await db.execute("UPDATE image_config SET module_enabled = 1")
         kept = await read_config_on(db)

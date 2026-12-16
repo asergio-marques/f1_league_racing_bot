@@ -70,6 +70,7 @@ from leaguebot.image.models.image_constants import (
 from leaguebot.framework.utils.interaction_errors import failure_reply
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.image.services.config.image_config_service import (
+    create_config_row_on,
     pfp_change_refusal,
     read_config_on,
     set_aspect_on,
@@ -813,6 +814,7 @@ def _nationality() -> Setting:
         )
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
+        await create_config_row_on(db)
         saved = await set_flag_on(db, "nationality_accepted", bool(payload["enabled"]))
         # The entry is the switch's own kind, though the write is the one every flag shares.
         saved = dataclasses.replace(
