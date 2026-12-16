@@ -105,7 +105,8 @@ later polish phase.
   that breaks them. Label a pull request as you open it, not afterwards. Go-live is `v1.0.0`.
   `VERSION` holds a placeholder GitHub fills in on download (#258): never write a value into it.
 - **Every issue is built through the `work-issue` workflow** (decided 2026-09-26, #461): through
-  the `fix-issue` skill, `fix-issues` for a batch, or `design-review` for a design pass. It checks
+  the `fix-issue` skill, `fix-issues` for a batch, or `design-review` for a design pass. Which issues can
+  be worked side by side, in a batch or in parallel `fix-issue` sessions, is chosen by `pick-issues`. It checks
   the plan against `docs/design/architecture.md`, the design files and the wip-specs before the
   user sees it, writes the failing tests first, then builds, reviews and tests in rounds until
   they pass, and stops for the user at the plan, the tests and the result. Nothing is built by
@@ -131,8 +132,8 @@ the tests and the settings files that pin them.
 - **Never run two pytest sessions at once.** One session runs its tests in xdist workers, as
   `pytest.ini` asks, sized to the host's free memory (`-n 0` for one process); two sessions race on
   the shared schema template and each other's scratch, and fake a mass failure across unrelated
-  modules. Where agents work in parallel, every run goes behind `flock -w 3600 /tmp/f1-pytest.lock`,
-  as the `fix-issues` skill gives it.
+  modules. Where sessions or agents work in parallel, every run goes behind
+  `flock -w 3600 /tmp/f1-pytest.lock`, as the `fix-issue` skill gives it.
 - **Every change to production code carries its unit tests,** updated or added in the same change,
   and the suite is run. A change reported complete without a run, or leaving tests that no longer
   exercise the new behaviour, is not complete. Every implementation task is covered by a test that
