@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
 import aiosqlite
@@ -21,7 +21,6 @@ import aiosqlite
 from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType, SeatKind
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundStatus
-from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons.season_service import (
     division_round_states_on,
     division_rounds_in_order_on,
@@ -61,17 +60,7 @@ async def _is_a_live_round_of(db, round_id: int, division_id: int) -> bool:
     return round_id in states and states[round_id][1] != RoundStatus.CANCELLED.value
 
 
-async def _placed_profile_ids(db, division_id: int) -> tuple[set[int], set[int]]:
-    """The profile ids placed in the division's full-time teams and in its reserve team: the
-    seats are core's to give, and what a round holds against them is attendance's to sort."""
-    placed = await TeamService.placed_drivers_on(db, division_id)
-    return (
-        {p.profile_id for p in placed if not p.is_reserve},
-        {p.profile_id for p in placed if p.is_reserve},
-    )
-
-
-def scored_rows(rows: Iterable[aiosqlite.Row]) -> dict[int, SeatKind]:
+def scored_rows(rows: Iterable[aiosqlite.Row | Mapping[str, Any]]) -> dict[int, SeatKind]:
     """The rows of one round and division that the round charges, as row ``id`` to the seat rule
     that charges it: ``FULL_TIME`` for the full-time rule, ``RESERVE`` for the allocated
     reserve's. *rows* carry ``id``, ``seat_kind`` and ``assigned_team_id``.

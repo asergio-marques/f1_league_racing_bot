@@ -43,7 +43,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from leaguebot.attendance.models.attendance import CheckInAnswer
+from leaguebot.attendance.models.attendance import CheckInAnswer, SeatKind
 from leaguebot.attendance.services.sanctions import attendance_sanctions
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.core.models.round import RoundStatus
@@ -95,7 +95,9 @@ async def projected_totals_on(
     first round simulated, each round's own rebuilt or stored totals then overriding), for the
     division's approved rounds from *from_round_id* (the round the change concerns, which counts as
     approved) to *latest_round_id*; empty where the round is not one of the division's live rounds.
-    See the module for what each mode rebuilds. *pardons* are the staged pardons the review's and
+    Each simulated round charges the drivers `attendance_scoring.scored_rows` names from its rows'
+    recorded seats, as the writers do, in every mode, so a driver moved to Reserve since is still
+    projected for a round they held a full-time seat in. See the module for what each mode rebuilds. *pardons* are the staged pardons the review's and
     the amendment's modes apply, and *penalties* the (no-RSVP, absent, no-show) values a penalty
     change overrides the configuration with. Reads only."""
     if mode not in _MODES:
@@ -116,11 +118,10 @@ async def projected_totals_on(
     if config is None:
         return {}
 
-    full_time_ids, reserve_ids = await attendance_scoring._placed_profile_ids(db, division_id)
     marks = ",".join("?" * len(approved))
     cursor = await db.execute(
         "SELECT id, round_id, driver_profile_id, rsvp_status, attended, assigned_team_id, "  # noqa: S608
-        f"points_awarded, total_points_after FROM driver_round_attendance "
+        f"seat_kind, points_awarded, total_points_after FROM driver_round_attendance "
         f"WHERE division_id = ? AND round_id IN ({marks}) ORDER BY id",
         (division_id, *approved),
     )
@@ -173,12 +174,12 @@ async def projected_totals_on(
             if earlier != round_id and states[earlier][0] < number:
                 for profile_id, points in each.items():
                     priors[profile_id] = priors.get(profile_id, 0) + points
+        # Who the round charges is the writers' rule, read off the rows' recorded seats.
+        scored = attendance_scoring.scored_rows(rows[round_id])
         for row in rows[round_id]:
             profile_id = int(row["driver_profile_id"])
-            counted = profile_id in full_time_ids or (
-                profile_id in reserve_ids and row["assigned_team_id"] is not None
-            )
-            if counted and rebuilt:
+            kind = scored.get(int(row["id"]))
+            if kind is not None and rebuilt:
                 if mode == REVIEW:
                     # Upgrade-only (FR-003): a driver recorded as attending is never revoked.
                     if profile_id in attended_ids:
@@ -190,14 +191,11 @@ async def projected_totals_on(
             if row["attended"] is None:
                 continue
             kinds = pardoned.get(int(row["id"]), set())
-            if profile_id in full_time_ids:
+            if kind is SeatKind.FULL_TIME:
                 net = attendance_scoring._net_points(
                     row["rsvp_status"], bool(row["attended"]), kinds, config
                 )
-            elif (
-                profile_id in reserve_ids and row["assigned_team_id"] is not None
-                and row["rsvp_status"] == CheckInAnswer.ACCEPTED
-            ):
+            elif kind is SeatKind.RESERVE and row["rsvp_status"] == CheckInAnswer.ACCEPTED:
                 net = attendance_scoring._net_points(
                     row["rsvp_status"], bool(row["attended"]), kinds, config,
                     allocated_reserve=True,

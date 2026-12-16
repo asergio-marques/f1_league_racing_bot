@@ -422,10 +422,6 @@ async def _max_moved_to_reserve(db_path: str) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#840: the warning's projection skips a driver moved to Reserve since, by the seats now",
-)
 async def test_an_amendment_s_warning_rescores_a_driver_moved_to_reserve_since(tmp_path):
     """Rounds 1 to 3 of Pro are final, round 4 still to race; auto-sack is at 9. Max held a
     full-time seat in Alpha for all three, so his rows are recorded full-time: round 1 he neither
