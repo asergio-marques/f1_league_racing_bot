@@ -20,13 +20,14 @@ log line.
 
 `/signup open` is refused without at least one availability slot, and the signup settings are
 fixed once a season's configuration is confirmed (`signup_settings.open_to_change`), so the slot
-must already be in the base. `/test-mode roster sign-up-bulk` refuses a nationality while
-`/test-mode nationality` is off, and the switch cannot be changed while signups are open, so the
-base, which signs its 45 drivers up with theirs, leaves it on. Step 5 checks the slot; step 40's
-replies show the switch was on, as they turn it off and back on.
+must already be in the base. `/test-mode roster sign-up-bulk` refuses a nationality while the
+image module's nationality switch (`/images config nationality-toggle`) is off, and the switch is
+fixed from a season's configuration confirmation until that season ends, so the base, which signs
+its 45 drivers up with theirs, leaves it on, as a fresh database holds it. Step 5 checks the slot
+and the switch; step 11 shows the switch fixed.
 
 The base's one availability slot is `Monday 20:00 UTC` (its Fixture), and it leaves the signup
-settings at their defaults: nationality required, Time Trial, time image required.
+settings at their defaults, Time Trial and time image required, and the nationality switch on.
 
 ## Conventions in this spec
 
@@ -165,13 +166,13 @@ names you as the one who acted, and the driver by its test name beneath.
        Open: **No**
 
      **Questions**
-       Nationality required: **ON**
+       Nationality required: **ON** — `/images config nationality-toggle`
        Time type: **Time Trial**
        Time image required: **ON**
      ```
-     (`Nationality required` is the league's own setting; under test mode the wizard follows
-     `/test-mode nationality` instead.) The reply is private, so the two roles it names ping
-     nobody.
+     (`Nationality required` is the image module's nationality switch, named by the command that
+     sets it; the wizard follows it, test mode or not.) The reply is private, so the two roles it
+     names ping nobody.
    - **Reply** to the second:
      ```
      **Availability Time Slots**
@@ -278,17 +279,17 @@ names you as the one who acted, and the driver by its test name beneath.
     **Expect:** as step 9, with `Xavi Ximenez` and `#xavi-ximenez-signup`: its welcome names
     **Xavi Ximenez** and asks **Step 1 — Nationality**.
 
-11. **The nationality switch, refused.** Under test mode `/test-mode nationality` stands in for
-    the league's own setting, and the wizard reads it as a driver's channel is made, keeping it for
-    the whole signup (`wizard_changes.start_change`, `create_channel`). It cannot be changed while
-    signups are open, so that every driver signing up in one window is asked the same questions
-    (`test_mode_settings`).
+11. **The nationality switch, refused.** Whether the wizard asks a nationality is the image
+    module's nationality switch, test mode or not; the wizard reads it as a driver's channel is
+    made, keeping it for the whole signup (`wizard_changes.start_change`, `create_channel`). It is
+    fixed from Season #1's configuration confirmation until the season ends, so that every driver
+    signing up in the season is asked the same questions.
 
-    **Do:** `/test-mode nationality`
+    **Do:** `/images config nationality-toggle enable:False`
 
     **Expect:**
-    - **Reply:** ``⛔ Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
-    - **Log:** ``⛔ `/test-mode nationality` refused for <you> — Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
+    - **Reply:** ``❌ The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
+    - **Log:** ``⛔ `/images config nationality-toggle` refused for <you> — The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
 
 12. **Do:** `/signup start user:<@9000000000000000048>`
 
@@ -298,8 +299,8 @@ names you as the one who acted, and the driver by its test name beneath.
 13. **Every wizard asks the same.** **Do:** look at the welcome in each of `#wade-walsh-signup`,
     `#xavi-ximenez-signup` and `#yuri-yashin-signup`.
 
-    **Expect:** each asks **Step 1 — Nationality**. The switch is changed once the window has
-    closed, in step 40.
+    **Expect:** each asks **Step 1 — Nationality**. The switch stays fixed until Season #1 ends,
+    whether or not the window is open.
 
 14. **Refusals.** **Do**, one after another:
     1. `/signup start user:<@9000000000000000046>` — Wade Walsh, already signing up;
@@ -754,46 +755,20 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 40. Nobody is mid-signup, so the close asks no confirmation. Four approved drivers are not yet
     placed, so the season moves to Ongoing, placements rather than back to Ongoing
-    (`season_lifecycle_service.advance_on_window_close_on`). With the window closed, the
-    nationality switch refused at step 11 is free again.
+    (`season_lifecycle_service.advance_on_window_close_on`).
 
-    **Do**, one after another, each once the one before it has been answered:
-    1. `/signup close`
-    2. `/test-mode nationality`
-    3. `/test-mode nationality`
+    **Do:** `/signup close`
 
     **Expect:**
-    1. - **Ack:** `Closing signups`
-       - **Then:** `✅ Signups closed.`
-       - **Posts** (`#signup`): the message of step 6 is deleted, with its **Sign Up** button, and
-         `🔒 Signups are now closed.` is posted.
-       - **Log:**
-         ```
-         <you> | /signup close | Success
-           drivers returned to Not Signed Up: 0
-         ```
-    2. - **Ack:** `Turning test-mode nationality off`
-       - **Then:**
-         ```
-         ✅ Test-mode nationality: **OFF**.
-         The signup wizard does not ask it, and graphics draw no flag at all.
-         ```
-       - **Log:**
-         ```
-         <you> | /test-mode nationality | Success
-           test-mode nationality: off (was on)
-         ```
-    3. - **Ack:** `Turning test-mode nationality on`
-       - **Then:**
-         ```
-         ✅ Test-mode nationality: **ON**.
-         The signup wizard asks a fake driver's nationality.
-         ```
-       - **Log:**
-         ```
-         <you> | /test-mode nationality | Success
-           test-mode nationality: on (was off)
-         ```
+    - **Ack:** `Closing signups`
+    - **Then:** `✅ Signups closed.`
+    - **Posts** (`#signup`): the message of step 6 is deleted, with its **Sign Up** button, and
+      `🔒 Signups are now closed.` is posted.
+    - **Log:**
+      ```
+      <you> | /signup close | Success
+        drivers returned to Not Signed Up: 0
+      ```
 
 41. **`sign-up-bulk` refused, signups closed.** **Do:** `/test-mode roster sign-up-bulk`, and
     submit the form with:
