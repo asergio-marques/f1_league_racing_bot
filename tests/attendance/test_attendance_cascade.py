@@ -359,3 +359,130 @@ async def test_a_reserve_promoted_since_is_not_charged_for_a_round_they_sat_out(
 
     assert await _awarded(db_file, round_ids[0]) is None
     assert await _total(db_file, round_ids[1]) == 0
+
+
+async def _capped_at_a_return(tmp_path) -> tuple[str, int, list[int]]:
+    """`_make_two_round_db`'s driver over five rounds, the penalties 1 for no check-in, 2 for an
+    absence and 4 for a no-show, their total set to 5 at a return after an auto-sack.
+
+    Rounds 1 to 3 are finalised: no check-in and absent (3), accepted and absent (4, total 7),
+    tentative and raced (0, total 7). The driver was auto-sacked on their round-3 row and seated
+    again after round 4 was raced, round 4 not yet approved and their row there tentative and
+    absent, so the return set their total to 5: rows 3 and 4 carry the cap 5 and row 3 the total
+    5, over an actual 7. Round 5, still to race, has them not checked in and absent."""
+    db_file, division_id, round_ids = await _make_two_round_db(tmp_path)
+    async with get_connection(db_file) as db:
+        profile = await _driver(db)
+        await db.execute(
+            "UPDATE attendance_config SET no_rsvp_penalty = 1, absent_penalty = 2, "
+            "no_show_penalty = 4"
+        )
+        for number, status in ((3, "AWAITING_APPEAL_VERDICTS"), (4, "AWAITING_REPORT_VERDICTS"),
+                               (5, "NOT_RUN")):
+            cursor = await db.execute(
+                "INSERT INTO rounds (division_id, round_number, format, status, scheduled_at) "
+                "VALUES (?, ?, 'STANDARD', ?, ?)",
+                (division_id, number, status, f"2026-06-0{number}T18:00:00+00:00"),
+            )
+            round_ids.append(cursor.lastrowid)
+        for number, rsvp, attended in ((1, "NO_RSVP", 0), (2, "ACCEPTED", 0),
+                                       (3, "TENTATIVE", 1), (4, "TENTATIVE", 0),
+                                       (5, "NO_RSVP", 0)):
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, ?, ?, 'FULL_TIME') "
+                "ON CONFLICT (round_id, division_id, driver_profile_id) DO UPDATE SET "
+                "rsvp_status = excluded.rsvp_status, attended = excluded.attended",
+                (round_ids[number - 1], division_id, profile, rsvp, attended),
+            )
+        await _add_session_result(db, round_id=round_ids[2], driver_profile_id=profile,
+                                  user_id=1001)
+        await db.commit()
+    await _score_both_rounds(db_file, division_id, round_ids[:3])
+    assert [await _total(db_file, rid) for rid in round_ids[:3]] == [3, 7, 7]
+    async with get_connection(db_file) as db:
+        await db.execute(
+            "UPDATE driver_round_attendance SET total_cap = 5 WHERE round_id IN (?, ?)",
+            (round_ids[2], round_ids[3]),
+        )
+        await db.execute(
+            "UPDATE driver_round_attendance SET total_points_after = 5, sanction = 'AUTOSACK', "
+            "sack_returned_at = '2026-06-04T20:00:00+00:00' WHERE round_id = ?",
+            (round_ids[2],),
+        )
+        await db.commit()
+    return db_file, division_id, round_ids
+
+
+async def _round_1_rescored_unchanged(db_file, division_id, round_ids) -> None:
+    """`/attendance sync` from round 1, which changes nothing in the record."""
+    async with get_connection(db_file) as db:
+        await attendance_recompute._recalculate_forward(
+            db_file, round_ids[0], division_id, recompute="all", db=db
+        )
+        await db.commit()
+
+
+async def _raced_round_2_after_all(db_file, division_id, round_ids) -> None:
+    """A correction shows the driver raced round 2 after all: 4 points fewer, actual 3."""
+    await _set_attended(db_file, round_ids[1], 1)
+    await _carry_forward(db_file, round_ids[1], division_id)
+
+
+async def _missed_round_3_after_all(db_file, division_id, round_ids) -> None:
+    """A correction shows the driver did not race round 3 after all: 2 points more, actual 9."""
+    await _set_attended(db_file, round_ids[2], 0)
+    await _carry_forward(db_file, round_ids[2], division_id)
+
+
+async def _round_4_approved(db_file, division_id, round_ids) -> None:
+    """Round 4, raced before the return, is approved after it, charging the driver 2."""
+    async with get_connection(db_file) as db:
+        await db.execute("UPDATE rounds SET status = 'AWAITING_APPEAL_VERDICTS' WHERE id = ?",
+                         (round_ids[3],))
+        await db.commit()
+    await _carry_forward(db_file, round_ids[3], division_id)
+
+
+async def _rounds_4_and_5_approved(db_file, division_id, round_ids) -> None:
+    """Round 4 approved as above, then round 5, raced after the return, charging 3."""
+    await _round_4_approved(db_file, division_id, round_ids)
+    async with get_connection(db_file) as db:
+        await db.execute("UPDATE rounds SET status = 'AWAITING_APPEAL_VERDICTS' WHERE id = ?",
+                         (round_ids[4],))
+        await db.commit()
+    await _carry_forward(db_file, round_ids[4], division_id)
+
+
+@pytest.mark.xfail(strict=True, reason="#840: a re-score writes the raw sum over a total set at "
+                                       "a return")
+@pytest.mark.parametrize(
+    "change, number, total",
+    [
+        pytest.param(_round_1_rescored_unchanged, 3, 5, id="a: round 1 re-scored unchanged"),
+        pytest.param(_raced_round_2_after_all, 3, 3, id="b: a correction lowers the actual to 3"),
+        pytest.param(_missed_round_3_after_all, 3, 5, id="c: a correction raises it to 9"),
+        pytest.param(_round_4_approved, 4, 5,
+                     id="d: round 4 raced before the return, approved after it"),
+        pytest.param(_rounds_4_and_5_approved, 5, 8, id="e: round 5 raced after the return"),
+    ],
+)
+async def test_a_recalculation_keeps_a_total_set_at_a_return(tmp_path, change, number, total):
+    """`_capped_at_a_return`'s driver, their total set to 5 at a return over an actual 7, and the
+    change the case names made and carried forward: (a) round 1 re-scored from its results with
+    nothing changed; (b) a correction of round 2 lowering the actual to 3; (c) a correction of
+    round 3 raising it to 9; (d) round 4, raced before the return, approved after it, charging 2;
+    (e) round 4 so, then round 5, raced after the return, charging 3.
+
+    The total on the round the case names is (a) 5, (b) 3, (c) 5, (d) 5 and (e) 8: a re-score
+    holds the total set at the return, a correction moves it within that figure and never above
+    it, a round raced before the return counts within it, and a round raced after it adds in
+    full, though the round's cells then sum to 12."""
+    db_file, division_id, round_ids = await _capped_at_a_return(tmp_path)
+
+    await change(db_file, division_id, round_ids)
+
+    assert await _total(db_file, round_ids[number - 1]) == total
+    if number == 5:
+        awarded = [await _awarded(db_file, rid) for rid in round_ids]
+        assert (awarded, sum(awarded)) == ([3, 4, 0, 2, 3], 12)
