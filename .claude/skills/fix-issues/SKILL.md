@@ -23,7 +23,7 @@ English, testing, the documentation layout. Neither document is restated here.
 
 ## What parallelises, and what does not
 
-Three constraints shape every stage below. Do not design around them a second time.
+Two constraints shape every stage below. Do not design around them a second time.
 
 **Analysis parallelises; test sessions do not.** One session spreads its tests over xdist workers
 by itself (`pytest.ini`); a second session at once is what breaks. The sweep at the start of a
@@ -39,75 +39,13 @@ pytest for this reason and the reason is not negotiable.
 you resume the agent with `SendMessage`, which keeps its analysis context intact. An agent must never
 be told to proceed on its own judgement where `fix-issue` asks for approval.
 
-**Issues name their own files.** Almost every issue in this tracker carries a **Where it is**
-section giving concrete `src/` paths. That is what makes Stage 0 possible without spawning anything.
-
 ## Stage 0 — Choose the batch
 
-Read-only. Nothing is created, assigned or spawned in this stage.
-
-**Gather.** For each severity given:
-
-```bash
-gh issue list --state open --label <Severity> --limit 200 \
-  --json number,title,labels,assignees,body
-```
-
-Union the results. Every issue carries exactly one severity label, so there are no duplicates within
-a single severity, but a user naming two severities may produce a longer list than they expect — say
-how many candidates there were.
-
-**Every issue type with the label is eligible**, bugs, `tech-debt` and `feature-request` alike
-(decided 2026-09-17). A feature-request is not a defect, so Stage 1 adapts its questions rather than
-excluding it; see the note there.
-
-**Exclude, and record a reason for every exclusion.** The user sees the rejects as well as the picks.
-
-| Exclude | How to tell |
-|---|---|
-| Already assigned | `assignees` is non-empty |
-| Already has a branch | The number appears in a remote branch as `(fix\|feature\|hotfix\|docs)/<N>-` |
-| Already has a pull request | `gh pr list --state open --json number,title,headRefName,body` |
-| Linked branch not yet pushed | `gh issue develop --list <N>`, on survivors only |
-| Deferred behind stewarding | See below |
-
-`git branch -r` settles the branch check in one call — the `<prefix>/<number>-<slug>` convention
-holds across the whole remote. Run `gh issue develop --list` only on what survives the cheaper
-checks, to keep the call count bounded.
-
-**Issues deferred behind the stewarding module are not eligible.** Stewarding is the next large
-module and is unbuilt; its specification file is still empty. Defects in penalties, appeals,
-verdicts and driver bans are deferred behind it deliberately, so planning a fix for one now is work
-thrown away. Recognise them by subject, not by a fixed list of numbers — the list moves as issues
-are filed, and lifts entirely once stewarding is built. Say which issues this rule removed, so the
-user can overrule it for a specific issue if they judge it severable.
-
-**Work out what each survivor touches.** Take the `src/`, `tests/`, `tools/` and `docs/` paths named
-in its body — the **Where it is** section first, then any path named inline — and the functions it
-names. This is the file set.
-
-**Rank, then pick greedily.** Order by severity where several were given, then by how concretely the
-issue is specified: an issue naming its files and its wrong behaviour is ready to work, one
-describing only a symptom is not. Take issues in that order, skipping any whose file set intersects
-one already taken, until **three** are chosen. Three is the default because the Pi has four cores and
-1.8 GB of RAM, and because three plans is a reasonable amount to ask someone to review at once; the
-user may name a different number when invoking.
-
-Disjoint file sets are what keep the branches from conflicting at merge. Do **not** substitute the
-module label for this test — `core` covers around half the open tracker, and two `core` issues
-routinely touch nothing in common.
-
-**Flag, never silently drop.** Two kinds of issue are shown in the batch with a warning rather than
-removed, because the judgement is the user's:
-
-- **Too large for one branch** — a feature-request amounting to a project of its own.
-- **Blocked on a decision** — the body itself says the intended behaviour is undecided. It can still
-  be worked, but it will come back as a question before it comes back as a plan.
-
-**Present the batch and wait.** Show the chosen issues with their number, title, severity, file set
-and why each was chosen; then every exclusion with its reason. Wait for approval or amendment. An
-amendment may swap an issue in — re-run the disjointness check against the new set and say so if it
-now overlaps.
+Run the [`pick-issues`](../pick-issues/SKILL.md) skill with this skill's arguments. It is read-only, and
+returns a group of issues whose files are disjoint from each other and from work already in flight,
+what it held back and excluded, and a flag on each issue likely to stop for questions or to run past
+its round budget. Present all of it and wait for approval or amendment. An amendment that swaps an
+issue in re-runs its disjointness test against the new group; say so if it now overlaps.
 
 ## Stage 1 — Analyse, in parallel
 
@@ -206,6 +144,7 @@ If the link is missing, do not carry on down an unlinked branch — say so and s
 ```bash
 git fetch origin
 git worktree add .claude/worktrees/fix-<N> <approved-branch-name>
+cp -r resources/league/. .claude/worktrees/fix-<N>/resources/league/   # image issues: a real copy, never a symlink
 ```
 
 The analysis agent's own worktree is gone by now: an isolated worktree its agent left unchanged is
@@ -285,14 +224,11 @@ Scratch stays on `/tmp` deliberately. Serialising means only one run's `tmp_path
 time, which is what the tmpfs has room for; pointing `TMPDIR` at the SD card instead would trade a
 solved problem for a slower one on a disk that is already near full.
 
-**An image-module issue cannot be finished in a worktree.** `resources/league/` holds the league's
-own artwork — around 1,400 files — and all but nine `.gitkeep` files are gitignored, so a fresh
-worktree has the empty skeleton. The build's suite includes the `rasteriser` tests wherever Inkscape
-is installed, and in a worktree they run on that skeleton. CI has no artwork either and the suite is green there, so an
-ordinary run in a worktree is sound, given `PYTHONPATH=src` so that it tests the worktree's own code
-rather than the checkout the shared virtualenv was installed from (CLAUDE.md, Testing). A `-m rasteriser` run is not: it would pass without ever
-touching the assets whose rendering it claims to check. Run the rasteriser marker by hand in the main
-checkout, where the artwork lives, and verify its output as PNG rather than as SVG in a browser.
+**An image-module issue's rasteriser check runs in its own worktree,** given a real copy of
+`resources/league/` (never a symlink), as `fix-issue`'s "Running beside other sessions" says: the
+artwork is gitignored, so a fresh worktree holds only the empty skeleton, and a `-m rasteriser` run there
+would pass without touching the assets it claims to check. Run it behind the lock like any other, and
+verify its output as PNG rather than as SVG in a browser.
 
 ## Stage 5 — Close out, and deliver
 
