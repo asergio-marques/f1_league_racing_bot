@@ -75,8 +75,8 @@ the specification's "Signup data" has it. The review, a correction and an approv
 the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_on`,
 `set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
 approval also makes the signup's nationality the driver's, the one writer of that copy outside core
-(`core.md`, "The driver profile and its accounts"); the signup keeps its own answer and a signup
-giving none leaves the driver's.
+(`core.md`, "The driver profile and its accounts"); the specification's "Wizard flow" says what
+that approval does with the answer.
 Records are inserted, never overwritten, save that a correction updates the one it was asked of
 (`save_record_on`; `SignupRecord`'s docstring).
 
