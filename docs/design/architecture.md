@@ -384,11 +384,15 @@ reaches attendance (below). Core's own graphics (the calendar, the lineup) are a
 with the capacity guards, the artwork signature and the checks that a calendar or a lineup is
 wanted, and both season reviews' image section is asked for through it too, with the faults that
 refuse a confirmation or an approval (the rasteriser, the templates, the per-tier colours, the
-portrait settings), rather than drawn or read by importing the module. Whether a driver's
-nationality is accepted at all is asked of it too, as the nationality switch it reads on the
-caller's own connection whatever the module's switch says, by core's reader of a driver's names and
-by the bulk sign-up of test mode, each handed the drawing; signup, results, attendance and the
-image module hand it on to the reader, so that no module reads the switch's table but image. That
+portrait settings), rather than drawn or read by importing the module. With the module off the
+reviews ask it for the switch's line alone (`nationality_review_lines`), through the same protocol
+and the same one stated exception as `review_section`, because the switch is read whatever the
+module's switch says. Whether a driver's nationality is accepted at all is asked of it too, as the
+nationality switch it reads on the caller's own connection whatever the module's switch says, by
+core's reader of a driver's names, by the bulk sign-up of test mode and by the check of `/driver
+nationality` (at the ask and again as the change starts), each handed the drawing; signup, results,
+attendance and the image module hand it on to the reader, so that no module reads the switch's table
+but image. That
 is not the rejected object of named operations above: a hook is a moment several modules take part in, and this is a
 question one module answers. Where a module must let one that depends on it act (results after a
 round, for attendance), it does so through what the builder hands it, never by importing the
@@ -1712,8 +1716,9 @@ one that says otherwise below.
   of its own, which refuses the season, because a check that never ran is not a pass; a fault
   reading the per-tier colours or the portrait settings stands aside and lets the season through,
   because a reader that cannot answer must not be the thing that refuses a season. The season cog's
-  own image review section (`SeasonCog._build_image_review_section`) states the section as
-  unreadable in the review, because a review must never fail for this.
+  own image review section (`SeasonCog._build_image_review_section`, which takes whether the module
+  is on and asks for the module's review section or, with it off, for the nationality switch's line
+  alone) states the section as unreadable in the review, because a review must never fail for this.
 - The season's team-name check (`approval_checks.team_name_problems`) finds nothing wrong, so each
   review and confirmation that checks the names carries on with them unchecked: the check only keeps
   a team's names from breaking the rules a team's names are held to (core specification, "The rules
