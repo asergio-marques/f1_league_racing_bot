@@ -260,6 +260,9 @@ shorthand, as in `02-roster-changes.md` step 77.
     25, the standings and the attendance sheets name them (Adam Archer, Bruno Bianchi and Carlos
     Cortes in Division 1, Dirk Dekker in Division 2), and:
     - **Then:** `✅ **Season approved and activated!**` and `Season #1 (ID: 1)`.
+    - **Flags:** each lineup draws the four with no flag and reports each emptied flag among its
+      image notices: none of them holds a nationality, and the image module's nationality switch
+      is on, as a fresh database holds it, the signup module being off making no difference.
     - **Roles:** none granted: the four have no Discord account. With the signup module off a
       real driver would be given `@Driver` here, beside their division and team roles; the unit
       tests hold that.
