@@ -319,6 +319,10 @@ async def _record_kind_on(
     attendance record the sheet would draw. A row holds two kinds at most, `sanction` and
     `sanction_also`, so that a driver moved to Reserve and then sacked on the same total keeps
     both notes: the kind goes to the first of the two that is free, and is not written twice.
+
+    Noting `AUTOSACK` also clears `sack_returned_at`, so that a sack noted on a row whose earlier
+    sack was answered by a return stands open again, for the return that follows it
+    (`sack_return`).
     """
     judged = await _judged_total_on(db, division_id, round_id, candidate)
     if judged is None:
@@ -327,7 +331,8 @@ async def _record_kind_on(
         "UPDATE driver_round_attendance SET "
         "sanction = CASE WHEN sanction IS NULL THEN ?1 ELSE sanction END, "
         "sanction_also = CASE WHEN sanction IS NULL OR sanction = ?1 THEN sanction_also "
-        "ELSE ?1 END "
+        "ELSE ?1 END, "
+        "sack_returned_at = CASE WHEN ?1 = 'AUTOSACK' THEN NULL ELSE sack_returned_at END "
         "WHERE round_id = ?2 AND division_id = ?3 AND driver_profile_id = ?4",
         (kind.value, judged.round_id, division_id, candidate["driver_profile_id"]),
     )
