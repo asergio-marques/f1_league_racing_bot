@@ -359,3 +359,108 @@ async def test_a_round_raced_before_the_return_is_held_inside_the_set_total(
     await _approved(league, 5)
     rows = await _rows_of(league, profile_id(MAX))
     assert (rows[5]["points_awarded"], rows[5]["total_points_after"]) == (3, after_5)
+
+
+async def _sacked_with_the_sack_command(tmp_path):
+    """Max was removed with `/driver sack`, which notes nothing on his rows."""
+    return await _league(tmp_path, noted=False)
+
+
+async def _auto_sacked_through_am(tmp_path):
+    """Max was auto-sacked through Am, not Pro: Am's rounds 1 and 2 are final, raced 30 and 3
+    days ago, and Max is on 7 there as in Pro (3, then 4), his Am round-2 row noting the
+    auto-sack; his Pro rows note none."""
+    league = await _league(tmp_path, noted=False)
+    now, max_ = league.clock.now, profile_id(MAX)
+    for number, days in ((1, 30), (2, 3)):
+        await league.write(
+            "UPDATE rounds SET status = 'FINAL', scheduled_at = ? WHERE id = ?",
+            (now - timedelta(days=days)).astimezone(timezone.utc).isoformat(),
+            round_id(AM, number),
+        )
+    await _row(league, max_, round_id(AM, 1), AM, rsvp="NO_RSVP", attended=0, points=3, total=3)
+    await _row(league, max_, round_id(AM, 2), AM, rsvp="ACCEPTED", attended=0, points=4,
+               total=7, sanction="AUTOSACK")
+    return league
+
+
+async def _auto_sacked_through_pro(tmp_path):
+    """The league of the module docstring: Max auto-sacked through Pro."""
+    return await _league(tmp_path)
+
+
+async def _attendance_off(tmp_path):
+    """The league of the module docstring, attendance since turned off."""
+    league = await _league(tmp_path)
+    await league.switch("attendance", False)
+    return league
+
+
+async def _limit_off(tmp_path):
+    """The league of the module docstring, the auto-sack limit since turned off (0)."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE attendance_config SET autosack_threshold = 0")
+    return league
+
+
+@pytest.mark.parametrize(
+    "arrange, back_in, answered",
+    [
+        pytest.param(_sacked_with_the_sack_command, "Pro", False, id="/driver sack"),
+        pytest.param(_auto_sacked_through_am, "Pro", False,
+                     id="auto-sacked through Am, seated again in Pro"),
+        pytest.param(_auto_sacked_through_pro, "Am", False,
+                     id="auto-sacked through Pro, seated again in Am only"),
+        pytest.param(_attendance_off, "Pro", False, id="attendance off"),
+        pytest.param(_limit_off, "Pro", True, id="auto-sack limit 0 at the return",
+                     marks=pytest.mark.xfail(
+                         strict=True,
+                         reason="#840: a return with the auto-sack limit off leaves the sack "
+                                "unanswered",
+                     )),
+    ],
+)
+async def test_no_total_is_set_where_no_auto_sack_stands_in_the_division(
+    tmp_path, arrange, back_in, answered,
+):
+    """The league of the module docstring, arranged as the case says. Max is placed again at
+    Ferrari in Pro, or at McLaren in Am where the case says Am, and the admin confirms the
+    placements mid-season; the queue runs it, and he then holds a committed seat there.
+
+    No total is set: his rows in Pro read 3 and 7 as before (and in Am, where he was auto-sacked
+    through Am, 3 and 7), none carries a cap, no `ATTENDANCE_TOTAL_SET` entry is written and no
+    line about an attendance total stands beneath the confirmation's log line. An auto-sack note
+    stays unanswered (`sack_returned_at` empty), save where the auto-sack limit is off at the
+    return: Pro's sack, answered there, records the return at the queue's clock though nothing is
+    set."""
+    league = await arrange(tmp_path)
+    noted = {
+        (row["division_id"], row["round_number"])
+        for division in (PRO, AM)
+        for row in (await _rows_of(league, profile_id(MAX), division)).values()
+        if row["sanction"] == "AUTOSACK"
+    }
+    before = {
+        division: {number: row["total_points_after"]
+                   for number, row in (await _rows_of(league, profile_id(MAX), division)).items()}
+        for division in (PRO, AM)
+    }
+    await _confirmed_into(league, back_in)
+    await run_queue(league.bot)
+
+    assert await _seated_in(league, PRO if back_in == "Pro" else AM)
+    for division in (PRO, AM):
+        rows = await _rows_of(league, profile_id(MAX), division)
+        assert {number: row["total_points_after"] for number, row in rows.items()} == (
+            before[division]
+        )
+        assert [row.get("total_cap") for row in rows.values()] == [None] * len(rows)
+        returned = {number: row.get("sack_returned_at") for number, row in rows.items()
+                    if (division, number) in noted}
+        assert returned == {
+            number: _returned_at(league) if answered else None
+            for (noted_in, number) in noted if noted_in == division
+        }
+    assert await _totals_set(league) == []
+    assert not any(row.startswith("attendance total in")
+                   for row in await _beneath(league, "confirmation"))
