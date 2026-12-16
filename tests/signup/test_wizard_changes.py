@@ -543,12 +543,6 @@ MOCK = 9000000000000000001
 MOCK_NAME = "Mock Alpha"
 
 
-#: Why the wizard's first-state tests fail until #878 builds the image switch.
-IMAGE_SWITCH_NOT_BUILT = (
-    "#878: the wizard reads signup's nationality setting, not the image module's switch"
-)
-
-
 async def _set_image_switch(league: SeasonLeague, accepted: bool) -> None:
     """The league's image configuration holding the nationality switch *accepted*, as
     `/images config nationality-toggle` saves it."""
@@ -622,7 +616,6 @@ async def test_a_fake_driver_s_signup_starts_with_no_member_behind_it(tmp_path):
     assert f"<@{MOCK}>" not in welcome
 
 
-@pytest.mark.xfail(strict=True, reason=IMAGE_SWITCH_NOT_BUILT)
 @pytest.mark.parametrize(
     ("switch", "first"),
     [
@@ -681,7 +674,6 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=IMAGE_SWITCH_NOT_BUILT)
 @pytest.mark.parametrize(
     ("nationality", "first"),
     [

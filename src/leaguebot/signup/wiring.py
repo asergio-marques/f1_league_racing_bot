@@ -349,6 +349,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             queue_of=lambda: bot.change_queue, closing_kinds=(CLOSE_KIND, OFF_KIND),
             cancel_timers=cancel_wizard_timers(bot),
             now=lambda: bot.change_queue.now(), arm_once=bot.scheduler_service.arm_once,
+            drawing=bot.image_drawing,
         )
     )
     bot.change_queue.register(
