@@ -491,9 +491,9 @@ in `OutputRouter._read_config`, `_try_send` and `_enqueue_if_configured`
 being a query rather than a line posted (its docstring). A line the log channel failed to take
 waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 
-**A log line's mentions are wrapped by the router**
+**A log line's mentions are wrapped by the log writer**
 (`test_every_mention_in_a_log_line_is_written_as_code`), so a reason is handed to it with its
-mentions bare: `reply_reason` leaves bare a mention a reply quotes in code (`bare_mentions`). The stop
+mentions bare: `reply_reason` leaves bare a code span of a reply that holds a mention (`bare_mentions`). The stop
 notice's mention is decided by `ChangeQueue._admins_to_notify`.
 
 **A private panel that offers one decision is a `OneShotView`**
