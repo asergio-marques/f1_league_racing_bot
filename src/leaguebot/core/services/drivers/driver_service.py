@@ -362,14 +362,15 @@ async def set_former_drivers_on(db, former: Mapping[int, bool]) -> None:
         )
 
 
-async def set_nationality_on(db, discord_user_id, nationality: str) -> str | None:
+async def set_nationality_on(db, discord_user_id, nationality: str | None) -> str | None:
     """Set the nationality of the driver holding *discord_user_id*, by any account, on the
     connection handed and in the save it belongs to; commits nothing. Hands back the nationality
     it replaced (None where the driver held none), for the audit entry of the change.
 
-    The nationality is core's, as the driver's, so whoever decides one, such as the approval of
-    a signup that gave it, writes it through here and never into the table. A driver no profile
-    holds is left alone, and None is handed back.
+    The nationality is core's, as the driver's, so whoever decides one writes it through here and
+    never into the table: the approval of a signup that gave it, a merge (`_merge`), and
+    the manager's change of it (`driver_nationality_change`), which passes None to clear it. A driver
+    no profile holds is left alone, and None is handed back.
     """
     cursor = await db.execute(
         "SELECT dp.id, dp.nationality FROM driver_accounts da "
