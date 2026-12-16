@@ -127,8 +127,12 @@ async def _league(
             for profile, (rsvp, raced) in sorted(drivers.items()):
                 await db.execute(
                     "INSERT INTO driver_round_attendance (round_id, division_id, "
-                    "driver_profile_id, rsvp_status, assigned_team_id, seat_kind) VALUES (?, ?, ?, ?, ?, 'FULL_TIME')",
-                    (number, DIVISION_ID, profile, rsvp, ALPHA if profile == STAND_IN else None),
+                    "driver_profile_id, rsvp_status, assigned_team_id, seat_kind) VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        number, DIVISION_ID, profile, rsvp,
+                        ALPHA if profile == STAND_IN else None,
+                        "RESERVE" if profile == STAND_IN else "FULL_TIME",
+                    ),
                 )
                 if raced:
                     position += 1

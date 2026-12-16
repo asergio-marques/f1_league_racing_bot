@@ -119,10 +119,17 @@ async def _insert_dra(
     status: str,
     accepted_at: str | None = None,
 ) -> int:
+    """Open the driver's row, recording the seat they hold: RESERVE in a Reserve team."""
+    held = await db.execute(
+        "SELECT 1 FROM team_seats ts JOIN team_instances ti ON ti.id = ts.team_instance_id "
+        "WHERE ts.driver_profile_id = ? AND ti.division_id = ? AND ti.is_reserve = 1",
+        (dp_id, div_id),
+    )
+    seat_kind = "RESERVE" if await held.fetchone() else "FULL_TIME"
     cur = await db.execute(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind)"
-        " VALUES (?, ?, ?, ?, ?, 'FULL_TIME')",
-        (round_id, div_id, dp_id, status, accepted_at),
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (round_id, div_id, dp_id, status, accepted_at, seat_kind),
     )
     return cur.lastrowid  # type: ignore[return-value]
 

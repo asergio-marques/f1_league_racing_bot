@@ -149,7 +149,7 @@ async def _make_db(
             await db.execute(
                 "INSERT INTO driver_round_attendance "
                 "(round_id, division_id, driver_profile_id, rsvp_status, assigned_team_id, seat_kind) "
-                "VALUES (?, ?, 1, 'ACCEPTED', 10, 'FULL_TIME')",
+                "VALUES (?, ?, 1, 'ACCEPTED', 10, 'RESERVE')",
                 (ROUND_ID, DIVISION_ID),
             )
         await db.commit()

@@ -142,7 +142,7 @@ async def _seed_rsvp_rows(db_path: str, *, reserve_accepted: bool = True) -> Non
         await db.execute(
             "INSERT INTO driver_round_attendance "
             "(round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind) "
-            "VALUES (?, ?, 102, ?, ?, 'FULL_TIME')",
+            "VALUES (?, ?, 102, ?, ?, 'RESERVE')",
             (
                 ROUND_ID,
                 DIVISION_ID,

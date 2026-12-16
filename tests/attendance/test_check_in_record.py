@@ -155,7 +155,7 @@ async def _distribute(db_path) -> None:
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id,"
-                " rsvp_status, assigned_team_id, is_standby, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', ?, ?, 'FULL_TIME')",
+                " rsvp_status, assigned_team_id, is_standby, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', ?, ?, 'RESERVE')",
                 (ROUND_ID, DIVISION_ID, profile_id, team, standby),
             )
         await db.commit()

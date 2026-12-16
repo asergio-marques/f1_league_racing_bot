@@ -167,8 +167,9 @@ async def _totals(db_path: str, round_id: int, totals: dict[int, int]) -> None:
         for profile, total in totals.items():
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, ?, 'FULL_TIME')",
-                (round_id, DIVISION_ID, profile, total),
+                "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, ?, ?)",
+                (round_id, DIVISION_ID, profile, total,
+                 "RESERVE" if profile == STAND_IN else "FULL_TIME"),
             )
         await db.commit()
 

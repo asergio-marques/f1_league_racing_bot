@@ -586,10 +586,12 @@ async def _seat(
             "(driver_profile_id, season_id, division_id, team_seat_id) VALUES (?, 1, 7, ?)",
             (profile_id, cursor.lastrowid),
         )
+        held = await db.execute("SELECT is_reserve FROM team_instances WHERE id = ?", (team,))
+        seat_kind = "RESERVE" if (await held.fetchone())["is_reserve"] else "FULL_TIME"
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, total_points_after, seat_kind) VALUES (3, 7, ?, ?, 'FULL_TIME')",
-            (profile_id, total),
+            "(round_id, division_id, driver_profile_id, total_points_after, seat_kind) VALUES (3, 7, ?, ?, ?)",
+            (profile_id, total, seat_kind),
         )
         await db.commit()
 
