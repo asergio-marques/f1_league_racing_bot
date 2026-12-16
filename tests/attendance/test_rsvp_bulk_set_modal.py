@@ -568,7 +568,8 @@ async def test_the_changes_are_logged(tmp_path):
     """Test mode changes what a league's data says, so the log is what distinguishes a
     rehearsal's state from a real one afterwards. Pro's round 1 (stored as round 21) answered
     for one driver: the line names the division, the round by its number, never its database
-    id, and the driver."""
+    id, and the driver by the mention typed, left bare for the log writer to put in code once,
+    as it does every mention a log line carries (#593)."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_log"))
 
     await _submit(bot, "<@900000001>, accept")
@@ -578,7 +579,7 @@ async def test_the_changes_are_logged(tmp_path):
     assert "Pro" in logged
     assert "  round: 1" in logged.splitlines()
     assert "round_id:" not in logged
-    assert "900000001" in logged
+    assert "  changes: <@900000001> → accepted" in logged.splitlines()
 
 
 async def test_the_changes_are_logged_as_attendance_test_rsvp(tmp_path):
@@ -674,17 +675,28 @@ async def test_a_form_whose_state_changed_while_open_is_refused(tmp_path, change
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#593: the refused paste's log line puts each mention in code itself"
+)
 async def test_a_paste_with_every_entry_rejected_records_each_one(tmp_path):
-    """A10: the reply is unchanged, and the one refusal line lists every entry turned away."""
-    bot = await _bot(await _make_db(tmp_path, name="bulk_allbad_log"))
+    """A10: the reply is unchanged, and the one refusal line lists every entry turned away. A
+    paste of a line with no comma, one with an unknown status, a mention of an account with no
+    driver profile and a mention of a driver (900000002) with no attendance row this round: the
+    line names each, the mentions left bare for the log writer to put in code once, as it does
+    every mention a log line carries (#593)."""
+    bot = await _bot(await _make_db(tmp_path, name="bulk_allbad_log"), attendance_rows={31})
 
-    interaction, _ = await _submit(bot, "rubbish\n<@123>, maybe")
+    interaction, _ = await _submit(
+        bot, "rubbish\n<@123>, maybe\n<@900000009>, accept\n<@900000002>, accept"
+    )
 
     assert "Errors" in _replied(interaction)
     logged = [str(c.args[0]) for c in bot.output_router.post_log.await_args_list]
     assert len(logged) == 1
     assert "Line 1:" in logged[0]
     assert "Line 2:" in logged[0]
+    assert "Line 3: no driver profile for <@900000009>" in logged[0]
+    assert "Line 4: driver <@900000002> has no attendance row for this round" in logged[0]
 
 
 async def test_an_empty_paste_records_that_nothing_changed(tmp_path):
@@ -763,7 +775,8 @@ async def test_an_entry_not_saved_is_passed_over(tmp_path):
     changes = next(line for line in logged.splitlines() if line.startswith("  changes: "))
     assert "900000002" not in changes
     passed_over = next(line for line in logged.splitlines() if line.startswith("  passed over: "))
-    assert "Line 2:" in passed_over and "900000002" in passed_over
+    # The mention is left bare, for the log writer to put in code once (#593).
+    assert "Line 2: the answer for <@900000002> could not be saved" in passed_over
 
 
 async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
