@@ -541,6 +541,53 @@ async def test_an_allocated_reserve_who_accepted_is_scored_as_a_full_timer(
     assert await _points(db) == expected
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#840: a round's first scoring still goes by the seats held now, not the row's seat",
+)
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "seat_kind, seat_now, expected",
+    [("FULL_TIME", "reserve", 3), ("FULL_TIME", "sacked", 3), ("RESERVE", "full_time", None)],
+    ids=["full_timer_moved_to_reserve", "full_timer_sacked", "reserve_promoted"],
+)
+async def test_a_round_is_first_scored_by_the_seat_each_driver_held_for_it(
+    tmp_path, seat_kind, seat_now, expected
+):
+    """A round charges each driver by the seat their row records for it, as settled at the
+    check-in's deadline, whatever seat they hold when the round is approved.
+
+    Driver 1 answered nothing and did not race; driver 2, a full-timer, raced. A full-timer
+    at the deadline moved to the Reserve team or sacked before the approval is charged
+    no-RSVP plus absent (2 + 1); a reserve not distributed at the deadline and promoted
+    before the approval sat the round out and is charged nothing."""
+    db_file = await _make_db(tmp_path)
+    async with get_connection(db_file) as db:
+        await _setup_division(db)
+        team_now = {"reserve": 2, "full_time": 1, "sacked": 1}[seat_now]
+        await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=team_now)
+        if seat_now == "sacked":
+            await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = 1")
+            await db.execute("DELETE FROM team_seats WHERE driver_profile_id = 1")
+        await _add_driver(db, profile_id=2, user_id=1002, team_instance_id=1)
+        await _add_round(db, round_id=1, round_number=1)
+        for profile, answer, kind in ((1, "NO_RSVP", seat_kind), (2, "ACCEPTED", "FULL_TIME")):
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, seat_kind) VALUES (1, 10, ?, ?, ?)",
+                (profile, answer, kind),
+            )
+        await _add_session_result(db, round_id=1, driver_profile_id=2, user_id=1002)
+        await db.commit()
+
+    async with get_connection(db_file) as db:
+        await record_attendance_from_results_on(db, round_id=1, division_id=10)
+        await db.commit()
+    await _distribute(db_file, round_id=1, division_id=10)
+
+    assert await _points(db_file) == expected
+
+
 @pytest.mark.asyncio
 async def test_non_allocated_reserve_absent_unaffected(tmp_path):
     """Non-allocated reserve (assigned_team_id NULL) stays excluded from scoring."""
