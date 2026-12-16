@@ -751,7 +751,8 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(
         driver_move_change(
             placement=bot.placement_service, roles=bot.team_role_service,
-            lineups=bot.lineup_poster, now=lambda: bot.change_queue.now(),
+            lineups=bot.lineup_poster, seats_committed=bot.seats_committed,
+            now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
@@ -770,14 +771,14 @@ def register_change_types(bot: LeagueBot) -> None:
         driver_assign_change(
             placement=bot.placement_service, modules=bot.module_service,
             roles=bot.team_role_service, lineups=bot.lineup_poster,
-            now=lambda: bot.change_queue.now(),
+            seats_committed=bot.seats_committed, now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
         driver_assign_bulk_change(
             placement=bot.placement_service, modules=bot.module_service,
             roles=bot.team_role_service, lineups=bot.lineup_poster,
-            now=lambda: bot.change_queue.now(),
+            seats_committed=bot.seats_committed, now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
@@ -943,6 +944,7 @@ def register_change_types(bot: LeagueBot) -> None:
             driver_names_read=bot.driver_names_read,
             division_channel_faults_read=bot.division_channel_faults_read,
             fingerprint_areas_read=bot.fingerprint_areas_read,
+            seats_committed=bot.seats_committed,
             now=lambda: bot.change_queue.now(),
         )
     )

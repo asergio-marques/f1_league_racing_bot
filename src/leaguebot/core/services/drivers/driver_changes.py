@@ -16,7 +16,10 @@ job, in this order:
    `unassign_on`, `assign_on`) and writes the audit entry (`DRIVER_MOVE`, `DRIVER_SACK`,
    `DRIVER_UNASSIGN`, `DRIVER_ASSIGN`), stamped with the queue's clock, and plans what follows
    from what it read inside it: the roles to take and give, and the lineup of each division
-   touched.
+   touched. A move into another division and an assignment confirmed at once also hand the seat
+   they commit to the `seats_committed` hook (`seat_commits`), inside the save: the entries the
+   modules hand back are written after the change's own, and the lines they hand back stand
+   beneath the change's log line.
 2. **The member's roles** (`role_moves.role_move_step`), which end on a fault rather than stop the
    lane, since the seat is the league's record and a role Discord refuses is the member's to be
    given or taken by hand: it is reported in the reply and the line. They come after the save,
@@ -111,6 +114,8 @@ from leaguebot.core.services.drivers.placement_service import (
     PlacementService,
     holds_confirmed_seat_on,
 )
+from leaguebot.core.models.placement import CommittedSeat
+from leaguebot.core.services.drivers.seat_commits import seats_committed_on
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON, role_move_step
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
 from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
@@ -233,6 +238,9 @@ class _Saved:
     *result* is kept on the save's job for the reply and the line to read; *user_id* is the
     driver's account as the save read it, *revoke* and *grant* the roles to take and give it
     (none for a test driver) and *lineups* the divisions whose lineup is posted, in order.
+    *more_audits* are the entries the modules' parts of the save wrote (`seats_committed`),
+    written after *audit*, and *details* the lines they state, which the change's log line carries
+    beneath its own.
     """
 
     result: dict[str, Any]
@@ -241,6 +249,8 @@ class _Saved:
     revoke: Sequence[int] = ()
     grant: Sequence[int] = ()
     lineups: Sequence[int] = ()
+    more_audits: Sequence[AuditRecord] = ()
+    details: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -414,8 +424,12 @@ def _change(
             for division_id, name in zip(saved.lineups, names)
         )
         return StepResult(
-            result={**saved.result, "saved": True},
-            audits=(saved.audit,),
+            result={
+                **saved.result,
+                "saved": True,
+                **({"details": list(saved.details)} if saved.details else {}),
+            },
+            audits=(saved.audit, *saved.more_audits),
             then=tuple(steps),
         )
 
@@ -427,6 +441,7 @@ def _change(
         line = (
             f"{ctx.named} | {kind.command} | Success"
             f"{kind.details(ctx.payload, result)}"
+            + "".join(f"\n  {each}" for each in result.get("details", ()))
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
@@ -475,11 +490,13 @@ def _change(
 
 def driver_move_change(
     *, placement: PlacementService, roles: TeamRoleService, lineups: LineupPoster,
-    now: Callable[[], datetime],
+    seats_committed: AwaitedHook, now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.driver_move` change type, for the builder to register: *placement* is what the
     check judges the move through and the save moves the driver through; the jobs after it give
-    the roles through *roles* and post the lineups through *lineups*.
+    the roles through *roles* and post the lineups through *lineups*. A move into another division
+    commits a seat there, which the save hands the *seats_committed* hook, with the audit entries
+    and lines the modules hand back (`seat_commits`); a move within a division hands it nothing.
 
     The payload names the driver (`driver_profile_id`, `discord_user_id`, `driver_name`), the
     season, the divisions (`from_division_id` and `to_division_id`, with their names as typed,
@@ -527,6 +544,14 @@ def driver_move_change(
             to_division_id=int(payload["to_division_id"]), team_name=str(payload["team_name"]),
         )
         audit = moved["audit"]
+        more_audits: tuple[AuditRecord, ...] = ()
+        details: tuple[str, ...] = ()
+        if int(payload["from_division_id"]) != int(payload["to_division_id"]):
+            more_audits, details = await seats_committed_on(
+                seats_committed, db, int(payload["season_id"]),
+                [CommittedSeat(int(payload["driver_profile_id"]), int(payload["to_division_id"]))],
+                now=ctx.now,
+            )
         return _Saved(
             result={
                 key: moved[key] for key in ("from_division", "to_division", "from_team", "to_team")
@@ -535,7 +560,7 @@ def driver_move_change(
                 "DRIVER_MOVE", audit["old_value"], audit["new_value"], audit["division_id"]
             ),
             user_id=moved["user_id"], revoke=moved["revoke"], grant=moved["grant"],
-            lineups=moved["lineups"],
+            lineups=moved["lineups"], more_audits=more_audits, details=details,
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -719,12 +744,15 @@ def driver_assign_change(
     modules: ModuleService,
     roles: TeamRoleService,
     lineups: LineupPoster,
+    seats_committed: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.driver_assign` change type, for the builder to register: *placement* is what the
     check judges the assignment through and the save assigns the driver through, *modules*
     is read for the signup module's switch, on the connection the check or the save holds, and
-    *roles* and *lineups* give the roles and post the lineup of a seat confirmed at once.
+    *roles* and *lineups* give the roles and post the lineup of a seat confirmed at once, which
+    the save also hands the *seats_committed* hook, with the audit entries and lines the modules
+    hand back (`seat_commits`); a placement left unconfirmed hands it nothing.
 
     The payload names the driver (`driver_profile_id`, `discord_user_id`, `driver_name`), the
     season (`season_id`), the division (`division_id`, with its name as typed, `division`) and
@@ -820,9 +848,14 @@ def driver_assign_change(
         result = {key: assigned[key] for key in ("team_name", "division_name")}
         if not seated:
             return _Saved(result=result, audit=record, user_id=int(payload["discord_user_id"]))
+        more_audits, details = await seats_committed_on(
+            seats_committed, db, season_id,
+            [CommittedSeat(driver_profile_id, int(payload["division_id"]))], now=ctx.now,
+        )
         return _Saved(
             result={**result, "confirmed": True}, audit=record, user_id=assigned["user_id"],
             grant=assigned["grant"], lineups=assigned["lineups"],
+            more_audits=more_audits, details=details,
         )
 
     def doing(payload: dict[str, Any]) -> str:

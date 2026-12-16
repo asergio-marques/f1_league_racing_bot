@@ -32,7 +32,9 @@ refusal found there ends the change in its words, changing nothing and not stopp
 **One save** then seats the drivers in list order (`PlacementService.assign_on`, with
 `profile_for_placement_on` giving a member holding no profile one while the signup module is off,
 the same member in two divisions holding the one), writes one `DRIVER_ASSIGN` audit entry per driver,
-stamped with the queue's clock, and plans what follows it for the seats confirmed at once: one job
+stamped with the queue's clock, hands the seats its confirmed lines commit to the
+`seats_committed` hook once (`seat_commits`), writes the entries the modules hand back after its
+own and states their lines beneath the change's line, and plans what follows it for the seats confirmed at once: one job
 giving each such driver's roles (the grants of their lines gathered, a fake driver's being empty
 and so planning none), then the lineup of each division such a line touched, once, each with the
 deletion of the one it replaces (`steps_after_save`, as a move plans them). An unconfirmed placement
@@ -50,6 +52,7 @@ from typing import Any
 
 import aiosqlite
 
+from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.drivers.driver_changes import (
     ASSIGN_STAGE_REFUSAL,
@@ -68,6 +71,7 @@ from leaguebot.core.services.drivers.placement_service import (
     holds_confirmed_seat_on,
 )
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON
+from leaguebot.core.services.drivers.seat_commits import seats_committed_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.utils.placement_paste import format_placement_errors
@@ -90,6 +94,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.framework.services.switches.module_service import ModuleService
+from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
 DRIVER_ASSIGN_BULK = "core.driver_assign_bulk"
@@ -182,13 +187,15 @@ async def _judged(
 
 def driver_assign_bulk_change(
     *, placement: PlacementService, modules: ModuleService, roles: TeamRoleService,
-    lineups: LineupPoster, now: Callable[[], datetime],
+    lineups: LineupPoster, seats_committed: AwaitedHook, now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.driver_assign_bulk` change type, for the builder to register: *placement* is what
     the check judges the paste through and the save places the drivers through, *modules* is
     read for the signup module's switch, on the connection the check or the save holds, the jobs
-    after the save give the roles through *roles* and post the lineups through *lineups*, and
-    *now* is the queue's clock, which stamps a lineup's audit."""
+    after the save give the roles through *roles* and post the lineups through *lineups*,
+    *seats_committed* is the hook the save hands the seats its confirmed lines commit, once, with
+    the audit entries and lines the modules hand back (`seat_commits`), and *now* is the queue's
+    clock, which stamps a lineup's audit."""
 
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database: of the whole paste,
@@ -236,6 +243,7 @@ def driver_assign_bulk_change(
         audits: list[AuditRecord] = []
         grants: dict[int, list[int]] = {}
         divisions: dict[int, str] = {}
+        committed: list[CommittedSeat] = []
         for line in sound:
             profile_id = line["driver_profile_id"]
             if profile_id is None:
@@ -253,6 +261,7 @@ def driver_assign_bulk_change(
                 )
             )
             if confirmed:
+                committed.append(CommittedSeat(int(profile_id), int(line["division_id"])))
                 owned = grants.setdefault(int(assigned["user_id"]), [])
                 owned.extend(role for role in assigned["grant"] if role not in owned)
                 for division_id in assigned["lineups"]:
@@ -265,6 +274,9 @@ def driver_assign_bulk_change(
                     "division_name": assigned["division_name"], "confirmed": confirmed,
                 }
             )
+        more_audits, details = await seats_committed_on(
+            seats_committed, db, season_id, committed, now=ctx.now
+        )
         steps = [
             PlannedStep(MOVE_ROLES, {"user_id": user_id, "revoke": [], "grant": grant})
             for user_id, grant in grants.items() if grant
@@ -274,7 +286,9 @@ def driver_assign_bulk_change(
             for division_id, name in divisions.items()
         )
         return StepResult(
-            result={"saved": True, "placed": placed}, audits=tuple(audits), then=tuple(steps)
+            result={"saved": True, "placed": placed, "details": list(details)},
+            audits=(*audits, *more_audits),
+            then=tuple(steps),
         )
 
     async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -291,6 +305,7 @@ def driver_assign_bulk_change(
                 + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed
             )
+            + "".join(f"\n  {each}" for each in saved["details"])
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))

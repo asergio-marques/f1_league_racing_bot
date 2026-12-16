@@ -132,7 +132,6 @@ def _record(league) -> None:
     league.bot.seats_committed.subscribe(_part)
 
 
-@pytest.mark.xfail(strict=True, reason="#840: no save hands the modules the seats it commits")
 @pytest.mark.parametrize(
     "arrange, header, seats",
     [
