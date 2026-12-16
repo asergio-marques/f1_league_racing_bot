@@ -18,6 +18,7 @@ from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.core.utils.input_validator import parse_user_mention
+from leaguebot.core.utils.nationality_autocomplete import nationality_choices
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import refuse
@@ -336,6 +337,31 @@ class DriverCog(commands.Cog):
         await driver_commands.sack(self.bot, interaction, driver)
 
     # ------------------------------------------------------------------
+    # /driver nationality
+    # ------------------------------------------------------------------
+
+    @driver.command(
+        name="nationality",
+        description="Set or clear a driver's nationality, while the signup module is off.",
+    )
+    @app_commands.describe(
+        user="The driver whose nationality to set.",
+        nationality="A nationality, or a country, or `other`. Leave out to clear it.",
+    )
+    @league_manager_only
+    async def nationality(
+        self,
+        interaction: discord.Interaction,
+        user: discord.Member,
+        nationality: str | None = None,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+        driver = await self._resolved(interaction, user)
+        if driver is None:
+            return
+        await driver_commands.nationality(self.bot, interaction, driver, nationality)
+
+    # ------------------------------------------------------------------
     # The team parameter's autocomplete
     # ------------------------------------------------------------------
 
@@ -346,5 +372,13 @@ class DriverCog(commands.Cog):
         """A team is typed by its shorthand; offered under both its names, Reserve included."""
         return await team_autocomplete(self.bot, current, include_reserve=True)
 
+    @bounded_autocomplete()
+    async def _nationality_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        """The nationalities the typed text could mean, each by its adjective."""
+        return nationality_choices(current)
+
     assign.autocomplete("team")(_team_autocomplete)
     move.autocomplete("team")(_team_autocomplete)
+    nationality.autocomplete("nationality")(_nationality_autocomplete)

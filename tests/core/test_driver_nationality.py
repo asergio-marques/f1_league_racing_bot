@@ -231,7 +231,6 @@ async def test_the_nationality_field_offers_the_canonical_nationalities(league):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize(
     "held, typed, stored, meanwhile",
     [
@@ -294,7 +293,6 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize(
     "held, typed",
     [
@@ -341,7 +339,6 @@ _SET_OR_CLEAR = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize("held, typed", _SET_OR_CLEAR)
 async def test_refused_while_the_signup_module_is_on(league, held, typed):
     """The signup module is on. Racer holds no nationality and Admin (77) runs
@@ -362,7 +359,6 @@ async def test_refused_while_the_signup_module_is_on(league, held, typed):
     assert _lines(league) == [_refusal_line(_SIGNUP_ON)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize("held, typed", _SET_OR_CLEAR)
 async def test_refused_while_the_nationality_switch_is_off(league, held, typed):
     """The image module's nationality switch is off, the signup module off. Racer holds no
@@ -383,7 +379,6 @@ async def test_refused_while_the_nationality_switch_is_off(league, held, typed):
     assert _lines(league) == [_refusal_line(_SWITCH_OFF)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_a_value_the_bot_does_not_know_is_refused_at_the_command(league):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "Narnian",
     which is neither a nationality nor a country the bot knows. Admin is refused at once, naming
@@ -402,7 +397,6 @@ async def test_a_value_the_bot_does_not_know_is_refused_at_the_command(league):
     assert _lines(league) == [_refusal_line(unknown)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_a_member_with_no_profile_is_refused(league):
     """The signup module is off and Racer, a member of the server, holds no driver profile.
     Admin (77) runs `/driver nationality` for him with "British". Admin is refused at once: "⛓ No
@@ -437,7 +431,6 @@ async def _profile_deleted(league) -> None:
     await _write(league, "DELETE FROM driver_profiles")
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize(
     "meanwhile, refusal, left",
     [
@@ -477,7 +470,6 @@ async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwh
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_a_discarded_save_changes_nothing(league):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British",
     and the audit entry's write fails on the database as the queue runs the change. The
