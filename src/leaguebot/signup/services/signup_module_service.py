@@ -1289,7 +1289,6 @@ async def driver_names(
             profile_id: SignupName(
                 name=row["server_display_name"] or None,
                 username=row["discord_username"] or None,
-                nationality=row["nationality"] or None,
             )
             for profile_id, row in (await service.driver_signups(profile_ids, season_id)).items()
         },

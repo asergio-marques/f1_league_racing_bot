@@ -11,12 +11,11 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class SignupName:
-    """What a driver's signup records of how they are named: the name they gave, their Discord
-    username and their nationality. Each is None where the signup holds none."""
+    """What a driver's signup records of how they are named: the name they gave and their Discord
+    username. Each is None where the signup holds none."""
 
     name: str | None
     username: str | None
-    nationality: str | None
 
 
 @dataclass(frozen=True)
