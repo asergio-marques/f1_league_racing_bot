@@ -118,7 +118,9 @@ Answer every business question in the round, per "How you answer a question".
 
 A finding is **material** where a spec rule is broken, a criterion is unmet or untested, text a league
 reads is wrong, or a document owed is missing or wrong. Material findings keep the loop going. A
-wording preference that no rule decides is **minor**.
+wording preference that no rule decides is **minor**, and so is the layout of a document or a
+docstring (wrapping, line width, a missing word), unless the text states something false or misleads a
+league.
 
 **When the round has no material finding and no escalation, write the acceptance summary**, for the
 owner to accept or reject the work on. Write it in plain terms, for someone who runs the league, not

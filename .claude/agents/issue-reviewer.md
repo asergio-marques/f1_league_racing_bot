@@ -135,7 +135,9 @@ reviews it.
 
 A finding is **material** where it breaks a rule of the architecture, a design file, the plan or
 CLAUDE.md, or leaves the issue unfixed. Material findings keep the loop going. Wording, naming and
-small tidy-ups are **minor**: report them, and they go to the owner without holding the loop.
+small tidy-ups are **minor**: report them, and they go to the owner without holding the loop. So is
+the layout of a document, a docstring or a test entry (wrapping, line width, a missing word),
+unless the text states something false or misstates what a test does.
 
 ## Rules of engagement
 

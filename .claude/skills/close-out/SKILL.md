@@ -144,21 +144,25 @@ league-facing guide changed.
    a live run should cover is added as steps where the spec already walks that part of the season.
 6. **Did a decision get made in this session that is written down nowhere?** Re-read the
    session for the user's answers, not just your own edits.
-7. **Is the test suite green?** Run `pytest tests/ -q` from the repo root and report the
-   result. Every production change carries its unit tests with it; a change reported complete
+7. **Is the test suite green?** Run `pytest tests/ -q` from the root of the checkout the work is
+   in, behind the test lock, and report the result. Another session or agent may be running the
+   suite on this host, and two at once sweep each other's schema templates and scratch: take the
+   lock for every run, here and in step 8, as `fix-issue`'s "Running beside other sessions" gives
+   the command. Every production change carries its unit tests with it; a change reported complete
    without a test run is not complete. Any failure is a real one until confirmed on a clean
    tree.
 8. **What did the change do to coverage?** Where production code changed, measure coverage
    **before and after** — on the base branch (usually `main`) and on the finished branch — and
    compare them per module and for `src/` as a whole. Take the base-branch figures from a
-   separate worktree, never by checking out over your work. Any run in a worktree, the branch's
+   separate worktree, never by checking out over your work; for an issue, name it
+   `.claude/worktrees/base-<N>`, so that parallel sessions' baselines never share one. Any run in a worktree, the branch's
    own included where it lives in one, goes with `PYTHONPATH=src`, so it measures that worktree's
    code and not the checkout the virtualenv was installed from. Run the two measurements one
    after the other, never at once (the suite's schema template is shared). The measured run
    doubles as the suite run for the branch:
 
    ```
-   COVERAGE_CORE=sysmon python3 -m coverage run -m pytest tests/ -q -m "not rasteriser"
+   flock -E 75 -w 3600 /tmp/f1-pytest.lock env COVERAGE_CORE=sysmon PYTHONPATH=src python3 -m coverage run -m pytest tests/ -q -m "not rasteriser"
    python3 -m coverage combine -q
    python3 -m coverage json -q -o coverage.json
    python3 tools/coverage_by_module.py coverage.json

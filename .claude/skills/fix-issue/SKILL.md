@@ -97,8 +97,9 @@ On the light path:
 - no check runs: items 7 and 8 say "none: the change is mechanical", or for a decided rule, item 7
   names the rule applied and where it is written; the architecture's rules are held by the tests
   that run with the suite;
-- after Gate 1 and the claim, the issue is built by hand in its checkout instead of through Phase
-  5: each change with its tests in the same commit, then the full suite behind the lock, and mypy;
+- after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
+  5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
+  beside other sessions" gives it, and mypy;
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
   plan, and what it finds is fixed, each in a commit of its own;
 - then Phase 6 and Phase 7, as for any issue.
@@ -192,30 +193,66 @@ stop and say so — do not assign, do not create a branch, do not switch account
 gh issue edit <N> --add-assignee @me
 ```
 
-**Create the branch through GitHub, so it is linked to the issue.** This is the point of the
-step: a branch created locally and pushed is *not* linked, and the issue will not show it.
-Never substitute `git checkout -b` plus a push:
+**Check nobody claimed it meanwhile.** Another session may have taken it since Phase 1:
 
 ```bash
-gh issue develop <N> --base main --name <approved-branch-name> --checkout
+gh issue view <N> --json assignees --jq '.assignees[].login'
+gh issue develop --list <N>
 ```
 
-`--checkout` fetches and switches locally, which is the only local branch work this skill does.
-Check the working tree is clean and you are on `main` before running it.
+Stop if it is assigned to anybody else or already carries a linked branch.
 
-**Confirm the link took**, and report both:
+**Create the branch through GitHub, so it is linked to the issue.** This is the point of the
+step: a branch created locally and pushed is *not* linked, and the issue will not show it.
+Never substitute `git checkout -b` plus a push, and never pass `--checkout`, which would move the main
+checkout onto the branch under whatever else is using it:
 
 ```bash
-gh issue develop --list <N>
-git branch --show-current
+gh issue develop <N> --base main --name <approved-branch-name>
+gh issue develop --list <N>        # confirm the link took
 ```
 
 If the link is missing, do not carry on down an unlinked branch — say so.
 
-**Record where the branch starts**, straight after the checkout and before anything is committed:
-`git rev-parse HEAD`. That is the `base` every stage is handed, so its reviewers read this issue's
-work and nothing else. After a rebase it is the commit the branch now sits on: straight after
-rebasing onto `origin/main`, that is `git merge-base HEAD origin/main`, never `HEAD`.
+**Build in a worktree of the issue's own**, made from the main checkout:
+
+```bash
+git fetch origin
+git worktree add .claude/worktrees/fix-<N> <approved-branch-name>
+cp -r resources/league/. .claude/worktrees/fix-<N>/resources/league/   # image issues: a real copy, never a symlink
+```
+
+**Record where the branch starts**, straight after, before anything is committed:
+`git -C .claude/worktrees/fix-<N> rev-parse HEAD`. That is the `base` every stage is handed, so its
+reviewers read this issue's work and nothing else. After a rebase onto `origin/main` it is
+`git -C <worktree> merge-base HEAD origin/main`, never `HEAD`, and never a merge-base taken from the
+main checkout.
+
+## Running beside other sessions
+
+Several sessions may run this skill at once, each on its own issue; `pick-issues` says which issues
+can go side by side. They share the main checkout, its virtualenv, `/tmp` and the test lock, so every
+session keeps these rules, whether or not it knows of another:
+
+- **The main checkout is never moved.** No checkout, pull, reset, rebase or commit in it. Every change
+  happens in `.claude/worktrees/fix-<N>`.
+- **Every pytest run goes behind the lock**, a handful of tests or the whole suite, the light path's
+  runs, the rasteriser check and close-out's included. A second pytest session at once sweeps the first's
+  schema templates and scratch, and fails it across unrelated modules:
+
+  ```bash
+  cd <worktree> && rm -f LOG LOG.exit && nohup bash -c 'flock -E 75 -w 3600 /tmp/f1-pytest.lock env PYTHONPATH=src <main checkout>/.venv/bin/python -m pytest tests/ -q > LOG 2>&1; echo $? > LOG.exit' > /dev/null 2>&1 & echo $!
+  timeout 540 tail --pid=<that pid> -f /dev/null; cat LOG.exit 2>/dev/null || echo still running
+  ```
+
+  LOG is a file under `/tmp` whose name starts with the issue number. Repeat the second line until the
+  exit code appears; 75 is flock giving up after an hour. The workflow's agents run theirs the same way.
+- **The virtualenv is shared and never changed:** `PYTHONPATH=src` makes it test the worktree's code,
+  and nobody runs `pip install -e .`.
+- **Every file this session writes under `.claude/gates/` starts with the issue number**, workflow
+  script copies included: `<N>-<stage>.json`, `<N>-gate-2.md`, `<N>-<stage>-<run>.js`.
+- **On the Pi, one session at a time.** Each session's workflow runs agents of its own, and the Pi has
+  1.8 GB. Parallel sessions belong on the development host.
 
 ## Phase 5 — Build it, through the workflow
 
@@ -223,9 +260,8 @@ The `work-issue` workflow builds the fix, in two stages with a gate between them
 hand. Pass every stage the same arguments:
 
 - `issue`, `modules`, and `plan`: the approved plan, in full;
-- `worktree`: the checkout's absolute path. That is the main checkout, which `--checkout` put on
-  the branch;
-- `python`: the absolute path of that checkout's `.venv/bin/python`;
+- `worktree`: the absolute path of `.claude/worktrees/fix-<N>`;
+- `python`: the absolute path of the main checkout's `.venv/bin/python`;
 - `branch`, and `base`: the commit Phase 4 recorded;
 - `criteria`: the plan's item 7, and `checks`: its item 8, which the workflow leaves out of a
   prompt wherever the plan already holds them word for word;
@@ -250,7 +286,7 @@ hand. Pass every stage the same arguments:
   at high effort but the tester. A model is `opus`, `sonnet` or `haiku`, and `fable` is refused; an
   effort is `low`, `medium` or `high`, and none above high is taken.
 
-**Leave the checkout alone while a stage runs:** its builder is working in it.
+**Leave the worktree alone while a stage runs:** its builder is working in it.
 
 ### The tests stage, then Gate 2
 
@@ -320,7 +356,10 @@ it may remove the issue's markers, delete the ratchet lines the plan names, rewr
 patched paths that a move of the plan's rewrites, and adjust a stub, fake, fixture or exact-call
 assertion that the plan's own change breaks, to the new shape and no further. It lists each
 adjustment in `adjusted`, the code reviewer judges each, and Gate 3 shows each to the user (decided
-2026-09-30, #483); nothing else under `tests/`. The tester runs `tools/changed_tests.py` from `testsHead` each round, and any other
+2026-09-30, #483). And it may add a new test function, never change, delete or move one, nor a
+fixture or helper, that pins a fix it made for an open material finding, listed in `pinned` by that
+finding's id: the code reviewer judges each, and Gate 3 shows each (decided 2026-12-16, #892). Nothing
+else under `tests/`. The tester runs `tools/changed_tests.py` from `testsHead` each round, and any other
 change goes back to the builder to revert. A test change the build needs, including one a checker's
 finding calls for, is proposed in `testChanges`, and the stage stops for the user.
 
@@ -334,12 +373,12 @@ print from it only what is acted on: `status` and `failure`; `escalations`, `tes
 `provisional`; the ids and titles of `openMaterial` and `minor`, with the `why` and `fix` of those put to the user;
 `counts`; `adjusted`; and `report` or `summary`, written straight to the gate's file. A result is too large to
 pass back inline, so where a run needs one as `previous`, or a tests stage's `citations`, copy the
-workflow script into `.claude/gates/`, write the saved JSON in place of `ARGS.previous` or
+workflow script into `.claude/gates/` as `<N>-<stage>-<run>.js`, write the saved JSON in place of `ARGS.previous` or
 `ARGS.citations`, and run the copy by `scriptPath`: the Workflow tool runs a script only from the
 working directory. The Workflow tool takes a script of 512 KiB at most, so bake in only the fields
 the workflow reads from `previous`: `stage`, `status`, `lastRound`, `roundBudget`, `decisionsDigest`,
 `ledger`, `citations`, `provisional`, `commits`, `separateDefects`, `lastFailures`, `lastRed`,
-`stallStreak`, `reviewedAt`, `designFiles`, `testsHead`, `testChanges`, `adjusted`, `tests` and
+`stallStreak`, `reviewedAt`, `designFiles`, `testsHead`, `testChanges`, `adjusted`, `pinned`, `tests` and
 `support`, and for the tests stage `shown` and `listSeen` as well. Leave out the rest, `report` and `lastTest` above
 all. Keep `listSeen` and `shown`: without them the next run sends its reviewers the whole list again
 and the next Gate 2 loses its marks.
@@ -401,15 +440,16 @@ A checker that returned nothing is never read as a pass: the stage cannot pass w
 
 **For the image module, look at the pictures yourself.** The build's suite includes the
 `rasteriser` tests wherever Inkscape is installed, but no agent looks at what they draw. Run
-`pytest tests/ -q -m rasteriser` in the main checkout, where the league's artwork is, and check the
-output as PNG, never as SVG in a browser. CI deselects the marker, so nothing else catches a break.
+`pytest tests/ -q -m rasteriser` in the issue's worktree, on its copy of the league's artwork and
+behind the lock, and check the output as PNG, never as SVG in a browser. CI deselects the marker, so nothing else catches a break.
 
 ### Gate 3 — acceptance
 
 When the build returns `passed`, put the result to the user through `AskUserQuestion`. Show the
 product owner's acceptance `summary`: what a league will now see, criterion by criterion, with the
 test that proves each, and every rule it cited. List beside it, once, every `provisional` call,
-every `minor` finding, and every test in `adjusted`, with why the build changed it after Gate 2,
+every `minor` finding, every test in `adjusted`, with why the build changed it after Gate 2, and
+every test in `pinned`, with the finding whose fix it pins,
 for the user to overrule or name in the same answer. The options are to
 accept it or to reject it.
 
