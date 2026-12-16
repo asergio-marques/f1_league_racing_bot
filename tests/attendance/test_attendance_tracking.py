@@ -99,11 +99,14 @@ async def _add_driver(db, *, profile_id, user_id, team_instance_id, division_id=
     )
 
 
-async def _add_dra(db, *, round_id, division_id=10, driver_profile_id, rsvp_status="NO_RSVP"):
-    """Insert a driver_round_attendance row."""
+async def _add_dra(
+    db, *, round_id, division_id=10, driver_profile_id, rsvp_status="NO_RSVP",
+    seat_kind="FULL_TIME",
+):
+    """Insert a driver_round_attendance row, recording the seat the driver held for the round."""
     await db.execute(
-        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
-        (round_id, division_id, driver_profile_id, rsvp_status),
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, ?)",
+        (round_id, division_id, driver_profile_id, rsvp_status, seat_kind),
     )
 
 
@@ -183,7 +186,7 @@ async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
         # Driver 3 is in the Reserve team
         await _add_driver(db, profile_id=3, user_id=1003, team_instance_id=2)  # Reserve
         await _add_round(db, round_id=1, round_number=1)
-        await _add_dra(db, round_id=1, driver_profile_id=3)
+        await _add_dra(db, round_id=1, driver_profile_id=3, seat_kind="RESERVE")
         await _add_session_result(db, round_id=1, driver_profile_id=3, user_id=1003)
         await db.commit()
 
@@ -513,7 +516,7 @@ async def _make_reserve_driver_db(
         await db.execute(
             "INSERT INTO driver_round_attendance "
             "(id, round_id, division_id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind) "
-            "VALUES (10, 1, 10, 1, ?, ?, ?, 'FULL_TIME')",
+            "VALUES (10, 1, 10, 1, ?, ?, ?, 'RESERVE')",
             (rsvp_status, attended, assigned_team_id),
         )
         if with_no_show_pardon:
@@ -541,10 +544,6 @@ async def test_an_allocated_reserve_who_accepted_is_scored_as_a_full_timer(
     assert await _points(db) == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#840: a round's first scoring still goes by the seats held now, not the row's seat",
-)
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "seat_kind, seat_now, expected",

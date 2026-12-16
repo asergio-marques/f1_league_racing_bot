@@ -265,10 +265,6 @@ async def _reseat(db_file: str, division_id: int, seat_now: str) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#840: a recalculation still skips a driver who no longer holds a full-time seat",
-)
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "seat_now, correction",
@@ -331,10 +327,6 @@ async def test_a_recalculation_rescores_a_driver_whatever_their_seat_now(
         assert tuple(notes) == ("AUTORESERVE", "AUTOSACK")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#840: a reserve promoted since is charged as a full-timer for a round they sat out",
-)
 @pytest.mark.asyncio
 async def test_a_reserve_promoted_since_is_not_charged_for_a_round_they_sat_out(tmp_path):
     """A reserve not distributed for round 1, its row recording the Reserve seat, is
