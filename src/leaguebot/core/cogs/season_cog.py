@@ -322,19 +322,27 @@ class SeasonCog(commands.Cog):
         )
         return [f"  ⚠️ {problem.problem}. {problem.remedy}" for problem in problems]
 
-    async def _build_image_review_section(self) -> list[str]:
-        """The image module's addendum to `/season placements-review` (FR-033), beneath core's
-        own heading: the drawing's own words (`ImageDrawing.review_section`,
+    async def _build_image_review_section(self, images_on: bool) -> list[str]:
+        """The image module's addendum to both reviews (FR-033), beneath core's own heading.
+
+        While the module is on, the drawing's own words (`ImageDrawing.review_section`,
         core/services/modules/image_drawing.py), which the image module builds from the same
         `AspectStatus` list `/images config view` renders, so a divergence between the two
-        surfaces is impossible by construction.
+        surfaces is impossible by construction. While it is off, the nationality switch's line
+        alone (`ImageDrawing.nationality_review_lines`), because the switch governs whatever
+        the module's switch says; the section then holds nothing else.
 
         A stated exception (architecture.md, "A catch-all error handler"): a review must never
         fail because of this section, so a fault reading the configuration is stated as such
         and the review goes on.
         """
+        drawing = self.bot.image_drawing
         try:
-            lines = await self.bot.image_drawing.review_section()
+            lines = (
+                await drawing.review_section()
+                if images_on
+                else await drawing.nationality_review_lines()
+            )
         except SwitchNotSignedUp:
             raise  # a module that never signed up is a fault in the bot's assembly, not a reading
         except Exception as exc:  # noqa: BLE001 — a stated exception, see the docstring
@@ -488,12 +496,12 @@ class SeasonCog(commands.Cog):
         )
 
         # ── Image module (FR-033, FR-034) ─────────────────────────
-        # When disabled, report that and omit the detail. When enabled, render the
+        # When disabled, the section states the nationality switch alone (it governs whatever
+        # the module's switch says) and omits the detail. When enabled, render the
         # aspect section from the same AspectStatus list `/images config view`
         # uses, so the two surfaces cannot drift.
+        image_lines += await self._build_image_review_section(images_on)
         if images_on:
-            image_lines += await self._build_image_review_section()
-
             # Every fault of the image configuration the section above names as blocking
             # — the rasteriser, a template a switched-on output draws, a per-tier colour,
             # the portrait settings — withholds the button, read through the helper the
@@ -1051,8 +1059,8 @@ class SeasonCog(commands.Cog):
             (lines, False),
             *[(section.lines, False) for section in sections],
         ]
-        if await module.is_enabled("images"):
-            section_lines.append((await self._build_image_review_section(), True))
+        images_on = await module.is_enabled("images")
+        section_lines.append((await self._build_image_review_section(images_on), True))
         report: list[str] = []
         for block, by_entry in section_lines:
             body = "\n".join(block).strip()

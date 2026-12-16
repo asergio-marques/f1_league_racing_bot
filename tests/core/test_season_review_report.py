@@ -497,9 +497,6 @@ async def test_every_module_is_listed_as_on_or_off(db_path):
     ) in public
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#878: with images off, the review states no nationality switch"
-)
 async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     """A module that is off has no configuration to review; an empty heading is noise a
     manager has to read past. The image module is off too, yet its nationality switch still

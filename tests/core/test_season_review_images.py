@@ -155,12 +155,6 @@ async def test_the_review_and_the_approval_read_the_same_evaluation():
 # ── The image section of both reviews ─────────────────────────────────────
 
 
-#: The section is asked whether images is on, and words the switch's line alone while it is off.
-_NOT_TOLD = (
-    "#878: the image section is not yet told whether images is on, nor states the switch's line "
-    "while it is off"
-)
-
 #: Each review asks the drawing for the section by whether images is on: the drawing's own
 #: review while it is on, and the nationality switch's line alone while it is off.
 _SECTIONS = [
@@ -186,7 +180,6 @@ def _section_cog(section, method="review_section"):
     return cog
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
 @pytest.mark.parametrize("images_on, method", _SECTIONS)
 async def test_the_image_section_is_the_drawings_lines_beneath_cores_heading(images_on, method):
     """Both reviews head the image module's section **Image output**, place its lines beneath
@@ -205,7 +198,6 @@ async def test_the_image_section_is_the_drawings_lines_beneath_cores_heading(ima
     getattr(cog.bot.image_drawing, other).assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
 @pytest.mark.parametrize("images_on, method", _SECTIONS)
 async def test_the_review_section_survives_a_configuration_it_cannot_read(images_on, method):
     """A review must never fail because of this section: where the image module cannot read its
@@ -219,7 +211,6 @@ async def test_the_review_section_survives_a_configuration_it_cannot_read(images
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_TOLD)
 @pytest.mark.parametrize("images_on, method", _SECTIONS)
 async def test_the_review_section_raises_a_switch_nobody_signed_up_for(images_on, method):
     """A module's switch reader was never signed up, so the image module's section raises
