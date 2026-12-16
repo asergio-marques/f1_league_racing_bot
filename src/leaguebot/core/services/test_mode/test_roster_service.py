@@ -497,7 +497,7 @@ async def find_test_driver_on(
     db: aiosqlite.Connection, discord_user_id: int
 ) -> FakeDriver | str:
     """The fake driver holding the synthetic id *discord_user_id*, or the refusal, in its words:
-    a real driver's id, and an id nobody holds, are both refused."""
+    a real driver's mention, and a mention nobody holds, are both refused."""
     cursor = await db.execute(
         _FAKE_DRIVER_SELECT
         + "WHERE CAST(dp.discord_user_id AS INTEGER) = ? AND dp.is_test_driver = 1",
@@ -505,7 +505,7 @@ async def find_test_driver_on(
     )
     row = await cursor.fetchone()
     if row is None:
-        return "No test driver found with that user ID on this server."
+        return "No test driver found for that mention on this server."
     return _fake_driver(row)
 
 

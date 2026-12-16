@@ -51,9 +51,6 @@ _NOT_A_MENTION = (
     "❌ `user` must be a mention of the fake driver, as `/test-mode roster list` shows it."
 )
 
-#: Why a test fails until #593 is built.
-_MENTION_ONLY = "#593: roster remove still takes the fake driver by a bare ID"
-
 _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
     "first."
@@ -163,7 +160,6 @@ def _refused(refusal: str) -> str:
     return f"⛔ `/test-mode roster remove` refused for {_NAMED} — {refusal[2:]}"
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha a fake driver
@@ -357,7 +353,6 @@ async def _signed_up_meanwhile(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_it_is_refused_at_the_ask(league, meanwhile, user, refusal):
     """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside
     Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is part way
@@ -467,7 +462,6 @@ async def _kept_from_a_finished_season(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
     in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a
@@ -536,7 +530,6 @@ async def _removed_meanwhile(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
     """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am.
     Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention and is acknowledged; before
@@ -595,7 +588,6 @@ async def _unseated(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
     """The season is in Placements under test mode, Mock Alpha a fake driver in McLaren's second
     seat in Am, or, in the second case, a fake driver holding no seat. Admin (77) runs
@@ -634,7 +626,6 @@ async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -674,7 +665,6 @@ async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league)
 _GHOST_ID = "9000000000000000002"
 
 
-@pytest.mark.xfail(strict=True, reason="#593: roster remove's user field offers no suggestion")
 @pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
 async def test_the_user_field_offers_fake_drivers_by_name(league, test_mode):
     """The season is in Placements, Mock Alpha a fake driver at McLaren in Am beside Charles, a

@@ -47,9 +47,6 @@ async def _a_fake_driver_in_am(league, user_id: str, name: str) -> None:
         SeasonStage.ONGOING_SIGNUPS,
     ],
 )
-@pytest.mark.xfail(
-    strict=True, reason="#593: roster remove still takes the fake driver by a bare ID"
-)
 async def test_the_roster_changes_in_every_stage_under_test_mode(tmp_path, stage):
     """`season_league`'s season 3 under test mode, moved to Configuration, Waiting, Signups,
     Ongoing or Ongoing Signups, with Mock Bravo a fake driver in McLaren's second seat in Am, not yet committed. Admin

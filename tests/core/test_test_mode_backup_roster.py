@@ -206,7 +206,6 @@ async def _remove(cog, interaction, user: str = "<@4242>"):
     await undecorate(_Cog.roster_remove)(cog, interaction, user)
 
 
-@pytest.mark.xfail(strict=True, reason="#593: roster remove still asks for a numeric user ID")
 async def test_a_non_numeric_user_id_is_refused_in_its_own_words():
     """Refused here rather than deeper, where the error would name a column instead of the
     thing the maintainer typed: text that is no mention is refused asking for the fake driver's
