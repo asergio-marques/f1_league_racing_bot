@@ -114,8 +114,8 @@ async def build_configuration_report(
 async def build_tier_colour_section(config_service: ImageConfigService, config) -> list[str]:
     """The per-tier colours, listed here rather than behind a command of their own (051).
 
-    The `config` group holds nineteen of Discord's twenty-five subcommands and a third
-    per-tier command would spend one of the six left to say what this section already
+    The `config` group holds twenty of Discord's twenty-five subcommands and a third
+    per-tier command would spend one of the five left to say what this section already
     says. What is *missing* is not repeated here: a shortfall is a reason against the
     aspect it would stop, and the aspect section below prints it in the same words
     `/season placements-review` uses.

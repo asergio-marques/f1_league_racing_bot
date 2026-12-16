@@ -1,7 +1,7 @@
 """`ConfigCommands`: the `/images config` subgroup, and the forms it opens.
 
-The folders, the toggles, the presentation preferences, the per-tier colours and the
-configuration report. The sixteen template filenames are the `template` subgroup's, in
+The folders, the toggles, the nationality switch, the presentation preferences, the per-tier
+colours and the configuration report. The sixteen template filenames are the `template` subgroup's, in
 `template_commands.py`; the folder they are searched in is set here. The per-tier colours open
 `TierPaletteModal` and `TierPaletteXmlModal`, which are here with them.
 """
@@ -35,6 +35,7 @@ from leaguebot.image.services.config.image_settings import (
     ASPECT,
     DIRECTORY,
     FASTEST_LAP_COLOUR,
+    NATIONALITY,
     PER_TIER,
     PRESENTATION,
     TEMPLATE_DIRECTORY,
@@ -429,6 +430,30 @@ class ConfigCommands(ImageSubgroup):
         # save; a setting found already as asked when it runs changes nothing and says so.
         await self.bot.change_queue.ask(
             PER_TIER,
+            {"enabled": enable},
+            interaction=interaction,
+            what=describe_command(interaction),
+        )
+
+    # ── The nationality switch ────────────────────────────────────────────
+
+    @config.command(
+        name="nationality-toggle",
+        description="Turn driver nationalities on or off.",
+    )
+    @app_commands.describe(
+        enable="Whether a driver's nationality is accepted, and their flag drawn."
+    )
+    @league_manager_only
+    async def config_nationality_toggle(
+        self, interaction: discord.Interaction, enable: bool
+    ) -> None:
+        # Not gated on the module: the switch is the league's whether the module is on or off,
+        # and the signup wizard and the bulk sign-up read it as it stands. What refuses it is
+        # a season whose configuration has been confirmed, which the setting's check says.
+        await interaction.response.defer(ephemeral=True)
+        await self.bot.change_queue.ask(
+            NATIONALITY,
             {"enabled": enable},
             interaction=interaction,
             what=describe_command(interaction),

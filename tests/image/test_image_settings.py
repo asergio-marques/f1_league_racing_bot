@@ -93,8 +93,6 @@ TWO_TIERS = (
 #: A folder inside the project root that holds no template.
 NO_TEMPLATES = "resources/defaults/tracks"
 
-#: Why each test of the nationality switch fails until #878 builds it.
-NATIONALITY_NOT_BUILT = "#878: `/images config nationality-toggle` does not exist yet"
 #: The nationality switch as `image_config` holds it.
 NATIONALITY = "SELECT nationality_accepted FROM image_config"
 #: What the switch's reply says the signup wizard and the graphics do, by the state it is put in.
@@ -623,7 +621,6 @@ async def test_the_per_tier_colours_toggle_saves_with_its_audit_entry_and_line(t
     await _saves_with_record(tmp_path, CASES["per-tier-toggle"])
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 @pytest.mark.parametrize("route", ["nationality-on", "nationality-off"])
 async def test_the_nationality_switch_saves_with_its_audit_entry_and_line(tmp_path, route):
     """`/images config nationality-toggle` switched on from off, and off from on as a fresh
@@ -633,7 +630,6 @@ async def test_the_nationality_switch_saves_with_its_audit_entry_and_line(tmp_pa
     await _saves_with_record(tmp_path, CASES[route])
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 @pytest.mark.parametrize(
     ("state", "setup"), [("on", {}), ("off", {"nationality_accepted": 0})], ids=["on", "off"]
 )
@@ -670,7 +666,6 @@ async def _season(db_path: str, status: str, stage: str) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 @pytest.mark.parametrize(
     ("status", "stage"),
     [("SETUP", "WAITING"), ("SETUP", "SIGNUPS"), ("ACTIVE", "ONGOING")],
@@ -699,7 +694,6 @@ async def test_the_nationality_switch_is_refused_while_a_season_s_configuration_
     assert line.startswith(_refused("`/images config nationality-toggle`"))
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 @pytest.mark.parametrize(
     ("status", "stage"),
     [("SETUP", "CONFIGURATION"), ("COMPLETED", "COMPLETED")],
@@ -1411,7 +1405,6 @@ async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 @pytest.mark.parametrize("route", ["nationality-on", "nationality-off"])
 async def test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off(
     tmp_path, route
@@ -1526,11 +1519,7 @@ async def test_a_sub_toggle_whose_partner_was_switched_off_ahead_is_refused_when
 KINDS = {case.kind: name for name, case in reversed(list(CASES.items()))}
 
 
-@pytest.mark.parametrize("kind", [
-    pytest.param(kind, marks=pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT))
-    if kind == "nationality" else kind
-    for kind in sorted(KINDS)
-])
+@pytest.mark.parametrize("kind", sorted(KINDS))
 async def test_the_image_settings_are_acknowledged_naming_what_is_set(tmp_path, kind):
     """One command, form, import or button of each of the twelve image settings is answered
     first with the queue's acknowledgement naming what is being set (a deferred one's as a

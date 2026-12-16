@@ -8,7 +8,8 @@ starts, so a module switched off, a template broken by a directory set ahead of 
 whose drawings broke meanwhile is taken into account. A switch to a picture is also judged by a
 step of its own before the save, which reads the channels it posts to as the change runs, not at
 the ask. Every check refuses first where the Image module is off, but for the switching of an
-output to text, which is allowed while it is off.
+output to text, which is allowed while it is off, and the nationality switch, which is the
+league's whether the module is on or off and is checked for the season's lock alone.
 
 **What a change carries.** Every payload is plain JSON, as the queue stores it: the column or
 aspect it sets and the value as it is stored, validated and normalised at the command (a path
@@ -51,6 +52,7 @@ from leaguebot.core.services.modules.picture_channels import (
     picture_channels_check,
 )
 from leaguebot.core.services.seasons.approval_checks import Presence
+from leaguebot.core.services.seasons.season_lifecycle_service import configuration_fixed
 from leaguebot.image.models.switch import SWITCH_KEY
 from leaguebot.framework.models.change import AuditRecord, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
@@ -107,6 +109,7 @@ ASPECT = "image.setting.aspect"
 DIRECTORY = "image.setting.directory"
 FASTEST_LAP_COLOUR = "image.setting.fastest_lap_colour"
 DAILY_PORTRAITS = "image.setting.daily_portraits"
+NATIONALITY = "image.setting.nationality"
 PER_TIER = "image.setting.per_tier"
 PORTRAITS = "image.setting.portraits"
 PRESENTATION = "image.setting.presentation"
@@ -784,6 +787,69 @@ def _per_tier(modules: "ModuleService", validity: "ImageValidityService") -> Set
     )
 
 
+def _nationality() -> Setting:
+    """`/images config nationality-toggle`: `{"enabled"}`, the flip resolved when asked.
+
+    Whether a driver's nationality is accepted at all, the league's whether the Image module is on
+    or off: the one setting here whose check never reads the module's switch (the other being the
+    switching of an output to text), since the signup wizard and every graphic read it as it
+    stands. It is fixed for a season from the confirmation of its configuration to the season's
+    end, as signup's settings are, so what one season stated cannot be changed afterwards: the
+    check refuses while `configuration_fixed` names a season, at the ask and again as the change
+    starts. It has no step after the save.
+    """
+
+    def state(payload: dict[str, Any]) -> str:
+        return "on" if payload["enabled"] else "off"
+
+    async def check(ctx: CheckContext) -> Verdict:
+        season_number = await configuration_fixed(ctx.db_path)
+        if season_number is None:
+            return Verdict.go()
+        return Verdict.refuse(
+            f"❌ The nationality switch is fixed for Season {season_number} now that its "
+            "configuration has been confirmed. `/images config nationality-toggle` is available "
+            "again once the season has ended, or while a new season is in configuration."
+        )
+
+    async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
+        saved = await set_flag_on(db, "nationality_accepted", bool(payload["enabled"]))
+        # The entry is the switch's own kind, though the write is the one every flag shares.
+        saved = dataclasses.replace(
+            saved,
+            audits=tuple(
+                dataclasses.replace(audit, change_type="IMAGE_NATIONALITY_SET")
+                for audit in saved.audits
+            ),
+        )
+        line = f"Nationality switch: {state(payload)}"
+        return _with(saved, _given(line, saved, "nationality_accepted", _on_words))
+
+    def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
+        if not results["save"]["changed"]:
+            return _held("the nationality switch", f"{state(payload)}")
+        if payload["enabled"]:
+            return (
+                "✅ The nationality switch is now **on**. Where the signup module is on, its "
+                "wizard asks each driver their nationality, and the graphics draw each driver's "
+                "flag, reporting a driver who holds none."
+            )
+        return (
+            "✅ The nationality switch is now **off**. The signup wizard asks no driver their "
+            "nationality, and the graphics draw no driver's flag."
+        )
+
+    return Setting(
+        kind=NATIONALITY,
+        command=lambda _payload: "/images config nationality-toggle",
+        doing=lambda payload: f"Turning the nationality switch {state(payload)}",
+        check=check,
+        save=save,
+        reply=reply,
+        writes=("image_config",),
+    )
+
+
 #: The commands a tier's colours are set through, by whether the form was used.
 _TIER_COMMANDS = {False: "/images config per-tier-set-colour", True: "/images config per-tier-bulk-colour"}
 
@@ -1160,6 +1226,7 @@ def image_settings(
         _presentation(modules, picture_dates_restyled),
         _fastest_lap_colour(modules, config, validity, render, seasons),
         _per_tier(modules, validity),
+        _nationality(),
         _tier_colours(modules, config, validity),
         _tier_import(modules),
         _portraits(modules, config, scheduler),
@@ -1171,7 +1238,7 @@ __all__ = [
     "ADVISE", "ARM_DAILY", "ASPECT", "DAILY_JOB_NOT_REMOVED", "DAILY_JOB_NOT_REMOVED_MODULE_OFF",
     "DAILY_JOB_NOT_SCHEDULED",
     "DAILY_PORTRAITS", "DAILY_TOGGLE", "DIRECTORY", "DISARM_DAILY", "FASTEST_LAP_COLOUR", "FORM_MODULE_OFF", "IMPORT_NOT_SAVED",
-    "MODULE_OFF", "NOT_CHECKED", "PASTE_NOT_SAVED", "PER_TIER", "PORTRAITS", "PRESENTATION", "TEMPLATE",
+    "MODULE_OFF", "NATIONALITY", "NOT_CHECKED", "PASTE_NOT_SAVED", "PER_TIER", "PORTRAITS", "PRESENTATION", "TEMPLATE",
     "TEMPLATE_DIRECTORY", "TIER_COLOURS", "TIER_IMPORT", "arm_daily", "aspect_blocking_reasons",
     "daily_portraits_refusal", "disarm_daily", "image_settings",
 ]

@@ -42,7 +42,7 @@ PFP_FLAG_COLUMNS: frozenset[str] = frozenset({"use_pfp", "pfp_prerender", "pfp_d
 #: Every boolean column a command may write, portraits included. Booleans go through
 #: `set_flag_on` for the same reason the portraits always did — `set_field_on` is string-valued —
 #: and are likewise absent from SETTABLE_COLUMNS.
-FLAG_COLUMNS: frozenset[str] = PFP_FLAG_COLUMNS | {"per_tier_colour_enabled"}
+FLAG_COLUMNS: frozenset[str] = PFP_FLAG_COLUMNS | {"per_tier_colour_enabled", "nationality_accepted"}
 
 #: Ordered column list used to build an ImageConfig from a row.
 _CONFIG_COLUMNS: tuple[str, ...] = (
