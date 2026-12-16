@@ -26,6 +26,7 @@ from leaguebot.attendance.models.attendance import (
     DriverRoundAttendance,
     NO_ANSWER,
     RsvpEmbedMessage,
+    SeatKind,
 )
 from leaguebot.attendance.services.check_in.check_in_withdrawn import check_in_withdrawn_follow_on
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -680,6 +681,7 @@ def _dra_from_row(row: aiosqlite.Row) -> DriverRoundAttendance:
         round_id=row["round_id"],
         division_id=row["division_id"],
         driver_profile_id=row["driver_profile_id"],
+        seat_kind=SeatKind(row["seat_kind"]),
         rsvp_status=row["rsvp_status"],
         accepted_at=row["accepted_at"],
         assigned_team_id=row["assigned_team_id"],

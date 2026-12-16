@@ -421,7 +421,6 @@ async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
     assert _check_list(db_path, "driver_round_attendance", "sanction_also") == {k.value for k in SanctionKind}
 
 
-@pytest.mark.xfail(strict=True, reason="#840: no seat_kind column on an attendance row, nor a SeatKind enum")
 async def test_an_attendance_row_s_seat_kinds_match_the_enum(db_path):
     """The seat a driver held in the division for a round, as settled at the check-in's deadline
     (full-time, reserve, or no seat at all), is written in the CHECK list on

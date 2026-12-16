@@ -377,6 +377,13 @@ CREATE TABLE driver_round_attendance (
                            REFERENCES divisions(id),
     driver_profile_id  INTEGER NOT NULL
                            REFERENCES driver_profiles(id),
+    -- seat_kind: the seat the driver held in the division for the round, as settled at the
+    -- check-in's deadline: recorded when the row is opened (by the call's roster, or by the
+    -- driver's own answer for one placed after the call) and taken once more at the deadline,
+    -- NOT_SEATED for a driver called who held no seat by then; a record of that seat, never a
+    -- copy kept in step with the seats. Scoring goes by it.
+    seat_kind          TEXT    NOT NULL
+                           CHECK (seat_kind IN ('FULL_TIME', 'RESERVE', 'NOT_SEATED')),
     rsvp_status        TEXT    NOT NULL DEFAULT 'NO_RSVP',
     accepted_at        TEXT,
     assigned_team_id   INTEGER REFERENCES team_instances(id),
