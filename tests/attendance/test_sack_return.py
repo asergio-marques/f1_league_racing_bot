@@ -464,3 +464,98 @@ async def test_no_total_is_set_where_no_auto_sack_stands_in_the_division(
     assert await _totals_set(league) == []
     assert not any(row.startswith("attendance total in")
                    for row in await _beneath(league, "confirmation"))
+
+
+async def _auto_sacked_again(league, number: int) -> None:
+    """Pro's round *number* is judged on the auto-sack limit then set and the auto-sack Max owes
+    is applied on one save, as an approval's or a sync's applies it
+    (`attendance_sanctions.apply_sanction_on`, through the league's placement service, at the
+    queue's clock); the roles it names are taken back."""
+    from leaguebot.attendance.services.sanctions import attendance_sanctions
+
+    async with get_connection(league.db_path) as db:
+        owed, _signed_off = await attendance_sanctions.owed_sanctions(
+            league.db_path, round_id(PRO, number), PRO, SEASON_ID, db=db
+        )
+        [candidate] = [each for each in owed if each["driver_profile_id"] == profile_id(MAX)]
+        assert candidate["sanction"] == "AUTOSACK"
+        await attendance_sanctions.apply_sanction_on(
+            db, league.bot.placement_service, round_id(PRO, number), PRO, candidate,
+            actor_id=ADMIN_ID, actor_name="admin", now=league.clock.now,
+        )
+        await db.commit()
+    league.roles_held[MAX] = set()
+
+
+async def _earned_3_and_sacked_at_round_3(league) -> None:
+    """Round 3 of Pro, raced since the first return, is approved charging Max 3 (no check-in,
+    absent), taking him from 5 to 8, and he is auto-sacked at round 3 on the limit of 6, the
+    auto-sack noted on his round-3 row. The limit is then raised to 7."""
+    await _row(league, profile_id(MAX), round_id(PRO, 3), PRO, rsvp="NO_RSVP", attended=0)
+    await _approved(league, 3)
+    assert (await _rows_of(league, profile_id(MAX)))[3]["total_points_after"] == 8
+    await _auto_sacked_again(league, 3)
+    await league.write("UPDATE attendance_config SET autosack_threshold = 7")
+
+
+async def _limit_lowered_and_sacked_on_the_same_row(league) -> None:
+    """The auto-sack limit is lowered to 4, and a sync judging round 2 auto-sacks Max on his
+    set total of 5, the auto-sack noted on the same round-2 row, whose sack is open again."""
+    await league.write("UPDATE attendance_config SET autosack_threshold = 4")
+    await _auto_sacked_again(league, 2)
+
+
+@pytest.mark.xfail(strict=True, reason=_XFAIL)
+@pytest.mark.parametrize(
+    "sacked_again, number, limit, was, total",
+    [
+        pytest.param(_earned_3_and_sacked_at_round_3, 3, 7, 8, 6,
+                     id="a: earned 3 more and auto-sacked at round 3"),
+        pytest.param(_limit_lowered_and_sacked_on_the_same_row, 2, 4, 5, 3,
+                     id="b: limit lowered to 4 and auto-sacked on the same row"),
+    ],
+)
+async def test_a_second_auto_sack_and_return_sets_the_total_again(
+    tmp_path, sacked_again, number, limit, was, total,
+):
+    """The league of the module docstring, Pro's round 2 since approved. Max is placed again at
+    Ferrari in Pro and the admin confirms the placements mid-season: his total is set to 5, his
+    round-2 row carrying the cap 5. An hour later he is auto-sacked a second time as the case
+    says: (a) round 3, raced after that return, charges him 3, taking him to 8, and he is
+    auto-sacked at round 3 on the limit of 6, which is then raised to 7; (b) the limit is lowered
+    to 4 and a sync auto-sacks him on his 5, on the same round-2 row. He is placed again at
+    Ferrari and the admin confirms the placements a second time.
+
+    His total is set again, to the lower of his latest total and the limit then set less one:
+    (a) 6 on his round-3 row, which carries the cap 6, his round-2 row keeping its 5, its cap and
+    the first return's moment; (b) 3 on his round-2 row, its cap lowered to 3. The row noting the
+    second auto-sack records the second return at the queue's clock. Two `ATTENDANCE_TOTAL_SET`
+    entries stand, the first from 7 to 5 at the limit of 6 and the second from (a) 8 to 6 at 7 or
+    (b) 5 to 3 at 4, and the second confirmation's log line carries "attendance total in Pro:
+    <@102> (Max) set to 6 (was 8), the auto-sack limit being 7" (its figures the case's)."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
+    await _return(league, "confirmation")
+    first_return = _returned_at(league)
+    assert (await _rows_of(league, profile_id(MAX)))[2]["total_points_after"] == 5
+
+    league.clock.advance(hours=1)
+    await sacked_again(league)
+    assert not await _seated_in(league, PRO)
+    await _return(league, "confirmation")
+
+    assert await _seated_in(league, PRO)
+    rows = await _rows_of(league, profile_id(MAX))
+    assert rows[number]["total_points_after"] == total
+    assert rows[number].get("total_cap") == limit - 1
+    assert rows[number].get("sack_returned_at") == _returned_at(league)
+    if number == 3:
+        assert (rows[2]["total_points_after"], rows[2].get("total_cap"),
+                rows[2].get("sack_returned_at")) == (5, 5, first_return)
+    assert [(entry["old_value"], entry["new_value"]) for entry in await _totals_set(league)] == [
+        ({"total": 7}, {"total": 5, "autosack_threshold": 6}),
+        ({"total": was}, {"total": total, "autosack_threshold": limit}),
+    ]
+    *_, second = [each for each in await log_lines(league)
+                  if _HEADERS["confirmation"] in each.splitlines()[0]]
+    assert _detail(total, was, limit) in [row.strip() for row in second.splitlines()[1:]]
