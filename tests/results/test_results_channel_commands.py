@@ -148,26 +148,13 @@ def _reply(which: str, verb: str, *, name: str = "Division 1", channel_id: int =
     return f"✅ {COMMANDS[which][3]} channel for **{name}** {verb} to <#{channel_id}>."
 
 
-#: Why the verdicts case of a test reading the saved reply fails until #593 is built.
-_VERDICTS_REPLY = "#593: the verdicts reply leaves the division unbolded and names the channel"
-
-#: Every channel command, the verdicts case expected to fail until its reply reads as the others'.
-_EVERY_COMMAND = [
-    "results",
-    "standings",
-    pytest.param("verdicts", marks=pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)),
-]
+#: Every channel command.
+_EVERY_COMMAND = ["results", "standings", "verdicts"]
 
 #: Every channel command with and without a picture attaching a file, ids as the two stacked
 #: parametrisations gave them; only verdicts without one reaches the saved reply.
 _ATTACH_CASES = [
-    pytest.param(
-        which, attaches, id=f"{attach_id}-{which}",
-        marks=(
-            pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
-            if which == "verdicts" and not attaches else ()
-        ),
-    )
+    pytest.param(which, attaches, id=f"{attach_id}-{which}")
     for attaches, attach_id in ((True, "picture-attaches-a-file"), (False, "no-picture"))
     for which in sorted(COMMANDS)
 ]
@@ -621,7 +608,6 @@ async def test_a_verdicts_channel_already_doing_another_job_is_refused(tmp_path)
     assert await _audit(db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
 async def test_the_verdicts_channel_is_set_and_audited(tmp_path):
     """Season 1 is being set up, and its Division 1 has no verdicts channel. The manager (id 77)
     runs `/results channel verdicts` for #verdicts (770001). The change is asked of the queue as
@@ -646,7 +632,6 @@ async def test_the_verdicts_channel_is_set_and_audited(tmp_path):
     assert entry["timestamp"] == NOW.isoformat()
 
 
-@pytest.mark.xfail(strict=True, reason=_VERDICTS_REPLY)
 async def test_moving_the_verdicts_channel_says_it_was_updated(tmp_path):
     """Division 1's verdicts already go to channel 111. The reply reads that the channel was
     updated, Division 1 in bold and the channel by its mention (#593), and the audit entry
