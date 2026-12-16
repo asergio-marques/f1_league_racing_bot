@@ -23,13 +23,6 @@ _LINES = [
     "",
 ]
 
-#: Signup's section is handed the image drawing and reads the nationality switch through it (#878).
-NOT_BUILT = (
-    "#878: signup's review section is not yet handed the image drawing, and reads signup's own "
-    "nationality setting"
-)
-
-
 def _service(*, configured: bool = True, channel_id: int | None = 900) -> MagicMock:
     service = MagicMock()
     # The league's database, which core's reader opens to ask the drawing on.
@@ -71,7 +64,6 @@ async def _section(service, on: bool, review: str, drawing: MagicMock | None = N
     pytest.param("PLACEMENTS", "Channel: <#900>"),
     pytest.param("CONFIGURATION", "Channel: <#900>"),
 ])
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_signup_hands_its_section_to_each_review(review, note):
     """Signup on, its channel set, its settings and one slot, the image nationality switch off:
     each review gets the Signup Config section, and the channel to show beside signup's line in
@@ -83,7 +75,6 @@ async def test_signup_hands_its_section_to_each_review(review, note):
     assert section.modules_note == note
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_placements_review_with_no_signup_configuration_names_no_channel():
     """Signup on and never configured: no channel beside its line in the Modules section, and the
     Signup Config section says the channel is not configured."""
@@ -93,7 +84,6 @@ async def test_a_placements_review_with_no_signup_configuration_names_no_channel
     assert section.lines[1] == "  • Channel: *(not configured)*"
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_placements_review_with_no_signup_channel_says_so_beside_its_module():
     """Signup on and configured, but with no channel set: the Modules section shows "Channel:
     *(not configured)*" beside its line, and the Signup Config section says the same."""
@@ -107,7 +97,6 @@ async def test_a_placements_review_with_no_signup_channel_says_so_beside_its_mod
     pytest.param("PLACEMENTS"),
     pytest.param("CONFIGURATION"),
 ])
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_signup_hands_nothing_while_it_is_off(review):
     """Signup off: no section, and nothing of signup's is read, nor the image switch asked."""
     service, drawing = _service(), _drawing()
@@ -117,7 +106,6 @@ async def test_signup_hands_nothing_while_it_is_off(review):
     drawing.nationality_accepted_on.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_the_nationality_line_states_the_image_switch():
     """Signup on and configured, and the image module's nationality switch on: the Signup Config
     section says a nationality is required, as the drawing answers."""

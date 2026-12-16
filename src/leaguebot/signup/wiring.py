@@ -197,11 +197,13 @@ def sign_up_to_season_end_steps(bot: "LeagueBot") -> None:
 
 def sign_up_to_review_sections(bot: "LeagueBot") -> None:
     """Sign signup's section up to the hook a season review gathers its lines through: handed
-    which review is gathered, the season and its divisions, it checks its own switch."""
+    which review is gathered, the season and its divisions, it checks its own switch. It is handed
+    the bot's drawing, which answers its nationality line."""
     from leaguebot.signup.services import signup_module_service
 
     bot.review_sections_read.subscribe(partial(
-        signup_module_service.review_section, bot.signup_module_service, bot.module_service
+        signup_module_service.review_section, bot.signup_module_service, bot.module_service,
+        bot.image_drawing,
     ))
 
 

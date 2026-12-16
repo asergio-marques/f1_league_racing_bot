@@ -635,13 +635,6 @@ POST = "season.review.post"
 COMMAND_CHANNEL = 111
 
 
-#: Signup's review section reads the image nationality switch through the drawing (#878).
-SIGNUP_SECTION_NOT_BUILT = (
-    "#878: signup's review section does not yet ask the image drawing whether a nationality is "
-    "accepted"
-)
-
-
 def _report_bot(**kwargs) -> MagicMock:
     bot = _bot(**kwargs)
     bot.team_service.get_teams_with_roles = AsyncMock(
@@ -705,7 +698,6 @@ async def _report(cog, interaction, monkeypatch) -> list[str]:
     return _texts(await _review_asked(cog, interaction, monkeypatch))
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_a_sound_configuration_is_reported_and_offered_for_confirmation(monkeypatch):
     """Manager runs `/season config-review` in channel 111 on a sound configuration of season 31
     (test mode on, signup on with channel 1, results off; teams Alpha Motorsport, shorthand ALP,
@@ -781,7 +773,7 @@ async def test_a_test_season_with_nothing_attached_is_refused_without_a_promise(
 
 
 @pytest.mark.parametrize("signup", [
-    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)),
+    pytest.param(True),
     False,
 ])
 async def test_the_configuration_review_reports_the_league_s_roles(monkeypatch, signup):
@@ -796,7 +788,6 @@ async def test_the_configuration_review_reports_the_league_s_roles(monkeypatch, 
     assert "Driver role: <@&3>" in messages[0]
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_every_enabled_modules_configuration_is_reported(monkeypatch):
     """The placements review's subsections, save the divisions, in the same words (#220): with
     signup, results, attendance, weather and images on, the review asked of the queue carries each
@@ -894,7 +885,6 @@ def _on_a_server_without_the_signup_channel(interaction: MagicMock) -> MagicMock
     return interaction
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 @pytest.mark.parametrize("roles, server, named", [
     pytest.param((None, 3), lambda interaction: interaction,
                  "**base role** — `/bot base-role`", id="the_base_role_unset"),
@@ -921,7 +911,6 @@ async def test_a_faulty_configuration_is_reported_without_a_button(
     assert not any("Do you confirm this season's configuration?" in m for m in messages)
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_the_review_reports_the_faults_the_builder_hands_it(monkeypatch):
     """Signup is on and a fault stands in the configuration. The review asks the configuration's
     faults of the reader the builder puts on the bot, for season 31 on the manager's server, and

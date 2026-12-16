@@ -15,7 +15,10 @@ from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.core.models.driver_profile import DriverState
-from leaguebot.core.services.drivers.driver_names import resolve_driver_name
+from leaguebot.core.services.drivers.driver_names import (
+    read_nationality_collected,
+    resolve_driver_name,
+)
 from leaguebot.core.services.drivers.driver_service import (
     accounts_of_profile,
     driver_names_for_profiles,
@@ -41,6 +44,7 @@ from leaguebot.signup.models.signup_module import (
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.framework.services.switches.module_service import ModuleService
 
@@ -1407,13 +1411,15 @@ async def clear_signup_channel_on(db: aiosqlite.Connection) -> int | None:
 async def review_section(
     service: SignupModuleService,
     modules: "ModuleService",
+    drawing: "ImageDrawing",
     *,
     review: Review,
     season_id: int,
     division_ids: list[int],
 ) -> ReviewSection | None:
     """Signup's section of a season review: its channel, settings and available slots, or None
-    where the module is off.
+    where the module is off. Whether a nationality is asked is the image module's switch, asked of
+    *drawing* through core's reader.
 
     Subscribed to core's `review_sections_read`. Both reviews also get the signup channel they
     show beside the module's line in their Modules section, where signup has a configuration.
@@ -1431,7 +1437,10 @@ async def review_section(
     )
     time_type = settings.time_type.replace("_", " ").title()
     time_image = "Required" if settings.time_image_required else "Not required"
-    nationality = "Required" if settings.nationality_required else "Not required"
+    nationality = (
+        "Required" if await read_nationality_collected(service._db_path, drawing)
+        else "Not required"
+    )
     labels = [slot.display_label for slot in slots] if slots else ["*(none configured)*"]
     return ReviewSection(
         module="signup",

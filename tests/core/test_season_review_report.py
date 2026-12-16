@@ -181,13 +181,6 @@ def _round(number: int = 1, *, days_away: float = 30):
     )
 
 
-#: Signup's review section reads the image nationality switch through the drawing (#878).
-SIGNUP_SECTION_NOT_BUILT = (
-    "#878: signup's review section does not yet ask the image drawing whether a nationality is "
-    "accepted"
-)
-
-
 def _cog(
     db_path,
     *,
@@ -511,7 +504,6 @@ async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     assert "Attendance Config" not in public
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
     """Every module on, the image module's section running past Discord's 2000 characters: the
     review asked of the queue opens with the season and its modules, then signup's, attendance's,
@@ -572,7 +564,6 @@ async def test_the_weather_deadlines_are_reviewed(db_path):
     assert "Phase 3 deadline: 2h before race" in public
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_the_signup_configuration_is_reviewed(db_path):
     cog = _cog(db_path, signup=True)
     messages = await _review(cog, _interaction())
@@ -586,7 +577,6 @@ async def test_the_signup_configuration_is_reviewed(db_path):
     assert "Available slots: Sunday 20:00" in public
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 @pytest.mark.parametrize("channel, server, named, unsaid, mentionable", [
     pytest.param(
         None, {}, ["`/signup channel`", "`/season placements-review`"], [], True,
@@ -671,7 +661,7 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
 
 
 @pytest.mark.parametrize("signup", [
-    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)),
+    pytest.param(True),
     False,
 ])
 async def test_the_placements_review_does_not_repeat_the_league_s_roles(db_path, signup):
@@ -1499,7 +1489,6 @@ class _NotLookedUp:
         raise AssertionError(f"the review looked up {self._name}.{attribute} on the bot")
 
 
-@pytest.mark.xfail(strict=True, reason=SIGNUP_SECTION_NOT_BUILT)
 async def test_the_review_reaches_each_module_through_its_section_alone(db_path):
     """Signup and attendance on, their services stubbed as the builder signs their sections up,
     then taken off the bot: the review still reports the signup channel among the modules, the

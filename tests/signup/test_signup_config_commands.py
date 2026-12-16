@@ -88,13 +88,6 @@ async def _make_db(tmp_path, *, config: bool = True) -> str:
     return db_path
 
 
-#: The view states the image module's nationality switch, named by its command (#878).
-NATIONALITY_LINE_NOT_BUILT = (
-    "#878: `/signup config view` still states signup's own nationality setting, not the image "
-    "switch named by `/images config nationality-toggle`"
-)
-
-
 def _drawing(accepted: bool = True) -> MagicMock:
     """The image drawing, answering whether the image module's nationality switch is on."""
     drawing = MagicMock()
@@ -559,7 +552,6 @@ async def test_a_server_that_has_configured_nothing_reports_the_channel_not_conf
     assert fields["Driver role"] == "@role"
 
 
-@pytest.mark.xfail(strict=True, reason=NATIONALITY_LINE_NOT_BUILT)
 @pytest.mark.parametrize("accepted, shown", [(True, "ON"), (False, "OFF")], ids=["on", "off"])
 async def test_the_nationality_line_states_the_image_switch(tmp_path, accepted, shown):
     """Signup configured, and the image module's nationality switch *accepted*: the Questions
