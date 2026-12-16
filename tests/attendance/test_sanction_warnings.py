@@ -479,6 +479,45 @@ async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
     assert total["total_points_after"] == 4
 
 
+async def _returned_on_5(db_path: str, capped: tuple[int, ...], scored: int) -> None:
+    """Max came back from an auto-sack at a limit of 6 (auto-reserve off): his rows of the rounds
+    *capped* carry the cap of 5 a return sets, and his total after round *scored*, the latest
+    scored at the return, reads 5."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE attendance_config SET autoreserve_threshold = NULL, autosack_threshold = 6"
+        )
+        await db.execute(
+            "UPDATE driver_round_attendance SET total_cap = 5 WHERE driver_profile_id = ? "
+            f"AND round_id IN ({', '.join('?' for _ in capped)})",
+            (MAX, *capped),
+        )
+        await db.execute(
+            "UPDATE driver_round_attendance SET total_points_after = 5 "
+            "WHERE driver_profile_id = ? AND round_id = ?",
+            (MAX, scored),
+        )
+        await db.commit()
+
+
+async def _max_returned_after_round_2(db_path: str) -> None:
+    """Max, on 7 after round 2, came back with his round-2 row capped at 5."""
+    await _returned_on_5(db_path, (2,), 2)
+
+
+async def _max_returned_with_round_4_raced(db_path: str) -> None:
+    """Max, on 7 after round 3, came back once round 4 was raced: his rows of rounds 3 and 4 are
+    capped at 5, round 4's not yet scored."""
+    await _returned_on_5(db_path, (3, 4), 3)
+
+
+#: The rounds a review of each case approves.
+REVIEWED = {
+    "review": 3, "review-at-the-last-round": 3, "review-out-of-order": 2,
+    "review-after-a-return": 3, "review-of-a-round-capped-at-a-return": 4,
+}
+
+
 async def _warned_and_owed(
     db_path: str, case: str
 ) -> tuple[dict[int, str], dict[int, str], list[str]]:
@@ -497,6 +536,8 @@ async def _warned_and_owed(
             "review": (3, 3, "review", ()),
             "review-at-the-last-round": (3, 3, "review", ()),
             "review-out-of-order": (2, 3, "review", ()),
+            "review-after-a-return": (3, 3, "review", ()),
+            "review-of-a-round-capped-at-a-return": (4, 4, "review", ()),
             "amendment": (2, 3, "amendment", (await _staged(db_path, 2, MAX, "NO_SHOW"),)),
             "points": (3, 3, "points", ()),
         }[case]
@@ -509,11 +550,11 @@ async def _warned_and_owed(
     }
 
     async with get_connection(db_path) as db:
-        if case in ("review", "review-at-the-last-round", "review-out-of-order"):
+        if case in REVIEWED:
             # A report approval: the round approved, then its attendance recorded with its
             # pardons, so that the totals carried to a later round already approved count it
             # (#722), then the sanctions owed read.
-            subject = 2 if case == "review-out-of-order" else 3
+            subject = REVIEWED[case]
             await db.execute(
                 "UPDATE rounds SET status = 'AWAITING_APPEAL_VERDICTS' WHERE id = ?", (subject,)
             )
@@ -542,6 +583,12 @@ async def _warned_and_owed(
         int(candidate["driver_profile_id"]): candidate["sanction"] for candidate in owed
     }, list(warned)
 
+
+#: A round in which Lewis races and Max races without having RSVPed (2 points).
+AFTER_A_RETURN = {LEWIS: ("ACCEPTED", True), MAX: ("NO_RSVP", True)}
+RETURN_XFAIL = (
+    "#840: neither the warning's projection nor the stored totals hold a total set at a return"
+)
 
 #: The changes the warning is held to, each with Pro's rounds and attendance:
 #: ``(case, round statuses, attendance, recorded pardons, a step on the league before the
@@ -573,6 +620,21 @@ CONSISTENCY_CASES = [
     # The no-show penalty raised from 4 to 6, taking Lewis to 6 from round 1.
     pytest.param("penalties", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"}, ALL_FINAL,
                  {}, None, id="penalties"),
+    # Max, on 7 after rounds 1 and 2 (5 and 2), came back from an auto-sack at 6 with his
+    # round-2 total set to 5. Round 3's review charges him 2: 7, not the raw sum's 9.
+    pytest.param("review-after-a-return",
+                 {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
+                 {1: ROUNDS_1_AND_2[1], 2: AFTER_A_RETURN, 3: AFTER_A_RETURN}, {},
+                 _max_returned_after_round_2, id="review-after-a-return",
+                 marks=pytest.mark.xfail(strict=True, reason=RETURN_XFAIL)),
+    # Max, on 7 after round 3, came back after round 4 was raced: his rows of rounds 3 and 4
+    # are capped at 5. Round 4's review charges him 2, and he stays on 5.
+    pytest.param("review-of-a-round-capped-at-a-return",
+                 {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: UNDER_REVIEW, 5: "NOT_RUN"},
+                 {1: ROUNDS_1_AND_2[1], 2: ROUNDS_1_AND_2[2], 3: AFTER_A_RETURN,
+                  4: AFTER_A_RETURN}, {},
+                 _max_returned_with_round_4_raced, id="review-of-a-round-capped-at-a-return",
+                 marks=pytest.mark.xfail(strict=True, reason=RETURN_XFAIL)),
 ]
 
 
@@ -580,14 +642,17 @@ CONSISTENCY_CASES = [
 async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
     tmp_path, case, statuses, attendance, pardons, before,
 ):
-    """For each kind of change in Pro (a round's review, in order, at the division's last round
-    and after a later round is already final; an amendment of round 2 that drops Lewis and Max
+    """For each kind of change in Pro (a round's review, in order, at the division's last round,
+    after a later round is already final, after a return from an auto-sack set Max's total to 5,
+    and of a round raced before that return, whose row carries the cap; an amendment of round 2 that drops Lewis and Max
     from its classification; a points amendment, with Max recorded as attending round 3 though he
     has no result there, whom a rebuild of round 3 would take over the limit; and the no-show
     penalty raised to 6), the warning is read first, then the change's own writes are made and
     attendance asked whom the change sanctions. The drivers the warning names as moved to Reserve
     or sacked, and the sanction for each, are exactly those. A points amendment's heading names
-    the division, its panel carrying one warning for each; a review's does not."""
+    the division, its panel carrying one warning for each; a review's does not. After the return,
+    round 3 takes Max to 7 and both name him sacked on 7, not the raw sum's 9; round 4's review
+    holds him on 5, and neither names anybody."""
     db_path = await _league(tmp_path, statuses=statuses, attendance=attendance, pardons=pardons)
     if before is not None:
         await before(db_path)
@@ -595,6 +660,11 @@ async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
     warned, owed, lines = await _warned_and_owed(db_path, case)
 
     assert warned == owed
+    if case == "review-after-a-return":
+        assert warned == {MAX: "AUTOSACK"}
+        assert "7 points, limit 6" in _line_of(lines, MAX)
+    elif case == "review-of-a-round-capped-at-a-return":
+        assert lines == []
     named = len(lines) - 1
     if case == "points":
         assert lines[0] == f"**Attendance limits reached on approval in Pro ({named}):**"
