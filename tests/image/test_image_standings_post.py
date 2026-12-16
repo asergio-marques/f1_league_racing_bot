@@ -496,6 +496,24 @@ def _snapshots(round_id, division_id):
     return drivers, teams
 
 
+#: Why the standings' builder fails until #878 hands it the drawing.
+DRAWING_NOT_BUILT = "#878: the standings' builder takes no drawing to ask whether a nationality is accepted"
+
+
+def _league_drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    posting job hands it to the standings' builder."""
+    from leaguebot.image.services.config.image_config_service import ImageConfigService
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 def _hook(db_path):
     """The hook signup answers how a driver is named, as the builder signs it up."""
     from types import SimpleNamespace
@@ -507,6 +525,7 @@ def _hook(db_path):
     return holder.driver_names_read
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_build_drawings_resolves_both_championships_against_real_tables(tmp_path):
     from leaguebot.results.services.publishing.standings_drawing_composer import build_drawings
 
@@ -519,6 +538,7 @@ async def test_build_drawings_resolves_both_championships_against_real_tables(tm
     drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -542,6 +562,7 @@ async def test_build_drawings_resolves_both_championships_against_real_tables(tm
     assert [heading.track for heading in drivers.rounds] == ["Silverstone", "Silverstone"]
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_drivers_row_names_the_team_its_own_driver_sits_in(tmp_path):
     """The two graphics key their team names differently — by driver, and by role."""
     from leaguebot.results.services.publishing.standings_drawing_composer import build_drawings
@@ -555,6 +576,7 @@ async def test_a_drivers_row_names_the_team_its_own_driver_sits_in(tmp_path):
     drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -608,6 +630,7 @@ async def _both_drawn(db_path, division_id, round_id, round_number):
     return await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_id,
@@ -622,6 +645,7 @@ async def _both_drawn(db_path, division_id, round_id, round_number):
 
 
 @pytest.mark.parametrize("round_two_run", [False, True], ids=["unrun", "run-since"])
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_run_round_fills_its_cells_and_the_unrun_one_empties_them(
     tmp_path, round_two_run
 ):
@@ -646,6 +670,7 @@ async def test_the_run_round_fills_its_cells_and_the_unrun_one_empties_them(
 
 
 @pytest.mark.parametrize("added_against_the_calendar", [False, True], ids=["in-order", "against"])
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_round_drawn_after_two_run_rounds_fills_both_columns(
     tmp_path, added_against_the_calendar
 ):
@@ -675,6 +700,7 @@ async def test_a_round_drawn_after_two_run_rounds_fills_both_columns(
 
 
 @pytest.mark.rasteriser
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_posting_paths_own_drawings_reach_a_png(tmp_path):
     """Rule XIV.14 — the check is against the raster, never the SVG.
 
@@ -716,6 +742,7 @@ async def test_the_posting_paths_own_drawings_reach_a_png(tmp_path):
     drawings = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -757,6 +784,7 @@ async def test_the_posting_paths_own_drawings_reach_a_png(tmp_path):
         assert width > 0 and height > 0
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_constructors_cars_are_allocated_from_the_divisions_own_seats(tmp_path):
     from leaguebot.results.services.publishing.standings_drawing_composer import build_drawings
 
@@ -769,6 +797,7 @@ async def test_the_constructors_cars_are_allocated_from_the_divisions_own_seats(
     _drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -1340,6 +1369,7 @@ async def _highlighted_svg(tmp_path):
     drawings = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -1367,6 +1397,7 @@ async def _highlighted_svg(tmp_path):
     return out
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_winner_is_given_the_first_place_chip(tmp_path):
     """End to end within CI: a real classification reaches the packaged artwork."""
     root, spec, result = (await _highlighted_svg(tmp_path))["standings_drivers_template"]
@@ -1382,6 +1413,7 @@ async def test_the_winner_is_given_the_first_place_chip(tmp_path):
     )
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_chip_slot_ends_up_pointing_at_the_packaged_file(tmp_path):
     """The datum is resolved through the class's directory, not by a path built here."""
     from leaguebot.image.utils.svg_document import FieldIndex
@@ -1392,6 +1424,7 @@ async def test_the_chip_slot_ends_up_pointing_at_the_packaged_file(tmp_path):
     assert href and href.endswith("markers/race_p1.svg"), href
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_cell_that_earns_nothing_is_left_without_an_href(tmp_path):
     """Round 2 has not been run, so its slots must still draw nothing."""
     from leaguebot.image.utils.svg_document import FieldIndex
@@ -1403,6 +1436,7 @@ async def test_a_cell_that_earns_nothing_is_left_without_an_href(tmp_path):
     assert not slot.get("{http://www.w3.org/1999/xlink}href")
 
 
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_constructors_cars_carry_the_chips_too(tmp_path):
     root, spec, result = (await _highlighted_svg(tmp_path))["standings_constructors_template"]
     assert _chip_faults(result) == [], _chip_faults(result)
@@ -1413,6 +1447,7 @@ async def test_the_constructors_cars_carry_the_chips_too(tmp_path):
 
 
 @pytest.mark.rasteriser
+@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_three_marks_reach_the_raster_in_their_own_corners(tmp_path):
     """Rule XIV.14 — the marks are verified as pixels, never as markup.
 
