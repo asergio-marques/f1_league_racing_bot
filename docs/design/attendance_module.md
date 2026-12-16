@@ -298,25 +298,27 @@ team's included), and an answer from a driver placed after the call, who had no 
 seat the driver holds then (`SeatKind`), and an answer to a row already open never changes it. The
 deadline's `distribute` records every row of the round's call again, in the save that places the
 reserves: `FULL_TIME` for a driver in a named team's committed seat, `RESERVE` for one in the
-Reserve team's, and `NOT_SEATED` for one holding no committed seat, whose row, answers and pardon
-eligibility stay and whom no scoring charges (a driver placed after the call who never answered has
-no row, and none is opened). From then on nothing writes the kind: a call posted again by an
-amendment has a deadline of its own, whose run retakes it, so the latest deadline's run stands.
-`seat_kind` is the record of the seat as settled at the deadline, not a copy kept in step with the
-seats (`architecture.md`, "The database"), which is why a later move changes nothing. *Rejected:*
-reading the seats now, as every scoring did, which charges a driver moved to Reserve since nothing
-and a reserve promoted since for a round they sat out.
+Reserve team's, and `NOT_SEATED` for one holding no committed seat. Who a round then charges, and
+what a driver with no seat keeps, is the specification's "Attendance" and "RSVPing"; `scored_rows`
+reads the recorded kind alone, and `retake_seats_on` opens no row. From then on nothing writes the
+kind: a call posted again by an amendment has a deadline of its own, whose run retakes it, so the
+latest deadline's run stands. `seat_kind` is the record of the seat as settled at the deadline, not
+a copy kept in step with the seats (`architecture.md`, "The database"), which is why a later move
+changes nothing. *Rejected:* reading the seats now, as every scoring did, which charges a driver
+moved to Reserve since nothing and a reserve promoted since for a round they sat out.
 
 **The deadline's job carries the seats read when it is asked, and so does its announcement.**
 Whoever asks the deadline (the timer, the restart, `/test-mode advance`, an amendment's plan, all
 through `seats_at_deadline_on`) reads the division's teams twice, as the distribution reads them and
 for committed seats only, and carries both in the job's payload (`seats_at_deadline`).
 `reserve_distribution_on`, `teams_still_short_on`, `retake_seats_on` and the announcement's
-mentions read those, never the tables at the run. The bot changes seats only through its own queue,
-and a restart asks a missed deadline before the queue starts, so the seats at the ask are those at
-the deadline however long the job then waits. *Rejected:* reading the seats at the run, where a
-deadline run late would place reserves against seats changed after it, and name drivers by teams
-they had left. Pinned by `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` and
+mentions read those, never the tables at the run, which is the specification's "Distribution of
+reserves" ("against the seats as they stood at the deadline"). The bot changes seats only through
+its own queue, and a restart asks a missed deadline before the queue starts, so the seats at the ask
+are those at the deadline however long the job then waits. *Rejected:* reading the seats at the
+run, where a deadline run late would place reserves against seats changed after it, and name
+drivers by teams they had left. Pinned by
+`test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` and
 `test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline`.
 
 Attendance also contributes jobs to changes core owns, through the hooks of a round amended, a
