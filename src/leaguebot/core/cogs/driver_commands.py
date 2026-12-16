@@ -20,6 +20,12 @@ naming every fault of its kind: a line that cannot be read, at the form; a drive
 that is not found, here, after the stage and an archived season refuse the whole paste once; what
 the seats, the drivers' states, test mode and the templates allow, by the change
 (`driver_assign_bulk_change`).
+
+**The nationality command** (#878) is refused here for text the signup wizard would not read as a
+nationality (`parse_nationality`), naming the text, and for a driver with no profile; it asks
+`core.driver_nationality` with the canonical adjective, or None where the value is left out. The
+signup module being on and the nationality switch being off are the change's to refuse
+(`driver_nationality_change`), on one connection, at the ask and as it starts.
 """
 from __future__ import annotations
 
@@ -38,6 +44,7 @@ from leaguebot.core.services.drivers.driver_changes import (
     DRIVER_RELEASE,
     DRIVER_SACK,
     DRIVER_UNASSIGN,
+    NO_PROFILE_REFUSAL,
     NO_UNCONFIRMED_REFUSAL,
     NOT_PLACING_REFUSAL,
     NOT_UNASSIGNED_REFUSAL,
@@ -47,7 +54,9 @@ from leaguebot.core.services.drivers.driver_assign_bulk_change import (
     ASSIGN_BULK_WHAT,
     DRIVER_ASSIGN_BULK,
 )
+from leaguebot.core.services.drivers.driver_nationality_change import DRIVER_NATIONALITY
 from leaguebot.core.services.seasons.season_service import SeasonImmutableError
+from leaguebot.core.utils.input_validator import parse_nationality
 from leaguebot.core.utils.placement_paste import (
     PastedPlacement,
     format_placement_errors,
@@ -620,6 +629,52 @@ async def sack(
             "discord_user_id": driver.account,
             "driver_name": driver.name,
             "season_id": season.id,
+        },
+        interaction=interaction, what=describe(interaction),
+    )
+
+
+async def nationality(
+    bot: LeagueBot,
+    interaction: discord.Interaction,
+    driver: ResolvedDriver,
+    nationality: str | None,
+) -> None:
+    """Set a driver's nationality to *nationality*, or clear it where None.
+
+    Text that is not a nationality the wizard reads is refused here, naming it, and so is a driver
+    with no profile; the change refuses the rest.
+    """
+    canonical = None
+    if nationality is not None:
+        canonical = parse_nationality(nationality)
+        if canonical is None:
+            await refuse(
+                interaction,
+                f"⛔ `{nationality}` is not a nationality the bot knows. "
+                "Pick one from the list, or type `other`.",
+                what=describe(interaction),
+            )
+            return
+
+    profile = await bot.driver_service.get_profile(driver.account)
+    if profile is None:
+        await refuse(
+            interaction,
+            NO_PROFILE_REFUSAL.format(driver_name=driver.name),
+            what=describe(interaction),
+        )
+        return
+
+    # The nationality is a change on the queue, which refuses again as it starts what is refused
+    # here, and what only it refuses: the signup module on, and the nationality switch off.
+    await bot.change_queue.ask(
+        DRIVER_NATIONALITY,
+        {
+            "driver_profile_id": profile.id,
+            "discord_user_id": driver.account,
+            "driver_name": driver.name,
+            "nationality": canonical,
         },
         interaction=interaction, what=describe(interaction),
     )
