@@ -77,12 +77,21 @@ _COMMANDS = {
     "release": (True, 103, TESTER, {"division": "Am"}),
     "reject": (False, 106, GHOST, {}),
     "sack": (True, 103, TESTER, {}),
+    "nationality": (False, 106, GHOST, {"nationality": "British"}),
 }
 _FAKE = {GHOST: (GHOST_PROFILE, "Ghost"), TESTER: (TESTER - 60, "Tester")}
 
+_NOT_BUILT = "#878: /driver nationality is not built yet"
 
 
-@pytest.mark.parametrize("name", sorted(_COMMANDS))
+def _case(name: str, *rest):
+    """A case naming the command *name*, marked as not yet built where it is `nationality`."""
+    marks = [pytest.mark.xfail(strict=True, reason=_NOT_BUILT)] if name == "nationality" else []
+    return pytest.param(name, *rest, marks=marks)
+
+
+
+@pytest.mark.parametrize("name", [_case(name) for name in sorted(_COMMANDS)])
 async def test_a_fake_driver_named_by_mention_is_asked_for_as_a_real_driver_is(
     tmp_path, monkeypatch, name
 ):
@@ -282,20 +291,28 @@ async def _assign_bulk_while_off(league):
     return opened
 
 
+async def _nationality_while_off(league):
+    return await _run_variant(league, "nationality", user=f"<@{GHOST}>", nationality="British")
+
+
 @pytest.mark.parametrize(
     "name, give",
     [
         pytest.param("assign", _assign_while_off, id="assign"),
         pytest.param("assign-bulk", _assign_bulk_while_off, id="assign-bulk"),
+        pytest.param(
+            "nationality", _nationality_while_off, id="nationality",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_BUILT),
+        ),
     ],
 )
 async def test_a_test_mode_command_given_while_test_mode_is_off_is_refused(tmp_path, name, give):
     """Test mode is off (a swap having failed, the test-mode group still shows). Admin runs its
-    `/driver assign` of Ghost by mention to McLaren in Am, or its `/driver assign-bulk`, whose form does
-    not open. The reply refuses it, saying test mode is off and that a restart puts `/driver`
+    `/driver assign` of Ghost by mention to McLaren in Am, its `/driver assign-bulk`, whose form does
+    not open, or its `/driver nationality` of Ghost by mention to British. The reply refuses it, saying test mode is off and that a restart puts `/driver`
     right; the log channel takes the refusal as its one line; nothing is asked of the queue."""
     from leaguebot.framework.utils.log_lines import reply_reason
-    from tests.core.test_driver_assign import _ADMIN, _assign_lines
+    from tests.core.test_driver_assign import _ADMIN
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import last_said, log_lines
 
@@ -306,7 +323,7 @@ async def test_a_test_mode_command_given_while_test_mode_is_off_is_refused(tmp_p
     reply = last_said(asked)
     assert reply.startswith("⛔")
     assert "test mode" in reply.casefold() and "restart" in reply.casefold()
-    assert _assign_lines(await log_lines(league)) == [
+    assert [line for line in await log_lines(league) if f"/driver {name}" in line] == [
         f"⛔ `/driver {name}` refused for {_ADMIN} — {reply_reason(reply)}"
     ]
     assert await change_rows(league.db_path) == []
@@ -505,7 +522,7 @@ async def test_reassign_refuses_a_bare_id_as_the_account_to_make_current(tmp_pat
 )
 @pytest.mark.parametrize(
     ("name", "field"),
-    [*((name, "user") for name in sorted(_COMMANDS)), ("reassign", "old_user")],
+    [*(_case(name, "user") for name in sorted(_COMMANDS)), ("reassign", "old_user")],
 )
 async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field, test_mode):
     """The season is in Placements, test mode on or off. Admin starts typing in the driver field of
@@ -565,9 +582,10 @@ async def test_both_groups_load_and_the_global_tree_carries_the_member_group(tmp
     assert bot.tree.get_command("driver") is member_cog.driver
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_both_driver_groups_carry_the_same_commands():
     """The member `/driver` group and the test-mode one, each made for one bot: they carry the
-    same commands by name, `assign-bulk` among them, so that whichever group the server shows, a
+    same commands by name, `assign-bulk` and `nationality` among them, so that whichever group the server shows, a
     league manager has every `/driver` command."""
     import discord
     from discord.ext import commands
@@ -581,3 +599,4 @@ async def test_both_driver_groups_carry_the_same_commands():
 
     assert member == test
     assert "assign-bulk" in member
+    assert "nationality" in member
