@@ -76,8 +76,9 @@ _CHECK_IN_RUNNERS = ("run_rsvp_notice", "run_rsvp_last_notice", "run_rsvp_deadli
 
 
 
-async def _make_db(tmp_path, *, round_format: str = "NORMAL") -> str:
-    """The league's database: Division 1's round 3 at Silverstone, of *round_format*."""
+async def _make_db(tmp_path, *, round_format: str = "NORMAL", results: bool = False) -> str:
+    """The league's database: Division 1's round 3 at Silverstone, of *round_format*, the results
+    module on where *results* is, and off otherwise."""
     db_path = os.path.join(str(tmp_path), "advance.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -102,6 +103,10 @@ async def _make_db(tmp_path, *, round_format: str = "NORMAL") -> str:
             "scheduled_at) VALUES (?, ?, 3, ?, 'Silverstone Circuit', '2026-06-01T00:00:00+00:00')",
             (ROUND_ID, DIVISION_ID, round_format),
         )
+        if results:
+            await db.execute(
+                "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)"
+            )
         await db.commit()
     return db_path
 
@@ -487,8 +492,8 @@ async def test_advancing_a_round_start_replies_on_the_change_queue(tmp_path):
     """Round 3 of Division 1's result submission (4) is next, none open. Advance asks the change
     queue for `results.submission.open` of the round and replies that it is on the change queue,
     naming the division and the round, as a weather step's reply does; it starts no submission
-    job of its own."""
-    cog = _make_cog(await _make_db(tmp_path))
+    job of its own. The results module is on, so the round's start opens its submission."""
+    cog = _make_cog(await _make_db(tmp_path, results=True))
     interaction = _interaction()
 
     await _advance(cog, interaction, _entry(4))
@@ -507,8 +512,9 @@ async def test_an_opened_submission_is_recorded_as_asked_of_the_queue(tmp_path):
     """Advance's line names the division and the round, and never says the results were
     submitted: the submission is opened, not done (#482). Nor does it say the submission has
     started: it is asked of the change queue, as the reply says, and names its phase so. The round
-    is given by its number alone, as every other advance line gives it (#593)."""
-    cog = _make_cog(await _make_db(tmp_path))
+    is given by its number alone, as every other advance line gives it (#593). The results module
+    is on, so the round's start opens its submission."""
+    cog = _make_cog(await _make_db(tmp_path, results=True))
 
     await _advance(cog, _interaction(), _entry(4))
 
@@ -619,8 +625,8 @@ async def test_an_open_submission_blocks_the_next_advance(tmp_path, status):
     3's submission channel stands open with no review under way: advance asks nothing, refuses
     saying the results are still to be submitted, and records the refusal in the log channel.
     Awaiting its results is the case met in practice (#587); a finalised round is the defensive
-    one."""
-    db_path = await _make_db(tmp_path)
+    one. The results module is on, as it is wherever a submission channel stands."""
+    db_path = await _make_db(tmp_path, results=True)
     await _open_submission(db_path, status)
     cog = _make_cog(db_path)
     interaction = _interaction()
@@ -637,7 +643,8 @@ async def test_an_open_submission_blocks_the_next_advance(tmp_path, status):
 
 
 async def test_a_round_awaiting_penalty_review_names_that_review(tmp_path):
-    db_path = await _make_db(tmp_path)
+    """The results module is on, as it is wherever a submission channel stands."""
+    db_path = await _make_db(tmp_path, results=True)
     await _open_submission(db_path, "AWAITING_REPORT_VERDICTS")
     cog = _make_cog(db_path)
     interaction = _interaction()
@@ -654,8 +661,9 @@ async def test_a_round_awaiting_penalty_review_names_that_review(tmp_path):
 
 async def test_a_round_awaiting_appeals_names_the_appeals_review(tmp_path):
     """Its report verdicts are settled already, so always saying "penalty review" would
-    send a maintainer to a review that is finished."""
-    db_path = await _make_db(tmp_path)
+    send a maintainer to a review that is finished. The results module is on, as it is wherever
+    a submission channel stands."""
+    db_path = await _make_db(tmp_path, results=True)
     await _open_submission(db_path, "AWAITING_APPEAL_VERDICTS")
     cog = _make_cog(db_path)
     interaction = _interaction()
@@ -848,19 +856,25 @@ CHECK_IN_WHAT = {
 }
 
 #: Each step advance asks of the change queue and can find dropped as not due: its phase, its
-#: kind, and the name its reply gives it. A round's start (4) opens its results submission (#555).
+#: kind, and the name its reply gives it. A round's start (4) opens its results submission (#555)
+#: with the results module on; with it off, the start closes the round as final, and its reply
+#: names the round's start (#717).
 NOT_DUE_STEPS = [
     pytest.param(4, "results.submission.open", "result submission", id="round start"),
+    pytest.param(
+        4, "results.submission.open", "round start", id="round start, results off",
+    ),
     *CHECK_IN_STEPS,
 ]
 
-#: Each step's reply where the change queue drops it as not due, by its phase.
+#: Each step's reply where the change queue drops it as not due, by the name its reply gives it.
 NOT_DUE_REPLY = {
-    4: "⏩ The result submission of **Division 1** — **Round 3** was not due.",
-    5: "📨 The **RSVP notice** for **Division 1** — **Round 3** was not due.",
-    6: "⏰ The **RSVP last-notice** for **Division 1** — **Round 3** was not due.",
-    7: "🏁 The **RSVP deadline** for **Division 1** — **Round 3** was not due.",
-    9: "🧹 The **check-in cleanup** for **Division 1** — **Round 3** was not due.",
+    "result submission": "⏩ The result submission of **Division 1** — **Round 3** was not due.",
+    "round start": "⏩ The start of **Division 1** — **Round 3** was not due.",
+    "RSVP notice": "📨 The **RSVP notice** for **Division 1** — **Round 3** was not due.",
+    "RSVP last-notice": "⏰ The **RSVP last-notice** for **Division 1** — **Round 3** was not due.",
+    "RSVP deadline": "🏁 The **RSVP deadline** for **Division 1** — **Round 3** was not due.",
+    "check-in cleanup": "🧹 The **check-in cleanup** for **Division 1** — **Round 3** was not due.",
 }
 
 
@@ -898,8 +912,9 @@ async def test_a_step_the_queue_drops_says_it_was_not_due(tmp_path, phase, kind,
     start, the round was cancelled or deleted, or its submission opened, after advance chose the
     step. Advance asks for it once and replies that it was not due, naming the step, the division
     and the round, and not that it is on the change queue; it writes nothing to the log channel,
-    as the step did nothing (core specification, "Test mode")."""
-    cog = _make_cog(await _make_db(tmp_path))
+    as the step did nothing (core specification, "Test mode"). A round's start is named the result
+    submission with the results module on, and the round's start with it off (#717)."""
+    cog = _make_cog(await _make_db(tmp_path, results=label == "result submission"))
     cog.bot.change_queue.ask = AsyncMock(return_value=None)
     interaction = _interaction()
 
@@ -907,7 +922,7 @@ async def test_a_step_the_queue_drops_says_it_was_not_due(tmp_path, phase, kind,
 
     [(asked_kind, payload, _what, _origin)] = _asked(cog)
     assert (asked_kind, payload["round_id"]) == (kind, ROUND_ID)
-    assert _replied(interaction) == NOT_DUE_REPLY[phase]
+    assert _replied(interaction) == NOT_DUE_REPLY[label]
     assert _log_lines(cog) == []
 
 

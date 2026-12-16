@@ -740,7 +740,7 @@ cancelled, so this is Season #2.
 
     **Expect:**
     - **Ack:** `Turning test mode on`
-    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/test-mode review` to inspect season status.``
+    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where each round stands.``
       No `📌 Added default point configs` line: the server already holds `Standard` and
       `Half Points` from Season #1, and test mode seeds them only on a server holding none
       (`seed_test_configs_on`). Nor are they attached to Season #2: step 53 attaches one. After a

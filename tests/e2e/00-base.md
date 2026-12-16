@@ -365,7 +365,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Ack:** `Turning test mode on`
     - **Then:**
       ```
-      ✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/test-mode review` to inspect season status.
+      ✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where each round stands.
       📌 Added default point configs: **Standard, Half Points**
 
       🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.

@@ -138,30 +138,50 @@ session is in.
    - Nothing posted on Discord. Every round is a year ahead, so no timer is due, and a restart
      under test mode posts no late check-in call and opens no round.
 
-5. **Do:** `/test-mode review`
+5. **Do:** `/season status`
 
    **Expect:**
-   - **Reply** (several messages where it passes 2000 characters, cut wherever the 2000th
-     character falls):
+   - **Reply**, private to you, in several messages where it passes 2000 characters, each cut
+     between two rounds and never through one. Below, `<t:R>` stands for the Discord timestamp
+     `<t:<unix time>:F>` of the round's own moment, and `<t:R−5d>`, `<t:R−2d>`, `<t:R−24h>`,
+     `<t:R−2h>` and `<t:R+24h>` for the moments five days, two days, 24 hours and two hours before
+     it and 24 hours after it; Discord shows each in your own time zone.
      ```
      **Season 1 — Ongoing**
+     Started <the date 00-base.md step 18 ran, as 14 December 2026>
 
-     **Division 1**
-       Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Hungaroring · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 3 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+     **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:R>
 
-     **Division 2**
-       Round 1 · Autodromo Nazionale Monza · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Circuit de Spa-Francorchamps · <YEAR+1>-03-08  (the same cells)
-       Round 3 · Circuit Zandvoort · <YEAR+1>-03-15  (the same cells)
+     **Round 1** · Silverstone Circuit · <t:R>
+       🌦️ Forecasts — ⏳ Phase 1 due <t:R−5d> · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
 
-     *Legend: ✅ done  ⏳ pending (job scheduled)  ⚠️ pending (no job — use /test-mode advance)  ⏭️ passed over (its race has been run)*
+     **Round 2** · Hungaroring · <t:R>
+       (the same three lines, at Round 2's moments)
+
+     **Round 3** · Mystery · <t:R>
+       🌦️ Forecasts — ⏳ Mystery notice due <t:R−5d> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+     **Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:R>
+
+     **Round 1** · Autodromo Nazionale Monza · <t:R>
+       (the three lines of Division 1's Round 1, at this round's moments)
+
+     **Round 2** · Circuit de Spa-Francorchamps · <t:R>
+       (the same)
+
+     **Round 3** · Circuit Zandvoort · <t:R>
+       (the same)
      ```
-     The marks are each module's, weather's, then results', then attendance's, a bar between
-     them. A track name shorter than 15 characters is padded to 15, and the mystery round, which
-     has no track, reads `TBA`. Every mark is ⏳: the restore brought the job store back with
-     the data. A ⚠️ on any phase means a job was lost.
+     Each round is placed at its own moment: Division 1's at 20:00 UTC on `<YEAR+1>-03-01`,
+     `-03-08` and `-03-15`, Division 2's at 21:00 UTC on the same days. The weather and check-in
+     timings are the packaged ones, which the base keeps. Every step reads ⏳ due: the restore
+     brought the job store back with the data. A `⚠️ … — no timer` on any step, and a closing line
+     ``⚠️ A step marked *no timer* will not happen by itself. Run `/test-mode advance` to run it.``,
+     mean a job was lost.
    - **Log:** nothing; it is a view.
 
 ### The attendance settings
@@ -659,14 +679,28 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         ```
     - The opening writes no log line of its own: the advance's line above is the only one.
 
-26. **Do:** `/test-mode review`
+26. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** under `**Division 1**`, the `Round 1` line now reads `P1: ✅  P2: ✅  P3: ✅` and
-      `RSVP: ✅  Last: ✅  Deadline: ✅`, with `Cleanup: ⏳` and `Cleared: ⏳` still to come, and
-      `Results: ⚠️`: the advance took the round's results job down, and no session's results stand.
-      Under `**Division 2**`, its `Round 1` line reads `P1: ✅  P2: ✅  P3: ⏳` and
-      `RSVP: ✅  Last: ✅  Deadline: ⏳`: its Phase 3 and deadline come after Division 1's results.
+    - **Reply**, written as step 5 gives it:
+      - Division 1's line reads `**Division 1** — ➡️ Next round: Round 2 · Hungaroring · <t:R>`:
+        Round 1's results have begun, so it is no longer next.
+      - Division 1's `Round 1` block reads:
+        ```
+        **Round 1** · Silverstone Circuit · <t:R>
+          🌦️ Forecasts — ✅ Phase 1 done · ✅ Phase 2 done · ✅ Phase 3 done · ⏳ Clean-up due <t:R+24h>
+          📋 Check-in — 🔐 closed: ✅ Call done · ✅ Last notice done · ✅ Deadline done · ⏳ Clean-up due <t:R+24h>
+          🏁 Results — ✍️ results to enter: ⏳ Qualifying pending · ⏳ Race pending
+        ```
+      - Division 2's line still names its Round 1, whose block reads:
+        ```
+        **Round 1** · Autodromo Nazionale Monza · <t:R>
+          🌦️ Forecasts — ✅ Phase 1 done · ✅ Phase 2 done · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+          📋 Check-in — 📬 open: ✅ Call done · ✅ Last notice done · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+          🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+        ```
+        Its Phase 3 and deadline come after Division 1's results.
+      - Every other round reads as at step 5, and nothing reads `no timer`.
     - **Log:** nothing; it is a view.
 
 27. **A refusal: the open submission holds the advance.** **Do:** `/test-mode advance`
@@ -949,10 +983,11 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         new=<JSON>
       ```
 
-37. **Do:** `/test-mode review`
+37. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** Division 1's `Round 1` line reads `Results: ✅ finalized`.
+    - **Reply:** Division 1's `Round 1` block ends
+      `🏁 Results — 🏆 final: ✅ Qualifying in · ✅ Race in`.
     - **Log:** nothing.
 
 ---
@@ -2681,14 +2716,21 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
 
      **Expect:** as step 52, with `**Round 3**` and `round: 3`.
 
-136. **Do:** `/test-mode review`
+136. **Do:** `/season status`
 
      **Expect:**
-     - **Reply:** headed `**Season 1 — Pending completion**`; every mark done: for Division 1's Round 3 `Notice: ✅  Cleanup: ✅`, for every other round
-       `P1: ✅  P2: ✅  P3: ✅  Cleanup: ✅`;
-       every round's check-in `RSVP: ✅  Last: ✅  Deadline: ✅  Cleared: ✅`;
-       every round's `Results: ✅ finalized`;
-       no `⏳`, `⚠️` or `⏸️ pending review` anywhere.
+     - **Reply:** headed `**Season 1 — Pending completion**`, both divisions' lines
+       `**Division N** — ➡️ Next round: None remaining`, and every round keeping its three lines,
+       every step done:
+       - for Division 1's Round 3 `🌦️ Forecasts — ✅ Mystery notice done · ✅ Clean-up done`, for
+         every other round
+         `🌦️ Forecasts — ✅ Phase 1 done · ✅ Phase 2 done · ✅ Phase 3 done · ✅ Clean-up done`;
+       - every round's
+         `📋 Check-in — 🧹 cleared: ✅ Call done · ✅ Last notice done · ✅ Deadline done · ✅ Clean-up done`;
+       - every round's `🏁 Results — 🏆 final:`, then each of its sessions in: `✅ Qualifying in ·
+         ✅ Race in`, and on both Round 2s, the sprint rounds, `✅ Sprint Qualifying in ·
+         ✅ Sprint Race in · ✅ Feature Qualifying in · ✅ Feature Race in`;
+       - no `⏳`, `⚠️` or `⏭️` anywhere, and no closing line.
      - **Log:** nothing; it is a view.
 
 ---
@@ -2893,11 +2935,11 @@ paste of step 138 ready before step 137.
        ```
        `Incomplete` in place of `Success` names what could not be reposted: a failure here.
 
-141. **Do:** `/test-mode review`
+141. **Do:** `/season status`
 
      **Expect:**
-     - **Reply:** Division 1's `Round 1` line still reads `Results: ✅ finalized`: an amendment
-       leaves the round final.
+     - **Reply:** Division 1's `Round 1` block still ends
+       `🏁 Results — 🏆 final: ✅ Qualifying in · ✅ Race in`: an amendment leaves the round final.
      - **Log:** nothing; it is a view.
 
 ---
@@ -3001,10 +3043,10 @@ backup is gone.
      - **Reply:** ``ℹ️ Test mode is not active. Use `/test-mode toggle` to enable it first.``
      - **Log:** ``⛔ `/test-mode advance` refused for <you> — Test mode is not active. Use `/test-mode toggle` to enable it first.``
 
-146. **Do:** `/test-mode review`
+146. **Do:** `/season status`
 
      **Expect:**
-     - **Reply:** ``ℹ️ Test mode is not active. Use `/test-mode toggle` to enable it first.``
+     - **Reply:** `ℹ️ No season is being raced on this server.`
      - **Log:** nothing; it is a view.
 
 147. **Do:** `/test-mode backup status`

@@ -2,7 +2,7 @@
 
 Restores the base and switches the modules off and on: `/module disable` of weather, attendance,
 images and results part-way through the running Season #1, what each does to the scheduled work,
-the posts and the forecasts, read through `/test-mode review` and `/test-mode advance`; the
+the posts and the forecasts, read through `/season status` and `/test-mode advance`; the
 refusals a running season makes; and, once the season is cancelled, `/module enable` of each again,
 the dependency between attendance and results both ways, and the signup module, which a running
 season fixes. Before and after, each module's settings are read back, to show that a module
@@ -60,7 +60,7 @@ enabled", and every "already disabled" but results', which the command itself re
 refusal, and nothing is queued.
 
 **A view records nothing:** `/weather config view`, `/attendance config show`,
-`/images config view`, `/signup config view`, `/results config list` and `/test-mode review` write
+`/images config view`, `/signup config view`, `/results config list` and `/season status` write
 no line, and a view refused because its module is off writes none either (`changes_nothing`,
 `record=False`).
 
@@ -133,20 +133,33 @@ channel, so nothing is posted for it.
      `backup.lock` are still there.
    - Nothing posted on Discord.
 
-5. **Do:** `/test-mode review`
+5. **Do:** `/season status`
 
    **Expect:**
-   - **Reply**, as `01-full-season.md` step 5 gives it: both divisions, three rounds each, every
-     mark ⏳, each module's marks apart from the next's by a bar — weather's, then results', then
-     attendance's. Division 1 reads:
+   - **Reply**, as `01-full-season.md` step 5 gives it and written as it is there (`<t:R>` the
+     round's own moment, `<t:R−5d>` five days before it, and so on): headed
+     `**Season 1 — Ongoing**`, then both divisions, three rounds each, every round with its three
+     lines and every step ⏳ due. Division 1 reads:
      ```
-     **Division 1**
-       Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Hungaroring · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 3 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+     **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:R>
+
+     **Round 1** · Silverstone Circuit · <t:R>
+       🌦️ Forecasts — ⏳ Phase 1 due <t:R−5d> · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+     **Round 2** · Hungaroring · <t:R>
+       (the same three lines, at Round 2's moments)
+
+     **Round 3** · Mystery · <t:R>
+       🌦️ Forecasts — ⏳ Mystery notice due <t:R−5d> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
      ```
-     and Division 2 its three rounds, `Autodromo Nazionale Monza`,
-     `Circuit de Spa-Francorchamps` and `Circuit Zandvoort`, with the same cells.
+     and Division 2 its line `**Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:R>`
+     and its three rounds, `Autodromo Nazionale Monza`, `Circuit de Spa-Francorchamps` and
+     `Circuit Zandvoort`, each with the three lines of Division 1's Round 1. Nothing reads
+     `no timer`, and there is no closing line.
    - **Log:** nothing; it is a view.
 
 ---
@@ -407,19 +420,28 @@ back on while the season runs, so nothing withdrawn comes back.
         then the Phase 1 forecast of step 20 deleted, with its picture.
       - Nothing in `#d2-weather`: Division 2 had no forecast standing.
 
-22. **Do:** `/test-mode review`
+22. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** as step 5, with every weather cell gone: weather hands the review nothing while
-      it is off. Division 1 reads:
+    - **Reply:** as step 5, with every `🌦️ Forecasts` line gone: weather hands the status nothing
+      while it is off. Division 1 reads:
       ```
-      **Division 1**
-        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 2 · Hungaroring · <YEAR+1>-03-08  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · TBA · <YEAR+1>-03-15  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:R>
+
+      **Round 1** · Silverstone Circuit · <t:R>
+        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+      **Round 2** · Hungaroring · <t:R>
+        (the same two lines, at Round 2's moments)
+
+      **Round 3** · Mystery · <t:R>
+        (the same two lines, at Round 3's moments)
       ```
-      and Division 2's three rounds likewise, each `Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳`.
-      No `P1`, `P2`, `P3`, `Cleanup` or `Notice` cell anywhere, Round 1's Phase 1 of step 20 included.
+      and Division 2's three rounds likewise, each with the same two lines. No `Phase`,
+      `Mystery notice` or forecast `Clean-up` anywhere, Round 1's Phase 1 of step 20 included.
+      Each submission still reads ⏳ due at its round's moment: the restore brought its job back,
+      and switching weather off removed only weather's.
     - **Log:** nothing; it is a view.
 
 23. **Do:** `/weather config view`
@@ -515,18 +537,24 @@ comes back.
       - Nothing in `#d2-rsvp`: Division 2 had no call standing.
       - Each division's attendance sheet stays in its `#dN-attendance`.
 
-28. **Do:** `/test-mode review`
+28. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** results' cell alone is left on every round:
+    - **Reply:** the `🏁 Results` line alone is left under every round:
       ```
-      **Division 1**
-        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  Results: ⏳
-        Round 2 · Hungaroring · <YEAR+1>-03-08  Results: ⏳
-        Round 3 · TBA · <YEAR+1>-03-15  Results: ⏳
+      **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:R>
+
+      **Round 1** · Silverstone Circuit · <t:R>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+      **Round 2** · Hungaroring · <t:R>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+      **Round 3** · Mystery · <t:R>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
       ```
-      and Division 2's three rounds likewise. No `RSVP`, `Last`, `Deadline` or `Cleared` cell,
-      Round 1's call of step 25, deleted at step 27, included.
+      and Division 2's three rounds likewise. No `📋 Check-in` line, Round 1's call of step 25,
+      deleted at step 27, included.
     - **Log:** nothing; it is a view.
 
 29. **Do:** `/attendance test rsvp division:Division 1`
@@ -699,42 +727,58 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
         verdicts removed: 0
       ```
 
-40. **Do:** `/test-mode review`
+40. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** every round's line with no module's marks at all, each ending after its date and
-      two spaces, and the legend beneath:
+    - **Reply:** under every round its `🏁 Round start` line alone, and no closing line:
       ```
       **Season 1 — Ongoing**
+      Started <the date 00-base.md step 18 ran, as 14 December 2026>
 
-      **Division 1**
-        Round 1 · Silverstone Circuit · <YEAR+1>-03-01
-        Round 2 · Hungaroring · <YEAR+1>-03-08
-        Round 3 · TBA · <YEAR+1>-03-15
+      **Division 1** — ➡️ Next round: Round 2 · Hungaroring · <t:R>
 
-      **Division 2**
-        Round 1 · Autodromo Nazionale Monza · <YEAR+1>-03-01
-        Round 2 · Circuit de Spa-Francorchamps · <YEAR+1>-03-08
-        Round 3 · Circuit Zandvoort · <YEAR+1>-03-15
+      **Round 1** · Silverstone Circuit · <t:R>
+        🏁 Round start — ✅ Start done
 
-      *Legend: ✅ done  ⏳ pending (job scheduled)  ⚠️ pending (no job — use /test-mode advance)  ⏭️ passed over (its race has been run)*
+      **Round 2** · Hungaroring · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
+
+      **Round 3** · Mystery · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
+
+      **Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:R>
+
+      **Round 1** · Autodromo Nazionale Monza · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
+
+      **Round 2** · Circuit de Spa-Francorchamps · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
+
+      **Round 3** · Circuit Zandvoort · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
       ```
-      Division 1's Round 1, now final, keeps its line: the review leaves out only a cancelled round.
+      No `🏁 Results` line: results is off. A round's start is still armed, its one way off Not
+      run, and is shown alone: done for Division 1's Round 1, closed as final at step 39, which
+      keeps its line but is no longer its division's next round (Round 2 is); due, at the race,
+      for every other round. Only a round the league called off reads `🚫 called off`.
     - **Log:** nothing; it is a view.
 
-41. **Nothing is left to advance.** **Do:** `/test-mode advance`
+41. **A round's start, with results off.** **Do:** `/test-mode advance`
 
-    **Expect:**
-    - **Reply:**
+    **Expect:** the start of Division 2's Round 1, the first round still to run by its race time.
+    A round's start is still armed with results off, its one way off Not run, and the advance
+    offers it as it would with results on.
+    - **Reply:** `⏩ The start of **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: with results off, the round closes as final as soon as the queue reaches it.`
+    - **Log:**
       ```
-      ℹ️ All phases for all rounds and divisions have been executed. There is nothing left to advance.
-      Use `/season complete` when all rounds are finalized to end the season.
+      <you> | /test-mode advance | Success
+        phase: round start (on the change queue)
+        division: Division 2
+        round: Round 1
       ```
-      Every module that offers a step is off, so none is offered. The jobs of each round's start
-      are still in the scheduler, and will close each round as final at its race time, a year
-      ahead. The reply's "executed" and its pointer to `/season complete` do not fit a season
-      whose modules are off, but no rule is broken: record the wording if you wish.
-    - **Log:** ``⛔ `/test-mode advance` refused for <you> — All phases for all rounds and divisions have been executed. There is nothing left to advance.``
+    - **Posts:** none. No submission channel is made, and nothing goes to `#d2-results` or
+      `#d2-standings`: results is off. Division 2's Round 1 is final, and `/season status` now
+      reads its `🏁 Round start — ✅ Start done` and names Round 2 as Division 2's next round.
 
 42. **Do:** `/results config list scope:Server`
 
@@ -800,9 +844,10 @@ their channels is told; with images off, the calendars go out as text.
         ~~Round 3: Mystery — <t:<unix time: <YEAR+1>-03-15 20:00 UTC>:F>~~ — Cancelled
         ```
         Round 1 is not struck: step 39 made it final, and a final round is not called off.
-      - `#d2-calendar`: Division 2's calendar as text, its three rounds struck through and marked
-        `— Cancelled`, `Autodromo Nazionale Monza`, `Circuit de Spa-Francorchamps` and
-        `Circuit Zandvoort`; and the calendar picture the base's approval posted deleted.
+      - `#d2-calendar`: Division 2's calendar as text, Rounds 2 and 3 (`Circuit de
+        Spa-Francorchamps` and `Circuit Zandvoort`) struck through and marked `— Cancelled`, and
+        Round 1 (`Autodromo Nazionale Monza`) not struck, step 41 having made it final; and the
+        calendar picture the base's approval posted deleted.
       - **No notice** in `#dN-rsvp`, `#dN-weather` or `#dN-results`: the `📢 **Season Cancelled**`
         notices of `02-roster-changes.md` step 31 are each their module's, and each module is off.
       - Nothing deleted in `#d1-weather` or `#d1-rsvp`: the forecast of step 20 and the call of
@@ -1048,7 +1093,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
 
     **Expect:**
     - **Ack:** `Turning test mode on`
-    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/test-mode review` to inspect season status.``
+    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where each round stands.``
       No `📌 Added default point configs` line: the server still holds `Standard` and
       `Half Points` (step 49). After a blank line the reply ends with the reload notice:
       ```
@@ -1069,9 +1114,9 @@ while a season is in configuration. A Season #2 is set up for that alone, as
     survived the cancellation. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     server as this part found it, should it be wanted.
 
-72. **Do:** `/test-mode review`
+72. **Do:** `/season status`
 
-    **Expect:** as step 5: every module's cells back, every mark ⏳. The module switches are in the
+    **Expect:** as step 5: every round's three lines back, every step ⏳ due. The module switches are in the
     database the backup holds, so the restore brought each back on with its jobs.
 
 73. **Do:** `/attendance config show`

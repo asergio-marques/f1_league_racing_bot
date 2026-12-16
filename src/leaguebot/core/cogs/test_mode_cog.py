@@ -8,7 +8,6 @@ APScheduler triggers:
   /test-mode nationality       — toggle whether the signup wizard asks a fake driver's
                                  nationality, refused while signups are open
   /test-mode advance           — immediately execute the next pending phase
-  /test-mode review            — show season/round/phase status summary (ephemeral)
   /test-mode set-former-driver — set or clear a driver's former-driver flag
   /test-mode roster …          — create, list and remove fake drivers; `sign-up-bulk` also signs
                                  a pasted list up and approves it, the one place a fake driver's
@@ -70,7 +69,6 @@ from leaguebot.core.services.test_mode.test_mode_purge_change import KIND as _PU
 from leaguebot.core.services.test_mode.test_mode_toggle_change import TEST_MODE_TOGGLE
 from leaguebot.core.services.test_mode.test_mode_service import (
     PhaseEntry,
-    build_review_summary,
     AdvanceStatus,
     advance_next_step,
 )
@@ -326,39 +324,6 @@ class TestModeCog(commands.Cog):
         if track is not None:
             where += f" ({track})"
         return f"{describe(interaction)} at {step} for {where}"
-
-    # ------------------------------------------------------------------
-    # /test-mode review
-    # ------------------------------------------------------------------
-
-    @test_mode.command(
-        name="review",
-        description="Show season configuration and phase completion status.",
-    )
-    @league_admin_only
-    @changes_nothing
-    async def review(self, interaction: discord.Interaction) -> None:
-        config = await self.bot.config_service.get_server_config(
-
-        )
-        if config is None or not config.test_mode_active:
-            await interaction.response.send_message(
-                "ℹ️ Test mode is not active. Use `/test-mode toggle` to enable it first.",
-                ephemeral=True,
-            )
-            return
-
-        summary = await build_review_summary(
-            self.bot.db_path,
-            self.bot.round_jobs,
-            now=self.bot.change_queue.now(),
-            review_marks_read=self.bot.review_marks_read,
-        )
-        # Discord message limit is 2000 characters; chunk if needed.
-        chunks = [summary[i:i + 2000] for i in range(0, len(summary), 2000)]
-        await interaction.response.send_message(chunks[0], ephemeral=True)
-        for chunk in chunks[1:]:
-            await interaction.followup.send(chunk, ephemeral=True)
 
     # ------------------------------------------------------------------
     # /test-mode set-former-driver
@@ -1067,8 +1032,8 @@ class _SignUpBulkModal(LeagueModal, title="Sign up fake drivers"):
 
 def _passed_over_line(step: PhaseEntry) -> str:
     """The line naming a raced round's weather step `/test-mode advance` passed over, in the shape
-    of its reply where the change queue drops a step as not due, marked ⏭️ as the review marks
-    it: a mystery round's notice as advance names it, a phase by its number."""
+    of its reply where the change queue drops a step as not due, marked ⏭️ as `/season status`
+    marks it: a mystery round's notice as advance names it, a phase by its number."""
     where = f"**{step['division_name']}** — **Round {step['round_number']}**"
     what = (
         "The **Mystery Round notice**" if step["phase_number"] == 0

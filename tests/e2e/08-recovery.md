@@ -106,10 +106,14 @@ online in the member list earlier, while the catch-up is still running.
    - **Log:** nothing. This is the start with nothing to catch up: no line in `#bot-log`, and
      nothing posted anywhere on Discord.
 
-4. **Do:** `/test-mode review`
+4. **Do:** `/season status`
 
-   **Expect:** as `01-full-season.md` step 5: every mark of every round `⏳`. The restore brought
-   the scheduler's job store back with the database, and the restart kept it. No log line.
+   **Expect:** as `01-full-season.md` step 5, and written as it is there: every round with its
+   three lines, every step ⏳ due, and no closing line. The restore brought the scheduler's job
+   store back with the database, and the restart kept it. A job lost reads
+   `⚠️ <step> due <t:…> — no timer`, and the reply then ends with
+   ``⚠️ A step marked *no timer* will not happen by itself. Run `/test-mode advance` to run it.``:
+   a failure. No log line.
 
 ---
 
@@ -120,7 +124,7 @@ and nothing is recalculated (`01-full-season.md`, "The attendance settings"). Th
 set here are the values `01-full-season.md` steps 6 and 7 set.
 
 5. **A command while the bot is down.** **Stop the bot.** Once the host log shows it has stopped,
-   **Do:** `/test-mode review`
+   **Do:** `/season status`
 
    **Expect:**
    - Discord itself answers, after about three seconds, that the application did not respond.
@@ -242,11 +246,18 @@ without a restart.
      accepted pair, the bot records the **later** copy, the one its post made again after the
      start; the earlier is not recorded (step 14 says what becomes of each).
 
-10. **Do:** `/test-mode review`
+10. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** as step 4, but under `**Division 1**` the `Round 1` line reads `P1: ✅`, every
-      other mark still `⏳`. The restart kept every job the advance did not take.
+    - **Reply:** as step 4, but Division 1's `Round 1` block reads:
+      ```
+      **Round 1** · Silverstone Circuit · <t:R>
+        🌦️ Forecasts — ✅ Phase 1 done · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+      ```
+      and every other step of every round still ⏳ due. Nothing reads `no timer`: the restart
+      kept every job the advance did not take.
     - **Log:** nothing; it is a view.
 
 ### The check-in call, after a restart
@@ -570,9 +581,10 @@ review has no timer: it does not expire.
     - **Log:** `<you> | APPEALS_REVIEW_APPROVED | Success` with `round: 1 (Division 1)` and
       `corrections: none` beneath.
 
-29. **Do:** `/test-mode review`
+29. **Do:** `/season status`
 
-    **Expect:** Division 1's `Round 1` line reads `Results: ✅ finalized`. No log line.
+    **Expect:** Division 1's `Round 1` block ends
+    `🏁 Results — 🏆 final: ✅ Qualifying in · ✅ Race in`. No log line.
 
 ---
 
@@ -885,9 +897,9 @@ catch-up runs on the base, which has nothing to catch up.
     having kept the backup; `Started on a restored database.` in the host log; and nothing in
     `#bot-log` on the start.
 
-49. **Do:** `/test-mode review`
+49. **Do:** `/season status`
 
-    **Expect:** as step 4: Season #1 ongoing again, every mark of every round `⏳`. Season #2, the
+    **Expect:** as step 4: Season #1 ongoing again, every step of every round ⏳ due. Season #2, the
     cancellation and everything Parts B to G did are gone from the bot. No log line.
 
 ---
@@ -912,7 +924,8 @@ nothing fired twice. Every round is a year ahead under test mode, so nothing has
       ```
     - Nothing posted anywhere else on Discord: no forecast, no check-in call, no submission
       channel.
-    - `/test-mode review` afterwards shows every mark of every round `⏳`, as at step 49.
+    - `/season status` afterwards shows every step of every round ⏳ due, as at step 49, and
+      nothing reads `no timer`.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
 you wish: the forecast, check-in call, step 15's last notice and reserve distribution notice, and

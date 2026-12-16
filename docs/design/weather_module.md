@@ -199,7 +199,7 @@ unless its design file groups them.
 | `weather_config_service` | the three horizons, their reading, ordering and writing |
 | `weather_settings`, `module_switch_settings` | the two settings and the switch, as `Setting`s |
 | `cancellation_notice` | the note that no forecast is coming |
-| `fingerprint_areas`, `test_mode_steps` | what weather hands the season's fingerprint, and `/test-mode advance` and its review |
+| `fingerprint_areas`, `test_mode_steps`, `round_progress` | what weather hands the season's fingerprint, `/test-mode advance`, and its progress of each round for `/season status` |
 
 Services take the database's path, a connection or the queue's clock as a parameter; none looks a
 service up on the bot, and one that posts is handed the bot or reads it from its step's context.
@@ -509,7 +509,6 @@ together" has a module sign up, through `wiring.py`.
 |---|---|---|
 | `starting` | `wiring.start_up_steps` | its two start-up steps |
 | `round_leads_read` | `weather_config_service.round_leads` | hands its forecast leads, at the league's own horizons, or none where the module is off; the season's approval arms them and its date check judges them, and a clean-ups-only re-arm arms the clean-up among them |
-| `phases_drawn_read` | `round_phases.phases_drawn` | says which phases of a round are drawn |
 | `amendment_judged` | `forecast_amendment.amendment_judged` | weather's part of judging a round's amendment: the two refusals for a forecast already drawn, its note, the phases it withdraws and its own horizons, all kept in the part |
 | `round_amended` | `phase_withdrawal.round_amended_on` | withdraws the phases, inside the amendment's save |
 | `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
@@ -524,7 +523,8 @@ together" has a module sign up, through `wiring.py`.
 | `picture_channels_read` | `forecast_channel.picture_channels` | its forecast channels, for a forecast asked as a picture and counted as one (needing Attach Files), answering nothing while weather is off |
 | `review_sections_read` | `weather_config_service.review_section` | its section of a season review |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and horizons in the season's fingerprint, whatever its switch |
-| `pending_steps_read`, `review_marks_read` | `test_mode_steps` | a round's forecasts for `/test-mode advance` and its review |
+| `pending_steps_read` | `test_mode_steps` | a round's forecasts for `/test-mode advance` |
+| `round_progress_read` | `round_progress.round_progress` | hands, for each round, the "Forecasts" heading and its steps (Phases 1 to 3 or a mystery round's notice, and the clean-up) each keyed by its job's kind, done, pending, passed over or in hand; core lays the status out |
 
 Weather's switch is the keyed hook `ModuleService.register_switch` under `"weather"`.
 

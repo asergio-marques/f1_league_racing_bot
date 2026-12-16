@@ -1,5 +1,5 @@
 """Attendance's steps for `/test-mode advance`: what of each round's check-in it still has to post
-or take down, and how the review marks them, read from attendance's own state alone.
+or take down, read from attendance's own state alone.
 
 Core's `pending_steps_read` hook asks each module which of the rounds it hands over have steps
 still pending (architecture.md, "How modules and core fit together"). Attendance answers from its
@@ -18,11 +18,6 @@ runs the check-in's changes one at a time in the order asked: otherwise a call s
 would leave its last notice and deadline looking stale to core, which would pass their jobs over
 and offer later steps first. Attendance passes nothing over, and while it is off nothing of it is
 armed and nothing is handed back.
-
-The review's marks of a round come through core's `review_marks_read` hook: its check-in call, last
-notice (left out where the league set it to 0), deadline and clean-up, each done (✅), pending with
-its job queued, already asked of the change queue or with no scheduler to ask (⏳), or pending with
-no job (⚠️). A check-in taken down has every step done.
 """
 
 from __future__ import annotations
@@ -42,12 +37,10 @@ from leaguebot.attendance.models.attendance import (
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.db.database import get_connection, tuple_rows_in
 from leaguebot.framework.services.queue.queue_records import unfinished
+from leaguebot.core.services.rounds.active_rounds import ActiveRound
 from leaguebot.core.services.test_mode.test_mode_service import (
-    ActiveRound,
     ModuleSteps,
     PendingStep,
-    ReviewMarks,
-    phase_mark,
 )
 
 #: The step of each check-in phase, by the change that asks for it.
@@ -85,7 +78,7 @@ async def _calls_standing(db: aiosqlite.Connection, round_ids: Sequence[int]) ->
     return {int(r[0]): r for r in rows}
 
 
-async def _check_ins_in_hand(db_path: str) -> set[tuple[int, int]]:
+async def check_ins_in_hand(db_path: str) -> set[tuple[int, int]]:
     """Each check-in step asked of the change queue and not yet run, as (round, phase)."""
     return {
         (int(payload["round_id"]), phase)
@@ -94,7 +87,7 @@ async def _check_ins_in_hand(db_path: str) -> set[tuple[int, int]]:
     }
 
 
-def _deadline_has_run(call: Any) -> bool:
+def deadline_has_run(call: Any) -> bool:
     """Whether a round's check-in deadline has run: it is marked (`deadline_run_at`, set in the
     save that records the distribution, before the announcement is posted) or its announcement
     stands. The mark is what the deadline's own job reads, so a deadline whose announcement was
@@ -103,11 +96,11 @@ def _deadline_has_run(call: Any) -> bool:
     return bool(call[3] or call[2])
 
 
-async def _check_in_state(
+async def check_in_state(
     db_path: str, round_ids: list[int]
 ) -> tuple[bool, set[int], dict[int, Any]] | None:
-    """What advance and the review both judge the check-in of *round_ids* by, read once: whether
-    the last notice is sent at all, the rounds whose check-in has been taken down, and each
+    """What advance and the season status both judge the check-in of *round_ids* by, read once:
+    whether the last notice is sent at all, the rounds whose check-in has been taken down, and each
     standing call; None while attendance is off. A last notice set to 0 is never sent and no job is
     armed for it, and the setting cannot change while a season runs."""
     async with get_connection(db_path) as db:
@@ -131,11 +124,11 @@ async def pending_steps(
     steps after it: a call in hand is followed by its last notice, deadline and clean-up, as a
     fresh call is."""
     round_ids = [r.round_id for r in rounds]
-    state = await _check_in_state(db_path, round_ids)
+    state = await check_in_state(db_path, round_ids)
     if state is None:
         return ModuleSteps(pending=[])
     last_notice_on, cleared, calls = state
-    in_hand = await _check_ins_in_hand(db_path)
+    in_hand = await check_ins_in_hand(db_path)
 
     pending: list[PendingStep] = []
 
@@ -166,55 +159,10 @@ async def pending_steps(
             # what follows is what follows a fresh call, no last notice sent and no deadline run.
             last_notice_sent, deadline_run = False, False
         else:
-            last_notice_sent, deadline_run = bool(call[1]), _deadline_has_run(call)
+            last_notice_sent, deadline_run = bool(call[1]), deadline_has_run(call)
         if last_notice_on and not last_notice_sent:
             add(rid, 6)
         if not deadline_run:
             add(rid, 7)
         add(rid, 9)
     return ModuleSteps(pending=pending)
-
-
-async def review_marks(
-    db_path: str,
-    rounds: Sequence[ActiveRound],
-    *,
-    now: datetime,
-    queued: set[tuple[int, str]] | None,
-) -> ReviewMarks:
-    """Attendance's marks of *rounds* for `/test-mode review`; *queued* is the jobs the scheduler
-    holds as (round, event type), None where there is no scheduler. It marks nothing by *now*, and
-    nothing is handed back while attendance is off.
-
-    A check-in step in hand on the change queue is pending though its scheduler job was cancelled
-    by the advance that asked for it, so it counts as queued."""
-    round_ids = [r.round_id for r in rounds]
-    state = await _check_in_state(db_path, round_ids)
-    if state is None:
-        return {}
-    last_notice_on, cleared, calls = state
-    if queued is not None:
-        queued = queued | {
-            (rid, ADVANCE_KINDS[phase]) for rid, phase in await _check_ins_in_hand(db_path)
-        }
-
-    marks: ReviewMarks = {}
-    for rid in round_ids:
-        steps: list[tuple[str, str]]
-        if rid in cleared:
-            # Taken down a day after the round, and its record with it: every step before the
-            # clean-up had run by then.
-            steps = [("RSVP", "✅"), ("Last", "✅"), ("Deadline", "✅"), ("Cleared", "✅")]
-        else:
-            call = calls.get(rid)
-            steps = [
-                ("RSVP", "✅" if call is not None
-                 else phase_mark(False, (rid, "rsvp_notice"), queued)),
-                ("Last", "✅" if call is not None and call[1]
-                 else phase_mark(False, (rid, "rsvp_last_notice"), queued)),
-                ("Deadline", "✅" if call is not None and _deadline_has_run(call)
-                 else phase_mark(False, (rid, "rsvp_deadline"), queued)),
-                ("Cleared", phase_mark(False, (rid, "rsvp_cleanup"), queued)),
-            ]
-        marks[rid] = [(name, mark) for name, mark in steps if last_notice_on or name != "Last"]
-    return marks

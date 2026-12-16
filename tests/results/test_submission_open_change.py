@@ -697,6 +697,56 @@ async def test_the_late_job_and_the_catch_up_both_firing_open_the_round_once(
 
 # ---------------------------------------------------------------------------
 # A called-off round's start posts its notes in place of the opening (#757)
+async def test_under_test_mode_with_results_off_advance_offers_a_round_s_start_and_closes_it_final(
+    tmp_path,
+):
+    """Test mode is on and the results module off. Pro's round 3 (Silverstone) is not yet run, its
+    start a day ahead, the first start of any round still to run. `/test-mode advance` offers
+    round 3's start (phase 4, kind `results`) and runs it through the step results signs up for
+    it. The reply says the round closes as final once the queue reaches it, the log names the round
+    start; once the queue runs, round 3 is final and no submission channel is made."""
+    from datetime import timedelta
+
+    from leaguebot.core.services.test_mode.test_mode_service import (
+        AdvanceStatus,
+        AdvanceSteps,
+        get_next_pending_phase,
+        run_advance_step,
+    )
+    from leaguebot.results.services.submission.submission_changes import advance_step
+    from tests.support.pending_steps_hook import pending_steps_read
+
+    league = await _league(tmp_path, results=False, test_mode=True)
+    await league.write(
+        "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+        (league.clock.now + timedelta(days=1)).isoformat(), ROUND_3,
+    )
+    steps = AdvanceSteps()
+    steps.register_step("results", advance_step(league.bot.change_queue, league.db_path))
+
+    entry = await get_next_pending_phase(
+        league.db_path, league.bot.round_jobs, now=league.clock.now,
+        pending_steps_read=pending_steps_read(),
+    )
+    assert entry is not None
+    assert (entry["round_id"], entry["phase_number"], entry["kind"]) == (ROUND_3, 4, "results")
+
+    outcome = await run_advance_step(league.bot.round_jobs, entry, advance_steps=steps)
+    await run_queue(league.bot)
+
+    assert outcome.status is AdvanceStatus.ASKED
+    assert outcome.reply == (
+        "⏩ The start of **Pro** — **Round 3** (**Silverstone**) is on the change queue: with "
+        "results off, the round closes as final as soon as the queue reaches it."
+    )
+    assert outcome.log == (
+        "  phase: round start (on the change queue)\n  division: Pro\n  round: Round 3"
+    )
+    assert await _status(league) == "FINAL"
+    assert league.created == []
+    assert await _submission(league) == []
+
+
 # ---------------------------------------------------------------------------
 
 #: Pro's results and standings channels, where a called-off round's notes go at its start.

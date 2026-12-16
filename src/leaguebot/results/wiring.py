@@ -325,11 +325,12 @@ def sign_up_to_pending_steps_read(bot: "LeagueBot") -> None:
     bot.pending_steps_read.subscribe(results_steps.pending_steps)
 
 
-def sign_up_to_review_marks_read(bot: "LeagueBot") -> None:
-    """Sign results' marks up to the hook `/test-mode review` reads each module's marks through."""
-    from leaguebot.results.services.module import test_mode_steps as results_steps
+def sign_up_to_round_progress_read(bot: "LeagueBot") -> None:
+    """Sign results' progress of a round up to the hook `/season status` reads each module's
+    progress through."""
+    from leaguebot.results.services.module import round_progress
 
-    bot.review_marks_read.subscribe(results_steps.review_marks)
+    bot.round_progress_read.subscribe(round_progress.round_progress)
 
 
 def sign_up_to_placements_confirmed(bot: "LeagueBot") -> None:

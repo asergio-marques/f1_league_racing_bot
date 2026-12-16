@@ -1,13 +1,13 @@
 """Which forecasts a round has had drawn: weather's own record of it.
 
 `rounds.phase1_done` to `phase3_done`, `rounds.mystery_notice_given` and
-`rounds.cancellation_note_given` are the weather module's own columns on core's `rounds` table (architecture.md, "Each table is read and written by its
-owner alone"). Core does not carry them on its `Round`: where it must judge by them, as an
-amendment does of the round it changes, it asks the weather module through its `phases_drawn_read`
-hook, and this is the reader the module answers with. It is the one place the module reads what
-has been drawn: a phase's flag says a draw of that phase stands, and a mystery round's notice,
-which is no forecast and no draw, is recorded apart in its own flag, and so is the note of a round
-called off, which is no forecast either.
+`rounds.cancellation_note_given` are the weather module's own columns on core's `rounds` table
+(architecture.md, "Each table is read and written by its owner alone"). Core does not carry them
+on its `Round`: where it must judge by them, as an amendment does of the round it changes, the
+weather module answers for itself, and this is the reader it answers with. It is the one place
+the module reads what has been drawn: a phase's flag says a draw of that phase stands, and a
+mystery round's notice, which is no forecast and no draw, is recorded apart in its own flag, and
+so is the note of a round called off, which is no forecast either.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from datetime import datetime
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, tuple_rows_in
+from leaguebot.framework.db.database import tuple_rows_in
 from leaguebot.core.models.round import Round, RoundFormat
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_moments
@@ -77,16 +77,6 @@ async def phase2_slot_types_on(db: aiosqlite.Connection, round_id: int) -> dict[
     """
     cursor = await db.execute("SELECT id, phase2_slot_type FROM sessions WHERE round_id = ?", (round_id,))
     return {int(row["id"]): row["phase2_slot_type"] for row in await cursor.fetchall()}
-
-
-async def phases_drawn(db_path: str, round_ids: Sequence[int]) -> dict[int, dict[int, bool]]:
-    """`phases_drawn_on`, as core's `phases_drawn_read` hook asks it: on a connection of its own
-    opened on *db_path*. Whatever the module's switch: a forecast posted while weather was on is
-    still posted. Reads only."""
-    async with get_connection(db_path) as own:
-        return {
-            round_id: dict(drawn) for round_id, drawn in (await phases_drawn_on(own, round_ids)).items()
-        }
 
 
 def phases_due(

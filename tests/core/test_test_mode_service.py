@@ -1,4 +1,4 @@
-"""Unit tests for test_mode_service — the real-driver count, queue ordering, and review summary."""
+"""Unit tests for test_mode_service — the real-driver count and queue ordering."""
 
 from __future__ import annotations
 
@@ -17,10 +17,8 @@ from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.core.services.test_mode.test_mode_service import (
     count_live_real_drivers,
     get_next_pending_phase,
-    build_review_summary,
 )
 from tests.support.pending_steps_hook import pending_steps_read
-from tests.support.review_marks_hook import review_marks_read
 
 #: The moment every step is judged at, as the command hands it from the change queue's clock: one
 #: reading, so that the rounds seeded relative to it and the reads judging them agree.
@@ -41,6 +39,8 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
         phase1_done  (default 0)
         phase2_done  (default 0)
         phase3_done  (default 0)
+        status       (default 'AWAITING_RESULTS': past its start, so that results, off in these
+                      seeds, offers no round start, which it does for a round not yet run)
     """
     async with get_connection(db_path) as db:
         # Server config (test_mode_active starts at 0 via migration default)
@@ -74,8 +74,8 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
             await db.execute(
                 "INSERT INTO rounds "
                 "(id, division_id, round_number, format, track_name, scheduled_at, "
-                " phase1_done, phase2_done, phase3_done) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " phase1_done, phase2_done, phase3_done, status) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     i,
                     r.get("division_id", 1),
@@ -86,6 +86,7 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
                     r.get("phase1_done", 0),
                     r.get("phase2_done", 0),
                     r.get("phase3_done", 0),
+                    r.get("status", "AWAITING_RESULTS"),
                 ),
             )
             if r.get("mystery_notice_given"):
@@ -292,62 +293,6 @@ async def test_no_active_season_returns_none(tmp_path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# build_review_summary
-# ---------------------------------------------------------------------------
-
-async def test_review_no_active_season(tmp_path) -> None:
-    """Returns informative string when no active season exists."""
-    db_path = str(tmp_path / "bot.db")
-    await run_migrations(db_path)
-    # No server_config or season seeded
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-    assert "No active season" in summary
-
-
-async def test_review_shows_phase_status(tmp_path) -> None:
-    """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds, each round's line
-    giving its track with no padding after it: Discord's font is not fixed-width, so padding
-    never lines the rounds up (#593)."""
-    db_path = str(tmp_path / "bot.db")
-    await run_migrations(db_path)
-    await _seed_with_weather(db_path, [
-        {"phase1_done": 1, "phase2_done": 0, "phase3_done": 0, "track_name": "Monaco"},
-    ])
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-    assert "  Round 1 · Monaco · " in summary
-    assert "P1: ✅" in summary
-    assert "P2: ⏳" in summary
-    assert "P3: ⏳" in summary
-
-
-async def test_review_mystery_round_shows_notice_not_phases(tmp_path) -> None:
-    """Mystery rounds show 'Notice' status, not P1/P2/P3."""
-    db_path = str(tmp_path / "bot.db")
-    await run_migrations(db_path)
-    await _seed_with_weather(db_path, [
-        {
-            "format": "MYSTERY",
-            "track_name": "Silverstone",
-            "phase1_done": 0,
-            "phase2_done": 0,
-            "phase3_done": 0,
-        },
-    ])
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-    assert "Silverstone" in summary
-    assert "Notice: ⏳" in summary
-    assert "P1:" not in summary
-    assert "P2:" not in summary
-    assert "P3:" not in summary
-
-
-# ---------------------------------------------------------------------------
 # Scheduler path — misfired-job / empty-store fallback
 # ---------------------------------------------------------------------------
 # A stub scheduler that returns a configurable set of pending jobs, used to
@@ -362,10 +307,10 @@ class _StubScheduler:
     def get_pending_advance_jobs(self, round_ids: set[int]) -> list[dict]:  # noqa: ARG002
         return [j for j in self._jobs if j["round_id"] in round_ids]
 
-    def get_queued_events_for_rounds(
+    def get_queued_runs_for_rounds(
         self, round_ids: set[int]  # noqa: ARG002
-    ) -> set[tuple[int, str]]:
-        return set()
+    ) -> dict[tuple[int, str], datetime]:
+        return {}
 
 
 async def _seed_with_weather(db_path: str, rounds: list[dict]) -> None:
@@ -860,75 +805,10 @@ async def test_a_mystery_round_s_notice_is_offered_its_forecast_cleanup(tmp_path
 
 
 # ---------------------------------------------------------------------------
-# The review reports the cleanups (#425)
+# Advance finds the scheduler's own jobs (#426)
 # ---------------------------------------------------------------------------
-# Test mode shall report, for every round, which of its scheduled work has run and which
-# remains — the cleanups a day after the round among it.
-
-
-@pytest.mark.parametrize(
-    "phase3_done,forecast_phase,shown",
-    [(0, None, "Cleanup: ⏳"), (1, 3, "Cleanup: ⏳"), (1, 2, "Cleanup: ⏳"), (1, None, "Cleanup: ✅")],
-    ids=["phase-3-to-come", "forecast-standing", "earlier-phase-standing", "taken-down"],
-)
-async def test_the_review_shows_the_forecast_cleanup(
-    tmp_path, phase3_done, forecast_phase, shown
-) -> None:
-    """Where a forecast stands, of the phase given, the clean-up is still to come. Where Round
-    1's Phase 3 was drawn but never posted, its Phase 2 forecast stands: the clean-up deletes
-    whichever of Phases 1 to 3 is still recorded (owner, 2026-10-12), so the review shows it
-    still to come."""
-    db_path = str(tmp_path / "review_forecast_cleanup.db")
-    await run_migrations(db_path)
-    await _seed_with_weather(
-        db_path, [{"phase1_done": 1, "phase2_done": 1, "phase3_done": phase3_done}]
-    )
-    if forecast_phase is None:
-        await _stand(db_path, 1)
-    else:
-        await _stand(db_path, 1, forecast=True, forecast_phase=forecast_phase)
-
-    assert shown in await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-
-async def test_the_review_shows_a_standing_check_in_as_still_to_clear(tmp_path) -> None:
-    db_path = str(tmp_path / "review_standing_call.db")
-    await run_migrations(db_path)
-    await _seed_with_attendance(db_path, [{"track_name": "Monaco"}])
-    await _stand(db_path, 1, call=True)
-
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    assert "RSVP: ✅  Last: ✅  Deadline: ✅  Cleared: ⏳" in summary
-
-
-async def test_the_review_shows_a_cleared_check_in_as_done_throughout(tmp_path) -> None:
-    """Its record went with its messages, which would otherwise read as a call still to come."""
-    db_path = str(tmp_path / "review_cleared.db")
-    await run_migrations(db_path)
-    await _seed_with_attendance(db_path, [{"track_name": "Monaco"}])
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = 1")
-        await db.commit()
-
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    assert "RSVP: ✅  Last: ✅  Deadline: ✅  Cleared: ✅" in summary
-
-
-# ---------------------------------------------------------------------------
-# The review finds the scheduler's own jobs (#426)
-# ---------------------------------------------------------------------------
-# The review once looked for jobs under IDs of its own making — `phase1_r{id}`, `results_r{id}` —
-# a shape no job has ever had, so every pending step read ⚠️ whether its job was queued or not.
-# These tests arm their jobs with the production writers, never with hand-written IDs, so the
-# review and the scheduler cannot drift apart unseen again.
+# These tests arm their jobs with the production writers, never with hand-written IDs, so that
+# advance and the scheduler cannot drift apart unseen.
 
 
 @pytest.fixture
@@ -975,122 +855,6 @@ async def _arm(
         if attendance:
             leads += check_in_leads(last_notice_hours=last_notice_hours)
         round_jobs.arm_leads(rnd, leads, 1, rnd.division_id, NOW)
-
-
-async def _season_armed_as_approval_arms_it(tmp_path, round_jobs: Any) -> str:
-    """Weather, the check-in and results on; a normal and a mystery round in Division A and a
-    normal round in Division B, all a week ahead; every one of their jobs queued."""
-    db_path = str(tmp_path / "review_jobs.db")
-    await run_migrations(db_path)
-    await _seed_with_attendance(
-        db_path,
-        [
-            {"track_name": "Monaco"},
-            {"format": "MYSTERY", "track_name": None},
-            {"track_name": "Spa", "division_id": 2},
-        ],
-    )
-    async with get_connection(db_path) as db:
-        await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
-        await db.commit()
-    await _arm(db_path, round_jobs, [1, 2, 3])
-    return db_path
-
-
-def _round_row(summary: str, round_number: int) -> str:
-    rows = [line for line in summary.splitlines() if line.startswith(f"  Round {round_number} ")]
-    assert len(rows) == 1, summary
-    return rows[0]
-
-
-async def test_the_review_lists_a_division_s_rounds_in_the_order_they_race(tmp_path) -> None:
-    """Division A holds round 1 (Monza), a fortnight ahead, and round 2 (Bahrain), added after it
-    but three days ahead, both moments stored in UTC with their offset. The review lists round 2
-    above round 1: a division's rounds in the order they race, not the order they were added."""
-    db_path = str(tmp_path / "review_order.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [
-        {"track_name": "Monza", "scheduled_at": (NOW + timedelta(days=14)).isoformat()},
-        {"track_name": "Bahrain", "scheduled_at": (NOW + timedelta(days=3)).isoformat()},
-    ])
-
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    assert summary.index(_round_row(summary, 2)) < summary.index(_round_row(summary, 1))
-
-
-async def test_the_review_marks_every_queued_job_as_queued(tmp_path, paused_round_jobs) -> None:
-    """Every step of a season armed as approval arms it has its job queued, and reads ⏳: a
-    mystery round's notice and its clean-up among them."""
-    db_path = await _season_armed_as_approval_arms_it(tmp_path, paused_round_jobs)
-
-    summary = await build_review_summary(
-        db_path, paused_round_jobs, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    check_in = "Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳"
-    assert _round_row(summary, 1).endswith(f"P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  {check_in}")
-    assert _round_row(summary, 2).endswith(f"Notice: ⏳  Cleanup: ⏳  |  {check_in}")
-    assert _round_row(summary, 3).endswith(f"P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  {check_in}")
-
-
-@pytest.mark.parametrize(
-    "round_id,event_type,cell",
-    [
-        (1, "weather_p1", "P1"),
-        (1, "weather_p2", "P2"),
-        (1, "weather_p3", "P3"),
-        (1, "cleanup", "Cleanup"),
-        (1, "results", "Results"),
-        (1, "rsvp_notice", "RSVP"),
-        (1, "rsvp_last_notice", "Last"),
-        (1, "rsvp_deadline", "Deadline"),
-        (1, "rsvp_cleanup", "Cleared"),
-        (2, "weather_p1", "Notice"),
-        (2, "cleanup", "Cleanup"),
-    ],
-    ids=[
-        "p1", "p2", "p3", "forecast-cleanup", "results", "call", "last-notice", "deadline",
-        "check-in-cleanup", "mystery-notice", "mystery-cleanup",
-    ],
-)
-async def test_a_job_taken_from_the_store_reads_as_missing(
-    tmp_path, paused_round_jobs, round_id, event_type, cell
-) -> None:
-    """Each cell reads its own job and no other. A mystery round's notice is armed as
-    `weather_p1`, so taking that job away is what leaves its `Notice` without one; its clean-up
-    is armed as `cleanup`, as any round's is."""
-    db_path = await _season_armed_as_approval_arms_it(tmp_path, paused_round_jobs)
-    paused_round_jobs.cancel_round(round_id, only=frozenset({event_type}))
-
-    row = _round_row(
-        await build_review_summary(
-            db_path, paused_round_jobs, now=NOW, review_marks_read=review_marks_read()
-        ),
-        round_id,
-    )
-
-    assert f"{cell}: ⚠️" in row
-    assert row.count("⚠️") == 1, row
-
-
-async def test_the_review_shows_no_weather_step_while_weather_is_off(tmp_path) -> None:
-    """Nothing of the weather module is armed while it is off, and advance runs none of it, so
-    the review shows none of it — as it shows no result submission or check-in while theirs are
-    off (decided 2026-09-24, #426). A mystery round's notice is a weather posting too."""
-    db_path = str(tmp_path / "review_weather_off.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [{"track_name": "Monaco"}, {"format": "MYSTERY", "track_name": None}])
-
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    assert _round_row(summary, 1) and _round_row(summary, 2)
-    for cell in ("P1:", "P2:", "P3:", "Cleanup:", "Notice:"):
-        assert cell not in summary, summary
 
 
 # ---------------------------------------------------------------------------
@@ -1207,24 +971,6 @@ async def test_a_switched_off_last_notice_is_never_offered(tmp_path, paused_roun
     assert (result["round_id"], result["phase_number"]) == (2, 5)
 
 
-async def test_the_review_leaves_out_a_switched_off_last_notice(tmp_path) -> None:
-    """A step the league has switched off is left out rather than marked, as a module's steps are
-    while it is off (decided 2026-09-24, #426) — here, and where the check-in has come down."""
-    db_path = str(tmp_path / "review_last_notice_off.db")
-    await _last_notice_switched_off(db_path)
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = 2")
-        await db.commit()
-
-    summary = await build_review_summary(
-        db_path, now=NOW, review_marks_read=review_marks_read()
-    )
-
-    assert "Last:" not in summary, summary
-    assert _round_row(summary, 1).endswith("RSVP: ✅  Deadline: ✅  Cleared: ⏳")
-    assert _round_row(summary, 2).endswith("RSVP: ✅  Deadline: ✅  Cleared: ✅")
-
-
 # ---------------------------------------------------------------------------
 # A mystery round's notice while weather is off (#426)
 # ---------------------------------------------------------------------------
@@ -1240,7 +986,6 @@ async def test_no_mystery_notice_is_offered_while_weather_is_off(tmp_path) -> No
     assert await get_next_pending_phase(
         db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
     ) is None
-
 
 
 # ---------------------------------------------------------------------------
@@ -1444,38 +1189,6 @@ async def test_a_raced_round_s_result_submission_is_still_offered(tmp_path) -> N
     assert (result["round_id"], result["phase_number"], result["kind"]) == (1, 4, "results")
 
 
-async def test_the_review_marks_a_raced_round_s_weather_steps_as_passed_over(tmp_path) -> None:
-    """Weather is on, and it is noon on 12 October 2026; no job is queued. Round 1 (Bahrain) was
-    raced an hour ago with none of its phases done; round 2 (Monza), raced an hour ago too, had
-    Phases 1 and 2 done, Phase 3 never, and its Phase 2 forecast stands; round 3 is a mystery
-    round raced an hour ago whose notice never went out; round 4 (Spa) is a week ahead. Advance
-    passes over the weather steps of a raced round (the change queue drops them, A25), so the
-    review marks each undone one ⏭️, not ⚠️ ("use /test-mode advance"): round 1's clean-up has
-    nothing standing to delete and is done, round 2's still has its Phase 2 forecast to delete.
-    Round 4's steps are still to be advanced, ⚠️ with no job, and the legend explains ⏭️."""
-    now = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
-    raced = "2026-10-12T11:00:00+00:00"
-    db_path = str(tmp_path / "review_raced.db")
-    await run_migrations(db_path)
-    await _seed_with_weather(db_path, [
-        {"track_name": "Bahrain", "scheduled_at": raced},
-        {"track_name": "Monza", "scheduled_at": raced, "phase1_done": 1, "phase2_done": 1},
-        {"track_name": "Mystery", "scheduled_at": raced, "format": "MYSTERY"},
-        {"track_name": "Spa", "scheduled_at": "2026-10-19T12:00:00+00:00"},
-    ])
-    await _stand(db_path, 2, forecast=True, forecast_phase=2)
-
-    summary = await build_review_summary(
-        db_path, _StubScheduler(), now=now, review_marks_read=review_marks_read()
-    )
-
-    assert "P1: ⏭️  P2: ⏭️  P3: ⏭️  Cleanup: ✅" in _round_row(summary, 1)
-    assert "P1: ✅  P2: ✅  P3: ⏭️  Cleanup: ⚠️" in _round_row(summary, 2)
-    assert "Notice: ⏭️" in _round_row(summary, 3)
-    assert "P1: ⚠️  P2: ⚠️  P3: ⚠️  Cleanup: ⚠️" in _round_row(summary, 4)
-    assert "⏭️ passed over (its race has been run)" in summary
-
-
 @pytest.mark.parametrize("scheduler", ["job left in the store", "job store empty"])
 async def test_a_raced_mystery_round_s_notice_is_passed_over(tmp_path, scheduler) -> None:
     """Weather is on, and it is noon on 12 October 2026. Round 1 is a mystery round raced an hour
@@ -1629,7 +1342,6 @@ async def test_a_raced_step_advance_would_not_offer_anyway_is_not_named_as_passe
     steps = await get_passed_over_steps(db_path, now=now, pending_steps_read=pending_steps_read())
 
     assert [step["phase_number"] for step in steps] == left
-
 
 
 # ---------------------------------------------------------------------------
@@ -1856,6 +1568,7 @@ async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_th
     db_path = str(tmp_path / "handed.db")
     await _three_rounds(db_path)
     async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'NOT_RUN' WHERE id = 1")
         await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = 2")
         await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 3")
         await db.commit()
@@ -1912,201 +1625,3 @@ async def test_the_builder_signs_weather_attendance_and_results_up_for_their_ste
     assert sorted(
         (step.round_id, step.phase_number, step.kind) for each in answers for step in each.pending
     ) == [(1, 1, "weather_p1"), (1, 4, "results"), (1, 5, "rsvp_notice")]
-
-
-async def test_the_builder_signs_weather_results_and_attendance_up_for_their_review_marks(
-    tmp_path, monkeypatch,
-) -> None:
-    """Weather, results and attendance each hand back their marks of round 1. The hook as the
-    builder makes it asks all three in the order the review lays their marks out (weather,
-    results, then attendance), each handed the database, the rounds, the moment the review judges
-    at and the jobs the scheduler holds, and gathers the marks each hands back."""
-    from tests.support.review_marks_hook import review_marks_read
-
-    asked: list[tuple] = []
-    for module, marks in (
-        ("weather", [("P1", "✅")]),
-        ("results", [("Results", "⏳")]),
-        ("attendance", [("RSVP", "⚠️")]),
-    ):
-        services = f"leaguebot.{module}.services" + {
-            "attendance": ".hooks", "results": ".module",
-        }.get(module, "")
-        async def answer(db_path, rounds, *, now, queued, _module=module, _marks=marks):
-            asked.append((_module, db_path, rounds, now, queued))
-            return {1: _marks}
-        monkeypatch.setattr(f"{services}.test_mode_steps.review_marks", answer)
-    db_path = str(tmp_path / "signed_up.db")
-    rounds: list = []
-    queued = {(1, "weather_p1")}
-
-    answers = await review_marks_read().call(db_path, rounds, now=NOW, queued=queued)
-
-    assert asked == [
-        (module, db_path, rounds, NOW, queued) for module in ("weather", "results", "attendance")
-    ]
-    assert answers == [{1: [("P1", "✅")]}, {1: [("Results", "⏳")]}, {1: [("RSVP", "⚠️")]}]
-
-
-# ---------------------------------------------------------------------------
-# The marks each module hands the review, laid out by core
-# ---------------------------------------------------------------------------
-# Core reads the active season's rounds and lays out its divisions and rounds; each module hands
-# back, through the `review_marks_read` hook, its own marks of each round. Each subscriber here
-# stands in for a module and hands back the marks it is given, by round, as (label, mark) pairs.
-
-def _marks_hook(*modules, handed_to: list | None = None):
-    """A `review_marks_read` hook with one subscriber per *modules* entry, each the marks it hands
-    back by round id, as (label, mark) pairs; each records the ids of the rounds, the moment and
-    the scheduler's jobs it was handed in *handed_to*, where given."""
-    from leaguebot.framework.utils.hooks import AwaitedHook
-
-    hook = AwaitedHook()
-    for marks in modules:
-        async def subscriber(db_path, rounds, *, now, queued, _marks=marks):
-            if handed_to is not None:
-                handed_to.append(([r.round_id for r in rounds], now, queued))
-            return _marks
-        hook.subscribe(subscriber)
-    return hook
-
-
-@pytest.mark.parametrize("scheduler", ["a scheduler", "no scheduler"])
-async def test_core_lays_out_the_marks_each_module_hands_the_review(tmp_path, scheduler) -> None:
-    """The season, starting 1 January 2026, has round 1 (Bahrain, Division A) and round 3 (Imola,
-    Division B) racing in three days and round 2 (Jeddah, Division A) in seven. One stand-in
-    module marks round 1's P1 done and its P2 queued, and round 3's P1 missing its job; another
-    marks round 1's results queued and round 2's finalized. The review heads the season, lists
-    each division's rounds under it in the order they race, and writes each round's marks after
-    its number, track and date: each module's in turn, apart by a bar, a module that hands nothing
-    for a round showing nothing of it. Each module is handed the rounds, the moment the review
-    judges at and the jobs the scheduler holds, where there is a scheduler; and with a scheduler
-    the review ends with the legend of the marks."""
-    db_path = str(tmp_path / "laid_out.db")
-    await _three_rounds(db_path)
-    handed: list = []
-    hook = _marks_hook(
-        {1: [("P1", "✅"), ("P2", "⏳")], 3: [("P1", "⚠️")]},
-        {1: [("Results", "⏳")], 2: [("Results", "✅ finalized")]},
-        handed_to=handed,
-    )
-    stub = _StubScheduler() if scheduler == "a scheduler" else None
-
-    summary = await build_review_summary(db_path, stub, now=NOW, review_marks_read=hook)
-
-    def day(days: int) -> str:
-        return (NOW + timedelta(days=days)).date().isoformat()
-
-    lines = [
-        "**Season 1 — Ongoing**",
-        "",
-        "**Division A**",
-        f"  Round 1 · Bahrain · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
-        f"  Round 2 · Jeddah · {day(7)}  Results: ✅ finalized",
-        "",
-        "**Division B**",
-        f"  Round 3 · Imola · {day(3)}  P1: ⚠️",
-    ]
-    if stub is not None:
-        lines += [
-            "",
-            "*Legend: ✅ done  ⏳ pending (job scheduled)  ⚠️ pending (no job — use /test-mode "
-            "advance)  ⏭️ passed over (its race has been run)*",
-        ]
-    assert summary == "\n".join(lines)
-    queued = set() if stub is not None else None
-    assert handed == [([1, 2, 3], NOW, queued), ([1, 2, 3], NOW, queued)]
-
-
-async def test_the_review_leaves_out_cancelled_rounds_and_reads_a_round_without_a_track_as_tba(
-    tmp_path,
-) -> None:
-    """Division A has round 1, with no track yet, racing in three days; round 2, called off; and
-    round 3, cancelled because every session was entered as not held. Division B was cancelled,
-    with round 4 (Imola) in it. A stand-in module marks every round's P1 done. The review lists
-    round 1 alone, its track read as TBA, and no division B; and the module is handed round 1
-    alone."""
-    in_days = lambda days: (NOW + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-    db_path = str(tmp_path / "left_out.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [
-        {"division_id": 1, "scheduled_at": in_days(3), "track_name": None},
-        {"division_id": 1, "scheduled_at": in_days(5), "track_name": "Jeddah"},
-        {"division_id": 1, "scheduled_at": in_days(-1), "track_name": "Miami"},
-        {"division_id": 2, "scheduled_at": in_days(3), "track_name": "Imola"},
-    ])
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 2")
-        await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = 3")
-        await db.execute("UPDATE divisions SET status = 'CANCELLED' WHERE id = 2")
-        await db.commit()
-    handed: list = []
-    hook = _marks_hook({rid: [("P1", "✅")] for rid in (1, 2, 3, 4)}, handed_to=handed)
-
-    summary = await build_review_summary(db_path, None, now=NOW, review_marks_read=hook)
-
-    assert summary == "\n".join([
-        "**Season 1 — Ongoing**",
-        "",
-        "**Division A**",
-        f"  Round 1 · TBA · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
-    ])
-    assert handed == [([1], NOW, None)]
-
-
-@pytest.mark.parametrize("stage, header", [
-    pytest.param("ONGOING", "**Season 2 — Ongoing**", id="ongoing"),
-    pytest.param("ONGOING_SIGNUPS", "**Season 2 — Ongoing, signups open**", id="signups open"),
-    pytest.param("ONGOING_PLACEMENTS", "**Season 2 — Ongoing, placements**", id="placements"),
-    pytest.param(
-        "PENDING_COMPLETION", "**Season 2 — Pending completion**", id="pending completion"
-    ),
-])
-async def test_the_review_heads_the_season_by_its_number_and_its_stage_in_words(
-    tmp_path, stage, header,
-) -> None:
-    """The active season, stored under id 1, is the league's season 2, and stands at one of the
-    stages of an active season, with one round in Division A. The review heads it by its number
-    and its stage in the words a league knows it by, and never by its stored status."""
-    db_path = str(tmp_path / "heading.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [{}])
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE seasons SET season_number = 2, stage = ? WHERE id = 1", (stage,))
-        await db.commit()
-
-    summary = await build_review_summary(
-        db_path, None, now=NOW, review_marks_read=_marks_hook()
-    )
-
-    assert summary.splitlines()[0] == header
-    assert "ACTIVE" not in summary
-
-
-@pytest.mark.parametrize("cancelled", [
-    pytest.param(False, id="no rounds at all"),
-    pytest.param(True, id="every round cancelled"),
-])
-async def test_the_review_of_an_active_season_without_rounds(tmp_path, cancelled) -> None:
-    """The active season, starting 1 January 2026, has no rounds at all; or only round 1, called
-    off, and round 2, cancelled because every session was entered as not held. A stand-in module
-    would mark any round's P1 done. The review, with a scheduler, reads the season's heading and
-    that no rounds have been configured yet, and nothing else, not even the legend; and no module
-    is handed a round."""
-    db_path = str(tmp_path / "no_rounds.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [{}, {}] if cancelled else [])
-    if cancelled:
-        async with get_connection(db_path) as db:
-            await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 1")
-            await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = 2")
-            await db.commit()
-    handed: list = []
-    hook = _marks_hook({1: [("P1", "✅")], 2: [("P1", "✅")]}, handed_to=handed)
-
-    summary = await build_review_summary(
-        db_path, _StubScheduler(), now=NOW, review_marks_read=hook
-    )
-
-    assert summary == "**Season 1 — Ongoing**\n\nNo rounds have been configured yet."
-    assert all(round_ids == [] for round_ids, _, _ in handed)

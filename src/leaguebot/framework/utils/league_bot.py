@@ -240,14 +240,15 @@ class LeagueBot(commands.Bot):
     #: they hand back by its own step order (architecture.md, "A hook core declares is a list of
     #: subscribers").
     pending_steps_read: AwaitedHook
-    #: The marks `/test-mode review` shows after each round's number, track and date: each module
-    #: signs up a function handing back its own marks of the rounds core hands it, by round, as
-    #: (label, mark) pairs, given the database's path, the rounds, the moment the review judges at
-    #: and the jobs the scheduler holds (None where there is none). The builder makes it and signs
-    #: up weather, results and attendance, in the order the review lays their marks out, so that
-    #: core lays out the divisions and rounds and reads no module's table (architecture.md, "A hook
-    #: core declares is a list of subscribers").
-    review_marks_read: AwaitedHook
+    #: Where each round stands in each module, which `/season status` lays out: each module signs
+    #: up a function handing back its own progress of the rounds core hands it, by round, as a
+    #: `RoundProgress` (its heading, its word for where the round stands and its steps, each keyed
+    #: by the kind of job it is armed under), given the database's path, the rounds, the moment the
+    #: status judges at and the jobs the scheduler holds as (round, kind) pairs. The builder makes
+    #: it and signs up weather, attendance and results, in the order the status lays their lines
+    #: out, so that core lays out the divisions and rounds and reads no module's table
+    #: (architecture.md, "A hook core declares is a list of subscribers").
+    round_progress_read: AwaitedHook
     #: The base role changed (`/bot base-role`), awaited from an `After` step once the queue has
     #: saved it, given the server, the role replaced and the role now set, and handing no
     #: connection: each subscriber opens its own (signup's move of the signup channel's overwrite
@@ -255,13 +256,6 @@ class LeagueBot(commands.Bot):
     #: reaches into the signup module itself (architecture.md, "A hook core declares is a list of
     #: subscribers").
     base_role_changed: AwaitedHook
-    #: Whether each of Phases 1 to 3 has been drawn, by round and phase, for the rounds core hands
-    #: it: the module that draws them signs up a function handing it back, whatever its switch,
-    #: given the round ids and, inside a save, the save's connection (the database's path is bound
-    #: as it signs up, for the rest). The builder makes it and signs weather up, so that core reads
-    #: no column of weather's own (architecture.md, "A hook core declares is a list of
-    #: subscribers"). `/season status` is the one asker left.
-    phases_drawn_read: AwaitedHook
     #: The moments of a round amended, each module signing up its part: as the amendment is
     #: judged, each module's part of the judgement (`amendment_judged`), asked when the amendment is
     #: offered and again inside the save on its connection, each answering an `AmendmentPart` of

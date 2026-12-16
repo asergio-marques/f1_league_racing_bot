@@ -63,7 +63,7 @@ AUDIT_TYPE = "TEST_MODE_SET"
 
 ENABLED = (
     "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or "
-    "`/test-mode review` to inspect season status."
+    "`/season status` to see where each round stands."
 )
 DISABLED = (
     "✅ Test mode **disabled**. "

@@ -94,8 +94,9 @@ no `sqlite3`; they are marked **Host check (optional)**.
 
 2. **Do:** `/season status`
 
-   **Expect:** as `06-settings.md` step 6: headed `**Active Season** (ID: 1)`, the start date the
-   day `00-base.md` step 18 ran, `Divisions: 2`, and round 1 next in each division. No log line.
+   **Expect:** as `06-settings.md` step 6: headed `**Season 1 — Ongoing**`, then `Started` and the
+   day `00-base.md` step 18 ran, round 1 next in each division, and every round listed beneath its
+   division with every step ⏳ due. No log line.
 
 ---
 

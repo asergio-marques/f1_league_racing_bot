@@ -83,7 +83,7 @@ async def _seed(
 def _round(status: str):
     """Round 1 as core reads it and hands it to each module."""
     from leaguebot.core.models.round import read_scheduled_at
-    from leaguebot.core.services.test_mode.test_mode_service import ActiveRound
+    from leaguebot.core.services.rounds.active_rounds import ActiveRound
 
     return ActiveRound(
         round_id=1, round_number=1, division_id=1, division_name="Division A", format="NORMAL",
@@ -98,7 +98,11 @@ def _round(status: str):
     pytest.param({"in_hand": True}, [], id="the submission in hand on the change queue"),
     pytest.param({"status": "AWAITING_REPORT_VERDICTS"}, [], id="awaiting report verdicts"),
     pytest.param({"status": "FINAL"}, [], id="final"),
-    pytest.param({"results_on": False}, [], id="results off"),
+    pytest.param({"results_on": False}, [(4, "results")], id="results off, a round not yet run"),
+    pytest.param({"results_on": False, "in_hand": True}, [],
+                 id="results off, the round's start in hand on the change queue"),
+    pytest.param({"results_on": False, "status": "CANCELLED"}, [],
+                 id="results off, called off"),
     pytest.param({"status": "CANCELLED"}, [(4, "results")],
                  id="called off, its notes not yet posted"),
     pytest.param({"status": "CANCELLED", "notes_given": True}, [],
@@ -114,7 +118,9 @@ async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending)
     session's results stand and no submission is already asked of the change queue; and for a
     round called off on its own, while its results and standings notes are not yet posted and at
     least one of the division's results and standings channels is set (#757). It passes nothing
-    over, and while it is off it hands back nothing."""
+    over. While it is off it hands back only the start of a round not yet run, unless that is in
+    hand on the change queue: the start is the round's one way off Not run, and closes it as
+    final (#717)."""
     from leaguebot.results.services.module.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "results_steps.db")
@@ -126,30 +132,3 @@ async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending)
         (1, phase, kind) for phase, kind in pending
     ]
     assert steps.passed_over == []
-
-
-@pytest.mark.parametrize("state, queued, mark", [
-    pytest.param({}, None, "⏳", id="a round not yet run, with no scheduler"),
-    pytest.param({}, set(), "⚠️", id="a round not yet run, with no job queued"),
-    pytest.param({}, {(1, "results")}, "⏳", id="a round not yet run, with its job queued"),
-    pytest.param({"submitted": True, "status": "AWAITING_REPORT_VERDICTS"}, set(),
-                 "⏸️ pending review", id="a session's results submitted"),
-    pytest.param({"submitted": True, "status": "FINAL"}, set(), "✅ finalized", id="final"),
-    pytest.param({"results_on": False}, set(), None, id="results off"),
-])
-async def test_results_hands_the_review_its_own_marks(tmp_path, state, queued, mark) -> None:
-    """It is noon on 12 October 2026, and round 1 (Bahrain) raced an hour ago. Results marks the
-    round's result submission: ✅ finalized once the round is final, ⏸️ pending review once a
-    session's results stand, and otherwise ⏳ where its job is queued or there is no scheduler to
-    ask, ⚠️ where the scheduler holds no job for it. While results is off, it hands back
-    nothing."""
-    from leaguebot.results.services.module.test_mode_steps import review_marks
-
-    db_path = str(tmp_path / "results_marks.db")
-    await _seed(db_path, **state)
-
-    handed_back = await review_marks(
-        db_path, [_round(state.get("status", "NOT_RUN"))], now=NOW, queued=queued
-    )
-
-    assert handed_back == ({} if mark is None else {1: [("Results", mark)]})

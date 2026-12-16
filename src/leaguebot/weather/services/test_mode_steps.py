@@ -1,5 +1,5 @@
 """Weather's steps for `/test-mode advance`: what of each round it still has to post or take down,
-and what advance passes over, and how the review marks them, read from weather's own state alone.
+and what advance passes over, read from weather's own state alone.
 
 Core's `pending_steps_read` hook asks each module which of the rounds it hands over have steps
 still pending (architecture.md, "How modules and core fit together"). Weather answers from its own
@@ -18,12 +18,6 @@ that asked for it cancelled the scheduler's job, so the database alone would off
 round called off has one step only, its first forecast's (0 or 1), standing for the note of its
 cancellation, while its race is ahead and neither a forecast nor the note is done. While
 weather is off nothing of it is armed and nothing is handed back.
-
-The review's marks of a round come through core's `review_marks_read` hook: Phases 1 to 3 and the
-clean-up, or a mystery round's notice and the clean-up, each done (✅), pending with its job queued
-or with no scheduler to ask (⏳), pending with no job (⚠️), or, where the round's race has been run,
-passed over (⏭️). The clean-up is done once nothing of Phases 1 to 3 stands and Phase 3 has run or
-the race has; a mystery round's, once its notice no longer stands and was given or the race has run.
 """
 
 from __future__ import annotations
@@ -36,13 +30,10 @@ import aiosqlite
 from leaguebot.framework.db.database import get_connection
 from leaguebot.weather.models.forecast_kinds import CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP
 from leaguebot.framework.services.queue.queue_records import unfinished
+from leaguebot.core.services.rounds.active_rounds import ActiveRound
 from leaguebot.core.services.test_mode.test_mode_service import (
-    PASSED_OVER,
-    ActiveRound,
     ModuleSteps,
     PendingStep,
-    ReviewMarks,
-    phase_mark,
 )
 from leaguebot.weather.services.draw_guard import weather_enabled_on
 from leaguebot.weather.services.round_phases import PhasesDrawn, phases_drawn_on
@@ -60,7 +51,7 @@ ADVANCE_KINDS = {1: "weather_p1", 2: "weather_p2", 3: "weather_p3", CLEAN_UP_PHA
 _STEP_KINDS = {0: "weather_p1", **ADVANCE_KINDS}
 
 
-async def _standing_forecasts(db: aiosqlite.Connection) -> set[int]:
+async def standing_forecasts(db: aiosqlite.Connection) -> set[int]:
     """The rounds with a forecast of Phase 1 to 3, or a mystery round's notice, still standing."""
     cursor = await db.execute(
         "SELECT DISTINCT round_id FROM forecast_messages "
@@ -91,7 +82,7 @@ async def pending_steps(
         if not await weather_enabled_on(db):
             return ModuleSteps(pending=[], passed_over=[])
         done = await phases_drawn_on(db, [r.round_id for r in rounds])
-        standing = await _standing_forecasts(db)
+        standing = await standing_forecasts(db)
     forecasts_in_hand = {
         (int(p["round_id"]), int(p["phase"])) for p in await unfinished(db_path, (FORECAST,))
     }
@@ -124,56 +115,3 @@ async def pending_steps(
         if rnd.round_id in standing and rnd.round_id not in clean_ups_in_hand:
             pending.append(PendingStep(rnd.round_id, CLEAN_UP_PHASE, _STEP_KINDS[CLEAN_UP_PHASE]))
     return ModuleSteps(pending=pending, passed_over=passed_over)
-
-
-async def review_marks(
-    db_path: str,
-    rounds: Sequence[ActiveRound],
-    *,
-    now: datetime,
-    queued: set[tuple[int, str]] | None,
-) -> ReviewMarks:
-    """Weather's marks of *rounds* for `/test-mode review`, as *now* stands; *queued* is the jobs
-    the scheduler holds as (round, event type), None where there is no scheduler. Nothing is
-    handed back while weather is off."""
-    async with get_connection(db_path) as db:
-        if not await weather_enabled_on(db):
-            return {}
-        done = await phases_drawn_on(db, [r.round_id for r in rounds])
-        standing = await _standing_forecasts(db)
-
-    marks: ReviewMarks = {}
-    for rnd in rounds:
-        rid = rnd.round_id
-        raced = rnd.scheduled_at <= now
-        drawn = done[rid]
-        p1, p2, p3 = drawn[1], drawn[2], drawn[3]
-        first = drawn.first_done(mystery=rnd.format.upper() == "MYSTERY")
-
-        def mark(is_done: bool, event: str) -> str:
-            """A step's mark: passed over where undone on a raced round."""
-            if raced and not is_done:
-                return PASSED_OVER
-            return phase_mark(is_done, (rid, event), queued)
-
-        if rnd.format.upper() == "MYSTERY":
-            # A mystery round's notice is armed as `weather_p1`: weather's `ask_forecast` reads
-            # the round's format as it fires.
-            marks[rid] = [
-                ("Notice", mark(first, "weather_p1")),
-                (
-                    "Cleanup",
-                    phase_mark((first or raced) and rid not in standing, (rid, "cleanup"), queued),
-                ),
-            ]
-        else:
-            marks[rid] = [
-                ("P1", mark(p1, "weather_p1")),
-                ("P2", mark(p2, "weather_p2")),
-                ("P3", mark(p3, "weather_p3")),
-                (
-                    "Cleanup",
-                    phase_mark((p3 or raced) and rid not in standing, (rid, "cleanup"), queued),
-                ),
-            ]
-    return marks

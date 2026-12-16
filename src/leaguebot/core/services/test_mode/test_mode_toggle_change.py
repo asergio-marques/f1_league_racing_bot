@@ -130,7 +130,7 @@ DISABLED = (
 ENABLED = (
     "✅ Test mode **enabled**. "
     "Use `/test-mode advance` to step through phases, "
-    "or `/test-mode review` to inspect season status."
+    "or `/season status` to see where each round stands."
 )
 NOTHING_CHANGED = "ℹ️ Nothing changed: test mode is already **{state}**."
 

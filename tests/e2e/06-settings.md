@@ -159,19 +159,22 @@ Each view answers you alone and writes nothing to the log channel.
 6. **Do:** `/season status`
 
    **Expect:**
-   - **Reply:**
+   - **Reply:** as `01-full-season.md` step 5 gives it, private to you, in several messages,
+     opening:
      ```
-     **Active Season** (ID: 1)
-     Start date: <the date 00-base.md step 18 ran, YYYY-MM-DD>
-     Divisions: 2
+     **Season 1 — Ongoing**
+     Started <the date 00-base.md step 18 ran, as 14 December 2026>
 
-     📂 **Division 1** — Next round: R1 @ Silverstone Circuit <t:<unix time of <YEAR+1>-03-01 20:00 UTC>:F>
-     📂 **Division 2** — Next round: R1 @ Autodromo Nazionale Monza <t:<unix time of <YEAR+1>-03-01 21:00 UTC>:F>
+     **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:<unix time of <YEAR+1>-03-01 20:00 UTC>:F>
      ```
+     and Division 2's line
+     `**Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:<unix time of <YEAR+1>-03-01 21:00 UTC>:F>`.
      Discord shows each timestamp in your own time zone. The start date is the day the season was
-     set up, not its first round (`season_setup_change`). The next round is the first not
-     cancelled, not a Mystery round, and not yet holding all three weather phases
-     (`SeasonCog.season_status`); nothing has been advanced, so it is round 1 in both.
+     set up, not its first round (`season_setup_change`). The next round is the first by date not
+     cancelled, still ahead and with its results not begun, a Mystery round included; nothing has
+     been advanced, so it is round 1 in both. Every round of both divisions follows its division's
+     line with its forecasts, check-in and results, every step ⏳ due, and nothing reads
+     `no timer`.
    - **Log:** nothing.
 
 7. **Do:** `/track list`

@@ -603,7 +603,6 @@ def test_the_view_commands_are_marked_as_changing_nothing():
         "weather config view",
         "track list",
         "season status",
-        "test-mode review",
         "test-mode backup status",
         "test-mode roster list",
         "results config list",

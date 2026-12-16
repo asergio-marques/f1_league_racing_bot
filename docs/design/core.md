@@ -170,7 +170,7 @@ folder.
 | Area | Services | Owns |
 |---|---|---|
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
-| Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `round_moments`, `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
+| Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
 | Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
 | Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; history is written by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's name, username and nationality, and whether the league collects a nationality, from the profile, the accounts, the test-mode fields and signup's hook; nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
@@ -328,7 +328,11 @@ the named permissions, which each part states its channels' needs from, `Need`, 
 way out a module gives beside a permission, with `ways_out_of` and `other_ways_out`, which find and
 word it, and `attaching`, which adds Attach Files to them where a picture attaches a file). The
 change queue's vocabulary and `Refused` are the framework's models (`framework.md`, "How the code is
-laid out").
+laid out"). `round_progress.py` holds the records a module answers `round_progress_read` with:
+`RoundProgress` (its heading, its own word for the round, its steps and its sessions),
+`StepProgress`, `StepState` (done, pending, passed over, in hand), `SessionProgress` and
+`SessionState`, as `RoundLead` is the plain record of a timer; they name no module and no kind of
+timer.
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices a command's autocomplete offers (`team_autocomplete.py`),
@@ -372,7 +376,7 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, in each |
 | `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup` |
 | `/module` | `module_cog` | `enable`, `disable` |
-| `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `review`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
+| `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
 
 Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
@@ -784,8 +788,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | Hook | Type | Subscribers | Core calls it in |
 |---|---|---|---|
 | `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, weather, image | `start_up` |
-| `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the review and a clean-ups-only re-arm; results answers whatever its switch |
-| `phases_drawn_read` | A | weather | `round_moments.read_phases_drawn`, whose one caller is `/season status` |
+| `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the placements review's date faults, the status and a clean-ups-only re-arm; results answers whatever its switch |
 | `amendment_judged` | A | attendance, weather | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
 | `round_amended`, `round_clean_ups_due` | A | weather, attendance | `round_amend_change` |
 | `round_armed` | A | attendance, weather, results | `round_amend_change` |
@@ -829,7 +832,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `season_approved` | A | results | `season_approval_change` |
 | `test_mode_flushed` | A | weather | `test_mode_toggle_change`, `season_end_changes` (the season's end, and the abort's `fill`) and `cancellation_changes` (a season's cancellation), which plan the jobs it hands back and name none |
 | `pending_steps_read` | A | weather, attendance, results | `test_mode_service` |
-| `review_marks_read` | A | weather, results, attendance | `test_mode_service` |
+| `round_progress_read` | A | weather, attendance, results, in that order, which is the order of a round's lines | `season_progress.build_season_status`, handed the rounds, the time and the `(round, kind)` pairs the scheduler holds |
 | `in_memory_state_cleared` | P | results, signup | `in_memory_state.clear_in_memory_state` |
 | `rounds_deleted`, `divisions_deleted`, `season_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | A | see "The database" | see "The database" |
 
@@ -986,6 +989,22 @@ completion. `/season complete`, `/season cancel` and `/season abort` are each on
 driver pass and final mark (and, but for a season not yet raced, the history) are saved last, in one
 `end` save (their docstrings). A cancel of a season not yet raced is the abort's change, asked with
 the command it came from: the payload's `command` picks the stages it judges and the words it uses.
+
+**The status is core's layout over each module's progress.** What a league reads is the core
+specification's ("The ongoing states"). A module hands back, for each round, a `RoundProgress`
+through `round_progress_read`: its own heading, its own word for where the round stands and its
+steps, each keyed by the kind of job it is armed under. Core writes every step's and session's
+mark, each module's heading and word carrying its own emoji, and names no kind of timer. Core
+judges a step with no timer from the `(round, kind)` pairs the scheduler holds; a module marks
+only what the scheduler cannot know, a step asked of the change queue and not yet run (in hand),
+which counts as holding its timer. A step left to the advance is the one judgement core makes by a
+lead's mark (`left_to_advance` from `round_leads_read`) and the module switches, never by a kind.
+In a cancelled division core reads every step not done as passed over, whatever the module handed
+back: the cancellation removed those timers on purpose, so the step is no loss, and a remedy that
+re-armed it would undo part of the cancellation (`_module_line`'s docstring). The text is built as
+blocks apart by blank lines and split by `chunk_message(records=True)`, so that no round is parted
+from its steps. The cog reads the flag and the rounds through the service
+(`architecture.md`, "What each part may do").
 
 ---
 
@@ -1214,12 +1233,12 @@ the steps passed over at one `now`, for the reason its docstring gives. Each mod
 pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`. The step for each
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
-review (`build_review_summary`) lays out the divisions and rounds and asks the modules' marks
-through `review_marks_read`. A round called off (cancelled and not ended not held) is read too,
-its division not cancelled: its clean-ups as for any ended round, and beside them the steps whose
-kind is one of `kept_kinds`, so that advance offers a notice still owed, while the review leaves a
-cancelled round out; the modules' own steps judge whether the notice is given. A round ended not
-held is not read so: its timers are those of any round raced.
+status reads its rounds through the same reader, `read_active_rounds`, cancelled divisions
+included, and asks the modules nothing of a round called off (see "The season lifecycle"). The
+advance reads a round called off too, its division not cancelled: its clean-ups as for any ended
+round, and beside them the steps whose kind is one of `kept_kinds`, so that advance offers a notice
+still owed; the modules' own steps judge whether the notice is given. A round ended not held is not
+read so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service
