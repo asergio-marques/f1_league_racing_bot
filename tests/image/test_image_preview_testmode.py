@@ -57,9 +57,6 @@ NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 
 MOCK_NAMES = ("Mock Alpha", "Mock Bravo", "Mock Charlie", "Mock Delta")
 
-#: The preview does not yet ask the image module's switch whether a nationality is accepted.
-SWITCH_NOT_BUILT = "#878: the preview reads signup's nationality setting, not the image switch"
-
 
 @pytest.fixture
 async def db_path(tmp_path):
@@ -281,7 +278,6 @@ class TestTheNationalityTally:
 
         assert all(d.nationality in (None, "") for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT)
     async def test_nothing_is_counted_where_the_league_collects_no_nationality(
         self, bot, db_path
     ):

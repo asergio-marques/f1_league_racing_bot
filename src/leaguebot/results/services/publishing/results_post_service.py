@@ -729,6 +729,7 @@ async def produce_session_results(
                     db_path,
                     guild,
                     driver_names_read=driver_names_read,
+                    drawing=drawing,
                     session_result=session_result,
                     driver_rows=driver_rows,
                     points_map=points_map,
@@ -990,6 +991,7 @@ async def produce_standings(
                 composed = await standings_drawing_composer.build_drawings(
                     guild,
                     driver_names_read=driver_names_read,
+                    drawing=drawing,
                     db_path=db_path,
                     division_id=division_id,
                     round_id=round_id,

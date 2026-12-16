@@ -58,6 +58,7 @@ from leaguebot.results.utils import results_formatter
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
 
@@ -554,6 +555,7 @@ async def build_drawings(
     guild,
     *,
     driver_names_read: AwaitedHook,
+    drawing: ImageDrawing,
     db_path: str,
     division_id: int,
     round_id: int,
@@ -592,7 +594,7 @@ async def build_drawings(
     nationalities = await read_driver_nationalities(
         db_path, driver_names_read, driver_keys, division_id=division_id
     )
-    collected = await read_nationality_collected(db_path, driver_names_read)
+    collected = await read_nationality_collected(db_path, drawing)
 
     # A constructors row *is* a team, so that graphic's names are keyed by the team. A
     # drivers row names the team its own driver sits in, so that graphic's are keyed by driver.

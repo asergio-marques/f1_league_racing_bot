@@ -18,6 +18,7 @@ from leaguebot.core.services.drivers.driver_names import read_nationality_collec
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 #: The one template this aspect draws. Named here rather than inline because the render
 #: body labels its directory resolution with it as well as passing it to the renderer, and
@@ -113,12 +114,14 @@ async def build_drawing(
     guild,
     division_id: int,
     *,
+    drawing: ImageDrawing,
     include_uncommitted: bool = False,
 ):
     """Resolve the division into a LineupDrawing, or raise LineupDataError.
 
     It reads only the database, and is handed its path: the lineup's drawing needs
-    nothing else of the bot to resolve what it draws.
+    nothing else of the bot to resolve what it draws. Whether a nationality is accepted is asked of
+    *drawing*, the image module's own, through core's reader.
 
     A placement made mid-season and not yet confirmed is left out (#220), for the lineup of
     record shows who races. *include_uncommitted* draws it in, for the one caller that must
@@ -144,7 +147,7 @@ async def build_drawing(
     # league that switched nationality collection off configured, and raises nothing. Read
     # through the module's single reader rather than a copy of it — this path carried its
     # own, and its own read the wrong table.
-    collected = await read_nationality_collected(db_path, driver_names_read)
+    collected = await read_nationality_collected(db_path, drawing)
 
     # The first link of the name chain is the account's display name on the server *at the
     # moment of generation*, which only the guild can answer (research R9).

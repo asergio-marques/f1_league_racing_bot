@@ -36,9 +36,6 @@ USER_ID = 9_100_000_000_000_001
 TEST_USER_ID = 9_000_000_000_000_000_001
 
 
-#: Why the reader's tests fail until #878 builds it.
-READER_NOT_BUILT = "#878: core's reader asks the signup hook, not the image drawing's switch"
-
 
 def _drawing(db_path):
     """Image's drawing over the league's own configuration, the image module on."""
@@ -290,7 +287,6 @@ class TestNationalityCollected:
     """Whether a nationality is accepted is the image module's nationality switch, asked of the
     drawing the caller hands core's reader; signup's state and test mode play no part."""
 
-    @pytest.mark.xfail(strict=True, reason=READER_NOT_BUILT)
     @pytest.mark.parametrize(
         ("signup_on", "test_mode_on"),
         [(False, False), (True, False), (True, True)],
@@ -312,7 +308,6 @@ class TestNationalityCollected:
 
         assert await read_nationality_collected(db_path, _drawing(db_path)) is accepted
 
-    @pytest.mark.xfail(strict=True, reason=READER_NOT_BUILT)
     async def test_a_league_with_no_row_collects(self, db_path):
         """The switch's default, for a league that holds no image configuration."""
         from leaguebot.core.services.drivers.driver_names import read_nationality_collected

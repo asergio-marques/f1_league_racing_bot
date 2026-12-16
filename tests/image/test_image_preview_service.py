@@ -72,9 +72,6 @@ async def db_path(tmp_path):
     return path
 
 
-#: The preview does not yet ask the image module's switch whether a nationality is accepted.
-SWITCH_NOT_BUILT = "#878: the preview reads signup's nationality setting, not the image switch"
-
 
 def _drawing(db_path):
     """Image's drawing over the league's own configuration, the image module on, as the
@@ -351,7 +348,6 @@ class TestTeamsAndDrivers:
         assert context.nationality_collected is True
         assert all(d.nationality for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT)
     async def test_no_nationality_is_given_where_the_league_does_not_collect_one(
         self, bot, db_path
     ):

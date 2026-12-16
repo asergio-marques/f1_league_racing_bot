@@ -73,9 +73,6 @@ async def db_path(tmp_path):
     return path
 
 
-#: The preview does not yet ask the image module's switch whether a nationality is accepted.
-SWITCH_NOT_BUILT = "#878: the preview reads signup's nationality setting, not the image switch"
-
 
 def _drawing(db_path):
     """Image's drawing over the league's own configuration, the image module on, as the
@@ -1257,7 +1254,6 @@ class TestAttendancePreview:
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 
-    @pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT)
     async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
         """FR-028 — the sheet does carry a flag element, and it obeys the image module's
         nationality switch, here off."""

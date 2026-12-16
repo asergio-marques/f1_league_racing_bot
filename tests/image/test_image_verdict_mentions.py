@@ -95,9 +95,6 @@ async def _seed(db_path: str, drivers) -> None:
         await db.commit()
 
 
-#: Why the verdict's builder fails until #878 hands it the drawing.
-DRAWING_NOT_BUILT = "#878: the verdict's builder takes no drawing to ask whether a nationality is accepted"
-
 
 def _drawing(db_path):
     """Image's drawing over the league's own configuration, the image module on, as the
@@ -159,7 +156,6 @@ async def _draw(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_mention_of_another_driver_draws_that_driver_s_name(tmp_path):
     """The regression test for #142.
 
@@ -181,7 +177,6 @@ async def test_a_mention_of_another_driver_draws_that_driver_s_name(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_each_mention_draws_the_driver_it_addresses(tmp_path):
     """Two mentions of two drivers are two different names, not one repeated."""
     db_path = str(tmp_path / "test.db")
@@ -197,7 +192,6 @@ async def test_each_mention_draws_the_driver_it_addresses(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_description_and_the_justification_are_both_resolved(tmp_path):
     """Both free-text blocks are drawn, so both are resolved."""
     db_path = str(tmp_path / "test.db")
@@ -218,7 +212,6 @@ async def test_the_description_and_the_justification_are_both_resolved(tmp_path)
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_mention_of_the_penalised_driver_draws_the_name_on_the_driver_line(
     tmp_path,
 ):
@@ -245,7 +238,6 @@ async def test_a_mention_of_the_penalised_driver_draws_the_name_on_the_driver_li
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_server_display_name_beats_the_recorded_signup_name(tmp_path):
     """The module's shared chain is genuinely used, not a bare read of the signup table."""
     db_path = str(tmp_path / "test.db")
@@ -261,7 +253,6 @@ async def test_a_server_display_name_beats_the_recorded_signup_name(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_signup_username_stands_where_the_league_recorded_no_display_name(tmp_path):
     db_path = str(tmp_path / "test.db")
     await _seed(db_path, [(ALICE, "Alice Smith", None), (BOB, None, "bobby")])
@@ -276,7 +267,6 @@ async def test_a_signup_username_stands_where_the_league_recorded_no_display_nam
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_mention_the_league_holds_no_name_for_falls_back_to_the_id(tmp_path):
     """The end of the chain, and it is the honest answer.
 
@@ -297,7 +287,6 @@ async def test_a_mention_the_league_holds_no_name_for_falls_back_to_the_id(tmp_p
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_text_holding_no_mention_is_drawn_as_written(tmp_path):
     db_path = str(tmp_path / "test.db")
     await _seed(db_path, [(ALICE, "Alice Smith", None)])
@@ -317,7 +306,6 @@ async def test_text_holding_no_mention_is_drawn_as_written(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_an_unreadable_name_read_leaves_the_raw_id_and_still_draws(
     tmp_path, monkeypatch
 ):
@@ -346,7 +334,6 @@ async def test_an_unreadable_name_read_leaves_the_raw_id_and_still_draws(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_verdict_without_a_guild_still_resolves_from_the_recorded_names(tmp_path):
     """No guild is a missing display name, not a failed resolution."""
     db_path = str(tmp_path / "test.db")
@@ -365,7 +352,6 @@ async def test_a_verdict_without_a_guild_still_resolves_from_the_recorded_names(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_every_mention_is_resolved_in_one_read(tmp_path, monkeypatch):
     """A steward naming five drivers costs one query, not five.
 
@@ -403,7 +389,6 @@ async def test_every_mention_is_resolved_in_one_read(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_text_mentioning_nobody_reads_no_names_at_all(tmp_path, monkeypatch):
     """The common verdict — no mention in either field — adds no query to the path."""
     db_path = str(tmp_path / "test.db")
@@ -428,7 +413,6 @@ async def test_text_mentioning_nobody_reads_no_names_at_all(tmp_path, monkeypatc
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_the_badge_is_found_by_the_shorthand_while_the_full_name_is_drawn(tmp_path):
     """A verdict names the team whose car was driven by its full name, and finds its badge by
     the shorthand — the divergence ``team_slug_source`` was kept for."""

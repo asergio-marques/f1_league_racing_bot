@@ -19,9 +19,6 @@ SERVER_ID = 22060
 USER = 5150
 
 
-#: Why the verdict's builder fails until #878 hands it the drawing.
-DRAWING_NOT_BUILT = "#878: the verdict's builder takes no drawing to ask whether a nationality is accepted"
-
 
 def _drawing(db_path):
     """Image's drawing over the league's own configuration, the image module on, as the
@@ -109,7 +106,6 @@ async def test_a_season_holding_no_signup_falls_back_to_the_latest(db_path):
     assert (await read_driver_nationalities(db_path, _hook(db_path), [USER], division_id=11))[USER] == "British"
 
 
-@pytest.mark.xfail(strict=True, reason=DRAWING_NOT_BUILT)
 async def test_a_verdict_reads_the_nationality_of_its_rounds_season(db_path):
     """Round 111 belongs to season 1, so the verdict drawn for it carries the nationality of
     that season's signup; a driver read with no season named carries their latest."""

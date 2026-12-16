@@ -39,6 +39,7 @@ from leaguebot.image.services.aspects.image_verdict_service import VerdictDrawin
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
     from leaguebot.image.services.config.image_config_service import ImageConfigService
     from leaguebot.image.services.render.image_render_service import ImageRenderService
 
@@ -192,6 +193,7 @@ async def build_drawing(
     guild,
     db_path: str,
     driver_names_read: AwaitedHook,
+    drawing: ImageDrawing,
     round_id: int,
     kind: VerdictKind,
     season_number,
@@ -215,7 +217,8 @@ async def build_drawing(
     *guild* is the server the verdict is posted to, and is what a mention in a steward's text
     is resolved against. Keyword-only, as everything else here is, and required rather than
     defaulted: a caller that forgets it should say so at the call site and not by quietly
-    naming drivers worse.
+    naming drivers worse. *drawing* is the image module's own, asked through core's reader whether
+    a nationality is accepted.
     """
     from leaguebot.image.services.aspects.image_verdict_service import resolve_mentions
 
@@ -227,7 +230,7 @@ async def build_drawing(
     # Whether the league collects nationality at all. A league that switched it off draws no
     # flag and is told nothing (XIV.4's configured absence); one that collects it and holds
     # none for this driver has an ordinary emptied optional field, and is told.
-    collected = await read_nationality_collected(db_path, driver_names_read)
+    collected = await read_nationality_collected(db_path, drawing)
 
     # A mention a person wrote into free text is resolved in place to the name it addresses —
     # the driver that mention names, and not the driver being sanctioned (#142). The graphic

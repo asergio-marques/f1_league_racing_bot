@@ -29,6 +29,7 @@ from leaguebot.image.services.preview.preview_sources import PreviewSources
 if TYPE_CHECKING:
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.image.services.config.image_config_service import ImageConfigService
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,8 @@ class PreviewServices:
     season_service: SeasonService
     image_config_service: ImageConfigService
     preview_sources: PreviewSources
+    #: The image module's own drawing, asked whether a nationality is accepted.
+    drawing: ImageDrawing
 
 
 # ── Refusal ───────────────────────────────────────────────────────────────
@@ -429,7 +432,7 @@ async def _load_teams_and_drivers(
 
     context.teams = teams
     context.nationality_collected = await read_nationality_collected(
-        services.db_path, driver_names_read
+        services.db_path, services.drawing
     )
 
     # The first link of the name chain is the account's display name on the server at the

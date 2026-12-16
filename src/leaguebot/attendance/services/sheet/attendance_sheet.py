@@ -694,7 +694,7 @@ async def _sheet_attachment(
         nationalities = await read_driver_nationalities(
             db_path, names_read, user_ids, division_id=division_id
         )
-        collected = await read_nationality_collected(db_path, names_read)
+        collected = await read_nationality_collected(db_path, drawing)
 
         # The team of a row is the team of the division seating the driver **at the moment of
         # generation** — the reserve team for a reserve — and never the team whose car they

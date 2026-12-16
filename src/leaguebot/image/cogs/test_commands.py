@@ -52,6 +52,7 @@ class TestCommands(ImageSubgroup):
             season_service=self.bot.season_service,
             image_config_service=self.bot.image_config_service,
             preview_sources=self.bot.preview_sources,
+            drawing=self.bot.image_drawing,
         )
 
     async def _render(self, *args, **kwargs):

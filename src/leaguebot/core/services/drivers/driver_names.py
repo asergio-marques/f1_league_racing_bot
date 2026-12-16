@@ -1,14 +1,14 @@
 """How a driver is named and where they come from, as every picture and every ordering draws them.
 
 Core owns the drivers, so this is the one reader of a driver's profile, accounts and test-mode
-fields, and of whether the league collects a nationality. What a signup records of a driver is
+fields, and of whether the league accepts a nationality. What a signup records of a driver is
 signup's, asked through core's `driver_names_read` hook for the season drawn (`read_driver_records`);
 core merges it with what it holds itself: a fake driver carries its own test name, its nationality
-being the one its signup gave as any driver's is, and while test mode is on its own switch stands
-in for signup's.
+being the one its signup gave as any driver's is. Whether a nationality is accepted at all is the
+image module's switch, asked of the drawing the caller is handed (`read_nationality_collected`).
 
 A caller is handed the hook (`bot.driver_names_read`) and passes it in: an empty one, as a bare test
-stand-in carries, names a driver by their account alone and collects a nationality.
+stand-in carries, names a driver by their account alone.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import logging
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import discord
 
@@ -24,6 +25,9 @@ from leaguebot.core.models.driver_names import SignupName
 from leaguebot.core.services.rounds.round_context import division_context
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.core.utils.input_validator import DRAWN_NAME
+
+if TYPE_CHECKING:
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
 
@@ -148,35 +152,26 @@ async def read_driver_records(
     return records
 
 
-async def read_nationality_collected(db_path: str, driver_names_read: AwaitedHook) -> bool:
-    """Whether the league collects a driver's nationality at all.
+async def read_nationality_collected(db_path: str, drawing: ImageDrawing) -> bool:
+    """Whether the league accepts a driver's nationality at all.
 
-    Where it does not, a graphic with no flags is exactly what was configured and raises
-    nothing (XIV.4's configured absence). Where it does, a driver who stated none is an
-    ordinary emptied optional field and reports as one.
+    The answer is the image module's nationality switch, asked of *drawing* on one connection of
+    the reader's own: whatever the image module's own switch says, whatever the signup module's
+    state, and test mode or not. Where it is off, a graphic with no flags is exactly what was
+    configured and raises nothing (XIV.4's configured absence). Where it is on, a driver who
+    holds no nationality is an ordinary emptied optional field and reports as one.
 
-    While test mode is active the test-mode switch stands in for signup's, so a maintainer may see
-    the graphics of a server under test both with flags and without them without disturbing the
-    setting real signups run on. Otherwise the answer is signup's, handed back through
-    *driver_names_read*; with no subscriber, or where the stand-in cannot be read, flags are drawn.
+    Where the switch cannot be read, flags are drawn: a broken read is not a reason to fail a
+    render.
     """
     try:
         async with get_connection(db_path) as db:
-            config = await (
-                await db.execute(
-                    "SELECT test_mode_active, test_mode_nationality_required FROM server_configs"
-                )
-            ).fetchone()
+            return await drawing.nationality_accepted_on(db)
     except sqlite3.Error:
         log.warning(
             "the nationality switch could not be read, so flags are drawn", exc_info=True
         )
         return True
-    if config is not None and config["test_mode_active"]:
-        return bool(config["test_mode_nationality_required"])
-    for handed in await driver_names_read.call([], None):
-        return bool(handed.nationality_collected)
-    return True
 
 
 async def read_driver_names(
