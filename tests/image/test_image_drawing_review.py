@@ -249,7 +249,6 @@ async def test_the_review_section_lets_a_fault_reading_the_configuration_out():
         await drawing.review_section()
 
 
-@pytest.mark.xfail(strict=True, reason="#878: the drawing has no nationality_review_lines yet")
 @pytest.mark.parametrize(
     ("images_on", "config", "line"),
     [

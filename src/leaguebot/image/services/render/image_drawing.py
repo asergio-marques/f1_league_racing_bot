@@ -1435,12 +1435,29 @@ class ImageDrawing:
 
         # The nationality switch, read from the stored value, which defaults to on where no
         # configuration is held.
-        accepted = nationality_accepted(config)
-        icon, state = ("✅", "on") if accepted else ("❌", "off")
-        lines.append(f"  {icon} Nationality switch: {state}")
+        lines.append(self._nationality_review_line(config))
 
         lines.append(f"  _{ImageValidityService.depth_summary(reports)}_")
         return lines
+
+    @staticmethod
+    def _nationality_review_line(config: Any) -> str:
+        """The nationality switch's line as both reviews state it, from the stored *config*
+        (None where the league holds none): on where no configuration is held, the switch's
+        default (`nationality_accepted`)."""
+        icon, state = ("✅", "on") if nationality_accepted(config) else ("❌", "off")
+        return f"  {icon} Nationality switch: {state}"
+
+    async def nationality_review_lines(self) -> list[str]:
+        """The nationality switch's line, for both season reviews while the image module is off
+        (core/services/modules/image_drawing.py): beneath core's `"**Image output**"` heading, the
+        one line `review_section` words for it, whatever the module's own switch says, since the
+        switch governs a league whose module is off.
+
+        Lets a fault reading the configuration out, for the caller to state the section as
+        unreadable in its own words, as `review_section` does.
+        """
+        return [self._nationality_review_line(await self._config.get_config())]
 
     async def _portrait_review_lines(self, config: Any) -> list[str]:
         """How driver portraits are being obtained, for `review_section`.
