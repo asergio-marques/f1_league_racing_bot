@@ -3,7 +3,7 @@
 A person who signed up on a new account before the league noticed holds two profiles. Making
 that account the driver's current one merges them: the profile holding the live season's seat
 or signup is kept (E28), the other's accounts (E34), links and former-driver flag (E29) join it,
-and it is deleted. Refused, changing nothing, when both hold the live season, or when both took
+as does its nationality where the kept profile holds none (#878), and it is deleted. Refused, changing nothing, when both hold the live season, or when both took
 part in one division — one season's division, not a name shared across seasons (E25, E26,
 E27). An account no driver holds follows the same rule for its leftover results (E31, E32).
 Another league's profile of the same person is never touched (E30), and a failure part-way
@@ -187,6 +187,41 @@ async def test_the_usual_case_keeps_the_seated_driver_on_the_new_account(tmp_pat
     assert outcome.replaced_account == A
     assert await _profiles(db_path) == [(a, B, "ASSIGNED", 0)]
     assert await _accounts_of(db_path, a) == [A, B]
+
+
+@pytest.mark.xfail(strict=True, reason="#878: a driver profile holds no nationality to keep")
+@pytest.mark.parametrize(
+    ("kept", "absorbed", "holds"),
+    [
+        pytest.param("French", None, "French", id="the-kept-one-s"),
+        pytest.param(None, "British", "British", id="else-the-absorbed-one-s"),
+        pytest.param("French", "British", "French", id="both-held-the-kept-one-s"),
+    ],
+)
+async def test_a_merge_keeps_the_kept_driver_s_nationality_else_the_other_s(
+    tmp_path, kept, absorbed, holds
+):
+    """A is seated in the live season and holds *kept* as his nationality (French, or none); B
+    signed up and was rejected, and holds *absorbed* (British, or none). `/driver reassign` makes
+    B A's current account, so B's profile joins A's. The one driver left holds A's nationality
+    where A held one, and B's where A held none."""
+    db_path = await _make_db(tmp_path)
+    a = await _profile(db_path, A, state="ASSIGNED")
+    await _seated(db_path, a, S3_PRO)
+    b = await _profile(db_path, B, state="NOT_SIGNED_UP")
+    async with get_connection(db_path) as db:
+        for profile_id, nationality in ((a, kept), (b, absorbed)):
+            await db.execute(
+                "UPDATE driver_profiles SET nationality = ? WHERE id = ?", (nationality, profile_id)
+            )
+        await db.commit()
+
+    outcome = await _reassign(db_path, A, B)
+
+    assert outcome.profile.id == a
+    async with get_connection(db_path) as db:
+        rows = await (await db.execute("SELECT id, nationality FROM driver_profiles")).fetchall()
+    assert [tuple(r) for r in rows] == [(a, holds)]
 
 
 async def test_the_absorbed_profiles_past_accounts_come_with_it(tmp_path):
