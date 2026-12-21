@@ -7,8 +7,8 @@ through it, is signup's. A fake driver is never made to answer the wizard: the h
 signup the wizard would have, with the default answers (`default_record`), and moves the driver
 through the states the wizard and the approval would, and makes the nationality the list gave
 the driver's as the approval does (a blank leaves the driver's own), with no channel, wizard row,
-review panel, role, post or timer. It runs only while signups are open: the flow is obeyed, the helper only
-speeds it up.
+review panel, role, post or timer. It runs only while signups are open: the flow is obeyed, the
+helper only speeds it up.
 
 **Both read on the connection handed**, never on one of their own, so that the judgement made in
 the save is the one the save writes under (`slots_on`, `config_on`, `window_state_on`,
