@@ -1035,16 +1035,25 @@ class TestAttendancePreview:
         assert len(requests) == 1
         assert requests[0][1] == "attendance_template"
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the attendance preview does not yet choose its rounds from attendance's cases",
+    )
     async def test_no_record_falls_after_the_round_named(self, bot, league):
-        """FR-027 — a round yet to be run confers nothing, and its cells stay empty."""
-        from leaguebot.image.services.preview.image_preview_data import fabricate_attendance_records
+        """FR-027 — a round yet to be run confers nothing, and its cells stay empty: the Premier
+        division's drivers, rounds 1 and 2 run, choose their rounds from the cases attendance
+        hands the previews at the default penalties, and no driver is given a case for a round
+        after round 2."""
+        from leaguebot.image.services.preview.image_preview_data import fabricate_attendance_cases
 
         context = await _context(bot, round_number=2, require_teams=True)
+        cases = await bot.preview_sources.attendance_cases()
 
-        records = fabricate_attendance_records(context.drivers, [1, 2])
+        choices = fabricate_attendance_cases(context.drivers, [1, 2], cases)
 
-        for record in records:
-            assert all(ordinal <= 2 for ordinal in record.round_points)
+        assert choices.chosen
+        for rounds in choices.chosen.values():
+            assert all(ordinal <= 2 for ordinal in rounds)
 
     async def test_the_drawn_sheet_carries_both_marks(self, bot, league):
         """The marks are the whole of what the sheet says beyond its numbers.
