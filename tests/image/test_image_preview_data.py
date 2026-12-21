@@ -889,6 +889,42 @@ class TestAttendanceFabrication:
             assert (at_limit.round_points.get(round_count) or 0) > 0, case
             assert all(record.sanction is None for record in records), case
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the preview's near drivers stand one and two points short, not two level",
+    )
+    def test_two_drivers_stand_level_two_points_short_of_the_limit(self):
+        """Two drivers stand level two points short of the limit, carrying the approached mark,
+        or one point short where the limit is two (a single round run). Two points short is
+        what the driver who sat out the first round can still reach over the rounds left, so in
+        a field of four, previewed after two to five rounds, that driver is still drawn: one
+        record holds cells but none for the first round, its total read off them."""
+        for driver_count, round_count in (
+            (4, 1), (4, 2), (20, 1), (20, 2), (20, 12), (20, 24),
+        ):
+            records, limit = self._sheet(driver_count, round_count)
+            case = f"{driver_count} drivers over {round_count} rounds"
+            short = limit - 1 if limit == 2 else limit - 2
+
+            level = [record for record in records if record.total == short]
+            if limit == 2:
+                assert len(level) >= 2, case
+            else:
+                assert len(level) == 2, case
+
+        for round_count in range(2, 6):
+            records, _limit = self._sheet(4, round_count)
+            case = f"4 drivers over {round_count} rounds"
+
+            sat_out = [
+                record for record in records
+                if record.round_points and 1 not in record.round_points
+            ]
+            assert len(sat_out) == 1, case
+            assert sat_out[0].total == sum(
+                value or 0 for value in sat_out[0].round_points.values()
+            ), case
+
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
 
