@@ -43,9 +43,6 @@ from tests.support.season_league import (
 )
 from tests.support.settings_league import audit_rows, log_lines
 
-_XFAIL = ("#840: the line stating a total set at a return names the driver by mention alone, "
-          "not by their name on the server and then their mention")
-
 #: Pro's Reserve team, made by `_confirmed_into` where Max goes back as a reserve.
 PRO_RESERVE = 35
 
@@ -241,18 +238,12 @@ def _returned_at(league) -> str:
 @pytest.mark.parametrize(
     "how, limit, total",
     [
-        pytest.param("confirmation", 6, 5, id="mid-season confirmation",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
-        pytest.param("assign", 6, 5, id="assign confirmed at once",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
-        pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
-        pytest.param("move", 6, 5, id="move from Am into Pro",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
-        pytest.param("reserve", 6, 5, id="mid-season confirmation into Pro's Reserve team",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
-        pytest.param("confirmation", 4, 3, id="limit lowered to 4",
-                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("confirmation", 6, 5, id="mid-season confirmation"),
+        pytest.param("assign", 6, 5, id="assign confirmed at once"),
+        pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line"),
+        pytest.param("move", 6, 5, id="move from Am into Pro"),
+        pytest.param("reserve", 6, 5, id="mid-season confirmation into Pro's Reserve team"),
+        pytest.param("confirmation", 4, 3, id="limit lowered to 4"),
         pytest.param("confirmation", 9, 7, id="limit raised to 9"),
     ],
 )
@@ -524,7 +515,6 @@ async def _limit_lowered_and_sacked_on_the_same_row(league) -> None:
     await _auto_sacked_again(league, 2)
 
 
-@pytest.mark.xfail(strict=True, reason=_XFAIL)
 @pytest.mark.parametrize(
     "sacked_again, number, limit, was, total",
     [

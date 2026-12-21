@@ -123,7 +123,7 @@ from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 from leaguebot.core.utils.season_gate import PLACEMENT_STAGES
 
 if TYPE_CHECKING:
@@ -433,15 +433,20 @@ def _change(
             then=tuple(steps),
         )
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Write the line that records the change, with what was not done."""
+    async def closing_line(ctx: StepContext) -> StepResult:
+        """Write the line that records the change, with what was not done.
+
+        It is an ACT step, holding no connection, because it names the modules' lines as the log
+        channel names a member (`name_mentions`), which asks the guild."""
         result = _saved_result(ctx)
         if result is None:
             return StepResult(result={"closed": True})
         line = (
             f"{ctx.named} | {kind.command} | Success"
             f"{kind.details(ctx.payload, result)}"
-            + "".join(f"\n  {each}" for each in result.get("details", ()))
+            + "".join(
+                [f"\n  {await name_mentions(ctx.bot, each)}" for each in result.get("details", ())]
+            )
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
@@ -464,7 +469,7 @@ def _change(
 
     steps = {
         SAVE: Step(SAVE, StepKind.SAVE, save),
-        CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+        CLOSE: Step(CLOSE, StepKind.ACT, closing_line, describe=describe_close),
     }
     if kind.afterwards:
         if roles is None or lineups is None:

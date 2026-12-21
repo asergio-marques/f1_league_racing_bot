@@ -87,7 +87,7 @@ from leaguebot.core.services.drivers.placement_service import uncommitted_placem
 from leaguebot.core.services.drivers.seat_commits import seats_committed_on
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 
 if TYPE_CHECKING:
     from leaguebot.core.services.modules.image_drawing import ImageDrawing
@@ -401,7 +401,11 @@ def mid_season_confirm_change(
     async def reply_lost(ctx: StepContext) -> bool:
         return not ctx.reply_updatable
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+    async def close(ctx: StepContext) -> StepResult:
+        """Write the line that records the confirmation, or the refusal that ended it.
+
+        An ACT step, holding no connection, because it names the modules' lines as the log channel
+        names a member (`name_mentions`), which asks the guild."""
         if not _applied(ctx):
             refused = (_view(ctx, APPLY) or _EMPTY).result
             if refused and refused.get("refused"):
@@ -416,7 +420,9 @@ def mid_season_confirm_change(
             f"{ctx.named} | /season placements-review | Confirmed\n"
             f"  season: Season #{applied.get('season_number', ctx.payload['season_number'])}\n"
             f"  placements: {applied.get('placements', 0)}"
-            + "".join(f"\n  {each}" for each in applied.get("details", ()))
+            + "".join(
+                [f"\n  {await name_mentions(ctx.bot, each)}" for each in applied.get("details", ())]
+            )
             + "".join(f"\n  not done: {each}" for each in _left(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
@@ -486,7 +492,7 @@ def mid_season_confirm_change(
             TELL_REVIEW_CHANNEL, StepKind.ACT, tell_review_channel, still_due=reply_lost,
             describe=describe_tell,
         ),
-        CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+        CLOSE: Step(CLOSE, StepKind.ACT, close, describe=describe_close),
     }
     return ChangeType(
         kind=KIND,

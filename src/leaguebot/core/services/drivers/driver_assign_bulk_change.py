@@ -95,7 +95,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 
 DRIVER_ASSIGN_BULK = "core.driver_assign_bulk"
 
@@ -291,8 +291,11 @@ def driver_assign_bulk_change(
             then=tuple(steps),
         )
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Write the line that records the change: the count, and each placement in list order."""
+    async def close(ctx: StepContext) -> StepResult:
+        """Write the line that records the change: the count, and each placement in list order.
+
+        An ACT step, holding no connection, because it names the modules' lines as the log channel
+        names a member (`name_mentions`), which asks the guild."""
         saved = _saved(ctx)
         if saved is None:
             return StepResult(result={"closed": True})
@@ -305,7 +308,9 @@ def driver_assign_bulk_change(
                 + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed
             )
-            + "".join(f"\n  {each}" for each in saved.get("details", ()))
+            + "".join(
+                [f"\n  {await name_mentions(ctx.bot, each)}" for each in saved.get("details", ())]
+            )
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
@@ -339,7 +344,7 @@ def driver_assign_bulk_change(
         opening=(PlannedStep(SAVE), PlannedStep(CLOSE)),
         steps={
             SAVE: Step(SAVE, StepKind.SAVE, save),
-            CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+            CLOSE: Step(CLOSE, StepKind.ACT, close, describe=describe_close),
             **steps_after_save(roles, lineups, now, PLACEMENT_REASON),
         },
         check=check,

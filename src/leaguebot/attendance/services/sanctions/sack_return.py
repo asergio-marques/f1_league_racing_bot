@@ -159,9 +159,11 @@ async def _set_total_on(
 async def _line_on(
     db: aiosqlite.Connection, seat: CommittedSeat, total: int, was: int, limit: int
 ) -> str:
-    """The line stating a total set: ``attendance total in Pro: <@id> (name) set to 5 (was 7), the
+    """The line stating a total set: ``attendance total in Pro: <@id> set to 5 (was 7), the
     auto-sack limit being 6``. The driver holds the seat the save just committed, so they are among
-    the division's seat holders."""
+    the division's seat holders. A fake driver's test name stands beside the mention; the mention
+    of any driver is named as the log channel names a member by the change's closing step
+    (`log_lines.name_mentions`), the save holding no guild to ask."""
     division = await division_on(db, seat.division_id)
     holders: dict[int, SeatHolder] = {
         holder.profile_id: holder

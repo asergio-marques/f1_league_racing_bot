@@ -17,6 +17,9 @@ lines, so that each standard line is formed in one place:
 name for the person reading the channel, the mention for the account it was. A member no longer
 on the server is named by mention alone, and a line with nobody recorded as "a member".
 
+A line a module wrote inside a save, which holds no guild to ask, carries the bare mention, and the change's
+closing step names it (`name_mentions`).
+
 **Neither ever raises.** Each runs where the command is already ending, and each half is
 attempted on its own: a log channel that cannot be written must not cost the member their
 answer, nor a reply that cannot be sent cost the league its record. A failure of either is
@@ -79,6 +82,21 @@ async def name_of_member(bot: Any, member_id: int | None) -> str:
     except Exception:  # noqa: BLE001 — the mention alone still names them
         log.warning("could not look up member %s on the league's server", member_id, exc_info=True)
     return member_named(getattr(member, "display_name", None), int(member_id))
+
+
+_USER_MENTION = re.compile(r"<@!?(\d+)>")
+
+
+async def name_mentions(bot: Any, text: str) -> str:
+    """*text* with every user mention in it named as the log channel names a member.
+
+    For a line a module wrote inside a save, which holds no guild to ask: it writes the mention and
+    the change's closing step, which has the bot, names it, "Alex (<@4242>)" (`name_of_member`). A
+    member no longer on the server stays a mention alone. Never raises, as `name_of_member` does not.
+    """
+    ids = sorted({int(found) for found in _USER_MENTION.findall(text)})
+    names = {str(each): await name_of_member(bot, each) for each in ids}
+    return _USER_MENTION.sub(lambda found: names[str(int(found[1]))], text)
 
 
 _CODE_SPAN = re.compile(r"`([^`]*)`")
