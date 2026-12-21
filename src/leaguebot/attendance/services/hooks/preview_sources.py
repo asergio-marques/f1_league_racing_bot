@@ -13,7 +13,11 @@ preview draws rows in an order attendance owns and the image module works out no
 sanctions its rule owes a sheet's totals: whether a round sanctions anyone at all
 (`sanctions_judged_at`: never at a division's last round, nor after a cancelled one) and whom
 `sanction_owed` names at the totals handed it, so that a preview marks no driver sacked by a
-rule of its own. Both read nothing.
+rule of its own. And the cases a round is scored by, with the points `_net_points` gives each at
+the league's penalties (`attendance_cases`, whether or not the module is on), and its scoring of
+the cases a preview chose, into each cell and running total (`attendance_scored`): both read the
+penalties through `penalties_on`, the defaults standing where the league's let no round confer a
+point. The sanctions read nothing.
 """
 from __future__ import annotations
 
