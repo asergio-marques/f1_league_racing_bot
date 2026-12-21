@@ -37,7 +37,7 @@ record's, the log lines', the open confirmations' and the migrations' own record
 | `team_role_configs` | the Discord role of one team on the list | `team_name UNIQUE`; `uq_team_role_configs_role_id` |
 | `team_instances` | a division's copy of one team on the list | `UNIQUE (division_id, name)` |
 | `team_seats` | one seat of a division's team, and who holds it | `UNIQUE (team_instance_id, seat_number)` |
-| `driver_profiles` | one driver | `discord_user_id UNIQUE`; `nationality` the driver's one: a copy of the approved signup's answer, or itself the record where a league manager set it ("The driver profile and its accounts") |
+| `driver_profiles` | one driver, and the one nationality they hold: a copy of the approved signup's answer, or itself the record where a league manager set it ("The driver profile and its accounts") | `discord_user_id UNIQUE` |
 | `driver_accounts` | one Discord account a driver has held | `discord_user_id UNIQUE`; written by triggers |
 | `driver_history_entries` | a driver's result in one division of a past season | unique over profile, season number and division name |
 | `driver_season_assignments` | a driver's placement in a division of a season | `committed` filled by a trigger when inserted empty |
