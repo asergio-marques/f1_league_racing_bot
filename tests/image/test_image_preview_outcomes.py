@@ -1291,19 +1291,19 @@ class TestAttendancePreview:
         """The Premier division's sheet after round 2, as `/images test attendance` previews it:
         its rows run from most points down, and drivers level on points stand in the order of
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
-        round orders them (image spec, Attendance, Test data). Once as the division stands, each
-        driver named after their team, where the two drivers level on points share Bluewave.
-        The driver marked Sacked is drawn holding no seat, which ranks after the reserve team.
-        Once with Bluewave's first driver moved to a third seat in Redline and renamed Zed, and
-        Bluewave's second, the one marked Sacked, renamed Abe: the two level on points are then
-        Zed of Redline and Abe holding no seat, ordered one way by seat (Zed first) and the other
-        way by name (Abe first). Once with Bluewave given three more seated drivers, its first
-        renamed Zed and Redline's second renamed Abe: those two are level on 1 point, neither of
-        them the driver marked Sacked, and are ordered one way by team (Zed, Bluewave, first) and
-        the other way by name (Abe first). Once with Bluewave's first driver moved to the reserve
-        team and renamed Abe, Bluewave renamed Williams and its second driver Zed: the preview
-        marks Sacked a driver of a named team, so Zed is drawn holding no seat and Abe keeps the
-        reserve row, and holding no seat ranks after the reserve team, so Abe is drawn first."""
+        round orders them (image spec, Attendance, Test data). One driver stands alone on the
+        limit and is drawn holding no seat; the two level two points short of it are Redline's
+        second driver and Bluewave's first. Once as the division stands, each driver named after
+        their team, so that team and name agree (Bluewave 1 first). Once with Bluewave's first
+        driver renamed Zed and Redline's second renamed Abe: the two level are then ordered one
+        way by team (Zed, Bluewave, first) and the other way by name (Abe first). Once with
+        Bluewave given three more seated drivers, its first renamed Zed and Redline's second
+        renamed Abe: those two are level on 1 point, below the pair short of the limit, and are
+        ordered one way by team (Zed first) and the other way by name (Abe first). Once with
+        Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
+        Williams and its second driver Zed: the two level are then Zed of Williams and Abe of the
+        reserve team, and the reserve team ranks after every named team, whatever its name, so
+        Zed is drawn first though both team and name would put Abe first."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
@@ -1349,30 +1349,30 @@ class TestAttendancePreview:
                         (new_name, old_name),
                     )
                 await db.commit()
-        elif case != "names-follow-teams":
+        elif case == "names-against-teams":
             async with get_connection(db_path) as db:
-                if case == "names-against-teams":
+                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
                     await db.execute(
-                        "UPDATE team_instances SET max_seats = 3 WHERE name = 'Redline'"
+                        "UPDATE signup_records SET server_display_name = ? "
+                        "WHERE server_display_name = ?",
+                        (new_name, old_name),
                     )
-                    cursor = await db.execute(
-                        "INSERT INTO team_seats (team_instance_id, seat_number) "
-                        "SELECT id, 3 FROM team_instances WHERE name = 'Redline'"
-                    )
-                else:
-                    cursor = await db.execute(
-                        "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
-                        "is_reserve) VALUES (?, 'Reserve', 'Reserve', 1, 1)",
-                        (league,),
-                    )
-                    cursor = await db.execute(
-                        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)",
-                        (cursor.lastrowid,),
-                    )
-                    await db.execute(
-                        "UPDATE team_instances SET name = 'Williams', full_name = 'Williams' "
-                        "WHERE name = 'Bluewave'"
-                    )
+                await db.commit()
+        elif case == "reserve-against-name":
+            async with get_connection(db_path) as db:
+                cursor = await db.execute(
+                    "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
+                    "is_reserve) VALUES (?, 'Reserve', 'Reserve', 1, 1)",
+                    (league,),
+                )
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)",
+                    (cursor.lastrowid,),
+                )
+                await db.execute(
+                    "UPDATE team_instances SET name = 'Williams', full_name = 'Williams' "
+                    "WHERE name = 'Redline'"
+                )
                 await db.execute(
                     "UPDATE driver_season_assignments SET team_seat_id = ? "
                     "WHERE driver_profile_id = (SELECT p.id FROM driver_profiles p "
@@ -1380,12 +1380,7 @@ class TestAttendancePreview:
                     "WHERE s.server_display_name = 'Bluewave 1')",
                     (cursor.lastrowid,),
                 )
-                renames = (
-                    (("Bluewave 1", "Zed"), ("Bluewave 2", "Abe"))
-                    if case == "names-against-teams"
-                    else (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed"))
-                )
-                for old_name, new_name in renames:
+                for old_name, new_name in (("Bluewave 1", "Abe"), ("Redline 2", "Zed")):
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -1422,7 +1417,7 @@ class TestAttendancePreview:
             ]
         if case == "reserve-against-name":
             assert [(a[2:], b[2:]) for a, b in level] == [
-                (("reserve", "abe"), ("unseated", "zed"))
+                (("williams", "zed"), ("reserve", "abe"))
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 
