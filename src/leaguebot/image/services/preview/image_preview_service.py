@@ -1212,7 +1212,7 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
     # Attendance's rule names the drivers sanctioned at the totals as the round stands, and
     # again at the totals the sheet carried at the round a sanction stands from.
 
-    async def sanctions_at(totals: dict[int, int], round_number: int) -> dict[int, str]:
+    def sanctions_at(totals: dict[int, int], round_number: int) -> dict[int, str]:
         return services.preview_sources.attendance_sanctions(
             totals,
             reserve_keys,
@@ -1222,11 +1222,11 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
             live_round_numbers=live,
         )
 
-    owed = await sanctions_at({record.key: record.total for record in records}, judged_at)
+    owed = sanctions_at({record.key: record.total for record in records}, judged_at)
     if standing_through is not None:
         owed = {
             **owed,
-            **await sanctions_at(
+            **sanctions_at(
                 {record.key: total_through(record.key, standing_through) for record in records},
                 number_of[standing_through],
             ),
