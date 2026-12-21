@@ -791,12 +791,69 @@ class TestStandingsSubstitution:
 # ---------------------------------------------------------------------------
 
 
+#: Why a test of the attendance fabrication fails until slice 5 of #840 is built.
+_CASES_UNBUILT = (
+    "#840: the attendance preview does not yet choose each driver's rounds from the cases "
+    "attendance hands it"
+)
+
+
+def _cases(table):
+    """A stub of the cases attendance hands the previews (`PreviewSources.attendance_cases`),
+    from *table*: each case's key to its points, whether a pardon waived it in full and whether
+    it is a reserve's round distributed into a seat."""
+    from types import SimpleNamespace
+
+    return tuple(
+        SimpleNamespace(key=key, points=points, pardoned=pardoned, distributed=distributed)
+        for key, (points, pardoned, distributed) in table.items()
+    )
+
+
+#: The cases at the module's default penalties, 1 for no answer, 1 for absent, 1 for a no-show:
+#: a full-time round confers 0, 1 or 2.
+_AT_DEFAULTS = _cases({
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (1, False, False),
+    "no_answer_absent": (2, False, False),
+    "no_show": (1, False, False),
+    "declined_absent": (1, False, False),
+    "tentative_absent": (1, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (1, False, True),
+})
+
+#: The cases at penalties of 2 for no answer, 3 for absent and 4 for a no-show: a full-time
+#: round confers 0, 2, 3, 4 or 5.
+_AT_2_3_4 = _cases({
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (2, False, False),
+    "no_answer_absent": (5, False, False),
+    "no_show": (4, False, False),
+    "declined_absent": (3, False, False),
+    "tentative_absent": (3, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (4, False, True),
+})
+
+
+def _most_a_round_confers(cases) -> int:
+    """The most one full-time round confers among *cases*."""
+    return max(case.points for case in cases if not case.distributed)
+
+
 class TestAttendanceFabrication:
     """A preview sheet must exercise both marks and the absence of one.
 
     Totals cut from one narrow band draw a column of identical numbers under a single mark —
     a picture that tells a manager judging the template nothing about the two marks, the
     unmarked row, or how the sheet orders a field that actually differs.
+
+    The fabrication chooses how each driver's rounds went from the cases attendance hands it, and
+    attendance scores them: these tests score the choices as attendance does, each cell the
+    chosen case's points and each total their sum, over stub cases at two sets of penalties.
     """
 
     @staticmethod
@@ -814,19 +871,35 @@ class TestAttendanceFabrication:
 
         return {mark_for(record.total, limit) for record in records}
 
-    def _sheet(self, driver_count: int, round_count: int):
+    @staticmethod
+    def _choose(driver_count: int, round_count: int, cases, **kwargs):
         from leaguebot.image.services.preview.image_preview_data import (
-            fabricate_attendance_limit,
-            fabricate_attendance_records,
+            fabricate_attendance_cases,
         )
 
         ordinals = list(range(1, round_count + 1))
-        limit = fabricate_attendance_limit(ordinals)
-        records = fabricate_attendance_records(
-            self._drivers(driver_count), ordinals, limit
+        return fabricate_attendance_cases(
+            TestAttendanceFabrication._drivers(driver_count), ordinals, cases, **kwargs
         )
-        return records, limit
 
+    @staticmethod
+    def _scored(chosen, cases):
+        """One record per driver, in driver order, each cell the chosen case's points and the
+        total their sum, as attendance scores the choices where no cap is held."""
+        from leaguebot.image.services.aspects.image_attendance_service import DriverRecord
+
+        points = {case.key: case.points for case in cases}
+        records = []
+        for key in sorted(chosen):
+            cells = {ordinal: points[case] for ordinal, case in chosen[key].items()}
+            records.append(DriverRecord(key=key, total=sum(cells.values()), round_points=cells))
+        return records
+
+    def _sheet(self, driver_count: int, round_count: int, cases=_AT_DEFAULTS, **kwargs):
+        choices = self._choose(driver_count, round_count, cases, **kwargs)
+        return self._scored(choices.chosen, cases), choices.limit
+
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_marks_survive_a_field_of_four_and_a_single_round_run(self):
         """A preview is asked for at round one as often as at round twelve."""
         from leaguebot.image.services.aspects.image_attendance_service import MARK_NEAR, MARK_REACHED
@@ -839,41 +912,59 @@ class TestAttendanceFabrication:
                 f"{driver_count} drivers over {round_count} rounds"
             )
 
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_totals_are_not_all_alike(self):
         records, _limit = self._sheet(20, 12)
 
         assert len({record.total for record in records}) >= 10
 
-    def test_a_total_never_disagrees_with_the_cells_beneath_it(self):
-        """The mark is read off the total and the row off the cells: they are one number."""
-        records, _limit = self._sheet(20, 12)
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
+    )
+    def test_every_case_chosen_is_one_the_cases_offer(self, cases):
+        """Twenty drivers over twelve rounds, no reserve among them: every driver is given a
+        choice, every round chosen is one run, and every case chosen is one of the cases handed,
+        none of them a reserve's round distributed into a seat."""
+        choices = self._choose(20, 12, cases)
+        offered = {case.key: case for case in cases}
 
-        for record in records:
-            assert record.total == sum(
-                value or 0 for value in record.round_points.values()
-            )
+        assert sorted(choices.chosen) == list(range(1, 21))
+        for key, rounds in choices.chosen.items():
+            assert set(rounds) <= set(range(1, 13)), key
+            for case in rounds.values():
+                assert case in offered, key
+                assert not offered[case].distributed, key
 
-    def test_no_round_confers_more_than_a_round_can(self):
-        from leaguebot.image.services.preview.image_preview_data import MAX_ROUND_PENALTY
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
+    )
+    def test_no_round_confers_more_than_a_round_can(self, cases):
+        """Twenty drivers over twelve rounds: every cell is the points of a case handed, and the
+        most one full-time round confers (2 at the defaults, 5 at penalties of 2, 3 and 4) is
+        drawn in at least one cell and exceeded in none."""
+        records, _limit = self._sheet(20, 12, cases)
+        values = {value for record in records for value in record.round_points.values()}
 
-        records, _limit = self._sheet(20, 12)
-        values = {
-            value or 0 for record in records for value in record.round_points.values()
-        }
+        assert values <= {case.points for case in cases}
+        assert max(values) == _most_a_round_confers(cases)
 
-        assert values == set(range(MAX_ROUND_PENALTY + 1))
-
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
+    )
     def test_one_driver_stands_at_the_limit_holding_the_greatest_total_reached_in_the_last_round_run(
-        self,
+        self, cases
     ):
         """Attendance sanctions every driver at or over the limit, so the totals hold exactly one
         driver there, and nobody past it: that driver holds the greatest total and reaches the
-        limit in the last round run, their cell there filled. The fabrication marks no sanction
-        of its own: whom attendance would sanction is asked of attendance."""
+        limit in the last round run, their cell there filled. Whom attendance would sanction is
+        asked of attendance, not chosen here."""
         for driver_count, round_count in (
             (4, 1), (4, 2), (20, 1), (20, 2), (20, 12), (20, 24),
         ):
-            records, limit = self._sheet(driver_count, round_count)
+            records, limit = self._sheet(driver_count, round_count, cases)
             case = f"{driver_count} drivers over {round_count} rounds"
 
             reached = [record for record in records if record.total >= limit]
@@ -882,18 +973,25 @@ class TestAttendanceFabrication:
             assert at_limit.total == limit, case
             assert at_limit.total == max(record.total for record in records), case
             assert (at_limit.round_points.get(round_count) or 0) > 0, case
-            assert all(record.sanction is None for record in records), case
 
-    def test_two_drivers_stand_level_two_points_short_of_the_limit(self):
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases, sat_out_rounds",
+        [(_AT_DEFAULTS, range(2, 6)), (_AT_2_3_4, range(3, 6))],
+        ids=["default-penalties", "penalties-2-3-4"],
+    )
+    def test_two_drivers_stand_level_two_points_short_of_the_limit(self, cases, sat_out_rounds):
         """Two drivers stand level two points short of the limit, carrying the approached mark,
-        or one point short where the limit is two (a single round run). Two points short is
-        what the driver who sat out the first round can still reach over the rounds left, so in
-        a field of four, previewed after two to five rounds, that driver is still drawn: one
-        record holds cells but none for the first round, its total read off them."""
+        or one point short where the limit is two (a single round run at the defaults). Two
+        points short is what the driver who sat out the first round can still reach over the
+        rounds left, so in a field of four that driver is still drawn: after two to five rounds
+        at the defaults, and after three to five at penalties of 2, 3 and 4, where eight points
+        cannot be made in the one round left after two. One record holds cells but none for the
+        first round."""
         for driver_count, round_count in (
             (4, 1), (4, 2), (20, 1), (20, 2), (20, 12), (20, 24),
         ):
-            records, limit = self._sheet(driver_count, round_count)
+            records, limit = self._sheet(driver_count, round_count, cases)
             case = f"{driver_count} drivers over {round_count} rounds"
             short = limit - 1 if limit == 2 else limit - 2
 
@@ -903,8 +1001,8 @@ class TestAttendanceFabrication:
             else:
                 assert len(level) == 2, case
 
-        for round_count in range(2, 6):
-            records, _limit = self._sheet(4, round_count)
+        for round_count in sat_out_rounds:
+            records, _limit = self._sheet(4, round_count, cases)
             case = f"4 drivers over {round_count} rounds"
 
             sat_out = [
@@ -912,34 +1010,29 @@ class TestAttendanceFabrication:
                 if record.round_points and 1 not in record.round_points
             ]
             assert len(sat_out) == 1, case
-            assert sat_out[0].total == sum(
-                value or 0 for value in sat_out[0].round_points.values()
-            ), case
 
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
+    )
     def test_a_driver_sanctioned_at_an_earlier_round_reaches_the_limit_there_and_holds_nothing_after(
-        self,
+        self, cases
     ):
         """At a division's last round nobody is sanctioned, so the sheet shows a sanction standing
-        from the latest round run before it: a field of twenty after 4 and after 12 rounds, the
-        limit seeded from the rounds before the last and *standing_through* naming the round
-        before the last. Two drivers stand on the limit and nobody past it: one reaches it at
-        that earlier round, their cell there filled, and holds no record after it, as a sacked
-        driver called to no later round does; the other reaches it in the last round run, their
-        cell there filled. Neither record carries a sanction of the fabrication's own."""
-        from leaguebot.image.services.preview.image_preview_data import (
-            fabricate_attendance_limit,
-            fabricate_attendance_records,
-        )
-
+        from the latest round run before it: a field of twenty after 4 and after 12 rounds,
+        *standing_through* naming the round before the last, and the limit the one the rounds
+        before the last would set. Two drivers stand on the limit and nobody past it: one
+        reaches it at that earlier round, their cell there filled, and holds no record after it,
+        as a sacked driver called to no later round does; the other reaches it in the last round
+        run, their cell there filled."""
         for round_count in (4, 12):
-            ordinals = list(range(1, round_count + 1))
-            standing_through = ordinals[-2]
-            limit = fabricate_attendance_limit(ordinals[:-1])
-            records = fabricate_attendance_records(
-                self._drivers(20), ordinals, limit, standing_through=standing_through
+            standing_through = round_count - 1
+            records, limit = self._sheet(
+                20, round_count, cases, standing_through=standing_through
             )
             case = f"20 drivers over {round_count} rounds"
 
+            assert limit == self._choose(20, round_count - 1, cases).limit, case
             reached = [record for record in records if record.total >= limit]
             assert len(reached) == 2, case
             assert all(record.total == limit for record in reached), case
@@ -951,33 +1044,39 @@ class TestAttendanceFabrication:
             assert (standing[0].round_points.get(standing_through) or 0) > 0, case
             (latest,) = [record for record in reached if record is not standing[0]]
             assert (latest.round_points.get(round_count) or 0) > 0, case
-            assert all(record.sanction is None for record in records), case
 
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
 
         assert any(not record.round_points for record in records)
 
-    def test_the_limit_falls_to_what_the_rounds_run_can_confer(self):
-        """Ten points over one round run would leave every row unmarked."""
-        from leaguebot.image.services.preview.image_preview_data import (
-            MAX_ROUND_PENALTY,
-            NOMINAL_ATTENDANCE_LIMIT,
-            fabricate_attendance_limit,
-        )
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases, limits",
+        [(_AT_DEFAULTS, (2, 4, 10)), (_AT_2_3_4, (5, 10, 10))],
+        ids=["default-penalties", "penalties-2-3-4"],
+    )
+    def test_the_limit_falls_to_what_the_rounds_run_can_confer(self, cases, limits):
+        """Ten points over one round run would leave every row unmarked, so the limit is the most
+        one full-time round confers times the rounds run, and no more than ten: at the defaults,
+        2 after one round, 4 after two and 10 after twelve; at penalties of 2, 3 and 4, where a
+        round confers up to 5, 5 after one round, 10 after two and 10 after twelve."""
+        assert tuple(
+            self._choose(20, round_count, cases).limit for round_count in (1, 2, 12)
+        ) == limits
 
-        assert fabricate_attendance_limit([1]) == MAX_ROUND_PENALTY
-        assert fabricate_attendance_limit([1, 2]) == 2 * MAX_ROUND_PENALTY
-        assert fabricate_attendance_limit(range(1, 13)) == NOMINAL_ATTENDANCE_LIMIT
-
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_records_are_the_same_on_every_invocation(self):
-        """A manager comparing two drawings needs the same numbers in both."""
-        first, _limit = self._sheet(20, 12)
-        second, _limit = self._sheet(20, 12)
+        """A manager comparing two drawings needs the same numbers in both: the same limit and
+        the same case chosen for every driver's every round, twenty drivers over twelve rounds."""
+        first = self._choose(20, 12, _AT_DEFAULTS)
+        second = self._choose(20, 12, _AT_DEFAULTS)
 
-        assert [(r.key, r.total, dict(r.round_points)) for r in first] == [
-            (r.key, r.total, dict(r.round_points)) for r in second
-        ]
+        assert first.limit == second.limit
+        assert {key: dict(rounds) for key, rounds in first.chosen.items()} == {
+            key: dict(rounds) for key, rounds in second.chosen.items()
+        }
 
 
 class TestFabricatedTyreCompounds:
