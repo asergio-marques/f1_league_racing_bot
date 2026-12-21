@@ -791,13 +791,6 @@ class TestStandingsSubstitution:
 # ---------------------------------------------------------------------------
 
 
-#: Why a test of the attendance fabrication fails until slice 5 of #840 is built.
-_CASES_UNBUILT = (
-    "#840: the attendance preview does not yet choose each driver's rounds from the cases "
-    "attendance hands it"
-)
-
-
 def _cases(table):
     """A stub of the cases attendance hands the previews (`PreviewSources.attendance_cases`),
     from *table*: each case's key to its points, whether a pardon waived it in full and whether
@@ -928,7 +921,6 @@ class TestAttendanceFabrication:
         choices = self._choose(driver_count, round_count, cases, **kwargs)
         return self._scored(choices.chosen, cases), choices.limit
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_marks_survive_a_field_of_four_and_a_single_round_run(self):
         """A preview is asked for at round one as often as at round twelve."""
         from leaguebot.image.services.aspects.image_attendance_service import MARK_NEAR, MARK_REACHED
@@ -941,13 +933,11 @@ class TestAttendanceFabrication:
                 f"{driver_count} drivers over {round_count} rounds"
             )
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_totals_are_not_all_alike(self):
         records, _limit = self._sheet(20, 12)
 
         assert len({record.total for record in records}) >= 10
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
     )
@@ -965,7 +955,6 @@ class TestAttendanceFabrication:
                 assert case in offered, key
                 assert not offered[case].distributed, key
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
     )
@@ -979,7 +968,6 @@ class TestAttendanceFabrication:
         assert values <= {case.points for case in cases}
         assert max(values) == _most_a_round_confers(cases)
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
     )
@@ -1003,7 +991,6 @@ class TestAttendanceFabrication:
             assert at_limit.total == max(record.total for record in records), case
             assert (at_limit.round_points.get(round_count) or 0) > 0, case
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases, sat_out_rounds",
         [(_AT_DEFAULTS, range(2, 6)), (_AT_2_3_4, range(3, 6))],
@@ -1040,7 +1027,6 @@ class TestAttendanceFabrication:
             ]
             assert len(sat_out) == 1, case
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
     )
@@ -1074,13 +1060,11 @@ class TestAttendanceFabrication:
             (latest,) = [record for record in reached if record is not standing[0]]
             assert (latest.round_points.get(round_count) or 0) > 0, case
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
 
         assert any(not record.round_points for record in records)
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
     )
@@ -1115,7 +1099,6 @@ class TestAttendanceFabrication:
             if case in pardoned
         ]
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases, distributed_case",
         [
@@ -1150,7 +1133,6 @@ class TestAttendanceFabrication:
                 if set(rounds.values()) & distributed
             ] == [18], case
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_a_target_the_penalties_cannot_make_falls_to_the_greatest_they_can(self):
         """Penalties of nothing for no answer, 3 for absent and 3 for a no-show make every round
         that confers anything confer 3, so totals go up in threes. Over three rounds run the limit
@@ -1174,7 +1156,6 @@ class TestAttendanceFabrication:
                 assert totals.count(6) >= 2, case
             assert self._marks(records, limit) == {MARK_REACHED, None}, case
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
         "cases, limits",
         [(_AT_DEFAULTS, (2, 4, 10)), (_AT_2_3_4, (5, 10, 10))],
@@ -1189,7 +1170,6 @@ class TestAttendanceFabrication:
             self._choose(20, round_count, cases).limit for round_count in (1, 2, 12)
         ) == limits
 
-    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     def test_the_records_are_the_same_on_every_invocation(self):
         """A manager comparing two drawings needs the same numbers in both: the same limit and
         the same case chosen for every driver's every round, twenty drivers over twelve rounds."""

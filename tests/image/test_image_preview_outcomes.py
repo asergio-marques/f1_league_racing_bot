@@ -1041,10 +1041,6 @@ class TestAttendancePreview:
         assert len(requests) == 1
         assert requests[0][1] == "attendance_template"
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the attendance preview does not yet choose its rounds from attendance's cases",
-    )
     async def test_no_record_falls_after_the_round_named(self, bot, league):
         """FR-027 — a round yet to be run confers nothing, and its cells stay empty: the Premier
         division's drivers, rounds 1 and 2 run, choose their rounds from the cases attendance
