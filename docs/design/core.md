@@ -332,7 +332,10 @@ laid out"). `round_progress.py` holds the records a module answers `round_progre
 `RoundProgress` (its heading, its own word for the round, its steps and its sessions),
 `StepProgress`, `StepState` (done, pending, passed over, in hand), `SessionProgress` and
 `SessionState`, as `RoundLead` is the plain record of a timer; they name no module and no kind of
-timer. `placement.py` holds what the modules answer `seats_committed` with, declared as `TestModePart` is: `CommittedSeat`, a seat a save committed (a driver's profile id and a division's id), and `SeatsCommittedPart`, a module's audit entries and the lines its log line carries.
+timer. `placement.py` holds the plain data of `seats_committed`, declared as `TestModePart` is:
+`CommittedSeat`, the seat core hands the modules (a driver's profile id and a division's id), and
+`SeatsCommittedPart`, what each module answers with (its audit entries and the lines its log line
+carries).
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices and the nationalities a command's autocomplete offers
@@ -490,7 +493,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | before it: one `delete_messages` for every message of the review (`bulk_delete`), then, unless the review was confirmed, `post_expiry` |
 | `season.configuration.confirm` | ✅ Confirm configuration | the stage, signup's kept settings, the audit entry | — |
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
-| `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing, the audit entries the modules' part hands back after its own | roles, lineups |
+| `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing, the audit entries the modules' part hands back after its own, its details stated beneath the change's log line, the closing step (one holding no connection) naming each mention in them as the log channel names a member | roles, lineups |
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
 | `core.driver_*` (the other eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each; a save that commits a seat (`core.driver_assign` confirmed at once, `core.driver_assign_bulk`'s confirmed lines, `core.driver_move` into another division) also writes the audit entries the modules' part of `seats_committed` hands back, and states its details beneath the change's log line, the closing step (one holding no connection) naming each mention in them as the log channel names a member | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none; `core.driver_reject`: role moves only; `core.driver_reassign`: role moves, the modules' jobs and the portrait's discard, no lineup) |
 | `core.driver_nationality` | `/driver nationality` | the profile's nationality and the audit entry, judged again on the save's connection | — |
@@ -1131,11 +1134,13 @@ the capacity guard runs after, on the lines judged sound. Neither can run in a s
 connection"), so both run in the check alone: the capacity guard reads templates off the loop, and
 the test-mode guard opens a connection of its own. The save judges every line again on its own
 connection and then writes (`assign_on`, `profile_for_placement_on`), one `DRIVER_ASSIGN` audit
-entry per driver, as an audit entry carries one division. The confirmed lines' seats are handed to `seats_committed` once, after the last is written, and the entries the modules hand back follow the `DRIVER_ASSIGN` ones. *Rejected:* judging the list by writing it
-inside a SAVEPOINT and rolling back on a fault: a check is a read (`CheckContext`), and a save waits
-on nothing but its own connection (`architecture.md`, "While a save is open, the bot waits on nothing
-but that save's own connection"), so a trial write inside the save could not ask the templates for
-the capacity refusals.
+entry per driver, as an audit entry carries one division. The confirmed lines' seats are handed to
+`seats_committed` once, after the last is written, and the entries the modules hand back follow the
+`DRIVER_ASSIGN` ones. *Rejected:* judging the list by writing it inside a SAVEPOINT and rolling back
+on a fault: a check is a read (`CheckContext`), and a save waits on nothing but its own connection
+(`architecture.md`, "While a save is open, the bot waits on nothing but that save's own
+connection"), so a trial write inside the save could not ask the templates for the capacity
+refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
 and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
