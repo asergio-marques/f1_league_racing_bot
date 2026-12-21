@@ -1053,6 +1053,41 @@ class TestAttendanceFabrication:
 
     @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
+        "cases", [_AT_DEFAULTS, _AT_2_3_4], ids=["default-penalties", "penalties-2-3-4"]
+    )
+    def test_one_band_driver_has_a_round_a_pardon_waived_in_full(self, cases):
+        """A sheet shows a round a pardon waived in full as an empty cell, so the preview draws
+        one. Twenty drivers over twelve rounds: exactly one driver has one round chosen as a
+        round a pardon waived in full, and that driver is one of the band below the marks: they
+        hold a record for the first round (they did not sit it out), and their total stands
+        below the two drivers level short of the limit. A field of four has no such driver (one
+        holds nothing, two stand level short and one on the limit), so no pardon is drawn."""
+        pardoned = {case.key for case in cases if case.pardoned}
+
+        choices = self._choose(20, 12, cases)
+        records = {
+            record.key: record for record in self._scored(choices.chosen, cases)
+        }
+        short = choices.limit - 2
+        waived = [
+            (key, ordinal)
+            for key, rounds in choices.chosen.items()
+            for ordinal, case in rounds.items()
+            if case in pardoned
+        ]
+        assert len(waived) == 1
+        ((key, _ordinal),) = waived
+        assert 1 in records[key].round_points
+        assert records[key].total < short
+
+        small = self._choose(4, 12, cases)
+        assert not [
+            case for rounds in small.chosen.values() for case in rounds.values()
+            if case in pardoned
+        ]
+
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
         "cases, limits",
         [(_AT_DEFAULTS, (2, 4, 10)), (_AT_2_3_4, (5, 10, 10))],
         ids=["default-penalties", "penalties-2-3-4"],
