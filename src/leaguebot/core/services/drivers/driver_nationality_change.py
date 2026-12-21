@@ -5,7 +5,8 @@ A change type of its own on the league lane, registered by the builder, **carryi
 league manager named** (`driver_profile_id`, `discord_user_id`, the name the reply and the line give
 it as `driver_name`) and **the nationality asked for** (`nationality`, the canonical adjective the
 command read, or None to clear it). The nationality is written to the driver's profile through
-`set_nationality_on`, the one writer the approval of a signup and a merge use too.
+`set_nationality_on`, the writer the approval of a signup uses too (a merge writes the column in
+its own save).
 
 **The refusals are the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, in the order they come: the signup module on (the nationality is then the
