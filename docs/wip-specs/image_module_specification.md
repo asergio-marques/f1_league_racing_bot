@@ -1250,13 +1250,14 @@ These hold for every image type of the module and are stated here rather than re
 - The drivers fabricated shall include, insofar as the number of rows declared allows:
     - a driver holding no attendance points at all, every round cell of whom is empty;
     - a driver holding points conferred by more than one round;
-    - a driver holding the greatest total, standing at the point limit, carrying the annotation of a driver sacked and the mark of the limit reached, and drawn as Unseated beside the fallback of the team class, a driver sacked holding no seat;
+    - a driver holding the greatest total, the one driver standing at the point limit, having reached it in the round named, carrying the annotation of a driver sacked and the mark of the limit reached, and drawn as Unseated beside the fallback of the team class, a driver sacked holding no seat; save where the round named is the division's last, at which nobody is sanctioned (attendance specification, Updating attendance sheets): that driver is then drawn with their team, carrying the mark of the limit reached and no annotation, and a further driver is drawn who reached the point limit at the latest round run before it, holding no record after it, carrying the annotation of a driver sacked, standing from that round, and drawn as Unseated. Where no round was run before the last, no driver is drawn sacked;
     - a driver standing within two points of the point limit and short of it, carrying the mark of the limit approached, so that the two marks may be evaluated against one another and against a row carrying neither;
     - a driver a round of whom conferred points that a pardon waived in their entirety, so that the emptying of the cell of a pardoned round may be evaluated;
-    - two drivers level on totals, so that the order the final tiebreak gives drivers level, by team and then by driver, may be evaluated;
+    - two drivers level on totals, two points short of the point limit (one where the limit is two), carrying the mark of the limit approached, so that the order the final tiebreak gives drivers level, by team and then by driver, may be evaluated;
     - a driver of the reserve team distributed into a seat for one of the rounds run;
     - a driver who took no part in one of the rounds run and holds no record for it.
 - The totals fabricated shall differ across the field, spanning the point limit and the ground beneath it, so that no two marks and no unmarked row are absent from a sheet a driver count of four or more allows.
+- The annotation of a sanction shall fall on every driver the attendance module's rule would sanction, at the totals fabricated and the round each is judged at, and on no other: the preview asks it of the attendance module and decides none itself.
 - The cases listed above shall be drawn insofar as the driver count and the round count of the division named allow. None is fabricated into existence to reach one.
 - The sheet draws a driver's flag where the league accepts a nationality and draws none where it does not, as a posted sheet does.
 - Should the division named hold no team beyond the reserve team, the command shall be rejected with a clear error, as there is no sheet to be drawn.
