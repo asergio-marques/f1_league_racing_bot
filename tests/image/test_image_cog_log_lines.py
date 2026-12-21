@@ -256,12 +256,6 @@ async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
     assert time_format not in reply and date_format not in reply
 
 
-#: Why the view's module-off cases fail until #878 is built.
-_OFF_VIEW_NOT_BUILT = (
-    "#878: /images config view states no nationality switch while the module is off"
-)
-
-
 @pytest.mark.parametrize(("images_on", "config", "state"), [
     pytest.param(True, {}, "on", id="fresh-server"),
     pytest.param(True, {"nationality_accepted": 0}, "off", id="switched-off"),
@@ -270,7 +264,6 @@ _OFF_VIEW_NOT_BUILT = (
     ),
     pytest.param(
         False, {"nationality_accepted": 0}, "off", id="module-off-switched-off",
-        marks=pytest.mark.xfail(strict=True, reason=_OFF_VIEW_NOT_BUILT),
     ),
 ])
 async def test_the_view_states_the_nationality_switch(tmp_path, images_on, config, state):
