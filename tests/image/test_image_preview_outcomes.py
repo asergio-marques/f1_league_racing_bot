@@ -1651,7 +1651,9 @@ class TestAttendancePreview:
          "fabricate_standings_round_results"),
         (build_standings_preview, "standings_constructors_template",
          "fabricate_standings_round_results"),
-        (build_attendance_preview, "attendance_template", "fabricate_attendance_cases"),
+        pytest.param(
+            build_attendance_preview, "attendance_template", "fabricate_attendance_cases",
+        ),
     ],
     ids=["drivers", "constructors", "attendance"],
 )
