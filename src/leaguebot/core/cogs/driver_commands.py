@@ -44,7 +44,6 @@ from leaguebot.core.services.drivers.driver_changes import (
     DRIVER_RELEASE,
     DRIVER_SACK,
     DRIVER_UNASSIGN,
-    NO_PROFILE_REFUSAL,
     NO_UNCONFIRMED_REFUSAL,
     NOT_PLACING_REFUSAL,
     NOT_UNASSIGNED_REFUSAL,
@@ -642,8 +641,9 @@ async def nationality(
 ) -> None:
     """Set a driver's nationality to *nationality*, or clear it where None.
 
-    Text that is not a nationality the wizard reads is refused here, naming it, and so is a driver
-    with no profile; the change refuses the rest.
+    Text that is not a nationality the wizard reads is refused here, naming it; the change refuses
+    the rest, in its order: the signup module on, the nationality switch off, then a driver with no
+    profile.
     """
     canonical = None
     if nationality is not None:
@@ -657,21 +657,14 @@ async def nationality(
             )
             return
 
+    # The nationality is a change on the queue, whose check judges the signup module on, the
+    # nationality switch off and a driver with no profile, in that order, at the ask and again as
+    # it starts. A member holding no profile is handed on as None for the check to refuse.
     profile = await bot.driver_service.get_profile(driver.account)
-    if profile is None:
-        await refuse(
-            interaction,
-            NO_PROFILE_REFUSAL.format(driver_name=driver.name),
-            what=describe(interaction),
-        )
-        return
-
-    # The nationality is a change on the queue, which refuses again as it starts what is refused
-    # here, and what only it refuses: the signup module on, and the nationality switch off.
     await bot.change_queue.ask(
         DRIVER_NATIONALITY,
         {
-            "driver_profile_id": profile.id,
+            "driver_profile_id": profile.id if profile is not None else None,
             "discord_user_id": driver.account,
             "driver_name": driver.name,
             "nationality": canonical,
