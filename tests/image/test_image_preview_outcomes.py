@@ -1019,6 +1019,13 @@ class TestStandingsPreviewCountback:
 # ── Attendance (T024) ─────────────────────────────────────────────────────
 
 
+#: Why a case of the attendance preview fails until slice 5 of #840 is built.
+_PENALTIES_UNREAD = (
+    "#840: the attendance preview's cells are not yet the points attendance scores at the "
+    "league's penalties"
+)
+
+
 class TestAttendancePreview:
     async def test_the_sheet_is_drawn_for_the_named_round(self, bot, league):
         context = await _context(bot, round_number=2, require_teams=True)
@@ -1072,6 +1079,70 @@ class TestAttendancePreview:
         assert (MARK_ASSET_CLASS, MARK_NEAR) in marks
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
+
+    @pytest.mark.parametrize(
+        ("stored", "cells", "limit"),
+        [
+            pytest.param(
+                (1, 2, 3, 4), {2, 3, 4, 5}, 10,
+                marks=pytest.mark.xfail(strict=True, reason=_PENALTIES_UNREAD),
+                id="penalties-2-3-4",
+            ),
+            pytest.param(
+                (0, 2, 3, 4), {2, 3, 4, 5}, 10,
+                marks=pytest.mark.xfail(strict=True, reason=_PENALTIES_UNREAD),
+                id="penalties-2-3-4-attendance-off",
+            ),
+            pytest.param((1, 0, 0, 0), {1, 2}, 4, id="penalties-nought-scored-at-defaults"),
+        ],
+    )
+    async def test_the_preview_s_cells_are_the_points_attendance_scores_at_the_league_s_penalties(
+        self, bot, league, db_path, stored, cells, limit
+    ):
+        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
+        two drivers each, with the league's penalties stored. At 2 for no answer, 3 for absent and
+        4 for a no-show, whether attendance is on or off, every filled cell is a figure those
+        penalties give a round (2, 3, 4 or 5) and the limit drawn is 10, the most a round confers
+        twice over. At penalties of nothing, which confer no point, the preview scores at the
+        defaults of 1, 1 and 1: every filled cell is 1 or 2 and the limit is 4. In every case one
+        row alone reaches the limit, standing on it, and both marks are drawn."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_NEAR,
+            MARK_REACHED,
+        )
+        from leaguebot.image.utils.svg_document import load_svg
+
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO attendance_config (id, module_enabled, no_rsvp_penalty, "
+                "absent_penalty, no_show_penalty) VALUES (1, ?, ?, ?, ?)",
+                stored,
+            )
+            await db.commit()
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        filled = {
+            int(spec.text[f"row_{n}_round_{r}_points"])
+            for n in rows
+            for r in (1, 2)
+            if spec.text.get(f"row_{n}_round_{r}_points")
+        }
+        assert filled and filled <= cells
+        assert int(spec.text["limit_value"]) == limit
+        totals = [int(spec.text.get(f"row_{n}_points") or 0) for n in rows]
+        assert [total for total in totals if total >= limit] == [limit]
+        marks = {
+            value
+            for name, value in spec.image_data.items()
+            if name.endswith("_points_background")
+        }
+        assert (MARK_ASSET_CLASS, MARK_REACHED) in marks
+        assert (MARK_ASSET_CLASS, MARK_NEAR) in marks
 
     @pytest.mark.parametrize(
         ("cancelled", "latest_round"),
