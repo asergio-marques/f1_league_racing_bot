@@ -48,6 +48,31 @@ class PreviewSources(Protocol):
         same keys."""
         ...
 
+    def attendance_sanctions_judged_at(
+        self, round_number: int, live_round_numbers: Collection[int]
+    ) -> bool:
+        """Whether the attendance module sanctions anyone after the round numbered
+        *round_number*, *live_round_numbers* being the numbers of the division's rounds not
+        cancelled: never at the division's last round, nor after a cancelled one."""
+        ...
+
+    def attendance_sanctions(
+        self,
+        totals: Mapping[int, int],
+        reserves: Collection[int],
+        *,
+        autoreserve_threshold: int | None,
+        autosack_threshold: int | None,
+        round_number: int,
+        live_round_numbers: Collection[int],
+    ) -> dict[int, str]:
+        """The sanction the attendance module's rule owes each driver of *totals* (their totals
+        as at the round numbered *round_number*), by key: ``"AUTOSACK"`` or ``"AUTORESERVE"``.
+        A driver owed none is absent, and so is every driver where that round sanctions nobody
+        (`attendance_sanctions_judged_at`). *reserves* are the keys of the Reserve team's
+        drivers."""
+        ...
+
     def sample_sessions(self, round_format: str) -> Sequence[SampleSession]:
         """The sessions a round of *round_format* is run over for results, in the order they
         are run."""

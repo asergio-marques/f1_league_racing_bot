@@ -5,7 +5,7 @@ import logging
 import os
 from datetime import datetime
 from pathlib import Path
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -135,7 +135,7 @@ def create_bot() -> LeagueBot:
 
 class LeaguePreviewSources(ResultsPreviewSources):
     """The image module's `PreviewSources`: results' share, with attendance's: the check-in's
-    deadline and the attendance sheet's order."""
+    deadline, the attendance sheet's order and the sanctions its rule owes."""
 
     def __init__(self, attendance: AttendancePreviewSources) -> None:
         self._attendance = attendance
@@ -150,6 +150,30 @@ class LeaguePreviewSources(ResultsPreviewSources):
         names: Mapping[int, str],
     ) -> list[int]:
         return self._attendance.attendance_sheet_order(totals, seats, names)
+
+    def attendance_sanctions_judged_at(
+        self, round_number: int, live_round_numbers: Collection[int]
+    ) -> bool:
+        return self._attendance.attendance_sanctions_judged_at(round_number, live_round_numbers)
+
+    def attendance_sanctions(
+        self,
+        totals: Mapping[int, int],
+        reserves: Collection[int],
+        *,
+        autoreserve_threshold: int | None,
+        autosack_threshold: int | None,
+        round_number: int,
+        live_round_numbers: Collection[int],
+    ) -> dict[int, str]:
+        return self._attendance.attendance_sanctions(
+            totals,
+            reserves,
+            autoreserve_threshold=autoreserve_threshold,
+            autosack_threshold=autosack_threshold,
+            round_number=round_number,
+            live_round_numbers=live_round_numbers,
+        )
 
 
 def register_module_switches(modules: "ModuleService") -> None:

@@ -53,10 +53,6 @@ _SACK_TOTALS = {1: 10, 2: 9, 3: 12}
         ),
     ],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#840: attendance does not yet hand the previews the sanctions its rule owes",
-)
 def test_the_previews_are_handed_the_sanctions_attendance_s_rule_owes(
     tmp_path, totals, reserves, autoreserve, autosack, round_number, live, owed, judged
 ):
