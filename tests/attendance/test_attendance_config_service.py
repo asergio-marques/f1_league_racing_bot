@@ -104,6 +104,35 @@ async def test_reading_a_round_s_window_writes_nothing(tmp_path):
     assert await _row(db_path) == {}
 
 
+async def test_a_league_holding_no_configuration_reads_the_schema_s_defaults(tmp_path):
+    """With no attendance configuration stored, the configuration reads as the module's
+    packaged defaults: off, a first notice 5 days out, a last notice 24 hours out, a deadline 2
+    hours out, every penalty 1 and no thresholds; the check-in's lead times read 5 days, 24
+    hours and 2 hours; and neither read writes the row."""
+    from leaguebot.attendance.models.attendance import AttendanceConfig, AttendanceWindows
+    from leaguebot.attendance.services.check_in.attendance_config_service import windows_on
+
+    db_path = await _make_db(tmp_path)
+
+    config = await AttendanceService(db_path).get_config_or_defaults()
+    async with get_connection(db_path) as db:
+        windows = await windows_on(db)
+
+    assert config == AttendanceConfig(
+        module_enabled=False,
+        rsvp_notice_days=5,
+        rsvp_last_notice_hours=24,
+        rsvp_deadline_hours=2,
+        no_rsvp_penalty=1,
+        absent_penalty=1,
+        no_show_penalty=1,
+        autoreserve_threshold=None,
+        autosack_threshold=None,
+    )
+    assert windows == AttendanceWindows(notice_days=5, last_notice_hours=24, deadline_hours=2)
+    assert await _row(db_path) == {}
+
+
 # ---------------------------------------------------------------------------
 # Division channels — the upserts
 # ---------------------------------------------------------------------------
