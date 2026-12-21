@@ -863,15 +863,31 @@ class TestAttendanceFabrication:
 
         assert values == set(range(MAX_ROUND_PENALTY + 1))
 
-    def test_the_sanctioned_driver_has_reached_the_limit(self):
-        """The annotation and the mark answer to the same number and must agree."""
-        from leaguebot.image.services.aspects.image_attendance_service import MARK_REACHED, mark_for
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the preview puts a driver past the limit, can put two on it, and marks "
+        "the sanction itself",
+    )
+    def test_one_driver_stands_at_the_limit_holding_the_greatest_total_reached_in_the_last_round_run(
+        self,
+    ):
+        """Attendance sanctions every driver at or over the limit, so the totals hold exactly one
+        driver there, and nobody past it: that driver holds the greatest total and reaches the
+        limit in the last round run, their cell there filled. The fabrication marks no sanction
+        of its own: whom attendance would sanction is asked of attendance."""
+        for driver_count, round_count in (
+            (4, 1), (4, 2), (20, 1), (20, 2), (20, 12), (20, 24),
+        ):
+            records, limit = self._sheet(driver_count, round_count)
+            case = f"{driver_count} drivers over {round_count} rounds"
 
-        records, limit = self._sheet(20, 12)
-
-        sanctioned = [record for record in records if record.sanction is not None]
-        assert sanctioned
-        assert all(mark_for(r.total, limit) == MARK_REACHED for r in sanctioned)
+            reached = [record for record in records if record.total >= limit]
+            assert len(reached) == 1, case
+            (at_limit,) = reached
+            assert at_limit.total == limit, case
+            assert at_limit.total == max(record.total for record in records), case
+            assert (at_limit.round_points.get(round_count) or 0) > 0, case
+            assert all(record.sanction is None for record in records), case
 
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
