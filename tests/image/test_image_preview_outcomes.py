@@ -1144,6 +1144,102 @@ class TestAttendancePreview:
         assert (MARK_ASSET_CLASS, MARK_REACHED) in marks
         assert (MARK_ASSET_CLASS, MARK_NEAR) in marks
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "#840: the attendance preview draws every reserve over every round run and asks "
+            "attendance to score nothing"
+        ),
+    )
+    async def test_the_preview_draws_one_reserve_from_the_round_first_distributed_into(
+        self, bot, league, db_path, monkeypatch
+    ):
+        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
+        two drivers each and whose Reserve team seats two more, Reserve 1 and Reserve 2, with no
+        penalty configured, so the defaults of 1, 1 and 1 apply. One of the two reserves is drawn,
+        distributed into a seat for round 2, the latest round run: their round 1 cell is empty
+        and their round 2 cell carries the no-show penalty, 1. The other reserve, never
+        distributed, holds no record and is not drawn. Attendance is asked to score the rounds
+        the preview chose, and exactly one round of one driver is one a pardon waived in full,
+        its cell drawn empty."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        async with get_connection(db_path) as db:
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
+                "is_reserve) VALUES (?, 'Reserve', 'Reserve', 2, 1)",
+                (league,),
+            )
+            team_id = cursor.lastrowid
+            season_id = (
+                await (
+                    await db.execute("SELECT season_id FROM divisions WHERE id = ?", (league,))
+                ).fetchone()
+            )["season_id"]
+            for seat_number in (1, 2):
+                user_id = 9_200_000 + seat_number
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                    (team_id, seat_number),
+                )
+                seat_id = cursor.lastrowid
+                cursor = await db.execute(
+                    "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                    "VALUES (?, 'ACTIVE')",
+                    (user_id,),
+                )
+                profile_id = cursor.lastrowid
+                await db.execute(
+                    "INSERT INTO signup_records (created_at, discord_user_id, "
+                    "server_display_name, discord_username, nationality) "
+                    "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'r', 'British')",
+                    (str(user_id), f"Reserve {seat_number}"),
+                )
+                await db.execute(
+                    "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                    "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                    (profile_id, season_id, league, seat_id),
+                )
+            await db.commit()
+
+        real = bot.preview_sources.attendance_scored
+        chosen_seen: list[dict[int, dict[int, str]]] = []
+
+        async def attendance_scored(chosen):
+            chosen_seen.append({key: dict(rounds) for key, rounds in chosen.items()})
+            return await real(chosen)
+
+        monkeypatch.setattr(bot.preview_sources, "attendance_scored", attendance_scored)
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        row_of = {}
+        n = 1
+        while f"row_{n}_points" in spec.text:
+            row_of[spec.text[f"row_{n}_driver_name"]] = n
+            n += 1
+
+        drawn_reserves = [name for name in ("Reserve 1", "Reserve 2") if name in row_of]
+        assert len(drawn_reserves) == 1, f"reserves drawn: {drawn_reserves}"
+        assert len(row_of) == len(context.drivers) - 1
+        reserve_row = row_of[drawn_reserves[0]]
+        assert not spec.text.get(f"row_{reserve_row}_round_1_points")
+        assert spec.text.get(f"row_{reserve_row}_round_2_points") == "1"
+
+        assert len(chosen_seen) == 1, "attendance was not asked once to score the rounds chosen"
+        pardoned = [
+            (key, ordinal)
+            for key, rounds in chosen_seen[0].items()
+            for ordinal, case in rounds.items()
+            if case == "pardoned"
+        ]
+        assert len(pardoned) == 1
+        ((key, ordinal),) = pardoned
+        name_of = {driver.key: driver.display_name for driver in context.drivers}
+        assert not spec.text.get(f"row_{row_of[name_of[key]]}_round_{ordinal}_points")
+
     @pytest.mark.parametrize(
         ("cancelled", "latest_round"),
         [
