@@ -16,7 +16,12 @@ import aiohttp
 import aiosqlite
 import discord
 
-from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, RsvpEmbedMessage, SeatKind
+from leaguebot.attendance.models.attendance import (
+    NO_ANSWER,
+    CheckInAnswer,
+    RsvpEmbedMessage,
+    SeatKind,
+)
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     derive_checkin_deadline,
@@ -624,10 +629,9 @@ async def reserve_distribution_on(
     3. Assign reserves to vacancies one-by-one; remaining reserves become standby.
     """
     # Accepted reserves ordered by accepted_at ASC (FR-022 / FR-019)
-    division_teams = teams
     reserve_profiles = {
         seat["driver_profile_id"]
-        for team in division_teams
+        for team in teams
         if team["is_reserve"]
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
@@ -656,7 +660,7 @@ async def reserve_distribution_on(
     # division, none where there is no such round.
     earlier = [each for each in await division_round_states_on(db, division_id) if each < round_id]
     positions = await team_positions_in_round_on(db, max(earlier)) if earlier else {}
-    team_rows = _team_rows(division_teams, answers, positions)
+    team_rows = _team_rows(teams, answers, positions)
 
     def _static_tier(t) -> int:
         """Tier based solely on RSVP/seat state, used for eligibility filtering."""
@@ -751,14 +755,13 @@ async def teams_still_short_on(
     the placement went by, read when the deadline's job was asked: a seat held on a placement not
     yet committed is empty, and so a gap.
     """
-    division_teams = teams
     answers = await _answers_on(db, round_id, division_id)
     placed_in: dict[int, int] = {}
     for _answer, team_id in assignments:
         placed_in[team_id] = placed_in.get(team_id, 0) + 1
     short = [
         row["team_name"]
-        for row in _team_rows(division_teams, answers, {})
+        for row in _team_rows(teams, answers, {})
         if row["no_rsvp_count"] + row["declined_count"]
         + max(0, row["max_seats"] - row["total_drivers"])
         > placed_in.get(row["team_id"], 0)
@@ -934,7 +937,6 @@ async def distribution_announcement(
     a driver moved since is named against the team they held then, and one whose placement was not
     yet committed is named nowhere. A last line names the teams in *short* (the
     full names `teams_still_short_on` gave at placement) as still short."""
-    division_teams = teams
     async with get_connection(db_path) as db:
         cur = await db.execute(
             """
@@ -948,14 +950,14 @@ async def distribution_announcement(
         accepted = await cur.fetchall()
         reserves = {
             seat["driver_profile_id"]: int(seat["discord_user_id"])
-            for team in division_teams
+            for team in teams
             if team["is_reserve"]
             for seat in team["seats"]
             if seat["driver_profile_id"] is not None
         }
         names = await driver_test_names_on(db, list(reserves.values()))
-    team_names = {team["id"]: team["full_name"] for team in division_teams}
-    order = _seat_order(division_teams)
+    team_names = {team["id"]: team["full_name"] for team in teams}
+    order = _seat_order(teams)
     eligible_rows = [
         {
             "assigned_team_id": each["assigned_team_id"],
