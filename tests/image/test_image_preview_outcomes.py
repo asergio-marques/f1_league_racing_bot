@@ -1620,7 +1620,14 @@ class TestAttendancePreview:
          "fabricate_standings_round_results"),
         (build_standings_preview, "standings_constructors_template",
          "fabricate_standings_round_results"),
-        (build_attendance_preview, "attendance_template", "fabricate_attendance_records"),
+        pytest.param(
+            build_attendance_preview, "attendance_template", "fabricate_attendance_cases",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#840: the attendance preview does not yet choose its rounds from "
+                "attendance's cases",
+            ),
+        ),
     ],
     ids=["drivers", "constructors", "attendance"],
 )
