@@ -479,6 +479,35 @@ async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
     assert total["total_points_after"] == 4
 
 
+async def test_the_projection_is_empty_where_attendance_holds_no_configuration(tmp_path):
+    """Rounds 1 and 2 of Pro are final and round 3 is under review, taking Lewis to 8 and Max to
+    10. Projected with the configuration stored, the review leaves totals for round 3; once the
+    configuration row is gone, the projection of the same review is empty, so nobody is warned.
+    Pins what the projection does where no penalties are stored, which reading them through one
+    function shared with the other readers must not change."""
+    from leaguebot.attendance.services.sanctions.sanction_warnings import (
+        REVIEW,
+        projected_totals_on,
+    )
+
+    db_path = await _league(
+        tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
+        attendance={**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3},
+    )
+
+    async with get_connection(db_path) as db:
+        configured = await projected_totals_on(
+            db, DIVISION_ID, from_round_id=3, latest_round_id=3, mode=REVIEW
+        )
+        await db.execute("DELETE FROM attendance_config")
+        unconfigured = await projected_totals_on(
+            db, DIVISION_ID, from_round_id=3, latest_round_id=3, mode=REVIEW
+        )
+
+    assert configured[3][MAX] == 10
+    assert unconfigured == {}
+
+
 async def _returned_on_5(db_path: str, capped: tuple[int, ...], scored: int) -> None:
     """Max came back from an auto-sack at a limit of 6 (auto-reserve off): his rows of the rounds
     *capped* carry the cap of 5 a return sets, and his total after round *scored*, the latest
