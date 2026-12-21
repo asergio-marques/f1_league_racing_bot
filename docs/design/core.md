@@ -899,8 +899,8 @@ attaches it as `bot.image_drawing`. Its methods fall in six groups:
   switch says, true where the league holds no image configuration. It is asked by core's reader
   of it, `read_nationality_collected`, which each module that asks it is handed the drawing
   for (signup, results, attendance and image itself), by `/test-mode roster sign-up-bulk`'s
-  check and by `/driver nationality`'s, at the ask and as the change starts, on the connection
-  each holds. The answer stays the image module's alone: a nationality is a picture's matter, and a
+  check and by `/driver nationality`'s, at the ask, as the change starts and in the save, each on
+  the connection it holds. The answer stays the image module's alone: a nationality is a picture's matter, and a
   league without the signup module has the same switch. *Rejected:* a hook the modules answer,
   since there is one answer and one owner.
 - **Portraits**: `discard_portraits`, for a reassign. A season's driver pass discards through the
@@ -1072,23 +1072,25 @@ and every reader reaches it through `read_driver_records`, so no graphic names a
 Where an approval wrote it, it copies the signup's answer and cannot be recomputed (a later signup
 that asked none leaves it), so architecture.md's "A stored copy that cannot be recomputed is written
 together with what it copies" binds the approval's writer; where a league manager set it, it copies
-nothing and is the only record. `set_nationality_on` sets it, or clears it
-where handed None, committing nothing and handing back the value it replaced for the audit. Two
-changes call it: signup's `mark_approved_on` reaches it from the review's Approve and from the bulk
-sign-up's subscriber, the two ways a signup is approved, and `driver_nationality_change`
-(`/driver nationality`) sets or clears it by a manager's hand. `DriverService._merge` is the third
-writer, folding the absorbed profile's nationality in beside the former-driver flag.
+nothing and is the only record. `set_nationality_on` sets it, or clears it where handed None,
+committing nothing and handing back the value it replaced for the audit. Two functions call it:
+signup's `mark_approved_on`, which the review's Approve and the bulk sign-up's subscriber reach, the
+two ways a signup is approved (`test_an_approved_signup_s_nationality_becomes_the_driver_s`,
+`test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save`), and
+`driver_nationality_change` (`/driver nationality`), which sets or clears it by a manager's hand.
+`DriverService._merge` is the third writer, folding the absorbed profile's nationality in beside the
+former-driver flag (`test_a_merge_keeps_the_kept_driver_s_nationality_else_the_other_s`).
 
-`driver_nationality_change` judges its refusals in `_judge_on` at the ask and again on the save's
-connection, in the order signup on, the nationality switch off, no profile, each on the connection
-it is handed: signup's switch through `ModuleService.is_enabled_on`, the nationality switch through
+`driver_nationality_change` judges its refusals in `_judge_on` at the ask, as the change starts and
+in the save, each on the connection it holds, in the order signup on, the nationality switch off, no
+profile: signup's switch through `ModuleService.is_enabled_on`, the nationality switch through
 `ImageDrawing.nationality_accepted_on`, both handed in by the builder, and the profile by a read of
 its own. It never calls `profile_refusal`, which opens a connection of its own, and shares only its
 words (`NO_PROFILE_REFUSAL`). A value that the wizard would not read is refused at the command
 (`driver_commands.nationality`), before anything is asked of the queue, so the change carries only a
-canonical adjective or None. A value already held writes neither the entry nor the profile. The nationality goes with the profile
-wherever `delete_driver_profiles` deletes it (the driver pass, the roster's removal), and a merge
-leaves a single nationality.
+canonical adjective or None. A value already held writes neither the entry nor the profile. The
+nationality goes with the profile wherever `delete_driver_profiles` deletes it (the driver pass, the
+roster's removal), and a merge leaves a single nationality.
 
 **A reassign is one save.** `driver_reassign_change` judges in its check and again on the save's
 connection (`DriverService.reassign_judged_on`), then writes; where the new account is another

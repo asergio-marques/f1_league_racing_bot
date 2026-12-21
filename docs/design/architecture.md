@@ -389,10 +389,10 @@ reviews ask it for the switch's line alone (`nationality_review_lines`), through
 and the same one stated exception as `review_section`, because the switch is read whatever the
 module's switch says. Whether a driver's nationality is accepted at all is asked of it too, as the
 nationality switch it reads on the caller's own connection whatever the module's switch says, by
-core's reader of a driver's names, by the bulk sign-up of test mode and by the check of `/driver
-nationality` (at the ask and again as the change starts), each handed the drawing; signup, results,
-attendance and the image module hand it on to the reader, so that no module reads the switch's table
-but image. That
+core's reader of a driver's names, by the bulk sign-up of test mode and by `/driver nationality`
+(at the ask, as the change starts and in the save, each on the connection it holds), each handed
+the drawing; signup, results, attendance and the image module hand it on to the reader, so that no
+module reads the switch's table but image. That
 is not the rejected object of named operations above: a hook is a moment several modules take part in, and this is a
 question one module answers. Where a module must let one that depends on it act (results after a
 round, for attendance), it does so through what the builder hands it, never by importing the
