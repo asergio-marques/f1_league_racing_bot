@@ -853,6 +853,20 @@ _AT_2_3_0 = _cases({
     "reserve_no_show": (0, False, True),
 })
 
+#: The cases at penalties of nothing for no answer, 3 for absent and 3 for a no-show: a
+#: full-time round confers 0 or 3.
+_AT_0_3_3 = _cases({
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (0, False, False),
+    "no_answer_absent": (3, False, False),
+    "no_show": (3, False, False),
+    "declined_absent": (3, False, False),
+    "tentative_absent": (3, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (3, False, True),
+})
+
 
 def _most_a_round_confers(cases) -> int:
     """The most one full-time round confers among *cases*."""
@@ -1135,6 +1149,30 @@ class TestAttendanceFabrication:
                 key for key, rounds in choices.chosen.items()
                 if set(rounds.values()) & distributed
             ] == [18], case
+
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    def test_a_target_the_penalties_cannot_make_falls_to_the_greatest_they_can(self):
+        """Penalties of nothing for no answer, 3 for absent and 3 for a no-show make every round
+        that confers anything confer 3, so totals go up in threes. Over three rounds run the limit
+        is 9, and two points short of it, 7, cannot be made: the pair stand level on 6, the
+        greatest total below the limit those penalties make, three short and so with no
+        approaching mark. In a field of four exactly two drivers hold 6; in a field of twenty at
+        least two do and nobody holds 7 or 8; in both, the driver on the limit alone holds 9."""
+        from leaguebot.image.services.aspects.image_attendance_service import MARK_REACHED
+
+        for driver_count in (4, 20):
+            records, limit = self._sheet(driver_count, 3, _AT_0_3_3)
+            case = f"{driver_count} drivers over 3 rounds"
+            totals = [record.total for record in records]
+
+            assert limit == 9, case
+            assert [total for total in totals if total >= limit] == [9], case
+            assert not [total for total in totals if 6 < total < limit], case
+            if driver_count == 4:
+                assert totals.count(6) == 2, case
+            else:
+                assert totals.count(6) >= 2, case
+            assert self._marks(records, limit) == {MARK_REACHED, None}, case
 
     @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
