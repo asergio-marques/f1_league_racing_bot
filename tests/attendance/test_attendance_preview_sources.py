@@ -129,11 +129,11 @@ _AT_DEFAULTS = {
 
 @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
 @pytest.mark.parametrize(
-    "stored, on, cases",
+    "stored, on, cases, waived_no_show",
     [
-        pytest.param((2, 3, 4), True, _AT_2_3_4, id="stored"),
-        pytest.param(None, True, _AT_DEFAULTS, id="none-stored"),
-        pytest.param((2, 3, 4), False, _AT_2_3_4, id="stored-while-off"),
+        pytest.param((2, 3, 4), True, _AT_2_3_4, False, id="stored"),
+        pytest.param(None, True, _AT_DEFAULTS, False, id="none-stored"),
+        pytest.param((2, 3, 4), False, _AT_2_3_4, False, id="stored-while-off"),
         pytest.param(
             (0, 0, 3), True,
             {
@@ -147,13 +147,16 @@ _AT_DEFAULTS = {
                 "reserve_raced": (0, False, True),
                 "reserve_no_show": (3, False, True),
             },
+            True,
             id="only-the-no-show-stored",
         ),
-        pytest.param((0, 0, 0), True, _AT_DEFAULTS, id="noughts-fall-back-to-the-defaults"),
+        pytest.param(
+            (0, 0, 0), True, _AT_DEFAULTS, False, id="noughts-fall-back-to-the-defaults"
+        ),
     ],
 )
 async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_league_s_penalties(
-    tmp_path, stored, on, cases
+    tmp_path, stored, on, cases, waived_no_show
 ):
     """The previews ask attendance how a driver's round can go and what each way scores, rather
     than invent the figures. With no-RSVP, absent and no-show penalties of 2, 3 and 4: answered
@@ -162,8 +165,10 @@ async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_lea
     reserve distributed into a seat 0 where they raced and 4 where they did not show, both
     marked distributed. The same with the module off. With nothing stored, the figures at the
     defaults, 1, 1 and 1. With only a no-show penalty of 3, the pardoned round is the waived
-    no-show and the most a full-time round confers is 3. With every penalty nought, which would
-    confer nothing, the figures at the defaults again, so that every mark is drawn."""
+    no-show and the most a full-time round confers is 3: the driver accepted, did not attend and
+    had the no-show pardon. With every penalty nought, which would confer nothing, the figures at
+    the defaults again, so that every mark is drawn."""
+    from leaguebot.attendance.models.attendance import CheckInAnswer, PardonType
     from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
 
     sources = AttendancePreviewSources(await _league(tmp_path, stored, on=on))
@@ -171,6 +176,11 @@ async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_lea
     handed = await sources.attendance_cases()
 
     assert {case.key: (case.points, case.pardoned, case.distributed) for case in handed} == cases
+    if waived_no_show:
+        (pardoned,) = [case for case in handed if case.key == "pardoned"]
+        assert pardoned.rsvp == CheckInAnswer.ACCEPTED
+        assert not pardoned.attended
+        assert set(pardoned.pardons) == {PardonType.NO_SHOW}
 
 
 @pytest.mark.xfail(strict=True, reason=_SCORING_UNBUILT)
