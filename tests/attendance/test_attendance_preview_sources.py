@@ -13,6 +13,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 
 _CASES_UNBUILT = "#840: attendance does not yet hand the previews the cases a round is scored by"
+_SCORING_UNBUILT = "#840: attendance does not yet score the cases a preview chooses"
 
 
 async def _league(tmp_path, stored: tuple[int, int, int] | None, *, on: bool = True) -> str:
@@ -171,3 +172,43 @@ async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_lea
 
     assert {case.key: (case.points, case.pardoned, case.distributed) for case in handed} == cases
 
+
+@pytest.mark.xfail(strict=True, reason=_SCORING_UNBUILT)
+@pytest.mark.parametrize(
+    "stored, chosen, scored",
+    [
+        pytest.param(
+            (2, 3, 4),
+            {
+                1: {3: "no_show", 1: "no_answer_absent", 2: "pardoned"},
+                2: {3: "reserve_no_show"},
+            },
+            {
+                1: ({1: 5, 2: 0, 3: 4}, {1: 5, 2: 5, 3: 9}),
+                2: ({3: 4}, {3: 4}),
+            },
+            id="stored",
+        ),
+        pytest.param(
+            (0, 0, 0),
+            {1: {1: "no_answer_absent"}},
+            {1: ({1: 2}, {1: 2})},
+            id="noughts-fall-back-to-the-defaults",
+        ),
+    ],
+)
+async def test_the_previews_are_handed_each_driver_s_cells_and_running_totals_by_attendance_s_rule(
+    tmp_path, stored, chosen, scored
+):
+    """A preview hands attendance the case it chose for each driver's rounds, and attendance
+    scores them. With penalties of 2, 3 and 4, driver 1 chose no answer and absent in round 1, a
+    round a pardon waived in full in round 2 and a no-show in round 3 (handed out of order): the
+    cells read 5, 0 and 4 and the running totals 5, 5 and 9, folded in round order. Driver 2, a
+    reserve distributed into round 3 alone who did not show, holds the one cell, 4, and a total
+    of 4, and no record before it. With every penalty nought, driver 1's no answer and absent
+    scores 2 at the defaults."""
+    from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
+
+    sources = AttendancePreviewSources(await _league(tmp_path, stored))
+
+    assert await sources.attendance_scored(chosen) == scored
