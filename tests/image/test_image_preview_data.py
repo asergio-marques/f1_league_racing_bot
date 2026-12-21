@@ -863,11 +863,6 @@ class TestAttendanceFabrication:
 
         assert values == set(range(MAX_ROUND_PENALTY + 1))
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the preview puts a driver past the limit, can put two on it, and marks "
-        "the sanction itself",
-    )
     def test_one_driver_stands_at_the_limit_holding_the_greatest_total_reached_in_the_last_round_run(
         self,
     ):
@@ -889,10 +884,6 @@ class TestAttendanceFabrication:
             assert (at_limit.round_points.get(round_count) or 0) > 0, case
             assert all(record.sanction is None for record in records), case
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the preview's near drivers stand one and two points short, not two level",
-    )
     def test_two_drivers_stand_level_two_points_short_of_the_limit(self):
         """Two drivers stand level two points short of the limit, carrying the approached mark,
         or one point short where the limit is two (a single round run). Two points short is
@@ -925,10 +916,6 @@ class TestAttendanceFabrication:
                 value or 0 for value in sat_out[0].round_points.values()
             ), case
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the preview fabricates no driver sanctioned at an earlier round",
-    )
     def test_a_driver_sanctioned_at_an_earlier_round_reaches_the_limit_there_and_holds_nothing_after(
         self,
     ):

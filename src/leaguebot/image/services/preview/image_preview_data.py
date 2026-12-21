@@ -530,15 +530,20 @@ def fabricate_attendance_limit(round_ordinals) -> int:
     return max(1, min(NOMINAL_ATTENDANCE_LIMIT, ceiling))
 
 
-def _attendance_totals(count: int, limit: int) -> list[int]:
+def _attendance_totals(count: int, limit: int, *, standing: bool = False) -> list[int]:
     """The total each fabricated driver carries, in driver order.
 
-    The last four drivers are placed deliberately: past the limit, on it, and at both values
-    inside the near band, so that a sheet drawn from these exercises the reached mark, the
-    near mark and their absence in one picture rather than painting one mark down the column.
-    The rest descend through the band below, cycling so that no two adjacent drivers share a
-    total — a field where everyone holds the same number tells a manager nothing about how
-    the sheet orders or draws it.
+    Attendance sanctions every driver at or over the limit, so the fabrication keeps to what a
+    sheet really shows: nobody is past the limit, and only the drivers meant to be sanctioned
+    stand on it. The tail of the field is placed deliberately, from its end: one driver on the
+    limit; where *standing*, a second on it, the driver sanctioned at an earlier round; then two
+    drivers level two points short, one point short where the limit is two (a single round
+    run), so that a sheet drawn from these exercises the reached mark, the near mark and their
+    absence in one picture rather than painting one mark down the column. The tail is placed as
+    far as the field allows, in that order, and never on the first driver, who holds nothing at
+    all. The rest descend through the band below, cycling so that no two adjacent drivers share
+    a total: a field where everyone holds the same number tells a manager nothing about how the
+    sheet orders or draws it.
     """
     from leaguebot.image.services.aspects.image_attendance_service import MARK_NEAR_BAND
 
@@ -547,8 +552,9 @@ def _attendance_totals(count: int, limit: int) -> list[int]:
 
     totals = [0] * count
     marked = set()
-    # Worst first, from the end of the field: the sanctioned driver is the last of them.
-    for offset, value in enumerate((limit + 1, limit, limit - 1, limit - 2)):
+    short = limit - 1 if limit == 2 else limit - 2
+    placed = (limit, limit, short, short) if standing else (limit, short, short)
+    for offset, value in enumerate(placed):
         index = count - 1 - offset
         if index <= 0:  # never the driver drawn holding nothing at all
             break
@@ -592,12 +598,23 @@ def _scatter_penalties(
     return points
 
 
-def fabricate_attendance_records(drivers, round_ordinals, limit: int | None = None):
+def fabricate_attendance_records(
+    drivers, round_ordinals, limit: int | None = None, *, standing_through: int | None = None
+):
     """One record per driver over *round_ordinals*, covering the range a sheet carries.
 
     The states drawn, as far as the driver count allows: a driver holding nothing at all, one
-    absent from a round entirely, one carrying the sanction annotation, and — through
-    `_attendance_totals` — a driver at each tier of the limit mark and several at none of them.
+    absent from a round entirely, and, through `_attendance_totals`, one driver on the limit,
+    two level short of it and several at none of the marks. The records carry no sanction:
+    whom attendance sanctions is asked of attendance by the caller.
+
+    The driver on the limit reaches it in the last round run, their cell there never empty.
+    *standing_through*, the ordinal of the latest round run before the last, adds a driver who
+    reached the limit at that round, as a sheet at a division's last round shows a sanction
+    standing from an earlier one: they are filled over the rounds up to it alone, reaching the
+    limit there, and hold no record after it, as a sacked driver called to no later round does.
+    The driver who sat out the first round run does so only where their total fits the rounds
+    left.
 
     *limit* is the threshold the sheet is drawn against, and defaults to the one
     `fabricate_attendance_limit` seeds for the same rounds. A caller passing its own must pass
@@ -608,21 +625,40 @@ def fabricate_attendance_records(drivers, round_ordinals, limit: int | None = No
 
     ordinals = list(round_ordinals)
     limit = fabricate_attendance_limit(ordinals) if limit is None else limit
-    totals = _attendance_totals(len(drivers), limit)
+    standing = standing_through is not None
+    totals = _attendance_totals(len(drivers), limit, standing=standing)
+    last = len(drivers) - 1
 
     records = []
     for index, driver in enumerate(drivers):
         if index == 0:
             points: dict[int, int | None] = {}  # holds nothing at all: every cell empty
         else:
+            # The driver sanctioned earlier holds no record after that round.
+            held = (
+                [ordinal for ordinal in ordinals if ordinal <= standing_through]
+                if standing_through is not None and index == last - 1
+                else ordinals
+            )
             # The second driver took no part in the first round run, which is not the same
             # as a round that conferred nothing on them: that column carries no cell at all.
-            # Not where one round has been run, though — that would leave them holding no
-            # cell at all, which is the first driver's case and not this one.
-            absent = index == 1 and len(ordinals) > 1
-            available = ordinals[1:] if absent else ordinals
+            # Not where one round has been run, though (that would leave them holding no
+            # cell at all, which is the first driver's case and not this one), nor where
+            # their total does not fit the rounds left.
+            absent = (
+                index == 1
+                and len(held) > 1
+                and totals[index] <= MAX_ROUND_PENALTY * (len(held) - 1)
+            )
+            available = held[1:] if absent else held
+            # The driver on the limit, and the one sanctioned earlier, fill a round to its
+            # maximum before the next, from the last round they are held for.
+            on_limit = index == last or (standing and index == last - 1)
             points = _scatter_penalties(
-                totals[index], available, index, doubled=index % 2 == 1
+                totals[index],
+                available,
+                len(available) - 1 if on_limit else index,
+                doubled=on_limit or index % 2 == 1,
             )
 
         records.append(
@@ -630,7 +666,7 @@ def fabricate_attendance_records(drivers, round_ordinals, limit: int | None = No
                 key=driver.key,
                 total=sum(value or 0 for value in points.values()),
                 round_points=points,
-                sanction="AUTOSACK" if points and index == len(drivers) - 1 else None,
+                sanction=None,
             )
         )
     return records
