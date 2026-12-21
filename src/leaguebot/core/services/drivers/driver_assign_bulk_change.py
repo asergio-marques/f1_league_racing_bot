@@ -305,7 +305,7 @@ def driver_assign_bulk_change(
                 + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed
             )
-            + "".join(f"\n  {each}" for each in saved["details"])
+            + "".join(f"\n  {each}" for each in saved.get("details", ()))
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
