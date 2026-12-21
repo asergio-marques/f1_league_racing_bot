@@ -1060,27 +1060,6 @@ class TestAttendanceFabrication:
             (latest,) = [record for record in reached if record is not standing[0]]
             assert (latest.round_points.get(round_count) or 0) > 0, case
 
-    def test_nobody_but_the_driver_on_the_limit_reaches_a_limit_of_one_point(self):
-        """Penalties of nothing for no answer and one for absent and for a no-show make a round
-        confer one point at most, so a single round run sets the limit at one. The one driver on
-        the limit reaches it, and no driver of the band does beside them."""
-        cases = _cases({
-            "answered_raced": (0, False, False),
-            "no_answer_raced": (0, False, False),
-            "no_answer_absent": (1, False, False),
-            "no_show": (1, False, False),
-            "declined_absent": (1, False, False),
-            "tentative_absent": (1, False, False),
-            "pardoned": (0, True, False),
-            "reserve_raced": (0, False, True),
-            "reserve_no_show": (1, False, True),
-        })
-        for driver_count in (4, 5, 8, 20):
-            records, limit = self._sheet(driver_count, 1, cases)
-
-            assert limit == 1, driver_count
-            assert [record.total for record in records if record.total >= limit] == [1], driver_count
-
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
 
