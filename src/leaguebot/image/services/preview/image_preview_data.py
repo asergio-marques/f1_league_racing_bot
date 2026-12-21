@@ -639,7 +639,11 @@ def fabricate_attendance_cases(
                 chosen[key][ordinal] = positive.get(most, zero)
 
     short = max(0, limit - 1 if limit == 2 else limit - 2)
-    band_targets = list(range(max(1, limit - MARK_NEAR_BAND - 1), 0, -1))
+    # Nobody but the driver on the limit reaches it: where a single round counted confers one
+    # point the limit is one, and the band falls to holding nothing.
+    band_targets = [
+        target for target in range(max(1, limit - MARK_NEAR_BAND - 1), 0, -1) if target < limit
+    ] or [0]
     sat_out_key = eligible[1].key if len(eligible) > 1 else None
     pardoned_case = next(
         (case.key for case in full if case.pardoned and case.points == 0), None
