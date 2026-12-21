@@ -819,7 +819,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `divisions_raced_read` | A | results | `driver_service`, `test_roster_changes` (the roster's removal and clear) |
 | `signed_up_read` | A | signup | `test_roster_changes` (add, add-bulk, removal and clear) and `test_roster_sign_up_change` (sign-up-bulk), and through them `test_roster_service`'s allocator and import check: which accounts hold any signup record |
 | `fake_signups_ready_read` | A | signup | `test_roster_sign_up_change` (the faults standing in the way of signing fake drivers up, gathered into the refusal) |
-| `fake_signups_approved` | A | signup | `test_roster_sign_up_change` (signup's record of each driver's signup, and its passage to Unassigned, in the save) |
+| `fake_signups_approved` | A | signup | `test_roster_sign_up_change` (signup's record of each driver's signup, and its passage to Unassigned, in the save, and each driver's nationality, where the list gave one) |
 | `final_round_read` | A | results | `season_end_changes` |
 | `season_completed`, `season_completed_steps` | A, P | results, attendance | `season_end_changes` |
 | `season_standing_read` | A | results | `season_end_service` |
