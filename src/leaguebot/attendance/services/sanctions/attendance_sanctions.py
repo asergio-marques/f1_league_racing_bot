@@ -8,6 +8,7 @@ sanction is a job of the sync's change (`attendance_sync_change`), the card resu
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
@@ -53,6 +54,18 @@ async def _display_name_of(db_path: str, discord_user_id: int) -> str | None:
         return await _display_name_on(db, discord_user_id)
 
 
+def sanctions_judged_at(subject_number: int, live_numbers: Collection[int]) -> bool:
+    """Whether a change concerning the round numbered *subject_number* sanctions anyone, given
+    the numbers of the division's rounds not cancelled (*live_numbers*): the one place the last
+    round's rule is written (decided in #722).
+
+    A division's **last round** is its highest-numbered round that is not cancelled. Nobody is
+    sanctioned where the subject is that round, nor where the subject is itself cancelled and so
+    not among *live_numbers*, a driver already over the limit beforehand included.
+    """
+    return subject_number in live_numbers and subject_number < max(live_numbers)
+
+
 async def _judged_round_on(db, subject_round_id: int, division_id: int) -> int | None:
     """The round whose totals decide who is owed a sanction for a change concerning
     *subject_round_id*, or None where nobody is.
@@ -77,11 +90,12 @@ async def _judged_round_on(db, subject_round_id: int, division_id: int) -> int |
     if subject is None or subject[1] == RoundStatus.CANCELLED.value:
         return None
     subject_number = subject[0]
-    last_number = max(
+    live_numbers = [
         number for number, status in states.values() if status != RoundStatus.CANCELLED.value
-    )
-    if subject_number >= last_number:
+    ]
+    if not sanctions_judged_at(subject_number, live_numbers):
         return None
+    last_number = max(live_numbers)
     approved = (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
     judged = [
         (number, round_id)
