@@ -841,8 +841,7 @@ neither import signup (the `core-uses-no-module` contract) nor name its tables (
 ### What signup reads of core
 
 A driver's status and profile through `DriverService`, the accounts a driver holds through
-`accounts_of_profile`, the driver's nationality, which `mark_approved_on` writes through
-`set_nationality_on`, drivers by state through `drivers_in_states`, the live season's stage through
+`accounts_of_profile`, drivers by state through `drivers_in_states`, the live season's stage through
 `live_season_stage_on`, the league's roles and tiers through `ConfigService`, and the track registry
 through `track_service`. A league manager's tier at the review's buttons is `_may_review_signup`'s
 one question of core's `is_league_manager` ("Errors and failures", below).
