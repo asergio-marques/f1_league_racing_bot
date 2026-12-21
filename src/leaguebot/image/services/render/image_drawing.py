@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
+    import aiosqlite
     import discord
 
     from leaguebot.core.services.modules.image_drawing import ImageDrawing as CoreImageDrawing
@@ -92,7 +93,11 @@ from leaguebot.image.services.aspects import (
     image_verdict_post,
     image_weather_post,
 )
-from leaguebot.image.services.config.image_config_service import ImageConfigService
+from leaguebot.image.services.config.image_config_service import (
+    ImageConfigService,
+    nationality_accepted,
+    read_config_on,
+)
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
 from leaguebot.image.services.render.image_render_service import (
     ImageRenderService,
@@ -786,7 +791,7 @@ class ImageDrawing:
             return None, ()
         drawing = await image_verdict_post.build_drawing(
             guild=guild, db_path=db_path, driver_names_read=self._driver_names_read,
-            round_id=round_id, kind=kind,
+            drawing=self, round_id=round_id, kind=kind,
             season_number=season_number, division_name=division_name,
             round_number=round_number, session_label=session_label, driver_name=driver_name,
             driver_discord_id=driver_discord_id, penalty_description=penalty_description,
@@ -1018,6 +1023,17 @@ class ImageDrawing:
         `aspect_attaches_files` gives for the `lineup` aspect, for core's channel checks."""
         return await self.aspect_attaches_files("lineup")
 
+    async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
+        """Whether a driver's nationality is accepted at all, read on *db*
+        (core/services/modules/image_drawing.py).
+
+        The nationality switch as stored, whatever the image module's own switch says: it governs
+        a league whose module is off, and it is read on the caller's connection, never a second
+        one, as the save that asks holds its own. True where the league holds no image
+        configuration, the switch's default (`nationality_accepted`).
+        """
+        return nationality_accepted(await read_config_on(db))
+
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
         `calendar` aspect must be on (`aspect_wanted`)."""
@@ -1114,7 +1130,7 @@ class ImageDrawing:
         try:
             _division, drawing, members = await build_drawing(
                 self._db_path, self._driver_names_read, guild, division_id,
-                include_uncommitted=include_uncommitted,
+                drawing=self, include_uncommitted=include_uncommitted,
             )
         except DrawingRefused as exc:
             # The league's to put right, and found before any render: the refusal is the
@@ -1417,8 +1433,31 @@ class ImageDrawing:
 
         lines += await self._portrait_review_lines(config)
 
+        # The nationality switch, read from the stored value, which defaults to on where no
+        # configuration is held.
+        lines.append(self._nationality_review_line(config))
+
         lines.append(f"  _{ImageValidityService.depth_summary(reports)}_")
         return lines
+
+    @staticmethod
+    def _nationality_review_line(config: Any) -> str:
+        """The nationality switch's line as both reviews state it, from the stored *config*
+        (None where the league holds none): on where no configuration is held, the switch's
+        default (`nationality_accepted`)."""
+        icon, state = ("✅", "on") if nationality_accepted(config) else ("❌", "off")
+        return f"  {icon} Nationality switch: {state}"
+
+    async def nationality_review_lines(self) -> list[str]:
+        """The nationality switch's line, for both season reviews while the image module is off
+        (core/services/modules/image_drawing.py): beneath core's `"**Image output**"` heading, the
+        one line `review_section` words for it, whatever the module's own switch says, since the
+        switch governs a league whose module is off.
+
+        Lets a fault reading the configuration out, for the caller to state the section as
+        unreadable in its own words, as `review_section` does.
+        """
+        return [self._nationality_review_line(await self._config.get_config())]
 
     async def _portrait_review_lines(self, config: Any) -> list[str]:
         """How driver portraits are being obtained, for `review_section`.

@@ -10,8 +10,9 @@ the signup module on and configured with at least one availability slot. No chan
 review panel, role, post or timer is made. Seating stays `/driver assign`.
 
 These run on `setup_league`'s league at Signups with the window open (`SIGNUP_CHANNEL`), or,
-where a test asks for it, `ongoing_league`'s season at Ongoing, signups open; test mode on and its nationality switch on, two availability slots (Monday 19:00 and Wednesday 20:00)
-and one open window of season 3. Admin (77) holds the league admin role.
+where a test asks for it, `ongoing_league`'s season at Ongoing, signups open; test mode on, the image
+module's nationality switch (`/images config nationality-toggle`) on as a fresh server holds it, two
+availability slots (Monday 19:00 and Wednesday 20:00) and one open window of season 3. Admin (77) holds the league admin role.
 """
 from __future__ import annotations
 
@@ -42,6 +43,12 @@ SIGN_UPS = (
     "ID,Driver name,Nationality\n"
     f"{ALPHA},Mock Alpha,British\n"
     f"{BETA},Mock Beta,\n"
+)
+#: Mock Alpha, its nationality blank, and Mock Beta, British.
+ALPHA_BLANK = (
+    "ID,Driver name,Nationality\n"
+    f"{ALPHA},Mock Alpha,\n"
+    f"{BETA},Mock Beta,British\n"
 )
 #: The same two with no nationality given.
 NO_NATIONALITY = (
@@ -80,7 +87,6 @@ async def league(tmp_path, request):
     else:
         built = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
     await built.set_test_mode(True)
-    await built.write("UPDATE server_configs SET test_mode_nationality_required = 1")
     for day, time in ((0, "19:00"), (2, "20:00")):
         await built.write(
             "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
@@ -155,6 +161,16 @@ async def _drivers(league) -> list[dict]:
     )
 
 
+async def _nationalities(league) -> dict[str, str | None]:
+    """The nationality each of Mock Alpha's and Mock Beta's driver profiles holds, by ID."""
+    return {
+        row["discord_user_id"]: row["nationality"] for row in await league.rows(
+            "SELECT discord_user_id, nationality FROM driver_profiles "
+            "WHERE discord_user_id IN (?, ?)", ALPHA, BETA,
+        )
+    }
+
+
 async def _signups(league) -> list[dict]:
     return await league.rows(
         "SELECT * FROM signup_records WHERE discord_user_id IN (?, ?) ORDER BY id", ALPHA, BETA
@@ -197,11 +213,13 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     open window, made at the queue's clock, with the default answers: its nationality (British, or
     none), platform Steam, its name as platform ID, every availability slot, Full-Time Driver, no
     preferred teams, teammate, lap times or notes, and its test name as username and display name.
+    Mock Alpha holds British as its own nationality, and Mock Beta none (#878).
     No wizard row is made for either, and nothing reaches Discord but the log line: no channel is
     created, no channel on the server and no interaction channel is posted to, no role is granted
     to anyone, and no timer is armed. Each driver has three audit entries in turn, by Admin at the
     queue's clock: its addition, its signup's start (Not Signed Up to Pending Signup Completion)
-    and its approval (Pending Admin Approval to Unassigned). The reply reads "✅ Signed up and
+    and its approval (Pending Admin Approval to Unassigned), Mock Alpha's approval also noting the
+    nationality it set, British where it held none, and Mock Beta's noting none. The reply reads "✅ Signed up and
     approved **2** fake driver(s). Close signups with `/signup close`, then seat each with
     `/driver assign`.", and the log channel holds one
     line, counting the two drivers signed up in words (#803). Afterwards they read as any approved driver: Admin's
@@ -244,6 +262,7 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
             (ALPHA, "Mock Alpha", parse_nationality("British")), (BETA, "Mock Beta", None),
         )
     ]
+    assert await _nationalities(league) == {ALPHA: parse_nationality("British"), BETA: None}
     assert await league.rows(
         "SELECT 1 FROM signup_wizard_records WHERE discord_user_id IN (?, ?)", ALPHA, BETA
     ) == []
@@ -251,7 +270,11 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     assert {(row["actor_id"], row["timestamp"]) for row in entries} == {
         (ACTOR_ID, league.clock.now.isoformat())
     }
-    for uid, name in ((ALPHA, "Mock Alpha"), (BETA, "Mock Beta")):
+    for uid, name, noted in (
+        (ALPHA, "Mock Alpha", ({"nationality": None},
+                               {"nationality": parse_nationality("British")})),
+        (BETA, "Mock Beta", ({}, {})),
+    ):
         mine = [
             (row["change_type"], row["old_value"], row["new_value"]) for row in entries
             if uid in (str((row["old_value"] or {}).get("discord_user_id")),
@@ -262,8 +285,9 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
              {"driver": name, "user_id": uid}),
             ("SIGNUP_START", {"state": "NOT_SIGNED_UP", "discord_user_id": uid},
              {"new_state": "PENDING_SIGNUP_COMPLETION"}),
-            ("SIGNUP_APPROVE", {"state": "PENDING_ADMIN_APPROVAL", "discord_user_id": uid},
-             {"new_state": "UNASSIGNED"}),
+            ("SIGNUP_APPROVE",
+             {"state": "PENDING_ADMIN_APPROVAL", "discord_user_id": uid, **noted[0]},
+             {"new_state": "UNASSIGNED", **noted[1]}),
         ]
     assert len(entries) == 6
     assert last_said(interaction) == _SIGNED_UP
@@ -441,14 +465,18 @@ async def _signup_unwired(league) -> None:
 
 
 async def _nationality_switch_off(league) -> None:
-    await league.write("UPDATE server_configs SET test_mode_nationality_required = 0")
+    """The image module's nationality switch off, as `/images config nationality-toggle
+    enable:False` saves it."""
+    await league.write("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+    await league.write("UPDATE image_config SET nationality_accepted = 0")
 
 
-#: The fault named for a line giving a nationality while the switch is off: the switch cannot be
-#: turned on while signups are open, and the helper runs only then (#862).
+#: The fault named for Mock Alpha's line giving a nationality while the switch is off: the switch
+#: is fixed from the season's configuration confirmation to its end, and the helper runs only
+#: while signups are open.
 _NATIONALITY_WHILE_OFF = (
-    "a nationality is given, but `/test-mode nationality` is off. Leave it blank: the switch "
-    "cannot be changed while signups are open."
+    "Line 2: a nationality is given, but `/images config nationality-toggle` is off. Leave it "
+    "blank: the switch is fixed until the season ends."
 )
 
 
@@ -493,12 +521,13 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     its configuration is gone; its availability slots are gone; the signup module is signed up to
     no hook, as where it is not wired into the bot; a fake driver Mock Zero comes to
     hold Mock Alpha's ID; signup comes to keep a rejected signup under Mock Alpha's ID, no driver
-    holding it; or the test-mode nationality switch is turned off, Mock Alpha's line
+    holding it; or the image module's nationality switch is turned off, Mock Alpha's line
     naming British. Admin submits Mock Alpha and Mock Beta. They are refused at once, seen by them
     alone, the fault named ("Signups" for the window, "not enabled" for the module off, "not
     configured", "slot", Mock Alpha's ID as Mock Zero's and not Mock Alpha's or as still holding the
-    signup of a deleted fake driver, `/test-mode nationality` as off and to leave the nationality
-    blank, the switch not being changeable while signups are open); nothing is queued, no driver,
+    signup of a deleted fake driver, Mock Alpha's line as giving a nationality while
+    `/images config nationality-toggle` is off, to be left blank, the switch being fixed until the
+    season ends); nothing is queued, no driver,
     signup or audit entry is written, the signup kept under Mock Alpha's ID staying the only one,
     and the log channel takes one line, the refusal's, naming Admin and the reason their reply
     gives. So too where Mock Alpha is already a fake driver under its ID at Unassigned: refused as
@@ -541,7 +570,7 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
 
 
 async def test_a_list_without_nationalities_is_taken_while_the_switch_is_off(league):
-    """The test-mode nationality switch is off and signups are open. Admin (77) submits Mock Alpha
+    """The image module's nationality switch is off and signups are open. Admin (77) submits Mock Alpha
     and Mock Beta with their nationality column blank, and the queue runs: both end Unassigned,
     holding approved signups with no nationality."""
     await _nationality_switch_off(league)
@@ -563,8 +592,8 @@ _EARLIER_SEASON = SEASON_ID - 1
 
 async def _alpha_kept(league) -> int:
     """Mock Alpha is a fake driver kept from season 2, a completed season: at Not Signed Up under
-    its ID, holding a history entry of season 2 (third in Am) and its approved signup to season 2,
-    French. Returns its profile's id."""
+    its ID, holding French as its nationality, a history entry of season 2 (third in Am) and its
+    approved signup to season 2, French. Returns its profile's id."""
     from leaguebot.core.utils.input_validator import parse_nationality
 
     await league.write(
@@ -574,8 +603,8 @@ async def _alpha_kept(league) -> int:
     )
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
-        "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Mock Alpha')",
-        ALPHA,
+        "test_display_name, nationality) VALUES (?, 'NOT_SIGNED_UP', 1, 'Mock Alpha', ?)",
+        ALPHA, parse_nationality("French"),
     )
     [profile] = await league.rows("SELECT id FROM driver_profiles WHERE discord_user_id = ?", ALPHA)
     await league.write(
@@ -594,22 +623,24 @@ async def _alpha_kept(league) -> int:
 async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
     """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
     season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha
-    is a fake driver kept from season 2: at Not Signed Up, with a history entry of season 2 and an
-    approved signup to season 2, French. Admin (77) submits Mock Alpha, British, and Mock Beta to
-    `/test-mode roster sign-up-bulk`, and the queue runs it. Mock Alpha is not created again: it is
-    the same driver, by its profile, ID and name, now Unassigned and seated nowhere, still holding
-    its history entry and its season 2 signup as they were, and holding beside it a new approved
-    signup to season 3 and the open window, British. Mock Beta is created and signed up as before.
-    Mock Alpha's audit entries are its signup's start and approval alone, with no
-    `TEST_DRIVER_ADDED`; Mock Beta's are its addition, its signup's start and its approval. The
-    reply counts both drivers signed up ("✅ Signed up and approved **2** fake driver(s). ..."), and
-    so does the log line ("drivers signed up: 2", in words, #803)."""
+    is a fake driver kept from season 2: at Not Signed Up, holding French as its nationality, with
+    a history entry of season 2 and an approved signup to season 2, French. Admin (77) submits Mock
+    Alpha, its nationality blank, and Mock Beta, British, to `/test-mode roster sign-up-bulk`, and
+    the queue runs it. Mock Alpha is not created again: it is the same driver, by its profile, ID
+    and name, now Unassigned and seated nowhere, still holding its history entry and its season 2
+    signup as they were, and holding beside it a new approved signup to season 3 and the open
+    window, with no nationality. The blank leaves Mock Alpha's own nationality: it still holds
+    French (#878). Mock Beta is created and signed up, holding British. Mock Alpha's audit entries
+    are its signup's start and approval alone, with no `TEST_DRIVER_ADDED`, its approval noting no
+    nationality; Mock Beta's are its addition, its signup's start and its approval. The reply
+    counts both drivers signed up ("✅ Signed up and approved **2** fake driver(s). ..."), and so
+    does the log line ("drivers signed up: 2", in words, #803)."""
     from leaguebot.core.utils.input_validator import parse_nationality
 
     profile = await _alpha_kept(league)
     interaction = _asks(league)
 
-    await _submit(league, interaction)
+    await _submit(league, interaction, ALPHA_BLANK)
     await run_queue(league.bot)
 
     assert await _drivers(league) == [
@@ -633,10 +664,20 @@ async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(leagu
         for row in await _signups(league)
     ] == [
         (ALPHA, _EARLIER_SEASON, None, 1, parse_nationality("French")),
-        (ALPHA, SEASON_ID, league.window, 1, parse_nationality("British")),
-        (BETA, SEASON_ID, league.window, 1, None),
+        (ALPHA, SEASON_ID, league.window, 1, None),
+        (BETA, SEASON_ID, league.window, 1, parse_nationality("British")),
     ]
+    assert await _nationalities(league) == {
+        ALPHA: parse_nationality("French"), BETA: parse_nationality("British"),
+    }
     entries = await audit_rows(league.db_path)
+    [alpha_approved] = [
+        row for row in entries
+        if row["change_type"] == "SIGNUP_APPROVE"
+        and str(row["old_value"]["discord_user_id"]) == ALPHA
+    ]
+    assert "nationality" not in alpha_approved["old_value"]
+    assert "nationality" not in alpha_approved["new_value"]
     for uid, kinds in (
         (ALPHA, ["SIGNUP_START", "SIGNUP_APPROVE"]),
         (BETA, ["TEST_DRIVER_ADDED", "SIGNUP_START", "SIGNUP_APPROVE"]),

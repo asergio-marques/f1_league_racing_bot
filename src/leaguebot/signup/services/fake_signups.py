@@ -5,9 +5,10 @@ The command is core's and creates the fake drivers it does not already hold (a k
 at Not Signed Up is signed up where it stands); what a signup is, and what moves a driver
 through it, is signup's. A fake driver is never made to answer the wizard: the helper records the
 signup the wizard would have, with the default answers (`default_record`), and moves the driver
-through the states the wizard and the approval would, with no channel, wizard row, review panel,
-role, post or timer. It runs only while signups are open: the flow is obeyed, the helper only
-speeds it up.
+through the states the wizard and the approval would, and makes the nationality the list gave
+the driver's as the approval does (a blank leaves the driver's own), with no channel, wizard row,
+review panel, role, post or timer. It runs only while signups are open: the flow is obeyed, the
+helper only speeds it up.
 
 **Both read on the connection handed**, never on one of their own, so that the judgement made in
 the save is the one the save writes under (`slots_on`, `config_on`, `window_state_on`,
@@ -26,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
@@ -149,10 +150,12 @@ async def fake_signups_approved_on(
         )
         await drivers().transition_on(db, user_id, DriverState.PENDING_ADMIN_APPROVAL)
         await drivers().transition_on(db, user_id, DriverState.UNASSIGNED)
-        await signup().mark_approved_on(db, user_id)
-        audits.append(AuditRecord(
-            "SIGNUP_APPROVE",
-            {"state": DriverState.PENDING_ADMIN_APPROVAL.value, "discord_user_id": user_id},
-            {"new_state": DriverState.UNASSIGNED.value},
-        ))
+        changed = await signup().mark_approved_on(db, user_id)
+        was: dict[str, Any] = {
+            "state": DriverState.PENDING_ADMIN_APPROVAL.value, "discord_user_id": user_id,
+        }
+        now_is: dict[str, Any] = {"new_state": DriverState.UNASSIGNED.value}
+        if changed is not None:
+            was["nationality"], now_is["nationality"] = changed
+        audits.append(AuditRecord("SIGNUP_APPROVE", was, now_is))
     return tuple(audits)

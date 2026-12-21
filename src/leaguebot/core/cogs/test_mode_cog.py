@@ -5,8 +5,6 @@ APScheduler triggers:
 
   /test-mode toggle            — enable or disable test mode (state persists), a change on
                                  the change queue
-  /test-mode nationality       — toggle whether the signup wizard asks a fake driver's
-                                 nationality, refused while signups are open
   /test-mode advance           — immediately execute the next pending phase
   /test-mode set-former-driver — set or clear a driver's former-driver flag
   /test-mode roster …          — create, list and remove fake drivers; `sign-up-bulk` also signs
@@ -50,7 +48,6 @@ from leaguebot.core.services.drivers.driver_reference import (
     resolve_driver,
 )
 from leaguebot.core.services.test_mode.driver_commands import COMMANDS_NAMED
-from leaguebot.core.services.test_mode.test_mode_settings import NOT_IN_TEST_MODE
 from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
     TEST_ROSTER_SIGN_UP_BULK,
     sign_up_payload,
@@ -68,6 +65,7 @@ from leaguebot.core.services.test_mode.test_mode_purge_change import ALL as _PUR
 from leaguebot.core.services.test_mode.test_mode_purge_change import KIND as _PURGE_KIND
 from leaguebot.core.services.test_mode.test_mode_toggle_change import TEST_MODE_TOGGLE
 from leaguebot.core.services.test_mode.test_mode_service import (
+    NOT_IN_TEST_MODE,
     PhaseEntry,
     AdvanceStatus,
     advance_next_step,
@@ -169,36 +167,6 @@ class TestModeCog(commands.Cog):
         entering = config is not None and not config.test_mode_active
         await self.bot.change_queue.ask(
             TEST_MODE_TOGGLE, {"on": entering}, interaction=interaction, what=describe(interaction)
-        )
-
-    # ------------------------------------------------------------------
-    # /test-mode nationality
-    # ------------------------------------------------------------------
-
-    @test_mode.command(
-        name="nationality",
-        description="Toggle whether the signup wizard asks a fake driver's nationality.",
-    )
-    @league_admin_only
-    async def nationality(self, interaction: discord.Interaction) -> None:
-        """The test-mode counterpart of /signup nationality.
-
-        While test mode is active this switch stands in for the signup one: it decides whether
-        a fake driver's signup wizard asks nationality, and so whether the graphics of a server
-        under test show flags, without the setting real signups run on being touched. It is
-        refused while a signup window is open, so that every driver signing up in one window is
-        asked the same questions; the refusal is the setting's check, not this command's.
-        """
-        config = await self.bot.config_service.get_server_config()
-        if config is None or not config.test_mode_active:
-            await refuse(interaction, NOT_IN_TEST_MODE, what=describe(interaction))
-            return
-
-        await self.bot.change_queue.ask(
-            "core.setting.test_mode_nationality_required",
-            {"value": not config.test_mode_nationality_required},
-            interaction=interaction,
-            what=describe(interaction),
         )
 
     # ------------------------------------------------------------------
@@ -843,7 +811,7 @@ class TestModeCog(commands.Cog):
         division: str | None = None,
     ) -> None:
         """List every fake driver, or those seated in *division*, with its ID, state, the
-        nationality its signup gave and each seat it holds."""
+        driver's nationality and each seat it holds."""
         # A roster outgrows one Discord message somewhere past twenty drivers, and the listing
         # is then sent as several — so the reply is deferred and every page goes out through
         # followup.

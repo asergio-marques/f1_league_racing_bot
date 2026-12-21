@@ -16,22 +16,39 @@ A fourth site, ``image_verdict_post._driver_nationality``, carried the same phan
 and was corrected in 2026-08 alongside test-driver nationality; it is covered here too,
 for the same reason — only a real query against a real schema catches it.
 
-The same tests now also pin where a **mock driver's** nationality comes from: its signup, keyed
-by its synthetic id, as any driver's is. A mock driver that has not signed up has none.
+The same tests now also pin where a driver's nationality comes from, a **mock driver's** as any
+driver's: the one held on its profile, keyed by its synthetic id, never a signup's (#878). A
+driver holding none has none.
 """
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import aiosqlite
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
+from tests.support.switches import answer_switch
 
 SERVER_ID = 5150
 USER_ID = 9_100_000_000_000_001
 #: A synthetic id in the range test_roster_service hands out.
 TEST_USER_ID = 9_000_000_000_000_000_001
+
+
+
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on."""
+    from leaguebot.image.services.config.image_config_service import ImageConfigService
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
 
 
 def _hook(db_path):
@@ -62,36 +79,47 @@ async def bot(db_path):
     return SimpleNamespace(db_path=db_path)
 
 
-async def _seed_driver(db_path, *, name: str = "Ada Lovelace", nationality: str = "British"):
+async def _seed_driver(db_path, *, name: str = "Ada Lovelace", nationality: str | None = None):
+    """Ada, an Active driver holding *nationality* on her profile where given, and her signup
+    naming her *name*, which gave no nationality."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_profiles (discord_user_id, current_state) "
-            "VALUES (?, 'ACTIVE')",
-            (USER_ID,),
-        )
+        if nationality is None:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                "VALUES (?, 'ACTIVE')",
+                (USER_ID,),
+            )
+        else:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, nationality) "
+                "VALUES (?, 'ACTIVE', ?)",
+                (USER_ID, nationality),
+            )
         await db.execute(
             "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-            "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-            (str(USER_ID), name, "ada", nationality),
+            "discord_username) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?)",
+            (str(USER_ID), name, "ada"),
         )
         await db.commit()
 
 
 async def _seed_test_driver(db_path, *, name: str = "Mock Alpha", nationality=None):
-    """A mock driver as `/test-mode roster add` makes one, and, where *nationality* is given, its
-    signup naming it by its test name and recording *nationality*; with none, no signup at all."""
+    """A mock driver as `/test-mode roster add` makes one, with no signup, holding *nationality*
+    on its profile where given."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_profiles (discord_user_id, current_state, "
-            "is_test_driver, test_display_name) "
-            "VALUES (?, 'ASSIGNED', 1, ?)",
-            (str(TEST_USER_ID), name),
-        )
-        if nationality is not None:
+        if nationality is None:
             await db.execute(
-                "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-                "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-                (str(TEST_USER_ID), name, name, nationality),
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) "
+                "VALUES (?, 'ASSIGNED', 1, ?)",
+                (str(TEST_USER_ID), name),
+            )
+        else:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name, nationality) "
+                "VALUES (?, 'ASSIGNED', 1, ?, ?)",
+                (str(TEST_USER_ID), name, nationality),
             )
         await db.commit()
 
@@ -128,17 +156,18 @@ class TestSignupRecordsJoin:
     ):
         """`_nationalities` is imported by the attendance and verdict paths too.
 
-        A mock driver's nationality is its signup's, and none where it has not signed up.
+        A driver's nationality, a mock driver's as a real one's, is the one their profile holds,
+        and none where it holds none.
         """
         from leaguebot.core.services.drivers.driver_names import read_driver_nationalities
 
         await seed(db_path, nationality=nationality)
 
-        assert await read_driver_nationalities(db_path, _hook(db_path), [user_id]) == {user_id: nationality}
+        assert await read_driver_nationalities(db_path, [user_id]) == {user_id: nationality}
 
     async def test_the_verdict_lookup_reads_both_kinds_of_driver(self, db_path):
         """The fourth site, which joined the phantom column until this was written. A real
-        driver's nationality and a mock driver's are each their signup's."""
+        driver's nationality and a mock driver's are each the one their profile holds."""
         from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
 
         await _seed_driver(db_path, nationality="Dutch")
@@ -152,12 +181,9 @@ class TestSignupRecordsJoin:
     ):
         """D17. Season 1 is completed and season 2 is under way, with division D1. Mock Alpha, a
         mock driver, signed up to season 1 alone, as "Mock Alpha", giving Brazilian. Read for D1,
-        in season 2, to which it made no signup, it is named "Mock Alpha" and its nationality is
-        Brazilian, from its latest signup, as any driver's is."""
-        from leaguebot.core.services.drivers.driver_names import (
-            read_driver_names,
-            read_driver_nationalities,
-        )
+        in season 2, to which it made no signup, it is named "Mock Alpha", from its latest
+        signup, as any driver's is."""
+        from leaguebot.core.services.drivers.driver_names import read_driver_names
 
         async with get_connection(db_path) as db:
             earlier = (await db.execute(
@@ -187,12 +213,8 @@ class TestSignupRecordsJoin:
             )
             await db.commit()
 
-        hook = _hook(db_path)
-        assert await read_driver_nationalities(
-            db_path, hook, [TEST_USER_ID], division_id=division_id
-        ) == {TEST_USER_ID: "Brazilian"}
         assert await read_driver_names(
-            db_path, hook, None, [TEST_USER_ID], division_id=division_id
+            db_path, _hook(db_path), None, [TEST_USER_ID], division_id=division_id
         ) == {TEST_USER_ID: "Mock Alpha"}
 
     async def test_the_verdict_lookup_yields_none_for_an_unknown_driver(self, db_path):
@@ -213,9 +235,9 @@ class TestSignupRecordsJoin:
     async def test_the_lineup_seat_query_runs_and_finds_its_driver(self, db_path):
         """The lineup picture's seat query, `seated_teams`, run against the migrated schema as
         `build_drawing` runs it. Season 1 is active, with division D1 holding Redline, a one-seat
-        team; Ada (USER_ID) signed up as 'Ada Lovelace', British, is Active and holds its seat,
-        her placement confirmed. D1's lineup is Redline alone, its one seat drawn as Ada, under
-        her signup's name and flag."""
+        team; Ada (USER_ID), who signed up as 'Ada Lovelace' and holds British on her profile, is
+        Active and holds its seat, her placement confirmed. D1's lineup is Redline alone, its one
+        seat drawn as Ada, under her signup's name and her own flag."""
         from leaguebot.image.services.aspects.image_lineup_post import seated_teams
 
         await _seed_driver(db_path, name="Ada Lovelace", nationality="British")
@@ -268,99 +290,42 @@ class TestSignupRecordsJoin:
 
 
 class TestNationalityCollected:
-    """The switch lives in `signup_module_settings`; `signup_config` never existed."""
+    """Whether a nationality is accepted is the image module's nationality switch, asked of the
+    drawing the caller hands core's reader; signup's state and test mode play no part."""
 
     @pytest.mark.parametrize(
-        ("nationality_required", "expected"), [(0, False), (1, True)], ids=["off", "on"]
+        ("signup_on", "test_mode_on"),
+        [(False, False), (True, False), (True, True)],
+        ids=["signup-off", "signup-on", "test-mode-on"],
     )
-    async def test_the_signup_switch_is_observed(self, db_path, nationality_required, expected):
+    @pytest.mark.parametrize("accepted", [True, False], ids=["switch-on", "switch-off"])
+    async def test_the_image_switch_decides(self, db_path, accepted, signup_on, test_mode_on):
         from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 
         async with get_connection(db_path) as db:
             await db.execute(
-                "INSERT INTO signup_module_settings (id, nationality_required, "
-                "time_type, time_image_required) VALUES (?, ?, 'TIME_TRIAL', 1)",
-                (1, nationality_required),
+                "UPDATE server_configs SET signup_module_enabled = ?, test_mode_active = ? "
+                "WHERE server_id = ?",
+                (int(signup_on), int(test_mode_on), SERVER_ID),
             )
+            await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+            await db.execute("UPDATE image_config SET nationality_accepted = ?", (int(accepted),))
             await db.commit()
 
-        assert await read_nationality_collected(db_path, _hook(db_path)) is expected
+        assert await read_nationality_collected(db_path, _drawing(db_path)) is accepted
 
     async def test_a_league_with_no_row_collects(self, db_path):
-        """The documented default, and what a league without the signup module gets."""
+        """The switch's default, for a league that holds no image configuration."""
         from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 
-        assert await read_nationality_collected(db_path, _hook(db_path)) is True
+        async with get_connection(db_path) as db:
+            await db.execute("DELETE FROM image_config")
+            await db.commit()
+
+        assert await read_nationality_collected(db_path, _drawing(db_path)) is True
 
     async def test_an_unreadable_switch_collects(self, db_path):
         """A broken reader is not a reason to fail a render."""
         from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 
-        assert await read_nationality_collected("no/such/database.db", _hook(db_path)) is True
-
-
-class TestTheTestModeSwitchStandsIn:
-    """While test mode is active, `/test-mode nationality` is the switch that governs.
-
-    A maintainer may then see the graphics of a server under test both with flags and
-    without them without disturbing the setting their real signups run on.
-    """
-
-    async def _set(self, db_path, *, test_mode: int, test_nationality: int, signup: int):
-        async with get_connection(db_path) as db:
-            await db.execute(
-                "UPDATE server_configs SET test_mode_active = ?, "
-                "test_mode_nationality_required = ? WHERE server_id = ?",
-                (test_mode, test_nationality, SERVER_ID),
-            )
-            await db.execute(
-                "INSERT INTO signup_module_settings (id, nationality_required, "
-                "time_type, time_image_required) VALUES (?, ?, 'TIME_TRIAL', 1)",
-                (1, signup),
-            )
-            await db.commit()
-
-    @pytest.mark.parametrize(
-        ("test_mode", "test_nationality", "signup", "expected"),
-        [(1, 0, 1, False), (1, 1, 0, True), (0, 0, 1, True)],
-        ids=["test-mode-wins", "test-mode-wins-the-other-way", "signup-outside-test-mode"],
-    )
-    async def test_the_test_mode_switch_governs_only_while_test_mode_is_on(
-        self, db_path, test_mode, test_nationality, signup, expected
-    ):
-        from leaguebot.core.services.drivers.driver_names import read_nationality_collected
-
-        await self._set(
-            db_path, test_mode=test_mode, test_nationality=test_nationality, signup=signup
-        )
-
-        assert await read_nationality_collected(db_path, _hook(db_path)) is expected
-
-    async def test_the_switch_defaults_on_for_a_server_already_configured(self, db_path):
-        """Migration 042 fills the existing rows in place, so no wipe is needed."""
-        from leaguebot.core.services.drivers.driver_names import read_nationality_collected
-
-        async with get_connection(db_path) as db:
-            await db.execute(
-                "UPDATE server_configs SET test_mode_active = 1 WHERE server_id = ?",
-                (SERVER_ID,),
-            )
-            await db.commit()
-
-        assert await read_nationality_collected(db_path, _hook(db_path)) is True
-
-    async def test_the_preview_reads_it_through_the_same_reader(self, bot, db_path):
-        """The preview's switch is core's reader's, not a second implementation."""
-        from leaguebot.image.services.preview.image_preview_service import (
-            PreviewContext,
-            _load_teams_and_drivers,
-        )
-
-        await self._set(db_path, test_mode=1, test_nationality=0, signup=1)
-        context = PreviewContext(
-            season_number=1, division_id=1, division_name="Pro", division_tier=1
-        )
-
-        await _load_teams_and_drivers(bot, context, _hook(db_path))
-
-        assert context.nationality_collected is False
+        assert await read_nationality_collected("no/such/database.db", _drawing(db_path)) is True

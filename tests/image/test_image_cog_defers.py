@@ -246,6 +246,7 @@ async def test_switching_off_is_never_refused(tmp_path):
 FASTEST_LAP = "images config fastest-lap-colour"
 PER_TIER = "images config per-tier-colour-toggle"
 SET_COLOUR = "images config per-tier-set-colour"
+NATIONALITY = "images config nationality-toggle"
 
 
 async def _fastest_lap(cog, interaction, colour="#00FF00"):
@@ -283,6 +284,11 @@ REPLY_PATHS = {
     "per-tier-colour-toggle, off": (
         True, _per_tier_on, PER_TIER,
         lambda cog, i: ImageCog._set_per_tier_colours(cog, i, False),
+        "now **off**", True,
+    ),
+    "nationality-toggle, module off": (
+        False, None, NATIONALITY,
+        lambda cog, i: undecorate(ImageCog.config_nationality_toggle)(cog, i, False),
         "now **off**", True,
     ),
     "per-tier-set-colour, module off": (

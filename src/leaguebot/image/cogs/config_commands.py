@@ -1,7 +1,8 @@
 """`ConfigCommands`: the `/images config` subgroup, and the forms it opens.
 
-The folders, the toggles, the presentation preferences, the per-tier colours and the
-configuration report. The sixteen template filenames are the `template` subgroup's, in
+The folders, the toggles, the nationality switch, the presentation preferences, the per-tier
+colours and the configuration report, which states the nationality switch even while the module
+is off (`build_module_off_report` words that answer; the cog reads and words nothing). The sixteen template filenames are the `template` subgroup's, in
 `template_commands.py`; the folder they are searched in is set here. The per-tier colours open
 `TierPaletteModal` and `TierPaletteXmlModal`, which are here with them.
 """
@@ -35,6 +36,7 @@ from leaguebot.image.services.config.image_settings import (
     ASPECT,
     DIRECTORY,
     FASTEST_LAP_COLOUR,
+    NATIONALITY,
     PER_TIER,
     PRESENTATION,
     TEMPLATE_DIRECTORY,
@@ -45,6 +47,7 @@ from leaguebot.image.utils.date_formatting import TIME_FORMAT_NAMES
 from leaguebot.image.services.preview.configuration_report import (
     build_aspect_section,
     build_configuration_report,
+    build_module_off_report,
 )
 
 log = logging.getLogger(__name__)
@@ -434,6 +437,30 @@ class ConfigCommands(ImageSubgroup):
             what=describe_command(interaction),
         )
 
+    # ── The nationality switch ────────────────────────────────────────────
+
+    @config.command(
+        name="nationality-toggle",
+        description="Turn driver nationalities on or off.",
+    )
+    @app_commands.describe(
+        enable="Whether a driver's nationality is accepted, and their flag drawn."
+    )
+    @league_manager_only
+    async def config_nationality_toggle(
+        self, interaction: discord.Interaction, enable: bool
+    ) -> None:
+        # Not gated on the module: the switch is the league's whether the module is on or off,
+        # and the signup wizard and the bulk sign-up read it as it stands. What refuses it is
+        # a season whose configuration has been confirmed, which the setting's check says.
+        await interaction.response.defer(ephemeral=True)
+        await self.bot.change_queue.ask(
+            NATIONALITY,
+            {"enabled": enable},
+            interaction=interaction,
+            what=describe_command(interaction),
+        )
+
     @config.command(
         name="per-tier-set-colour",
         description="Set one colour slot for one tier.",
@@ -776,7 +803,11 @@ class ConfigCommands(ImageSubgroup):
     @league_manager_only
     @changes_nothing
     async def config_view(self, interaction: discord.Interaction) -> None:
-        if not await self._module_gate(interaction, record=False):
+        # The nationality switch governs a league whose module is off, so the view answers the
+        # refusal and the switch's state together, as `build_module_off_report` words them.
+        # Nothing is recorded: the view changes nothing.
+        if not await self.bot.module_service.is_enabled(SWITCH_KEY):
+            await self._reply(interaction, await build_module_off_report(self._config_service))
             return
 
         await interaction.response.defer(ephemeral=True)

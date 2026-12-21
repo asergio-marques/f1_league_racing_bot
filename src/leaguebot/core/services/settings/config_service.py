@@ -62,7 +62,6 @@ class ConfigService:
         cursor = await db.execute(
             "SELECT server_id, manager_role_id, interaction_channel_id, "
             "       log_channel_id, league_admin_role_id, test_mode_active, "
-            "       test_mode_nationality_required, "
             "       base_role_id, driver_role_id, hub_channel_id, hub_message_id "
             "FROM server_configs WHERE server_id IS NOT NULL",
         )
@@ -77,7 +76,6 @@ class ConfigService:
             log_channel_id=row["log_channel_id"],
             league_admin_role_id=row["league_admin_role_id"],
             test_mode_active=bool(row["test_mode_active"]),
-            test_mode_nationality_required=bool(row["test_mode_nationality_required"]),
             base_role_id=row["base_role_id"],
             driver_role_id=row["driver_role_id"],
             hub_channel_id=row["hub_channel_id"],
@@ -150,9 +148,8 @@ class ConfigService:
             """
             INSERT INTO server_configs
                 (server_id, manager_role_id, interaction_channel_id,
-                 log_channel_id, league_admin_role_id, test_mode_active,
-                 test_mode_nationality_required)
-            SELECT ?, ?, ?, ?, ?, ?, ?
+                 log_channel_id, league_admin_role_id, test_mode_active)
+            SELECT ?, ?, ?, ?, ?, ?
             WHERE NOT EXISTS (SELECT 1 FROM server_configs)
             """,
             (
@@ -162,14 +159,13 @@ class ConfigService:
                 cfg.log_channel_id,
                 cfg.league_admin_role_id,
                 int(cfg.test_mode_active),
-                int(cfg.test_mode_nationality_required),
             ),
         )
         return cursor.rowcount > 0
 
     #: The four settings `/bot init` establishes and the four commands beside it repair, the
     #: league's two roles, which `/bot base-role` and `/bot driver-role` set, and the hub's
-    #: channel and the panel posted there, and test mode's nationality switch.
+    #: channel and the panel posted there.
     #: Named here rather than interpolated from the caller so that no command can reach a
     #: column of its own choosing.
     _SETTABLE_COLUMNS = {
@@ -181,7 +177,6 @@ class ConfigService:
         "driver_role_id",
         "hub_channel_id",
         "hub_message_id",
-        "test_mode_nationality_required",
     }
 
     async def set_core_setting_on(

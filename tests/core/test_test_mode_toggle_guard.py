@@ -11,7 +11,7 @@ paths refuse real drivers outright. Switching it off keeps every fake driver, hi
 mode is on again (#729).
 
 The toggle is a change on the league lane (#283, S15e), carrying the state it sets, judged at the
-ask and again as it starts, as `/test-mode nationality` is. Turning test mode on is one save: the
+ask and again as it starts. Turning test mode on is one save: the
 flag, the modules' part through the hook for test mode turned on, its own audit entry and those
 the parts hand back. Turning it off is one save, the flag alone, then the clearing of the
 forecasts posted under test mode and the deletion of the saved backup as jobs after it. A fault

@@ -46,6 +46,7 @@ from leaguebot.results.utils.results_formatter import (
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 #: The stages at which each sanction phase has closed. Before it closes, the column carries
 #: no value the generation can reach and every cell of it is emptied.
@@ -265,6 +266,7 @@ async def build_drawing(
     guild,
     *,
     driver_names_read: AwaitedHook,
+    drawing: ImageDrawing,
     session_result,
     driver_rows,
     points_map,
@@ -282,8 +284,10 @@ async def build_drawing(
     """Resolve one session into a ResultsDrawing, or raise ResultsDataError.
 
     A team is named by the team itself, never by its Discord role (#375), and found by its
-    shorthand (#381): nothing here asks Discord for a team. A driver's name and nationality are
-    read through core's readers, handed the hook signup answers.
+    shorthand (#381): nothing here asks Discord for a team. A driver's name is read through core's
+    reader, handed the hook signup answers, and their nationality is the one their profile holds.
+    Whether a nationality is accepted is asked of *drawing*, the image module's, through core's
+    reader.
     """
     user_ids = [row.driver_user_id for row in driver_rows]
     team_ids = [row.team_instance_id for row in driver_rows]
@@ -305,11 +309,9 @@ async def build_drawing(
         ),
         team_names=await team_names_for_instances(db_path, team_ids),
         team_keys=await team_artwork_keys_for_instances(db_path, team_ids),
-        nationalities=await read_driver_nationalities(
-            db_path, driver_names_read, user_ids, division_id=division_id
-        ),
+        nationalities=await read_driver_nationalities(db_path, user_ids),
         dsq_phase_map=dsq_phase_map or {},
-        nationality_collected=await read_nationality_collected(db_path, driver_names_read),
+        nationality_collected=await read_nationality_collected(db_path, drawing),
         fastest_lap_override=fastest_lap_override,
         mystery=mystery,
     )

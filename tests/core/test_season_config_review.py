@@ -645,8 +645,17 @@ def _report_bot(**kwargs) -> MagicMock:
     )
     bot.signup_module_service.get_settings = AsyncMock(
         return_value=SimpleNamespace(
-            time_type="TIME_TRIAL", time_image_required=True, nationality_required=False
+            time_type="TIME_TRIAL", time_image_required=True
         )
+    )
+    # Signup's section asks the image drawing whether a nationality is accepted (#878), through
+    # core's reader on the league's database: the switch is off.
+    bot.signup_module_service._db_path = bot.db_path
+    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
+    # With the image module off, the review's image section states the switch's line alone,
+    # as the drawing words it (#878): the switch is off.
+    bot.image_drawing.nationality_review_lines = AsyncMock(
+        return_value=["  ❌ Nationality switch: off"]
     )
     bot.signup_module_service.get_slots = AsyncMock(
         return_value=[SimpleNamespace(display_label="Sunday 20:00")]
@@ -768,7 +777,10 @@ async def test_a_test_season_with_nothing_attached_is_refused_without_a_promise(
     assert "Do you confirm this season's configuration?" not in text
 
 
-@pytest.mark.parametrize("signup", [True, False])
+@pytest.mark.parametrize("signup", [
+    pytest.param(True),
+    False,
+])
 async def test_the_configuration_review_reports_the_league_s_roles(monkeypatch, signup):
     """The one review that reports them (issue #276). They are the league's, so the review asked
     of the queue shows them whether or not signup is on, and confirming the configuration fixes
@@ -831,13 +843,19 @@ async def test_every_enabled_modules_configuration_is_reported(monkeypatch):
 
 
 async def test_a_disabled_modules_configuration_is_not_reported(monkeypatch):
-    """With every module off, the review asked of the queue carries no module's configuration."""
+    """With every module off, the review asked of the queue carries no module's configuration.
+    The image module is off too, yet its nationality switch still governs (#878): the review
+    carries an **Image output** message holding the switch's line alone, as the drawing words
+    it, and nothing of the image configuration."""
     cog = _cog(_report_bot())
 
-    text = "\n".join(await _report(cog, _interaction(), monkeypatch))
+    messages = await _report(cog, _interaction(), monkeypatch)
 
+    text = "\n".join(messages)
     for heading in ("Signup Config", "Attendance Config", "Points Configs", "Weather Config"):
         assert heading not in text
+    assert "**Image output**\n  ❌ Nationality switch: off" in messages
+    cog.bot.image_drawing.review_section.assert_not_called()
 
 
 async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch):
@@ -846,7 +864,10 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
     The section lists fourteen outputs switched off, each with two reasons indented beneath it,
     as the image module writes them, over 2000 characters in all. It is divided only between
     outputs (#802): every part is within the limit, the heading opens the first part alone, no
-    part begins with a reason, and every reason is posted in the same message as its output."""
+    part begins with a reason, and every reason is posted in the same message as its output.
+
+    The section is built once, told that images is on, and the drawing is never asked for the
+    nationality switch's line alone (#878): the switch is stated once, in the section."""
     bot = _report_bot(images=True)
     cog = _cog(bot)
     outputs = {
@@ -871,6 +892,9 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
     for output, reasons in outputs.items():
         [part] = [part for part in image_parts if output in part.split("\n")]
         assert all(reason in part.split("\n") for reason in reasons)
+    [built] = cog._build_image_review_section.await_args_list
+    assert [*built.args, *built.kwargs.values()] == [True]
+    bot.image_drawing.nationality_review_lines.assert_not_awaited()
 
 
 def _on_a_server_without_the_signup_channel(interaction: MagicMock) -> MagicMock:

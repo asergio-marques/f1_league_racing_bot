@@ -72,6 +72,23 @@ async def db_path(tmp_path):
     return path
 
 
+
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    command hands it to the preview to ask whether a nationality is accepted."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+    from tests.support.switches import answer_switch
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 @pytest.fixture
 async def bot(db_path):
     """A stand-in carrying only what the preview service reaches for.
@@ -87,6 +104,7 @@ async def bot(db_path):
         season_service=SeasonService(db_path),
         image_config_service=config_service,
         preview_sources=LeaguePreviewSources(AttendancePreviewSources(db_path)),
+        drawing=_drawing(db_path),
     )
 
 
@@ -158,8 +176,9 @@ async def _seat_driver(
     seat_number: int,
     *,
     name: str,
-    nationality: str | None = "British",
 ) -> int:
+    """A driver signed up as *name*, giving no nationality and holding none, seated at
+    *seat_number* of *team_id*."""
     user_id = 700_000 + seat_number + team_id * 10
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -171,8 +190,8 @@ async def _seat_driver(
         # signup_records is keyed by discord_user_id — it holds no profile id.
         await db.execute(
             "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
-            "discord_username, nationality) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, ?)",
-            (str(user_id), name, name.lower(), nationality),
+            "discord_username) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?)",
+            (str(user_id), name, name.lower()),
         )
         seat = await (
             await db.execute(
@@ -333,16 +352,13 @@ class TestTeamsAndDrivers:
     async def test_no_nationality_is_given_where_the_league_does_not_collect_one(
         self, bot, db_path
     ):
-        """FR-019 — a league that switched collection off configured a graphic with no flags."""
+        """FR-019 — a league that switched the image module's nationality switch off configured a
+        graphic with no flags."""
         season_id = await _seed_season(db_path)
         division_id = await _seed_division(db_path, season_id, "Empty")
         await _seed_team(db_path, division_id, "Redline", seats=2)
         async with get_connection(db_path) as db:
-            await db.execute(
-                "INSERT INTO signup_module_settings (id, nationality_required, "
-                "time_type, time_image_required) VALUES (?, 0, 'TIME_TRIAL', 1)",
-                (1,),
-            )
+            await db.execute("UPDATE image_config SET nationality_accepted = 0")
             await db.commit()
 
         context = await resolve_context(bot, "Empty")
@@ -350,7 +366,13 @@ class TestTeamsAndDrivers:
         assert context.nationality_collected is False
         assert all(d.nationality is None for d in context.drivers)
 
-    async def test_a_seated_drivers_own_nationality_is_kept(self, bot, league):
+    async def test_a_seated_drivers_own_nationality_is_kept(self, bot, db_path, league):
+        """Division 1's four seated drivers each hold British: the preview draws each of them
+        British."""
+        async with get_connection(db_path) as db:
+            await db.execute("UPDATE driver_profiles SET nationality = 'British'")
+            await db.commit()
+
         context = await resolve_context(bot, "Division 1")
         assert all(d.nationality == "British" for d in context.drivers)
 

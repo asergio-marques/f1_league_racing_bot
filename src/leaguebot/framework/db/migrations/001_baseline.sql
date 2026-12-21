@@ -14,7 +14,7 @@ CREATE TABLE server_configs (
     manager_role_id        INTEGER,
     interaction_channel_id INTEGER,
     log_channel_id         INTEGER
-, test_mode_active INTEGER NOT NULL DEFAULT 0, weather_module_enabled INTEGER NOT NULL DEFAULT 0, signup_module_enabled INTEGER NOT NULL DEFAULT 0, test_mode_nationality_required INTEGER NOT NULL DEFAULT 1, league_admin_role_id INTEGER,
+, test_mode_active INTEGER NOT NULL DEFAULT 0, weather_module_enabled INTEGER NOT NULL DEFAULT 0, signup_module_enabled INTEGER NOT NULL DEFAULT 0, league_admin_role_id INTEGER,
     -- The league's two roles: who its members are and who its drivers are. Core's,
     -- not the signup module's, so disabling signup keeps them; a pack clears them.
     base_role_id           INTEGER,
@@ -603,7 +603,6 @@ CREATE INDEX idx_rounds_division ON rounds(division_id);
 -- season_signup_config
 CREATE TABLE season_signup_config (
     season_id            INTEGER PRIMARY KEY REFERENCES seasons(id),
-    nationality_required INTEGER NOT NULL,
     time_type            TEXT    NOT NULL,
     time_image_required  INTEGER NOT NULL,
     -- JSON array of {"slot_id": "Mon_19_00", "day_of_week": 1, "time_hhmm": "19:00"}
@@ -699,11 +698,25 @@ CREATE TABLE "image_config" (
     fastest_lap_colour               TEXT NOT NULL DEFAULT '#A020F0',
     per_tier_colour_enabled          INTEGER NOT NULL DEFAULT 0,
 
+    -- Whether a driver's nationality is accepted at all: given in the signup wizard, or set by
+    -- a league manager. On by default; the league's setting whether the module is on or off.
+    nationality_accepted             INTEGER NOT NULL DEFAULT 1,
+
     -- Driver portraits
     use_pfp                          INTEGER NOT NULL DEFAULT 0,
     pfp_prerender                    INTEGER NOT NULL DEFAULT 1,
     pfp_daily                        INTEGER NOT NULL DEFAULT 0,
     pfp_daily_time                   TEXT    NOT NULL DEFAULT '03:00'
+);
+
+-- image_season_config
+-- Whether a season accepted a driver's nationality, kept when its configuration is confirmed
+-- (the image module's `configuration_confirmed` subscriber) and deleted with the season. The
+-- season's history: nothing reads it yet.
+CREATE TABLE image_season_config (
+    season_id            INTEGER PRIMARY KEY REFERENCES seasons(id),
+    nationality_accepted INTEGER NOT NULL,
+    captured_at          TEXT    NOT NULL
 );
 
 -- image_tier_colour
@@ -826,7 +839,6 @@ CREATE TABLE review_lock_warnings (
 -- signup_module_settings
 CREATE TABLE "signup_module_settings" (
     id                      INTEGER PRIMARY KEY CHECK (id = 1),
-    nationality_required    INTEGER NOT NULL DEFAULT 1,
     time_type               TEXT    NOT NULL DEFAULT 'TIME_TRIAL',
     time_image_required     INTEGER NOT NULL DEFAULT 1
 );
@@ -934,7 +946,8 @@ CREATE TABLE "driver_profiles" (
     current_state      TEXT    NOT NULL,
     former_driver      INTEGER NOT NULL DEFAULT 0,
     is_test_driver     INTEGER NOT NULL DEFAULT 0,
-    test_display_name  TEXT
+    test_display_name  TEXT,
+    nationality        TEXT
 );
 
 -- driver_accounts

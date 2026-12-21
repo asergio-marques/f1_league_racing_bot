@@ -197,11 +197,13 @@ def sign_up_to_season_end_steps(bot: "LeagueBot") -> None:
 
 def sign_up_to_review_sections(bot: "LeagueBot") -> None:
     """Sign signup's section up to the hook a season review gathers its lines through: handed
-    which review is gathered, the season and its divisions, it checks its own switch."""
+    which review is gathered, the season and its divisions, it checks its own switch. It is handed
+    the bot's drawing, which answers its nationality line."""
     from leaguebot.signup.services import signup_module_service
 
     bot.review_sections_read.subscribe(partial(
-        signup_module_service.review_section, bot.signup_module_service, bot.module_service
+        signup_module_service.review_section, bot.signup_module_service, bot.module_service,
+        bot.image_drawing,
     ))
 
 
@@ -318,7 +320,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             modules=bot.module_service, signup=bot.signup_module_service,
             config=bot.config_service,
             arm_once=bot.scheduler_service.arm_once,
-            queue=lambda: bot.change_queue,
+            queue=lambda: bot.change_queue, drawing=bot.image_drawing,
         )
     )
     # The signup, driver and team services are read when a change runs and not handed over in the
@@ -349,6 +351,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             queue_of=lambda: bot.change_queue, closing_kinds=(CLOSE_KIND, OFF_KIND),
             cancel_timers=cancel_wizard_timers(bot),
             now=lambda: bot.change_queue.now(), arm_once=bot.scheduler_service.arm_once,
+            drawing=bot.image_drawing,
         )
     )
     bot.change_queue.register(
@@ -457,7 +460,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             channel_setting(
                 modules=bot.module_service, signup=bot.signup_module_service,
                 config=bot.config_service, channel_uses_read=bot.channel_uses_read,
-                queue=lambda: bot.change_queue,
+                queue=lambda: bot.change_queue, drawing=bot.image_drawing,
             )
         )
     )

@@ -90,6 +90,7 @@ def _portraits(**values):
     """An image configuration holding the driver-portrait settings given."""
     settings = {
         "use_pfp": False,
+        "nationality_accepted": True,
         "pfp_prerender": True,
         "pfp_daily": False,
         "pfp_daily_time": "03:00",
@@ -134,8 +135,9 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
     """Alex's league has the lineup picture on and the calendar picture off, with a reason; the
     lineup template's folder cannot be found, as cannot the verdicts template's, under an output
     switched off; the flags folder resolves and the next asset folder does not; portraits are
-    not obtained, and Inkscape is missing. The section beneath core's heading names each, word
-    for word as `/season placements-review` and `/season config-review` state it today."""
+    not obtained, the nationality switch is off, and Inkscape is missing. The section beneath
+    core's heading names each, word for word as `/season placements-review` and
+    `/season config-review` state it, the switch beneath the portraits."""
     rasteriser(False)
     first, second = sorted(ASSET_LABELS)[:2]
     reports = {
@@ -144,7 +146,11 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         "verdicts_template": _broken("verdicts_template"),
     }
     drawing = _drawing(
-        config=NS(use_pfp=False, **{first: "resources/one", second: "resources/two"}),
+        config=NS(
+            use_pfp=False,
+            nationality_accepted=False,
+            **{first: "resources/one", second: "resources/two"},
+        ),
         toggles={"lineup": True},
         reports=reports,
         statuses=[
@@ -179,6 +185,7 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         f"      ⚠️ {ASSET_LABELS[second]}: `resources/two`",
         "      • 1 of these cannot be read — `/images config view` names the fault.",
         "  ❌ Driver portraits from Discord: disabled",
+        "  ❌ Nationality switch: off",
         f"  _{ImageValidityService.depth_summary(reports)}_",
     ]
 
@@ -217,12 +224,17 @@ async def test_the_review_section_states_the_portrait_settings(rasteriser, confi
     test above). Enabled, they name each update trigger and the daily time in UTC; settings that
     would never fetch a portrait are marked ⛔ with the fault the approval refuses on. Takes the
     place of
-    `tests/core/test_season_review_images.py`'s three portrait-line tests."""
+    `tests/core/test_season_review_images.py`'s three portrait-line tests.
+
+    The nationality switch follows them, on in every case: a league holding no image
+    configuration accepts a nationality, as a fresh server does (the switch off is stated by the
+    full-section test above)."""
     drawing = _drawing(config=config)
 
     assert await drawing.review_section() == [
         "  Templates: 0/0 resolve",
         *portrait_lines,
+        "  ✅ Nationality switch: on",
         "  _No templates were checked._",
     ]
 
@@ -235,6 +247,29 @@ async def test_the_review_section_lets_a_fault_reading_the_configuration_out():
 
     with pytest.raises(OSError):
         await drawing.review_section()
+
+
+@pytest.mark.parametrize(
+    ("images_on", "config", "line"),
+    [
+        pytest.param(False, None, "  ✅ Nationality switch: on", id="no-configuration-module-off"),
+        pytest.param(
+            False, _portraits(nationality_accepted=False), "  ❌ Nationality switch: off",
+            id="switch-off-module-off",
+        ),
+        pytest.param(True, _portraits(), "  ✅ Nationality switch: on", id="switch-on-module-on"),
+    ],
+)
+async def test_the_nationality_review_lines_state_the_switch_whatever_the_module_s_switch(
+    images_on, config, line
+):
+    """The image module off and no image configuration at all, the module off and the nationality
+    switch turned off, or both on: the lines both reviews state beneath core's `**Image output**`
+    heading while the module is off are the switch's one line, worded as the full section words it,
+    on where the league holds no configuration, whatever the module's switch says (#878)."""
+    drawing = _drawing(images_on=images_on, config=config)
+
+    assert await drawing.nationality_review_lines() == [line]
 
 
 # ── The configuration's faults ────────────────────────────────────────────

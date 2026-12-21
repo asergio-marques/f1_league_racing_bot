@@ -1,6 +1,6 @@
-"""The five `/signup` settings that are not the channel (`channel_setting`) or the close time, as changes on the queue.
+"""The four `/signup` settings that are not the channel (`channel_setting`) or the close time, as changes on the queue.
 
-`/signup nationality`, `time-type`, `time-image`, `time-slot add` and `time-slot remove` each ask
+`/signup time-type`, `time-image`, `time-slot add` and `time-slot remove` each ask
 one change, `signup.setting.<name>` (underscores in place of the command's hyphens), built from
 the `Setting` below by `setting_change` (`framework/services/queue/setting_change.py`, which holds what
 every settings change does with a fault). The value, its audit entry and its log line are one
@@ -82,7 +82,6 @@ def fixed_refusal(season_number: int, command: str) -> str:
 
 #: Each toggle's field as the log line names it: the setting in words, never the column.
 _LOG_NAMES = {
-    "nationality_required": "nationality requirement",
     "time_type": "time type",
     "time_image_required": "time image requirement",
 }
@@ -114,16 +113,11 @@ def _toggle(command: str, field: str, *, modules: "ModuleService") -> Setting:
         setattr(settings, field, new)
         await db.execute(
             "INSERT INTO signup_module_settings "
-            "(id, nationality_required, time_type, time_image_required) VALUES (1, ?, ?, ?) "
+            "(id, time_type, time_image_required) VALUES (1, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET "
-            "nationality_required = excluded.nationality_required, "
             "time_type = excluded.time_type, "
             "time_image_required = excluded.time_image_required",
-            (
-                int(settings.nationality_required),
-                settings.time_type,
-                int(settings.time_image_required),
-            ),
+            (settings.time_type, int(settings.time_image_required)),
         )
         return Saved(
             changed=True,
@@ -143,11 +137,9 @@ def _toggle(command: str, field: str, *, modules: "ModuleService") -> Setting:
         if field == "time_type":
             return f"✅ Time type: **{time_type_label(value)}**."
         state = "**ON**" if value else "**OFF**"
-        what = "Nationality" if field == "nationality_required" else "Time image"
-        return f"✅ {what} requirement: {state}."
+        return f"✅ Time image requirement: {state}."
 
     doing = {
-        "nationality_required": "Toggling the nationality requirement",
         "time_type": "Switching the time type",
         "time_image_required": "Toggling the time image requirement",
     }[field]
@@ -291,9 +283,8 @@ def _slot_remove(*, modules: "ModuleService", signup: "SignupModuleService") -> 
 def signup_settings(
     *, modules: "ModuleService", signup: "SignupModuleService"
 ) -> tuple[Setting, ...]:
-    """The five settings: the three toggles, then the slot's add and remove."""
+    """The four settings: the two toggles, then the slot's add and remove."""
     return (
-        _toggle("nationality", "nationality_required", modules=modules),
         _toggle("time-type", "time_type", modules=modules),
         _toggle("time-image", "time_image_required", modules=modules),
         _slot_add(modules=modules, signup=signup),

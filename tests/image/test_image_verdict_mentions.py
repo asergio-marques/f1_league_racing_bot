@@ -95,6 +95,24 @@ async def _seed(db_path: str, drivers) -> None:
         await db.commit()
 
 
+
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    drawing hands itself to the verdict's builder."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.image.services.config.image_config_service import ImageConfigService
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+    from tests.support.switches import answer_switch
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 def _hook(db_path):
     """The hook signup answers how a driver is named, as the builder signs it up."""
     from tests.support.review_workflows import sign_up_driver_names_read
@@ -119,6 +137,7 @@ async def _draw(
         guild=guild,
         db_path=db_path,
         driver_names_read=_hook(db_path),
+        drawing=_drawing(db_path),
         round_id=ROUND_ID,
         kind=VerdictKind.PENALTY,
         season_number=1,
@@ -406,6 +425,7 @@ async def test_the_badge_is_found_by_the_shorthand_while_the_full_name_is_drawn(
         guild=_Guild(),
         db_path=db_path,
         driver_names_read=_hook(db_path),
+        drawing=_drawing(db_path),
         round_id=ROUND_ID,
         kind=VerdictKind.PENALTY,
         season_number=1,

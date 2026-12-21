@@ -41,8 +41,8 @@ async def service(tmp_path) -> ConfigService:
         await db.execute(
             "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, "
             "log_channel_id, league_admin_role_id, test_mode_active, weather_module_enabled, "
-            "signup_module_enabled, test_mode_nationality_required) "
-            "VALUES (?, ?, ?, ?, ?, 1, 1, 1, 0)",
+            "signup_module_enabled) "
+            "VALUES (?, ?, ?, ?, ?, 1, 1, 1)",
             (old.server_id, old.manager_role_id, old.interaction_channel_id,
              old.log_channel_id, old.league_admin_role_id),
         )
@@ -91,7 +91,6 @@ async def test_releasing_the_claim_keeps_what_is_the_league_s(service):
     assert row["test_mode_active"] == 1
     assert row["weather_module_enabled"] == 1
     assert row["signup_module_enabled"] == 1
-    assert row["test_mode_nationality_required"] == 0
 
 
 async def test_a_released_row_is_no_configured_server(service):
@@ -164,7 +163,6 @@ async def test_the_claim_carries_test_mode_and_the_module_flags_over(service):
 
     config = await service.get_server_config()
     assert config.test_mode_active is True
-    assert config.test_mode_nationality_required is False
     row = await _row(service)
     assert row["weather_module_enabled"] == 1
     assert row["signup_module_enabled"] == 1

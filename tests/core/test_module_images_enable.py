@@ -239,6 +239,42 @@ async def test_enabling_twice_does_no_work(tmp_path):
     ]
 
 
+async def test_the_first_switch_on_after_a_nationality_save_is_a_first_switch_on(tmp_path):
+    """A fresh league that has never switched the image module on, so holding no image
+    configuration, runs `/images config nationality-toggle enable:False`, whose save creates the
+    configuration row; then `/module enable images`. The enable is still the first switch-on: it
+    replies that every output aspect starts disabled, every output aspect is off, and the
+    nationality switch stays off as it was set. Told by the configuration row, the enable would
+    have said the configuration is kept as the league left it, which no league ever set."""
+    from leaguebot.image.cogs.image_cog import ImageCog
+    from tests.support.change_queue import run_queue
+    from tests.support.settings_league import interaction, last_said
+    from tests.support.undecorate import undecorate
+
+    league, cog = await _league(tmp_path)
+    toggled = interaction(league.bot, "images config nationality-toggle")
+    await undecorate(ImageCog.config_nationality_toggle)(
+        ImageCog(league.bot), toggled, enable=False
+    )
+    await run_queue(league.bot)
+    assert await _configuration_rows(league.db_path) == {
+        "image_config": 1, "image_aspect_toggles": 0,
+    }
+    asked = _asked(league)
+
+    await _enable(league, cog, asked)
+
+    assert last_said(asked) == ENABLED
+    assert await _images_flag(league.db_path) == 1
+    async with get_connection(league.db_path) as db:
+        toggles = await (await db.execute("SELECT enabled FROM image_aspect_toggles")).fetchall()
+        nationality = await (
+            await db.execute("SELECT nationality_accepted FROM image_config")
+        ).fetchone()
+    assert toggles and {row["enabled"] for row in toggles} == {0}
+    assert nationality["nationality_accepted"] == 0
+
+
 # ---------------------------------------------------------------------------
 # Without a rasteriser
 # ---------------------------------------------------------------------------

@@ -128,7 +128,6 @@ class TestRefusedOnceConfigurationIsConfirmed:
     @pytest.mark.parametrize(
         "command, name",
         [
-            ("nationality", "nationality"),
             ("time_type", "time-type"),
             ("time_image", "time-image"),
         ],

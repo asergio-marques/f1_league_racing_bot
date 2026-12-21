@@ -235,7 +235,7 @@ def _cog(
     )
     bot.signup_module_service.get_settings = AsyncMock(
         return_value=SimpleNamespace(
-            time_type="TIME_TRIAL", time_image_required=True, nationality_required=False
+            time_type="TIME_TRIAL", time_image_required=True
         )
     )
     bot.signup_module_service.get_slots = AsyncMock(
@@ -313,6 +313,15 @@ def _cog(
     bot.image_drawing.portrait_fault = AsyncMock(return_value=None)
     bot.image_drawing.calendar_wanted = AsyncMock(return_value=False)
     bot.image_drawing.lineup_wanted = AsyncMock(return_value=False)
+    # Signup's section asks the drawing whether a nationality is accepted (#878), through core's
+    # reader on the league's database: the switch is off.
+    bot.signup_module_service._db_path = db_path
+    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
+    # With the image module off, the review's image section states the switch's line alone,
+    # as the drawing words it (#878): the switch is off.
+    bot.image_drawing.nationality_review_lines = AsyncMock(
+        return_value=["  ❌ Nationality switch: off"]
+    )
     if image_faults is not None:
         cog.image_configuration_faults = AsyncMock(return_value=image_faults)
 
@@ -490,14 +499,20 @@ async def test_every_module_is_listed_as_on_or_off(db_path):
 
 async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     """A module that is off has no configuration to review; an empty heading is noise a
-    manager has to read past."""
+    manager has to read past. The image module is off too, yet its nationality switch still
+    governs (#878): the review posts an **Image output** message holding the switch's line
+    alone, as the drawing words it, and nothing of the image configuration."""
     cog = _cog(db_path)
+    # The image section is built for real here, on the harness's drawing.
+    del cog._build_image_review_section
     messages = await _review(cog, _interaction())
 
     public = _public(messages)
     assert "Weather Config" not in public
     assert "Signup Config" not in public
     assert "Attendance Config" not in public
+    assert ("**Image output**\n  ❌ Nationality switch: off", False) in messages
+    cog.bot.image_drawing.review_section.assert_not_called()
 
 
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
@@ -656,7 +671,10 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
             assert words not in private, (words, private)
 
 
-@pytest.mark.parametrize("signup", [True, False])
+@pytest.mark.parametrize("signup", [
+    pytest.param(True),
+    False,
+])
 async def test_the_placements_review_does_not_repeat_the_league_s_roles(db_path, signup):
     """Confirming the configuration fixed both roles until the season ends (issue #276), so
     the configuration review reports them and this one has nothing to add."""

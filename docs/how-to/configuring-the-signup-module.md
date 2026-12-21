@@ -95,21 +95,20 @@ The module does nothing at all until it has a channel, and the league's two role
 
 ## Step 3 — Decide what the wizard asks
 
-Three settings, each a toggle with no parameters. Run the command and it flips.
+Two settings, each a toggle with no parameters. Run the command and it flips.
 
 | Command | What it sets | Starts as |
 |---|---|---|
-| `/signup nationality` | Whether drivers are asked their nationality | On |
 | `/signup time-type` | Whether lap times are called Time Trial or Short Qualification | Time Trial |
 | `/signup time-image` | Whether a screenshot must be attached to each lap time | On |
 
-Turning nationality off removes that question from the wizard entirely. While test mode is on, a separate switch stands in for this one, for whether a fake driver's wizard asks and wherever the pictures ask whether you collect nationality, so you can look at both without changing what your real signups ask — see [Testing with test mode](test-mode.md). The time type is only a label — it changes what the questionnaire calls the lap times and nothing else, so pick whichever matches how you actually asked drivers to set them.
+Whether drivers are asked their nationality is not set here: it is the image module's nationality switch, `/images config nationality-toggle`, on by default and for every league whether or not the signup module is on. With it off the wizard starts at the platform, and with it on the wizard asks the nationality first. See [Configuring the image module](configuring-the-image-module.md). The time type is only a label — it changes what the questionnaire calls the lap times and nothing else, so pick whichever matches how you actually asked drivers to set them.
 
 ```
 /signup config view
 ```
 
-That reads all of it back — channel, both roles, whether the window is open, and all three settings. It is the only signup command that still works while the module is switched off, which makes it a good way to check what you had before you turn it back on, the channel included: it is still shown while the module is off, though the module is not holding it then.
+That reads all of it back — channel, both roles, whether the window is open, the two settings above, and the nationality switch. It is the only signup command that still works while the module is switched off, which makes it a good way to check what you had before you turn it back on, the channel included: it is still shown while the module is off, though the module is not holding it then.
 
 > **Every driver of a season is asked the same questions.** These settings, like everything in steps 2 to 4, are fixed from the moment the season's configuration is confirmed until it ends, and the bot keeps a copy with the season — so a signup read back a season later still shows what it was asked under.
 
@@ -131,7 +130,7 @@ Times go in as `20:00` or as `8:00pm`; both work. The list numbers them in day-a
 
 **The numbers move, and that is fine.** They are positions in the list, not permanent labels. Add a Monday morning slot and everything after it counts up by one; delete `#2` and the old `#3` becomes the new `#2`. What your drivers told you does not move with them — their availability is recorded against the slot itself, so editing the list never changes anyone's answer and the export always marks the times they actually chose. Remove a slot and put it back at the same day and time, and the drivers who chose it are on it again.
 
-**The list is fixed once the season's configuration is confirmed.** So is every other setting in this guide — the channel, both roles, nationality, time type and time image, and turning the module on or off. They work while no season is active, or while the season is in configuration, and are refused from confirmation until that season ends: the season's signups are made under them. The one exception is a signup channel deleted from the server, which `/signup channel` replaces at any time. Get the list right before you run `/season config-review`.
+**The list is fixed once the season's configuration is confirmed.** So is every other setting in this guide — the channel, both roles, time type and time image, and turning the module on or off. The image module's nationality switch is fixed for the same span. They work while no season is active, or while the season is in configuration, and are refused from confirmation until that season ends: the season's signups are made under them. The one exception is a signup channel deleted from the server, which `/signup channel` replaces at any time. Get the list right before you run `/season config-review`.
 
 ---
 
@@ -184,7 +183,7 @@ You do not have to do anything to keep the window running. Drivers press the but
 
 | # | Question | Answered by | Skipped when |
 |---|---|---|---|
-| 1 | Nationality | Typing | Nationality is switched off |
+| 1 | Nationality | Typing | The image module's nationality switch is off |
 | 2 | Platform | Buttons — Steam, EA, Xbox, PlayStation | — |
 | 3 | Platform ID | Typing | — |
 | 4 | Availability | Typing slot numbers, e.g. `1 3 5` | — |
@@ -202,7 +201,7 @@ Question 6 offers your team list, so **add your teams before you confirm the sea
 
 When a driver finishes, the bot posts a **Signup Review** panel in their channel summarising every answer, tells them to wait for an admin, and gives you three buttons.
 
-**Approve** grants the driver role, adds up their lap times, and moves them to Unassigned. They are now in the queue for step 9.
+**Approve** grants the driver role, adds up their lap times, and moves them to Unassigned. The nationality they gave becomes theirs, replacing one they held, and one who gave none keeps the one they hold; the log's Approved line says where it changed. They are now in the queue for step 9.
 
 **Request Changes** sends them back for one field. You type a reason, then pick which of the answers their signup asked they should redo, and only that question is asked again. When they answer, they come straight back to you.
 
@@ -351,7 +350,7 @@ Worth knowing so you do not go looking for the setting.
 
 | What | Why not |
 |---|---|
-| The nine questions, their wording or their order | Fixed. The only choice you have is whether the nationality and lap time questions appear at all |
+| The nine questions, their wording or their order | Fixed. The only choice you have is whether the nationality question appears at all, which the image module's nationality switch decides, and whether the lap time questions do |
 | The platform list | Steam, EA, Xbox and PlayStation |
 | Three preferred teams | Fixed at three, ranked |
 | The 50-character limit on notes | Fixed |

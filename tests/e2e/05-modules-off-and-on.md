@@ -274,12 +274,13 @@ the check-in timings may not, so they are read as they stand.
         Open: **No**
 
       **Questions**
-        Nationality required: **ON**
+        Nationality required: **ON** — `/images config nationality-toggle`
         Time type: **Time Trial**
         Time image required: **ON**
       ```
       The three questions are the packaged values: the base never changed them, and a running
-      season may not. The reply is private, so the two roles it names ping nobody.
+      season may not. Whether a nationality is asked is the image module's nationality switch,
+      named by the command that sets it. The reply is private, so the two roles it names ping nobody.
     - **Log:** nothing; it is a view.
 
 12. **Do:** `/results config list scope:Server`
@@ -611,7 +612,12 @@ and each posting is made as text until the module is back. No picture already po
 34. **Do:** `/images config view`
 
     **Expect:**
-    - **Reply:** ``❌ The Image module is not enabled. Use `/module enable images` first.``
+    - **Reply:** the refusal, then the nationality switch's state, which the module's switch does
+      not govern; the base left it on:
+      ```
+      ❌ The Image module is not enabled. Use `/module enable images` first.
+      Nationality switch: `on` — `/images config nationality-toggle` sets it, whatever the module's state.
+      ```
     - **Log:** nothing: a view, refused, records nothing.
 
 35. **A calendar, as text.** **Do:** `/division calendar-sync name:Division 1`
@@ -998,15 +1004,15 @@ while it was off is then read back against Part B.
 
 ### The signup module
 
-62. **A setting to tell by.** **Do:** `/signup nationality`
+62. **A setting to tell by.** **Do:** `/signup time-type`
 
     **Expect:**
-    - **Ack:** `Toggling the nationality requirement`
-    - **Then:** `✅ Nationality requirement: **OFF**.`
+    - **Ack:** `Switching the time type`
+    - **Then:** `✅ Time type: **Short Qualification**.`
     - **Log:**
       ```
-      <you> | /signup nationality | Success
-        nationality requirement: off (was on)
+      <you> | /signup time-type | Success
+        time type: Short Qualification (was Time Trial)
       ```
       No season is live, so the signup settings are free to change.
 
@@ -1031,16 +1037,16 @@ while it was off is then read back against Part B.
 64. **Do:** `/signup config view`
 
     **Expect:**
-    - **Reply:** as step 11, but `Nationality required: **OFF**`: the `Channel` is still
-      <#<signup id>>, and `Time type` and `Time image required` as they were. The view reads the
+    - **Reply:** as step 11, but `Time type: **Short Qualification**`: the `Channel` is still
+      <#<signup id>>, and `Nationality required` and `Time image required` as they were. The view reads the
       settings whether or not the module is on.
     - **Log:** nothing; it is a view.
 
-65. **Do:** `/signup nationality`
+65. **Do:** `/signup time-type`
 
     **Expect:**
     - **Reply:** ``⛔ Signup module is not enabled. Use `/module enable signup` first.`` No acknowledgement.
-    - **Log:** ``⛔ `/signup nationality` refused for <you> — Signup module is not enabled. Use `/module enable signup` first.``
+    - **Log:** ``⛔ `/signup time-type` refused for <you> — Signup module is not enabled. Use `/module enable signup` first.``
 
 66. **Do:** `/module disable module_name:signup`
 
@@ -1062,7 +1068,7 @@ while it was off is then read back against Part B.
 
 68. **Do:** `/signup config view`
 
-    **Expect:** as step 64: `Nationality required` still `**OFF**`, `Channel` <#<signup id>>.
+    **Expect:** as step 64: `Time type` still `**Short Qualification**`, `Channel` <#<signup id>>.
 
 ---
 
@@ -1070,7 +1076,8 @@ while it was off is then read back against Part B.
 
 Test mode is off, and the backup commands run only in test mode, which may be switched on only
 while a season is in configuration. A Season #2 is set up for that alone, as
-`02-roster-changes.md` steps 47 and 49 do, and the base restored over it.
+`02-roster-changes.md` steps 47 and 49 do, its configuration reviewed with the image module off,
+and the base restored over it.
 
 69. **Do:** `/season setup game_edition:25`
 
@@ -1099,7 +1106,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
       ```
       🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
       ```
-      **Reload Discord after the restart of step 71**, once you have read it: step 74 is the first
+      **Reload Discord after the restart of step 73**, once you have read it: step 76 is the first
       to use `/signup`.
     - **Log:**
       ```
@@ -1107,19 +1114,64 @@ while a season is in configuration. A Season #2 is set up for that alone, as
         test mode: enabled (was disabled)
       ```
 
-71. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
+### A configuration review with images off
+
+The nationality switch is not the image module's to govern by its own switch: with the module off,
+the review still states it, under its image heading and alone. Season #2 has no points
+configuration attached (step 70 attached none), so the review withholds its question: nothing stands
+to be answered, and the restore that follows is not hindered.
+
+71. **Do:** `/module disable module_name:images`
+
+    **Expect:** as step 33: `Turning the image module off`, then
+    ```
+    ✅ Image module disabled. Every aspect reverts to text output.
+    Your configuration is kept — re-enabling restores it exactly.
+    ```
+    and `<you> | /module disable images | Success`. **Posts:** none.
+
+72. **Do:** `/season config-review`
+
+    **Expect:**
+    - **Ack:** `Posting the review of /season config-review`
+    - **Then:** the acknowledgement is updated to `✅ Configuration review posted.`
+    - **Posts** (`#bot-commands`, public), one message per section, as `00-base.md` step 21 except
+      that:
+      - the first message is headed `**Configuration Review (Season #2 — F1 25)**`, and under
+        `**Modules**` reads
+        `  Images: ❌ Disabled — can be switched on only until placements are confirmed`, with no
+        note, the other four modules `✅ Enabled` with their usual notes;
+      - no message carries the image configuration; in its place, one message reads, whole:
+        ```
+        **Image output**
+          ✅ Nationality switch: on
+        ```
+        the switch the base left on. A `❌ Nationality switch: off`, or no such message, is a
+        failure;
+      - then a message reads:
+        ```
+        ⛔ **The configuration cannot be confirmed yet.**
+        • No points configuration is attached to this season — `/results config append`.
+        Put these right, then run `/season config-review` again.
+        ```
+      - no question, and no **✅ Confirm configuration** button. Do not attach a configuration to
+        put it right: the review is left unconfirmed.
+    - **Log:** nothing: the question is withheld, and only a posted question records
+      `<you> | /season config-review | Review posted`.
+
+73. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 4: the backup taken at `00-base.md` step 38, readable and locked,
     survived the cancellation. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     server as this part found it, should it be wanted.
 
-72. **Do:** `/season status`
+74. **Do:** `/season status`
 
     **Expect:** as step 5: every round's three lines back, every step ⏳ due. The module switches are in the
     database the backup holds, so the restore brought each back on with its jobs.
 
-73. **Do:** `/attendance config show`
+75. **Do:** `/attendance config show`
 
     **Expect:**
     - **Reply:** the packaged values the base left, before step 6:
@@ -1142,12 +1194,13 @@ while a season is in configuration. A Season #2 is set up for that alone, as
       ```
     - **Log:** nothing; it is a view.
 
-74. **Do:** `/signup config view`
+76. **Do:** `/signup config view`
 
-    **Expect:** as step 11: `Nationality required` `**ON**` again.
+    **Expect:** as step 11: `Time type` `**Time Trial**` again.
 
 Discord is not restored with the database. What this spec posted stays: the withdrawal notes in
-`#d1-weather` and `#d1-rsvp` and the text calendars in `#d1-calendar` and `#d2-calendar`. What it deleted stays
+`#d1-weather` and `#d1-rsvp`, the text calendars in `#d1-calendar` and `#d2-calendar`, and the
+review of step 72 in `#bot-commands`, which no question stood on and nothing takes down. What it deleted stays
 deleted: the calendar pictures and the opening classifications the base's approval posted, which the base still
 records. A later spec that posts one of them again finds the recorded message gone and carries
 on (`standing_posts` passes over a message already deleted); clear the channels by hand for

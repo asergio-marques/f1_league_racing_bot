@@ -11,19 +11,19 @@ belong to and commit nothing:
   - remove_test_driver_on:         remove one fake driver by their synthetic user ID (kept for tests)
   - clear_test_drivers_in_division_on: remove all fake drivers from a division (kept for tests)
   - list_test_drivers:             every fake driver, or those seated in a division, with its state,
-                                   its signup's nationality and each seat it holds (for cheat
+                                   its nationality and each seat it holds (for cheat
                                    sheet), a read on a connection of its own
 
 No ID is given out that holds a signup, and no import names one that no driver holds: signup keeps
 a deleted fake driver's signup under their ID, and a new driver given it would show the old one's
-nationality and answers. Core learns which IDs hold one through the `signed_up_read` hook
+answers. Core learns which IDs hold one through the `signed_up_read` hook
 (`signed_up_among`), which `judge_add_on`, `add_test_driver_on`, `judge_bulk_on` and
 `add_test_drivers_in_bulk_on` therefore require.
 
 A fake driver is created with an ID and a name alone, at Not Signed Up: no seat, no assignment, no
 nationality. Its division, team and seat are decided as any driver's, by `/driver assign` once its
-signup is approved, and its nationality is the one its signup gave. It is inserted straight into
-`driver_profiles`, flagged as a test driver, and not through `write_transition`: the core
+signup is approved, and its nationality is the one that approval gives it. It is inserted straight
+into `driver_profiles`, flagged as a test driver, and not through `write_transition`: the core
 specification's test-mode driver comes into being at Not Signed Up, and no state machine route
 leads into that state.
 
@@ -66,8 +66,8 @@ class TestDriverInfo(TypedDict):
 
 @dataclass(frozen=True)
 class ListedDriver:
-    """A fake driver as `roster list` shows it: its ID, name and state, the nationality its signup
-    gave (None where none) and each seat it holds as (team's shorthand, team's full name,
+    """A fake driver as `roster list` shows it: its ID, name and state, the driver's
+    nationality (None where none) and each seat it holds as (team's shorthand, team's full name,
     division's name), none where it holds none."""
 
     discord_user_id: int
@@ -97,7 +97,7 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
 
     The ID is **not plain MAX + 1**. A fake driver deleted after signing up (in a database from
     before test mode kept its drivers when it ended) leaves their signup under their ID, and a new
-    driver given that ID would show the deleted one's nationality and answers. *signed_up_read*
+    driver given that ID would show the deleted one's answers. *signed_up_read*
     asks signup which IDs those are, so that the hook is required here and a caller cannot hand out
     a used ID by leaving it out (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
     """
@@ -298,7 +298,7 @@ async def judge_bulk_on(
     it, at Not Signed Up (`_held_fault`), which the plan then names *held*; and that no deleted
     fake driver's signup holds an ID no driver does (*signed_up_read* is the hook signup answers
     which accounts have signed up through): a driver given such an ID would show the deleted one's
-    nationality and answers. *modules* is asked whether signup is on, to word the refusal of a
+    answers. *modules* is asked whether signup is on, to word the refusal of a
     driver past Not Signed Up.
 
     **A plan and the faults are exclusive**: a fault creates nobody. A roster is one artefact — the
@@ -373,12 +373,12 @@ async def list_test_drivers(
     driver_names_read: AwaitedHook,
 ) -> list[ListedDriver] | str:
     """Every fake driver, or those seated in *division_name*, in the order they were created, each
-    with its state, the nationality its signup gave and each seat it holds **in the live season**:
+    with its state, the driver's nationality and each seat it holds **in the live season**:
     a fake driver kept from a finished season holds none, the seat that season left them being its
     record alone.
 
     Returns an error string if there is no live season or the division does not exist in it. The
-    nationality is read from the driver's signup through *driver_names_read*, as a real driver's is.
+    nationality is the one the driver's profile holds, as a real driver's is.
     """
     async with get_connection(db_path) as db:
         season_id = await _get_active_season_id_on(db)
@@ -434,7 +434,7 @@ async def list_test_drivers(
                 discord_user_id=int(profile["discord_user_id"]),
                 display_name=profile["test_display_name"] or f"Driver {profile['id']}",
                 state=profile["current_state"],
-                nationality=record.signup_nationality if record else None,
+                nationality=record.nationality if record else None,
                 seats=tuple(seats.get(profile["id"], ())),
             )
         )

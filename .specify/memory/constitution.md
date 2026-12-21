@@ -1,6 +1,32 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-21 — v14.27.1 → v14.28.0: MINOR — a driver holds one nationality, and the nationality switch is the image module's (issue #878)]
+  Version change    : 14.27.1 → 14.28.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-15 and
+                      2026-12-16 on #878 give a driver one nationality, held on the profile, where
+                      the entity list placed it only on each signup, and move the switch that
+                      decides whether a nationality is asked and drawn from signup to the image
+                      module.
+
+  Modified sections :
+    - Data & State Management, New Entities (v2.0.0), DriverProfile: gains `nationality`, with its
+      three writers (an approval, a merge, and `/driver nationality` while signup is off).
+    - Data & State Management, New Entities (v2.2.0), SignupRecord: `nationality` is the canonical
+      adjective or "Other", not an ISO flag code; the signup keeps its own copy and is never read
+      to draw.
+    - Data & State Management, New Entities (v2.2.0), SignupConfiguration: `nationality_required`
+      removed; the paragraph names the image module's `nationality_accepted` switch.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record, still describe the entity list as it was.
+  Templates checked : .specify/templates/*.md name no entity — no change needed.
+  Documents to follow: the core, signup and image specifications, the README, the how-to guides
+                      and the design files already say so on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-15 — v14.27.0 → v14.27.1: PATCH — the interaction role is called the manager role (issue #828)]
   Version change    : 14.27.0 → 14.27.1
   Bump rationale    : PATCH, sized by how much it matters: the owner's decision of 2026-12-15 on
@@ -8861,6 +8887,12 @@ for the season persistence increment.
 - `discord_user_id` (TEXT, unique) — canonical key; may be updated by admin only.
 - `current_state` (ENUM) — enforced by state machine (Principle VIII).
 - `former_driver` (BOOLEAN, default false) — immutability gate (Principle VIII).
+- `nationality` (TEXT, nullable) — the driver's one nationality: a canonical nationality
+  adjective such as "British", or "Other". It is written three ways: by a signup's approval
+  (the signup's own answer, where it gave one); by a merge of two profiles, which keeps the kept
+  profile's, else the absorbed one's; and, while the signup module is off, by a league manager's
+  `/driver nationality`, which sets or clears any driver's, a test-mode driver's included. Every
+  graphic reads the nationality here, never a signup's.
 - Current and historical season assignment data linked via a normalized join table,
   avoiding redundant column-per-division patterns.
 
@@ -8904,8 +8936,9 @@ to a client-server RDBMS (e.g., PostgreSQL) should be evaluated.
 
 **SignupRecord** (per driver — at most one active record per driver):
 - Stores the committed signup submission: `discord_username` (TEXT), `display_name` (TEXT),
-  `nationality` (TEXT — ISO flag code or "other"), `platform` (ENUM: Steam/EA/Xbox/
-  Playstation), `platform_id` (TEXT), `availability_slots` (JSON array of TimeSlot IDs),
+  `nationality` (TEXT, nullable — the canonical nationality adjective the driver gave, or
+  "Other"; the signup's own copy, kept once its approval makes it the driver's, and never read
+  to draw a graphic), `platform` (ENUM: Steam/EA/Xbox/Playstation), `platform_id` (TEXT), `availability_slots` (JSON array of TimeSlot IDs),
   `driver_type` (ENUM: FULL_TIME/RESERVE), `preferred_teams` (JSON ordered list of ≤3 team
   IDs, or null for no preference), `preferred_teammate` (TEXT, nullable), `lap_times`
   (JSON map of track_id → normalised time string), `notes` (TEXT ≤50 chars, nullable).
@@ -8921,8 +8954,11 @@ to a client-server RDBMS (e.g., PostgreSQL) should be evaluated.
   reaching Pending Admin Approval or on any transition to Not Signed Up.
 - Created lazily on first wizard engagement; linked 1-to-1 with DriverProfile.
 
-**SignupConfiguration** (the league's, owned by the signup module):
-- `nationality_required` (BOOLEAN, default true).
+**SignupConfiguration** (the league's, owned by the signup module). Whether a nationality is
+asked and drawn is not a signup setting: it is the image module's `nationality_accepted` switch
+(BOOLEAN, default true), which governs whether that module is on or off, is fixed for a season from
+the confirmation of its configuration and recorded with the season. The signup wizard snapshots it
+when it opens.
 - `time_type` (ENUM: TIME_TRIAL/SHORT_QUALIFICATION, default TIME_TRIAL).
 - `time_image_required` (BOOLEAN, default true).
 - `signups_open` (BOOLEAN, default false).
@@ -9476,4 +9512,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.27.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-15
+**Version**: 14.28.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-21

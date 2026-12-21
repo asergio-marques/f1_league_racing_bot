@@ -10,9 +10,7 @@ form makes of what the database holds: each is judged as the change is asked of 
 and is tested with its command in `test_test_mode_former_driver.py`,
 `test_test_mode_roster_remove.py`, `test_test_mode_roster_clear.py` and
 `test_test_mode_roster_add_bulk.py`. The restore
-confirmation is tested in `test_test_mode_backup.py`. `/test-mode nationality` is refused by its
-setting's check, which the change queue makes (#283), and is tested with the command in
-`test_test_mode_cog_roster.py`;
+confirmation is tested in `test_test_mode_backup.py`;
 `/test-mode toggle`'s refusals, judged at the ask and again as its change starts, are tested with
 the command in `test_test_mode_toggle_guard.py`.
 

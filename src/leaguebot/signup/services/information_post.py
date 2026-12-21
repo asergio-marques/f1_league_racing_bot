@@ -23,6 +23,7 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
@@ -33,6 +34,7 @@ from leaguebot.signup.services.window_close import close_time_ahead
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
@@ -53,9 +55,11 @@ async def post_information(
     channel_id: int,
     track_ids: Sequence[str],
     close_at: str | None,
+    drawing: "ImageDrawing",
 ) -> list[int]:
     """Post the information message and its Sign Up button in *channel_id*, and give the ids of
-    the messages posted, in order, the last carrying the button.
+    the messages posted, in order, the last carrying the button. Whether it says a nationality is
+    asked is the image module's switch, asked of *drawing* (`read_nationality_collected`).
 
     Raises `StepFailedOnDiscord` where the channel cannot be found or Discord refuses a part;
     where parts were already posted its result holds them (`post_standing_parts`). The caller
@@ -76,6 +80,7 @@ async def post_information(
     else:
         tracks_display = "No tracks specified"
     settings = await signup.get_settings()
+    nationality_asked = await read_nationality_collected(bot.db_path, drawing)
     slots = await signup.get_slots()
     close_line = ""
     ahead = close_time_ahead(close_at, queue.now())
@@ -91,7 +96,7 @@ async def post_information(
         + f"\n\n**Tracks:**\n{tracks_display}"
         + f"\n\n**Time type:** {time_type}"
         + f"\n**Time image proof:** {'Required' if settings.time_image_required else 'Not required'}"
-        + f"\n**Nationality:** {'Required' if settings.nationality_required else 'Not required'}"
+        + f"\n**Nationality:** {'Required' if nationality_asked else 'Not required'}"
         + close_line
         + role_line
     )

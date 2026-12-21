@@ -1752,7 +1752,7 @@ TABLE_OWNER: dict[str, str] = {
     "weather_pipeline_config": "weather", "phase_results": "weather", "forecast_messages": "weather",
     # image
     "image_config": "image", "image_aspect_toggles": "image", "image_tier_colour": "image",
-    "driver_portraits": "image",
+    "driver_portraits": "image", "image_season_config": "image",
 }
 
 #: A module's own columns on a core table, which that module sets itself (architecture.md, "The

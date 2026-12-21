@@ -66,6 +66,7 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
+from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -119,6 +120,7 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.core.services.drivers.driver_service import DriverService
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -242,13 +244,15 @@ def start_change(
     cancel_timers: Callable[[str], None],
     now: Callable[[], datetime],
     arm_once: Callable[[str, str, datetime], None],
+    drawing: "ImageDrawing",
 ) -> ChangeType:
     """The `signup.start` change type, for the builder to register.
 
     The payload is ``user_id`` (the driver's account, as text). *closing_kinds* are the kinds of
     the changes that close the window, one of which waiting on the queue refuses a Sign Up.
     *cancel_timers* takes away a driver's timers and *queue_of* is the change queue the welcome's buttons
-    are handed.
+    are handed. *drawing* is the image module's, which answers whether a nationality is accepted
+    (`read_nationality_collected`): the wizard's first question and its frozen copy follow it.
 
     The driver's status moves only where the channel was made: `start`, like the 24 hours and the
     welcome, is not due where a Discard dropped `create_channel`, so that the driver is left able
@@ -406,19 +410,17 @@ def start_change(
             ) from error
         # The configuration is frozen as it stands as the channel is made. A driver is offered,
         # and answers with, the name every post shows; the shorthand is the league's own, for
-        # typing, and is not put to a driver (#381).
-        snapshot = await signup().capture_config_snapshot()
+        # typing, and is not put to a driver (#381). Whether a nationality is asked is the image
+        # module's switch, which the frozen copy carries for every later step to read (a
+        # correction among them), and which the first question follows.
+        nationality_asked = await read_nationality_collected(ctx.db_path, drawing)
+        snapshot = await signup().capture_config_snapshot(nationality_asked)
         default_teams = await teams().get_default_teams()
         snapshot.team_names = [t.full_name for t in default_teams if not t.is_reserve]
         snapshot.team_shorthands = {t.name: t.full_name for t in default_teams if not t.is_reserve}
-        # Under test mode the test-mode nationality switch stands in for the league's own setting
-        # (core specification, "Test mode"), so the frozen copy, which every later step reads
-        # (a correction among them), carries the switch's value.
-        if server_cfg is not None and server_cfg.test_mode_active:
-            snapshot.nationality_required = server_cfg.test_mode_nationality_required
         first_state = (
             WizardState.COLLECTING_NATIONALITY
-            if snapshot.nationality_required
+            if nationality_asked
             else WizardState.COLLECTING_PLATFORM
         )
         return StepResult(result={

@@ -118,6 +118,7 @@ from leaguebot.signup.services.window_close import (
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -186,6 +187,7 @@ def window_open_change(
     config: "ConfigService",
     arm_once: Callable[[str, str, datetime], None],
     queue: Callable[[], "ChangeQueue"],
+    drawing: "ImageDrawing",
 ) -> ChangeType:
     """The `signup.open` change type, for the builder to register.
 
@@ -289,7 +291,7 @@ def window_open_change(
         try:
             message_ids = await post_information(
                 ctx.bot, signup=signup, config=config, queue=queue(),
-                channel_id=channel_id, track_ids=track_ids, close_at=close_at,
+                channel_id=channel_id, track_ids=track_ids, close_at=close_at, drawing=drawing,
             )
         except StepFailedOnDiscord as refused:
             if refused.result is not None:

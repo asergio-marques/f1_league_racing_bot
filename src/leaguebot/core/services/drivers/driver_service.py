@@ -362,6 +362,32 @@ async def set_former_drivers_on(db, former: Mapping[int, bool]) -> None:
         )
 
 
+async def set_nationality_on(db, discord_user_id, nationality: str | None) -> str | None:
+    """Set the nationality of the driver holding *discord_user_id*, by any account, on the
+    connection handed and in the save it belongs to; commits nothing. Hands back the nationality
+    it replaced (None where the driver held none), for the audit entry of the change.
+
+    The nationality is core's, as the driver's, so the approval of a signup that gave it and the
+    manager's change of it (`driver_nationality_change`, which passes None to clear it) write it
+    through here. `_merge` is the third writer, in its own save beside the former-driver flag, and
+    writes the profile's column itself. A driver no profile holds is left alone, and None is handed
+    back.
+    """
+    cursor = await db.execute(
+        "SELECT dp.id, dp.nationality FROM driver_accounts da "
+        "JOIN driver_profiles dp ON dp.id = da.driver_profile_id "
+        "WHERE da.discord_user_id = ?",
+        (str(discord_user_id),),
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    await db.execute(
+        "UPDATE driver_profiles SET nationality = ? WHERE id = ?", (nationality, row["id"])
+    )
+    return None if row["nationality"] is None else str(row["nationality"])
+
+
 async def _division_exists(db, division_id: int) -> bool:
     cursor = await db.execute("SELECT 1 FROM divisions WHERE id = ?", (division_id,))
     return await cursor.fetchone() is not None
@@ -468,10 +494,10 @@ async def _merge(
     """Fold the *absorbed* profile into the *kept* one, within the caller's transaction.
 
     Every column naming the absorbed driver by profile is moved onto the kept one, its
-    accounts with them; the former-driver flag is kept if either held it; and the absorbed
-    profile is deleted. The modules re-point their own rows through *profiles_merged*, called
-    on this connection with the kept and absorbed ids before core's own five tables, which keep
-    their order. The refusals before this guarantee no two rows collide on a key. Nothing
+    accounts with them; the former-driver flag is kept if either held it; the nationality is the
+    kept profile's, else the absorbed one's; and the absorbed profile is deleted. The modules
+    re-point their own rows through *profiles_merged*, called on this connection with the kept
+    and absorbed ids before core's own five tables, which keep their order. The refusals before this guarantee no two rows collide on a key. Nothing
     naming a driver by account is touched. The merge's audit entry is stamped *now*.
     """
     await profiles_merged.call(db, kept["id"], absorbed["id"])
@@ -497,6 +523,12 @@ async def _merge(
     await db.execute(
         "UPDATE driver_profiles SET former_driver = 1 WHERE id = ? AND ? = 1",
         (kept["id"], int(bool(absorbed["former_driver"]))),
+    )
+    await db.execute(
+        "UPDATE driver_profiles SET nationality = "
+        "(SELECT nationality FROM driver_profiles WHERE id = ?) "
+        "WHERE id = ? AND nationality IS NULL",
+        (absorbed["id"], kept["id"]),
     )
     await db.execute("DELETE FROM driver_profiles WHERE id = ?", (absorbed["id"],))
     await record_change_on(

@@ -94,7 +94,7 @@ Turn a missing module on with `/module enable <name>`. Set each channel per divi
 
 **Two bits of data worth sorting early**, because they show up on several pictures:
 
-- **Driver nationalities**, which is where the little flags come from. A driver's nationality — and the name they are drawn under when Discord cannot supply one — comes from the signup they made for the season the graphic belongs to, or from their latest signup where they made none to it, so a driver who changed either between seasons is drawn as they were that season. The bot turns a nationality into a **country** and looks the flag up under that, so `British` draws `united_kingdom.svg`. A driver who answered the question with `other` gets the "Other" flag; a driver with no nationality recorded at all is drawn without a flag instead, and the picture is not faulty for it. A fake driver made with `/test-mode roster add` is drawn with the nationality its signup gave, the league admin answering the wizard for it, so a test roster exercises the flags as a real league does — see [Testing with test mode](test-mode.md).
+- **Driver nationalities**, which is where the little flags come from. A driver holds one nationality, set when a signup that gave one is approved or, with the signup module off, by a manager with `/driver nationality`, and every graphic draws it; the name they are drawn under when Discord cannot supply one comes from the signup they made for the season the graphic belongs to, or from their latest signup where they made none to it, so a driver who changed it between seasons is drawn as they were that season. The bot turns a nationality into a **country** and looks the flag up under that, so `British` draws `united_kingdom.svg`. A driver who answered the question with `other` gets the "Other" flag; a driver with no nationality recorded at all is drawn without a flag instead, and, while the nationality switch is on, the bot reports each such flag as emptied. A fake driver made with `/test-mode roster add` is drawn with the nationality its approved signup gave, the league admin answering the wizard for it, or the one `/driver nationality` set while the signup module is off, so a test roster exercises the flags as a real league does — see [Testing with test mode](test-mode.md). Whether a nationality is accepted at all is your league's call, made once and fixed for each season: see *Deciding whether nationalities are accepted* in step 3, which is best settled before you confirm the configuration.
 - **Your team list**, which the lineup picture is built around entirely. See the warning in step 5.
 
 > **A driver's name is cleaned before it is drawn.** Pictures use each driver's server display name, and anything in it a picture cannot show the way a message does is left out: emoji, Discord formatting, a role mention, `@everyone` or `@here`. A display name made of nothing else falls back to the name they signed up under, then their username. There is nothing for you to do about it. Division and team names, which you type yourself, are refused instead when they hold any of these.
@@ -103,7 +103,7 @@ Turn a missing module on with `/module enable <name>`. Set each channel per divi
 
 ## Step 3 — Set how dates, times and colours look
 
-Four settings, none of which need any artwork, so they are easy to get out of the way.
+Four settings, and the nationality switch below, none of which need any artwork, so they are easy to get out of the way.
 
 **Every command in this guide that sets something is acknowledged first and answered after:** you are told at once that the change is under way, and that message is updated with the reply, advice included. A request the bot can refuse on the spot is refused as before. If the save fails, nothing is saved, the reply says so and tells you to run the command again, and the queue goes on. Advice that follows a saved setting, such as a colour checked against your templates, can fail without undoing it: the reply then says the setting is saved and was not checked, and `/images config view` shows how it stands. The same holds for the daily portrait job: if it cannot be scheduled the setting is stored and the job is scheduled the next time the bot starts with the image module on, or when the module is next switched on, and if it cannot be removed the reply says it does nothing while the setting is off. The same holds when `/module enable images` cannot schedule it, or `/module disable images` cannot remove it: the module stays as the command left it.
 
@@ -119,6 +119,23 @@ When you change the fastest-lap colour, the bot also tells you whether it will b
 **Changing the zone or a format posts your calendars again.** Once the setting is saved, the calendar of every division still racing whose calendar is posted is posted again in the new style, as a picture where it can be drawn while the calendar output is on, and your reply says the calendars are being posted again. A division cancelled or finished keeps the old style until you run `/division calendar-sync` for it. Setting what the league already has posts nothing. A calendar Discord refuses stops the queue for Retry or Discard, as every calendar does; if you discard one, the log names the division and tells you to run `/division calendar-sync`. If the bot could not find the calendars, the setting is still saved and the reply says to run `/division calendar-sync` for each division still racing.
 
 > **Everyone sees the same time zone.** When the bot posts times as text, Discord shows each driver the time in their own local zone. A picture cannot do that. Whatever zone you pick here is printed on the picture for everybody, with its short name after the time. Set it to the zone your league actually races in. This is the one thing a picture tells drivers *less* clearly than the text it replaces.
+
+### Deciding whether nationalities are accepted
+
+```
+/images config nationality-toggle enable:True
+```
+
+This one switch decides whether your league accepts a nationality at all. It is **on by default**, as it always was. A driver holds one nationality: where the signup module is on, the driver gives it in the wizard, which asks for it first; where the module is off, the wizard is not there and a league manager provides it with `/driver nationality` (see [Configuring the core bot](configuring-the-core-bot.md), step 10).
+
+- **On.** The signup wizard asks the nationality first, and a driver holding none is drawn without a flag and reported as an emptied flag, whether or not the signup module is on.
+- **Off.** The wizard starts at the platform, no picture draws a flag for any driver, even one who holds a nationality, nothing is reported, and `/test-mode roster sign-up-bulk` and `/driver nationality` refuse a nationality.
+
+Three things to know before you rely on it:
+
+- **Set it before you run `/season config-review`.** The switch is fixed from the moment a season's configuration is confirmed until that season ends, and refused in between with *"The nationality switch is fixed for Season N now that its configuration has been confirmed."* It works with no season running or while the season is in configuration. What one season stated cannot be changed afterwards, and each season keeps whether it accepted a nationality.
+- **It works whether or not the module is on, and test mode makes no difference to it.** `/module disable images` keeps its value, and a league that switches the module on later is drawn by it. Asking for the state it already holds changes nothing and says so.
+- **`/images config view`, `/season config-review` and `/season placements-review` show it** as *Nationality switch: on* or *off*, and so does `/signup config view`, which names this command. They show it **with the module off** too: the view is refused as every image command is, and under the refusal says *Nationality switch: `on` — `/images config nationality-toggle` sets it, whatever the module's state.*, while both reviews post an **Image output** message holding that line alone. A league that has never configured images reads `on`.
 
 **A fifth colour setting exists, and it is not here.** If you want each of your tiers drawn in its own colour, that needs a mark in a drawing file first — see *Giving each tier its own colours* at the end of step 5. Do not switch it on before then: turning it on with slots unset stops your pictures posting until you set them.
 
@@ -617,7 +634,7 @@ It is a **toggle**, not an on/off setting: run it on something that is off and i
 
 **It checks the channels it posts to as well.** Before an output comes on, every channel it posts to that you have set is looked at, counting the output as a picture: it must still be on the server and give the bot every permission its use needs there, Attach Files included. The lineup and the calendar post to the division's own channel and to the bot command channel. Where one is gone or lacks something, you get a line for each such channel, saying what it lacks, and the output stays off. Give the bot those permissions or set those channels again, then run the command again. Where the bot cannot tell, nothing changes and you are asked to run it again. The channels of a module that is off, of a cancelled division and of a finished season are passed over.
 
-**Going back to text works even while the module is off.** Switching one on does not: switch the module on first. Switching off judges nothing.
+**Going back to text works even while the module is off,** and so does `/images config nationality-toggle`, the second command allowed then; `/images config view` is refused but states the nationality switch beneath its refusal. Switching one on does not: switch the module on first. Switching off judges nothing.
 
 **What you leave switched off costs you nothing.** A missing or broken drawing behind an output you have not switched on does not stop a season being approved: nothing would ever post it. `/season placements-review` still names it, as a ⚠️ rather than a ⛔, so you know it is there before you decide to switch that output on.
 
@@ -751,6 +768,7 @@ Worth running through just before you approve.
 - [ ] Your calendar drawing has room for your longest division's rounds
 - [ ] Your attendance drawing has room for that many rounds too, and the check-in drawing has room for a sprint weekend's sessions
 - [ ] The time zone is the one your league actually races in
+- [ ] The nationality switch is as you want it for the season, since it is fixed once the configuration is confirmed
 - [ ] You have looked at each output with its `/images test` command, against a real division of your season, and been happy with it
 - [ ] Your artwork is on the bot's computer, correctly named
 - [ ] If you turned per-tier colours on, every slot your drawings mark has a colour for every division

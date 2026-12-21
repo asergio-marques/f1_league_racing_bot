@@ -73,6 +73,23 @@ async def db_path(tmp_path):
     return path
 
 
+
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    command hands it to the preview to ask whether a nationality is accepted."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+    from tests.support.switches import answer_switch
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 @pytest.fixture
 async def bot(db_path):
     config_service = ImageConfigService(db_path)
@@ -82,6 +99,7 @@ async def bot(db_path):
         season_service=SeasonService(db_path),
         image_config_service=config_service,
         preview_sources=LeaguePreviewSources(AttendancePreviewSources(db_path)),
+        drawing=_drawing(db_path),
     )
 
 
@@ -1237,13 +1255,10 @@ class TestAttendancePreview:
         assert all(a[1:] <= b[1:] for a, b in level)
 
     async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
-        """FR-028 — the sheet does carry a flag element, and it obeys the switch."""
+        """FR-028 — the sheet does carry a flag element, and it obeys the image module's
+        nationality switch, here off."""
         async with get_connection(db_path) as db:
-            await db.execute(
-                "INSERT INTO signup_module_settings (id, nationality_required, "
-                "time_type, time_image_required) VALUES (?, 0, 'TIME_TRIAL', 1)",
-                (1,),
-            )
+            await db.execute("UPDATE image_config SET nationality_accepted = 0")
             await db.commit()
 
         context = await _context(bot, round_number=1, require_teams=True)

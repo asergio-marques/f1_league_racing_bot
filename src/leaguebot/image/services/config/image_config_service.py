@@ -42,7 +42,7 @@ PFP_FLAG_COLUMNS: frozenset[str] = frozenset({"use_pfp", "pfp_prerender", "pfp_d
 #: Every boolean column a command may write, portraits included. Booleans go through
 #: `set_flag_on` for the same reason the portraits always did — `set_field_on` is string-valued —
 #: and are likewise absent from SETTABLE_COLUMNS.
-FLAG_COLUMNS: frozenset[str] = PFP_FLAG_COLUMNS | {"per_tier_colour_enabled"}
+FLAG_COLUMNS: frozenset[str] = PFP_FLAG_COLUMNS | {"per_tier_colour_enabled", "nationality_accepted"}
 
 #: Ordered column list used to build an ImageConfig from a row.
 _CONFIG_COLUMNS: tuple[str, ...] = (
@@ -51,7 +51,7 @@ _CONFIG_COLUMNS: tuple[str, ...] = (
     + tuple(ASSET_DIRECTORIES)
     + ("use_pfp", "pfp_prerender", "pfp_daily", "pfp_daily_time")
     + ("time_zone", "time_format", "date_format", "fastest_lap_colour")
-    + ("per_tier_colour_enabled",)
+    + ("per_tier_colour_enabled", "nationality_accepted")
 )
 
 
@@ -160,13 +160,24 @@ class ImageConfigService:
 # nothing.
 
 
+async def create_config_row_on(db: aiosqlite.Connection) -> None:
+    """Create the config row on *db* where missing, every column at its default, committing nothing.
+
+    The nationality switch is saved whatever the module's state, and a league that has never
+    switched the module on has no row to write it to: its save creates the row first, so the
+    switch stands as the default it reads as and the write has a row to land on. The module's
+    first switch-on is told apart by the output rows, which only it creates.
+    """
+    await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+
+
 async def create_defaults_on(db: aiosqlite.Connection) -> None:
     """Create the config row and all nine toggle rows on *db*, where missing, committing nothing.
 
     Called by the switch-on's save (`module_switch_settings.py`), on the save's own connection, so
     that the module stays off until everything the switch-on writes has been written too.
     """
-    await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+    await create_config_row_on(db)
     await db.executemany(
         "INSERT OR IGNORE INTO image_aspect_toggles (aspect, enabled) VALUES (?, 0)",
         [(aspect,) for aspect in ASPECTS],
@@ -179,6 +190,18 @@ async def read_config_on(db: aiosqlite.Connection) -> ImageConfig | None:
     if row is None:
         return None
     return _row_to_config(row)
+
+
+def nationality_accepted(config: ImageConfig | None) -> bool:
+    """Whether a driver's nationality is accepted at all, given the stored configuration: the
+    nationality switch as stored, and on where the league holds no image configuration (*config*
+    None), its default.
+
+    The one place that default is held. `ImageDrawing.nationality_accepted_on`,
+    `ImageDrawing._nationality_review_line` and `season_config.configuration_confirmed_on` ask it,
+    as does the configuration report's `nationality_switch_line`, so no reader restates it.
+    """
+    return True if config is None else config.nationality_accepted
 
 
 async def enabled_aspects_on(db: aiosqlite.Connection) -> frozenset[str]:
@@ -433,6 +456,8 @@ def tier_name_refusal(division_name: str) -> str | None:
 def _row_to_config(row) -> ImageConfig:
     values = {name: row[name] for name in _CONFIG_COLUMNS}
     values["module_enabled"] = bool(values["module_enabled"])
-    for name in ("use_pfp", "pfp_prerender", "pfp_daily", "per_tier_colour_enabled"):
+    for name in (
+        "use_pfp", "pfp_prerender", "pfp_daily", "per_tier_colour_enabled", "nationality_accepted"
+    ):
         values[name] = bool(values[name])
     return ImageConfig(**values)

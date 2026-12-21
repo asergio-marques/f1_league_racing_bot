@@ -759,8 +759,7 @@ async def test_a_driver_off_the_server_is_ordered_by_the_name_the_bot_holds(
 
         async def _signups(_profile_ids, _season_id):
             return SignupNames(
-                drivers={1: SignupName(name="Zulu", username=None, nationality=None)},
-                nationality_collected=True,
+                drivers={1: SignupName(name="Zulu", username=None)},
             )
 
         names_read.subscribe(_signups)
@@ -1087,6 +1086,7 @@ def _drawing_that_draws_nothing(fault: str):
 
     return SimpleNamespace(
         attendance_wanted=AsyncMock(return_value=True),
+        nationality_accepted_on=AsyncMock(return_value=True),
         draw_attendance_sheet=AsyncMock(side_effect=_draw),
         discard_attachment=discard_attachment,
         drawing_fault=_drawing_fault,

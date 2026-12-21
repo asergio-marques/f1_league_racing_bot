@@ -37,6 +37,7 @@ from leaguebot.image.cogs.template_commands import TemplateCommands
 from leaguebot.image.cogs.test_commands import TestCommands
 from leaguebot.image.cogs.use_pfp_commands import UsePfpCommands
 from leaguebot.image.models.image_constants import TEMPLATE_COMMAND_NAMES
+from leaguebot.image.services.preview.configuration_report import MODULE_OFF_REPLY
 
 
 class ImageCog(
@@ -66,7 +67,7 @@ class ImageCog(
         """
         if await self.bot.module_service.is_enabled(SWITCH_KEY):
             return True
-        reply = "❌ The Image module is not enabled. Use `/module enable images` first."
+        reply = MODULE_OFF_REPLY
         if record:
             await refuse(interaction, reply, what=describe_command(interaction))
         else:

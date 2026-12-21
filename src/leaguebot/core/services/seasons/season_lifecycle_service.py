@@ -663,6 +663,10 @@ async def configuration_fixed(db_path: str) -> int | None:
     The league's base role and driver role are fixed by the same rule, though they are core's
     and not the module's. A driver role changed mid-season would leave every driver holding the old
     one for good, the season's end revoking only the new.
+
+    The image module's nationality switch is fixed by it too, though the switch is the image
+    module's and not signup's: what a season stated about nationality, whether its drivers were
+    asked for one or a manager gave it, cannot be changed afterwards.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(

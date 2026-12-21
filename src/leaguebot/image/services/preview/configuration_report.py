@@ -3,6 +3,12 @@
 `/season placements-review` renders its aspect section from the same `AspectStatus` list, so the
 two surfaces cannot drift (FR-033). The report reads the configuration and the validity checks it
 is handed, and looks nothing up on the bot.
+
+The nationality switch governs a league whose image module is off, so the view states it then
+too: `build_module_off_report` answers the module's refusal (`MODULE_OFF_REPLY`, the words
+`_module_gate` refuses every other image command in) and beneath it the switch's state,
+worded by `nationality_switch_line` as the Presentation section words it. The default (on where
+no image configuration is held) is `nationality_accepted`'s, never restated here.
 """
 from __future__ import annotations
 
@@ -13,8 +19,11 @@ from leaguebot.image.models.image_constants import (
     TEMPLATE_COLUMNS,
     TEMPLATE_LABELS,
 )
-from leaguebot.image.models.image_module import STATE_DISABLED, STATE_ENABLED
-from leaguebot.image.services.config.image_config_service import ImageConfigService
+from leaguebot.image.models.image_module import STATE_DISABLED, STATE_ENABLED, ImageConfig
+from leaguebot.image.services.config.image_config_service import (
+    ImageConfigService,
+    nationality_accepted,
+)
 from leaguebot.image.services.render import image_render_service
 from leaguebot.image.utils.date_formatting import format_name
 from leaguebot.image.services.validity.image_validity_service import (
@@ -24,6 +33,11 @@ from leaguebot.image.services.validity.image_validity_service import (
     plain_reason,
     plain_remedy,
 )
+
+#: What `/images config view` and every other image command that needs the module answer while it
+#: is switched off. Held here, in a service, so the image cog's gate and the module-off report
+#: word the refusal alike.
+MODULE_OFF_REPLY = "❌ The Image module is not enabled. Use `/module enable images` first."
 
 _STATE_ICONS = {
     STATE_ENABLED: "✅",
@@ -101,6 +115,7 @@ async def build_configuration_report(
         f"  Clock: {format_name('time_format', config.time_format)}",
         f"  Date format: {format_name('date_format', config.date_format)}",
         f"  Fastest-lap colour: `{config.fastest_lap_colour}`",
+        nationality_switch_line(config),
         "",
     ]
 
@@ -110,11 +125,29 @@ async def build_configuration_report(
     return "\n".join(lines)
 
 
+def nationality_switch_line(config: ImageConfig | None) -> str:
+    """The nationality switch's line as `/images config view` states it, `on` or `off`: on where
+    the league holds no image configuration (*config* None), as `nationality_accepted` has it."""
+    return f"  Nationality switch: `{'on' if nationality_accepted(config) else 'off'}`"
+
+
+async def build_module_off_report(config_service: ImageConfigService) -> str:
+    """What `/images config view` answers while the image module is off: the module's refusal and,
+    beneath it, the nationality switch's state, which governs a league whose module is off, with
+    the command that sets it. Reads the stored configuration, and may be handed a league that
+    holds none."""
+    config = await config_service.get_config()
+    return (
+        f"{MODULE_OFF_REPLY}\n{nationality_switch_line(config).strip()}"
+        " — `/images config nationality-toggle` sets it, whatever the module's state."
+    )
+
+
 async def build_tier_colour_section(config_service: ImageConfigService, config) -> list[str]:
     """The per-tier colours, listed here rather than behind a command of their own (051).
 
-    The `config` group holds nineteen of Discord's twenty-five subcommands and a third
-    per-tier command would spend one of the six left to say what this section already
+    The `config` group holds twenty of Discord's twenty-five subcommands and a third
+    per-tier command would spend one of the five left to say what this section already
     says. What is *missing* is not repeated here: a shortfall is a reason against the
     aspect it would stop, and the aspect section below prints it in the same words
     `/season placements-review` uses.

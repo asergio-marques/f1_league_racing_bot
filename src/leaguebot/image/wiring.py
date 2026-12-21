@@ -33,6 +33,7 @@ def sign_up(bot: "LeagueBot") -> None:
     """Sign image up to each hook only image joins. The hooks several modules join are signed up
     by the entry point, in the order they are called, through the functions below."""
     sign_up_to_drivers_deleted(bot)
+    sign_up_to_configuration_confirmed(bot)
 
 
 def sign_up_to_pack(bot: "LeagueBot") -> None:
@@ -51,6 +52,23 @@ def sign_up_to_drivers_deleted(bot: "LeagueBot") -> None:
     bot.drivers_deleted.subscribe(
         partial(driver_portrait_service.discard_portraits, bot.db_path, bot.image_config_service)
     )
+
+
+def sign_up_to_configuration_confirmed(bot: "LeagueBot") -> None:
+    """Sign image's record of its nationality switch up to the hook a season's configuration
+    confirmed declares, after signup's: on the connection of the confirmation's save, given the
+    season's id and the queue's clock. It is called whatever the modules' switches say."""
+    from leaguebot.image.services.config import season_config
+
+    bot.configuration_confirmed.subscribe(season_config.configuration_confirmed_on)
+
+
+def sign_up_to_season_deleted(bot: "LeagueBot") -> None:
+    """Sign image's deleting of its record of a season up to the hook a season deleted declares,
+    on the delete's connection, inside its save."""
+    from leaguebot.image.services.config import season_config
+
+    bot.season_deleted.subscribe(season_config.season_deleted_on)
 
 
 def sign_up_to_fingerprint_areas_read(bot: "LeagueBot") -> None:

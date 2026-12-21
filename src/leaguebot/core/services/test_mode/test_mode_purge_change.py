@@ -40,8 +40,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.core.services.test_mode import test_mode_purge
-from leaguebot.core.services.test_mode.test_mode_service import test_mode_on
-from leaguebot.core.services.test_mode.test_mode_settings import NOT_IN_TEST_MODE
+from leaguebot.core.services.test_mode.test_mode_service import NOT_IN_TEST_MODE, test_mode_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     GuildUnavailable,

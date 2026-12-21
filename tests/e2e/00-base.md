@@ -475,7 +475,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     optional. Each driver is created, signed up with the default answers and approved, left
     Unassigned with no seat; no signup channel, review panel, role or post is made for a fake
     driver (`signup/services/fake_signups.py`). The nationalities are taken because
-    `/test-mode nationality` is on, as a fresh database has it.
+    `/images config nationality-toggle` is on, as a fresh database has it.
 
     (Optional: `tools/data-generator/test-roster/generate_test_roster.py --record` writes a
     `sign_up.csv` in this shape, in `tools/data-generator/`. Its drivers are not the Fixture's:

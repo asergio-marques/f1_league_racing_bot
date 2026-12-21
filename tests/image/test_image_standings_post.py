@@ -496,6 +496,21 @@ def _snapshots(round_id, division_id):
     return drivers, teams
 
 
+
+def _league_drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    posting job hands it to the standings' builder."""
+    from leaguebot.image.services.config.image_config_service import ImageConfigService
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 def _hook(db_path):
     """The hook signup answers how a driver is named, as the builder signs it up."""
     from types import SimpleNamespace
@@ -519,6 +534,7 @@ async def test_build_drawings_resolves_both_championships_against_real_tables(tm
     drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -555,6 +571,7 @@ async def test_a_drivers_row_names_the_team_its_own_driver_sits_in(tmp_path):
     drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -608,6 +625,7 @@ async def _both_drawn(db_path, division_id, round_id, round_number):
     return await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_id,
@@ -716,6 +734,7 @@ async def test_the_posting_paths_own_drawings_reach_a_png(tmp_path):
     drawings = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -769,6 +788,7 @@ async def test_the_constructors_cars_are_allocated_from_the_divisions_own_seats(
     _drivers, constructors = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],
@@ -1340,6 +1360,7 @@ async def _highlighted_svg(tmp_path):
     drawings = await build_drawings(
         _guild(),
         driver_names_read=_hook(db_path),
+        drawing=_league_drawing(db_path),
         db_path=db_path,
         division_id=division_id,
         round_id=round_ids[0],

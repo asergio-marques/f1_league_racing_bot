@@ -1,14 +1,14 @@
 """How a driver is named and where they come from, as every picture and every ordering draws them.
 
 Core owns the drivers, so this is the one reader of a driver's profile, accounts and test-mode
-fields, and of whether the league collects a nationality. What a signup records of a driver is
+fields, and of whether the league accepts a nationality. What a signup records of a driver is
 signup's, asked through core's `driver_names_read` hook for the season drawn (`read_driver_records`);
-core merges it with what it holds itself: a fake driver carries its own test name, its nationality
-being the one its signup gave as any driver's is, and while test mode is on its own switch stands
-in for signup's.
+core merges it with what it holds itself: a driver's one nationality, and a fake driver's own test
+name. Whether a nationality is accepted at all is the
+image module's switch, asked of the drawing the caller is handed (`read_nationality_collected`).
 
 A caller is handed the hook (`bot.driver_names_read`) and passes it in: an empty one, as a bare test
-stand-in carries, names a driver by their account alone and collects a nationality.
+stand-in carries, names a driver by their account alone.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import logging
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import discord
 
@@ -25,28 +26,26 @@ from leaguebot.core.services.rounds.round_context import division_context
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.core.utils.input_validator import DRAWN_NAME
 
+if TYPE_CHECKING:
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
+
 log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class DriverRecord:
-    """What is held of one driver to name them by: the signup's name, username and nationality for
-    the season asked about, and the profile's own test name. Each is None where none is held. A fake
-    driver's nationality is its signup's, as a real driver's: the profile holds none.
+    """What is held of one driver to name them by: the signup's name and username for the season
+    asked about, and the profile's own nationality and test name. Each is None where none is held. A
+    fake driver's nationality is held as a real driver's is.
     """
 
     profile_id: int
     discord_user_id: str
     signup_name: str | None
     signup_username: str | None
-    signup_nationality: str | None
+    nationality: str | None
     test_name: str | None
     is_test_driver: bool
-
-    @property
-    def nationality(self) -> str | None:
-        """The nationality the driver is drawn under: the one their signup gave, fake driver or not."""
-        return self.signup_nationality or None
 
 
 def resolve_driver_name(
@@ -104,7 +103,8 @@ async def read_driver_records(
     The driver is found by the account their profile holds now, or, with *any_account*, by any
     account they have held: a verdict names the account the result was recorded under, which may be
     one they have since left. Their signup is the one signup hands back through *driver_names_read*
-    for *season_id* (their latest where it holds none to it, or where *season_id* is None).
+    for *season_id* (their latest where it holds none to it, or where *season_id* is None); their
+    nationality is the profile's, whatever the season.
     """
     ids = sorted({str(user_id) for user_id in user_ids})
     if not ids:
@@ -113,14 +113,14 @@ async def read_driver_records(
     if any_account:
         sql = (
             "SELECT da.discord_user_id AS asked, dp.id, dp.discord_user_id, dp.is_test_driver, "
-            "       dp.test_display_name "
+            "       dp.test_display_name, dp.nationality "
             "FROM driver_accounts da JOIN driver_profiles dp ON dp.id = da.driver_profile_id "
             f"WHERE da.discord_user_id IN ({marks})"
         )
     else:
         sql = (
             "SELECT dp.discord_user_id AS asked, dp.id, dp.discord_user_id, dp.is_test_driver, "
-            "       dp.test_display_name "
+            "       dp.test_display_name, dp.nationality "
             f"FROM driver_profiles dp WHERE dp.discord_user_id IN ({marks})"
         )
     async with get_connection(db_path) as db:
@@ -140,7 +140,7 @@ async def read_driver_records(
                 discord_user_id=str(row["discord_user_id"]),
                 signup_name=signup.name if signup else None,
                 signup_username=signup.username if signup else None,
-                signup_nationality=signup.nationality if signup else None,
+                nationality=row["nationality"] or None,
                 test_name=row["test_display_name"] if row["is_test_driver"] else None,
                 is_test_driver=bool(row["is_test_driver"]),
             ),
@@ -148,35 +148,26 @@ async def read_driver_records(
     return records
 
 
-async def read_nationality_collected(db_path: str, driver_names_read: AwaitedHook) -> bool:
-    """Whether the league collects a driver's nationality at all.
+async def read_nationality_collected(db_path: str, drawing: ImageDrawing) -> bool:
+    """Whether the league accepts a driver's nationality at all.
 
-    Where it does not, a graphic with no flags is exactly what was configured and raises
-    nothing (XIV.4's configured absence). Where it does, a driver who stated none is an
-    ordinary emptied optional field and reports as one.
+    The answer is the image module's nationality switch, asked of *drawing* on one connection of
+    the reader's own: whatever the image module's own switch says, whatever the signup module's
+    state, and test mode or not. Where it is off, a graphic with no flags is exactly what was
+    configured and raises nothing (XIV.4's configured absence). Where it is on, a driver who
+    holds no nationality is an ordinary emptied optional field and reports as one.
 
-    While test mode is active the test-mode switch stands in for signup's, so a maintainer may see
-    the graphics of a server under test both with flags and without them without disturbing the
-    setting real signups run on. Otherwise the answer is signup's, handed back through
-    *driver_names_read*; with no subscriber, or where the stand-in cannot be read, flags are drawn.
+    Where the switch cannot be read, flags are drawn: a broken read is not a reason to fail a
+    render.
     """
     try:
         async with get_connection(db_path) as db:
-            config = await (
-                await db.execute(
-                    "SELECT test_mode_active, test_mode_nationality_required FROM server_configs"
-                )
-            ).fetchone()
+            return await drawing.nationality_accepted_on(db)
     except sqlite3.Error:
         log.warning(
             "the nationality switch could not be read, so flags are drawn", exc_info=True
         )
         return True
-    if config is not None and config["test_mode_active"]:
-        return bool(config["test_mode_nationality_required"])
-    for handed in await driver_names_read.call([], None):
-        return bool(handed.nationality_collected)
-    return True
 
 
 async def read_driver_names(
@@ -219,22 +210,12 @@ async def read_driver_names(
     return names
 
 
-async def read_driver_nationalities(
-    db_path: str,
-    driver_names_read: AwaitedHook,
-    user_ids: list[int],
-    *,
-    division_id: int | None = None,
-) -> dict[int, str | None]:
-    """Each driver's recorded nationality, or None where they stated none.
+async def read_driver_nationalities(db_path: str, user_ids: list[int]) -> dict[int, str | None]:
+    """Each driver's nationality, or None where they hold none.
 
-    Read from their signup to the season of *division_id*, where one is named, a fake
-    driver's as a real driver's: the profile holds none of its own.
+    The one the driver's profile holds, a fake driver's as a real driver's, found by the account
+    their profile holds now. A driver core holds no profile for is absent. It reads no signup: a
+    driver holds one nationality, whichever season is drawn.
     """
-    records = await read_driver_records(
-        db_path,
-        driver_names_read,
-        user_ids,
-        season_id=await season_of_division(db_path, division_id),
-    )
+    records = await read_driver_records(db_path, AwaitedHook(), user_ids)
     return {int(user_id): record.nationality for user_id, record in records.items()}

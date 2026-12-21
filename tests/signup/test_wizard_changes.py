@@ -543,6 +543,13 @@ MOCK = 9000000000000000001
 MOCK_NAME = "Mock Alpha"
 
 
+async def _set_image_switch(league: SeasonLeague, accepted: bool) -> None:
+    """The league's image configuration holding the nationality switch *accepted*, as
+    `/images config nationality-toggle` saves it."""
+    await league.write("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+    await league.write("UPDATE image_config SET nationality_accepted = ?", int(accepted))
+
+
 async def _start_mock(league: SeasonLeague) -> None:
     """Mock Alpha is created a fake driver at Not Signed Up, no member of the server holding its
     ID; the league admin Admin (77) asks `signup.start` for it, as `/signup start` does, and the
@@ -610,37 +617,27 @@ async def test_a_fake_driver_s_signup_starts_with_no_member_behind_it(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("league_asks", "switch", "first"),
+    ("switch", "first"),
     [
-        pytest.param(True, False, "COLLECTING_PLATFORM", id="league asks, switch off"),
-        pytest.param(False, True, "COLLECTING_NATIONALITY", id="league does not ask, switch on"),
+        pytest.param(False, "COLLECTING_PLATFORM", id="switch off"),
+        pytest.param(True, "COLLECTING_NATIONALITY", id="switch on"),
     ],
 )
-async def test_under_test_mode_the_wizard_asks_nationality_by_the_test_mode_switch(
-    tmp_path, league_asks, switch, first
+async def test_under_test_mode_the_wizard_asks_nationality_by_the_image_switch(
+    tmp_path, switch, first
 ):
-    """The server is in test mode, at Signups with the window open. The league's own signup
-    setting asks each driver's nationality, or does not, and `/test-mode nationality` stands the
-    other way. A league admin starts the fake driver Mock Alpha's signup, as `/signup start`
-    does, and the queue runs. Its wizard follows the test-mode switch, not the league's setting:
-    with the switch on it opens at Collecting Nationality, with it off at Collecting Platform; and
-    the configuration frozen with the wizard records the switch's value, so a later step (a
-    correction among them) asks or skips nationality the same way."""
+    """The server is in test mode, at Signups with the window open, and the image module's
+    nationality switch (`/images config nationality-toggle`) is on, or off. A league admin starts
+    the fake driver Mock Alpha's signup, as `/signup start` does, and the queue runs. Its wizard
+    follows the image switch, test mode making no difference: with the switch on it opens at
+    Collecting Nationality, with it off at Collecting Platform; and the configuration frozen with
+    the wizard records the switch's value, so a later step (a correction among them) asks or
+    skips nationality the same way."""
     import json
 
     league = await _league(tmp_path)
-    await league.write(
-        "INSERT INTO signup_module_settings (id, nationality_required, time_type,"
-        " time_image_required) VALUES (1, ?, 'TIME_TRIAL', 1)",
-        int(league_asks),
-    )
-    await league.write(
-        "UPDATE season_signup_config SET nationality_required = ?", int(league_asks)
-    )
+    await _set_image_switch(league, switch)
     await league.set_test_mode(True)
-    await league.write(
-        "UPDATE server_configs SET test_mode_nationality_required = ?", int(switch)
-    )
 
     await _start_mock(league)
 
@@ -671,7 +668,7 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
     draft = json.loads(wizard["draft_answers_json"] or "{}")
     assert "discord_username" in draft and draft.get("server_display_name") == "Kimi"
 
-    await league.write("UPDATE signup_module_settings SET nationality_required = 0")
+    await league.write("UPDATE signup_module_settings SET time_image_required = 0")
     assert (await _wizard(league) or {}).get("config_snapshot_json") == wizard[
         "config_snapshot_json"
     ]
@@ -687,19 +684,14 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
 async def test_the_first_question_is_nationality_only_where_required_and_a_button_step_locks_typing(
     tmp_path, nationality, first
 ):
-    """The league requires each driver's nationality, or does not. Kimi presses Sign Up and the
-    queue runs. His welcome, posted in his new channel, asks nationality first where it is
-    required, his wizard at Collecting Nationality and his typing left open; otherwise it asks
-    his platform first, his wizard at Collecting Platform, and his typing in the channel is
-    taken away, so a stray message cannot be read as an answer to a button-only step."""
+    """The image module's nationality switch (`/images config nationality-toggle`) is on, or
+    off. Kimi presses Sign Up and the queue runs. His welcome, posted in his new channel, asks
+    nationality first where the switch is on, his wizard at Collecting Nationality and his typing
+    left open; otherwise it asks his platform first, his wizard at Collecting Platform, and his
+    typing in the channel is taken away, so a stray message cannot be read as an answer to a
+    button-only step."""
     league = await _league(tmp_path)
-    # The settings row is saved, not updated: a league that never changed them has none.
-    await league.write(
-        "INSERT INTO signup_module_settings (id, nationality_required, time_type,"
-        " time_image_required) VALUES (1, ?, 'TIME_TRIAL', 1)",
-        int(nationality),
-    )
-    await league.write("UPDATE season_signup_config SET nationality_required = ?", int(nationality))
+    await _set_image_switch(league, nationality)
 
     await _press_sign_up(league)
     await run_queue(league.bot)

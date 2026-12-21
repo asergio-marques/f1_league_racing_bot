@@ -32,10 +32,9 @@ def _names_hook(names: dict[int, str]) -> AwaitedHook:
     async def _answer(profile_ids, _season_id=None):
         return SignupNames(
             drivers={
-                pid: SignupName(name=names[pid], username=None, nationality=None)
+                pid: SignupName(name=names[pid], username=None)
                 for pid in profile_ids if pid in names
             },
-            nationality_collected=False,
         )
 
     hook.subscribe(_answer)

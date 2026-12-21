@@ -1,12 +1,14 @@
-"""`/signup config view` and the three signup settings toggles.
+"""`/signup config view` and the two signup settings toggles, `time-type` and `time-image`.
 
 Issue #208. These are the commands a league manager uses to set up signups before opening them,
-and none was executed by any test.
+and none was executed by any test. Whether a nationality is asked is the image module's switch,
+`/images config nationality-toggle`, since `/signup nationality` was retired (#878); the view
+states it, as the image drawing answers it.
 
-**The three toggles all write an audit entry, and that is what these tests are chiefly about.**
+**The toggles all write an audit entry, and that is what these tests are chiefly about.**
 Each flips a boolean or swaps a string, which is barely worth pinning on its own — but each
 also records *what it was and what it became* in `audit_entries`, and that record is the
-league's only account of who changed a signup rule mid-season. The three insert statements are
+league's only account of who changed a signup rule mid-season. The insert statements are
 copied between the commands rather than shared, so each is tested for both halves of its own
 entry: a toggle recording the same value as old and new would look right in every other
 respect.
@@ -86,9 +88,18 @@ async def _make_db(tmp_path, *, config: bool = True) -> str:
     return db_path
 
 
-def _make_cog(db_path: str) -> SignupCog:
+def _drawing(accepted: bool = True) -> MagicMock:
+    """The image drawing, answering whether the image module's nationality switch is on."""
+    drawing = MagicMock()
+    drawing.nationality_accepted_on = AsyncMock(return_value=accepted)
+    return drawing
+
+
+def _make_cog(db_path: str, *, accepted: bool = True) -> SignupCog:
+    """The signup cog on a bot whose image drawing answers the nationality switch *accepted*."""
     bot = MagicMock()
     bot.db_path = db_path
+    bot.image_drawing = _drawing(accepted)
     answer_switch(bot.module_service, "signup", True)
     bot.signup_module_service = SignupModuleService(db_path)
     bot.config_service = ConfigService(db_path)
@@ -165,16 +176,12 @@ def _fields(interaction) -> dict[str, str]:
 
 
 TOGGLES = [
-    ("nationality", "nationality_required"),
     ("time_image", "time_image_required"),
 ]
 
 #: Each toggle's detail in the log once run from the defaults, then once run again back to them:
 #: the setting in words, the value it became and the value it replaced (#803).
 _LOGGED = {
-    "nationality": (
-        "  nationality requirement: off (was on)", "  nationality requirement: on (was off)",
-    ),
     "time_type": (
         "  time type: Short Qualification (was Time Trial)",
         "  time type: Time Trial (was Short Qualification)",
@@ -186,7 +193,6 @@ _LOGGED = {
 
 #: Each toggle's reply once run from the defaults, as the manager reads it.
 _TOGGLED = {
-    "nationality": "✅ Nationality requirement: **OFF**.",
     "time_type": "✅ Time type: **Short Qualification**.",
     "time_image": "✅ Time image requirement: **OFF**.",
 }
@@ -305,11 +311,10 @@ async def test_the_time_type_command_records_both_values(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "command", ["nationality", "time_type", "time_image"],
+    "command", ["time_type", "time_image"],
 )
 async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
-    """The signup settings stand at their defaults: nationality and time image required, time
-    type Time Trial. The manager runs the toggle, and then runs it again. The first is
+    """The signup settings stand at their defaults: time image required, time type Time Trial. The manager runs the toggle, and then runs it again. The first is
     acknowledged at once as under way, and once run the manager reads what it became; each run
     writes one Success line naming the member and the command, and beneath it the setting in
     words with the value it became and the value it replaced, never a column's name or a stored
@@ -331,7 +336,7 @@ async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
 
 
 @pytest.mark.parametrize(
-    "command", ["nationality", "time_type", "time_image"],
+    "command", ["time_type", "time_image"],
 )
 async def test_a_server_with_no_settings_row_starts_from_the_defaults(tmp_path, command):
     """`get_settings` invents a default row rather than returning None, so the first
@@ -344,16 +349,14 @@ async def test_a_server_with_no_settings_row_starts_from_the_defaults(tmp_path, 
 
 
 _SLOTS = "SELECT day_of_week, time_hhmm FROM signup_availability_slots ORDER BY id"
-_SETTINGS = ("SELECT nationality_required, time_type, time_image_required "
-             "FROM signup_module_settings")
+_SETTINGS = "SELECT time_type, time_image_required FROM signup_module_settings"
 _MONDAY = app_commands.Choice(name="Monday", value="1")
 
 # (command, its arguments, the slots saved first, the rows' query, the rows once saved, the kind
 # of its audit entry)
 _ONE_SAVE = [
-    ("nationality", (), (), _SETTINGS, [(0, "TIME_TRIAL", 1)], "SIGNUP_SETTINGS_CHANGE"),
-    ("time_type", (), (), _SETTINGS, [(1, "SHORT_QUALIFICATION", 1)], "SIGNUP_SETTINGS_CHANGE"),
-    ("time_image", (), (), _SETTINGS, [(1, "TIME_TRIAL", 0)], "SIGNUP_SETTINGS_CHANGE"),
+    ("time_type", (), (), _SETTINGS, [("SHORT_QUALIFICATION", 1)], "SIGNUP_SETTINGS_CHANGE"),
+    ("time_image", (), (), _SETTINGS, [("TIME_TRIAL", 0)], "SIGNUP_SETTINGS_CHANGE"),
     ("time_slot_add", (_MONDAY, "20:00"), (), _SLOTS, [(1, "20:00")], "SIGNUP_SLOT_ADD"),
     ("time_slot_remove", (1,), ((1, "20:00"),), _SLOTS, [], "SIGNUP_SLOT_REMOVE"),
 ]
@@ -365,9 +368,9 @@ _ONE_SAVE = [
 async def test_a_signup_setting_saves_its_value_and_audit_in_one_save(
     tmp_path, command, args, slots, query, saved, kind
 ):
-    """`/signup nationality`, `time-type`, `time-image`, `time-slot add Monday 20:00` and
+    """`/signup time-type`, `time-image`, `time-slot add Monday 20:00` and
     `time-slot remove 1` (Monday 20:00 saved): the two slot commands are acknowledged as under way
-    before the queue runs (the three toggles' acknowledgement is
+    before the queue runs (the two toggles' acknowledgement is
     `test_every_toggle_tells_the_manager_and_the_log`'s); asked while the audit entry's write
     faults, the value is left as it was, the manager is told nothing was saved and to run it again,
     and no Success line is written; asked again, the value, one audit entry of its kind by the
@@ -451,7 +454,7 @@ async def test_a_removed_slot_is_logged_as_the_slot_and_its_place(tmp_path):
 
 
 async def test_the_configuration_is_reported(tmp_path):
-    """The report names the three settings as well as the channels: the toggles have no
+    """The report names the three questions as well as the channels: the toggles have no
     other read-back, so this report is the only way a league can confirm what it set. It
     answers privately as text, as the other modules' views do: a bold heading, then three
     bold sections, each value on an indented line under its label, a plain value in bold and a
@@ -484,7 +487,6 @@ async def test_the_configuration_is_reported(tmp_path):
     assert fields["Base role"] == "@role"
     assert fields["Driver role"] == "@role"
     assert fields["Open"] == "No"
-    assert fields["Nationality required"] in ("ON", "OFF")
     assert fields["Time type"] in ("Time Trial", "Short Qualification")
     assert fields["Time image required"] in ("ON", "OFF")
 
@@ -550,18 +552,22 @@ async def test_a_server_that_has_configured_nothing_reports_the_channel_not_conf
     assert fields["Driver role"] == "@role"
 
 
-async def test_the_report_reflects_a_toggle_that_has_been_flipped(tmp_path):
-    league = await _league(tmp_path)
-    cog = _make_cog(league.db_path)
-    before = _interaction()
-    await undecorate(SignupCog.config_view)(cog, before)
-    was = _fields(before)["Nationality required"]
+@pytest.mark.parametrize("accepted, shown", [(True, "ON"), (False, "OFF")], ids=["on", "off"])
+async def test_the_nationality_line_states_the_image_switch(tmp_path, accepted, shown):
+    """Signup configured, and the image module's nationality switch *accepted*: the Questions
+    section's nationality line reads ON or OFF as the image drawing answers, asked once, and
+    names `/images config nationality-toggle`, the command that sets it (#878)."""
+    db_path = await _make_db(tmp_path)
+    cog = _make_cog(db_path, accepted=accepted)
+    interaction = _interaction()
 
-    await _run(league, "nationality")
-    after = _interaction()
-    await undecorate(SignupCog.config_view)(cog, after)
+    await undecorate(SignupCog.config_view)(cog, interaction)
 
-    assert _fields(after)["Nationality required"] != was
+    assert (
+        f"  Nationality required: **{shown}** — `/images config nationality-toggle`"
+        in _reply(interaction).splitlines()
+    )
+    cog.bot.image_drawing.nationality_accepted_on.assert_awaited_once()
 
 
 async def test_open_signups_are_reported_as_open(tmp_path):
@@ -583,7 +589,7 @@ async def test_open_signups_are_reported_as_open(tmp_path):
 #: that set something, the `/attendance config` setters, `/attendance sync`, `/bot pack`,
 #: `/bot factory-reset` and the `/test-mode backup` commands that change something.
 _HELD_FOR_THE_CATCH_UP = {
-    "signup channel", "signup nationality", "signup time-type", "signup time-image",
+    "signup channel", "signup time-type", "signup time-image",
     "signup time-slot add", "signup time-slot remove", "signup close-time add",
     "signup close-time cancel", "signup close-time modify",
     "attendance config rsvp-notice", "attendance config rsvp-last-notice",
@@ -613,10 +619,10 @@ def _the_wait_of(callback):
 
 async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_path):
     """The bot has restarted and holds its change queue for the catch-up. Of every command the
-    signup, attendance, bot and test-mode cogs carry, exactly the twenty-four listed in
+    signup, attendance, bot and test-mode cogs carry, exactly the twenty-three listed in
     `_HELD_FOR_THE_CATCH_UP` wear the wait, `/attendance sync` among them; `/attendance config show`
     and `/test-mode backup status`, which change nothing, do not. A league manager then invokes one held
-    command of each cog (`/signup nationality`, `/attendance config no-rsvp-penalty`, `/bot pack`,
+    command of each cog (`/signup time-type`, `/attendance config no-rsvp-penalty`, `/bot pack`,
     `/test-mode backup lock`): none acts while the queue is held, and once the catch-up ends and the
     queue is released each acts, once. The bot's database is a migrated one with no season, so
     the penalty command, which reads it to ask whether a panel is owed, asks none."""
@@ -653,11 +659,11 @@ async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_pat
 
     from leaguebot.signup.cogs import signup_commands
 
-    monkeypatch.setattr(signup_commands, "ask_setting", acts("signup nationality"))
+    monkeypatch.setattr(signup_commands, "ask_setting", acts("signup time-type"))
     attendance._ask_setting = acts("attendance config no-rsvp-penalty")
     test_mode._refuse_outside_test_mode = acts("test-mode backup lock", True)
     monkeypatch.setattr(bot_cog, "_offer_panel", acts("bot pack"))
-    invoked = {"signup nationality": (), "attendance config no-rsvp-penalty": (3,),
+    invoked = {"signup time-type": (), "attendance config no-rsvp-penalty": (3,),
                "bot pack": (), "test-mode backup lock": ()}
 
     bot.change_queue.hold()

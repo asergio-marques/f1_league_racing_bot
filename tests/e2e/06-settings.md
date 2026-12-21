@@ -252,12 +252,14 @@ Each view answers you alone and writes nothing to the log channel.
         Open: **No**
 
       **Questions**
-        Nationality required: **ON**
+        Nationality required: **ON** — `/images config nationality-toggle`
         Time type: **Time Trial**
         Time image required: **ON**
       ```
-      The three questions are the module's defaults (`signup_module_service.settings_on`), which
-      the base never changed. The reply is private, so the two roles it names ping nobody.
+      The last two questions are the module's defaults (`signup_module_service.settings_on`), which
+      the base never changed. Whether a nationality is asked is the image module's nationality
+      switch, on by default and named by the command that sets it. The reply is private, so the two
+      roles it names ping nobody.
     - **Log:** nothing.
 
 13. **Do:** `/signup time-slot list`
@@ -300,6 +302,7 @@ Each view answers you alone and writes nothing to the log channel.
         Clock: 24-hour (14:30)
         Date format: Sun 14 Jun 2026
         Fastest-lap colour: `#A020F0`
+        Nationality switch: `on`
       ```
       and the output aspects list the nine outputs of `00-base.md` step 14, each as
       `  ✅ <Label>`, and no line beneath the list: all nine post, so the footer naming outputs
@@ -817,6 +820,7 @@ time zone is free text, autocompleted, and checked.
       Clock: 12-hour (2:30 PM)
       Date format: 2026-06-14
       Fastest-lap colour: `#A020F0`
+      Nationality switch: `on`
     ```
     No log line.
 
@@ -919,21 +923,26 @@ time zone is free text, autocompleted, and checked.
 
 ## Part H — The signup configuration and the league's roles while Season #1 runs
 
-Season #1's configuration is confirmed, so every signup setting and both league roles are fixed
-until it ends. The fixed refusal comes before every other check, so the value a command is given is
-never judged; and it is judged again as the change starts. The signup window is not a setting: it
+Season #1's configuration is confirmed, so every signup setting, the image module's nationality
+switch and both league roles are fixed until it ends. The fixed refusal comes before every other
+check, so the value a command is given is never judged; and it is judged again as the change starts. The signup window is not a setting: it
 opens and closes mid-season (steps 68 to 70).
 
-66. **Do**, one after another: `/signup nationality`, `/signup time-type`, `/signup time-image`.
+66. **Do**, one after another: `/signup time-type`, `/signup time-image`, then
+    `/images config nationality-toggle enable:False`.
 
-    **Expect**, for each, `<command>` being its name (`/signup nationality` and so on):
+    **Expect**, for each signup command, `<command>` being its name (`/signup time-type` and so on):
     - **Reply:** ``❌ The signup module's settings are fixed for Season 1 now that its configuration has been confirmed. `<command>` is available again once the season has ended, or while a new season is in configuration.``
     - **Log:** ``⛔ `<command>` refused for <you> — The signup module's settings are fixed for Season 1 now that its configuration has been confirmed. `<command>` is available again once the season has ended, or while a new season is in configuration.``
+
+    and for the nationality switch, which shares the signup settings' lock:
+    - **Reply:** ``❌ The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
+    - **Log:** ``⛔ `/images config nationality-toggle` refused for <you> — The nationality switch is fixed for Season 1 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
 
 67. **A bad time, never reached.** **Do:** `/signup time-slot add day:Friday time:25:00`, then
     `/signup time-slot remove slot_id:1`.
 
-    **Expect:** as step 66, with `` `/signup time-slot add` `` and `` `/signup time-slot remove` ``
+    **Expect:** as step 66's signup commands, with `` `/signup time-slot add` `` and `` `/signup time-slot remove` ``
     for `<command>`. Neither the time nor the slot number is judged: the season's refusal comes
     first.
 
@@ -1097,23 +1106,25 @@ sets up Season #2 with test mode on, leaving it in configuration.
     point configs` line, and the line `<you> | /test-mode toggle | Success` with
     `test mode: enabled (was disabled)` beneath. This switches test mode **on**; never run it again in this spec.
     The reply ends, after a blank line, with the reload notice, which `02-roster-changes.md` step 49
-    quotes. **Reload Discord now**, once you have read it: step 77 is the first to use `/signup`.
+    quotes. **Reload Discord now**, once you have read it: step 78 is the first to use `/signup`.
 
 ### The three toggles
 
-A toggle flips its setting, so a repeat flips it back rather than changing nothing: putting each
-back is running it again (step 99).
+The nationality switch is the image module's, and is told which way to go. Each signup toggle flips
+its setting, so a repeat flips it back rather than changing nothing: putting each back is running it
+again (step 99).
 
-77. **Do:** `/signup nationality`
+77. **Do:** `/images config nationality-toggle enable:False`
 
     **Expect:**
-    - **Ack:** `Toggling the nationality requirement`
-    - **Then:** `✅ Nationality requirement: **OFF**.`
+    - **Ack:** `Turning the nationality switch off`
+    - **Then:** `✅ The nationality switch is now **off**. The signup wizard asks no driver their nationality, and the graphics draw no driver's flag.`
     - **Log:**
       ```
-      <you> | /signup nationality | Success
-        nationality requirement: off (was on)
+      <you> | /images config nationality-toggle | Success
+        Nationality switch: off (was on)
       ```
+      Season #2 is in configuration, so the switch is free to change.
 
 78. **Do:** `/signup time-type`
 
@@ -1139,8 +1150,8 @@ back is running it again (step 99).
 
 80. **Their effect.** **Do:** `/signup config view`
 
-    **Expect:** as step 12, but `Nationality required: **OFF**`, `Time type: **Short Qualification**`
-    and `Time image required: **OFF**`. No log line.
+    **Expect:** as step 12, but ``Nationality required: **OFF** — `/images config nationality-toggle` ``,
+    `Time type: **Short Qualification**` and `Time image required: **OFF**`. No log line.
 
 ### The time slots
 
@@ -1344,10 +1355,12 @@ taken away first, so the slots below number as written; the restore of Part J br
 
 ### Putting the toggles back
 
-99. **Do**, one after another: `/signup nationality`, `/signup time-type`, `/signup time-image`.
+99. **Do**, one after another: `/images config nationality-toggle enable:True`,
+    `/signup time-type`, `/signup time-image`.
 
-    **Expect**, as steps 77 to 79 but each flipped back:
-    - `✅ Nationality requirement: **ON**.`, logged with `nationality requirement: on (was off)`;
+    **Expect**, as steps 77 to 79 but each put back:
+    - `✅ The nationality switch is now **on**. Where the signup module is on, its wizard asks each driver their nationality, and the graphics draw each driver's flag, reporting a driver who holds none.`,
+      acknowledged `Turning the nationality switch on` and logged with `Nationality switch: on (was off)`;
     - `✅ Time type: **Time Trial**.`, logged with `time type: Time Trial (was Short Qualification)`;
     - `✅ Time image requirement: **ON**.`, logged with `time image requirement: on (was off)`.
 

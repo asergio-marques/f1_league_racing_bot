@@ -34,6 +34,7 @@ from leaguebot.core.services.drivers.driver_reference import (
 )
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.core.utils.input_validator import parse_user_mention
+from leaguebot.core.utils.nationality_autocomplete import nationality_choices
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.framework.utils.interaction_errors import describe
@@ -350,6 +351,33 @@ class DriverTestCog(commands.Cog):
         await driver_commands.sack(self.bot, interaction, driver)
 
     # ------------------------------------------------------------------
+    # /driver nationality
+    # ------------------------------------------------------------------
+
+    @driver.command(
+        name="nationality",
+        description="Set or clear a driver's nationality, while the signup module is off.",
+    )
+    @app_commands.describe(
+        user="The driver whose nationality to set: a mention.",
+        nationality="A nationality, or a country, or `other`. Leave out to clear it.",
+    )
+    @league_manager_only
+    async def nationality(
+        self,
+        interaction: discord.Interaction,
+        user: str,
+        nationality: str | None = None,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+        if not await self._test_mode_on(interaction):
+            return
+        driver = await self._driver(interaction, user)
+        if driver is None:
+            return
+        await driver_commands.nationality(self.bot, interaction, driver, nationality)
+
+    # ------------------------------------------------------------------
     # The autocompletes
     # ------------------------------------------------------------------
 
@@ -373,6 +401,13 @@ class DriverTestCog(commands.Cog):
         """A team is typed by its shorthand; offered under both its names, Reserve included."""
         return await team_autocomplete(self.bot, current, include_reserve=True)
 
+    @bounded_autocomplete()
+    async def _nationality_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        """The nationalities the typed text could mean, each by its adjective."""
+        return nationality_choices(current)
+
     reassign.autocomplete("old_user")(_driver_autocomplete)
     assign.autocomplete("user")(_driver_autocomplete)
     unassign.autocomplete("user")(_driver_autocomplete)
@@ -380,6 +415,8 @@ class DriverTestCog(commands.Cog):
     release.autocomplete("user")(_driver_autocomplete)
     reject.autocomplete("user")(_driver_autocomplete)
     sack.autocomplete("user")(_driver_autocomplete)
+    nationality.autocomplete("user")(_driver_autocomplete)
+    nationality.autocomplete("nationality")(_nationality_autocomplete)
     assign.autocomplete("team")(_team_autocomplete)
     move.autocomplete("team")(_team_autocomplete)
 

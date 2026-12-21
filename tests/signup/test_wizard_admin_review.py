@@ -466,6 +466,131 @@ async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome
 
 
 # ---------------------------------------------------------------------------
+# The driver's nationality (#878)
+# ---------------------------------------------------------------------------
+
+async def _hold(league: SeasonLeague, nationality: str | None, given: str | None) -> None:
+    """Kimi's driver profile holds *nationality* (none where None) before his signup is decided,
+    and his signup gave *given* (none where None: the league asked no nationality)."""
+    await league.write(
+        "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
+        nationality, str(SIGNING_UP),
+    )
+    await league.write(
+        "UPDATE signup_records SET nationality = ? WHERE discord_user_id = ?",
+        given, str(SIGNING_UP),
+    )
+
+
+async def _nationality(league: SeasonLeague) -> str | None:
+    """The nationality Kimi's driver profile holds."""
+    [row] = await league.rows(
+        "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP)
+    )
+    return None if row["nationality"] is None else str(row["nationality"])
+
+
+@pytest.mark.parametrize(
+    ("held", "given", "decision", "holds"),
+    [
+        pytest.param(None, "British", "approve", "British", id="approved-gives-the-first"),
+        pytest.param("French", "British", "approve", "British", id="approved-replaces-the-held"),
+        pytest.param("French", None, "approve", "French", id="approved-asking-none-leaves-it"),
+        pytest.param("French", "British", "reject", "French", id="rejected-writes-nothing"),
+    ],
+)
+async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
+    tmp_path, held, given, decision, holds
+):
+    """Kimi's driver profile holds *held* (none, or French) and his signup, awaiting review, gave
+    *given* (British, or none where the league asked no nationality). Manager 77 approves it, or
+    rejects it typing "Lap time unverified", and the queue runs. Once approved, the signup's
+    British is Kimi's nationality, whatever he held before; a signup that gave none leaves the
+    French he held. A rejected signup gives him nothing: he still holds French. Either way his
+    signup keeps its own answer."""
+    league = await _league(tmp_path)
+    await _hold(league, held, given)
+
+    if decision == "approve":
+        await _approve(league)
+    else:
+        await _type_reason(league, "reject", "Lap time unverified")
+
+    assert await _state(league) == ("UNASSIGNED" if decision == "approve" else "NOT_SIGNED_UP")
+    assert await _nationality(league) == holds
+    assert (await _record(league))["nationality"] == given
+
+
+@pytest.mark.parametrize(
+    ("held", "given", "line"),
+    [
+        pytest.param("French", "British", "  nationality: British (was French)",
+                     id="changed-from-french"),
+        pytest.param(None, "British", "  nationality: British (was not set)",
+                     id="changed-from-none"),
+        pytest.param("British", "British", None, id="already-held"),
+        pytest.param("French", None, None, id="asked-none"),
+    ],
+)
+async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, given, line):
+    """Kimi's driver profile holds *held* (French, none, or British) and his signup gave *given*
+    (British, or none where the league asked no nationality). Manager 77 approves it and the
+    queue runs. Where the approval changed Kimi's nationality, its one SIGNUP_APPROVE audit
+    entry carries the nationality he held before (none where he held none) and British after,
+    and the Approved entry in the log channel states, on the line straight beneath the one
+    naming Kimi, "nationality: British", with what it replaced as "(was French)" or
+    "(was not set)"; no other line of the log states a nationality. Where it changed nothing
+    (he already held British, or the signup gave none), the entry carries no nationality and no
+    line of the log states one."""
+    from tests.support.settings_league import audit_rows
+
+    league = await _league(tmp_path)
+    await _hold(league, held, given)
+
+    await _approve(league)
+
+    [entry] = [row for row in await audit_rows(league.db_path)
+               if row["change_type"] == "SIGNUP_APPROVE"]
+    stated = [text for text in _lines(league) if text.lstrip().startswith("nationality:")]
+    if line is None:
+        assert "nationality" not in entry["old_value"]
+        assert "nationality" not in entry["new_value"]
+        assert stated == [], league.log()
+    else:
+        assert entry["old_value"]["nationality"] == held
+        assert entry["new_value"]["nationality"] == given
+        assert stated == [line], league.log()
+        [approved] = [message.replace("`", "") for message in league.bot.log_channel.sent
+                      if "| Signup | Approved" in message]
+        lines = approved.splitlines()
+        [named] = [at for at, text in enumerate(lines)
+                   if text.startswith("  driver:") and f"<@{SIGNING_UP}>" in text]
+        assert lines[named + 1] == line, approved
+
+
+async def test_a_corrected_nationality_is_the_one_the_approval_gives_the_driver(tmp_path):
+    """Kimi holds no nationality. His signup gave British, and a league manager asked him to
+    correct his nationality: he types "German", and the queue runs, so his signup awaits approval
+    again, now giving German. Manager 77 approves it on the review panel the correction posted,
+    and the queue runs: Kimi is Unassigned and holds German, the corrected answer, and his one
+    signup gives German."""
+    from tests.signup.test_wizard_commit import FULL_DRAFT, _correcting
+    from tests.signup.test_wizard_commit import _type as _driver_types
+
+    league = await _correcting(tmp_path, "COLLECTING_NATIONALITY", FULL_DRAFT)
+    league.roles_held[REVIEWER] = {MANAGER_ROLE_ID}
+    await _driver_types(league, "German")
+    await run_queue(league.bot)
+    assert await _state(league) == "PENDING_ADMIN_APPROVAL"
+
+    await _approve(league, on_latest=True)
+
+    assert await _state(league) == "UNASSIGNED"
+    assert await _nationality(league) == "German"
+    assert (await _record(league))["nationality"] == "German"
+
+
+# ---------------------------------------------------------------------------
 # Rejection
 # ---------------------------------------------------------------------------
 
@@ -1224,12 +1349,14 @@ async def test_a_fake_driver_s_approval_with_its_role_job_discarded_notes_no_rol
     his signup, the save of the job granting the driver role fails and stops the queue, and a
     league admin presses Discard. A fake driver is never granted a role, so neither the
     "Approved" line nor the reply to 77 says the driver role could not be granted: the line names
-    Mock Alpha alone, and the reply is "✅ Signup approved."."""
+    Mock Alpha, then the nationality the approval set, and nothing of a role, and the reply is
+    "✅ Signup approved."."""
     league = await _mock_approval_role_discarded(tmp_path)
 
     [approved] = [entry for entry in league.bot.log_channel.sent if "| Signup | Approved" in entry]
     assert approved.replace("`", "").startswith(
-        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n―"
+        "Admin (<@77>) | Signup | Approved\n  driver: Mock Alpha\n"
+        "  nationality: British (was not set)\n―"
     ), approved
     assert "could not be granted" not in league.log()
     assert "could not be granted" not in updated_reply(league.approval)

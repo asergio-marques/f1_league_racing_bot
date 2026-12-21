@@ -51,6 +51,22 @@ async def db_path(tmp_path):
     return path
 
 
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    command hands it to the preview to ask whether a nationality is accepted."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+    from tests.support.switches import answer_switch
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 @pytest.fixture
 async def bot(db_path):
     config_service = ImageConfigService(db_path)
@@ -59,6 +75,7 @@ async def bot(db_path):
         db_path=db_path,
         season_service=SeasonService(db_path),
         image_config_service=config_service,
+        drawing=_drawing(db_path),
     )
 
 

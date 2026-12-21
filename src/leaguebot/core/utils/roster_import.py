@@ -15,11 +15,11 @@ hopeful.
 
 A roster is two columns, `ID,Driver name`: a fake driver is created at Not Signed Up with no seat,
 its division, team and seat decided as any driver's by `/driver assign` once its signup is
-approved, and its nationality the one its signup gave.
+approved, and its nationality the one that approval gives it.
 
-`/test-mode roster sign-up-bulk` reads a third column, the nationality, which may be blank
-(`parse_sign_up_csv`); every other rule of the two-column form holds for it, the one reader
-judging both.
+`/test-mode roster sign-up-bulk` reads a third column, the nationality, which may be blank and
+then leaves a nationality the driver already holds (`parse_sign_up_csv`); every other rule of
+the two-column form holds for it, the one reader judging both.
 
 Pure and synchronous — no `discord`, no database, which is what lets these tests run without a
 fixture.

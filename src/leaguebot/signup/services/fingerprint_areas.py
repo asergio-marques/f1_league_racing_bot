@@ -28,7 +28,7 @@ async def fingerprint_areas(db: aiosqlite.Connection, season_id: int) -> dict[st
             ),
             await tuple_rows(
                 db,
-                "SELECT nationality_required, time_type, time_image_required "
+                "SELECT time_type, time_image_required "
                 "FROM signup_module_settings",
             ),
             await tuple_rows(

@@ -26,9 +26,11 @@ rasteriser (FR-007, FR-008), so the reply adds the notice where one is missing, 
 than at the check: refusing would leave a league unable to finish setting the module up while
 waiting for Inkscape to be installed, which is exactly the case the notice exists to help with.
 
-**The reply tells the first switch-on from a later one:** the save records whether the
-configuration row existed before `create_defaults_on`, the only code that creates it. The first
-says every aspect starts off, which holds only then; a later one says the configuration is kept as
+**The reply tells the first switch-on from a later one:** the save records whether any output row
+(`image_aspect_toggles`) existed before `create_defaults_on`, the only code that creates those rows.
+It does not read the configuration row, which can come first: a save of the nationality switch
+creates it (`create_config_row_on`) while the module has never been on. The first switch-on says
+every aspect starts off, which holds only then; a later one says the configuration is kept as
 left, since an aspect left on is still on and still posts.
 
 **The switch-off is one save: the flag and the audit entry.** It deletes nothing and resets no
@@ -169,7 +171,11 @@ def module_on_images(
         return Verdict.go()
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
-        had_config = await read_config_on(db) is not None
+        # The output rows are made by this switch-on alone: the config row can predate it, made
+        # by a save of the nationality switch while the module was off.
+        had_config = await (
+            await db.execute("SELECT 1 FROM image_aspect_toggles LIMIT 1")
+        ).fetchone() is not None
         await create_defaults_on(db)
         await db.execute("UPDATE image_config SET module_enabled = 1")
         kept = await read_config_on(db)

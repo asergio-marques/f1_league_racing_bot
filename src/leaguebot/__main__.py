@@ -321,12 +321,13 @@ def _sign_up_to_deletes(bot: LeagueBot) -> None:
     bot.season_deleted = AwaitedHook()
     bot.profiles_deleted = AwaitedHook()
     bot.profiles_merged = AwaitedHook()
-    # Attendance's parts, then results', then signup's and weather's, so that each hook is called
-    # in the order it always was.
+    # Attendance's parts, then results', then signup's, weather's and image's, so that each hook
+    # is called in the order it always was.
     attendance_wiring.sign_up_to_deletes(bot)
     results_wiring.sign_up_to_deletes(bot)
     signup_wiring.sign_up_to_season_deleted(bot)
     weather_wiring.sign_up_to_deletes(bot)
+    image_wiring.sign_up_to_season_deleted(bot)
 
 
 def _sign_up_to_pack(bot: LeagueBot) -> None:
@@ -666,6 +667,9 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.drivers.driver_assign_bulk_change import (
         driver_assign_bulk_change,
     )
+    from leaguebot.core.services.drivers.driver_nationality_change import (
+        driver_nationality_change,
+    )
     from leaguebot.core.services.drivers.driver_changes import (
         driver_assign_change,
         driver_move_change,
@@ -691,7 +695,6 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
     from leaguebot.framework.services.posting.open_confirmations import open_confirmation_types
     from leaguebot.core.services.settings.division_settings import division_channel_settings
-    from leaguebot.core.services.test_mode.test_mode_settings import test_mode_nationality_setting
     from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
         test_mode_former_driver_change,
     )
@@ -1009,6 +1012,9 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(test_mode_former_driver_change())
+    bot.change_queue.register(
+        driver_nationality_change(modules=bot.module_service, drawing=bot.image_drawing)
+    )
     bot.change_queue.register(test_mode_purge_change(held_messages_read=bot.held_messages_read))
     bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
     bot.change_queue.register(
@@ -1020,6 +1026,7 @@ def register_change_types(bot: LeagueBot) -> None:
             fake_signups_approved=bot.fake_signups_approved,
             signed_up_read=bot.signed_up_read,
             modules=bot.module_service,
+            drawing=bot.image_drawing,
             now=lambda: bot.change_queue.now(),
         )
     )
@@ -1058,7 +1065,6 @@ def register_change_types(bot: LeagueBot) -> None:
             channel_uses_read=bot.channel_uses_read,
             drawing=bot.image_drawing,
         ),
-        test_mode_nationality_setting(config=bot.config_service),
     ):
         bot.change_queue.register(setting_change(setting))
     bot.change_queue.register(channel_tell_change())

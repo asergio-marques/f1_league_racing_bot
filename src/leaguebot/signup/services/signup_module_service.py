@@ -15,11 +15,15 @@ from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.core.models.driver_profile import DriverState
-from leaguebot.core.services.drivers.driver_names import resolve_driver_name
+from leaguebot.core.services.drivers.driver_names import (
+    read_nationality_collected,
+    resolve_driver_name,
+)
 from leaguebot.core.services.drivers.driver_service import (
     accounts_of_profile,
     driver_names_for_profiles,
     drivers_in_states,
+    set_nationality_on,
 )
 from leaguebot.core.services.upkeep.pack_service import CLEARED_SIGNUP_CHANNEL_ID, CLEARED_WIZARDS
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
@@ -41,6 +45,7 @@ from leaguebot.signup.models.signup_module import (
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
+    from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.framework.services.switches.module_service import ModuleService
 
@@ -571,7 +576,7 @@ class SignupModuleService:
         """The signup configuration *season_id* was confirmed with, or None."""
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
-                "SELECT nationality_required, time_type, time_image_required, slots_json, "
+                "SELECT time_type, time_image_required, slots_json, "
                 "captured_at FROM season_signup_config WHERE season_id = ?",
                 (season_id,),
             )
@@ -579,7 +584,6 @@ class SignupModuleService:
         if row is None:
             return None
         return {
-            "nationality_required": bool(row["nationality_required"]),
             "time_type": row["time_type"],
             "time_image_required": bool(row["time_image_required"]),
             "slots": json.loads(row["slots_json"]),
@@ -853,15 +857,32 @@ class SignupModuleService:
             ),
         )
 
-    async def mark_approved_on(self, db: aiosqlite.Connection, discord_user_id: str) -> None:
-        """Mark the latest signup of *discord_user_id* approved on the connection handed;
-        commits nothing: the approval's save does."""
-        await db.execute(
-            "UPDATE signup_records SET approved = 1 WHERE id = ("
-            "  SELECT id FROM signup_records WHERE discord_user_id = ?"
-            "  ORDER BY id DESC LIMIT 1)",
+    async def mark_approved_on(
+        self, db: aiosqlite.Connection, discord_user_id: str
+    ) -> tuple[str | None, str] | None:
+        """Mark the latest signup of *discord_user_id* approved on the connection handed, and
+        make the nationality it gave the driver's, through core; commits nothing: the approval's
+        save does.
+
+        A signup that gave none (the league asked none, or a bulk list left it blank) leaves the
+        driver's nationality, and the signup keeps its own answer. Hands back the nationality
+        replaced (None where the driver held none) and the one set, for the approval's audit
+        entry, or None where the approval changed nothing.
+        """
+        cursor = await db.execute(
+            "SELECT id, nationality FROM signup_records WHERE discord_user_id = ? "
+            "ORDER BY id DESC LIMIT 1",
             (discord_user_id,),
         )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        await db.execute("UPDATE signup_records SET approved = 1 WHERE id = ?", (row["id"],))
+        given = row["nationality"]
+        if not given:
+            return None
+        replaced = await set_nationality_on(db, discord_user_id, str(given))
+        return None if replaced == given else (replaced, str(given))
 
     async def set_correction_offered_at_on(
         self, db: aiosqlite.Connection, discord_user_id: str, offered_at: str | None
@@ -1033,13 +1054,16 @@ class SignupModuleService:
 
     # ── Config snapshot ───────────────────────────────────────────────
 
-    async def capture_config_snapshot(self) -> ConfigSnapshot:
-        """Capture a copy of current settings + slots + selected tracks for wizard isolation."""
+    async def capture_config_snapshot(self, nationality_required: bool) -> ConfigSnapshot:
+        """Capture a copy of current settings + slots + selected tracks for wizard isolation.
+
+        Whether a nationality is asked is not a setting of this module: the caller hands the
+        image module's switch as it stands (`read_nationality_collected`)."""
         settings = await self.get_settings()
         slots = await self.get_slots()
         cfg = await self.get_config()
         return ConfigSnapshot(
-            nationality_required=settings.nationality_required,
+            nationality_required=nationality_required,
             time_type=settings.time_type,
             time_image_required=settings.time_image_required,
             selected_track_ids=cfg.selected_tracks if cfg else [],
@@ -1121,15 +1145,12 @@ async def window_state_on(db: aiosqlite.Connection) -> bool:
 async def settings_on(db: aiosqlite.Connection) -> SignupModuleSettings:
     """The module's settings, read on *db*; the defaults where none are saved."""
     cursor = await db.execute(
-        "SELECT nationality_required, time_type, time_image_required FROM signup_module_settings"
+        "SELECT time_type, time_image_required FROM signup_module_settings"
     )
     row = await cursor.fetchone()
     if row is None:
-        return SignupModuleSettings(
-            nationality_required=True, time_type="TIME_TRIAL", time_image_required=True
-        )
+        return SignupModuleSettings(time_type="TIME_TRIAL", time_image_required=True)
     return SignupModuleSettings(
-        nationality_required=bool(row["nationality_required"]),
         time_type=row["time_type"],
         time_image_required=bool(row["time_image_required"]),
     )
@@ -1187,16 +1208,14 @@ async def configuration_confirmed_on(
     ]
     await db.execute(
         "INSERT INTO season_signup_config "
-        "(season_id, nationality_required, time_type, time_image_required, slots_json, "
-        "captured_at) VALUES (?, ?, ?, ?, ?, ?) "
+        "(season_id, time_type, time_image_required, slots_json, "
+        "captured_at) VALUES (?, ?, ?, ?, ?) "
         "ON CONFLICT(season_id) DO UPDATE SET "
-        "nationality_required = excluded.nationality_required, "
         "time_type = excluded.time_type, "
         "time_image_required = excluded.time_image_required, "
         "slots_json = excluded.slots_json, captured_at = excluded.captured_at",
         (
             season_id,
-            int(settings.nationality_required),
             settings.time_type,
             int(settings.time_image_required),
             json.dumps(slots),
@@ -1258,25 +1277,21 @@ async def signed_up_on(db: aiosqlite.Connection, accounts: Iterable[str]) -> set
 async def driver_names(
     service: SignupModuleService, profile_ids: Iterable[int], season_id: int | None = None
 ) -> SignupNames:
-    """How each driver of *profile_ids* is named by their signup, keyed by profile id, and whether
-    the league collects a driver's nationality.
+    """How each driver of *profile_ids* is named by their signup, keyed by profile id.
 
     Subscribed to core's `driver_names_read`. A driver with no signup is absent from the answer,
     and core names them by their account. A driver is named by their signup to *season_id*, else
     their latest (`SignupModuleService.driver_signups`). Reads only, and whatever the module's
-    switch says: a signup kept while the module was on still names its driver, and the setting is
-    handed back with none asked for.
+    switch says: a signup kept while the module was on still names its driver.
     """
     return SignupNames(
         drivers={
             profile_id: SignupName(
                 name=row["server_display_name"] or None,
                 username=row["discord_username"] or None,
-                nationality=row["nationality"] or None,
             )
             for profile_id, row in (await service.driver_signups(profile_ids, season_id)).items()
         },
-        nationality_collected=(await service.get_settings()).nationality_required,
     )
 
 
@@ -1407,13 +1422,15 @@ async def clear_signup_channel_on(db: aiosqlite.Connection) -> int | None:
 async def review_section(
     service: SignupModuleService,
     modules: "ModuleService",
+    drawing: "ImageDrawing",
     *,
     review: Review,
     season_id: int,
     division_ids: list[int],
 ) -> ReviewSection | None:
     """Signup's section of a season review: its channel, settings and available slots, or None
-    where the module is off.
+    where the module is off. Whether a nationality is asked is the image module's switch, asked of
+    *drawing* through core's reader.
 
     Subscribed to core's `review_sections_read`. Both reviews also get the signup channel they
     show beside the module's line in their Modules section, where signup has a configuration.
@@ -1431,7 +1448,10 @@ async def review_section(
     )
     time_type = settings.time_type.replace("_", " ").title()
     time_image = "Required" if settings.time_image_required else "Not required"
-    nationality = "Required" if settings.nationality_required else "Not required"
+    nationality = (
+        "Required" if await read_nationality_collected(service._db_path, drawing)
+        else "Not required"
+    )
     labels = [slot.display_label for slot in slots] if slots else ["*(none configured)*"]
     return ReviewSection(
         module="signup",

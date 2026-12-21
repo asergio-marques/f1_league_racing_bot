@@ -69,6 +69,9 @@ def _changes_nothing(command: app_commands.Command) -> bool:
 
 ACTING = [c.qualified_name for c in _commands() if not _changes_nothing(c)]
 LOOKING = [c.qualified_name for c in _commands() if _changes_nothing(c)]
+#: The acting commands the module's switch does not gate: the nationality switch governs
+#: whatever the image module's state, and may be changed while it is off (#878).
+UNGATED = frozenset({"images config nationality-toggle"})
 
 
 def _command(name: str) -> app_commands.Command:
@@ -149,7 +152,7 @@ def test_both_lists_are_whole():
 # ── A4: the module gate ───────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ACTING)
+@pytest.mark.parametrize("name", [name for name in ACTING if name not in UNGATED])
 async def test_an_acting_command_refused_by_the_module_gate_records_one_line(tmp_path, name):
     cog = await _module_off_cog(tmp_path)
 
@@ -251,6 +254,46 @@ async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
     assert f"  Clock: {clock}" in presentation, presentation
     assert f"  Date format: {date}" in presentation, presentation
     assert time_format not in reply and date_format not in reply
+
+
+@pytest.mark.parametrize(("images_on", "config", "state"), [
+    pytest.param(True, {}, "on", id="fresh-server"),
+    pytest.param(True, {"nationality_accepted": 0}, "off", id="switched-off"),
+    pytest.param(
+        False, {"no_configuration": True}, "on", id="module-off-no-configuration",
+    ),
+    pytest.param(
+        False, {"nationality_accepted": 0}, "off", id="module-off-switched-off",
+    ),
+])
+async def test_the_view_states_the_nationality_switch(tmp_path, images_on, config, state):
+    """A league with images on, holding the image configuration's defaults, or with the
+    nationality switch turned off: `/images config view`'s Presentation section states the switch,
+    `Nationality switch: `on`` on a fresh server and `off` once turned off.
+
+    With images off, and either no image configuration at all or the switch turned off, the view
+    is refused, and the reply is the refusal followed by the switch's state, `on` where the league
+    holds no configuration: "Nationality switch: `<state>` — `/images config nationality-toggle`
+    sets it, whatever the module's state." The log channel records nothing (#878)."""
+    league = await _league(tmp_path, **config)
+    if not images_on:
+        # Built with the module on, so the configuration exists for the switch to be written
+        # to, then the module answered off.
+        answer_switch(league.bot.module_service, "images", False)
+
+    asked = await _run_with(league, "images config view")
+
+    reply = said(asked)
+    if not images_on:
+        assert reply == (
+            "❌ The Image module is not enabled. Use `/module enable images` first.\n"
+            f"Nationality switch: `{state}` — `/images config nationality-toggle` sets it, "
+            "whatever the module's state."
+        )
+        assert logged(league.bot) == []
+        return
+    presentation = reply[reply.index("**Presentation**"):].split("\n\n")[0].splitlines()
+    assert f"  Nationality switch: `{state}`" in presentation, presentation
 
 
 # ── A22: a refused folder's reply arrives whole ───────────────────────────

@@ -83,7 +83,6 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The whole of test mode.
     "test-mode toggle": ADMIN,
     "test-mode advance": ADMIN,
-    "test-mode nationality": ADMIN,
     "test-mode set-former-driver": ADMIN,
     "test-mode roster add": ADMIN,
     "test-mode roster add-bulk": ADMIN,

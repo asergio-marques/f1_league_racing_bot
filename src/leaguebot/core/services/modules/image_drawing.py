@@ -21,23 +21,32 @@ lineup's `draw_lineup` answer a `CalendarPicture` or `LineupPicture` instead, be
 itself posts what it hands back rather than wording a refusal from it.
 
 It also answers both season reviews' image section and the configuration faults that refuse an
-approval: `rasteriser_fault`, `review_section`, `template_faults`, `colour_shortfall_problems`
-and `portrait_fault`. The image module words each in full; core places them beneath its own
-`"**Image output**"` heading and decides which refuse. `template_faults` lets a fault reading
-the templates out, for core to refuse on — a check that never ran is not a pass; `review_section`
-lets a fault out, for core to state the section as unreadable; and `colour_shortfall_problems`
-and `portrait_fault` are read behind core's own `try`, so a fault in either stands aside rather
-than blocking a season it could not read. A switch nobody signed up for (`SwitchNotSignedUp`) is
-let out of each, and core raises it: a fault in the bot's assembly is not a reading.
+approval: `rasteriser_fault`, `review_section`, `nationality_review_lines`, `template_faults`,
+`colour_shortfall_problems` and `portrait_fault`. The image module words each in full; core
+places them beneath its own `"**Image output**"` heading and decides which refuse.
+`template_faults` lets a fault reading the templates out, for core to refuse on — a check that
+never ran is not a pass; `review_section` and `nationality_review_lines` (the switch's line
+alone, for a review while the module is off) let a fault out, for core to state the section as
+unreadable; and `colour_shortfall_problems` and `portrait_fault` are read behind core's own
+`try`, so a fault in either stands aside rather than blocking a season it could not read. A
+switch nobody signed up for (`SwitchNotSignedUp`) is let out of each, and core raises it: a fault
+in the bot's assembly is not a reading.
+
+`nationality_accepted_on` answers the image module's nationality switch: whether a driver's
+nationality is accepted at all. It is read on the connection the caller holds, whatever the
+module's own switch says, and is on where the league holds no image configuration.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.framework.utils.interaction_errors import BOT_FAULT
+
+if TYPE_CHECKING:
+    import aiosqlite
 
 #: How the converter's absence is worded where a picture's line says what puts it right. A copy
 #: of the image module's `CONVERTER_NAME`, which core cannot import; a test pins that they agree.
@@ -222,6 +231,11 @@ class ImageDrawing(Protocol):
         """Whether a round run over *sessions* sessions would outgrow the configured check-in
         call template, or None. Nothing where the call is not drawn."""
 
+    async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
+        """Whether a driver's nationality is accepted at all, read on *db*: the image module's
+        nationality switch, whatever the module's own switch says. True where the league holds
+        no image configuration."""
+
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
         `calendar` aspect must be on. A gate that cannot be read answers False, so the text
@@ -326,6 +340,14 @@ class ImageDrawing(Protocol):
         reading the configuration is let out, for core to state the section as unreadable in
         its own words rather than the image module guessing at a partial section. A switch
         nobody signed up for (`SwitchNotSignedUp`) is let out too, and core raises it."""
+
+    async def nationality_review_lines(self) -> list[str]:
+        """The nationality switch's line for both season reviews while the image module is off,
+        beneath core's own `"**Image output**"` heading: the one line `review_section` states for
+        it, whatever the module's own switch says, on where the league holds no image
+        configuration. A fault reading the configuration is let out, for core to state the
+        section as unreadable in its own words. A switch nobody signed up for
+        (`SwitchNotSignedUp`) is let out too, and core raises it."""
 
     async def template_faults(self) -> list[str]:
         """Every broken template a switched-on output draws, each a sentence ending in a full

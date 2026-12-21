@@ -79,6 +79,11 @@ class ImageConfig:
     # which is the only safe reading for a feature flag.
     per_tier_colour_enabled: bool = False
 
+    #: Whether a driver's nationality is accepted at all: given in the signup wizard, or set by
+    #: a league manager. On by default, matching the SQL `DEFAULT 1`, so a config object assembled
+    #: somewhere other than from a row reads as the league's default, not as a refusal.
+    nationality_accepted: bool = True
+
 
 @dataclass
 class ImageAspectToggle:

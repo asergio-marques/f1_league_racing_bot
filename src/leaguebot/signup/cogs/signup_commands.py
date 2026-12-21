@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 
+from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
@@ -342,11 +343,13 @@ async def ask_close_time(
 async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
     """Answer `/signup config view` privately as text, as the other modules' views do: a bold
     heading, then three bold sections (the channel and roles, whether signups are open, the
-    three questions), each value on an indented line under its label. A plain value is bold; a
+    three questions, the first of them the image module's nationality switch), each value on an indented line under its label. A plain value is bold; a
     mention and a *(not configured)* or *(not found)* state are not. The answer is ephemeral,
     which is all that keeps the role mentions in its text from pinging anyone."""
     cfg = await bot.signup_module_service.get_config()
     settings = await bot.signup_module_service.get_settings()
+    # Whether a nationality is asked is the image module's switch, not a signup setting.
+    nationality_accepted = await read_nationality_collected(bot.db_path, bot.image_drawing)
 
     guild = interaction.guild
     assert guild is not None
@@ -386,7 +389,8 @@ async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
         f"  Open: **{'Yes' if cfg and cfg.signups_open else 'No'}**",
         "",
         "**Questions**",
-        f"  Nationality required: **{'ON' if settings.nationality_required else 'OFF'}**",
+        f"  Nationality required: **{'ON' if nationality_accepted else 'OFF'}**"
+        " — `/images config nationality-toggle`",
         f"  Time type: **{time_type_label(settings.time_type)}**",
         f"  Time image required: **{'ON' if settings.time_image_required else 'OFF'}**",
     ]
@@ -406,10 +410,6 @@ async def signup_channel(
         {"channel_id": channel.id, "channel_name": channel.name},
         interaction=interaction, what=describe(interaction),
     )
-
-
-async def nationality(bot: LeagueBot, interaction: discord.Interaction) -> None:
-    await ask_setting(bot, interaction, "nationality")
 
 
 async def time_type(bot: LeagueBot, interaction: discord.Interaction) -> None:

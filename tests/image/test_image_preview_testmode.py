@@ -8,10 +8,12 @@ chain and is pinned as a rule rather than left to chance, because nothing else a
 What actually blocked test mode was that a test season commonly sits in SETUP, and that is
 covered by the season widening.
 
-And the nationality of a mock driver, which is only ever the one its signup gave, as a real
-driver's is (#600). One with no signup, or whose signup gave none, is drawn without a flag, as a
-real posting would draw them, and the reply says so — otherwise a maintainer reads the blank flags
-as a broken flag directory. One whose signup gave one is drawn with a flag like anybody else.
+And the nationality of a mock driver, which is the one it holds, as a real driver's is (#600,
+#878). One holding none is drawn without a flag, as a real posting would draw them, and the reply
+says so — otherwise a maintainer reads the blank flags as a broken flag directory. One holding one
+is drawn with a flag like anybody else.
+Whether a nationality is accepted at all is the image module's nationality switch
+(`/images config nationality-toggle`), asked of the drawing the command hands the preview.
 
 Discord is stubbed. Test drivers are created through `test_roster_service`, the same code
 `/test-mode roster add` calls, with an ID and a name alone, so the fixture cannot drift from what
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import aiosqlite
 import pytest
@@ -33,6 +36,7 @@ from leaguebot.image.services.preview.image_preview_service import resolve_conte
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.driver_records_hooks import signed_up_read
 from tests.support.saves import create_image_defaults
+from tests.support.switches import answer_switch
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -68,6 +72,19 @@ async def db_path(tmp_path):
     return path
 
 
+def _drawing(db_path):
+    """Image's drawing over the league's own configuration, the image module on, as the
+    command hands it to the preview."""
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+    modules = MagicMock()
+    answer_switch(modules, "images", True)
+    return ImageDrawing(
+        modules, ImageConfigService(db_path), MagicMock(),
+        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
+    )
+
+
 @pytest.fixture
 async def bot(db_path):
     config_service = ImageConfigService(db_path)
@@ -76,6 +93,7 @@ async def bot(db_path):
         db_path=db_path,
         season_service=SeasonService(db_path),
         image_config_service=config_service,
+        drawing=_drawing(db_path),
     )
 
 
@@ -85,7 +103,8 @@ async def _seed_test_season(
     """A division of two teams, seated entirely with test-mode mock drivers.
 
     *nationalities* is cycled over the mock drivers where given, each given as the nationality an
-    approved signup of theirs to the season gave; where it is empty no mock driver has a signup.
+    approved signup of theirs to the season gave, which the driver holds; where it is empty no
+    mock driver has a signup or holds a nationality.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -177,11 +196,15 @@ async def _seat(db, profile_id: int, team_name: str, season_id: int, division_id
 
 async def _signed_up(db, discord_user_id: int, season_id: int, nationality: str | None) -> None:
     """An approved signup to *season_id* by the driver of *discord_user_id*, giving
-    *nationality*, on *db*."""
+    *nationality*, which the driver holds as the approval leaves it, on *db*."""
     await db.execute(
         "INSERT INTO signup_records (season_id, discord_user_id, nationality, created_at, "
         "approved) VALUES (?, ?, ?, ?, 1)",
         (season_id, str(discord_user_id), nationality, NOW.isoformat()),
+    )
+    await db.execute(
+        "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
+        (nationality, str(discord_user_id)),
     )
 
 
@@ -238,9 +261,12 @@ class TestMockDriversAreDrawnByTheirMockName:
 
 
 class TestTheNationalityTally:
-    """FR-028. A mock driver is drawn under the nationality its signup gave, or none."""
+    """FR-028. A mock driver is drawn under the nationality it holds, or none."""
 
     async def test_mock_drivers_are_counted(self, bot, db_path):
+        """The signup module is off and the image module's nationality switch on, as a fresh
+        server holds them, and no mock driver has a signup: every one of the four is counted as
+        drawn without a flag."""
         await _seed_test_season(db_path)
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
@@ -260,23 +286,22 @@ class TestTheNationalityTally:
     async def test_nothing_is_counted_where_the_league_collects_no_nationality(
         self, bot, db_path
     ):
-        await _seed_test_season(db_path)
+        """The image module's nationality switch is off, and every mock driver holds British,
+        which its signup gave: no flag is drawn for any of them, and none is counted (XIV.4)."""
+        await _seed_test_season(db_path, nationalities=("British",))
         async with get_connection(db_path) as db:
-            await db.execute(
-                "INSERT INTO signup_module_settings (id, nationality_required) "
-                "VALUES (?, 0)",
-                (1,),
-            )
+            await db.execute("UPDATE image_config SET nationality_accepted = 0")
             await db.commit()
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
 
         assert context.nationality_collected is False
         assert context.drivers_without_nationality == 0
+        assert all(d.nationality is None for d in context.drivers)
 
     async def test_a_driver_who_records_one_is_not_counted(self, bot, db_path):
-        """The tally is of drivers drawn without a flag, not of test drivers: one mock driver's
-        signup gave British, and only the other three are counted."""
+        """The tally is of drivers drawn without a flag, not of test drivers: one mock driver
+        holds British, which its signup gave, and only the other three are counted."""
         seeded = await _seed_test_season(db_path)
         async with get_connection(db_path) as db:
             profile = await (
@@ -295,8 +320,8 @@ class TestTheNationalityTally:
     async def test_a_roster_created_with_nationalities_is_drawn_with_flags(
         self, bot, db_path
     ):
-        """A mock driver whose signup gave a nationality is drawn with its flag, as any driver
-        is: four mock drivers, their signups giving British, Dutch, Brazilian and British."""
+        """A mock driver holding a nationality is drawn with its flag, as any driver is: four
+        mock drivers holding British, Dutch, Brazilian and British, which their signups gave."""
         await _seed_test_season(db_path, nationalities=("British", "Dutch", "Brazilian"))
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
@@ -308,25 +333,6 @@ class TestTheNationalityTally:
             "British",
             "Dutch",
         ]
-
-    async def test_the_test_mode_switch_stands_in_while_test_mode_is_on(
-        self, bot, db_path
-    ):
-        """Switching it off draws no flag at all, and says nothing about it (XIV.4)."""
-        await _seed_test_season(db_path, nationalities=("British",))
-        async with get_connection(db_path) as db:
-            await db.execute(
-                "UPDATE server_configs SET test_mode_active = 1, "
-                "test_mode_nationality_required = 0 WHERE server_id = ?",
-                (SERVER_ID,),
-            )
-            await db.commit()
-
-        context = await resolve_context(bot, "Division 1", kind="lineup")
-
-        assert context.nationality_collected is False
-        assert context.drivers_without_nationality == 0
-        assert all(d.nationality is None for d in context.drivers)
 
 
 # ── T035: test mode changes what exists, never how it is read ─────────────

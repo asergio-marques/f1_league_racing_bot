@@ -93,6 +93,17 @@ TWO_TIERS = (
 #: A folder inside the project root that holds no template.
 NO_TEMPLATES = "resources/defaults/tracks"
 
+#: The nationality switch as `image_config` holds it.
+NATIONALITY = "SELECT nationality_accepted FROM image_config"
+#: What the switch's reply says the signup wizard and the graphics do, by the state it is put in.
+NATIONALITY_REPLIES = {
+    True: "✅ The nationality switch is now **on**. Where the signup module is on, its wizard asks "
+    "each driver their nationality, and the graphics draw each driver's flag, reporting a driver "
+    "who holds none.",
+    False: "✅ The nationality switch is now **off**. The signup wizard asks no driver their "
+    "nationality, and the graphics draw no driver's flag.",
+}
+
 
 @pytest.fixture(autouse=True)
 def _rasteriser_present(monkeypatch):
@@ -428,6 +439,22 @@ CASES: dict[str, Case] = {
           {"per_tier_colour_enabled": True}),),
         _column("per_tier_colour_enabled"), [(1,)],
     ),
+    **{
+        f"nationality-{state}": Case(
+            "nationality",
+            _slash("config_nationality_toggle", "images config nationality-toggle",
+                   enable=enable),
+            f"Turning the nationality switch {state}",
+            NATIONALITY_REPLIES[enable],
+            f"/images config nationality-toggle | Success\n"
+            f"  Nationality switch: {state} (was {was})",
+            (("IMAGE_NATIONALITY_SET", {"nationality_accepted": not enable},
+              {"nationality_accepted": enable}),),
+            NATIONALITY, [(int(enable),)],
+            {} if not enable else {"nationality_accepted": 0},
+        )
+        for state, was, enable in (("on", "off", True), ("off", "on", False))
+    },
     "tier-colour": Case(
         "tier_colours",
         _slash("config_per_tier_set_colour", "images config per-tier-set-colour",
@@ -592,6 +619,104 @@ async def test_the_per_tier_colours_toggle_saves_with_its_audit_entry_and_line(t
     """`/images config per-tier-colour-toggle True`: once run, per-tier colours are on, with one
     `IMAGE_CONFIG_SET` entry from off to on, and its Success line."""
     await _saves_with_record(tmp_path, CASES["per-tier-toggle"])
+
+
+@pytest.mark.parametrize("route", ["nationality-on", "nationality-off"])
+async def test_the_nationality_switch_saves_with_its_audit_entry_and_line(tmp_path, route):
+    """`/images config nationality-toggle` switched on from off, and off from on as a fresh
+    league holds it, no season standing: once run, the switch is stored, with one
+    `IMAGE_NATIONALITY_SET` entry from the old state to the new and its Success line, and the
+    reply says what the signup wizard and the graphics now do."""
+    await _saves_with_record(tmp_path, CASES[route])
+
+
+@pytest.mark.parametrize(
+    ("state", "setup"), [("on", {}), ("off", {"nationality_accepted": 0})], ids=["on", "off"]
+)
+async def test_the_nationality_switch_asked_for_the_state_it_holds_changes_nothing(
+    tmp_path, state, setup
+):
+    """`/images config nationality-toggle` asked for the state the league holds already: on, as
+    a fresh league holds it, and off. It changes nothing and says so, with one "Nothing
+    changed" line and no audit entry."""
+    league = await _league(tmp_path, **setup)
+    before = await _rows(league.db_path, NATIONALITY)
+    assert before == [(int(state == "on"),)]
+
+    asked = await _slash(
+        "config_nationality_toggle", "images config nationality-toggle", enable=state == "on"
+    )(league)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == f"ℹ️ Nothing changed: the nationality switch is already **{state}**."
+    assert await _rows(league.db_path, NATIONALITY) == before
+    assert await audit_rows(league.db_path) == []
+    lines = await log_lines(league)
+    assert len(lines) == 1
+    assert lines[0].split("\n")[0] == f"{NAMED} | /images config nationality-toggle | Nothing changed"
+
+
+async def _season(db_path: str, status: str, stage: str) -> None:
+    """Season 3 standing at *status* and *stage*."""
+    await _write(
+        db_path,
+        "INSERT INTO seasons (id, start_date, status, season_number, stage) "
+        "VALUES (3, '2026-03-01', ?, 3, ?)",
+        status, stage,
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "stage"),
+    [("SETUP", "WAITING"), ("SETUP", "SIGNUPS"), ("ACTIVE", "ONGOING")],
+    ids=["waiting", "signups", "ongoing"],
+)
+async def test_the_nationality_switch_is_refused_while_a_season_s_configuration_is_fixed(
+    tmp_path, status, stage
+):
+    """Season 3's configuration confirmed (waiting for its signups, taking them, or running),
+    the switch on: `/images config nationality-toggle` asked to switch it off is refused in the
+    words below, the switch stays on, nothing is audited and one "⛔" line names the command."""
+    league = await _league(tmp_path)
+    await _season(league.db_path, status, stage)
+
+    asked = await CASES["nationality-off"].ask(league)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == (
+        "❌ The nationality switch is fixed for Season 3 now that its configuration has been "
+        "confirmed. `/images config nationality-toggle` is available again once the season has "
+        "ended, or while a new season is in configuration."
+    )
+    assert await _rows(league.db_path, NATIONALITY) == [(1,)]
+    assert await audit_rows(league.db_path) == []
+    [line] = await log_lines(league)
+    assert line.startswith(_refused("`/images config nationality-toggle`"))
+
+
+@pytest.mark.parametrize(
+    ("status", "stage"),
+    [("SETUP", "CONFIGURATION"), ("COMPLETED", "COMPLETED")],
+    ids=["in-configuration", "season-ended"],
+)
+async def test_the_nationality_switch_may_be_changed_while_no_configuration_is_fixed(
+    tmp_path, status, stage
+):
+    """Season 3 in Configuration, or ended with no season after it, the switch on:
+    `/images config nationality-toggle` asked to switch it off does so, with its one
+    `IMAGE_NATIONALITY_SET` entry and its Success line."""
+    league = await _league(tmp_path)
+    await _season(league.db_path, status, stage)
+
+    asked = await CASES["nationality-off"].ask(league)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == NATIONALITY_REPLIES[False]
+    assert await _rows(league.db_path, NATIONALITY) == [(0,)]
+    assert [a["change_type"] for a in await audit_rows(league.db_path)] == [
+        "IMAGE_NATIONALITY_SET"
+    ]
+    assert await log_lines(league) == [f"{NAMED} | {CASES['nationality-off'].line}"]
 
 
 async def test_a_tier_colour_saves_with_its_audit_entry_and_line(tmp_path):
@@ -1280,6 +1405,59 @@ async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
     ]
 
 
+@pytest.mark.parametrize("route", ["nationality-on", "nationality-off"])
+async def test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off(
+    tmp_path, route
+):
+    """The image module switched off, the nationality switch off (to switch it on) or on (to
+    switch it off): `/images config nationality-toggle` is neither refused at once nor by its
+    check. It is acknowledged and, once run, stores the switch, with its one
+    `IMAGE_NATIONALITY_SET` entry and its Success line, the reply as with the module on."""
+    case = CASES[route]
+    league = await _league(tmp_path, **case.setup)
+    await switch(league.bot, ("images",), on=False)
+
+    asked = await case.ask(league)
+    assert said(asked)[0].startswith(f"⏳ {case.doing}. ")
+    await run_queue(league.bot)
+
+    assert last_said(asked) == case.reply
+    assert await _rows(league.db_path, NATIONALITY) == case.rows
+    audits = await audit_rows(league.db_path)
+    assert [(a["change_type"], a["old_value"], a["new_value"]) for a in audits] == list(
+        case.audits
+    )
+    assert await log_lines(league) == [f"{NAMED} | {case.line}"]
+
+
+@pytest.mark.parametrize("enable", [False, True], ids=["off", "on"])
+async def test_the_nationality_switch_with_no_image_configuration_row(tmp_path, enable):
+    """A league that has never switched the image module on, so holding no image configuration
+    at all: `/images config nationality-toggle` asked off stores the switch off, with one
+    `IMAGE_NATIONALITY_SET` entry from on to off, and replies that the switch is now off; asked
+    on, it finds the switch on, as a league holding no configuration reads it, writes no audit
+    entry and replies that nothing changed."""
+    league = await _league(tmp_path, modules=())
+    assert await _rows(league.db_path, NATIONALITY) == []
+
+    asked = await _slash(
+        "config_nationality_toggle", "images config nationality-toggle", enable=enable
+    )(league)
+    await run_queue(league.bot)
+
+    audits = await audit_rows(league.db_path)
+    if enable:
+        assert last_said(asked) == "ℹ️ Nothing changed: the nationality switch is already **on**."
+        assert audits == []
+    else:
+        assert last_said(asked) == NATIONALITY_REPLIES[False]
+        assert await _rows(league.db_path, NATIONALITY) == [(0,)]
+        assert [(a["change_type"], a["old_value"], a["new_value"]) for a in audits] == [
+            ("IMAGE_NATIONALITY_SET", {"nationality_accepted": True},
+             {"nationality_accepted": False}),
+        ]
+
+
 async def test_an_output_may_not_be_switched_on_while_the_module_is_off(tmp_path):
     """The image module switched off with the Calendar off: `/images config toggle Calendar` is
     refused because the module is off, the Calendar stays off, nothing is audited and one "⛔"
@@ -1365,13 +1543,13 @@ async def test_a_sub_toggle_whose_partner_was_switched_off_ahead_is_refused_when
     assert (await log_lines(league))[-1].startswith(_refused("`/images use-pfp daily-toggle`"))
 
 
-#: One command of each of the eleven image settings, by kind.
+#: One command of each of the twelve image settings, by kind.
 KINDS = {case.kind: name for name, case in reversed(list(CASES.items()))}
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
 async def test_the_image_settings_are_acknowledged_naming_what_is_set(tmp_path, kind):
-    """One command, form, import or button of each of the eleven image settings is answered
+    """One command, form, import or button of each of the twelve image settings is answered
     first with the queue's acknowledgement naming what is being set (a deferred one's as a
     follow-up), one change is queued, and nothing is saved before the queue runs."""
     case = CASES[KINDS[kind]]
