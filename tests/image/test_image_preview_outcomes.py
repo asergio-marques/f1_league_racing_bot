@@ -1164,6 +1164,89 @@ class TestAttendancePreview:
         )
 
     @pytest.mark.parametrize(
+        ("named_round", "cancelled", "standing_round", "latest_round"),
+        [
+            pytest.param(4, (), 3, 4, id="last-round"),
+            pytest.param(3, (4,), 2, 3, id="later-round-cancelled"),
+            pytest.param(4, (4,), 2, 3, id="named-round-cancelled"),
+            pytest.param(1, (2, 3, 4), None, 1, id="only-round-run"),
+            pytest.param(4, (2, 3, 4), None, 1, id="only-round-run-named-cancelled"),
+        ],
+    )
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the preview sacks a driver at the division's last round and draws no "
+        "sanction standing from an earlier one",
+    )
+    async def test_at_the_division_s_last_round_only_a_sanction_standing_from_an_earlier_round_is_drawn(
+        self, bot, league, db_path, named_round, cancelled, standing_round, latest_round
+    ):
+        """`/images test attendance` on the Premier division (rounds 1 to 4) at its last round
+        run: round 4; round 3 with round 4 cancelled; round 4 itself cancelled, judged at round
+        3, the latest round run; and round 1 with rounds 2 to 4 cancelled, named at round 1 or
+        at round 4. Attendance sanctions nobody at a division's last round, so no driver who
+        reached the limit there is drawn sacked. Where a round was run before it, exactly one
+        row reads "Sacked", and it alone "Unseated": a driver standing on the limit drawn, who
+        reached it at the latest round run before the last, their cell there filled, and holds
+        no record after it, those cells empty. The other driver on the limit, who reached it in
+        the last round run, keeps their team, carries no annotation and the mark of the limit
+        reached, their cell in that round filled. Where no round was run before the last, no
+        row reads "Sacked" or "Unseated", and a seated row carries the mark of the limit
+        reached."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_REACHED,
+        )
+        from leaguebot.image.utils.svg_document import load_svg
+
+        if cancelled:
+            async with get_connection(db_path) as db:
+                await db.executemany(
+                    "UPDATE rounds SET status = 'CANCELLED' "
+                    "WHERE division_id = ? AND round_number = ?",
+                    [(league, number) for number in cancelled],
+                )
+                await db.commit()
+
+        context = await _context(bot, round_number=named_round, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        limit = int(spec.text["limit_value"])
+        sacked = [n for n in rows if spec.text.get(f"row_{n}_sanction") == "Sacked"]
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+        reached_mark = (MARK_ASSET_CLASS, MARK_REACHED)
+
+        def cell(n, round_number):
+            return spec.text.get(f"row_{n}_round_{round_number}_points")
+
+        if standing_round is None:
+            assert sacked == []
+            assert unseated == []
+            assert any(
+                spec.image_data.get(f"row_{n}_points_background") == reached_mark
+                for n in rows
+            )
+            return
+
+        assert len(sacked) == 1
+        assert unseated == sacked
+        (standing,) = sacked
+        assert int(spec.text[f"row_{standing}_points"]) == limit
+        assert cell(standing, standing_round)
+        assert not any(cell(standing, later) for later in range(standing_round + 1, 5))
+
+        (latest,) = [
+            n for n in rows
+            if n != standing and int(spec.text.get(f"row_{n}_points") or 0) >= limit
+        ]
+        assert spec.text[f"row_{latest}_team_name"] in {"Redline", "Bluewave"}
+        assert not spec.text.get(f"row_{latest}_sanction")
+        assert spec.image_data[f"row_{latest}_points_background"] == reached_mark
+        assert cell(latest, latest_round)
+
+    @pytest.mark.parametrize(
         "case",
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
