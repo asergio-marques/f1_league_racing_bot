@@ -178,7 +178,8 @@ async def test_record_attendance_sets_attended_flags(tmp_path):
 
 @pytest.mark.asyncio
 async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
-    """FR-002: Reserve-team driver's DRA row is not updated."""
+    """FR-002: a driver whose row records a Reserve seat for the round is not marked attended:
+    the row's recorded seat decides, not the team they hold now."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -561,7 +562,9 @@ async def test_an_allocated_reserve_who_accepted_is_scored_as_a_full_timer(
     tmp_path, attended, expected
 ):
     """Allocated reserve + ACCEPTED + absent = no_show_penalty (3).
-    Allocated reserve + ACCEPTED + attended = 0."""
+    Allocated reserve + ACCEPTED + attended = 0.
+
+    The row's recorded seat (Reserve) and its distribution decide, not the team held now."""
     db = await _make_reserve_driver_db(tmp_path, attended=attended, assigned_team_id=1)
     await _distribute(db, round_id=1, division_id=10)
     assert await _points(db) == expected
@@ -616,7 +619,8 @@ async def test_a_round_is_first_scored_by_the_seat_each_driver_held_for_it(
 
 @pytest.mark.asyncio
 async def test_non_allocated_reserve_absent_unaffected(tmp_path):
-    """Non-allocated reserve (assigned_team_id NULL) stays excluded from scoring."""
+    """Non-allocated reserve (assigned_team_id NULL) stays excluded from scoring: the row's
+    recorded seat (Reserve) decides, and it was distributed into none."""
     db = await _make_reserve_driver_db(tmp_path, attended=0, assigned_team_id=None)
     await _distribute(db, round_id=1, division_id=10)
     # points_awarded must remain NULL — the driver was not processed
