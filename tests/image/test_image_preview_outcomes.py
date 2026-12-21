@@ -1101,6 +1101,68 @@ class TestAttendancePreview:
                     "team", spec.text[f"row_{n}_team_name"]
                 )
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the preview marks its own driver Sacked and never asks attendance",
+    )
+    async def test_the_preview_marks_sacked_the_drivers_attendance_names(
+        self, bot, league, monkeypatch
+    ):
+        """`/images test attendance` after round 2 of the Premier division, with attendance's
+        answer to whom its rule sanctions stubbed to name two drivers short of the greatest
+        total, and not the driver standing on the limit. Those two rows read "Sacked" and
+        "Unseated"; the driver on the limit keeps their team, carries no annotation and is drawn
+        with the mark of the limit reached. The mark is asked of attendance, not decided by the
+        preview."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_REACHED,
+        )
+        from leaguebot.image.utils.svg_document import load_svg
+
+        named: list = []
+        asked_at: list = []
+
+        def attendance_sanctions(totals, reserves, **kwargs):
+            asked_at.append(kwargs.get("round_number"))
+            greatest = max(totals.values())
+            named[:] = sorted(key for key, total in totals.items() if total < greatest)[:2]
+            return {key: "AUTOSACK" for key in named}
+
+        monkeypatch.setattr(
+            bot.preview_sources, "attendance_sanctions", attendance_sanctions, raising=False
+        )
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        assert asked_at == [2], "attendance was not asked whom it sanctions after round 2"
+        name_of = {driver.key: driver.display_name for driver in context.drivers}
+        rows = range(1, len(context.drivers) + 1)
+        sacked = {
+            spec.text[f"row_{n}_driver_name"]
+            for n in rows
+            if spec.text.get(f"row_{n}_sanction") == "Sacked"
+        }
+        unseated = {
+            spec.text[f"row_{n}_driver_name"]
+            for n in rows
+            if spec.text[f"row_{n}_team_name"] == "Unseated"
+        }
+        assert sacked == {name_of[key] for key in named}
+        assert unseated == sacked
+
+        limit = int(spec.text["limit_value"])
+        (at_limit,) = [
+            n for n in rows if int(spec.text.get(f"row_{n}_points") or 0) >= limit
+        ]
+        assert spec.text[f"row_{at_limit}_team_name"] in {"Redline", "Bluewave"}
+        assert not spec.text.get(f"row_{at_limit}_sanction")
+        assert spec.image_data[f"row_{at_limit}_points_background"] == (
+            MARK_ASSET_CLASS, MARK_REACHED
+        )
+
     @pytest.mark.parametrize(
         "case",
         [
