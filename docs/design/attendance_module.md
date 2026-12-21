@@ -198,7 +198,7 @@ topic. The table names a service by its file.
 | `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `sack_return` (the total set when a driver the auto-sack removed is seated again, below), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction, `sanction` and `sanction_also`; `total_cap` and `sack_returned_at` at a return); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets), `sheet_redraw` (the live sheet posted again on a cancellation of any scope) | `attendance_division_config` (the sheet's id and its channel) |
 | `settings/` | `attendance_settings` (the eight), `penalty_recalculation` (a penalty changed while a season is ongoing), `channel_settings` and `division_channels` (the two channels), `module_switch_settings` (the switch) | `attendance_config`, `attendance_division_config`; through the sync's save, the recalculation's and the sanctions' tables |
-| `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw and the order its sheet lists drivers in after a round), `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `fingerprint_areas` | the rows of the delete hooks |
+| `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw, the order its sheet lists drivers in after a round, whether a round sanctions anyone, and the sanctions `sanction_owed` owes the totals the attendance preview fabricates), `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `fingerprint_areas` | the rows of the delete hooks |
 
 **The check-in is four changes, each in a file of its own,** with the file that holds the steps an
 amendment plans over them and the file they share; a fifth, the withdrawal, is asked by a switch-off
@@ -793,7 +793,8 @@ changes pass the subject through `sanction_candidates(subject_round_id, division
 per-division save, which the penalty change runs for each division, hands it to `owed_sanctions`
 directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core's
 `division_round_states_on` and answers with the round whose totals decide, **J**, or None:
-None where the subject is the division's last round, otherwise the latest approved round that is not
+None where `sanctions_judged_at`, the one place the last-round test is written, says the subject is
+the division's last round or is cancelled, otherwise the latest approved round that is not
 the last, from the subject on, the subject counting as approved because the change concerns it.
 Each placed driver is judged on their latest total up to J (`latest_totals_on`), as the
 specification's "Updating attendance sheets" has it. A reserve's total is stored only for the rounds
@@ -896,9 +897,11 @@ module's stated needs (`division_channels.channel_needs`, above) and, for the ve
 results' (`channel_needs` in `results.services.module`); both ask the same drawing whether the
 aspect attaches files (`ImageDrawing.aspect_attaches_files`), which the cog reads off the bot. It
 also implements its share of the image module's `PreviewSources`, the check-in deadline the previews
-draw and the order its sheet lists drivers in after a round (`attendance_sheet_order`, through
+draw, the order its sheet lists drivers in after a round (`attendance_sheet_order`, through
 `after_round_order`, handed each fabricated driver's team as a named team, read from the preview
-context's drivers), and the builder joins it with results' share and hands the whole in as
+context's drivers), whether a round sanctions anyone (`sanctions_judged_at`'s answer) and whom
+`sanction_owed` sanctions at the totals the attendance preview fabricates, none where the round is
+the division's last or is cancelled, and the builder joins it with results' share and hands the whole in as
 `bot.preview_sources`.
 
 ---

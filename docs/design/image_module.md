@@ -476,9 +476,10 @@ What a preview draws is the image specification's ("The test commands"). What an
 owns is read through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`):
 each module implements the part whose data it owns, results its sample sessions and
 classification rows and the points its rule confers on them, compounds, standings, results
-drawing and the sanction's wording (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline and the
+drawing and the sanction's wording (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline, the
 order its sheet lists a set of drivers in after a round, which the attendance preview's fabricated
-rows take (`attendance/services/hooks/preview_sources.py`), and the builder joins the two and
+rows take, whether a round sanctions anyone, and whom its rule sanctions at the totals the preview
+fabricates (`attendance/services/hooks/preview_sources.py`), and the builder joins the two and
 attaches them as `bot.preview_sources`. A method hands back a worked answer, never a stored row or a
 service of the module's.
 
@@ -641,9 +642,12 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   no notice (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the
   image specification, "The fallback image"). The attendance sheet alone can be handed a row seated
   under no name, its seating having not been read, and removes that row's badge instead. Each
-  preview deals one such row: the standings preview the driver `fabricate_unseated_driver` picks,
-  handed through `PreviewSources.standings_drawings`, and the attendance preview the driver
-  `fabricate_attendance_records` marks sacked (`build_attendance_preview`).
+  preview deals one such row, save the attendance preview where it has none to deal: the standings
+  preview the driver `fabricate_unseated_driver` picks, handed through
+  `PreviewSources.standings_drawings`, and the attendance preview each driver attendance's rule
+  sanctions (`PreviewSources.attendance_sanctions`), at the round named or, at the division's last
+  round, at the latest round run before it (`build_attendance_preview`), none at a last round with
+  no earlier round run.
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
