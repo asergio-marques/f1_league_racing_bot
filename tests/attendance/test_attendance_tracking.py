@@ -419,6 +419,29 @@ async def test_point_distribution_all_scenarios(tmp_path):
         )
 
 
+async def test_a_league_holding_no_attendance_configuration_is_scored_nothing(tmp_path):
+    """A league holding no attendance configuration has its round scored nothing.
+
+    A driver who neither checked in nor raced would carry 3 at this file's penalties; with the
+    configuration row gone, the distribution writes no points and no running total to any row.
+    Pins what the scoring does where no penalties are stored, which reading them through one
+    function shared with the other readers must not change.
+    """
+    db_file = await _make_single_driver_db(tmp_path, rsvp_status="NO_RSVP", attended=0)
+    async with get_connection(db_file) as db:
+        await db.execute("DELETE FROM attendance_config")
+        await db.commit()
+
+    await _distribute(db_file, round_id=1, division_id=10)
+
+    async with get_connection(db_file) as db:
+        cur = await db.execute(
+            "SELECT points_awarded, total_points_after FROM driver_round_attendance"
+        )
+        rows = await cur.fetchall()
+    assert [(row["points_awarded"], row["total_points_after"]) for row in rows] == [(None, None)]
+
+
 # ---------------------------------------------------------------------------
 # 7. test_point_distribution_with_pardons  (FR-013, FR-015)
 # ---------------------------------------------------------------------------
