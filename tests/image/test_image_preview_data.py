@@ -839,6 +839,21 @@ _AT_2_3_4 = _cases({
 })
 
 
+#: The cases at penalties of 2 for no answer, 3 for absent and nothing for a no-show: a reserve
+#: distributed into a seat confers nothing whether they race or not.
+_AT_2_3_0 = _cases({
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (2, False, False),
+    "no_answer_absent": (5, False, False),
+    "no_show": (0, False, False),
+    "declined_absent": (3, False, False),
+    "tentative_absent": (3, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (0, False, True),
+})
+
+
 def _most_a_round_confers(cases) -> int:
     """The most one full-time round confers among *cases*."""
     return max(case.points for case in cases if not case.distributed)
@@ -1085,6 +1100,41 @@ class TestAttendanceFabrication:
             case for rounds in small.chosen.values() for case in rounds.values()
             if case in pardoned
         ]
+
+    @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+    @pytest.mark.parametrize(
+        "cases, distributed_case",
+        [
+            pytest.param(_AT_DEFAULTS, "reserve_no_show", id="default-penalties"),
+            pytest.param(_AT_2_3_4, "reserve_no_show", id="penalties-2-3-4"),
+            pytest.param(_AT_2_3_0, "reserve_raced", id="no-show-penalty-nought"),
+        ],
+    )
+    def test_one_reserve_is_distributed_into_the_latest_round_run_and_holds_nothing_before(
+        self, cases, distributed_case
+    ):
+        """A posted sheet lists a reserve from the round they were first distributed into, and
+        never one who was not, so the preview draws one. Twenty drivers in the order the preview
+        fields them, drivers 18 and 19 of the reserve team between the named teams' drivers and
+        the driver on the limit, over one, two and twelve rounds run: driver 18, the first reserve
+        in that order, holds the latest round run alone, chosen as a reserve's round distributed
+        into a seat, a no-show where that penalty confers a point and raced where it is nought,
+        its points below the limit; driver 19 holds no round at all; and nobody else holds a
+        reserve's round."""
+        points = {case.key: case.points for case in cases}
+        distributed = {case.key for case in cases if case.distributed}
+
+        for round_count in (1, 2, 12):
+            choices = self._choose(20, round_count, cases, reserves=frozenset({18, 19}))
+            case = f"20 drivers over {round_count} rounds"
+
+            assert dict(choices.chosen[18]) == {round_count: distributed_case}, case
+            assert points[distributed_case] < choices.limit, case
+            assert not choices.chosen.get(19), case
+            assert [
+                key for key, rounds in choices.chosen.items()
+                if set(rounds.values()) & distributed
+            ] == [18], case
 
     @pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
     @pytest.mark.parametrize(
