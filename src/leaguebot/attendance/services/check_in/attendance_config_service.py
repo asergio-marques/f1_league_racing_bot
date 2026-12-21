@@ -29,6 +29,7 @@ from leaguebot.attendance.models.attendance import (
     SeatKind,
 )
 from leaguebot.attendance.services.check_in.check_in_withdrawn import check_in_withdrawn_follow_on
+from leaguebot.attendance.services.settings.config_defaults import config_defaults_on
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.models.change import FollowOn
 from leaguebot.framework.db.database import get_connection
@@ -163,11 +164,7 @@ async def windows_on(db: aiosqlite.Connection) -> AttendanceWindows:
     if row is not None:
         found = {column: int(row[column]) for column in columns}
     else:
-        cursor = await db.execute(
-            "SELECT name, dflt_value FROM pragma_table_info('attendance_config') "
-            "WHERE name IN (?, ?, ?)", columns
-        )
-        found = {each["name"]: int(each["dflt_value"]) for each in await cursor.fetchall()}
+        found = {name: int(value) for name, value in (await config_defaults_on(db, columns)).items()}
     return AttendanceWindows(
         notice_days=found["rsvp_notice_days"],
         last_notice_hours=found["rsvp_last_notice_hours"],
@@ -228,10 +225,7 @@ class AttendanceService:
         if existing is not None:
             return existing
         async with get_connection(self._db_path) as db:
-            cursor = await db.execute(
-                "SELECT name, dflt_value FROM pragma_table_info('attendance_config')"
-            )
-            defaults = {row["name"]: row["dflt_value"] for row in await cursor.fetchall()}
+            defaults = await config_defaults_on(db)
 
         def _int(column: str) -> int:
             return int(defaults[column])
