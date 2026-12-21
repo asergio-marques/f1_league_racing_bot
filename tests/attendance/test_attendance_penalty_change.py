@@ -636,6 +636,31 @@ async def test_a_penalty_changed_with_no_season_to_recalculate_saves_the_value_a
     ]
 
 
+async def test_a_penalty_change_warns_of_nothing_where_attendance_holds_no_configuration(
+    tmp_path,
+):
+    """Season 1 is ongoing with round 1 of Division 1 final and the no-show penalty at 5. Asked
+    what a change of the no-show penalty to 6 would sanction, attendance answers with the lines
+    of a change that recalculates; once its configuration row is gone, it answers None: the
+    change recalculates nothing and owes no confirmation. Pins what the penalty change's warning
+    does where no penalties are stored, which reading them through one function shared with the
+    other readers must not change."""
+    from leaguebot.attendance.services.settings.penalty_recalculation import (
+        penalty_change_warnings,
+    )
+
+    league = await _league(tmp_path)
+
+    configured = await penalty_change_warnings(league.db_path, SEASON_ID, "no-show-penalty", 6)
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM attendance_config")
+        await db.commit()
+    unconfigured = await penalty_change_warnings(league.db_path, SEASON_ID, "no-show-penalty", 6)
+
+    assert configured is not None
+    assert unconfigured is None
+
+
 # ---------------------------------------------------------------------------
 # A penalty change mid-season asks first (#722)
 #
