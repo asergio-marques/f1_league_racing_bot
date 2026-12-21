@@ -132,7 +132,8 @@ A season's configuration is confirmed by one save of core's, which calls `config
 with the season's id and the queue's clock, on the save's connection. Image's subscriber,
 `season_config.configuration_confirmed_on`, writes the season's `image_season_config` row from
 `image_config.nationality_accepted`, read on that connection through `read_config_on` and judged by
-`nationality_accepted`, so on where the league holds no image configuration; a second confirmation of the same season replaces the row.
+`nationality_accepted`, so on where the league holds no image configuration; a second
+confirmation of the same season replaces the row.
 It checks no switch, neither the image module's nor signup's: core calls every subscriber and each
 checks its own module's, but the nationality switch governs a league whose module is off, so the
 record is always kept ("Constraints a later reader might tune away"). It commits nothing, and the
@@ -493,9 +494,9 @@ of record shows it (`division_seating`), a round's and a division's context (`ro
 one signup answers (`core.md`), the nationality from the driver's profile, whichever season a
 graphic is of. Whether a nationality is accepted at all is asked of core's
 `read_nationality_collected`, handed image's own drawing, so that the reader answers how a driver is
-named and what nationality they hold, and nothing of the switch. The channels an output posts to are read through core's
-`picture_channels_check`, which asks the `picture_channels_read` hook (`core.md`) that image does not
-answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver
+named and what nationality they hold, and nothing of the switch. The channels an output posts to
+are read through core's `picture_channels_check`, which asks the `picture_channels_read` hook
+(`core.md`) that image does not answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver
 assigned in the active season through `active_season_driver_ids`.
 
 ### The hooks image signs up to

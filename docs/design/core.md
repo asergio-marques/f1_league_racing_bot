@@ -335,8 +335,9 @@ laid out"). `round_progress.py` holds the records a module answers `round_progre
 timer.
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
-(`season_gate.py`), the team choices and the nationalities a command's autocomplete offers (`team_autocomplete.py`, `nationality_autocomplete.py`, the latter reading `nationality_data.py` and no database),
-core's own listings (`formatting.py`), readers of what a league types (`input_validator.py`,
+(`season_gate.py`), the team choices and the nationalities a command's autocomplete offers
+(`team_autocomplete.py`, `nationality_autocomplete.py`, the latter reading `nationality_data.py`
+and no database), core's own listings (`formatting.py`), readers of what a league types (`input_validator.py`,
 `round_import.py`, `roster_import.py`, `placement_paste.py`), the asset slug (`asset_slug.py`) and
 the nationalities a driver may give (`nationality_data.py`). The bot's type, the one-league claim
 and the base classes, the hook types, the failure paths, the standard log lines,
