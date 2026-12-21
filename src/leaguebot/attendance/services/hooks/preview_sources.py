@@ -18,8 +18,10 @@ rule of its own. Both read nothing.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     derive_checkin_deadline,
     windows_on,
@@ -28,8 +30,80 @@ from leaguebot.attendance.services.sanctions.attendance_sanctions import (
     sanction_owed,
     sanctions_judged_at,
 )
+from leaguebot.attendance.services.scoring import attendance_scoring
+from leaguebot.attendance.services.settings.penalties import default_penalties_on, penalties_on
 from leaguebot.attendance.services.sheet.attendance_sheet import after_round_order
 from leaguebot.framework.db.database import get_connection
+
+
+@dataclass(frozen=True)
+class PreviewCheckIn:
+    """One way a driver's round can go, and the points attendance's rule gives it (`key` names it).
+
+    *rsvp*, *attended*, *pardons* and *allocated_reserve* are what `_net_points` is asked,
+    *points* its answer. *pardoned* says a pardon waived what the round owed, and *distributed*
+    that the driver was sent in as a reserve for the round."""
+
+    key: str
+    rsvp: str
+    attended: bool
+    pardons: frozenset[str]
+    allocated_reserve: bool
+    points: int
+    pardoned: bool
+    distributed: bool
+
+
+def preview_cases(penalties: tuple[int, int, int]) -> tuple[PreviewCheckIn, ...]:
+    """The ways a round can go for a driver, each scored by `_net_points` at *penalties* (no-RSVP,
+    absent, no-show): the rule is attendance's and is called, never restated.
+
+    The pardoned round waives every penalty the round owes: the no-RSVP and absent penalties of a
+    driver who did not answer and did not attend, or, where those two are nought, the no-show
+    penalty of one who accepted and did not attend. It is offered only where the round would
+    otherwise confer points, so that a driver is never drawn pardoned of nothing."""
+    no_rsvp, absent, no_show = penalties
+
+    def case(
+        key: str, rsvp: str, attended: bool, pardons: frozenset[str] = frozenset(),
+        *, reserve: bool = False,
+    ) -> PreviewCheckIn:
+        points = attendance_scoring._net_points(
+            rsvp, attended, set(pardons), penalties, allocated_reserve=reserve
+        )
+        return PreviewCheckIn(
+            key=key, rsvp=rsvp, attended=attended, pardons=pardons, allocated_reserve=reserve,
+            points=points, pardoned=bool(pardons), distributed=reserve,
+        )
+
+    cases = [
+        case("answered_raced", CheckInAnswer.ACCEPTED, True),
+        case("no_answer_raced", NO_ANSWER, True),
+        case("no_answer_absent", NO_ANSWER, False),
+        case("no_show", CheckInAnswer.ACCEPTED, False),
+        case("declined_absent", CheckInAnswer.DECLINED, False),
+        case("tentative_absent", CheckInAnswer.TENTATIVE, False),
+    ]
+    if no_rsvp or absent:
+        cases.append(case(
+            "pardoned", NO_ANSWER, False, frozenset({PardonType.NO_RSVP, PardonType.ABSENT})
+        ))
+    elif no_show:
+        cases.append(case("pardoned", CheckInAnswer.ACCEPTED, False, frozenset({PardonType.NO_SHOW})))
+    cases.append(case("reserve_raced", CheckInAnswer.ACCEPTED, True, reserve=True))
+    cases.append(case("reserve_no_show", CheckInAnswer.ACCEPTED, False, reserve=True))
+    return tuple(cases)
+
+
+async def _cases_on(db) -> tuple[PreviewCheckIn, ...]:
+    """The cases at the league's penalties (`penalties_on`), or at the module's defaults where no
+    full-time round of those penalties confers a point: a preview whose penalties confer nothing
+    would draw no mark at all, so the owner has it score at the defaults instead ("Fall back to
+    defaults"). Reserves are not asked: a reserve owes the no-show penalty alone."""
+    cases = preview_cases(await penalties_on(db))
+    if any(case.points for case in cases if not case.distributed):
+        return cases
+    return preview_cases(await default_penalties_on(db))
 
 
 class AttendancePreviewSources:
@@ -91,3 +165,30 @@ class AttendancePreviewSources:
             if kind is not None:
                 owed[key] = kind.value
         return owed
+
+    async def attendance_cases(self) -> tuple[PreviewCheckIn, ...]:
+        """The ways a driver's round can go, each with the points attendance's rule gives it at
+        the league's penalties, whether or not the module is on, or at the module's defaults where
+        those penalties let no full-time round confer a point (`preview_cases`)."""
+        async with get_connection(self._db_path) as db:
+            return await _cases_on(db)
+
+    async def attendance_scored(
+        self, chosen: Mapping[int, Mapping[int, str]]
+    ) -> dict[int, tuple[dict[int, int], dict[int, int]]]:
+        """Each driver's chosen cases scored: *chosen* maps a driver to ``{round ordinal: case
+        key}``, and the answer to the points each ordinal gave and the running total after it,
+        folded in ordinal order through `carried_total`. An ordinal not chosen holds no record."""
+        async with get_connection(self._db_path) as db:
+            by_key = {case.key: case.points for case in await _cases_on(db)}
+        scored: dict[int, tuple[dict[int, int], dict[int, int]]] = {}
+        for driver, rounds in chosen.items():
+            points: dict[int, int] = {}
+            totals: dict[int, int] = {}
+            total = 0
+            for ordinal in sorted(rounds):
+                points[ordinal] = by_key[rounds[ordinal]]
+                total = attendance_scoring.carried_total(total, points[ordinal], None)
+                totals[ordinal] = total
+            scored[driver] = (points, totals)
+        return scored

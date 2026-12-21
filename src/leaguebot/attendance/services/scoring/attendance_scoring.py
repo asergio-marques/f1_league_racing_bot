@@ -214,8 +214,8 @@ def _net_points(
 
     *penalties* is the no-RSVP, absent and no-show penalty, in that order. An allocated reserve
     owes the no-show penalty alone, and only the no-show pardon waives it. Pure: the writer of a
-    round's points and the read-only projection of the sanction warnings both call it, so the two
-    cannot differ.
+    round's points, the read-only projection of the sanction warnings and the previews' cases
+    (`hooks.preview_sources.preview_cases`) all call it, so they cannot differ.
     """
     no_rsvp_pen, absent_pen, no_show_pen = penalties
     if allocated_reserve:
@@ -250,8 +250,8 @@ def carried_total(prior: int, points: int, cap: int | None) -> int:
     to the round's *cap* where its row carries one (``total_cap``, set at a return after an
     auto-sack). Points are never negative, so holding every row from the latest scored one at the
     return through the last round raced before it is taking the lower of the running total and the
-    cap at each of them. The one fold of a total: the stored totals and the warnings' projection
-    both go through it."""
+    cap at each of them. The one fold of a total: the stored totals, the warnings' projection and
+    the previews' scoring (`hooks.preview_sources`) all go through it."""
     total = prior + points
     return total if cap is None else min(total, cap)
 

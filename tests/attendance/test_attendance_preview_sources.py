@@ -12,9 +12,6 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 
-_CASES_UNBUILT = "#840: attendance does not yet hand the previews the cases a round is scored by"
-_SCORING_UNBUILT = "#840: attendance does not yet score the cases a preview chooses"
-
 
 async def _league(tmp_path, stored: tuple[int, int, int] | None, *, on: bool = True) -> str:
     """A migrated database whose attendance configuration holds the no-RSVP, absent and no-show
@@ -127,7 +124,6 @@ _AT_DEFAULTS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
 @pytest.mark.parametrize(
     "stored, on, cases, waived_no_show",
     [
@@ -183,7 +179,6 @@ async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_lea
         assert set(pardoned.pardons) == {PardonType.NO_SHOW}
 
 
-@pytest.mark.xfail(strict=True, reason=_SCORING_UNBUILT)
 @pytest.mark.parametrize(
     "stored, chosen, scored",
     [

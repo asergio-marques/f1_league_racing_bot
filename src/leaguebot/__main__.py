@@ -15,7 +15,7 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 from leaguebot.attendance import wiring as attendance_wiring
-from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
+from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources, PreviewCheckIn
 from leaguebot.core.services.seasons.season_review_changes import recover_expired_review_prompts
 from leaguebot.core.services.test_mode.driver_commands import RELOAD
 from leaguebot.framework.services.jobs.start_up import start_up
@@ -174,6 +174,14 @@ class LeaguePreviewSources(ResultsPreviewSources):
             round_number=round_number,
             live_round_numbers=live_round_numbers,
         )
+
+    async def attendance_cases(self) -> tuple[PreviewCheckIn, ...]:
+        return await self._attendance.attendance_cases()
+
+    async def attendance_scored(
+        self, chosen: Mapping[int, Mapping[int, str]]
+    ) -> dict[int, tuple[dict[int, int], dict[int, int]]]:
+        return await self._attendance.attendance_scored(chosen)
 
 
 def register_module_switches(modules: "ModuleService") -> None:

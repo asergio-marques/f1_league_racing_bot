@@ -26,6 +26,22 @@ class SampleSession(Protocol):
     def is_qualifying(self) -> bool: ...
 
 
+class SampleCheckIn(Protocol):
+    """One way a driver's round can go for attendance, as the module that owns the rule names it."""
+
+    @property
+    def key(self) -> str: ...
+
+    @property
+    def points(self) -> int: ...
+
+    @property
+    def pardoned(self) -> bool: ...
+
+    @property
+    def distributed(self) -> bool: ...
+
+
 class PreviewSources(Protocol):
     """What the previews ask of the modules that own what they draw."""
 
@@ -71,6 +87,22 @@ class PreviewSources(Protocol):
         A driver owed none is absent, and so is every driver where that round sanctions nobody
         (`attendance_sanctions_judged_at`). *reserves* are the keys of the Reserve team's
         drivers."""
+        ...
+
+    async def attendance_cases(self) -> Sequence[SampleCheckIn]:
+        """The ways a driver's round can go, each with the points the attendance module's rule
+        gives it at the penalties the league configured, whether or not the module is on, or at
+        the module's defaults where the league's penalties let no full-time round confer a point
+        (so that every mark can be drawn)."""
+        ...
+
+    async def attendance_scored(
+        self, chosen: Mapping[int, Mapping[int, str]]
+    ) -> dict[int, tuple[dict[int, int], dict[int, int]]]:
+        """Each driver's chosen cases scored by the attendance module's rule: *chosen* maps a
+        driver's key to ``{round ordinal: case key}``, and the answer to ``(points per ordinal,
+        running total per ordinal)``, folded in ordinal order. An ordinal not chosen holds no
+        record."""
         ...
 
     def sample_sessions(self, round_format: str) -> Sequence[SampleSession]:
