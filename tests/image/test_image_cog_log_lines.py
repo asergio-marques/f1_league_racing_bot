@@ -282,10 +282,10 @@ async def test_the_view_states_the_nationality_switch(tmp_path, images_on, confi
     is refused, and the reply is the refusal followed by the switch's state, `on` where the league
     holds no configuration: "Nationality switch: `<state>` — `/images config nationality-toggle`
     sets it, whatever the module's state." The log channel records nothing (#878)."""
-    if images_on:
-        league = await _league(tmp_path, **config)
-    else:
-        league = await _league(tmp_path, modules=(), **config)
+    league = await _league(tmp_path, **config)
+    if not images_on:
+        # Built with the module on, so the configuration exists for the switch to be written
+        # to, then the module answered off.
         answer_switch(league.bot.module_service, "images", False)
 
     asked = await _run_with(league, "images config view")
