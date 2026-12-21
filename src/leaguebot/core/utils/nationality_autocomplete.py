@@ -16,7 +16,7 @@ _MAX_CHOICES = 25
 
 
 def nationality_choices(current: str | None) -> list[app_commands.Choice[str]]:
-    """The canonical nationalities *current* could be the start of, as autocomplete choices.
+    """The canonical nationalities *current* appears in, as autocomplete choices.
 
     A nationality is offered by its adjective, which is both the label and the value, and is
     matched wherever the typed text (casefolded) appears in the adjective or in any key that
