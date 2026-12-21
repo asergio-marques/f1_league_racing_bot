@@ -478,10 +478,28 @@ each module implements the part whose data it owns, results its sample sessions 
 classification rows and the points its rule confers on them, compounds, standings, results
 drawing and the sanction's wording (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline, the
 order its sheet lists a set of drivers in after a round, which the attendance preview's fabricated
-rows take, whether a round sanctions anyone, and whom its rule sanctions at the totals the preview
-fabricates (`attendance/services/hooks/preview_sources.py`), and the builder joins the two and
-attaches them as `bot.preview_sources`. A method hands back a worked answer, never a stored row or a
-service of the module's.
+rows take, whether a round sanctions anyone, whom its rule sanctions at the totals the preview
+fabricates, the ways a driver's round can go with the points its rule gives each at the league's
+penalties (the stored ones, or the module's defaults where none are stored or where they let no
+round confer a point, whether or not the module is on), and its scoring of the cases the preview
+chose into each cell and running total (`attendance/services/hooks/preview_sources.py`), and the
+builder joins the two and attaches them as `bot.preview_sources`. A method hands back a worked
+answer, never a stored row or a service of the module's. Image may read the points of the cases it
+is handed, to choose among them and to set the limit it fabricates (the most one round confers,
+times the rounds run, at most ten rounds' worth of the nominal ten); every cell and total it draws
+is the module's own scoring.
+
+The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
+`image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
+`attendance_scored`. The one reserve drawn is the first of the Reserve team, distributed into the
+latest round run and holding no record before it; the other reserves are never distributed and so
+are left out, as a posted sheet lists a reserve from the round first placed into a seat for
+(image specification, "Test data"; attendance specification, "Updating attendance sheets").
+
+*Rejected:* image scoring the cells itself, from counts of its own. The rule would be held twice
+and the cells could show a figure the league's penalties never give, as the counts did. Also
+rejected: attendance inventing whole records, since which outcomes a preview shows, and so the
+cases it wants drawn, is `image_preview_data`'s to choose.
 
 Image has no entry in the dependency table and declares no hook; the one seam it declares for others
 to fill is this protocol (`architecture.md`, "How modules and core fit together").
