@@ -925,6 +925,47 @@ class TestAttendanceFabrication:
                 value or 0 for value in sat_out[0].round_points.values()
             ), case
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: the preview fabricates no driver sanctioned at an earlier round",
+    )
+    def test_a_driver_sanctioned_at_an_earlier_round_reaches_the_limit_there_and_holds_nothing_after(
+        self,
+    ):
+        """At a division's last round nobody is sanctioned, so the sheet shows a sanction standing
+        from the latest round run before it: a field of twenty after 4 and after 12 rounds, the
+        limit seeded from the rounds before the last and *standing_through* naming the round
+        before the last. Two drivers stand on the limit and nobody past it: one reaches it at
+        that earlier round, their cell there filled, and holds no record after it, as a sacked
+        driver called to no later round does; the other reaches it in the last round run, their
+        cell there filled. Neither record carries a sanction of the fabrication's own."""
+        from leaguebot.image.services.preview.image_preview_data import (
+            fabricate_attendance_limit,
+            fabricate_attendance_records,
+        )
+
+        for round_count in (4, 12):
+            ordinals = list(range(1, round_count + 1))
+            standing_through = ordinals[-2]
+            limit = fabricate_attendance_limit(ordinals[:-1])
+            records = fabricate_attendance_records(
+                self._drivers(20), ordinals, limit, standing_through=standing_through
+            )
+            case = f"20 drivers over {round_count} rounds"
+
+            reached = [record for record in records if record.total >= limit]
+            assert len(reached) == 2, case
+            assert all(record.total == limit for record in reached), case
+            standing = [
+                record for record in reached
+                if all(ordinal <= standing_through for ordinal in record.round_points)
+            ]
+            assert len(standing) == 1, case
+            assert (standing[0].round_points.get(standing_through) or 0) > 0, case
+            (latest,) = [record for record in reached if record is not standing[0]]
+            assert (latest.round_points.get(round_count) or 0) > 0, case
+            assert all(record.sanction is None for record in records), case
+
     def test_one_driver_holds_nothing_at_all(self):
         records, _limit = self._sheet(20, 12)
 
