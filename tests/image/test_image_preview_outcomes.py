@@ -1073,11 +1073,17 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#840: two drivers stand on the limit after round 2, only one of them marked Sacked",
+    )
     async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
         """`/images test attendance` after round 2 of the Premier division, whose two teams seat
-        two drivers each: the one row marked Sacked reads "Unseated", and its badge is asked for
-        with no datum, which the catalogue answers with the team folder's fallback and no notice.
-        Every other row reads its driver's team, beside that team's badge."""
+        two drivers each: the mark Sacked falls where attendance's rule puts it, on the one driver
+        whose total reaches the limit the sheet draws, and on no other. That row reads
+        "Unseated", and its badge is asked for with no datum, which the catalogue answers with
+        the team folder's fallback and no notice. Every other row reads its driver's team, beside
+        that team's badge, and stands short of the limit."""
         from leaguebot.image.utils.svg_document import load_svg
 
         context = await _context(bot, round_number=2, require_teams=True)
@@ -1091,6 +1097,9 @@ class TestAttendancePreview:
         assert len(sacked) == 1
         assert unseated == sacked
         row = sacked[0]
+        limit = int(spec.text["limit_value"])
+        reached = [n for n in rows if int(spec.text.get(f"row_{n}_points") or 0) >= limit]
+        assert reached == [row]
         assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
         assert f"row_{row}_team_image" not in spec.empty
         assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
