@@ -472,31 +472,33 @@ command that schedules later work and for a retry re-posting what a command orig
 
 ### The previews' sources
 
-What a preview draws is the image specification's ("The test commands"). What another module
-owns is read through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`):
-each module implements the part whose data it owns, results its sample sessions and
-classification rows and the points its rule confers on them, compounds, standings, results
-drawing and the sanction's wording (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline, the
-order its sheet lists a set of drivers in after a round, which the attendance preview's fabricated
-rows take, whether a round sanctions anyone, whom its rule sanctions at the totals the preview
+What a preview draws is the image specification's ("The test commands"). What another module owns is
+read through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`): each module
+implements the part whose data it owns, results its sample sessions and classification rows and the
+points its rule confers on them, compounds, standings, results drawing and the sanction's wording
+(`results/services/publishing/preview_sources.py`), and attendance its check-in deadline, the order
+its sheet lists a set of drivers in after a round, which the attendance preview's fabricated rows
+take, whether a round sanctions anyone, whom its rule sanctions at the totals the preview
 fabricates, the ways a driver's round can go with the points its rule gives each at the league's
 penalties (the stored ones, or the module's defaults where none are stored or where they let no
 round confer a point, whether or not the module is on), and its scoring of the cases the preview
 chose into each cell and running total (`attendance/services/hooks/preview_sources.py`), and the
 builder joins the two and attaches them as `bot.preview_sources`. A method hands back a worked
 answer, never a stored row or a service of the module's. Image may read the points of the cases it
-is handed, to choose among them and to set the limit it fabricates (image specification, "Test
-data"); every cell and total it draws is the module's own scoring.
+is handed, to choose among them and to set the limit it fabricates (image specification, "Attendance
+image generation", "Test data"); every cell and total it draws is the module's own scoring.
 
 The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
 `image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
 `attendance_scored`. Which reserve is drawn, and from which round, is the image specification's
-"Test data" (attendance specification, "Updating attendance sheets"); the code's own choice is
-the first driver of the Reserve team, and the other reserves, never distributed, are left out.
+"Attendance image generation", "Test data" (attendance specification, "Updating attendance sheets");
+the code's own choice is the first driver of the Reserve team, and the other reserves, never
+distributed, are left out.
 
-*Rejected:* image scoring the cells itself, from counts of its own. The rule would be held twice
-and the cells could show a figure the league's penalties never give, as the counts did. Also
-rejected: attendance inventing whole records, since which outcomes a preview shows, and so the
+*Rejected:* image scoring the cells itself, from counts of its own, which holds the rule twice,
+and the cells could show a figure the league's penalties never give.
+
+*Rejected:* attendance inventing whole records, since which outcomes a preview shows, and so the
 cases it wants drawn, is `image_preview_data`'s to choose.
 
 Image has no entry in the dependency table and declares no hook; the one seam it declares for others
@@ -651,19 +653,19 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   is not asked, the step's connection being held (`picture_channels`, `core.md`).
 - **`posting_origin` is required and never inferred** (`render_for_posting`).
 - **A row holding no seat is said, never spelled, by its builder.** `StandingsEntry` and
-  `SheetEntry` carry `seated`, and spell `UNSEATED_TEAM_NAME` (core's, which `/team add` and
-  `/team modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery
-  datum, so that the word has one place; `resolve_drawing` says it where the seating was read and
-  names no seat for the driver. The two aspects draw the team folder's fallback for such a row with
-  no notice (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the
-  image specification, "The fallback image"). The attendance sheet alone can be handed a row seated
-  under no name, its seating having not been read, and removes that row's badge instead. Each
-  preview deals one such row, save the attendance preview where it has none to deal: the standings
-  preview the driver `fabricate_unseated_driver` picks, handed through
-  `PreviewSources.standings_drawings`, and the attendance preview each driver attendance's rule
-  sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one
-  named, or at the round run before it where that is the division's last (`build_attendance_preview`);
-  the image specification's "Test data" says when a sanction is drawn.
+  `SheetEntry` carry `seated`, and spell `UNSEATED_TEAM_NAME` (core's, which `/team add` and `/team
+  modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery datum, so
+  that the word has one place; `resolve_drawing` says it where the seating was read and names no
+  seat for the driver. The two aspects draw the team folder's fallback for such a row with no notice
+  (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the image
+  specification, "The fallback image"). The attendance sheet alone can be handed a row seated under
+  no name, its seating having not been read, and removes that row's badge instead. Each preview
+  deals one such row, save the attendance preview where it has none to deal: the standings preview
+  the driver `fabricate_unseated_driver` picks, handed through `PreviewSources.standings_drawings`,
+  and the attendance preview each driver attendance's rule sanctions
+  (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one named, or at
+  the round run before it where that is the division's last (`build_attendance_preview`); the image
+  specification's "Attendance image generation", "Test data" says when a sanction is drawn.
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
