@@ -340,7 +340,6 @@ async def _approved(league, number: int) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=_XFAIL)
 @pytest.mark.parametrize(
     "raced, capped_4, after_4, after_5",
     [
@@ -430,12 +429,7 @@ async def _limit_off(tmp_path):
         pytest.param(_auto_sacked_through_pro, "Am", False,
                      id="auto-sacked through Pro, seated again in Am only"),
         pytest.param(_attendance_off, "Pro", False, id="attendance off"),
-        pytest.param(_limit_off, "Pro", True, id="auto-sack limit 0 at the return",
-                     marks=pytest.mark.xfail(
-                         strict=True,
-                         reason="#840: a return with the auto-sack limit off leaves the sack "
-                                "unanswered",
-                     )),
+        pytest.param(_limit_off, "Pro", True, id="auto-sack limit 0 at the return"),
     ],
 )
 async def test_no_total_is_set_where_no_auto_sack_stands_in_the_division(
