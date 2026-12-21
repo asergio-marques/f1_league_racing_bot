@@ -6,7 +6,31 @@ module's: a graphic works out no ordering (image spec, What a graphic works out)
 """
 from __future__ import annotations
 
+import os
+
 import pytest
+
+from leaguebot.framework.db.database import get_connection, run_migrations
+
+_CASES_UNBUILT = "#840: attendance does not yet hand the previews the cases a round is scored by"
+
+
+async def _league(tmp_path, stored: tuple[int, int, int] | None, *, on: bool = True) -> str:
+    """A migrated database whose attendance configuration holds the no-RSVP, absent and no-show
+    penalties *stored*, the module on or off as *on*, or no configuration at all where *stored*
+    is None."""
+    db_path = os.path.join(str(tmp_path), "preview_sources.db")
+    await run_migrations(db_path)
+    if stored is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO attendance_config "
+                "(id, module_enabled, no_rsvp_penalty, absent_penalty, no_show_penalty) "
+                "VALUES (1, ?, ?, ?, ?)",
+                (int(on), *stored),
+            )
+            await db.commit()
+    return db_path
 
 
 def test_the_previews_are_handed_the_sheet_s_order(tmp_path):
@@ -73,3 +97,77 @@ def test_the_previews_are_handed_the_sanctions_attendance_s_rule_owes(
         round_number=round_number, live_round_numbers=live,
     ) == owed
     assert sources.attendance_sanctions_judged_at(round_number, live) is judged
+
+
+#: The cases a round can go at penalties of 2, 3 and 4, by key: (points, pardoned, distributed).
+_AT_2_3_4 = {
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (2, False, False),
+    "no_answer_absent": (5, False, False),
+    "no_show": (4, False, False),
+    "declined_absent": (3, False, False),
+    "tentative_absent": (3, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (4, False, True),
+}
+
+#: The same at the module's defaults, 1, 1 and 1.
+_AT_DEFAULTS = {
+    "answered_raced": (0, False, False),
+    "no_answer_raced": (1, False, False),
+    "no_answer_absent": (2, False, False),
+    "no_show": (1, False, False),
+    "declined_absent": (1, False, False),
+    "tentative_absent": (1, False, False),
+    "pardoned": (0, True, False),
+    "reserve_raced": (0, False, True),
+    "reserve_no_show": (1, False, True),
+}
+
+
+@pytest.mark.xfail(strict=True, reason=_CASES_UNBUILT)
+@pytest.mark.parametrize(
+    "stored, on, cases",
+    [
+        pytest.param((2, 3, 4), True, _AT_2_3_4, id="stored"),
+        pytest.param(None, True, _AT_DEFAULTS, id="none-stored"),
+        pytest.param((2, 3, 4), False, _AT_2_3_4, id="stored-while-off"),
+        pytest.param(
+            (0, 0, 3), True,
+            {
+                "answered_raced": (0, False, False),
+                "no_answer_raced": (0, False, False),
+                "no_answer_absent": (0, False, False),
+                "no_show": (3, False, False),
+                "declined_absent": (0, False, False),
+                "tentative_absent": (0, False, False),
+                "pardoned": (0, True, False),
+                "reserve_raced": (0, False, True),
+                "reserve_no_show": (3, False, True),
+            },
+            id="only-the-no-show-stored",
+        ),
+        pytest.param((0, 0, 0), True, _AT_DEFAULTS, id="noughts-fall-back-to-the-defaults"),
+    ],
+)
+async def test_the_previews_are_handed_the_cases_a_round_is_scored_by_at_the_league_s_penalties(
+    tmp_path, stored, on, cases
+):
+    """The previews ask attendance how a driver's round can go and what each way scores, rather
+    than invent the figures. With no-RSVP, absent and no-show penalties of 2, 3 and 4: answered
+    and raced 0; no answer but raced 2; no answer and absent 5; answered and absent, a no-show,
+    4; declined or tentative and absent 3; a round a pardon waived in full 0, marked pardoned; a
+    reserve distributed into a seat 0 where they raced and 4 where they did not show, both
+    marked distributed. The same with the module off. With nothing stored, the figures at the
+    defaults, 1, 1 and 1. With only a no-show penalty of 3, the pardoned round is the waived
+    no-show and the most a full-time round confers is 3. With every penalty nought, which would
+    confer nothing, the figures at the defaults again, so that every mark is drawn."""
+    from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
+
+    sources = AttendancePreviewSources(await _league(tmp_path, stored, on=on))
+
+    handed = await sources.attendance_cases()
+
+    assert {case.key: (case.points, case.pardoned, case.distributed) for case in handed} == cases
+
