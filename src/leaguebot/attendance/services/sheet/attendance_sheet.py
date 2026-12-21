@@ -286,7 +286,6 @@ async def post_attendance_sheet(
             guild,
             db_path,
             drawing=drawing,
-            driver_names_read=driver_names_read,
             display_names=display_names,
             lines=drawn_lines,
             round_id=round_id,
@@ -621,7 +620,6 @@ async def _sheet_attachment(
     occasion: ClassificationOccasion = ClassificationOccasion.AFTER_ROUND,
     faults: list[str] | None = None,
     drawing: ImageDrawing | None = None,
-    driver_names_read: AwaitedHook | None = None,
     display_names: dict[int, str] | None = None,
     lines: list[str] | None = None,
     season_cancelled: bool = False,
@@ -647,13 +645,11 @@ async def _sheet_attachment(
     drawing hands back, the render's notices and the fault of a picture that was due and not
     drawn, is added to *lines*, if given, already worded, for the job to write beside them.
 
-    *drawing* is the image module's: none draws no picture. *driver_names_read* is the hook signup
-    answers how a driver is named; the flags no longer ask it, a driver's nationality being the
-    profile's. *display_names* is the name each driver is drawn under, read by the caller, which
-    ordered *sorted_drivers* by it; none, or a driver it lacks, names the driver by their account
-    alone. *seat_holders* are the division's seats,
-    as the sheet's rows were read from them; none, they not having been read, draws no team named
-    and none keyed.
+    *drawing* is the image module's: none draws no picture. *display_names* is the name each driver
+    is drawn under, read by the caller, which ordered *sorted_drivers* by it; none, or a driver it
+    lacks, names the driver by their account alone. *seat_holders* are the division's seats, as
+    the sheet's rows were read from them; none, they not having been read, draws no team named and
+    none keyed. A driver's flag is drawn from the nationality their profile holds.
     """
     if bot is None or guild is None or drawing is None:
         return None
