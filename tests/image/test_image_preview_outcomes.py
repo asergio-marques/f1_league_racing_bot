@@ -1073,18 +1073,53 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: two drivers stand on the limit after round 2, only one of them marked Sacked",
+    @pytest.mark.parametrize(
+        ("cancelled", "latest_round"),
+        [
+            pytest.param(
+                (),
+                2,
+                id="round-2-run",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason="#840: two drivers stand on the limit after round 2, only one of "
+                    "them marked Sacked",
+                ),
+            ),
+            pytest.param(
+                (2,),
+                1,
+                id="round-2-cancelled",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason="#840: with round 1 the only round run, two drivers stand on the "
+                    "limit and only one of them is marked Sacked",
+                ),
+            ),
+        ],
     )
-    async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
-        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
-        two drivers each: the mark Sacked falls where attendance's rule puts it, on the one driver
-        whose total reaches the limit the sheet draws, and on no other. That row reads
-        "Unseated", and its badge is asked for with no datum, which the catalogue answers with
-        the team folder's fallback and no notice. Every other row reads its driver's team, beside
-        that team's badge, and stands short of the limit."""
+    async def test_the_sacked_driver_is_drawn_unseated(
+        self, bot, league, db_path, cancelled, latest_round
+    ):
+        """`/images test attendance` at round 2 of the Premier division (rounds 1 to 4), whose two
+        teams seat two drivers each: round 2 run, or round 2 cancelled with rounds 3 and 4 still
+        to come, so that the sheet stands after round 1, a round before the division's last. The
+        mark Sacked falls where attendance's rule puts it, on the one driver whose total reaches
+        the limit the sheet draws, having reached it in the latest round run, their cell there
+        filled, and on no other. That row reads "Unseated", and its badge is asked for with no
+        datum, which the catalogue answers with the team folder's fallback and no notice. Every
+        other row reads its driver's team, beside that team's badge, and stands short of the
+        limit."""
         from leaguebot.image.utils.svg_document import load_svg
+
+        if cancelled:
+            async with get_connection(db_path) as db:
+                await db.executemany(
+                    "UPDATE rounds SET status = 'CANCELLED' "
+                    "WHERE division_id = ? AND round_number = ?",
+                    [(league, number) for number in cancelled],
+                )
+                await db.commit()
 
         context = await _context(bot, round_number=2, require_teams=True)
         requests = await build_attendance_preview(bot, context)
@@ -1100,6 +1135,8 @@ class TestAttendancePreview:
         limit = int(spec.text["limit_value"])
         reached = [n for n in rows if int(spec.text.get(f"row_{n}_points") or 0) >= limit]
         assert reached == [row]
+        assert int(spec.text[f"row_{row}_points"]) == limit
+        assert spec.text.get(f"row_{row}_round_{latest_round}_points")
         assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
         assert f"row_{row}_team_image" not in spec.empty
         assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
