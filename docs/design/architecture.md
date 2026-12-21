@@ -287,7 +287,7 @@ concerns the machinery alone (the bot starting, a timed event falling due, a mod
 is the framework's. What this section says of core declaring and calling a hook holds for the
 framework's moments as well. Where something in core has to let the modules act (a round's amendment
 judged, a round amended or its timed work armed again, a round's timed work read as leads, a round,
-a division or a season cancelled, a round's results made final, placements confirmed, a season's
+a division or a season cancelled, a round's results made final, placements confirmed, a seat committed for a driver in the ongoing states, a season's
 approval saved, a season's configuration confirmed, a review gathering its lines, the placements
 review gathering each division's lines, a division's channel faults read, a channel's uses read as a
 command sets it or as a module is switched on (weather, results, attendance and signup answer it
