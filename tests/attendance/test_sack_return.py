@@ -43,7 +43,8 @@ from tests.support.season_league import (
 )
 from tests.support.settings_league import audit_rows, log_lines
 
-_XFAIL = "#840: a return after an auto-sack sets no total"
+_XFAIL = ("#840: the line stating a total set at a return names the driver by mention alone, "
+          "not by their name on the server and then their mention")
 
 #: Pro's Reserve team, made by `_confirmed_into` where Max goes back as a reserve.
 PRO_RESERVE = 35
@@ -62,9 +63,10 @@ _HEADERS = {
 
 
 def _detail(total: int, was: int, limit: int) -> str:
-    """The line beneath the placement's log line stating Max's total set in Pro."""
+    """The line beneath the placement's log line stating Max's total set in Pro, naming him as
+    every log line names a member: his name on the server, then his mention in code."""
     return (
-        f"attendance total in Pro: <@{MAX}> (Max) set to {total} (was {was}), "
+        f"attendance total in Pro: Max (`<@{MAX}>`) set to {total} (was {was}), "
         f"the auto-sack limit being {limit}"
     )
 
@@ -236,16 +238,21 @@ def _returned_at(league) -> str:
     return league.clock.now.astimezone(timezone.utc).isoformat()
 
 
-@pytest.mark.xfail(strict=True, reason=_XFAIL)
 @pytest.mark.parametrize(
     "how, limit, total",
     [
-        pytest.param("confirmation", 6, 5, id="mid-season confirmation"),
-        pytest.param("assign", 6, 5, id="assign confirmed at once"),
-        pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line"),
-        pytest.param("move", 6, 5, id="move from Am into Pro"),
-        pytest.param("reserve", 6, 5, id="mid-season confirmation into Pro's Reserve team"),
-        pytest.param("confirmation", 4, 3, id="limit lowered to 4"),
+        pytest.param("confirmation", 6, 5, id="mid-season confirmation",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("assign", 6, 5, id="assign confirmed at once",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("assign-bulk", 6, 5, id="assign-bulk confirmed line",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("move", 6, 5, id="move from Am into Pro",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("reserve", 6, 5, id="mid-season confirmation into Pro's Reserve team",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
+        pytest.param("confirmation", 4, 3, id="limit lowered to 4",
+                     marks=pytest.mark.xfail(strict=True, reason=_XFAIL)),
         pytest.param("confirmation", 9, 7, id="limit raised to 9"),
     ],
 )
@@ -263,7 +270,7 @@ async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_t
     clock, in ISO 8601 with its UTC offset. Pro's sheet reads the set total for him, and Lewis's
     rows and total stand as they were. Where the total moved, one `ATTENDANCE_TOTAL_SET` entry is
     written on Pro under the admin, from 7 to the total with the limit, and the line "attendance
-    total in Pro: <@102> (Max) set to 5 (was 7), the auto-sack limit being 6" (its figures the
+    total in Pro: Max (`<@102>`) set to 5 (was 7), the auto-sack limit being 6" (its figures the
     case's) stands beneath the change's success line; where it did not move (the limit raised to
     9), neither is written though the cap is stored."""
     league = await _league(tmp_path)
@@ -544,7 +551,7 @@ async def test_a_second_auto_sack_and_return_sets_the_total_again(
     second auto-sack records the second return at the queue's clock. Two `ATTENDANCE_TOTAL_SET`
     entries stand, the first from 7 to 5 at the limit of 6 and the second from (a) 8 to 6 at 7 or
     (b) 5 to 3 at 4, and the second confirmation's log line carries "attendance total in Pro:
-    <@102> (Max) set to 6 (was 8), the auto-sack limit being 7" (its figures the case's)."""
+    Max (`<@102>`) set to 6 (was 8), the auto-sack limit being 7" (its figures the case's)."""
     league = await _league(tmp_path)
     await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
     await _return(league, "confirmation")
