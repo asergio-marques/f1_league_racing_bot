@@ -645,9 +645,9 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   preview deals one such row, save the attendance preview where it has none to deal: the standings
   preview the driver `fabricate_unseated_driver` picks, handed through
   `PreviewSources.standings_drawings`, and the attendance preview each driver attendance's rule
-  sanctions (`PreviewSources.attendance_sanctions`), at the round named or, at the division's last
-  round, at the latest round run before it (`build_attendance_preview`), none at a last round with
-  no earlier round run.
+  sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one
+  named, or at the round run before it where that is the division's last (`build_attendance_preview`);
+  the image specification's "Test data" says when a sanction is drawn.
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
