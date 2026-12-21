@@ -61,6 +61,7 @@ from leaguebot.attendance.services.scoring import attendance_recompute
 from leaguebot.attendance.services.sheet import sheet_posting
 from leaguebot.attendance.services.settings.attendance_settings import SPECS
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
+from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict, VerdictKind
@@ -162,13 +163,10 @@ async def penalty_change_warnings(
         recalculated_season, divisions = await _recalculated_on(db)
         if not divisions or recalculated_season != season_id:
             return None
-        row = await (await db.execute(
-            "SELECT no_rsvp_penalty, absent_penalty, no_show_penalty FROM attendance_config"
-        )).fetchone()
-        if row is None:
+        stored = await stored_penalties_on(db)
+        if stored is None:
             return None
-        held = [int(row["no_rsvp_penalty"] or 0), int(row["absent_penalty"] or 0),
-                int(row["no_show_penalty"] or 0)]
+        held = list(stored)
         index = _PENALTY_ORDER.index(setting)
         if held[index] == value:
             return None

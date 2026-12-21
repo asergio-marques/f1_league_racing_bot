@@ -13,8 +13,6 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 
-_UNBUILT = "#840: the penalties are not yet read through one function"
-
 
 async def _league(tmp_path, stored: tuple[int, int, int] | None) -> str:
     """A migrated database whose attendance configuration holds the no-RSVP, absent and no-show
@@ -33,7 +31,6 @@ async def _league(tmp_path, stored: tuple[int, int, int] | None) -> str:
     return db_path
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 @pytest.mark.parametrize(
     "stored, read",
     [
@@ -55,7 +52,6 @@ async def test_the_penalties_are_read_as_stored_or_as_none(tmp_path, stored, rea
         assert await stored_penalties_on(db) == read
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 @pytest.mark.parametrize(
     "stored, read",
     [

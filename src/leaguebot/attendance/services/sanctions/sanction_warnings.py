@@ -46,6 +46,7 @@ from typing import Any
 from leaguebot.attendance.models.attendance import CheckInAnswer, SeatKind
 from leaguebot.attendance.services.sanctions import attendance_sanctions
 from leaguebot.attendance.services.scoring import attendance_scoring
+from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.seasons.season_service import division_on, division_round_states_on
 from leaguebot.results.services.standings.standings_service import profiles_with_a_result_in_round_on
@@ -62,21 +63,6 @@ PENALTIES = "penalties"
 _MODES = (REVIEW, AMENDMENT, POINTS, PENALTIES)
 
 _APPROVED = (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
-
-
-async def _configured_penalties_on(db) -> tuple[int, int, int] | None:
-    """The (no-RSVP, absent, no-show) penalties as `distribute_attendance_points` reads them,
-    None where attendance has no configuration."""
-    row = await (await db.execute(
-        "SELECT no_rsvp_penalty, absent_penalty, no_show_penalty FROM attendance_config"
-    )).fetchone()
-    if row is None:
-        return None
-    return (
-        int(row["no_rsvp_penalty"] or 0),
-        int(row["absent_penalty"] or 0),
-        int(row["no_show_penalty"] or 0),
-    )
 
 
 def _pardon_type(pardon: Any) -> str:
@@ -114,7 +100,7 @@ async def projected_totals_on(
         round_id for round_id in approved if from_number <= states[round_id][0] <= latest_number
     ]
     simulated.sort(key=lambda round_id: states[round_id][0])
-    config = penalties if penalties is not None else await _configured_penalties_on(db)
+    config = penalties if penalties is not None else await stored_penalties_on(db)
     if config is None:
         return {}
 

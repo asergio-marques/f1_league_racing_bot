@@ -26,6 +26,7 @@ import aiosqlite
 
 from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType, SeatKind
 from leaguebot.framework.db.database import get_connection
+from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.seasons.season_service import (
     division_round_states_on,
@@ -334,22 +335,10 @@ async def distribute_attendance_points(
     ]
 
     # Load penalty config for this division's server.
-    cursor = await db.execute(
-        """
-        SELECT no_rsvp_penalty, absent_penalty, no_show_penalty
-        FROM attendance_config
-        """,
-    )
-    cfg_row = await cursor.fetchone()
-    if cfg_row is None:
+    penalties = await stored_penalties_on(db)
+    if penalties is None:
         log.warning("distribute_attendance_points: no attendance_config for division %s", division_id)
         return
-
-    penalties = (
-        int(cfg_row["no_rsvp_penalty"] or 0),
-        int(cfg_row["absent_penalty"] or 0),
-        int(cfg_row["no_show_penalty"] or 0),
-    )
 
     # The round's rows are attendance's, read once and sorted by the seat each records.
     cursor = await db.execute(
