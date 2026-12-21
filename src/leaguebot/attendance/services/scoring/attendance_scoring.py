@@ -1,12 +1,12 @@
 """A round's attendance and the points it confers.
 
 `record_attendance_from_results_on` and `record_attendance_from_results_full_recompute` mark who
-attended from the round's results, and `distribute_attendance_points` computes each charged
-driver's `points_awarded` and `total_points_after` and saves them, on the connection of the save
-that asks, which commits it. Who is charged is `scored_rows`': the drivers whose rows record the
-seat they held for the round, never the seats they hold now. `_shared_or_own` lends a read the
-connection it was handed, or opens one where it was handed none. Carrying the running total through the rounds after is
-`attendance_recompute`'s.
+attended from the round's results, and `distribute_attendance_points` computes each charged driver's
+`points_awarded` and `total_points_after` and saves them, on the connection of the save that asks,
+which commits it. Who is charged is `scored_rows`': the drivers whose rows record the seat they held
+for the round, never the seats they hold now. `_shared_or_own` lends a read the connection it was
+handed, or opens one where it was handed none. Carrying the running total through the rounds after
+is `attendance_recompute`'s.
 
 A total is the running sum of the driver's rounds, held at a row's ``total_cap`` where a return
 after an auto-sack set one (`carried_total`): the cap is a recorded fact, written by

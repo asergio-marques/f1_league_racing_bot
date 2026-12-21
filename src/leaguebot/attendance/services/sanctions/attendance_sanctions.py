@@ -118,11 +118,11 @@ async def owed_sanctions(
     who is passed over.
 
     The round judged is `_judged_round_on`'s: the division's latest approved round that is not its
-    last, from the subject on, and none at all, so no sanction, where the subject is the
-    division's last round (see there for the rule set). Each placed driver holding a committed
-    seat (a placement not yet confirmed is judged by none, `_owed_from_totals_on`) is judged on
-    their latest total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`),
-    whether or not they raced it. The first list holds a candidate for each placed driver whose
+    last, from the subject on, and none at all, so no sanction, where the subject is the division's
+    last round (see there for the rule set). Each placed driver holding a committed seat (a
+    placement not yet confirmed is judged by none, `_owed_from_totals_on`) is judged on their latest
+    total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`), whether
+    or not they raced it. The first list holds a candidate for each placed driver whose
     total is over a threshold and who is not already sanctioned: ``driver_profile_id``,
     ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
     FR-025), ``other_divisions``, the divisions an autosack reaches (issue #220), as the

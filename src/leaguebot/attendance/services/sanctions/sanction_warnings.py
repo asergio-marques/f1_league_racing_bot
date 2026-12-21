@@ -83,9 +83,10 @@ async def projected_totals_on(
     approved) to *latest_round_id*; empty where the round is not one of the division's live rounds.
     Each simulated round charges the drivers `attendance_scoring.scored_rows` names from its rows'
     recorded seats, as the writers do, in every mode, so a driver moved to Reserve since is still
-    projected for a round they held a full-time seat in. See the module for what each mode rebuilds. *pardons* are the staged pardons the review's and
-    the amendment's modes apply, and *penalties* the (no-RSVP, absent, no-show) values a penalty
-    change overrides the configuration with. Reads only."""
+    projected for a round they held a full-time seat in. See the module for what each mode rebuilds.
+    *pardons* are the staged pardons the review's and the amendment's modes apply, and *penalties*
+    the (no-RSVP, absent, no-show) values a penalty change overrides the configuration with. Reads
+    only."""
     if mode not in _MODES:
         raise ValueError(f"unknown projection mode {mode!r}")
     states = await division_round_states_on(db, division_id)

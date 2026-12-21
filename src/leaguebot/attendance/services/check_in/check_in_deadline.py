@@ -4,14 +4,14 @@ The deadline is asked by its timer, the restart and `/test-mode advance`. Each a
 division's seats as they stand when it is asked (`seats_at_deadline_of`), carried in the job's
 payload as `seats_at_deadline`: the bot changes seats only through its own queue, so those are
 the seats as they stood at the deadline, however long the job waits and however late it runs
-(a stopped queue, a restart with the job pending). Its `distribute` job places the reserves on
-the answers as they stood at the deadline (an answer saved after it is left out) and against
-those seats, records on every row of the call the seat its driver then held, and marks the call
-as run, in the one save; then `lock_call` takes the buttons off the call, and `announce`
-posts the placements, or the notice that none were needed, in the division's check-in channel,
-naming drivers by the same seats, recorded with that channel. A round whose deadline falls with no call standing has
-`close_without_call` instead, which closes its check-in, clears the answers kept for it and asks
-the clean-up.
+(a stopped queue, a restart with the job pending). Its `distribute` job places the reserves on the
+answers as they stood at the deadline (an answer saved after it is left out) and against those
+seats, records on every row of the call the seat its driver then held, and marks the call as run, in
+the one save; then `lock_call` takes the buttons off the call, and `announce` posts the placements,
+or the notice that none were needed, in the division's check-in channel, naming drivers by the same
+seats, recorded with that channel. A round whose deadline falls with no call standing has
+`close_without_call` instead, which closes its check-in, clears the answers kept for it and asks the
+clean-up.
 
 A refused lock or announcement stops the queue; a discarded announcement leaves the placements,
 and is not run again, since the call's mark says the deadline has run. `distribute` cannot be
