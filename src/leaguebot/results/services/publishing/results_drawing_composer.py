@@ -284,9 +284,10 @@ async def build_drawing(
     """Resolve one session into a ResultsDrawing, or raise ResultsDataError.
 
     A team is named by the team itself, never by its Discord role (#375), and found by its
-    shorthand (#381): nothing here asks Discord for a team. A driver's name and nationality are
-    read through core's readers, handed the hook signup answers. Whether a nationality is accepted is
-    asked of *drawing*, the image module's, through the same reader.
+    shorthand (#381): nothing here asks Discord for a team. A driver's name is read through core's
+    reader, handed the hook signup answers, and their nationality is the one their profile holds.
+    Whether a nationality is accepted is asked of *drawing*, the image module's, through core's
+    reader.
     """
     user_ids = [row.driver_user_id for row in driver_rows]
     team_ids = [row.team_instance_id for row in driver_rows]

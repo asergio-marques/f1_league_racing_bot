@@ -811,7 +811,7 @@ class TestModeCog(commands.Cog):
         division: str | None = None,
     ) -> None:
         """List every fake driver, or those seated in *division*, with its ID, state, the
-        nationality its signup gave and each seat it holds."""
+        driver's nationality and each seat it holds."""
         # A roster outgrows one Discord message somewhere past twenty drivers, and the listing
         # is then sent as several — so the reply is deferred and every page goes out through
         # followup.
