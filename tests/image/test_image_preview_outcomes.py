@@ -1114,7 +1114,8 @@ class TestAttendancePreview:
         penalties give a round (2, 3, 4 or 5) and the limit drawn is 10, the most a round confers
         twice over. At penalties of nothing, which confer no point, the preview scores at the
         defaults of 1, 1 and 1: every filled cell is 1 or 2 and the limit is 4. In every case one
-        row alone reaches the limit, standing on it, and both marks are drawn."""
+        row alone reaches the limit, standing on it, both marks are drawn, and every row's total
+        is the sum of the cells drawn beneath it."""
         from leaguebot.image.services.aspects.image_attendance_service import (
             MARK_ASSET_CLASS,
             MARK_NEAR,
@@ -1145,6 +1146,13 @@ class TestAttendancePreview:
         assert int(spec.text["limit_value"]) == limit
         totals = [int(spec.text.get(f"row_{n}_points") or 0) for n in rows]
         assert [total for total in totals if total >= limit] == [limit]
+        for n, total in zip(rows, totals):
+            drawn = [
+                int(value)
+                for name, value in spec.text.items()
+                if name.startswith(f"row_{n}_round_") and name.endswith("_points") and value
+            ]
+            assert total == sum(drawn), f"row {n} totals {total} over cells {drawn}"
         marks = {
             value
             for name, value in spec.image_data.items()
