@@ -573,9 +573,6 @@ async def test_a_second_auto_sack_and_return_sets_the_total_again(
     assert _detail(total, was, limit) in [row.strip() for row in second.splitlines()[1:]]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#840: a driver placed again but not yet committed is judged for a sanction"
-)
 async def test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction(tmp_path):
     """The league of the module docstring, Pro's round 2 since approved and round 3, raced two
     days ago, under review, Lewis having raced it. Max, on 7 in Pro over the auto-sack limit of

@@ -105,8 +105,9 @@ async def owed_sanctions(
 
     The round judged is `_judged_round_on`'s: the division's latest approved round that is not its
     last, from the subject on, and none at all, so no sanction, where the subject is the
-    division's last round (see there for the rule set). Each placed driver is judged on their
-    latest total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`),
+    division's last round (see there for the rule set). Each placed driver holding a committed
+    seat (a placement not yet confirmed is judged by none, `_owed_from_totals_on`) is judged on
+    their latest total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`),
     whether or not they raced it. The first list holds a candidate for each placed driver whose
     total is over a threshold and who is not already sanctioned: ``driver_profile_id``,
     ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
@@ -178,6 +179,11 @@ async def _owed_from_totals_on(
     and the signed-off passed over. Each candidate carries ``reserve``, whether the driver is in
     the Reserve team.
 
+    Only a driver whose placement is committed is judged: one placed again but not yet confirmed
+    stands outside the championship (core specification, Ongoing placements), holds no seat as
+    far as `TeamService.seat_holders_on` reads, is owed nothing and is never named, and so no
+    sack is tried that `judge_sack_on` would refuse.
+
     `sanction_owed` decides what each total owes (autosack supersedes autoreserve, FR-025, and a
     driver in the Reserve team is passed over for an autoreserve without a word, FR-026), and a
     driver over the autosack threshold who is signed off is set apart, not sanctioned. Both lists
@@ -187,10 +193,11 @@ async def _owed_from_totals_on(
     autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
     if not autoreserve_threshold and not autosack_threshold:
         return [], []
+    holding = {holder.profile_id for holder in await TeamService.seat_holders_on(db, division_id)}
     placed = [
         driver
         for driver in await TeamService.placed_drivers_on(db, division_id)
-        if driver.profile_id in totals
+        if driver.profile_id in totals and driver.profile_id in holding
     ]
 
     owed: list[dict] = []
