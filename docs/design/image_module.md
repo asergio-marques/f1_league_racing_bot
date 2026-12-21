@@ -83,8 +83,8 @@ sets. `/images config view` answers the gate's refusal and, beneath it, the swit
 `MODULE_OFF_REPLY`, so that `_module_gate` and the view cannot word it apart: a service holds them
 and the cog imports them, never the reverse). The view still records nothing, and the cog reads and
 words nothing of it. Both season reviews state the switch alone under their image section
-(`ImageDrawing.nationality_review_lines`), where `review_section` states it among the aspects while
-the module is on, so that the switch is stated once in either state. The default, on where the
+(`ImageDrawing.nationality_review_lines`), where `review_section` states it after the portrait
+settings while the module is on, so that the switch is stated once in either state. The default, on where the
 league holds no image configuration, is held by `image_config_service.nationality_accepted`, which
 `nationality_accepted_on`, the review's line, `season_config` and the report's line each ask, so
 that no reader restates it.
