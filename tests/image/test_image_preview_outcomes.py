@@ -1019,19 +1019,6 @@ class TestStandingsPreviewCountback:
 # ── Attendance (T024) ─────────────────────────────────────────────────────
 
 
-#: Why a case of the attendance preview fails until slice 5 of #840 is built.
-_PENALTIES_UNREAD = (
-    "#840: the attendance preview's cells are not yet the points attendance scores at the "
-    "league's penalties"
-)
-
-#: Why a case of the reserve test fails until slice 5 of #840 is built.
-_RESERVE_UNDRAWN = (
-    "#840: the attendance preview draws every reserve over every round run and asks "
-    "attendance to score nothing"
-)
-
-
 class TestAttendancePreview:
     async def test_the_sheet_is_drawn_for_the_named_round(self, bot, league):
         context = await _context(bot, round_number=2, require_teams=True)
@@ -1094,16 +1081,8 @@ class TestAttendancePreview:
     @pytest.mark.parametrize(
         ("stored", "cells", "limit"),
         [
-            pytest.param(
-                (1, 2, 3, 4), {2, 3, 4, 5}, 10,
-                marks=pytest.mark.xfail(strict=True, reason=_PENALTIES_UNREAD),
-                id="penalties-2-3-4",
-            ),
-            pytest.param(
-                (0, 2, 3, 4), {2, 3, 4, 5}, 10,
-                marks=pytest.mark.xfail(strict=True, reason=_PENALTIES_UNREAD),
-                id="penalties-2-3-4-attendance-off",
-            ),
+            pytest.param((1, 2, 3, 4), {2, 3, 4, 5}, 10, id="penalties-2-3-4"),
+            pytest.param((0, 2, 3, 4), {2, 3, 4, 5}, 10, id="penalties-2-3-4-attendance-off"),
             pytest.param((1, 0, 0, 0), {1, 2}, 4, id="penalties-nought-scored-at-defaults"),
         ],
     )
@@ -1166,16 +1145,8 @@ class TestAttendancePreview:
     @pytest.mark.parametrize(
         ("stored", "round_2_cell", "total"),
         [
-            pytest.param(
-                None, "1", 1,
-                marks=pytest.mark.xfail(strict=True, reason=_RESERVE_UNDRAWN),
-                id="defaults",
-            ),
-            pytest.param(
-                (1, 1, 1, 0), "", 0,
-                marks=pytest.mark.xfail(strict=True, reason=_RESERVE_UNDRAWN),
-                id="no-show-penalty-nought",
-            ),
+            pytest.param(None, "1", 1, id="defaults"),
+            pytest.param((1, 1, 1, 0), "", 0, id="no-show-penalty-nought"),
         ],
     )
     async def test_the_preview_draws_one_reserve_from_the_round_first_distributed_into(
@@ -1481,17 +1452,7 @@ class TestAttendancePreview:
             pytest.param("names-follow-teams", id="names-follow-teams"),
             pytest.param("names-against-teams", id="names-against-teams"),
             pytest.param("named-teams-against-names", id="named-teams-against-names"),
-            pytest.param(
-                "reserve-against-name",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason=(
-                        "#840: the attendance preview does not yet distribute a reserve into "
-                        "the latest round run on the no-show penalty"
-                    ),
-                ),
-                id="reserve-against-name",
-            ),
+            pytest.param("reserve-against-name", id="reserve-against-name"),
         ],
     )
     async def test_the_preview_draws_its_rows_in_the_sheet_s_order(
@@ -1690,14 +1651,7 @@ class TestAttendancePreview:
          "fabricate_standings_round_results"),
         (build_standings_preview, "standings_constructors_template",
          "fabricate_standings_round_results"),
-        pytest.param(
-            build_attendance_preview, "attendance_template", "fabricate_attendance_cases",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#840: the attendance preview does not yet choose its rounds from "
-                "attendance's cases",
-            ),
-        ),
+        (build_attendance_preview, "attendance_template", "fabricate_attendance_cases"),
     ],
     ids=["drivers", "constructors", "attendance"],
 )

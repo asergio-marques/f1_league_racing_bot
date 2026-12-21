@@ -741,7 +741,8 @@ def fabricate_attendance_cases(
     other total is composed exactly from the cases: where the penalties cannot make a target the
     greatest total below it they can is drawn. The second driver sits out the first round run
     where their total still composes over the rounds left, and one driver of the band has one
-    round a pardon waived in full, the case that confers nothing.
+    round a pardon waived in full, the case that confers nothing (one of the pair where a field
+    of more than four has no band driver, none in a field of four).
 
     **A reserve** among *reserves* (driver keys) holds no record, but the first of them, who is
     distributed into a seat for the latest round run and holds that round alone, as a posted sheet
@@ -804,8 +805,19 @@ def fabricate_attendance_cases(
         (case.key for case in full if case.pardoned and case.points == 0), None
     )
 
+    def layout(key: int, target: int, many: bool) -> tuple[list[int], list[int], bool]:
+        """The rounds *key* holds, the values composing *target* over them and whether they sit
+        out the first round: only the second driver does, and only where *target* still composes
+        over the rounds left."""
+        total, parts = _compose(target, values, len(ordinals), many=many)
+        if key == sat_out_key and len(ordinals) > 1:
+            rest_total, rest_parts = _compose(target, values, len(ordinals) - 1, many=many)
+            if rest_total == total:
+                return ordinals[1:], rest_parts, True
+        return ordinals, parts, False
+
+    entries: list[tuple[int, int, int]] = []  # position among the eligible, key, target
     band_position = 0
-    pardon_given = False
     for position, driver in enumerate(eligible):
         if position == 0 or role.get(driver.key) in ("limit", "standing"):
             continue
@@ -814,20 +826,30 @@ def fabricate_attendance_cases(
         else:
             target = band_targets[band_position % len(band_targets)]
             band_position += 1
-        many = position % 2 == 0
-        total, parts = _compose(target, values, len(ordinals), many=many)
-        held = ordinals
-        sat_out = False
-        if driver.key == sat_out_key and len(ordinals) > 1:
-            rest_total, rest_parts = _compose(target, values, len(ordinals) - 1, many=many)
-            if rest_total == total:
-                held, parts, sat_out = ordinals[1:], rest_parts, True
-        fill(driver.key, held, parts, position)
-        if pardoned_case and not pardon_given and not sat_out and driver.key not in role:
-            idle = [o for o in held if chosen[driver.key][o] == zero]
-            if idle:
-                chosen[driver.key][idle[0]] = pardoned_case
-                pardon_given = True
+        entries.append((position, driver.key, target))
+
+    # The round a pardon waived in full goes to the first driver of the band below the marks, or
+    # where the field has none to spare (a field of four is a driver holding nothing, the pair
+    # and the one on the limit) of the pair, in a round that otherwise confers nothing on them:
+    # the cell is empty and the total is the same. The round is left them by spreading the
+    # driver's points over as few rounds as they can be.
+    pardon_key = None
+    if pardoned_case is not None:
+        shortlist = [entry for entry in entries if entry[1] not in role]
+        if len(drivers) > 4:
+            shortlist += [entry for entry in entries if role.get(entry[1]) == "short"]
+        for _position, key, target in shortlist:
+            held, parts, sat_out = layout(key, target, many=False)
+            if not sat_out and len(parts) < len(held):
+                pardon_key = key
+                break
+
+    for position, key, target in entries:
+        held, parts, _sat_out = layout(key, target, many=position % 2 == 0 and key != pardon_key)
+        fill(key, held, parts, position)
+        if key == pardon_key and pardoned_case is not None:
+            idle = [ordinal for ordinal in held if chosen[key][ordinal] == zero]
+            chosen[key][idle[0]] = pardoned_case
 
     distributed = [case for case in cases if case.distributed and case.points < limit]
     reserve = next((driver for driver in drivers if driver.key in reserves), None)
