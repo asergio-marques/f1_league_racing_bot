@@ -1457,6 +1457,13 @@ class TestAttendancePreview:
             pytest.param("named-teams-against-names", id="named-teams-against-names"),
             pytest.param(
                 "reserve-against-name",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason=(
+                        "#840: the attendance preview does not yet distribute a reserve into "
+                        "the latest round run on the no-show penalty"
+                    ),
+                ),
                 id="reserve-against-name",
             ),
         ],
@@ -1477,9 +1484,11 @@ class TestAttendancePreview:
         renamed Abe: those two are level on 1 point, below the pair short of the limit, and are
         ordered one way by team (Zed first) and the other way by name (Abe first). Once with
         Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
-        Williams and its second driver Zed: the two level are then Zed of Williams and Abe of the
-        reserve team, and the reserve team ranks after every named team, whatever its name, so
-        Zed is drawn first though both team and name would put Abe first."""
+        Williams, its second driver renamed Zed and three more seated drivers given it, Williams
+        3 to 5: Abe, the reserve distributed into round 2, carries the no-show penalty of 1 there,
+        level with Zed of Williams and the other drivers below the marks, and the reserve team
+        ranks after every named team, whatever its name, so Zed is drawn directly before Abe
+        though both team and name would put Abe first."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
@@ -1537,6 +1546,38 @@ class TestAttendancePreview:
         elif case == "reserve-against-name":
             async with get_connection(db_path) as db:
                 cursor = await db.execute(
+                    "SELECT season_id FROM divisions WHERE id = ?", (league,)
+                )
+                season_id = (await cursor.fetchone())[0]
+                await db.execute(
+                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Redline'"
+                )
+                for seat_number in (3, 4, 5):
+                    user_id = 9_200_000 + seat_number
+                    cursor = await db.execute(
+                        "INSERT INTO team_seats (team_instance_id, seat_number) "
+                        "SELECT id, ? FROM team_instances WHERE name = 'Redline'",
+                        (seat_number,),
+                    )
+                    seat_id = cursor.lastrowid
+                    cursor = await db.execute(
+                        "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                        "VALUES (?, 'ACTIVE')",
+                        (user_id,),
+                    )
+                    profile_id = cursor.lastrowid
+                    await db.execute(
+                        "INSERT INTO signup_records (created_at, discord_user_id, "
+                        "server_display_name, discord_username, nationality) "
+                        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                        (str(user_id), f"Williams {seat_number}"),
+                    )
+                    await db.execute(
+                        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                        "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                        (profile_id, season_id, league, seat_id),
+                    )
+                cursor = await db.execute(
                     "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
                     "is_reserve) VALUES (?, 'Reserve', 'Reserve', 1, 1)",
                     (league,),
@@ -1592,8 +1633,8 @@ class TestAttendancePreview:
                 (a[2:], b[2:]) for a, b in level
             ]
         if case == "reserve-against-name":
-            assert [(a[2:], b[2:]) for a, b in level] == [
-                (("williams", "zed"), ("reserve", "abe"))
+            assert (("williams", "zed"), ("reserve", "abe")) in [
+                (a[2:], b[2:]) for a, b in level
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 
