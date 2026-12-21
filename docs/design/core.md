@@ -890,10 +890,9 @@ attaches it as `bot.image_drawing`. Its methods fall in six groups:
   lets out. Both reviews ask for the section through one helper of the season cog
   (`_build_image_review_section`), handed whether the module is on: `review_section` while it is,
   `nationality_review_lines` (the switch's line alone) while it is off, since the switch governs
-  whatever the module's own says. The helper is a stated exception to the catch-all rule, one for
-  both asks: a fault reading either is stated in core's words and the review goes on, and a
-  `SwitchNotSignedUp` is raised. *Rejected:* a second helper for the off section, which would be a
-  second catch-all to name for the same reason.
+  whatever the module's own says. The helper is one stated exception to the catch-all rule for
+  both asks, whose handling is `architecture.md`'s ("Errors and failures"). *Rejected:* a second
+  helper for the off section, which would be a second catch-all to name for the same reason.
 - **The fingerprint's part**: `artwork_signature`.
 - **The nationality switch**: `nationality_accepted_on(db)`, whether a driver's nationality is
   accepted at all, read on the connection the caller holds and whatever the image module's own
