@@ -1485,8 +1485,8 @@ class TestAttendancePreview:
         ordered one way by team (Zed first) and the other way by name (Abe first). Once with
         Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
         Williams, its second driver renamed Zed and three more seated drivers given it, Williams
-        3 to 5: Abe, the reserve distributed into round 2, carries the no-show penalty of 1 there,
-        level with Zed of Williams and the other drivers below the marks, and the reserve team
+        3 to 5: Abe, the reserve distributed into round 2, has an empty round 1 cell and carries
+        the no-show penalty of 1 in round 2, level with Zed of Williams, and the reserve team
         ranks after every named team, whatever its name, so Zed is drawn directly before Abe
         though both team and name would put Abe first."""
         from pathlib import Path
@@ -1636,6 +1636,9 @@ class TestAttendancePreview:
             assert (("williams", "zed"), ("reserve", "abe")) in [
                 (a[2:], b[2:]) for a, b in level
             ]
+            (abe,) = [n for n in range(1, len(rows) + 1) if rows[n - 1][3] == "abe"]
+            assert not spec.text.get(f"row_{abe}_round_1_points")
+            assert spec.text.get(f"row_{abe}_round_2_points") == "1"
         assert all(a[1:] <= b[1:] for a, b in level)
 
     async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
