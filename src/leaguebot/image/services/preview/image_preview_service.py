@@ -16,7 +16,7 @@ Nothing here writes. A preview leaves the league's records exactly as it found t
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -1091,6 +1091,19 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
     including the named one, and for none after it, so the emptying of a round yet to be run
     can be judged beside those already finalised.
 
+    **Whom the sheet marks Sacked is asked of attendance, never decided here** (#840): the
+    preview fabricates the totals and hands them to the module's rule, which names each driver
+    it would sanction and says whether the round sanctions anyone at all. A round named that is
+    itself cancelled is judged at the latest round run, as the sheet a league really sees stands
+    after it. Three cases follow:
+
+    - mid-season, the driver standing on the limit is sacked;
+    - at the division's last round with an earlier round run, nobody is newly sanctioned: the
+      driver on the limit is seated with the mark of the limit reached, and a further driver,
+      who reached it at the latest round run before, is still sacked and holds no record after
+      that round;
+    - at the last round with no earlier round run, nobody is sacked.
+
     **The driver marked Sacked is drawn holding no seat** (#713), as a posting draws one: a sacked
     driver holds none, and the preview deals that row as the qualifying preview deals a row with
     no tyre, so a template is judged beside "Unseated" and the team folder's fallback badge.
@@ -1134,28 +1147,72 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         for heading in headings
         if int(heading.number) <= int(round_obj.round_number) and not heading.cancelled
     ]
+    # The round the sheet stands after: the named one, or the latest round run where it is
+    # cancelled. Attendance says whether that round sanctions anyone, never the preview.
+    live = [int(heading.number) for heading in headings if not heading.cancelled]
+    number_of = {heading.ordinal: int(heading.number) for heading in headings}
+    judged_at = number_of[run_ordinals[-1]] if run_ordinals else int(round_obj.round_number)
+    judged = services.preview_sources.attendance_sanctions_judged_at(judged_at, live)
+    # Where nobody is sanctioned at the round, a sanction can only stand from the latest round
+    # run before it, and the limit is seeded from the rounds before it so that a driver can have
+    # reached it there.
+    standing_through = run_ordinals[-2] if not judged and len(run_ordinals) > 1 else None
     # The limit and the totals are fabricated together, so that the sheet carries a driver
-    # past the limit, one on it, one inside the near band and several clear of it however
-    # many rounds of the calendar have been run.
-    limit = fabricate_attendance_limit(run_ordinals)
+    # on the limit, two inside the near band and several clear of it however many rounds of the
+    # calendar have been run.
+    limit = fabricate_attendance_limit(
+        run_ordinals if standing_through is None else run_ordinals[:-1]
+    )
     reserve_teams = {
         team.name for team in context.teams if getattr(team, "is_reserve", False)
     }
-    # The driver sanctioned is the last the records are fabricated for, and is drawn holding no
-    # seat: so the last is a driver of a named team where the division has one, and the reserve
-    # team's row, the one a sheet marks by its team, is kept.
+    # The drivers on the limit are the last the records are fabricated for, and the one sanctioned
+    # is drawn holding no seat: so they are drivers of a named team where the division has them,
+    # and the reserve team's row, the one a sheet marks by its team, is kept.
     named = [d for d in context.drivers if (d.team_key or d.team_name) not in reserve_teams]
-    fielded = (
-        [d for d in context.drivers if d is not named[-1]] + [named[-1]]
-        if named
-        else list(context.drivers)
+    tail = named[-2:] if standing_through is not None else named[-1:]
+    fielded = [d for d in context.drivers if all(d is not t for t in tail)] + tail
+    records = fabricate_attendance_records(
+        fielded, run_ordinals, limit, standing_through=standing_through
     )
-    records = fabricate_attendance_records(fielded, run_ordinals, limit)
+    # Attendance's rule names the drivers sanctioned at the totals as the round stands, and
+    # again at the totals the sheet carried at the round a sanction stands from.
+    reserve_keys = {
+        d.key for d in context.drivers if (d.team_key or d.team_name) in reserve_teams
+    }
+
+    async def sanctions_at(totals: dict[int, int], round_number: int) -> dict[int, str]:
+        return services.preview_sources.attendance_sanctions(
+            totals,
+            reserve_keys,
+            autoreserve_threshold=None,
+            autosack_threshold=limit,
+            round_number=round_number,
+            live_round_numbers=live,
+        )
+
+    owed = await sanctions_at({record.key: record.total for record in records}, judged_at)
+    if standing_through is not None:
+        owed = {
+            **owed,
+            **await sanctions_at(
+                {
+                    record.key: sum(
+                        points or 0
+                        for ordinal, points in record.round_points.items()
+                        if ordinal <= standing_through
+                    )
+                    for record in records
+                },
+                number_of[standing_through],
+            ),
+        }
+    records = [replace(record, sanction=owed.get(record.key)) for record in records]
     # The drawing keeps the order it is handed, so the fabricated rows are put in the order
     # attendance gives its sheet: most points first, drivers level on points by team, then name.
     # A seat is ranked as the sheet ranks it: 1 for a driver of the reserve team, 0 for a named team.
     row_of = {record.key: record for record in records}
-    sacked = {record.key for record in records if record.sanction == "AUTOSACK"}
+    sacked = {key for key, kind in owed.items() if kind == "AUTOSACK"}
     seated = [d for d in context.drivers if d.key not in sacked]
     records = [
         row_of[key]

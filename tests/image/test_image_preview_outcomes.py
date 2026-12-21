@@ -1080,21 +1080,11 @@ class TestAttendancePreview:
                 (),
                 2,
                 id="round-2-run",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#840: two drivers stand on the limit after round 2, only one of "
-                    "them marked Sacked",
-                ),
             ),
             pytest.param(
                 (2,),
                 1,
                 id="round-2-cancelled",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#840: with round 1 the only round run, two drivers stand on the "
-                    "limit and only one of them is marked Sacked",
-                ),
             ),
         ],
     )
@@ -1147,10 +1137,6 @@ class TestAttendancePreview:
                     "team", spec.text[f"row_{n}_team_name"]
                 )
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the preview marks its own driver Sacked and never asks attendance",
-    )
     async def test_the_preview_marks_sacked_the_drivers_attendance_names(
         self, bot, league, monkeypatch
     ):
@@ -1218,11 +1204,6 @@ class TestAttendancePreview:
             pytest.param(1, (2, 3, 4), None, 1, id="only-round-run"),
             pytest.param(4, (2, 3, 4), None, 1, id="only-round-run-named-cancelled"),
         ],
-    )
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#840: the preview sacks a driver at the division's last round and draws no "
-        "sanction standing from an earlier one",
     )
     async def test_at_the_division_s_last_round_only_a_sanction_standing_from_an_earlier_round_is_drawn(
         self, bot, league, db_path, named_round, cancelled, standing_round, latest_round
