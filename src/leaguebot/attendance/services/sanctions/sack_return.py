@@ -59,6 +59,7 @@ from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons.season_service import division_on, division_rounds_in_order_on
 from leaguebot.framework.models.change import AuditRecord
 from leaguebot.framework.services.switches.module_service import ModuleService
+from leaguebot.framework.utils.member_names import member_named
 
 log = logging.getLogger(__name__)
 
@@ -161,19 +162,17 @@ async def _line_on(
 ) -> str:
     """The line stating a total set: ``attendance total in Pro: <@id> set to 5 (was 7), the
     auto-sack limit being 6``. The driver holds the seat the save just committed, so they are among
-    the division's seat holders. A fake driver's test name stands beside the mention; the mention
-    of any driver is named as the log channel names a member by the change's closing step
-    (`log_lines.name_mentions`), the save holding no guild to ask."""
+    the division's seat holders. A fake driver is named as every log line names one, "Tester
+    (<@id>)" (`member_named`, with their test name); the mention of a real driver is named as the
+    log channel names a member by the change's closing step (`log_lines.name_mentions`), the save
+    holding no guild to ask."""
     division = await division_on(db, seat.division_id)
     holders: dict[int, SeatHolder] = {
         holder.profile_id: holder
         for holder in await TeamService.seat_holders_on(db, seat.division_id)
     }
     user_id = holders[seat.profile_id].discord_user_id
-    driver = f"<@{user_id}>"
-    name = (await driver_test_names_on(db, [user_id])).get(user_id)
-    if name:
-        driver += f" ({name})"
+    driver = member_named((await driver_test_names_on(db, [user_id])).get(user_id), user_id)
     division_name = division.name if division is not None else str(seat.division_id)
     return (
         f"attendance total in {division_name}: {driver} set to {total} (was {was}), "
