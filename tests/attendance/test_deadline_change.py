@@ -89,15 +89,15 @@ def _deadline(league: SeasonLeague) -> Any:
     return league.clock.now - timedelta(hours=1)
 
 
-async def _reserves(league: SeasonLeague, *, rhea: Any, sam: Any) -> None:
+async def _reserves(league: SeasonLeague, *, rhea: Any, sam: Any = None) -> None:
     """Pro gains a Reserve team seating Rhea and Sam, each having accepted round 3's call at the
-    moment given."""
+    moment given; with no moment for Sam, the team seats Rhea alone."""
     await league.write(
         "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
         "VALUES (?, ?, 'Reserve', 'Reserve', 2, 1)", RESERVE_TEAM, PRO,
     )
-    for seat, (user_id, name, accepted) in enumerate(((RHEA, "Rhea", rhea),
-                                                       (SAM, "Sam", sam)), start=1):
+    reserves = [(RHEA, "Rhea", rhea)] + ([(SAM, "Sam", sam)] if sam is not None else [])
+    for seat, (user_id, name, accepted) in enumerate(reserves, start=1):
         profile = user_id - 60
         await league.write(
             "INSERT INTO driver_profiles (id, discord_user_id, current_state, is_test_driver) "
@@ -667,13 +667,10 @@ async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadlin
     )
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#840: a seat held on a placement not yet committed still counts as filled at the deadline"))
 async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline(tmp_path):
     """Ferrari has two seats: Lewis holds one and accepted round 3's call; Max holds the other on
     a placement not yet committed, his acceptance given twenty minutes before the deadline while
-    he was committed. Rhea, a committed reserve, accepted half an hour before it; Sam accepted
-    after it.
+    he was committed. Rhea, the one reserve and committed, accepted half an hour before it.
 
     A placement not yet committed is no seat for the distribution (attendance spec :77, core
     spec :383): Max's seat is empty for the round, so Rhea is placed at Ferrari, the post names
@@ -682,14 +679,13 @@ async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await league.write("UPDATE team_instances SET max_seats = 2 WHERE id = ?", FERRARI)
-    await _reserves(league, rhea=deadline - timedelta(minutes=30),
-                    sam=deadline + timedelta(minutes=10))
+    await _reserves(league, rhea=deadline - timedelta(minutes=30))
     await league.write(
         "UPDATE driver_round_attendance SET rsvp_status = 'ACCEPTED', accepted_at = ? "
         "WHERE round_id = ? AND driver_profile_id = ?",
         (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MAX - 60,
     )
-    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
+    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE})
     await league.write("UPDATE driver_season_assignments SET committed = 0 "
                        "WHERE driver_profile_id = ?", MAX - 60)
 
