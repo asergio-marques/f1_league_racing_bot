@@ -1025,6 +1025,12 @@ _PENALTIES_UNREAD = (
     "league's penalties"
 )
 
+#: Why a case of the reserve test fails until slice 5 of #840 is built.
+_RESERVE_UNDRAWN = (
+    "#840: the attendance preview draws every reserve over every round run and asks "
+    "attendance to score nothing"
+)
+
 
 class TestAttendancePreview:
     async def test_the_sheet_is_drawn_for_the_named_round(self, bot, league):
@@ -1161,27 +1167,42 @@ class TestAttendancePreview:
         assert (MARK_ASSET_CLASS, MARK_REACHED) in marks
         assert (MARK_ASSET_CLASS, MARK_NEAR) in marks
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "#840: the attendance preview draws every reserve over every round run and asks "
-            "attendance to score nothing"
-        ),
+    @pytest.mark.parametrize(
+        ("stored", "round_2_cell", "total"),
+        [
+            pytest.param(
+                None, "1", 1,
+                marks=pytest.mark.xfail(strict=True, reason=_RESERVE_UNDRAWN),
+                id="defaults",
+            ),
+            pytest.param(
+                (1, 1, 1, 0), "", 0,
+                marks=pytest.mark.xfail(strict=True, reason=_RESERVE_UNDRAWN),
+                id="no-show-penalty-nought",
+            ),
+        ],
     )
     async def test_the_preview_draws_one_reserve_from_the_round_first_distributed_into(
-        self, bot, league, db_path, monkeypatch
+        self, bot, league, db_path, monkeypatch, stored, round_2_cell, total
     ):
         """`/images test attendance` after round 2 of the Premier division, whose two teams seat
-        two drivers each and whose Reserve team seats two more, Reserve 1 and Reserve 2, with no
-        penalty configured, so the defaults of 1, 1 and 1 apply. One of the two reserves is drawn,
+        two drivers each and whose Reserve team seats two more, Reserve 1 and Reserve 2. With no
+        penalty configured the defaults of 1, 1 and 1 apply. One of the two reserves is drawn,
         distributed into a seat for round 2, the latest round run: their round 1 cell is empty
-        and their round 2 cell carries the no-show penalty, 1. The other reserve, never
-        distributed, holds no record and is not drawn. Attendance is asked to score the rounds
-        the preview chose, and exactly one round of one driver is one a pardon waived in full,
-        its cell drawn empty."""
+        and their round 2 cell carries the no-show penalty, 1, their total 1. With penalties of
+        1, 1 and 0 the reserve is still drawn, holding a total of 0, both cells empty. The other
+        reserve, never distributed, holds no record and is not drawn. Attendance is asked to
+        score the rounds the preview chose, and exactly one round of one driver is one a pardon
+        waived in full, its cell drawn empty."""
         from leaguebot.image.utils.svg_document import load_svg
 
         async with get_connection(db_path) as db:
+            if stored is not None:
+                await db.execute(
+                    "INSERT INTO attendance_config (id, module_enabled, no_rsvp_penalty, "
+                    "absent_penalty, no_show_penalty) VALUES (1, ?, ?, ?, ?)",
+                    stored,
+                )
             cursor = await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
                 "is_reserve) VALUES (?, 'Reserve', 'Reserve', 2, 1)",
@@ -1243,7 +1264,8 @@ class TestAttendancePreview:
         assert len(row_of) == len(context.drivers) - 1
         reserve_row = row_of[drawn_reserves[0]]
         assert not spec.text.get(f"row_{reserve_row}_round_1_points")
-        assert spec.text.get(f"row_{reserve_row}_round_2_points") == "1"
+        assert (spec.text.get(f"row_{reserve_row}_round_2_points") or "") == round_2_cell
+        assert int(spec.text.get(f"row_{reserve_row}_points") or 0) == total
 
         assert len(chosen_seen) == 1, "attendance was not asked once to score the rounds chosen"
         pardoned = [
