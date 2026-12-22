@@ -1694,16 +1694,33 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
     picture, with the fastest-lap block naming him.
 
 53. **A paste gone wrong.** **Do:** send step 51's qualifying again, for `Feature Qualifying`,
-    and press **Standard**. Then send step 52's race again **with its first two lines' driver and
-    team swapped**, so that it opens
+    and press **Standard**. Then send the following, step 52's race **with its first two lines'
+    driver and team swapped**, and press **Standard**:
 
     ```
     1, <@9000000000000000032>, FOX, 1:15:30.000, 1:21.900, N/A
     2, <@9000000000000000025>, ALP, +1.500, 1:21.800, N/A
+    3, <@9000000000000000027>, CHL, +3.000, 1:21.000, N/A
+    4, <@9000000000000000028>, DLT, +4.500, 1:21.850, N/A
+    5, <@9000000000000000038>, IND, +6.000, 1:21.950, N/A
+    6, <@9000000000000000030>, ECH, +7.500, 1:22.000, N/A
+    7, <@9000000000000000034>, GLF, +9.000, 1:22.050, N/A
+    8, <@9000000000000000036>, HTL, +10.500, 1:22.100, N/A
+    9, <@9000000000000000040>, JLT, +12.000, 1:22.150, N/A
+    10, <@9000000000000000042>, KLO, +13.500, 1:22.200, N/A
+    11, <@9000000000000000026>, ALP, +15.000, 1:22.250, N/A
+    12, <@9000000000000000029>, DLT, +16.500, 1:22.300, N/A
+    13, <@9000000000000000031>, ECH, +18.000, 1:22.350, N/A
+    14, <@9000000000000000033>, FOX, +19.500, 1:22.400, N/A
+    15, <@9000000000000000035>, GLF, +21.000, 1:22.450, N/A
+    16, <@9000000000000000041>, JLT, +22.500, 1:22.500, N/A
+    17, <@9000000000000000011>, BRV, +24.000, 1:22.550, N/A
+    18, <@9000000000000000044>, IND, +25.500, 1:22.600, N/A
+    19, <@9000000000000000045>, HTL, +1 Lap, 1:22.650, N/A
+    20, <@9000000000000000043>, KLO, DNF, N/A, N/A
     ```
 
-    and every other line is as step 52's, and press **Standard**. The paste is valid,
-    so the bot takes it: it is the manager who has the winner wrong.
+    The paste is valid, so the bot takes it: it is the manager who has the winner wrong.
 
     **Expect:** as step 40, for Division 2: four pictures in `#d2-results`, `Provisional
     Results`, the Feature Race won by Finn Fischer; the standings in `#d2-standings`; the penalty

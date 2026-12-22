@@ -359,7 +359,14 @@ is still on the server and no other setting took it, so it is not named either.
     - **Reply:** `❌ The Attendance module requires the Results & Standings module to be enabled first.`
     - **Log:** ``⛔ `/module enable` refused for <you> — The Attendance module requires the Results & Standings module to be enabled first.``
 
-16. **Do**, one after another: `/module enable` of `results`, `attendance`, `weather` and `images`.
+16. **Do**, one after another:
+
+    ```
+    /module enable module_name:results
+    /module enable module_name:attendance
+    /module enable module_name:weather
+    /module enable module_name:images
+    ```
 
     **Expect:**
     - **Reply**, for the first three, `✅ <Module> module enabled.`; for images:

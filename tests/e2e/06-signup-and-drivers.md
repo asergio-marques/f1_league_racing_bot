@@ -181,8 +181,13 @@ beneath.
        driver: Wade Walsh
      ```
 
-   **Then do** the same for `<@9000000000000000047>`, `<@9000000000000000048>` and
-   `<@9000000000000000049>`.
+   **Then do**, one after another:
+
+   ```
+   /signup start user:<@9000000000000000047>
+   /signup start user:<@9000000000000000048>
+   /signup start user:<@9000000000000000049>
+   ```
 
    **Expect**, for each, the same, with its own name and channel: Xavi Ximenez in
    `#xavi-ximenez-signup`, Yuri Yashin in `#yuri-yashin-signup` and Zeno Zappa in
@@ -750,7 +755,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
     - **Posts:** nothing: Yuri Yashin is not placed either.
 
-    **Then do** the same with the first line alone.
+    **Then do** `/driver assign-bulk` again, and submit the form with the sound line alone:
+
+    ```
+    <@9000000000000000048>, Division 1, Reserve
+    ```
 
     **Expect:**
     - **Reply:** `✅ Assigned **1** driver(s), **1** confirmed at once.`

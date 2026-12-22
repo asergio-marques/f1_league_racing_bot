@@ -68,12 +68,15 @@ magenta (`#FF00FF`).
 
 ### The files a league puts in place
 
-3. **Prepare the league's template folder by hand**, on the bot host, in a shell. It holds a
+3. **Prepare the league's template folder by hand**, on the bot host, in a shell opened in the bot's
+   checkout, the folder holding `src/` and `resources/`; its first line records the path for the steps
+   after. Keep the shell open to the end of the spec. The folder holds a
    copy of each of the sixteen templates the bot ships under its own name, a second copy named
    `e2e_<name>` whose heading rule is drawn green, and two files that are not usable templates:
 
    ```
-   mkdir -p <checkout>/resources/league/e2e/templates && cd <checkout>/resources/league/e2e/templates
+   CHECKOUT=$(pwd)
+   mkdir -p "$CHECKOUT/resources/league/e2e/templates" && cd "$CHECKOUT/resources/league/e2e/templates"
    for f in ../../../defaults/templates/*_template.svg; do
      name=$(basename "$f")
      cp "$f" "$name"
@@ -94,7 +97,7 @@ magenta (`#FF00FF`).
    | `e2e_broken.svg` | not well-formed: a `<g>` never closed | a malformed template |
    | `e2e_blank.svg` | a well-formed SVG with a canvas and nothing to fill | a drawing missing what a template must carry |
 
-   **Expect:** `ls <checkout>/resources/league/e2e/templates` lists the sixteen
+   **Expect:** `ls "$CHECKOUT/resources/league/e2e/templates"` lists the sixteen
    `<kind>_template.svg`, the sixteen `e2e_<kind>_template.svg`, `e2e_broken.svg` and
    `e2e_blank.svg` — 34 files. `grep -c 00C853 e2e_lineup_template.svg` prints
    `1`; `grep -c division_logo e2e_calendar_template.svg` prints `1`.
@@ -105,7 +108,7 @@ magenta (`#FF00FF`).
    underscore:
 
    ```
-   cd <checkout>/resources/league
+   cd "$CHECKOUT/resources/league"
    mkdir -p e2e/teams e2e/flags e2e/drivers e2e/tracks e2e/markers e2e/weather e2e/tyres e2e/division-logos
    box() { printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s"><rect width="%s" height="%s" fill="%s"/></svg>\n' "$2" "$3" "$2" "$3" "$2" "$3" "$4" > "$1"; }
    box e2e/teams/alp.svg 120 120 '#00C853'
@@ -129,7 +132,7 @@ magenta (`#FF00FF`).
    | `e2e/tyres` | `soft`, `medium`, `hard`, `intermediate`, `wet` (`.svg`) | 64 × 64 | every compound |
    | `e2e/division-logos` | `division_1.svg` | 88 × 88, the box `e2e_calendar_template.svg` gives it | a logo is keyed on the division's **name**; Division 2 is left without one on purpose |
 
-   **Expect:** `find <checkout>/resources/league/e2e -name '*.svg' -not -path '*/templates/*' | wc -l` prints `21`.
+   **Expect:** `find "$CHECKOUT/resources/league/e2e" -name '*.svg' -not -path '*/templates/*' | wc -l` prints `21`.
 
 ---
 
@@ -230,26 +233,25 @@ command checks the file it names. A filename is always a file **inside** the con
      ```
    - **Log:** the refusal line, its reason the reply's first line after `❌ `.
 
-   **Then do**, for each row in turn: the `/images template` command with the row's
-   `e2e_` filename, then the row's preview.
+   **Then do**, for each row in turn: its command, then its preview.
 
-   | Command | `<Label>` | Filename | Preview, and what turns green |
-   |---|---|---|---|
-   | `lineup` | Lineup | `e2e_lineup_template.svg` | `/images test lineup division:Division 1` — the one picture |
-   | `results-qualifying` | Results — qualifying | `e2e_results_qualifying_template.svg` | `/images test results division:Division 1 round:1` — the qualifying picture; the race picture is still red |
-   | `results-race` | Results — race | `e2e_results_race_template.svg` | the same preview — both pictures |
-   | `standings-drivers` | Standings — drivers | `e2e_standings_drivers_template.svg` | `/images test standings division:Division 1 round:1` — the drivers picture; constructors still red |
-   | `standings-constructors` | Standings — constructors | `e2e_standings_constructors_template.svg` | the same preview — both pictures |
-   | `attendance` | Attendance sheet | `e2e_attendance_template.svg` | `/images test attendance division:Division 1 round:1` |
-   | `rsvp` | Check-in call | `e2e_rsvp_template.svg` | `/images test rsvp division:Division 1 round:1` |
-   | `weather-p1` | Weather — phase 1 | `e2e_weather_p1_template.svg` | `/images test weather-p1 division:Division 1 round:1` |
-   | `weather-p2` | Weather — phase 2 (non-sprint) | `e2e_weather_p2_template.svg` | `/images test weather-p2 division:Division 1 round:1` (a Normal round) |
-   | `weather-p3` | Weather — phase 3 (non-sprint) | `e2e_weather_p3_template.svg` | `/images test weather-p3 division:Division 1 round:1` |
-   | `weather-p2-sprint` | Weather — phase 2 (sprint) | `e2e_weather_p2_sprint_template.svg` | `/images test weather-p2 division:Division 1 round:2` (the Sprint round) |
-   | `weather-p3-sprint` | Weather — phase 3 (sprint) | `e2e_weather_p3_sprint_template.svg` | `/images test weather-p3 division:Division 1 round:2` |
-   | `weather-mystery` | Weather — mystery notice | `e2e_weather_mystery_template.svg` | `/images test weather-mystery division:Division 1 round:3` |
-   | `verdicts` | Verdicts | `e2e_verdicts_template.svg` | `/images test verdict division:Division 1 round:1` — all five pictures |
-   | `verdict-banner` | Verdict banner | `e2e_verdict_banner_template.svg` | `/images test verdict-banner division:Division 1 round:1` |
+   | Command | `<Label>` | Preview, and what turns green |
+   |---|---|---|
+   | `/images template lineup filename:e2e_lineup_template.svg` | Lineup | `/images test lineup division:Division 1` — the one picture |
+   | `/images template results-qualifying filename:e2e_results_qualifying_template.svg` | Results — qualifying | `/images test results division:Division 1 round:1` — the qualifying picture; the race picture is still red |
+   | `/images template results-race filename:e2e_results_race_template.svg` | Results — race | `/images test results division:Division 1 round:1` again — both pictures |
+   | `/images template standings-drivers filename:e2e_standings_drivers_template.svg` | Standings — drivers | `/images test standings division:Division 1 round:1` — the drivers picture; constructors still red |
+   | `/images template standings-constructors filename:e2e_standings_constructors_template.svg` | Standings — constructors | `/images test standings division:Division 1 round:1` again — both pictures |
+   | `/images template attendance filename:e2e_attendance_template.svg` | Attendance sheet | `/images test attendance division:Division 1 round:1` |
+   | `/images template rsvp filename:e2e_rsvp_template.svg` | Check-in call | `/images test rsvp division:Division 1 round:1` |
+   | `/images template weather-p1 filename:e2e_weather_p1_template.svg` | Weather — phase 1 | `/images test weather-p1 division:Division 1 round:1` |
+   | `/images template weather-p2 filename:e2e_weather_p2_template.svg` | Weather — phase 2 (non-sprint) | `/images test weather-p2 division:Division 1 round:1` (a Normal round) |
+   | `/images template weather-p3 filename:e2e_weather_p3_template.svg` | Weather — phase 3 (non-sprint) | `/images test weather-p3 division:Division 1 round:1` |
+   | `/images template weather-p2-sprint filename:e2e_weather_p2_sprint_template.svg` | Weather — phase 2 (sprint) | `/images test weather-p2 division:Division 1 round:2` (the Sprint round) |
+   | `/images template weather-p3-sprint filename:e2e_weather_p3_sprint_template.svg` | Weather — phase 3 (sprint) | `/images test weather-p3 division:Division 1 round:2` |
+   | `/images template weather-mystery filename:e2e_weather_mystery_template.svg` | Weather — mystery notice | `/images test weather-mystery division:Division 1 round:3` |
+   | `/images template verdicts filename:e2e_verdicts_template.svg` | Verdicts | `/images test verdict division:Division 1 round:1` — all five pictures |
+   | `/images template verdict-banner filename:e2e_verdict_banner_template.svg` | Verdict banner | `/images test verdict-banner division:Division 1 round:1` |
 
    **Expect**, for each command:
    - **Reply:**
@@ -263,7 +265,8 @@ command checks the file it names. A filename is always a file **inside** the con
        <Label> template: <filename> (was <the shipped filename>)
      ```
 
-   where `<the shipped filename>` is the row's filename without `e2e_`.
+   where `<command>` and `<filename>` are the row's, and `<the shipped filename>` its filename
+   without `e2e_`.
 
    and for each preview, every `✅` line and no `❌`, the rule under the heading of the
    pictures named **green** and every other part of them as before the change. A weather
@@ -410,11 +413,11 @@ nothing and raises no notice.
 12. **A fallback of the league's own.** Make one by hand, in the shell of step 4:
 
     ```
-    cd <checkout>/resources/league
+    cd "$CHECKOUT/resources/league"
     box e2e/teams/fallback.svg 120 120 '#FF00FF'
     ```
 
-    (`box` as step 4 defined it; in a new shell, define it again.) Run no command.
+    (`box` and `CHECKOUT` as steps 3 and 4 set them; in a new shell, set them again.) Run no command.
 
     **Do:** `/images test lineup division:Division 1`
 
@@ -453,8 +456,18 @@ nothing and raises no notice.
 
 ### A folder that is not there
 
-14. **Do**, once for each of the eight commands in the table above:
-    `/images config <command> directory:resources/league/e2e/nowhere`
+14. **Do**, one after another:
+
+    ```
+    /images config track-image-directory directory:resources/league/e2e/nowhere
+    /images config team-image-directory directory:resources/league/e2e/nowhere
+    /images config flag-directory directory:resources/league/e2e/nowhere
+    /images config driver-image-directory directory:resources/league/e2e/nowhere
+    /images config marker-directory directory:resources/league/e2e/nowhere
+    /images config weather-icon-directory directory:resources/league/e2e/nowhere
+    /images config tyre-directory directory:resources/league/e2e/nowhere
+    /images config division-logo-directory directory:resources/league/e2e/nowhere
+    ```
 
     **Expect**, for each: the answer above, the value `resources/league/e2e/nowhere`, with
     `⚠️ Nothing is there yet — files placed there later will be picked up.` and
@@ -489,8 +502,20 @@ nothing and raises no notice.
 
 ### Back to the default folders
 
-15. Set each of the eight back to its shipped default, `/images config <command>
-    directory:<shipped default>`, which answers `✅ Resolves.`
+15. **Do**, to set each of the eight back to its shipped default, one after another:
+
+    ```
+    /images config track-image-directory directory:resources/league/tracks
+    /images config team-image-directory directory:resources/league/teams
+    /images config flag-directory directory:resources/league/flags
+    /images config driver-image-directory directory:resources/league/drivers
+    /images config marker-directory directory:resources/league/markers
+    /images config weather-icon-directory directory:resources/league/weather
+    /images config tyre-directory directory:resources/league/tyres
+    /images config division-logo-directory directory:resources/league/division-logos
+    ```
+
+    **Expect**, for each: the answer above with `✅ Resolves.`
 
     **Then do:** `/images test lineup division:Division 1`, then
     `/images test calendar division:Division 1`
@@ -503,11 +528,13 @@ nothing and raises no notice.
 16. **What a league ordinarily does: drop a file in.** By hand, with no command:
 
     ```
-    cp <checkout>/resources/league/e2e/teams/alp.svg <checkout>/resources/league/teams/alp.svg
+    cd "$CHECKOUT/resources/league"
+    [ -e teams/alp.svg ] && mv teams/alp.svg ~/alp.svg.league-backup
+    cp e2e/teams/alp.svg teams/alp.svg
     ```
 
-    If `resources/league/teams/alp.svg` is there already, move it aside first and put it back
-    in Part G.
+    The second line sets the league's own badge aside, outside the checkout, where it has one; step
+    31 puts it back.
 
     **Do:** `/images test lineup division:Division 1`
 
@@ -857,12 +884,13 @@ The configuration is the next restore's to put back. The files are not.
 31. **Take the spec's files out**, by hand, on the bot host:
 
     ```
-    cd <checkout>/resources/league
+    cd "$CHECKOUT/resources/league"
     rm -r e2e
     rm teams/alp.svg
+    [ -e ~/alp.svg.league-backup ] && mv ~/alp.svg.league-backup teams/alp.svg
     ```
 
-    and put back any `teams/alp.svg` set aside in step 16.
+    The last line puts back the badge step 16 set aside, where there was one.
 
     **Expect:** `resources/league/e2e` is gone, the templates with it, so no preview draws until the base
     is restored; `resources/league/teams` holds what it held before step 16.

@@ -75,7 +75,10 @@ round anything it has already been given.
 3. **A moment past the call but before the last notice.** The call goes out five days before
    the race and the last notice 24 hours before it, so a race two days from now has its call
    already due and its last notice still to come. **Do:**
-   `/round amend division_name:Division 1 round_number:1 scheduled_at:<now + 2 days, in UTC, as YYYY-MM-DDTHH:MM:00>`
+   `/round amend division_name:Division 1 round_number:1 scheduled_at:<two days from now>`
+
+   The moment is the one value that depends on the day of the run. This prints it, in UTC, on the bot
+   host: `date -u -d '+2 days' +%Y-%m-%dT%H:%M:00`
 
    **Expect:**
    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
@@ -111,7 +114,9 @@ round anything it has already been given.
 
 ### Amendments that go through
 
-5. **The date.** **Do** step 4's command again, and within two minutes press **✏️ Amend round 2**.
+5. **The date.** **Do** step 4's command again,
+   `/round amend division_name:Division 1 round_number:2 scheduled_at:2035-03-22T20:00:00`, and within
+   two minutes press **✏️ Amend round 2**.
 
    **Expect:**
    - **Reply:** the confirmation of step 4.
@@ -435,7 +440,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       with nothing beneath: no call was posted, so there is no check-in to record. Any notice
       block for the calendar.
 
-21. **A repeat.** **Do** step 20's command again.
+21. **A repeat.** **Do** step 20's command again: `/round cancel division_name:Division 2 round_number:3`
 
     **Expect:**
     - **Reply:** `❌ Round 3 in **Division 2** is already cancelled.`

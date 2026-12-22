@@ -155,7 +155,8 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
      ```
    - Nothing applied: the good line, `1, 26`, is not saved either. A paste is all or nothing.
 
-   **Then do** the same with the table put right:
+   **Then do** `/results config bulk-session name:Test Ladder session:Feature Race` again, and paste
+   the table put right:
 
    ```
    2, 18

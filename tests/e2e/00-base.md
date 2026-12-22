@@ -248,12 +248,21 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The image outputs
 
-13. **Do**, once for each of the nine `aspect` choices, in this order: `Calendar`, `Lineup`,
-    `Session results`, `Standings`, `Attendance sheet`, `Check-in call`, `Weather forecasts`,
-    `Verdicts`, `Verdict banner` —
-    `/images config toggle aspect:<choice>`
+13. **Do**, one after another:
 
-    **Expect**, for each, `<Label>` being the choice's name as listed:
+    ```
+    /images config toggle aspect:Calendar
+    /images config toggle aspect:Lineup
+    /images config toggle aspect:Session results
+    /images config toggle aspect:Standings
+    /images config toggle aspect:Attendance sheet
+    /images config toggle aspect:Check-in call
+    /images config toggle aspect:Weather forecasts
+    /images config toggle aspect:Verdicts
+    /images config toggle aspect:Verdict banner
+    ```
+
+    **Expect**, for each, `<Label>` being the aspect named:
     - **Reply:** `✅ **<Label>** image output **enabled**.`
     - **Log:**
       ```
@@ -622,10 +631,26 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The division channels
 
-28. **Do**, for **Division 1**, each command of the table below with `name:Division 1` and
-    the `#d1-` channel it names.
+28. **Do**, for **Division 1**, one after another:
 
-    | Do | Reply | Log, first line |
+    ```
+    /division calendar-channel name:Division 1 channel:#d1-calendar
+    /division lineup-channel name:Division 1 channel:#d1-lineup
+    /weather channel name:Division 1 channel:#d1-weather
+    /results channel results name:Division 1 channel:#d1-results
+    /results channel standings name:Division 1 channel:#d1-standings
+    /results channel verdicts name:Division 1 channel:#d1-verdicts
+    /attendance channel rsvp name:Division 1 channel:#d1-rsvp
+    /attendance channel attendance name:Division 1 channel:#d1-attendance
+    ```
+
+    **Expect**, for each row: the **Reply**, and a **Log** line of three lines, the first as the table gives it, then:
+    ```
+      division: Division 1
+      channel: #<the channel's name, e.g. d1-calendar> (was not set)
+    ```
+
+    | Command | Reply | Log, first line |
     |---|---|---|
     | `/division calendar-channel name:Division 1 channel:#d1-calendar` | `✅ Calendar channel for **Division 1** set to <#<d1-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
     | `/division lineup-channel name:Division 1 channel:#d1-lineup` | `✅ Lineup channel for **Division 1** set to <#<d1-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
@@ -636,16 +661,35 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     | `/attendance channel rsvp name:Division 1 channel:#d1-rsvp` | `✅ RSVP channel for **Division 1** set to <#<d1-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
     | `/attendance channel attendance name:Division 1 channel:#d1-attendance` | `✅ Attendance channel for **Division 1** set to <#<d1-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
 
+29. **Do**, for **Division 2**, one after another:
+
+    ```
+    /division calendar-channel name:Division 2 channel:#d2-calendar
+    /division lineup-channel name:Division 2 channel:#d2-lineup
+    /weather channel name:Division 2 channel:#d2-weather
+    /results channel results name:Division 2 channel:#d2-results
+    /results channel standings name:Division 2 channel:#d2-standings
+    /results channel verdicts name:Division 2 channel:#d2-verdicts
+    /attendance channel rsvp name:Division 2 channel:#d2-rsvp
+    /attendance channel attendance name:Division 2 channel:#d2-attendance
+    ```
+
     **Expect**, for each row: the **Reply**, and a **Log** line of three lines, the first as the table gives it, then:
     ```
-      division: Division 1
-      channel: #<the channel's name, e.g. d1-calendar> (was not set)
+      division: Division 2
+      channel: #<the channel's name, e.g. d2-calendar> (was not set)
     ```
 
-29. **Do** step 28 again for **Division 2**: every command with `name:Division 2` and the
-    matching `#d2-` channel.
-
-    **Expect:** as step 28, with `Division 2` and the `#d2-` channels throughout.
+    | Command | Reply | Log, first line |
+    |---|---|---|
+    | `/division calendar-channel name:Division 2 channel:#d2-calendar` | `✅ Calendar channel for **Division 2** set to <#<d2-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
+    | `/division lineup-channel name:Division 2 channel:#d2-lineup` | `✅ Lineup channel for **Division 2** set to <#<d2-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
+    | `/weather channel name:Division 2 channel:#d2-weather` | `✅ Weather forecast channel for **Division 2** set to <#<d2-weather id>>.` | `<you> \| /weather channel \| Success` |
+    | `/results channel results name:Division 2 channel:#d2-results` | `✅ Results channel for **Division 2** set to <#<d2-results id>>.` | `<you> \| /results channel results \| Success` |
+    | `/results channel standings name:Division 2 channel:#d2-standings` | `✅ Standings channel for **Division 2** set to <#<d2-standings id>>.` | `<you> \| /results channel standings \| Success` |
+    | `/results channel verdicts name:Division 2 channel:#d2-verdicts` | `✅ Verdicts channel for **Division 2** set to <#<d2-verdicts id>>.` | `<you> \| /results channel verdicts \| Success` |
+    | `/attendance channel rsvp name:Division 2 channel:#d2-rsvp` | `✅ RSVP channel for **Division 2** set to <#<d2-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
+    | `/attendance channel attendance name:Division 2 channel:#d2-attendance` | `✅ Attendance channel for **Division 2** set to <#<d2-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
 
 ---
 
