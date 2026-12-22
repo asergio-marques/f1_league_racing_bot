@@ -1565,7 +1565,6 @@ async def test_the_builder_signs_signup_up_to_a_confirmation_refused_after_resul
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#746: attendance signs up to no confirmation yet")
 async def test_the_builder_signs_attendance_up_to_a_confirmation_refused_after_signup(
     tmp_path, monkeypatch
 ):

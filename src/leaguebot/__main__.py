@@ -236,11 +236,13 @@ def _make_hooks(bot: LeagueBot) -> None:
 
 def _sign_up_to_confirmation_refused(bot: LeagueBot) -> None:
     """Make the hook a season's confirmation is refused through, and sign each module up to it, in
-    the order core reads the refusals: results', then signup's. Each is handed the league's modules,
-    then the season and which confirmation is judged, and checks its own switch."""
+    the order core reads the refusals: results', signup's, then attendance's. Each is handed the
+    league's modules, then the season and which confirmation is judged, and checks its own
+    switch."""
     bot.confirmation_refused = AwaitedHook()
     results_wiring.sign_up_to_confirmation_refused(bot)
     signup_wiring.sign_up_to_confirmation_refused(bot)
+    attendance_wiring.sign_up_to_confirmation_refused(bot)
 
 
 def _sign_up_to_round_windows(bot: LeagueBot) -> None:

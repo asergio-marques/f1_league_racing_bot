@@ -49,7 +49,6 @@ async def _refusals(tmp_path, confirmation, *, attendance=True, threshold=5, rol
     return await read_refusals(bot.confirmation_refused, SEASON_ID, confirmation)
 
 
-@pytest.mark.xfail(strict=True, reason="#746: attendance refuses no confirmation yet")
 @pytest.mark.parametrize("confirmation", list(Confirmation), ids=lambda each: each.value)
 async def test_auto_reserve_with_no_reserve_role_refuses_every_confirmation(tmp_path, confirmation):
     """Attendance is on, auto-reserve is set at 5 points and the Reserve team has no role. The
@@ -65,7 +64,6 @@ async def test_auto_reserve_with_no_reserve_role_refuses_every_confirmation(tmp_
         assert refusal.reason
 
 
-@pytest.mark.xfail(strict=True, reason="#746: attendance signs up to no confirmation yet")
 @pytest.mark.parametrize("confirmation", list(Confirmation), ids=lambda each: each.value)
 @pytest.mark.parametrize(
     "standing",

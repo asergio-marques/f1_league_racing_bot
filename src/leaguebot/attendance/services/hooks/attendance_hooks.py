@@ -1,10 +1,12 @@
-"""What attendance gives core's hooks: its deletes, its leads for a round and its part of a review.
+"""What attendance gives core's hooks: its deletes, its leads for a round, its part of a review
+and its refusal of a season's confirmation.
 
 Core declares the hooks and attendance signs up to them in its wiring (architecture.md, "How
 modules and core fit together"). Each delete clears attendance's own rows on the connection core's
 delete was handed and commits nothing; the readers give core attendance's leads for a round, its
 lead times, its section of a season's review and the channel lines the placements review shows,
-and the ids of the messages it holds a record of, for the test-mode purge to leave.
+and the ids of the messages it holds a record of, for the test-mode purge to leave; and
+`confirmation_refusals` refuses a season confirmed with auto-reserve on and no Reserve role.
 """
 
 from __future__ import annotations
@@ -20,11 +22,15 @@ from leaguebot.attendance.services.check_in.attendance_config_service import Att
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads
 from leaguebot.attendance.models.attendance import AttendanceWindows
 from leaguebot.core.models.round import RoundLead
+from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, Refusal
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
 from leaguebot.core.services.seasons.approval_checks import channel_fault
 from leaguebot.attendance.services.settings.division_channels import CHANNELS, channel_needs
 
 if TYPE_CHECKING:
+    import discord
+
+    from leaguebot.core.services.drivers.team_role_service import TeamRoleService
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
@@ -125,6 +131,42 @@ async def lead_times(
         last_notice_hours=config.rsvp_last_notice_hours,
         deadline_hours=config.rsvp_deadline_hours,
     )
+
+
+async def confirmation_refusals(
+    modules: "ModuleService",
+    service: AttendanceService,
+    roles: "TeamRoleService",
+    season_id: int,
+    confirmation: Confirmation,
+    guild: "discord.Guild | None" = None,
+) -> list[Refusal]:
+    """What attendance refuses a season's confirmation on: auto-reserve on while the Reserve team
+    has no role. Such a league runs without reserves, so there is nowhere to move a driver.
+
+    Subscribed to core's `confirmation_refused`, after signup's, and handing nothing while
+    attendance is off. Each of the three confirmations is refused, naming both ways out. It judges
+    nothing on the server, so *guild*, which the hook hands every subscriber, is not read, and the
+    setting is the league's, so *season_id* is not either. Reads only.
+    """
+    if not await modules.is_enabled(SWITCH_KEY):
+        return []
+    config = await service.get_config()
+    if config is None or not config.autoreserve_threshold or await roles.runs_reserves():
+        return []
+    off = "`/attendance config autoreserve 0`"
+    role = "`/team modify team:Reserve`"
+    standing = "auto-reserve is on while the Reserve team has no role"
+    if confirmation is Confirmation.REVIEW:
+        return [Refusal(
+            "⛔ **Auto-reserve is on while the Reserve team has no role.** The season is **not** "
+            f"offered for approval while that stands — switch it off with {off} or give the "
+            f"team a role with {role}, then run `/season placements-review` again."
+        )]
+    if confirmation is Confirmation.APPROVAL:
+        reason = f"{standing}:\n• switch it off with {off}, or give the team a role with {role}."
+        return [Refusal(f"❌ Season cannot be approved — {reason}", reason)]
+    return [Refusal(f"Auto-reserve is on while the Reserve team has no role — {off} or {role}.")]
 
 
 async def review_section(

@@ -72,6 +72,19 @@ def sign_up_to_round_leads(bot: "LeagueBot") -> None:
     ))
 
 
+def sign_up_to_confirmation_refused(bot: "LeagueBot") -> None:
+    """Sign attendance's refusal of a season's confirmation, while auto-reserve is on and the
+    Reserve team has no role, up to the hook it is refused through, after signup's: handed the
+    league's modules, attendance's service and the team role service, then the season, which
+    confirmation is judged and the server. Attendance checks its own switch."""
+    from leaguebot.attendance.services.hooks import attendance_hooks
+
+    bot.confirmation_refused.subscribe(partial(
+        attendance_hooks.confirmation_refusals,
+        bot.module_service, bot.attendance_service, bot.team_role_service,
+    ))
+
+
 def sign_up_to_review_sections(bot: "LeagueBot") -> None:
     """Sign attendance's section up to the hook a season review gathers its lines through: handed
     which review is gathered, the season and its divisions, it checks its own switch."""
