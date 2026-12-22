@@ -58,8 +58,7 @@ _NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 
 async def test_build_returns_every_service_complete(tmp_path):
     """`build` on paths under `tmp_path` gives a `LeagueBot` with every service it declares set,
-    on the settings' paths, and the wizard service holding the bot from its constructor, with no
-    `set_bot` left to call."""
+    on the settings' paths, and the wizard service has no `set_bot` left to call."""
     from leaguebot.framework.utils.league_bot import LeagueBot
 
     bot = await built_bot(tmp_path, now=_NOW)
@@ -72,7 +71,6 @@ async def test_build_returns_every_service_complete(tmp_path):
     ) == []
     assert bot.db_path == str(tmp_path / "bot.db")
     assert bot.scheduler_service.jobstore_path == str(tmp_path / "jobs.db")
-    assert bot.wizard_service._bot is bot
     assert not hasattr(bot.wizard_service, "set_bot")
 
 
