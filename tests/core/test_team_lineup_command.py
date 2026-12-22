@@ -227,8 +227,6 @@ async def test_every_division_is_listed_in_tier_order(tmp_path):
     [
         pytest.param(
             False, "Seat 1: `_lewis_`", id="private",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: a private lineup does not yet give names in code"),
         ),
         pytest.param(True, "Seat 1: _lewis_", id="public"),
     ],

@@ -252,8 +252,6 @@ async def test_channel_presence_answers_only_what_discord_proves(found, denied, 
             ["**`Alice`** — not yet placed", "**`Bob`** — awaiting approval",
              "**`3`** — correcting their signup"],
             id="for a refusal",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: the unsettled signups cannot yet be asked for in code"),
         ),
     ],
 )

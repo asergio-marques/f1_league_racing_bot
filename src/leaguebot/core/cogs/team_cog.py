@@ -30,7 +30,7 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
 from leaguebot.framework.utils.log_lines import drawn_notices_section, refuse
 from leaguebot.framework.utils.member_names import interaction_member
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import as_written, chunk_message
 
 log = logging.getLogger(__name__)
 
@@ -550,7 +550,14 @@ class TeamCog(commands.Cog):
                         uid = filled.get(seat_num)
                         if uid:
                             member = interaction.guild.get_member(int(uid)) if interaction.guild else None
-                            driver_str = member.display_name if member else uid
+                            driver_str = uid
+                            if member:
+                                # A public lineup is read by the league's members, so it keeps
+                                # the name plain.
+                                driver_str = (
+                                    member.display_name if public
+                                    else as_written(member.display_name)
+                                )
                         else:
                             driver_str = "*(empty)*"
                         lines.append(f"    Seat {seat_num}: {driver_str}")

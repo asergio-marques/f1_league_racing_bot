@@ -77,7 +77,7 @@ from leaguebot.core.utils.channel_guard import league_admin_only, changes_nothin
 from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.utils.messages import chunk_message, paginate_fenced
+from leaguebot.utils.messages import as_written, chunk_message, paginate_fenced
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
 from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView, ConfirmOrKeepView
 from leaguebot.framework.utils.log_lines import refuse
@@ -557,7 +557,8 @@ class TestModeCog(commands.Cog):
             return
 
         locked = backup_service.set_lock(
-            db_path, who=interaction.user.display_name, now=self.bot.change_queue.now()
+            db_path, who=as_written(interaction.user.display_name),
+            now=self.bot.change_queue.now()
         )
         await interaction.followup.send(
             "🔒 Locked. `/test-mode backup save` will refuse to overwrite it until you "

@@ -231,6 +231,7 @@ async def confirm_mid_season_placements(
         db_path, season.id, interaction.guild,
         driver_names_read=driver_names_read,
         division_channel_faults_read=division_channel_faults_read,
+        in_code=True,
     )
     faults = [
         *(f"Unsettled signup: {line}" for line in unsettled),
@@ -616,6 +617,7 @@ async def approve_season(
         db_path, season.id, interaction.guild,
         driver_names_read=driver_names_read,
         division_channel_faults_read=division_channel_faults_read,
+        in_code=True,
     )
     if unsettled or channel_faults:
         bullets = "\n".join(f"- {line}" for line in [*unsettled, *channel_faults])

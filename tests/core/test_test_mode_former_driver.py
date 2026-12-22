@@ -170,7 +170,6 @@ def _doing(value: bool, name: str = "Racer") -> str:
         pytest.param(False, True, "fake driver", id="a fake driver by its mention"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: the former-driver replies do not yet give the name in code")
 async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     league, former, value, named_by
 ):
@@ -379,7 +378,6 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the former-driver replies do not yet give the name in code")
 async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     """The server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs the
     command for Racer with true, and the audit entry's write fails on the database as the queue
@@ -414,7 +412,6 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the former-driver replies do not yet give the name in code")
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The

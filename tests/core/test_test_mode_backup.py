@@ -421,7 +421,6 @@ async def test_a_locked_backup_refuses_the_save(live):
 # ── Lock ──────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the lock does not yet keep its owner's name in code")
 async def test_lock_toggles_and_says_which_way(live):
     """The lock is stamped with the change queue's clock, the bot's clock, not the host's, and
     names who set it in code."""

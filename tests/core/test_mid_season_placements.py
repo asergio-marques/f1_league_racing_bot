@@ -240,7 +240,6 @@ async def test_confirming_returns_the_season_to_ongoing(db_path):
     assert await _uncommitted(db_path) == ["1002"]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the refusal to confirm does not yet give names in code")
 async def test_confirming_refuses_while_a_signup_is_unsettled(db_path):
     """Racer (1003) signed up and is not yet placed. A manager presses ✅ Confirm placements:
     nothing is confirmed, and the refusal, seen by the manager alone, names Racer in code."""

@@ -318,7 +318,6 @@ async def test_the_review_is_refused_outside_placements(db_path, stage):
     interaction.response.defer.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the refusal to confirm does not yet give names in code")
 async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(db_path):
     """Alice is approved and not yet placed. A manager presses ✅ Approve on the placements
     review: the season is not started, and the refusal, seen by the manager alone, and its line in
