@@ -763,20 +763,20 @@ exception to "A job that fails stops its lane"; both, and their reasons, are the
 
 **The latest review panel is known by an id the row keeps, not by reading the channel.** Which
 presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records
-the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`,
-in the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
+the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`, in
+the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
 three changes compare the pressed message's id with it (`panel_superseded`). The kept id serves to
 tell a press apart, not to take buttons down: a fresh panel still reads the channel back for those
 (`post_panel`), because earlier panels and earlier correction choices whose buttons stayed through a
 refusal by Discord keep no id. The latest choices' id is kept for the same purpose, to tell a press
 apart and not to find buttons. Each id belongs to the channel it was posted in: a signup that takes
-the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs, and the pressed message's channel is
-compared with the row's `signup_channel_id` as a second ground, so that a panel in the old channel
-is told apart while the new panel is not yet recorded. The two grounds are judged apart and each
-stands only where both its sides are known: the message ground needs a recorded id and a pressed
-message's id, the channel ground a recorded channel and a pressed channel. A row with no id is
-therefore still judged on the channel, which is the very case of a row just taken over; a press
-carrying no id for a side is not judged on that side.
+the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs, and
+the pressed message's channel is compared with the row's `signup_channel_id` as a second ground, so
+that a panel in the old channel is told apart while the new panel is not yet recorded. The two
+grounds are judged apart and each stands only where both its sides are known: the message ground
+needs a recorded id and a pressed message's id, the channel ground a recorded channel and a pressed
+channel. A row with no id is therefore still judged on the channel, which is the very case of a row
+just taken over; a press carrying no id for a side is not judged on that side.
 
 **The information message is plain text, divided where it is long.** Discord notifies no one for a
 mention inside an embed, so the message is text, as the signup specification's "Signup module

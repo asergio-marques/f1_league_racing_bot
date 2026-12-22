@@ -1038,10 +1038,11 @@ def submit_change(
     `commit` is one save: the signup record, the driver at Pending Admin Approval, the wizard parked
     with its draft cleared, and the line ("Submitted", or "Correction submitted" naming what was
     corrected). A correction leaves a driver who is not asked preferred teams with none, as any
-    reserve's signup has, so that one corrected back to full-time is asked for them again; one
-    that went on from Driver Type to the teams names both in its line (#884). `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
-    lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or
-    any end of the signup, it is no longer due and nothing is saved.
+    reserve's signup has, so that one corrected back to full-time is asked for them again; one that
+    went on from Driver Type to the teams names both in its line (#884). `disarm_timers` takes the
+    24 hours away. It asks back `signup.panel` on the driver's lane, saying that a correction's
+    panel replaces the earlier. Behind a close of the window, or any end of the signup, it is no
+    longer due and nothing is saved.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
