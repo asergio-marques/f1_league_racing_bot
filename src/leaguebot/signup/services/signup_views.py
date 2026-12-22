@@ -255,7 +255,7 @@ async def _review_owner(interaction: discord.Interaction, owner_id: str | None) 
 
 
 async def _review_button(interaction: discord.Interaction, owner_id: str | None, label: str) -> str:
-    """A button of a signup review, as the log channel names it: "the “Approve” button of Alex's
+    """A button of a signup review, as the log channel names it: "the “Approve” button of `Alex`'s
     signup review"."""
     return f"the “{label}” button of {await _review_owner(interaction, owner_id)} signup review"
 
@@ -339,7 +339,7 @@ async def _refuse_review_button(
 ) -> None:
     """Turn a press on a signup review's button away with *reply*, and record it.
 
-    The line names the button and whose review it sits on, "the “Approve” button of Alex's signup
+    The line names the button and whose review it sits on, "the “Approve” button of `Alex`'s signup
     review", and the member who pressed it (`refuse`). *owner_id* is the signup's driver, None
     where it is not known.
     """
@@ -483,7 +483,7 @@ class AdminReviewView(LeagueView):
 
         The entry keeps the press's own interaction, through which the reason step answers the
         manager and records what became of it, and the press is written to the log channel
-        ("`Manager` (<@id>) | the “Reject” button of Alex's signup review | Asked for a reason").
+        ("`Manager` (<@id>) | the “Reject” button of `Alex`'s signup review | Asked for a reason").
         The reason lapses after five minutes (`_PENDING_REASONS`).
         """
         await interaction.response.defer(ephemeral=True)
@@ -766,7 +766,7 @@ async def _refuse_wizard_button(
     """Turn a press on a signup wizard's button (or *control*, "menu") away with *reply*, and
     record it.
 
-    The line names the button and whose wizard it sits on, "the “Steam” button of Alex's signup
+    The line names the button and whose wizard it sits on, "the “Steam” button of `Alex`'s signup
     wizard", and the member who pressed it (`refuse`). *owner_id* is the wizard's driver, None
     where the channel holds no wizard.
     """
