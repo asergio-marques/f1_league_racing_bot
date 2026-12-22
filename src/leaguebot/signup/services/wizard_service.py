@@ -3,7 +3,8 @@
 The wizard itself runs as changes on the change queue (`wizard_changes`, `wizard_answers`,
 `review_changes`, `closing_steps`), each answer a turn on the driver's lane. What is left here is
 what those changes and the commands outside signup still reach: the channel's making and its lock,
-the prompts and the review panel's text, the views a question carries, and the restart's sweep
+the prompts and the review panel's text, the views a question carries, the order of the questions
+and which of them a driver is asked (`QUESTION_ORDER`, `is_asked`), and the restart's sweep
 of the drivers parked awaiting a correction (`recover_correction_timeouts`). A held channel's move to a driver's new account is `held_channel_moves`'s.
 """
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -20,6 +22,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.signup.models.signup_module import (
+    ConfigSnapshot,
     SignupRecord,
     SignupWizardRecord,
     WizardState,
@@ -71,6 +74,33 @@ _TEAM_PICKED = "That team has already been picked."
 def _wizard_gone_or_answered(wizard: SignupWizardRecord | None) -> str:
     """Why a button press on a step that is not the wizard's current one did nothing."""
     return _NO_WIZARD if wizard is None else _STEP_ANSWERED
+
+
+#: The wizard's questions, in the order a driver is asked them.
+QUESTION_ORDER: tuple[WizardState, ...] = (
+    WizardState.COLLECTING_NATIONALITY,
+    WizardState.COLLECTING_PLATFORM,
+    WizardState.COLLECTING_PLATFORM_ID,
+    WizardState.COLLECTING_AVAILABILITY,
+    WizardState.COLLECTING_DRIVER_TYPE,
+    WizardState.COLLECTING_PREFERRED_TEAMS,
+    WizardState.COLLECTING_PREFERRED_TEAMMATE,
+    WizardState.COLLECTING_LAP_TIME,
+    WizardState.COLLECTING_NOTES,
+)
+
+
+def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any]) -> bool:
+    """Whether a driver with the answers *draft* is asked the question *state* under *snapshot*:
+    nationality only where required, no preferred teams for a reserve, lap times only where the
+    window has tracks (whichever of them the wizard stands at)."""
+    if state is WizardState.COLLECTING_NATIONALITY:
+        return snapshot.nationality_required
+    if state is WizardState.COLLECTING_PREFERRED_TEAMS:
+        return draft.get("driver_type") != "Reserve Driver"
+    if state is WizardState.COLLECTING_LAP_TIME:
+        return bool(snapshot.selected_track_ids)
+    return True
 
 
 def build_step_view(

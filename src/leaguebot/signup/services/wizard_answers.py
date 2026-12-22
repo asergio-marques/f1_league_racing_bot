@@ -109,9 +109,11 @@ from leaguebot.signup.services.wizard_service import (
     _CORRECTION_PARAMETER_STATES,
     _REVIEW_PANEL_MENTIONS,
     _TEAM_PICKED,
+    QUESTION_ORDER,
     WizardService,
     _wizard_gone_or_answered,
     build_step_view,
+    is_asked,
 )
 
 if TYPE_CHECKING:
@@ -152,7 +154,6 @@ STEP_NAMES: dict[WizardState, str] = {
     WizardState.COLLECTING_NOTES: "Notes",
 }
 
-_SEQUENCE = list(STEP_NAMES)
 #: The questions answered by typing that also carry a button of their own, and the `custom_id` of
 #: that button (the teammate's No Preference, the notes' No Notes): a typed answer takes it off.
 _TYPED_WITH_BUTTONS = {
@@ -410,8 +411,8 @@ def ordinal_prompt(step: int, picks: list[str]) -> str:
 def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardState | None]:
     """Where the wizard goes once *accepted* is kept: ("move", state), ("stay", state) for the
     team sub-step and the lap time of the next track, or ("done", None) once the signup is
-    complete or a correction ends. The order of the questions and the steps skipped are the
-    wizard's own: nationality only where required, no teams for a reserve, lap times once per
+    complete or a correction ends. The order of the questions is `wizard_service.QUESTION_ORDER`
+    and which of them are skipped is `wizard_service.is_asked`'s; lap times are asked once per
     selected track."""
     snapshot = wizard.config_snapshot
     assert snapshot is not None
@@ -426,14 +427,9 @@ def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardSt
         return "stay", state
     if draft.get("_is_correction"):
         return "done", None
-    for follower in _SEQUENCE[_SEQUENCE.index(state) + 1:]:
-        if follower is WizardState.COLLECTING_NATIONALITY and not snapshot.nationality_required:
-            continue
-        if follower is WizardState.COLLECTING_PREFERRED_TEAMS and draft.get("driver_type") == "Reserve Driver":
-            continue
-        if follower is WizardState.COLLECTING_LAP_TIME and lap_index >= len(snapshot.selected_track_ids):
-            continue
-        return "move", follower
+    for follower in QUESTION_ORDER[QUESTION_ORDER.index(state) + 1:]:
+        if is_asked(follower, snapshot, draft):
+            return "move", follower
     return "done", None
 
 

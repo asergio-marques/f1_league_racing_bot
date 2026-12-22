@@ -114,7 +114,9 @@ from leaguebot.signup.services.wizard_answers import (
     Refused,
     judge_answer,
 )
-from leaguebot.signup.services.wizard_service import WizardService, build_step_view
+from leaguebot.signup.services.wizard_service import (
+    QUESTION_ORDER, WizardService, build_step_view, is_asked,
+)
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -418,11 +420,7 @@ def start_change(
         default_teams = await teams().get_default_teams()
         snapshot.team_names = [t.full_name for t in default_teams if not t.is_reserve]
         snapshot.team_shorthands = {t.name: t.full_name for t in default_teams if not t.is_reserve}
-        first_state = (
-            WizardState.COLLECTING_NATIONALITY
-            if nationality_asked
-            else WizardState.COLLECTING_PLATFORM
-        )
+        first_state = next(state for state in QUESTION_ORDER if is_asked(state, snapshot, {}))
         return StepResult(result={
             "channel_id": made.id,
             "state": first_state.value,
