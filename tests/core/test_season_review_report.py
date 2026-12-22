@@ -747,7 +747,6 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_p
     assert "`/season abort`" not in _private(messages)
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the placements review still warns that the Reserve team has no role")
 async def test_a_reserve_team_with_no_role_is_not_warned_about(db_path):
     """A Reserve team with no role means the league runs without reserves, which is its choice:
     the placements review says nothing of the missing role, nor of `/team modify team:Reserve`."""

@@ -559,13 +559,6 @@ class SeasonCog(commands.Cog):
 
         )
         roleless = {t["name"] for t in teams_with_roles if not t["role_id"] and not t["is_reserve"]}
-        reserve_has_role = any(t["is_reserve"] and t["role_id"] for t in teams_with_roles)
-        if not reserve_has_role:
-            header_lines.append(
-                "⚠️ **Reserve team has no role assigned** — use `/team modify team:Reserve` "
-                "before approving. Drivers on the reserve team will fail result validation."
-            )
-            header_lines.append("")
 
         # ── Send one message per subsection ─────────────────────
         #
@@ -1045,12 +1038,6 @@ class SeasonCog(commands.Cog):
             role = f"<@&{team['role_id']}>" if team["role_id"] else "no role"
             lines.append(f"  {team['full_name']} — `{team['name']}` → {role}")
         lines.append("")
-        if not any(team["is_reserve"] and team["role_id"] for team in teams):
-            lines += [
-                "⚠️ **Reserve team has no role assigned** — use `/team modify team:Reserve`. "
-                "Drivers on the reserve team will fail result validation.",
-                "",
-            ]
 
         # The image subsection is divided between its entries, never between an output and the
         # reasons indented beneath it, so it is chunked in records mode (as in the placements
