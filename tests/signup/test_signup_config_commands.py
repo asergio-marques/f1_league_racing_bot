@@ -421,7 +421,6 @@ async def test_a_fault_after_a_slot_is_saved_is_not_read_as_a_duplicate(tmp_path
     assert await _rows(league.db_path, _SLOTS) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the hint still calls the slot's number stable")
 @pytest.mark.parametrize("module, cog", [
     pytest.param("signup_cog", "SignupCog", id="the /signup leagues use"),
     pytest.param("signup_test_cog", "SignupTestCog", id="the /signup of test mode"),
