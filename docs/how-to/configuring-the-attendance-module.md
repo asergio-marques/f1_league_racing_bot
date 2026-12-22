@@ -407,12 +407,12 @@ Worth running through before the season is approved.
 | Attendance switched off by itself | Results & standings was turned off and the cascade warning confirmed, which takes attendance with it. Its settings and every division's channels are kept: switch results & standings on, then attendance, once the season allows it |
 | Check-in stopped mid-season and will not come back | Attendance was switched off, directly or by turning results & standings off. It stays off until the season ends |
 | `/attendance config` on a timing refused | Either the season's placements are confirmed, or the value would put the three out of order. The reply says which |
-| Auto-reserve or auto-sack refused | The other one is set. Set it to `0` first |
+| Auto-reserve or auto-sack refused | The other one is set. Set it to `0` first. Auto-reserve is also refused while the Reserve team has no role: give it one with `/team modify team:Reserve` |
 | A driver over the threshold who was not sanctioned | Either they are in the Reserve team already, under an auto-reserve, which is intended; or they reached the limit at the division's last round, where nobody is sanctioned, and the sheet's mark and the review's warning said so; or the sanction failed. After a review it stops the queue: the log channel's ❌ notice names the driver and why. Put it right and press **Retry**. Where it was discarded, run `/attendance sync` |
 | An approval's reply says it is under way and never changes | A job behind or ahead of it, a sanction or the sheet among them, has stopped the queue. Read the ❌ notice in the log channel; see [When a job stops the queue](configuring-the-core-bot.md#when-a-job-stops-the-queue) |
 | Points charged later than you expected | They are charged when post-race penalties are approved, never at provisional results |
 | A driver charged for a round they raced | They are in no session's results. Correct the classification with `/results rounds amend` and the round is recalculated |
-| Reserves not distributed | Nobody in the Reserve team accepted, or there was no vacancy — an accepted seat is never a vacancy, however slow the driver was to answer. Where nobody accepted, the post names the teams still short |
+| Reserves not distributed | The Reserve team has no role, so the league runs without reserves and nothing is posted (`/team modify team:Reserve` sets one). Or nobody in the Reserve team accepted, or there was no vacancy — an accepted seat is never a vacancy, however slow the driver was to answer. Where nobody accepted, the post names the teams still short |
 | A reserve told they are on standby | Every team that needed one already had one. That is the intended outcome, not a failure |
 | Text where you expected a picture | The sheet worked and the drawing did not. The log channel names the reason |
 | A driver assignment refused with the images module on | The sheet's drawing file has fewer rows than the division now needs. Enlarge it |
