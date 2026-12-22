@@ -350,11 +350,11 @@ name drivers by teams they had left. Pinned by
 **The same reading says whether the league ran reserves** (`core.md`; the specification's
 "Distribution of reserves"). `seats_at_deadline_on` records it beside the seats, so a role set or
 cleared after the deadline fell changes nothing of a run made late. Without reserves `distribute`
-still retakes the seats, marks the call's deadline as run and locks the call, but places nobody and
-plans no announcement, and its description and its refusal to be discarded speak of closing the
-check-in, an amendment's words for it included. *Rejected:* a second job for such a league, which
-would repeat every save but the placing; and reading the role at the run, where a league that
-set one after the deadline would have reserves placed against a call that offered none. Pinned by
+still retakes the seats and marks the call's deadline as run, and `lock_call` still takes the buttons
+off the call, but nobody is placed and no `announce` is planned. The description of `distribute` and
+its refusal to be discarded speak of closing the check-in, an amendment's words for it included.
+*Rejected:* reading the role at the run, where a league that set one after the deadline would have
+reserves placed against a call that offered none. Pinned by
 `test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it`.
 
 The call's roster is read with the role as it stands at each drawing
