@@ -94,7 +94,8 @@ async def call_row(db: aiosqlite.Connection, round_id: int) -> CallRow | None:
 
 
 def season_over(row: CallRow) -> bool:
-    """Whether the round's season is completed or cancelled: an archive, which nothing changes."""
+    """Whether the round's season is completed or cancelled: an archive, which no restyle and
+    no notice touches."""
     return row["season_status"] in ("COMPLETED", "CANCELLED")
 
 

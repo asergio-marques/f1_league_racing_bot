@@ -18,9 +18,10 @@ posted as text has no picture to be stale, and one posted while the output was o
 once it is off, as every static graphic is left standing.
 
 **A call whose season is completed or cancelled is left alone** (#886). A call stays on record until
-its clean-up, a day after its round, which can be later than its season's end, and an archive is
-never changed. The plan leaves such a call out, and the job judges it again as it runs: a season's
-completion already waiting in the queue when the restyle is asked runs before the swap does.
+its clean-up, a day after its round, which can be later than its season's end, and no restyle
+touches an archive. The plan leaves such a call out, and the job judges it again as it runs: a
+season's completion already waiting in the queue when the restyle is asked runs before the swap
+does.
 
 **A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
 as the image notices do (the call's round, season and division). Where Discord
