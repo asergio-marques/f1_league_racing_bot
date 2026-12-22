@@ -135,6 +135,29 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
    **Bulk Set Session Points**, paste into **position, points — one per line**, and submit:
 
    ```
+   1, 26
+   first, 10
+   3, -2
+   ```
+
+   **Expect:**
+   - **Reply:**
+     ```
+     ❌ Nothing was applied: 2 line(s) of the paste could not be read. Correct them and paste the whole table again.
+       - Invalid position 'first' on line: 'first, 10'
+       - Points must be >= 0, got -2 on line: '3, -2'
+     ```
+   - **Log:**
+     ```
+     ⛔ `/results config bulk-session` refused for <you> — 2 line(s) of the paste could not be read:
+       - Invalid position 'first' on line: 'first, 10'
+       - Points must be >= 0, got -2 on line: '3, -2'
+     ```
+   - Nothing applied: the good line, `1, 26`, is not saved either. A paste is all or nothing.
+
+   **Then do** the same with the table put right:
+
+   ```
    2, 18
    3, 15
    4, 12
@@ -462,6 +485,12 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       A lower position cannot be worth as much as the one above it. The change has been staged, but this amendment cannot be approved on this table.
       ```
     - **Log:** as step 21, with `position: 2, points: 40 (was 27)`.
+
+    **Switching off with changes waiting.** **Then do:** `/results amend toggle`
+
+    **Expect:**
+    - **Reply:** ``❌ Cannot disable amendment mode — uncommitted changes exist. Use `/results amend revert` to discard or `/results amend review` to apply.``
+    - **Log:** ``⛔ `/results amend toggle` refused for <you> — Cannot disable amendment mode — uncommitted changes exist. Use `/results amend revert` to discard or `/results amend review` to apply.``
 
 ### Reviewing it
 
