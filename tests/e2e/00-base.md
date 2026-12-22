@@ -161,21 +161,21 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
    **Expect:**
    - **Reply:**
-   ```
-   ✅ Bot configuration saved!
-   **League admin role**: <@&<League Admin role id>>
-   **Manager role**: <@&<League Manager role id>>
-   **Interaction channel**: <#<bot-commands id>>
-   **Log channel**: <#<bot-log id>>
-   ```
+     ```
+     ✅ Bot configuration saved!
+     **League admin role**: <@&<League Admin role id>>
+     **Manager role**: <@&<League Manager role id>>
+     **Interaction channel**: <#<bot-commands id>>
+     **Log channel**: <#<bot-log id>>
+     ```
    - **Log** (`#bot-log`):
-   ```
-   <you> | /bot init | Success
-     league admin role: League Admin (<@&<League Admin role id>>)
-     manager role: League Manager (<@&<League Manager role id>>)
-     interaction channel: <#<bot-commands id>>
-     log channel: <#<bot-log id>>
-   ```
+     ```
+     <you> | /bot init | Success
+       league admin role: League Admin (<@&<League Admin role id>>)
+       manager role: League Manager (<@&<League Manager role id>>)
+       interaction channel: <#<bot-commands id>>
+       log channel: <#<bot-log id>>
+     ```
 
 5. **Do:** `/bot base-role role:@Members`
 
@@ -875,34 +875,34 @@ the markers, weather icons and tyres. That is no fault, and nothing posts as tex
 picture **reports** what it fell back on, as image notices:
 
 - **A timed posting** (a forecast, a check-in call, a results table, a standings picture, an
-    attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
-    as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
-    where nobody did) and the change it ran for, in one message for the whole job:
-    ```
-    <you or the bot> | <the change> | Image render notices — <what was drawn>:
+  attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
+  as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
+  where nobody did) and the change it ran for, in one message for the whole job:
+  ```
+  <you or the bot> | <the change> | Image render notices — <what was drawn>:
     Artwork not supplied by the league ×<n: how many>
       - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
       - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
-    ```
-    Each kind of notice is headed in plain words and never by a code, and no line names a template
-    by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
-    `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
-    not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
-    no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
-    (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
-    `Artwork not supplied by the league` heading and reads instead
-    ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
-    A division logo's fallback is blank by design and raises no notice.
-    > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
-    > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
-    > host's fonts. Record what appears.
+  ```
+  Each kind of notice is headed in plain words and never by a code, and no line names a template
+  by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
+  `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
+  not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
+  no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
+  (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
+  `Artwork not supplied by the league` heading and reads instead
+  ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
+  A division logo's fallback is blank by design and raises no notice.
+  > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
+  > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
+  > host's fonts. Record what appears.
 - **A command that draws** (a review, the approval, the completion, a results approval or
-    amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
-    mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
-    picture under its name with a *see them in the log* link and its notices beneath, as
-    steps 31 and 33 say.
+  amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
+  mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
+  picture under its name with a *see them in the log* link and its notices beneath, as
+  steps 31 and 33 say.
 - **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
-    name and a link to the same block in `#bot-log`.
+  name and a link to the same block in `#bot-log`.
 
 No picture should post as text in this spec. A line in `#bot-log` naming a picture which was not
 drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it.
@@ -939,7 +939,7 @@ there is one. Its reply, in every step below:
 …
 
 ⚠️ **Image notices**
-    **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
+  **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
     Artwork not supplied by the league ×<n>
       - <detail> (×<n>)
 ```
@@ -953,10 +953,10 @@ each picture that has notices, each headed by the picture's label:
 
 ```
 <you> | `/images test <kind>` | Image render notices — <label> — <division>, round <R>:
-    Artwork not supplied by the league ×<n>
+  Artwork not supplied by the league ×<n>
     - <detail> (×<n>)
 Image render notices — <label of the next picture> — <division>, round <R>:
-    …
+  …
 ```
 
 36. **Do:** `/images test calendar division:Division 2`
