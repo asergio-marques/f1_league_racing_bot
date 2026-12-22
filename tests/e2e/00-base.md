@@ -943,9 +943,6 @@ picture **reports** what it fell back on, as image notices:
   `Artwork not supplied by the league` heading and reads instead
   ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
   A division logo's fallback is blank by design and raises no notice.
-  > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
-  > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
-  > host's fonts. Record what appears.
 - **A command that draws** (a review, the approval, the completion, a results approval or
   amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
   mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
@@ -973,7 +970,7 @@ picture's notices are headed in `#bot-log`.
 | Standings, after each round | Drivers, then constructors | `#dN-standings` | none: the picture draws the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
 | Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | none | `Season 1 Division N — attendance after round <R>` |
 | Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `08-full-season.md` steps 44 and 56 | not settled from `src/`: record it |
+| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `08-full-season.md` steps 44 and 56 | — |
 | Completion (Part G) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
 
 ### Previews
@@ -1063,12 +1060,10 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     **Expect:** title `Verdict`, five pictures, one per sanction, in this order:
     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
     `✅ Verdict 3 — 3 seconds removed`, `✅ Verdict 4 — Disqualified`,
-    `✅ Verdict 5 — No further action`, each for the same driver: Yuki Yamada of `Alpha Racing`,
-    the division's first seat.
+    `✅ Verdict 5 — No further action`, each for the same driver of
+    Division 2.
     **Log:** one block per picture, headed `Image render notices — Verdict 1 — 5 seconds added —
     Division 2, round 2:` and so on for verdicts 2 to 5.
-    > UNVERIFIED: the driver, read from `src/` (`context.drivers[0]`, the teams in the order they
-    > were made, the seats by number). Confirm it on the PNG.
 
 43. **Do:** `/images test verdict-banner division:Division 2 round:2`
 

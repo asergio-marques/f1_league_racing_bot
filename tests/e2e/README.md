@@ -93,9 +93,6 @@ that identify it (a title, a key line) and says so.
 notifying, and every line ends with a rule of `―` characters. Backticks round a name inside a
 quoted string are the bot's own: Discord shows what they hold as code, and not the backticks.
 
-A step marked `> UNVERIFIED:` quotes something the author could not settle from `src/` alone.
-Settle it on the run and correct the step.
-
 **Set-up is not checked.** Where a step only gets the season to where the next one starts, it says
 what to run and expects nothing.
 
@@ -114,6 +111,9 @@ A live run is slow, so a step has to earn its place:
    is the unit tests' to check. So is test mode itself: the specs use it and do not test it.
 3. **The change queue's first answer is never quoted.** It says the change is in hand, and the
    outcome replaces it within a second or so: quote the outcome.
+4. **A step holds only what can be verified.** What neither `src/` nor a live run settles is left
+   out: the part in doubt, or the whole step where nothing else is left to check. No step asks the
+   tester to record what appears.
 
 ## Dates
 

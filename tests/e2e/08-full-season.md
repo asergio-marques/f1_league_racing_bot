@@ -1912,8 +1912,6 @@ scores it.
       ```
       No calculation: nothing is drawn for a mystery round. (Its last line reads `round: 3`,
       as a phase's does.)
-      > UNVERIFIED: whether the mystery picture raises any image notice. Record any block headed
-      > `Image render notices — round 3 in **Division 1**, the mystery round notice:`.
 
     **Then do:** `/test-mode advance`
 
@@ -2699,8 +2697,6 @@ backup is gone.
         pass, so each sanction still stands. Pim Prasert's and Kai Kimura's team columns read
         `Unseated` beside the fallback badge;
       - nothing in `#signup`, `#dN-rsvp` or `#dN-results`.
-      > UNVERIFIED: what the final pictures hold beside the classification (the rounds' grid, the
-      > reserves). Look at each as a PNG and record it.
     - **Roles:** none taken back: roles are taken back from real drivers only.
     - **Log:** any notice blocks, each opening ``<you> | `/season complete` |`` and headed
       `Image render notices — Season 1 Division 1 — Final Classification — drivers standings:`,
