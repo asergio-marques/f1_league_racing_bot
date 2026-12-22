@@ -219,7 +219,18 @@ command checks the file it names. A filename is always a file **inside** the con
 
 ### Every other kind
 
-9. **Do**, for each row in turn: the `/images template` command with the row's
+9. **Another picture's template.** **Do:**
+   `/images template results-race filename:results_qualifying_template.svg`
+
+   **Expect:**
+   - **Reply:**
+     ```
+     ❌ **Results — race** template was **not** changed — it declares `row_10_best_lap`, `row_10_gap`, `row_10_tyre`, `row_11_best_lap`, `row_11_gap`, `row_11_tyre`, `row_12_best_lap`, `row_12_gap`, and 58 more, which belong to the **Results — qualifying** template. This looks like the wrong file for this slot.
+     The previously configured filename is still in force.
+     ```
+   - **Log:** the refusal line, its reason the reply's first line after `❌ `.
+
+   **Then do**, for each row in turn: the `/images template` command with the row's
    `e2e_` filename, then the row's preview.
 
    | Command | `<Label>` | Filename | Preview, and what turns green |
@@ -548,7 +559,17 @@ results template marks with the class `fastest-lap-background`, the lowest contr
 The shipped template marks its canvas (`#0B0D10`) and its row bands (`#14171C`), so the contrast
 is measured on it; the lighter band gives the lowest figure for any colour lighter than it.
 
-18. **Do:** `/images config fastest-lap-colour colour:#00ff00`
+18. **A colour given by name.** **Do:** `/images config fastest-lap-colour colour:purple`
+
+    **Expect:**
+    - **Reply:**
+      ```
+      ❌ `purple` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.
+      The stored colour is unchanged.
+      ```
+    - **Log:** ``⛔ `/images config fastest-lap-colour` refused for <you> — `purple` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.``
+
+    **Then do:** `/images config fastest-lap-colour colour:#00ff00`
 
     **Expect:**
     - **Reply:**
@@ -785,7 +806,27 @@ part checks the settings and their record. No view shows them while the season i
 
 ### The daily update
 
-29. **Do:** `/images use-pfp daily-toggle`, enter `3am`, submit, and press
+29. **A confirmation left unanswered.** **Do:** `/images use-pfp daily-toggle`, leave `03:00`,
+    submit, and press nothing for two minutes.
+
+    **Expect:**
+    - a question, seen by you alone, with the buttons **⏰ Enable daily updates** and **Keep it**:
+      ```
+      Daily driver-portrait updates will run at **03:00 UTC**.
+      The bot runs on UTC, so this is not your local time unless you are on it.
+      Press **⏰ Enable daily updates** to turn them on.
+      ```
+    - after two minutes, the question itself replaced by
+      ``⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. Run `/images use-pfp daily-toggle` again to enable them.``,
+      with no buttons;
+    - **Log:**
+      ```
+      ⌛ `/images use-pfp daily-toggle` lapsed unconfirmed (started by <you>)
+        Daily driver-portrait updates are unchanged.
+        Run `/images use-pfp daily-toggle` again to enable them.
+      ```
+
+    **Then do:** `/images use-pfp daily-toggle`, enter `3am`, submit, and press
     **⏰ Enable daily updates**. `3am` is read as `03:00`.
 
     **Expect:**
