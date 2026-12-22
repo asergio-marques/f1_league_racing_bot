@@ -179,7 +179,7 @@ When it goes through, the bot posts a plain **Driver Signups Are Open!** message
 
 ## Step 7 — Approve the drivers who come in
 
-You do not have to do anything to keep the window running. Drivers press the button, the bot makes them a private channel called after their name, and it asks them nine questions in order.
+You do not have to do anything to keep the window running. Drivers press the button, the bot makes them a private channel called after their name, and it asks them up to nine questions, in this order.
 
 | # | Question | Answered by | Skipped when |
 |---|---|---|---|
@@ -192,6 +192,8 @@ You do not have to do anything to keep the window running. Drivers press the but
 | 7 | Preferred teammate | Typing, or a No Preference button | — |
 | 8 | A lap time per track | Typing, plus a screenshot if required | You opened with no tracks |
 | 9 | Notes, 50 characters | Typing, or a No Notes button | — |
+
+The bot numbers the questions a driver is asked without a gap, so a driver who skips one sees lower numbers from there on than the table's. The team picks share one number, and so do the lap times. A question asked again for a correction shows no number.
 
 Question 6 offers your team list, so **add your teams before you confirm the season's configuration** — the list is fixed from then until the season ends, and drivers would otherwise be given nothing to choose from. Teams are core setup — see [Team Commands](../../README.md#team-commands).
 
@@ -330,7 +332,7 @@ The one thing you cannot fake is a real member pressing the button, so it is wor
 
 **One announcement**, pinging the base role, listing the slots and tracks and what will be asked of them, with a **Sign Up** button underneath.
 
-**A channel of their own** once they press it, made as soon as the change queue reaches it, named after them, visible to them and your admins and nobody else. Nine questions, one at a time, some answered by typing and some by pressing buttons. A red **Cancel Signup** button is on every question, and it is the only way they can back out or start again — there is no edit. A question they have answered, by a button or by typing, keeps only that button, so the other choices cannot be pressed again; if Discord will not take them down, the answer stands, one line in the log channel says so, and the next question is asked.
+**A channel of their own** once they press it, made as soon as the change queue reaches it, named after them, visible to them and your admins and nobody else. Up to nine questions, one at a time, some answered by typing and some by pressing buttons. A red **Cancel Signup** button is on every question, and it is the only way they can back out or start again — there is no edit. A question they have answered, by a button or by typing, keeps only that button, so the other choices cannot be pressed again; if Discord will not take them down, the answer stands, one line in the log channel says so, and the next question is asked.
 
 **A summary and a wait.** When they finish, everything they entered is read back to them with a note to wait for an admin to check it.
 
