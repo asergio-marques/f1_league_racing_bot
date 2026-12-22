@@ -39,6 +39,8 @@ from tests.support.switches import answer_switch
 SERVER_ID = 14208
 DRIVER = "4242"
 OLD_CHANNEL = 7199
+#: Why the picker's cases fail until it is built.
+_STILL_TYPED = "#864: a real driver is still asked to type their teammate"
 
 
 
@@ -147,7 +149,11 @@ def _service(
         (WizardState.COLLECTING_AVAILABILITY, "Step 4 — Availability", "slots you can attend"),
         (WizardState.COLLECTING_DRIVER_TYPE, "Step 5 — Driver Type", "buttons below"),
         (WizardState.COLLECTING_PREFERRED_TEAMS, "Step 6 — 1st Preferred Team", "No Preference"),
-        (WizardState.COLLECTING_PREFERRED_TEAMMATE, "Step 7 — Preferred Teammate", "No Preference"),
+        pytest.param(
+            WizardState.COLLECTING_PREFERRED_TEAMMATE, "Step 7 — Preferred Teammate",
+            "Pick your preferred teammate from the server's members, or press **No Preference**.",
+            marks=pytest.mark.xfail(strict=True, reason=_STILL_TYPED),
+        ),
         (WizardState.COLLECTING_LAP_TIME, "Step 8 — Time Trial", "`M:ss.mmm`"),
         (WizardState.COLLECTING_NOTES, "Step 9 — Additional Notes", "max 50 chars"),
     ],
@@ -282,7 +288,8 @@ def test_a_state_with_no_question_says_so_rather_than_raising():
         (WizardState.COLLECTING_PLATFORM, "PlatformButtonView"),
         (WizardState.COLLECTING_DRIVER_TYPE, "DriverTypeButtonView"),
         (WizardState.COLLECTING_PREFERRED_TEAMS, "PreferredTeamsButtonView"),
-        (WizardState.COLLECTING_PREFERRED_TEAMMATE, "NoPreferenceTeammateView"),
+        pytest.param(WizardState.COLLECTING_PREFERRED_TEAMMATE, "PickTeammateView",
+                     marks=pytest.mark.xfail(strict=True, reason=_STILL_TYPED)),
         (WizardState.COLLECTING_NOTES, "NoNotesButtonView"),
         (WizardState.COLLECTING_PLATFORM_ID, "WithdrawButtonView"),
     ],
@@ -292,3 +299,17 @@ async def test_each_question_gets_its_own_buttons(state, view_name):
     view = _service()._build_step_view(state, DRIVER, ["Red"])
 
     assert type(view).__name__ == view_name
+
+
+@pytest.mark.xfail(strict=True, reason="#864: the question is not told whether the driver is fake")
+async def test_a_fake_driver_s_teammate_question_is_typed_and_has_no_picker():
+    """A fake driver is no member of the server, so its teammate question asks for a username to
+    be typed and carries No Preference and Cancel Signup alone."""
+    state = WizardState.COLLECTING_PREFERRED_TEAMMATE
+    service = _service()
+
+    prompt = service._prompt_for_state(state, _snapshot(), _wizard(state), fake=True)
+    view = service._build_step_view(state, DRIVER, ["Red"], fake=True)
+
+    assert prompt.endswith("Enter your preferred teammate's username, or press **No Preference**.")
+    assert type(view).__name__ == "NoPreferenceTeammateView"

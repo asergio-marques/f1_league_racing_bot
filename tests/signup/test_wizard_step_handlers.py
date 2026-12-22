@@ -31,6 +31,9 @@ from types import SimpleNamespace
 
 import pytest
 
+#: Why a fake driver's typed teammate cannot be judged apart from a real driver's yet.
+_FAKE_NOT_TOLD = "#864: the judging is not told whether the driver is fake"
+
 # The league's teams as the wizard froze them at Sign Up: the full names a driver is offered,
 # and each team's shorthand, which a league manager types and a driver may type too (#381).
 FULL_NAMES = ["Alpha Racing", "Beta Racing", "Gamma Racing", "Delta Racing"]
@@ -87,13 +90,16 @@ def wizard():
     return wizard
 
 
-def _judge(wizard, state: str, content: str, *, attachments: list | None = None):
-    """Judge *content* typed at *state* (the state's name without COLLECTING_)."""
+def _judge(wizard, state: str, content: str, *, attachments: list | None = None,
+           fake: bool = False):
+    """Judge *content* typed at *state* (the state's name without COLLECTING_), for a fake driver
+    where *fake*."""
     from leaguebot.signup.models.signup_module import WizardState
     from leaguebot.signup.services.wizard_changes import judge_answer
 
     wizard.wizard_state = WizardState[f"COLLECTING_{state}"]
-    return judge_answer(wizard, _typed(content, attachments=attachments))
+    typed = _typed(content, attachments=attachments)
+    return judge_answer(wizard, typed, fake=True) if fake else judge_answer(wizard, typed)
 
 
 def _accepted(judged) -> dict:
@@ -241,14 +247,18 @@ def test_a_preferred_team_is_recorded_by_its_full_name_however_it_was_typed(wiza
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)
 def test_a_preferred_teammate_is_stored_as_typed(wizard):
-    """Free text — the driver names someone who may not have signed up yet, so it cannot
-    be validated against anything."""
-    assert _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "Lewis"))["preferred_teammate"] == "Lewis"
+    """A fake driver's teammate is typed, and kept as typed: it is free text, since a fake driver
+    is no member of the server and may name another who is none. A real driver picks theirs."""
+    answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "Lewis", fake=True))
+    assert answers["preferred_teammate"] == "Lewis"
 
 
+@pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)
 def test_no_preference_for_a_teammate_stores_nothing(wizard):
-    answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "No Preference"))
+    """"No Preference" typed for a fake driver keeps no teammate."""
+    answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "No Preference", fake=True))
     assert answers["preferred_teammate"] is None
 
 
@@ -371,7 +381,6 @@ _REFUSED_ANSWERS = [
     ("DRIVER_TYPE", "Driver Type", "Pro", False),
     ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Beta, Gamma, Delta", False),
     ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Ferrari", False),
-    ("PREFERRED_TEAMMATE", "Preferred Teammate", "<@&987654321098765432>", False),
     ("LAP_TIME", "Lap Times", "1:23.456", True),
     ("LAP_TIME", "Lap Times", "fast", False),
     ("NOTES", "Notes", "x" * 51, False),
@@ -381,8 +390,13 @@ _REFUSED_ANSWERS = [
 
 @pytest.mark.parametrize(
     "state,step,typed,screenshot_required",
-    _REFUSED_ANSWERS,
-    ids=[f"{row[1]}: {row[2].strip() or 'blank'}"[:40] for row in _REFUSED_ANSWERS],
+    [
+        *_REFUSED_ANSWERS,
+        pytest.param("PREFERRED_TEAMMATE", "Preferred Teammate", "<@&987654321098765432>", False,
+                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
+    ],
+    ids=[f"{row[1]}: {row[2].strip() or 'blank'}"[:40] for row in _REFUSED_ANSWERS]
+        + ["Preferred Teammate: a role mention"],
 )
 def test_a_typed_answer_refused_keeps_its_reply_and_writes_one_refusal_line(
     wizard, state, step, typed, screenshot_required
@@ -391,13 +405,13 @@ def test_a_typed_answer_refused_keeps_its_reply_and_writes_one_refusal_line(
     the step its one refusal line names (the line itself, "⛔ the <step> step of <driver>'s
     signup wizard refused …", is written by signup.answer's job: test_signup_answer_change),
     and gives nothing to save. The table carries the group mentions a free-text answer refuses
-    (#362): `@here` as a platform ID, a role mention as a preferred teammate, `@everyone` in a
-    note."""
+    (#362): `@here` as a platform ID, a role mention as a fake driver's preferred teammate, the
+    one teammate that is typed, and `@everyone` in a note."""
     from leaguebot.signup.services.wizard_changes import Refused
 
     wizard.config_snapshot.time_image_required = screenshot_required
 
-    judged = _judge(wizard, state, typed)
+    judged = _judge(wizard, state, typed, fake=state == "PREFERRED_TEAMMATE")
 
     assert isinstance(judged, Refused)
     assert not hasattr(judged, "answers"), "a refusal gives nothing to save"
@@ -413,8 +427,6 @@ _ACCEPTED_ANSWERS = [
     ("DRIVER_TYPE", "Full-Time Driver"),
     ("PREFERRED_TEAMS", "Alpha, Beta"),
     ("PREFERRED_TEAMS", "No preference"),
-    ("PREFERRED_TEAMMATE", "Max"),
-    ("PREFERRED_TEAMMATE", "No preference"),
     ("LAP_TIME", "1:23.456"),
     ("NOTES", "Happy to race"),
     ("NOTES", "No notes"),
@@ -423,13 +435,23 @@ _ACCEPTED_ANSWERS = [
 
 @pytest.mark.parametrize(
     "state,typed",
-    _ACCEPTED_ANSWERS,
-    ids=[f"{row[0].lower()}: {row[1]}" for row in _ACCEPTED_ANSWERS],
+    [
+        *_ACCEPTED_ANSWERS,
+        pytest.param("PREFERRED_TEAMMATE", "Max",
+                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
+        pytest.param("PREFERRED_TEAMMATE", "No preference",
+                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
+    ],
+    ids=[f"{row[0].lower()}: {row[1]}" for row in _ACCEPTED_ANSWERS]
+        + ["preferred_teammate: Max", "preferred_teammate: No preference"],
 )
 def test_a_typed_answer_accepted_writes_no_line(wizard, state, typed):
     """A typed answer is a message, not a command, button or form, so an accepted one is no
     refusal and gives no reply and no step for a line: the "Submitted" line is the record of
-    what was typed (owner, 2026-09-30, "Refusals only", kept for typed answers)."""
+    what was typed (owner, 2026-09-30, "Refusals only", kept for typed answers). The preferred
+    teammate is a fake driver's, the one teammate that is typed."""
     from leaguebot.signup.services.wizard_changes import Accepted
 
-    assert isinstance(_judge(wizard, state, typed), Accepted)
+    judged = _judge(wizard, state, typed, fake=state == "PREFERRED_TEAMMATE")
+
+    assert isinstance(judged, Accepted)

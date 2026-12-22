@@ -311,11 +311,13 @@ async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refus
 
 
 
+@pytest.mark.xfail(strict=True, reason="#864: no question carries a menu")
 async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down():
-    """Every button the bot posts in a driver's signup channel: each question's, whatever state
-    the wizard is in (two teams offered where it asks for teams), the review panel's Approve,
-    Request Changes and Reject, and each of the nine fields a correction offers. Each one is a
-    button a signup's closing takes down, so that none stays live once the signup has ended."""
+    """Every button and menu the bot posts in a driver's signup channel: each question's, whatever
+    state the wizard is in (two teams offered where it asks for teams, and the member picker where
+    it asks for a teammate), the review panel's Approve, Request Changes and Reject, and each of
+    the nine fields a correction offers. Each one is a button or menu a signup's closing takes
+    down, so that none stays live once the signup has ended."""
     from leaguebot.signup.models.signup_module import WizardState
     from leaguebot.signup.services.signup_views import (
         AdminReviewView,
@@ -336,8 +338,10 @@ async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_do
     views.append(CorrectionParameterView(driver, signup=signup, config=config))
 
     ids = sorted({item.custom_id for view in views for item in view.children
-                  if isinstance(item, discord.ui.Button) and item.custom_id is not None})
-    assert {"withdraw_button", "plat_cancel", "admin_reject", "correct_notes"} <= set(ids)
+                  if isinstance(item, (discord.ui.Button, discord.ui.UserSelect))
+                  and item.custom_id is not None})
+    assert {"withdraw_button", "plat_cancel", "tmmate_pick", "admin_reject",
+            "correct_notes"} <= set(ids)
     assert [each for each in ids if not is_signup_channel_button(each)] == []
 
 

@@ -48,7 +48,8 @@ from tests.signup.test_review_changes import (
     _wizard,
 )
 from tests.support.change_queue import run_queue, updated_reply
-from tests.support.season_league import SIGNING_UP, SeasonLeague
+from tests.support.season_league import LEWIS, SIGNING_UP, SeasonLeague
+from tests.support.teammate_picker import base_role_held, kimi_picks
 
 _ENDED = "This correction request has ended. Nothing was changed."
 
@@ -301,6 +302,68 @@ async def test_returning_to_a_typed_step_restores_typing(tmp_path):
     await _choose(league, "notes")
 
     assert _typing(league) == [True]
+
+
+@pytest.mark.xfail(strict=True, reason="#864: a correction of the teammate has no member picker")
+async def test_a_corrected_teammate_is_picked_and_the_pick_submits_the_correction(tmp_path):
+    """Manager 77 presses Preferred Teammate and the queue runs: Kimi, a real driver, is asked to
+    pick from the server's members, the prompt carrying the member picker above No Preference and
+    Cancel Signup, and his typing in his channel is revoked. He picks Lewis, who holds the
+    league's base role, on that prompt, and the queue runs. His signup now holds "Lewis (lewis)"
+    as his preferred teammate and he is Pending Admin Approval again; the log channel has the
+    "Correction submitted" line for Preferred Teammate and no line of the pick's own."""
+    from tests.support.change_queue import button_rows
+
+    league = await _awaiting(tmp_path)
+    await base_role_held(league, LEWIS)
+
+    await _choose(league, "preferred_teammate")
+
+    [prompt] = _texts(league)
+    assert prompt.endswith(
+        "Pick your preferred teammate from the server's members, or press **No Preference**."
+    ), prompt
+    view = league.channel(KIMI_CHANNEL).send.call_args.kwargs["view"]
+    assert [[item.custom_id for item in row.children] for row in button_rows(view)] == [
+        ["tmmate_pick"], ["tmmate_nopref", "tmmate_cancel"]
+    ]
+    assert _typing(league) == [False]
+
+    await kimi_picks(league, LEWIS, view=view)
+    await run_queue(league.bot)
+
+    [record] = await league.rows(
+        "SELECT preferred_teammate FROM signup_records WHERE discord_user_id = ?", str(SIGNING_UP)
+    )
+    assert record["preferred_teammate"] == "Lewis (lewis)"
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert "Correction submitted: Preferred Teammate" in league.log()
+    assert "Preferred teammate:" not in league.log()
+
+
+async def test_a_fake_driver_s_corrected_teammate_is_still_typed(tmp_path):
+    """Kimi here is a fake driver, no member of the server behind him. Manager 77 presses
+    Preferred Teammate and the queue runs: the prompt asks for a username, and carries No
+    Preference and Cancel Signup alone, with no member picker."""
+    from tests.support.change_queue import button_rows
+
+    league = await _awaiting(tmp_path)
+    await league.write(
+        "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Kimi' "
+        "WHERE discord_user_id = ?", str(SIGNING_UP),
+    )
+    league.absent.add(SIGNING_UP)
+
+    await _choose(league, "preferred_teammate")
+
+    [prompt] = _texts(league)
+    assert prompt.endswith(
+        "Enter your preferred teammate's username, or press **No Preference**."
+    ), prompt
+    view = league.channel(KIMI_CHANNEL).send.call_args.kwargs["view"]
+    assert [[item.custom_id for item in row.children] for row in button_rows(view)] == [
+        ["tmmate_nopref", "tmmate_cancel"]
+    ]
 
 
 async def test_a_missing_channel_still_records_the_correction(tmp_path):

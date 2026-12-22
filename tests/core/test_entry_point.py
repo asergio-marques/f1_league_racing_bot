@@ -76,6 +76,20 @@ async def test_build_returns_every_service_complete(tmp_path):
     assert not hasattr(bot.wizard_service, "set_bot")
 
 
+@pytest.mark.xfail(strict=True, reason="#864: the member picker is not registered")
+async def test_the_builder_registers_the_teammate_picker_s_view(tmp_path):
+    """Straight after `build` the bot answers the teammate question's controls on a message posted
+    before it started: one registered view carries the member picker, No Preference and Cancel
+    Signup of that question, for a real driver's question and a fake driver's alike."""
+    bot = await built_bot(tmp_path, now=_NOW)
+
+    registered = [sorted(str(getattr(item, "custom_id", "")) for item in view.children)
+                  for view in bot.persistent_views]
+    assert [ids for ids in registered if "tmmate_nopref" in ids] == [
+        ["tmmate_cancel", "tmmate_nopref", "tmmate_pick"]
+    ]
+
+
 async def test_the_builder_hands_the_capacity_guards_and_the_lineups_the_image_module_s_drawing(
     tmp_path,
 ):
