@@ -494,19 +494,20 @@ async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(t
     assert _submitted(league) == []
 
 
-@pytest.mark.parametrize(("presses", "teams"), [
-    pytest.param(["Alpha", "Beta"], ["Alpha", "Beta"], id="both teams"),
-    pytest.param(["No Preference"], [], id="no preference"),
+@pytest.mark.parametrize(("presses", "teams", "shown"), [
+    pytest.param(["Alpha", "Beta"], ["Alpha", "Beta"], "Alpha, Beta", id="both teams"),
+    pytest.param(["No Preference"], [], "No Preference", id="no preference"),
 ])
 @pytest.mark.xfail(strict=True, reason="#884: the correction ends at the new driver type")
 async def test_the_teams_picked_after_the_new_driver_type_submit_the_correction(
-    tmp_path, presses, teams
+    tmp_path, presses, teams, shown
 ):
     """Kimi, a reserve corrected to full-time, is asked for his preferred teams. He presses Alpha
     then Beta, which are all the teams there are, or No Preference. Once the queue runs his one
     signup is a full-time driver's holding those teams in that order, or none, he is Pending
     Admin Approval, and the log channel has one "Correction submitted" line, naming both
-    answers."""
+    answers. The last message in his channel is the fresh review panel, which the league manager
+    reads: it shows Full-Time Driver, and those teams in that order or "No Preference"."""
     league = await _awaiting(tmp_path)
     await _signed_up_as(league, "Reserve Driver")
     await _choose(league, "driver_type")
@@ -520,6 +521,9 @@ async def test_the_teams_picked_after_the_new_driver_type_submit_the_correction(
     assert json.loads(record["preferred_teams"]) == teams
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
     assert _submitted(league) == ["Correction submitted: Driver Type, Preferred Teams"]
+    panel = _texts(league)[-1].splitlines()
+    assert "**Driver type:** Full-Time Driver" in panel
+    assert f"**Preferred teams:** {shown}" in panel
 
 
 @pytest.mark.xfail(strict=True, reason="#884: a driver corrected to reserve keeps their teams")
@@ -527,7 +531,9 @@ async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_tea
     """Kimi's signup is a full-time driver's, preferring Alpha and Beta. Manager 77 presses
     Driver Type and Kimi presses Reserve Driver. Once the queue runs he is asked nothing more:
     his signup is a reserve's with no preferred teams, as any reserve's is, he is Pending Admin
-    Approval, and the log channel says the driver type was corrected."""
+    Approval, and the log channel says the driver type was corrected. The last message in his
+    channel is the fresh review panel, showing Reserve Driver and "No Preference" for his
+    teams."""
     league = await _awaiting(tmp_path)
     await _signed_up_as(league, "Full-Time Driver", "Alpha", "Beta")
     await _choose(league, "driver_type")
@@ -540,6 +546,9 @@ async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_tea
     record = await _record(league)
     assert record["driver_type"] == "Reserve Driver"
     assert json.loads(record["preferred_teams"]) == []
+    panel = _texts(league)[-1].splitlines()
+    assert "**Driver type:** Reserve Driver" in panel
+    assert "**Preferred teams:** No Preference" in panel
 
 
 @pytest.mark.parametrize(("driver_type", "teams"), [
