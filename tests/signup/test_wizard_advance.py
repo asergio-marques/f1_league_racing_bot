@@ -362,11 +362,14 @@ async def test_lap_times_are_asked_for_when_tracks_are_selected(tmp_path):
     assert await _state(league) == "COLLECTING_LAP_TIME"
 
 
+@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
-    """The only step the wizard can stay on. Two tracks selected; Kimi types his time for the
-    first. Once the queue runs his wizard still asks a lap time, now for the second track, one
-    question is posted, and his 24 hours are armed again."""
-    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=0)
+    """The only step the wizard can stay on. Two tracks selected; Kimi, a full-time driver asked
+    no nationality, types his time for the first, asked as Step 7. Once the queue runs his wizard
+    still asks a lap time, now for the second track, one question is posted, headed Step 7 too
+    since the tracks share one number, and his 24 hours are armed again."""
+    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=0,
+                           draft={"driver_type": "Full-Time Driver"})
 
     await _answer(league, "COLLECTING_LAP_TIME")
     await run_queue(league.bot)
@@ -376,20 +379,26 @@ async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
     assert (wizard["wizard_state"], wizard["current_lap_track_index"]) == (
         "COLLECTING_LAP_TIME", 1
     )
-    assert len(league.channel(KIMI_CHANNEL).texts) == 1
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 7 — Time Trial (2/2: 02)**")
     assert any(call.args and call.args[0] == INACTIVITY_TIMER
                for call in league.bot.scheduler_service.arm_once.call_args_list)
 
 
+@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_the_last_track_moves_the_wizard_on(tmp_path):
-    """Two tracks selected; Kimi types his time for the second. Once the queue runs his wizard
-    asks his notes."""
-    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=1)
+    """Two tracks selected; Kimi, a full-time driver asked no nationality, types his time for the
+    second, asked as Step 7. Once the queue runs his wizard asks his notes, headed Step 8: the
+    lap times still count as one step once the last is in."""
+    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=1,
+                           draft={"driver_type": "Full-Time Driver"})
 
     await _answer(league, "COLLECTING_LAP_TIME")
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_NOTES"
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 8 — Additional Notes**")
 
 
 # ---------------------------------------------------------------------------
