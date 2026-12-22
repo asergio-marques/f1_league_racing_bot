@@ -342,7 +342,7 @@ async def test_two_removed_slots_read_as_two_unknowns(tmp_path):
 
 
 async def test_a_driver_with_no_availability_shows_a_dash(tmp_path):
-    """Consistent with how the same line renders an absent team or teammate: a blank
+    """Consistent with how the same line renders an absent team: a blank
     mid-line reads as a bug rather than as an answer."""
     interaction = _interaction()
     cog = _make_cog(listed=[_seeded(1, availability=())])
