@@ -768,7 +768,7 @@ in the save that marks its job done, and the button (`AdminReviewView`) and the 
 three changes compare the pressed message's id with it (`panel_superseded`). The kept id serves to
 tell a press apart, not to take buttons down: a fresh panel still reads the channel back for those
 (`post_panel`), because earlier panels and earlier correction choices whose buttons stayed through a
-refusal or a lapse keep no id. The latest choices' id is kept for the same purpose, to tell a press
+refusal by Discord keep no id. The latest choices' id is kept for the same purpose, to tell a press
 apart and not to find buttons. Each id belongs to the channel it was posted in: a signup that takes
 the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs, and the pressed message's channel is
 compared with the row's `signup_channel_id` as a second ground, so that a panel in the old channel

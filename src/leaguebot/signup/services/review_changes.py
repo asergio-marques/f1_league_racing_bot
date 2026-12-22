@@ -44,7 +44,8 @@ the season's placements; a Discard on it is refused and only a Retry moves it.
 **The choice of what to correct** asks `signup.correction.choose` (C86) when a manager presses one of
 the correction choices, acknowledged privately and updated. Its check refuses a request that has
 ended (the five minutes lapsed, another choice was made, the signup was decided, the wizard is gone,
-no choices stand yet, or the choices pressed are an earlier request's, whose buttons a lapse leaves)
+no choices stand yet, or the choices pressed are an earlier request's, whose buttons stay only where
+Discord refused to take them down or until the fresh panel is posted)
 and a press made more than five minutes after the choices appeared, **judged at the press's time**
 (the payload's ``pressed_at`` against the wizard's ``correction_offered_at``), so a choice pressed in
 time counts though the queue reaches it later, and a choice pressed late is refused though the
@@ -783,8 +784,9 @@ def choose_change(
     The check refuses a press as of a request that has ended where no choices stand
     (``correction_offered_at`` is empty), or where the message pressed and the one the wizard
     records as carrying the choices are both known and differ: an earlier request's choices keep
-    their buttons once it has lapsed, and would else answer a later one. A press with no message
-    id, or a row that records none, is not refused on the second ground. One window is accepted:
+    their buttons where Discord refused to take them down, and until the fresh panel is posted,
+    and would else answer a later one. A press with no message id, or a row that records none, is
+    not refused on the second ground. One window is accepted:
     between Discord showing the new choices and their record being saved, a press on them is told
     the request has ended. It is momentary, and where that save fails the Retry posts fresh
     choices. The check runs at the press and again as the change comes up, so a stale press is
