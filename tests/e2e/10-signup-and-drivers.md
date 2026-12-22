@@ -74,8 +74,9 @@ character but a letter, a digit, `_` and `-` made `-`, then `-signup`
 and `@League Admin`; a fake driver has no member to let in.
 
 **You answer for the fake driver** (`signup_views.may_answer`): under test mode a league admin
-may press the buttons of a fake driver's wizard and type its answers in its channel. Every line
-names you as the one who acted, and the driver by its test name beneath.
+may press the buttons of a fake driver's wizard, pick from its menu of time slots and type its
+answers in its channel. Every line names you as the one who acted, and the driver by its test name
+beneath.
 
 - **A typed answer** is marked ⏳ at once; the mark comes off as the next question is posted.
   A typed answer that is taken writes no line and gets no reply. One the wizard turns away is
@@ -85,16 +86,19 @@ names you as the one who acted, and the driver by its test name beneath.
   above **No Preference** and cannot type there; a fake driver is no member of the server, so its
   wizard asks for the name to be typed (`wizard_service.build_step_view`). This spec covers the
   typed form only.
-- **A wizard button** is acknowledged to you alone, **Ack:** `Taking a signup answer`, and
-  **Then:** `✅ Your answer has been taken.` The platform, driver type, team and teammate buttons
-  write a line, `<you> | Signup | <answer>` with `  driver: <driver>` beneath; No Notes writes
-  none.
-- **Every question but the button ones carries a Cancel Signup button**, and the button ones carry
-  it beside their own. This spec never presses it. **A question answered keeps only Cancel
-  Signup:** pressing a button takes the other buttons off the question it sat on, and typing a
-  teammate or notes takes the **No Preference** or **No Notes** off its question, each as the
-  next question is posted and with no line (`wizard_answers.take_answer_buttons`). Where Discord
-  refuses, the answer stands and the log holds one line, `<you> | Signup | ⚠️ The answer buttons on
+- **Availability is picked, for a fake driver as for a real one,** from one menu, **Pick your time
+  slots**, which takes the pick as it is closed: there is no button to confirm it.
+- **A wizard button, or the menu of time slots,** is acknowledged to you alone,
+  **Ack:** `Taking a signup answer`, and **Then:** `✅ Your answer has been taken.` The platform,
+  driver type, team and teammate buttons and the menu write a line, `<you> | Signup | <answer>`
+  with `  driver: <driver>` beneath; No Notes writes none.
+- **Every question carries a Cancel Signup button**, those answered by a button or a menu beside
+  or beneath their own. This spec never presses it. **A question answered keeps only Cancel
+  Signup:** pressing a button takes the other buttons off the question it sat on, picking the time
+  slots takes the menu off theirs, and typing a teammate or notes takes the **No Preference** or
+  **No Notes** off its question, each as the next question is posted and with no line
+  (`wizard_answers.take_answer_buttons`). Where Discord refuses, the answer stands and the log
+  holds one line, `<you> | Signup | ⚠️ The answer buttons on
   <driver>'s <step> question in <#channel> could not be removed; a press of one is refused.`;
   this spec does not provoke it.
 
@@ -368,25 +372,30 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 18. **Do:** type `WadeW`
 
     **Expect:**
-    - **Posts**, with **Cancel Signup**:
+    - **Posts**, with the menu **Pick your time slots** above **Cancel Signup**:
       ```
       **Step 4 — Availability**
-      Available slots:
-        `1` — Monday 20:00 UTC
-      Enter the IDs of the slots you can attend (e.g. `1 3 5`).
+      Pick every time slot you can attend from the menu below.
       ```
-      and a line for each further slot.
+      The text names no slot. The menu, opened, lists `Monday 20:00 UTC`, with no number, and each
+      further slot the base holds, in chronological order.
     - **Log:** nothing.
 
-19. **Do:** type `1`
+19. **Do:** open the menu, pick `Monday 20:00 UTC` and close it.
 
     **Expect:**
+    - **Ack:** `Taking a signup answer`; **Then:** `✅ Your answer has been taken.`
     - **Posts**, with two buttons **Full-Time Driver** and **Reserve Driver**, and **Cancel Signup**:
       ```
       **Step 5 — Driver Type**
       Select your driver type using the buttons below.
       ```
-    - **Log:** nothing.
+    - **Edits** step 18's question: it keeps only **Cancel Signup**, the menu gone.
+    - **Log:**
+      ```
+      <you> | Signup | Availability: Monday 20:00 UTC
+        driver: Wade Walsh
+      ```
 
 20. **Do:** press **Full-Time Driver**.
 
@@ -511,7 +520,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     | Step 1 — Nationality | type `Spanish` |
     | Step 2 — Platform | press **EA** |
     | Step 3 — Platform ID | type `XaviX` |
-    | Step 4 — Availability | type `1` |
+    | Step 4 — Availability | pick `Monday 20:00 UTC` from the menu |
     | Step 5 — Driver Type | press **Reserve Driver** |
     | Step 6 — Preferred Teammate | type `Wade Walsh` |
     | Step 7 — Time Trial (1/1: Silverstone Circuit) | type `1:28.000`, attaching an image |
@@ -522,6 +531,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **A reserve is asked no team:** **Step 6 — Preferred Teammate** follows **Reserve Driver** at
     once, the questions numbered on without a gap (`wizard_service.is_asked`). The log lines,
     each with `  driver: Xavi Ximenez` beneath: `<you> | Signup | Platform: EA`,
+    `<you> | Signup | Availability: Monday 20:00 UTC`,
     `<you> | Signup | Driver type: Reserve Driver`, and once the last answer is in,
     `<you> | Signup | Submitted`; No Notes writes none. Then the panel, in `#xavi-ximenez-signup`:
     ```
@@ -550,7 +560,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     | Step 1 — Nationality | type `Japanese` |
     | Step 2 — Platform | press **PlayStation** |
     | Step 3 — Platform ID | type `YuriY` |
-    | Step 4 — Availability | type `1` |
+    | Step 4 — Availability | pick `Monday 20:00 UTC` from the menu |
     | Step 5 — Driver Type | press **Full-Time Driver** |
     | Step 6 — 1st Preferred Team | press **No Preference** |
     | Step 7 — Preferred Teammate | press **No Preference** |
@@ -559,7 +569,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:** the questions as in Part E, each answered one keeping only **Cancel Signup**. The
     log lines, each with `  driver: Yuri Yashin`
-    beneath: `<you> | Signup | Platform: PlayStation`, `<you> | Signup | Driver type: Full-Time Driver`,
+    beneath: `<you> | Signup | Platform: PlayStation`,
+    `<you> | Signup | Availability: Monday 20:00 UTC`, `<you> | Signup | Driver type: Full-Time Driver`,
     `<you> | Signup | Preferred team: no preference`, `<you> | Signup | Preferred teammate: no preference`,
     then `<you> | Signup | Submitted`. The panel, in `#yuri-yashin-signup`:
     ```

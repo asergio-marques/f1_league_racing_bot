@@ -1,13 +1,12 @@
 """Unit tests for the availability step of the signup wizard — issue #126.
 
-A driver types the display numbers they were shown. Those numbers are chronological
-positions that shift whenever the slot list changes, so the wizard converts them to
-durable slot IDs at the input boundary and stores only those. Nothing a driver reads
-ever shows the stored form.
+A driver picks their time slots from one menu that lists each by its day and time (#863). What is
+kept is each slot's lasting id, never its number in the list, which shifts whenever the slot list
+changes, and nothing a driver reads ever shows the stored form.
 
-On the change queue (#439, slice 6b, C81) a typed answer is judged by `judge_answer`, pure: it
-gives the answers to save, or the refusal and the step its line names, and saves and posts
-nothing itself; `signup.answer`'s jobs save and post what it gives.
+A pick is judged by `judge_button`, pure: it gives the answers to save, or the refusal and the
+step its line names, and saves and posts nothing itself; `signup.answer`'s jobs save and post what
+it gives. A typed answer is refused by `judge_answer`, a slot's number included.
 """
 
 from __future__ import annotations
@@ -15,11 +14,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-
-
-def _typed(content: str):
-    """A message the driver typed: its text, and no attachment."""
-    return SimpleNamespace(content=content, attachments=[])
 
 
 def _slots():
@@ -67,61 +61,60 @@ def wizard():
     )
 
 
-def _judge(wizard, content: str):
-    from leaguebot.signup.services.wizard_changes import judge_answer
+def _judge(wizard, *slot_ids: str):
+    """Judge the driver closing the menu with the slots *slot_ids* ticked, in that order."""
+    from leaguebot.signup.services.wizard_answers import judge_button
 
-    return judge_answer(wizard, _typed(content))
+    return judge_button(wizard, "availability", list(slot_ids))
 
 
 # ---------------------------------------------------------------------------
-# Conversion at the input boundary
+# Judging the pick
 # ---------------------------------------------------------------------------
 
 
 class TestAvailabilityConversion:
-    def test_typed_display_numbers_stored_as_durable_ids(self, wizard):
-        from leaguebot.signup.services.wizard_changes import Accepted
+    def test_no_display_ordinal_is_ever_stored(self, wizard):
+        """The stored answer must not be the position — that is the whole defect. The driver picks
+        Friday alone, the third slot of the list: its lasting id is what is kept."""
+        from leaguebot.signup.services.wizard_answers import Accepted
 
-        judged = _judge(wizard, "3")
+        judged = _judge(wizard, "Fri_21_00")
         assert isinstance(judged, Accepted)
         assert judged.answers["availability_slot_ids"] == ["Fri_21_00"]
         assert wizard.draft_answers == {}, "judging saves nothing: its job does"
 
-    def test_multiple_numbers_converted_in_the_order_given(self, wizard):
-        judged = _judge(wizard, "3, 1")
-        assert judged.answers["availability_slot_ids"] == ["Fri_21_00", "Mon_19_00"]
-
-    def test_no_display_ordinal_is_ever_stored(self, wizard):
-        """The stored answer must not be the position — that is the whole defect."""
-        stored = _judge(wizard, "1 2 3").answers["availability_slot_ids"]
-        assert all(isinstance(s, str) for s in stored)
-        assert stored == ["Mon_19_00", "Wed_20_00", "Fri_21_00"]
+    def test_the_slots_are_kept_chronologically_whatever_order_they_were_picked_in(self, wizard):
+        """The driver ticks Friday, then Monday, then Wednesday: they are kept Monday, Wednesday,
+        Friday, as the review panel shows them."""
+        stored = _judge(wizard, "Fri_21_00", "Mon_19_00", "Wed_20_00").answers
+        assert stored["availability_slot_ids"] == ["Mon_19_00", "Wed_20_00", "Fri_21_00"]
 
 
 class TestAvailabilityRejection:
-    def test_unknown_display_number_rejected_quoting_display_numbers(self, wizard):
-        from leaguebot.signup.services.wizard_changes import Refused
+    def test_a_slot_the_question_did_not_offer_is_refused(self, wizard):
+        """The pick names Monday, which the wizard offers, and Saturday, which it does not: the
+        whole pick is refused, nothing is kept, and the refusal names the Availability step."""
+        from leaguebot.signup.services.wizard_answers import Refused
 
-        judged = _judge(wizard, "4")
+        judged = _judge(wizard, "Mon_19_00", "Sat_18_00")
         assert isinstance(judged, Refused)
+        assert judged.reply == "That option is no longer available."
         assert judged.step == "Availability"
-        assert "4" in judged.reply and "1, 2, 3" in judged.reply
-        assert "_" not in judged.reply, "the storage form must not leak into a driver's reply"
         assert wizard.draft_answers == {}
 
-    def test_non_numeric_rejected(self, wizard):
-        from leaguebot.signup.services.wizard_changes import Refused
+    @pytest.mark.parametrize("fake", [False, True], ids=["a real driver", "a fake driver"])
+    def test_a_slot_s_number_typed_is_refused(self, wizard, fake):
+        """The number 1, Monday's in the league's list, is typed by a real driver, or by a league
+        admin for a fake one: it is refused, asking for a pick from the menu, and nothing is
+        kept."""
+        from leaguebot.signup.services.wizard_answers import Refused, judge_answer
 
-        judged = _judge(wizard, "Fri_21_00")
+        judged = judge_answer(wizard, SimpleNamespace(content="1", attachments=[]), fake=fake)
         assert isinstance(judged, Refused)
-        assert "numbers" in judged.reply
-
-    def test_empty_selection_rejected(self, wizard):
-        from leaguebot.signup.services.wizard_changes import Refused
-
-        judged = _judge(wizard, "   ")
-        assert isinstance(judged, Refused)
-        assert "at least one" in judged.reply
+        assert judged.reply == "❌ Please pick the time slots you can attend from the menu."
+        assert judged.step == "Availability"
+        assert wizard.draft_answers == {}
 
 
 # ---------------------------------------------------------------------------
@@ -151,11 +144,12 @@ def _record(slot_ids):
 
 class TestReviewPanel:
     def test_review_panel_labels_resolve_by_slot_id(self):
+        """A signup holding Monday and Friday shows both by day and time, in that order."""
         from leaguebot.signup.services.wizard_service import WizardService
 
         labels = {s.slot_id: s.display_label for s in _slots()}
-        panel = WizardService._format_review_panel(_record(["Fri_21_00"]), labels)
-        assert "**Availability:** Friday 21:00 UTC" in panel
+        panel = WizardService._format_review_panel(_record(["Mon_19_00", "Fri_21_00"]), labels)
+        assert "**Availability:** Monday 19:00 UTC, Friday 21:00 UTC\n" in panel
 
     def test_answer_for_a_removed_slot_named_not_printed(self):
         """A slot that no longer exists has no label; the storage form is not shown."""

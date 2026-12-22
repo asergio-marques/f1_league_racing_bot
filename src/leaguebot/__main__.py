@@ -1330,14 +1330,7 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     bot.signup_module_service = SignupModuleService(settings.db_path)
-    bot.wizard_service = WizardService(
-        settings.db_path,
-        bot.signup_module_service,
-        change_queue=bot.change_queue,
-        config=bot.config_service,
-        drivers=bot.driver_service,
-        bot=bot,
-    )
+    bot.wizard_service = WizardService(bot.signup_module_service)
     bot.attendance_service = AttendanceService(settings.db_path)
 
     # What the image module's previews ask of the modules that own what they draw: results'
@@ -1459,6 +1452,7 @@ async def build(settings: Settings) -> LeagueBot:
         DriverTypeButtonView,
         PreferredTeamsButtonView,
         PickTeammateView,
+        PickAvailabilityView,
     )
     from leaguebot.signup.services.signup_views import AdminReviewView, CorrectionParameterView
     from leaguebot.attendance.cogs.check_in_buttons import RsvpView
@@ -1480,6 +1474,11 @@ async def build(settings: Settings) -> LeagueBot:
             config=bot.config_service, drivers=bot.driver_service,
         ),
         DriverTypeButtonView(
+            None, bot.change_queue, signup=bot.signup_module_service,
+            config=bot.config_service, drivers=bot.driver_service,
+        ),
+        # registers the menu of time slots, its options coming with each posted question
+        PickAvailabilityView(
             None, bot.change_queue, signup=bot.signup_module_service,
             config=bot.config_service, drivers=bot.driver_service,
         ),

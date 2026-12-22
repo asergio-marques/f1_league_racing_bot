@@ -847,21 +847,18 @@ async def test_a_lapse_asked_by_its_timer_returns_the_driver_and_posts_the_notic
 async def test_a_restart_asks_the_lapse_of_each_driver_awaiting_a_choice(tmp_path):
     """The bot starts again. Kimi's correction choices were posted ten minutes ago, a second
     driver's (115) one minute ago, both awaiting a correction parameter. Recovering the
-    correction requests (the wizard service built with the change queue) asks the queue for a
+    correction requests (the start's own sweep, handed the change queue) asks the queue for a
     `signup.correction.lapse` of each, as the bot on the league lane, before the queue starts,
     posting nothing; a restart releases every driver awaiting a choice. When the queue runs both
     are back awaiting approval."""
-    from tests.support.season_league import wizard_service
+    from leaguebot.signup.services.closing_steps import recover_correction_timeouts
 
     league = await _league(tmp_path, state="AWAITING_CORRECTION_PARAMETER",
                            offered_ago=timedelta(minutes=10))
     await _signed_up(league, OTHER, state="AWAITING_CORRECTION_PARAMETER",
                      offered_ago=timedelta(minutes=1))
-    wizards = wizard_service(
-        league.bot, league.db_path, change_queue=league.bot.change_queue,
-    )
 
-    await wizards.recover_correction_timeouts()
+    await recover_correction_timeouts(league.db_path, league.bot.change_queue)
 
     lapses = await _changes_of(league, LAPSE_KIND)
     assert sorted((_lane(change), change["origin"]) for change in lapses) == [

@@ -153,6 +153,15 @@ misspelt or ambiguous name; the menu for a fake driver's wizard, which could onl
 the server; and a select the bot fills with the base role's holders, which Discord caps at 25
 options. Discord's member menu cannot be limited to a role, so the pick is judged instead.
 
+**The availability question is one menu,** as the specification's "Wizard flow" has it, so the
+wizard neither shows nor takes a slot's display ordinal. `PickAvailabilityView` takes its options
+from the wizard's frozen copy (below), one form serving a real driver and a fake one, and the pick
+is taken as the menu closes, with no Confirm step. The step is one of `_BUTTON_ONLY_STATES`, and
+`judge_answer` refuses anything typed at it. *Rejected:* a button per slot, since a message carries
+25 buttons at most, Cancel Signup among them, against 25 slots; typed slot numbers, which leave a
+driver to match numbers to times and can name a slot that is not there; and a Confirm button, a
+second press for what closing the menu already says.
+
 **The wizard asks against a frozen copy of the configuration.** `config_snapshot_json` is taken as
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
 and the teams' names and shorthands; the wizard judges every answer against it, so a setting changed
@@ -339,17 +348,19 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | Seams with core | `signup_prerequisites`, `held_channel_moves`, `channel_uses`, `fingerprint_areas` | what a season's confirmation and configuration lack; the held channel's move to a new account; the channels signup holds; signup's area of a season's fingerprint |
 
 **Two service classes, the rest functions.** `SignupModuleService` carries the database path and the
-reads and writes of the module's own rows; `WizardService` carries the bot, the queue and the signup
-service for the channel's making and the wizard's words. `LeagueBot` holds them as
-`signup_module_service` and `wizard_service`. Every change type is a factory the builder calls with
-what it needs, the services mostly handed as getters read when the change runs (the comments in
-`register_change_types` say why).
+reads and writes of the module's own rows; `WizardService` carries the signup service, for finding a
+wizard by its channel; the channel's making and the wizard's words are static methods of it, which
+use nothing it carries. `LeagueBot` holds the two as `signup_module_service` and `wizard_service`.
+Every change type is a factory the builder calls with what it needs, the services mostly handed as
+getters read when the change runs (the comments in `register_change_types` say why).
 
 **The views live among the services** (`signup_views.py`), beside the jobs that post them, so a
 signup job imports no cog (its module docstring). The entry point registers each as a persistent
 view, so its buttons and menu answer after a restart. The fake driver's teammate view is not
 registered apart: `PickTeammateView` extends it, carrying its two buttons under their ids, so one
-registration serves both forms (its docstring).
+registration serves both forms (its docstring). The availability view is registered with no slots:
+a pick carries the ids of what was ticked, so one registration answers any league's menu posted
+before a restart (`PickAvailabilityView`'s docstring).
 
 ### The cogs
 
@@ -484,8 +495,10 @@ teammate is judged against the server too, so `judge_button` is handed what the 
 (`PickedMember`) by the one reader beside it, `_picked_member`, which the change's check and the
 `judge` job both call, each as it runs. A member the cache lacks is fetched, and only Discord's
 not-found reads as a member who has left: any other failure is a fault, not a refusal of the pick. A
-correction choice is judged against the press's time, carried in its payload, against the wizard's
-`correction_offered_at` (`review_changes`' module docstring;
+picked availability is judged against the wizard's frozen slots alone, nothing asked of the server,
+and the queue knows a repeat of it whatever order the slots were ticked in (`_answer_key`'s
+docstring). A correction choice is judged against the press's time, carried in its payload, against
+the wizard's `correction_offered_at` (`review_changes`' module docstring;
 `test_a_choice_pressed_in_time_counts_though_it_runs_after`).
 
 ### Saves are all or nothing
@@ -714,7 +727,7 @@ job.
 
 **A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
 lane where Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel
-Signup id (`WITHDRAW_ID`) and what every other question's buttons and menu begin with
+Signup id (`WITHDRAW_ID`) and what every other question's buttons and menus begin with
 (`QUESTION_PREFIXES`, from which each question builds their ids), the review panel's three
 (`REVIEW_IDS`) and what the correction choices begin with (`CORRECTION_PREFIX`), with
 `is_signup_channel_button` and `is_review_button` saying which a closing and a fresh panel take
@@ -949,7 +962,7 @@ six places as `architecture.md` words them.
   after returning its drivers still tells each and closes their channels once;
 - **a close time, an expiry, a correction's lapse or a hold that fell due** is caught up, as above;
 - **a signup whose channel was deleted** while the bot was down is ended;
-- **the buttons and the teammate menu** of every signup view answer again, through the persistent
+- **the buttons and menus** of every signup view answer again, through the persistent
   views registered at start-up.
 
 ---
@@ -968,6 +981,9 @@ Each is stated where it lives and pinned by the test named.
 | The switch-on creates a configuration row only where none stands | `module_switch_settings`' docstring | `test_re_enabling_signup_keeps_a_standing_row` |
 | A slot is removed by its identity, not its rank | `signup_settings`' docstring | `test_removing_slot_n_twice_removes_one_slot` |
 | A driver's availability is stored by slot identity, never by ordinal | `AvailabilitySlot`'s docstring | `test_no_display_ordinal_is_ever_stored` |
+| A league holds 25 slots at most, as many as the availability menu can list | `MAX_SLOTS`' comment | `test_a_league_s_25_slots_can_all_be_picked_at_once`, `test_a_signup_command_refusal_is_answered_as_before_and_recorded` |
+| A typed availability is refused, a fake driver's too | `judge_answer`'s docstring | `test_a_slot_s_number_typed_is_refused` |
+| The availability view is registered with no slots, a pick carrying its own ids | `PickAvailabilityView`'s docstring | `test_the_builder_registers_the_availability_menu_s_view`, `test_the_time_slots_picked_are_kept_in_chronological_order` |
 | `/signup channel` judges the new channel against all its needs (`channel_needs`: posting, the ping where the role cannot be mentioned, and the Manage pair) and the old one for the Manage pair before the save, and fails where the server is not to hand | `channel_setting`'s docstring | `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`, `test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel_can_no_longer_be_used`, `test_a_fault_saves_no_channel_and_says_to_run_it_again` |
 | The new channel's overwrites are set before the old one's are cleared | `channel_setting`'s docstring | `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old` |
 | A signup channel gone is replaced though the configuration is fixed | `channel_setting`'s docstring | `test_a_signup_channel_deleted_mid_season_is_replaced` |

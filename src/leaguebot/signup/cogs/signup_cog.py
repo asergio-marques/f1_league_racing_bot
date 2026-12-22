@@ -191,7 +191,7 @@ class SignupCog(commands.Cog):
         await signup_commands.time_slot_add(self.bot, interaction, day, time)
 
     @time_slot_group.command(name="remove", description="Remove an availability time slot by its sequence ID.")
-    @app_commands.describe(slot_id="Stable sequence ID shown in /signup time-slot list")
+    @app_commands.describe(slot_id="The slot's number, as /signup time-slot list shows it now")
     @league_manager_only
     @_after_the_catch_up
     async def time_slot_remove(

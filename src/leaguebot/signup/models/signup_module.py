@@ -81,9 +81,10 @@ class AvailabilitySlot:
     stored against an ordinal silently comes to mean a different time (issue #126).
     ``slot_id`` is derived from the day and time, which are unique, so it
     cannot drift from the slot it names and a removed-then-re-added slot recovers its
-    own answers. The ordinal exists only so a league types ``3`` rather than
-    ``Fri_21_00``; it is converted to ``slot_id`` at the input boundary and never
-    persisted. ``test_slot_id_format`` pins the format.
+    own answers. The ordinal is shown by ``/signup time-slot list``, typed only at
+    ``/signup time-slot remove``, and orders the slots for the unassigned list and export;
+    the wizard neither shows nor takes it, and it is never persisted.
+    ``test_slot_id_format`` pins the format.
     """
 
     id: int

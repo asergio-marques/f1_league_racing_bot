@@ -2,7 +2,7 @@
 
 Issue #208. `signup_cog.py` was the largest uncovered file in the signup module. Most of it is
 `discord.ui.View` subclasses — the buttons a driver presses at the platform, driver-type,
-preferred-teams, teammate and notes steps, each with a Cancel Signup beside it. None was
+availability, preferred-teams, teammate and notes steps, each with a Cancel Signup beside it. None was
 executed by any test.
 
 **Every callback carries the same ownership guard, and that guard is the point of this file.**
@@ -51,8 +51,10 @@ import pytest
 
 from tests.signup.test_preferred_teams_view import _answered, _changes, _driver_state, _team_step
 from tests.signup.test_wizard_advance import KIMI_CHANNEL, KIMI_LANE, _state, _typing
+from tests.signup.test_wizard_availability import _slots
 from tests.support.change_queue import acknowledgement, member_interaction, run_queue
 from tests.support.season_league import LEWIS, MAX, SIGNING_UP, SeasonLeague
+from tests.support.slot_picker import SLOT_MENU, kimi_picks_slots, pick_slots
 from tests.support.teammate_picker import PICKER, base_role_held, kimi_picks, pick
 
 SERVER_ID = 1
@@ -232,6 +234,46 @@ async def test_another_member_cannot_cancel_from_the_driver_type_step():
 
 
 # ---------------------------------------------------------------------------
+# Availability view
+# ---------------------------------------------------------------------------
+
+
+async def test_another_member_cannot_pick_a_driver_s_time_slots():
+    """The driver's availability question stands with its menu of time slots. Another member who
+    can see the channel picks Monday on it: they are told it is not for them, nothing is asked of
+    the queue, and one ⛔ line names the "Pick your time slots" menu, the driver's signup wizard
+    and the member who picked."""
+    from leaguebot.signup.services.signup_views import PickAvailabilityView
+
+    queue = MagicMock()
+    view = PickAvailabilityView(DRIVER_ID, queue, slots=_slots())
+    interaction = _interaction(OTHER_USER_ID)
+
+    await pick_slots(view, interaction, "Mon_19_00")
+
+    assert _refused(interaction)
+    _assert_refusal_recorded(interaction, SLOT_MENU, control="menu")
+    queue.ask.assert_not_called()
+
+
+async def test_another_member_cannot_cancel_from_the_availability_step():
+    """Another member who can see the driver's channel presses Cancel Signup under the menu of
+    time slots: they are told it is not for them, nothing is asked of the queue, and one ⛔ line
+    names the button, the driver's signup wizard and the member who pressed it."""
+    from leaguebot.signup.services.signup_views import PickAvailabilityView
+
+    queue = MagicMock()
+    view = PickAvailabilityView(DRIVER_ID, queue, slots=_slots())
+    interaction = _interaction(OTHER_USER_ID)
+
+    await type(view).cancel(view, interaction, MagicMock())
+
+    assert _refused(interaction)
+    _assert_refusal_recorded(interaction, "Cancel Signup")
+    queue.ask.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
 # Preferred teams view — buttons built at runtime
 # ---------------------------------------------------------------------------
 
@@ -396,6 +438,7 @@ CANCELS = [
     ("PreferredTeamsButtonView", "_cancel_callback"),
     ("NoPreferenceTeammateView", "cancel"),
     pytest.param("PickTeammateView", "cancel"),
+    pytest.param("PickAvailabilityView", "cancel"),
 ]
 
 #: The reason a press of Cancel Signup is refused where the signup has already ended (S5-A6).
@@ -539,9 +582,9 @@ async def test_no_preference_answers_the_teammate_question(tmp_path, view_name, 
 ANSWERED_QUESTION = 7101
 
 
-def _question_posted(league: SeasonLeague, view_name: str) -> Any:
+def _question_posted(league: SeasonLeague, view_name: str, **built: Any) -> Any:
     """The question *view_name*'s buttons sit on, standing in Kimi's signup channel as the bot
-    posted it, built for him as `build_step_view` builds it."""
+    posted it, built for him as `build_step_view` builds it, and handed *built* besides."""
     from leaguebot.signup.services import signup_views
     from tests.support.change_queue import posted_earlier
     from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
@@ -550,7 +593,7 @@ def _question_posted(league: SeasonLeague, view_name: str) -> Any:
     queue = league.bot.change_queue
     view = (signup_views.PreferredTeamsButtonView(str(SIGNING_UP), queue, list(TEAMS))
             if view_name == "PreferredTeamsButtonView"
-            else getattr(signup_views, view_name)(str(SIGNING_UP), queue))
+            else getattr(signup_views, view_name)(str(SIGNING_UP), queue, **built))
     return posted_earlier(league.channel(KIMI_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
                            content="the question", view=view)
 
@@ -599,6 +642,65 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
 
     assert saved(await _draft(league), await _state(league))
     assert _button_ids(question) == ["withdraw_button"]
+
+
+@pytest.mark.parametrize("registered", [
+    pytest.param(False, id="as posted"),
+    pytest.param(True, id="posted before a restart"),
+])
+async def test_the_time_slots_picked_are_kept_in_chronological_order(tmp_path, registered):
+    """Kimi, at the availability question, is offered Monday 19:00, Wednesday 20:00 and Friday
+    21:00 and closes the menu with Friday and then Monday ticked: on the menu built for him, or on
+    the one registered at start-up, which finds the wizard by its channel. The pick asks one
+    signup.answer on the lane of Kimi's signup channel and he is answered privately that it is
+    under way. Once the queue runs Monday and Friday are kept, by their lasting ids and Monday
+    first, his wizard asks his driver type, one log line names the two slots in that order, and
+    the question he answered carries only Cancel Signup."""
+    from leaguebot.signup.services.signup_views import PickAvailabilityView
+
+    league = await _kimi_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
+    question = _question_posted(league, "PickAvailabilityView", slots=_slots())
+    bot = league.bot
+    view = PickAvailabilityView(
+        None, bot.change_queue, signup=bot.signup_module_service, config=bot.config_service,
+        drivers=bot.driver_service,
+    ) if registered else None
+
+    press = await kimi_picks_slots(league, "Fri_21_00", "Mon_19_00", view=view, message=question)
+
+    assert acknowledgement(press).startswith("⏳")
+    [asked] = await _changes(league)
+    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KIMI_LANE)
+    await run_queue(bot)
+    assert (await _draft(league))["availability_slot_ids"] == ["Mon_19_00", "Fri_21_00"]
+    assert await _state(league) == "COLLECTING_DRIVER_TYPE"
+    [asked_next] = league.channel(KIMI_CHANNEL).texts
+    assert "Driver Type" in asked_next
+    lines = [line for line in league.log().splitlines() if "Availability" in line]
+    assert len(lines) == 1, league.log()
+    assert lines[0].endswith(
+        "| Signup | Availability: Monday 19:00 UTC, Friday 21:00 UTC"
+    ), lines[0]
+    assert _button_ids(question) == ["withdraw_button"]
+
+
+async def test_the_same_slots_picked_again_in_another_order_are_refused_as_a_repeat(tmp_path):
+    """Kimi, at the availability question, picks Monday and Friday, and before the queue reaches
+    it opens the menu again and picks Friday and Monday. The second pick is the same answer: he is
+    told it has already been asked for and has not started yet, one ⛔ line names the "Pick your
+    time slots" menu and says so, and only the first pick is queued. Once the queue runs Monday
+    and Friday are kept."""
+    league = await _kimi_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
+
+    await kimi_picks_slots(league, "Mon_19_00", "Fri_21_00")
+    again = await kimi_picks_slots(league, "Fri_21_00", "Mon_19_00")
+
+    repeated = "has already been asked for and has not started yet"
+    assert repeated in _answered(again)
+    assert len(await _changes(league)) == 1
+    _one_refusal(league, SLOT_MENU, repeated, control="menu")
+    await run_queue(league.bot)
+    assert (await _draft(league))["availability_slot_ids"] == ["Mon_19_00", "Fri_21_00"]
 
 
 #: What the picker's question carries while it stands: the picker, No Preference, Cancel Signup.
@@ -681,8 +783,8 @@ async def test_a_refused_pick_leaves_the_question_and_its_picker_standing(
 @pytest.mark.parametrize("view_name, button", CANCELS)
 async def test_cancelling_from_any_step_withdraws_the_signup(tmp_path, view_name, button):
     """Cancel Signup is the one button that destroys work, and a driver reaching it from the
-    welcome message, the platform, driver type, team, teammate or notes step is treated the
-    same. Kimi presses it (one league each): it asks signup.end of the league lane, and once
+    welcome message, the platform, availability, driver type, team, teammate or notes step is
+    treated the same. Kimi presses it (one league each): it asks signup.end of the league lane, and once
     the queue runs he is Not Signed Up."""
     league = await _kimi_at(tmp_path, "COLLECTING_PLATFORM")
 
@@ -738,6 +840,26 @@ async def test_a_pick_on_a_teammate_question_already_answered_is_refused_and_rec
     assert _ALREADY_ANSWERED in _answered(press)
     _one_refusal(league, PICKER, _ALREADY_ANSWERED, control="menu")
     league.guild.fetch_member.assert_not_awaited()
+    assert await _state(league) == "UNENGAGED"
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+
+
+async def test_a_pick_on_an_availability_question_already_answered_is_refused_and_recorded(
+    tmp_path,
+):
+    """Kimi has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
+    availability question's menu, where he picks Monday. He is told privately "That step has
+    already been answered.", one ⛔ line names the "Pick your time slots" menu, his signup wizard
+    and the reason, and nothing changes."""
+    league = await _kimi_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL",
+                            slots=_slots())
+
+    press = await kimi_picks_slots(league, "Mon_19_00")
+    await run_queue(league.bot)
+
+    assert _ALREADY_ANSWERED in _answered(press)
+    _one_refusal(league, SLOT_MENU, _ALREADY_ANSWERED, control="menu")
+    assert "availability_slot_ids" not in await _draft(league)
     assert await _state(league) == "UNENGAGED"
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
 

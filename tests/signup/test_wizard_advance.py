@@ -21,8 +21,8 @@ leaves once it has run.
   selected none. This is the only step the wizard can stay on, and `current_lap_track_index` is
   what distinguishes "ask again for the next track" from "move on".
 
-**The write permission flips around the button-only steps.** Platform, driver type, preferred
-teams and preferred teammate are answered by pressing a button or picking from a menu, and the
+**The write permission flips around the button-only steps.** Platform, availability, driver type,
+preferred teams and preferred teammate are answered by pressing a button or picking from a menu, and the
 driver's ability to type in the channel is revoked on the way in and restored on the way out. A
 driver left without write permission cannot answer the next typed question and the wizard stalls
 until it times out.
@@ -54,6 +54,7 @@ from tests.support.season_league import (
     setup_league,
     signing_up,
 )
+from tests.support.slot_picker import kimi_picks_slots
 
 KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
 KIMI_LANE = f"channel:{KIMI_CHANNEL}"
@@ -199,7 +200,7 @@ async def _answer(league: SeasonLeague, state: str) -> None:
     elif state == "COLLECTING_PLATFORM_ID":
         await _type(league, "kimi7")
     elif state == "COLLECTING_AVAILABILITY":
-        await _type(league, "1")
+        await kimi_picks_slots(league, "Mon_19_00")
     elif state == "COLLECTING_PREFERRED_TEAMS":
         await _press(league, "PreferredTeamsButtonView", "No Preference",
                      team_names=["Alpha", "Beta"])
@@ -241,7 +242,7 @@ def _typing(league: SeasonLeague) -> list[bool]:
     [
         ("COLLECTING_PLATFORM", "COLLECTING_PLATFORM_ID"),
         ("COLLECTING_PLATFORM_ID", "COLLECTING_AVAILABILITY"),
-        ("COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE"),
+        pytest.param("COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE"),
         ("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE"),
     ],
 )
@@ -408,14 +409,20 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
     pytest.param("COLLECTING_NATIONALITY", "COLLECTING_PLATFORM", [False], id="platform"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE", [True, False],
                  id="preferred teammate"),
+    pytest.param("COLLECTING_PLATFORM_ID", "COLLECTING_AVAILABILITY", [False], id="availability"),
+    pytest.param("COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE", [True, False],
+                 id="driver type"),
 ])
 async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answered, asks, typing):
-    """Platform is answered by a button and the preferred teammate by a menu or a button, so
-    typing is turned off to stop a driver answering in a form the wizard will not read. Kimi types
-    "British" at the nationality question, and is asked his platform, or presses No Preference at
+    """Platform and driver type are answered by a button, availability by a menu and the preferred
+    teammate by a menu or a button, so typing is turned off to stop a driver answering in a form
+    the wizard will not read. Kimi types "British" at the nationality question, and is asked his
+    platform; types "kimi7" at the platform ID question, and is asked his availability; picks
+    Monday at the availability question, and is asked his driver type; or presses No Preference at
     the preferred teams question, and is asked his preferred teammate. Once the queue runs his
-    typing in his channel has been revoked, and nothing else done to it, or, at the teammate
-    question, given back as he leaves the teams question and then revoked."""
+    typing in his channel has been revoked, and nothing else done to it, or, where the question
+    he leaves had taken it away too (availability, preferred teams), given back and then
+    revoked."""
     league = await _league(tmp_path, answered, nationality_required=True)
 
     await _answer(league, answered)

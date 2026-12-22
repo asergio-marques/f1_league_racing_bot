@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import os
 from types import SimpleNamespace
+from collections.abc import Sequence
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -73,11 +74,13 @@ SOMEONE_ELSE = 9999
 
 async def _team_step(tmp_path: Any, *, picks: list[str] | None = None,
                      state: str = TEAM_STEP,
-                     driver_state: str = "PENDING_SIGNUP_COMPLETION") -> SeasonLeague:
+                     driver_state: str = "PENDING_SIGNUP_COMPLETION",
+                     slots: Sequence[Any] = ()) -> SeasonLeague:
     """`setup_league` at Signups, the window open; Kimi at *driver_state* (part-way through
     signing up unless a test says otherwise), his wizard
     at *state* (the team step unless a test says otherwise) offering Ferrari, Mercedes and
-    McLaren and holding *picks*; his signup channel standing and recording what it is sent.
+    McLaren and holding *picks*, the time slots *slots* frozen into it; his signup channel
+    standing and recording what it is sent.
 
     The wizard row is saved through `save_wizard_on` in a save of the test's own, as a signup
     job's record saves it, and through today's committing `save_wizard` until that form exists,
@@ -104,7 +107,7 @@ async def _team_step(tmp_path: Any, *, picks: list[str] | None = None,
             time_type="TIME_TRIAL",
             time_image_required=False,
             selected_track_ids=[],
-            slots=[],
+            slots=list(slots),
             team_names=list(TEAMS),
         ),
         draft_answers={"preferred_teams": list(picks or [])},

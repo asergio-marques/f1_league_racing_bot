@@ -421,6 +421,23 @@ async def test_a_fault_after_a_slot_is_saved_is_not_read_as_a_duplicate(tmp_path
     assert await _rows(league.db_path, _SLOTS) == []
 
 
+@pytest.mark.parametrize("module, cog", [
+    pytest.param("signup_cog", "SignupCog", id="the /signup leagues use"),
+    pytest.param("signup_test_cog", "SignupTestCog", id="the /signup of test mode"),
+])
+def test_the_slot_removal_s_hint_says_the_number_is_the_list_s_as_it_stands(module, cog):
+    """A slot's number is its place in the list, and shifts as slots are added and removed. The
+    hint Discord shows a manager at `/signup time-slot remove`, on the group leagues use and on the
+    one that takes its place in test mode, says to give the number as the list shows it now, and
+    never calls it stable."""
+    import importlib
+
+    command = getattr(importlib.import_module(f"leaguebot.signup.cogs.{module}"), cog).time_slot_remove
+
+    [slot] = command.parameters
+    assert slot.description == "The slot's number, as /signup time-slot list shows it now"
+
+
 async def test_removing_slot_n_twice_removes_one_slot(tmp_path):
     """Monday 19:00 (#1), Wednesday 20:00 (#2) and Friday 21:00 (#3) saved;
     `/signup time-slot remove 1` is asked twice before either runs: Monday alone is removed,

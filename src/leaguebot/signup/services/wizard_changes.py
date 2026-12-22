@@ -503,6 +503,7 @@ def start_change(
             view=build_step_view(
                 queue_of(), record.wizard_state, user_id, record.config_snapshot.team_names,
                 signup=signup(), config=config, drivers=drivers(), fake=fake is not None,
+                slots=record.config_snapshot.slots,
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,

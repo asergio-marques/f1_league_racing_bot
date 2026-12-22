@@ -58,8 +58,7 @@ _NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 
 async def test_build_returns_every_service_complete(tmp_path):
     """`build` on paths under `tmp_path` gives a `LeagueBot` with every service it declares set,
-    on the settings' paths, and the wizard service holding the bot from its constructor, with no
-    `set_bot` left to call."""
+    on the settings' paths, and the wizard service has no `set_bot` left to call."""
     from leaguebot.framework.utils.league_bot import LeagueBot
 
     bot = await built_bot(tmp_path, now=_NOW)
@@ -72,7 +71,6 @@ async def test_build_returns_every_service_complete(tmp_path):
     ) == []
     assert bot.db_path == str(tmp_path / "bot.db")
     assert bot.scheduler_service.jobstore_path == str(tmp_path / "jobs.db")
-    assert bot.wizard_service._bot is bot
     assert not hasattr(bot.wizard_service, "set_bot")
 
 
@@ -87,6 +85,17 @@ async def test_the_builder_registers_the_teammate_picker_s_view(tmp_path):
     assert [ids for ids in registered if "tmmate_nopref" in ids] == [
         ["tmmate_cancel", "tmmate_nopref", "tmmate_pick"]
     ]
+
+
+async def test_the_builder_registers_the_availability_menu_s_view(tmp_path):
+    """Straight after `build` the bot answers the availability question's controls on a message
+    posted before it started: one registered view carries its menu of time slots and its Cancel
+    Signup."""
+    bot = await built_bot(tmp_path, now=_NOW)
+
+    registered = [sorted(str(getattr(item, "custom_id", "")) for item in view.children)
+                  for view in bot.persistent_views]
+    assert [ids for ids in registered if "avail_pick" in ids] == [["avail_cancel", "avail_pick"]]
 
 
 async def test_the_builder_hands_the_capacity_guards_and_the_lineups_the_image_module_s_drawing(

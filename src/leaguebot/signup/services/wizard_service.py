@@ -2,18 +2,19 @@
 
 The wizard itself runs as changes on the change queue (`wizard_changes`, `wizard_answers`,
 `review_changes`, `closing_steps`), each answer a turn on the driver's lane. What is left here is
-what those changes and the commands outside signup still reach: the channel's making and its lock,
+what those changes and signup's message listener still reach: the channel's making and its lock,
 the prompts and the review panel's text, the views a question carries, the order of the questions,
-which of them a driver is asked
-and how each is headed (`QUESTION_ORDER`, `is_asked`, `step_number`, `question_heading`), and the restart's sweep
-of the drivers parked awaiting a correction (`recover_correction_timeouts`). A held channel's move to a driver's new account is `held_channel_moves`'s.
+which of them a driver is asked and how each is headed (`QUESTION_ORDER`, `is_asked`,
+`step_number`, `question_heading`). A held channel's move to a driver's new account is
+`held_channel_moves`'s, and the restart's sweep of the drivers parked awaiting a correction is
+`closing_steps`'.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -30,14 +31,13 @@ from leaguebot.signup.models.signup_module import (
     time_type_label,
 )
 from leaguebot.core.utils.input_validator import parse_nationality, parse_time, render_lap_time
-from leaguebot.signup.services.closing_steps import recover_correction_timeouts
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.core.services.drivers.driver_service import DriverService
     from leaguebot.core.services.settings.config_service import ConfigService
-    from leaguebot.framework.utils.league_bot import LeagueBot
 
+    from leaguebot.signup.models.signup_module import AvailabilitySlot
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
 log = logging.getLogger(__name__)
@@ -127,14 +127,17 @@ def build_step_view(
     config: "ConfigService",
     drivers: "DriverService",
     fake: bool = False,
+    slots: "Sequence[AvailabilitySlot]" = (),
 ) -> discord.ui.View:
     """The view that answers the wizard's question at *state*, for the driver *discord_user_id*,
     handed the change queue, *signup*, the signup service it finds the wizard through, and
     *config* and *drivers*, with which it judges who may answer (`may_answer`). *fake* says the
-    driver is a fake driver, whose teammate is typed rather than picked."""
+    driver is a fake driver, whose teammate is typed rather than picked. *slots* are the time
+    slots the availability question's menu lists."""
     from leaguebot.signup.services.signup_views import (  # lazy import — avoid circular
         WithdrawButtonView,
         PlatformButtonView,
+        PickAvailabilityView,
         DriverTypeButtonView,
         PreferredTeamsButtonView,
         NoPreferenceTeammateView,
@@ -144,6 +147,8 @@ def build_step_view(
     handed: dict[str, Any] = {"signup": signup, "config": config, "drivers": drivers}
     if state == WizardState.COLLECTING_PLATFORM:
         return PlatformButtonView(discord_user_id, queue, **handed)
+    if state == WizardState.COLLECTING_AVAILABILITY:
+        return PickAvailabilityView(discord_user_id, queue, slots=slots, **handed)
     if state == WizardState.COLLECTING_DRIVER_TYPE:
         return DriverTypeButtonView(discord_user_id, queue, **handed)
     if state == WizardState.COLLECTING_PREFERRED_TEAMS:
@@ -192,36 +197,17 @@ _CORRECTION_LABELS: dict[str, str] = {
 }
 
 class WizardService:
-    """Manages the full lifecycle of a driver's signup wizard session.
+    """What the wizard's changes and signup's message listener reach of the signup wizard.
 
-    Dependency wiring: the service is given the bot in its constructor, for the Discord guild
-    objects and the driver and signup module services it reaches through it. It is complete once
-    built, so a press on a signup button arriving while ``start_up`` is still recovering finds
-    the bot already there (#228).
+    Dependency wiring: the service is given the signup module service in its constructor. It is
+    complete once built, so a message typed in a signup channel while ``start_up`` is still
+    recovering finds it already there (#228).
     """
 
-    def __init__(
-        self,
-        db_path: str,
-        signup_module_service: "SignupModuleService",
-        *,
-        change_queue: "ChangeQueue",
-        config: "ConfigService",
-        drivers: "DriverService",
-        bot: "LeagueBot",
-    ) -> None:
-        self._db_path = db_path
+    def __init__(self, signup_module_service: "SignupModuleService") -> None:
         # Handed the signup module service it reads wizards through, rather than looking it up on
-        # the bot, and passed on to the step views it makes.
+        # the bot.
         self._signup = signup_module_service
-        # Handed the change queue when it is built, for the views it makes and the changes it asks
-        # (docs/design/architecture.md, "Services stay attached to the bot, and are built in one place").
-        self._change_queue = change_queue
-        # Handed the services the step views it makes judge who may answer with.
-        self._config = config
-        self._drivers = drivers
-
-        self._bot = bot
 
     # ------------------------------------------------------------------
     # Channel helpers
@@ -295,34 +281,6 @@ class WizardService:
         )
 
 
-    # ------------------------------------------------------------------
-    # Inactivity / channel-delete job helpers
-    # ------------------------------------------------------------------
-
-    async def recover_correction_timeouts(self, *, skip: frozenset[str] | set[str] = frozenset()) -> None:
-        """Release every driver awaiting a correction parameter, save those in *skip* (the
-        restart's sweep, `closing_steps.recover_correction_timeouts`, which this hands its own
-        database and queue), whose signup the restart has just ended for a channel gone.
-
-        The five-minute selection window is a one-off timer, so a restart discards it and nothing
-        re-creates it — which left the driver parked for good, shown in no listing and refused by
-        their own Sign Up button (issue #129). The restart asks the queue, as the bot and before
-        it starts, for the lapse of each such driver (`signup.correction.lapse`, with *restart*
-        set, which words the notice).
-
-        A restart releases them **unconditionally** rather than re-arming whatever time was
-        left. The state exists only while a manager is mid-decision, and a manager whose
-        bot has restarted is no longer mid-decision (decided 2026-09-15). That is also why
-        nothing here reads a stored deadline, and why a driver stranded by the old
-        behaviour — whose record predates any of this — is released on the same path.
-
-        These drivers cannot come from :meth:`recover_wizards`' own iteration: the wizard
-        record is UNENGAGED for the whole window, and
-        ``get_all_active_wizards_all_servers`` filters that out in SQL. The driver profile
-        is the only record that the window is open, so it is what is read here.
-        """
-        await recover_correction_timeouts(self._db_path, self._change_queue, skip=skip)
-
     async def get_wizard_by_channel(
         self, channel_id: int
     ):  # -> SignupWizardRecord | None
@@ -358,47 +316,11 @@ class WizardService:
     #: typing, and a fake driver is no member.
     _BUTTON_ONLY_STATES = frozenset({
         WizardState.COLLECTING_PLATFORM,
+        WizardState.COLLECTING_AVAILABILITY,
         WizardState.COLLECTING_DRIVER_TYPE,
         WizardState.COLLECTING_PREFERRED_TEAMS,
         WizardState.COLLECTING_PREFERRED_TEAMMATE,
     })
-
-
-
-
-    def _build_step_view(
-        self,
-        state: WizardState,
-        discord_user_id: str,
-        team_names: list[str] | None = None,
-        *,
-        fake: bool = False,
-    ) -> discord.ui.View:
-        """Return the appropriate view for the given wizard state."""
-        return build_step_view(
-            self._change_queue, state, discord_user_id, team_names, signup=self._signup,
-            config=self._config, drivers=self._drivers, fake=fake,
-        )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     # ------------------------------------------------------------------
     # Prompt builder helpers
@@ -428,14 +350,9 @@ class WizardService:
         if state == WizardState.COLLECTING_PLATFORM_ID:
             return heading("Platform ID") + "Enter your platform username / gamertag."
         if state == WizardState.COLLECTING_AVAILABILITY:
-            slot_lines = "\n".join(
-                f"  `{s.slot_sequence_id}` — {s.display_label}" for s in snapshot.slots
-            )
             return (
                 heading("Availability") +
-                "Available slots:\n"
-                + slot_lines
-                + "\nEnter the IDs of the slots you can attend (e.g. `1 3 5`)."
+                "Pick every time slot you can attend from the menu below."
             )
         if state == WizardState.COLLECTING_DRIVER_TYPE:
             return heading("Driver Type") + "Select your driver type using the buttons below."
@@ -523,11 +440,3 @@ class WizardService:
             f"**Notes:** {record.notes or 'None'}\n"
             "\nPlease wait for an admin to validate your signup.\n"
         )
-
-    # ------------------------------------------------------------------
-    # Internal correction-timeout helpers (T036, T038)
-    # ------------------------------------------------------------------
-
-
-
-
