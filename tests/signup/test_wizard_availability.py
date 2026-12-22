@@ -6,10 +6,12 @@ changes, and nothing a driver reads ever shows the stored form.
 
 A pick is judged by `judge_button`, pure: it gives the answers to save, or the refusal and the
 step its line names, and saves and posts nothing itself; `signup.answer`'s jobs save and post what
-it gives. A typed answer is refused (`tests/signup/test_signup_answer_change.py`).
+it gives. A typed answer is refused by `judge_answer`, a slot's number included.
 """
 
 from __future__ import annotations
+
+from types import SimpleNamespace
 
 import pytest
 
@@ -105,6 +107,20 @@ class TestAvailabilityRejection:
         judged = _judge(wizard, "Mon_19_00", "Sat_18_00")
         assert isinstance(judged, Refused)
         assert judged.reply == "That option is no longer available."
+        assert judged.step == "Availability"
+        assert wizard.draft_answers == {}
+
+    @pytest.mark.xfail(strict=True, reason="#863: a typed slot number is still taken")
+    @pytest.mark.parametrize("fake", [False, True], ids=["a real driver", "a fake driver"])
+    def test_a_slot_s_number_typed_is_refused(self, wizard, fake):
+        """The number 1, Monday's in the league's list, is typed by a real driver, or by a league
+        admin for a fake one: it is refused, asking for a pick from the menu, and nothing is
+        kept."""
+        from leaguebot.signup.services.wizard_answers import Refused, judge_answer
+
+        judged = judge_answer(wizard, SimpleNamespace(content="1", attachments=[]), fake=fake)
+        assert isinstance(judged, Refused)
+        assert judged.reply == "❌ Please pick the time slots you can attend from the menu."
         assert judged.step == "Availability"
         assert wizard.draft_answers == {}
 
