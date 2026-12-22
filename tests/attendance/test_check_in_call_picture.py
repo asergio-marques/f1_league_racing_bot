@@ -549,6 +549,37 @@ async def test_a_restyle_leaves_the_call_of_a_season_that_is_over_alone(
     assert await stopped_job(league.db_path) is None
 
 
+async def test_a_swap_already_queued_when_its_season_completes_draws_nothing(
+    tmp_path, monkeypatch,
+):
+    """Pro's round 3 call standing as message 7001 with its picture, `/images config time-zone
+    Europe/Lisbon` run and its redraw asked while the season is raced, and the season completed
+    before the redraw runs. Once the queue has run, the redraw's change is done, nothing is
+    drawn, the call is not edited, no line names the call in the log, and the queue is not
+    stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    await _restyle(league)
+    for _ in range(10):
+        if "core.pictures.dates_restyled" in [
+                row["kind"] for row in await change_rows(league.db_path)]:
+            break
+        await run_queue(league.bot, steps=1)
+    else:
+        pytest.fail("the restyle asked no redraw")
+    assert drawing.await_count == 0
+
+    await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
+    await run_queue(league.bot)
+
+    [redraw] = [row for row in await change_rows(league.db_path)
+                if row["kind"] == "core.pictures.dates_restyled"]
+    assert redraw["state"] == "DONE", dict(redraw)
+    assert drawing.await_count == 0
+    call.edit.assert_not_awaited()
+    assert "round 3" not in await _logged(league)
+    assert await stopped_job(league.db_path) is None
+
+
 async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_path, monkeypatch):
     """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
     on, the drawing giving no picture, and `/images config time-zone Europe/Lisbon` run. Once

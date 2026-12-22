@@ -19,7 +19,8 @@ once it is off, as every static graphic is left standing.
 
 **A call whose season is completed or cancelled is left alone** (#886). A call stays on record until
 its clean-up, a day after its round, which can be later than its season's end, and an archive is
-never changed. The plan leaves such a call out.
+never changed. The plan leaves such a call out, and the job judges it again as it runs: a season's
+completion already waiting in the queue when the restyle is asked runs before the swap does.
 
 **A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
 as the image notices do (the call's round, season and division). Where Discord
@@ -119,6 +120,8 @@ def check_in_restyled_steps(
         channel = as_text_channel(ctx.bot.get_channel(int(payload["channel_id"])))
         if row is None or channel is None:
             return StepResult(result={"gone": True})
+        if season_over(row):
+            return StepResult(result={"season_over": True})
         message = await channel.fetch_message(int(payload["message_id"]))
         if not message.attachments:
             return StepResult(result={"no_picture": True})
