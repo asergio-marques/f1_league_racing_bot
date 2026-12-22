@@ -173,12 +173,7 @@ class TestReviewPanel:
         assert "**Availability:** None" in panel
 
     @pytest.mark.parametrize(("driver_type", "teams", "shown"), [
-        pytest.param(
-            "Reserve Driver", [], "Not collected", id="reserve",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#884: a reserve's panel reads No Preference"
-            ),
-        ),
+        pytest.param("Reserve Driver", [], "Not collected", id="reserve"),
         pytest.param("Full-Time Driver", [], "No Preference", id="full-time, no picks"),
         pytest.param("Full-Time Driver", ["Alpha", "Beta"], "Alpha, Beta", id="full-time, picks"),
     ])

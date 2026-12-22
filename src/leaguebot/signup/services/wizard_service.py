@@ -86,6 +86,11 @@ QUESTION_ORDER: tuple[WizardState, ...] = (
 )
 
 
+def is_reserve(driver_type: str | None) -> bool:
+    """Whether *driver_type* is a reserve's, who is never asked for preferred teams."""
+    return driver_type == "Reserve Driver"
+
+
 def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any]) -> bool:
     """Whether a driver with the answers *draft* is asked the question *state* under *snapshot*:
     nationality only where required, no preferred teams for a reserve, lap times only where the
@@ -93,7 +98,7 @@ def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, A
     if state is WizardState.COLLECTING_NATIONALITY:
         return snapshot.nationality_required
     if state is WizardState.COLLECTING_PREFERRED_TEAMS:
-        return draft.get("driver_type") != "Reserve Driver"
+        return not is_reserve(draft.get("driver_type"))
     if state is WizardState.COLLECTING_LAP_TIME:
         return bool(snapshot.selected_track_ids)
     return True
@@ -401,7 +406,10 @@ class WizardService:
         fake: bool = False,
     ) -> str:
         """The review panel's text for *record*. A fake driver (*fake*) has no account to
-        mention, so the panel names it by the name its signup holds and mentions nobody."""
+        mention, so the panel names it by the name its signup holds and mentions nobody.
+
+        A reserve's preferred teams read "Not collected", as they are never asked for them;
+        "No Preference" is a full-time driver's who picked none (#884)."""
         # slot_labels is keyed by durable slot ID ("Mon_19_00"), which is a storage
         # form no league should ever read. An answer with no label is a time that no
         # longer exists, so it is named as such rather than printed raw.
@@ -412,10 +420,10 @@ class WizardService:
             )
         else:
             availability_str = "None"
-        teams_str = (
-            ", ".join(record.preferred_teams)
-            if record.preferred_teams else "No Preference"
-        )
+        if is_reserve(record.driver_type):
+            teams_str = "Not collected"
+        else:
+            teams_str = ", ".join(record.preferred_teams) or "No Preference"
         lap_lines = (
             "\n".join(
                 f"  - {(track_name_map or {}).get(tid, tid)}: `{t}`"

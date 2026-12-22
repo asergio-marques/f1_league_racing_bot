@@ -528,7 +528,6 @@ async def test_the_teams_picked_after_the_new_driver_type_submit_the_correction(
     assert f"**Preferred teams:** {shown}" in panel
 
 
-@pytest.mark.xfail(strict=True, reason="#884: a driver corrected to reserve keeps their teams")
 async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_teams(tmp_path):
     """Kimi's signup is a full-time driver's, preferring Alpha and Beta. Manager 77 presses
     Driver Type and Kimi presses Reserve Driver. Once the queue runs he is asked nothing more:
