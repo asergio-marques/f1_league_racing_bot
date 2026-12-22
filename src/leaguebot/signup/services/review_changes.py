@@ -33,7 +33,8 @@ and the "Correction requested" line, and asks back `signup.choices` on the drive
 
 `signup.choices` is the conversation's own turn: `delete_reason` takes down the reason the manager
 typed, `post_choices` posts the correction choices and **its record saves the time they were
-posted** (`correction_offered_at`), and `arm_lapse`, a job of its own after them, arms the five
+posted** (`correction_offered_at`) with the message carrying them
+(`correction_choices_message_id`), and `arm_lapse`, a job of its own after them, arms the five
 minutes from that time, so the manager's five minutes start when the buttons appear and not when
 the reason was typed, however long the queue held it. A choices change whose conversation has
 ended is dropped. `arm_lapse` cannot be discarded (#439, slice 8): dropped, nothing would end the
@@ -507,6 +508,8 @@ def request_changes_change(
         if payload["text"]:
             wizard.draft_answers["_correction_reason"] = payload["text"]
         await signup().save_wizard_on(db, wizard)
+        # No choices stand until this request's are posted, whatever an earlier one left.
+        await signup().set_correction_choices_on(db, user_id, None, None)
         named = next(
             (str((view.result or {}).get("named")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -684,9 +687,11 @@ def choices_change(
         })
 
     async def offered(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-        at = (result.result or {}).get("at")
-        if at is not None:
-            await signup().set_correction_offered_at_on(db, str(ctx.step_payload["user_id"]), at)
+        posted = result.result or {}
+        if posted.get("at") is not None:
+            await signup().set_correction_choices_on(
+                db, str(ctx.step_payload["user_id"]), posted["at"], posted["new"]
+            )
 
     async def arm_lapse(ctx: StepContext) -> StepResult:
         posted = next(
@@ -841,7 +846,7 @@ def choose_change(
                 wizard.draft_answers["driver_type"] = record.driver_type
         wizard.last_activity_at = now().isoformat()
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_offered_at_on(db, user_id, None)
+        await signup().set_correction_choices_on(db, user_id, None, None)
         owner = next(
             (str((view.result or {}).get("owner")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -1180,7 +1185,7 @@ def lapse_change(
         for key in ("_is_correction", "_correction_reason", "_correction_requested_by"):
             wizard.draft_answers.pop(key, None)
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_offered_at_on(db, user_id, None)
+        await signup().set_correction_choices_on(db, user_id, None, None)
         return StepResult(result={
             "requested_by": requested_by,
             "channel_id": wizard.signup_channel_id,

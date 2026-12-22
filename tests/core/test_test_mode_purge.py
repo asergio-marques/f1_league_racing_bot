@@ -264,7 +264,6 @@ _HELD_CASES = [
 
 
 @pytest.mark.parametrize("part", _HELD_CASES)
-@pytest.mark.xfail(strict=True, reason="#884: the correction choices' message has no column")
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
     other part's; and the builder's hook signs it up, so the purge sees them."""
@@ -333,7 +332,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="#884: the correction choices' message has no column")
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

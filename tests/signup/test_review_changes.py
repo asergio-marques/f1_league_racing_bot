@@ -623,7 +623,6 @@ async def test_the_choices_offer_only_the_fields_the_signup_asked(
     assert ids == [f"correct_{key}" for key in CORRECTION_FIELDS if key not in left_out]
 
 
-@pytest.mark.xfail(strict=True, reason="#884: the choices' message is not recorded")
 async def test_the_five_minutes_start_when_the_choices_appear(tmp_path):
     """Manager 77 types the reason after Request Changes; the queue does not reach it until
     three minutes later. When it runs, the choices' time saved on Kimi's wizard is the time they

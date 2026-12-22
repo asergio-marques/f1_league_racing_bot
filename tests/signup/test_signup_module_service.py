@@ -625,7 +625,6 @@ async def test_ending_a_wizard_on_the_save_handed_commits_nothing_and_keeps_its_
     assert await svc.get_wizard("ghost") is None
 
 
-@pytest.mark.xfail(strict=True, reason="#884: the correction choices' message is not recorded")
 async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_review_panel_id(
     db_path,
 ):

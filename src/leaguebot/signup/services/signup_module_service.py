@@ -744,7 +744,7 @@ class SignupModuleService:
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
                 "       last_activity_at, correction_offered_at, held_until, "
-                "       review_panel_message_id "
+                "       review_panel_message_id, correction_choices_message_id "
                 "FROM signup_wizard_records WHERE discord_user_id = ?",
                 (discord_user_id,),
             )
@@ -761,7 +761,7 @@ class SignupModuleService:
             "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
             "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
             "       last_activity_at, correction_offered_at, held_until, "
-            "       review_panel_message_id "
+            "       review_panel_message_id, correction_choices_message_id "
             "FROM signup_wizard_records WHERE discord_user_id = ?",
             (discord_user_id,),
         )
@@ -776,7 +776,7 @@ class SignupModuleService:
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
                 "       last_activity_at, correction_offered_at, held_until, "
-                "       review_panel_message_id "
+                "       review_panel_message_id, correction_choices_message_id "
                 "FROM signup_wizard_records "
                 "WHERE signup_channel_id = ?",
                 (channel_id,),
@@ -818,9 +818,11 @@ class SignupModuleService:
         """Insert or update a driver's wizard row on the connection handed; commits nothing.
 
         A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. The
-        row's ``review_panel_message_id`` is kept only where the channel is the one it was posted
-        in: a signup that takes the row over in a new channel, while the old one is still held,
-        leaves no panel of the old channel to be pressed as the new signup's latest. A row
+        row's ``review_panel_message_id``, and its ``correction_choices_message_id`` with the
+        ``correction_offered_at`` written beside it, are kept only where the channel is the one
+        they were posted in: a signup that takes the row over in a new channel, while the old one
+        is still held, leaves no panel or correction choices of the old channel to be pressed as
+        the new signup's latest. A row
         is created at the moment of its first activity, so *last_activity_at* stamps both.
         What `save_wizard_on` writes, for a change that saves the row in the same save as a job's
         mark. *snapshot_json* is the configuration as `_snapshot_to_dict` freezes it, already
@@ -843,7 +845,13 @@ class SignupModuleService:
                 held_until               = NULL,
                 review_panel_message_id  = CASE
                     WHEN signup_channel_id IS excluded.signup_channel_id
-                    THEN review_panel_message_id END
+                    THEN review_panel_message_id END,
+                correction_offered_at    = CASE
+                    WHEN signup_channel_id IS excluded.signup_channel_id
+                    THEN correction_offered_at END,
+                correction_choices_message_id = CASE
+                    WHEN signup_channel_id IS excluded.signup_channel_id
+                    THEN correction_choices_message_id END
             """,
             (
                 discord_user_id,
@@ -884,16 +892,21 @@ class SignupModuleService:
         replaced = await set_nationality_on(db, discord_user_id, str(given))
         return None if replaced == given else (replaced, str(given))
 
-    async def set_correction_offered_at_on(
-        self, db: aiosqlite.Connection, discord_user_id: str, offered_at: str | None
+    async def set_correction_choices_on(
+        self,
+        db: aiosqlite.Connection,
+        discord_user_id: str,
+        offered_at: str | None,
+        message_id: int | None,
     ) -> None:
-        """Record when the correction choices were posted for a driver, on the connection handed;
-        commits nothing. The five minutes a manager has to choose run from this moment. None
-        clears it, once no correction is awaited."""
+        """Record the correction choices standing for a driver, on the connection handed: when
+        they were posted and the message carrying them; commits nothing. The five minutes a
+        manager has to choose run from that moment, and a press on the choices of any other
+        message is of an earlier request. Both None clears them, where no choices stand."""
         await db.execute(
-            "UPDATE signup_wizard_records SET correction_offered_at = ? "
-            "WHERE discord_user_id = ?",
-            (offered_at, discord_user_id),
+            "UPDATE signup_wizard_records SET correction_offered_at = ?, "
+            "correction_choices_message_id = ? WHERE discord_user_id = ?",
+            (offered_at, message_id, discord_user_id),
         )
 
     async def get_review_panel_message_id(self, discord_user_id: str) -> int | None:
@@ -981,7 +994,7 @@ class SignupModuleService:
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
                 "       last_activity_at, correction_offered_at, held_until, "
-                "       review_panel_message_id "
+                "       review_panel_message_id, correction_choices_message_id "
                 "FROM signup_wizard_records "
                 "WHERE wizard_state != 'UNENGAGED'",
             )
@@ -995,7 +1008,7 @@ class SignupModuleService:
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
                 "       last_activity_at, correction_offered_at, held_until, "
-                "       review_panel_message_id "
+                "       review_panel_message_id, correction_choices_message_id "
                 "FROM signup_wizard_records WHERE wizard_state != 'UNENGAGED'"
             )
             rows = await cursor.fetchall()
@@ -1049,6 +1062,7 @@ class SignupModuleService:
             current_lap_track_index=row["current_lap_track_index"],
             last_activity_at=row["last_activity_at"],
             correction_offered_at=row["correction_offered_at"],
+            correction_choices_message_id=row["correction_choices_message_id"],
             held_until=row["held_until"],
             review_panel_message_id=row["review_panel_message_id"],
         )
@@ -1472,14 +1486,15 @@ async def review_section(
 async def held_messages(db_path: str) -> frozenset[int]:
     """The ids of every message signup holds a record of, whatever the module's switch: the
     information message, every part, and the closed message in the signup channel, and each
-    driver's review panel: the messages the test-mode purge must leave (it asks each part through
-    `held_messages_read`).
+    driver's review panel and correction choices: the messages the test-mode purge must leave (it
+    asks each part through `held_messages_read`).
     """
     held: set[int] = set()
     async with get_connection(db_path) as db:
         for read in (
             "SELECT signup_button_message_id, signup_closed_message_id FROM signup_module_config",
-            "SELECT review_panel_message_id FROM signup_wizard_records",
+            "SELECT review_panel_message_id, correction_choices_message_id "
+            "FROM signup_wizard_records",
         ):
             for row in await (await db.execute(read)).fetchall():
                 held.update(int(value) for value in row if value is not None and value != "")
