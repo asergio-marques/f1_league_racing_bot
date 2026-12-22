@@ -16,7 +16,8 @@ from leaguebot.utils.messages import as_written
 
 
 def member_named(display_name: str | None, member_id: int | str) -> str:
-    """"`Alex` (<@4242>)", the name in code so that it shows as written, or the mention alone where the member has no name to give."""
+    """"`Alex` (<@4242>)", the name in code so that it shows as written, or the mention
+    alone where the member has no name to give."""
     return f"{as_written(display_name)} (<@{member_id}>)" if display_name else f"<@{member_id}>"
 
 
