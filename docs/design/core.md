@@ -1111,8 +1111,7 @@ it. A placement is refused in `PlacementService._find_free_seat`, which every wa
 goes through, an auto-reserve's move included. The placing commands hand the answer to the team
 suggestions as `include_reserve`, so the suggestion helper stays free of services. Attendance and
 image ask the same reader, attendance refusing a confirmation through `confirmation_refused`.
-*Rejected:* a setting of its own, which could disagree with the role that a results submission
-needs of a reserve; and each caller reading the mapping itself, which lets the rule drift.
+*Rejected:* each caller reading the mapping itself, which lets the rule drift.
 
 When the role may be cleared is one judgement (`team_changes._judge_clearing_on`), made by the
 change's check and again by its save, on the save's own connection and before anything is
