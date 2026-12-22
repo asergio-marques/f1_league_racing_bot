@@ -874,8 +874,12 @@ class SeasonCog(commands.Cog):
             if division.status != "CANCELLED"
         ]
         _, draws_lineup = await self._review_picture_gates()
+        # The lineup is shown as the league will receive it: without reserves, no Reserve team.
+        reserves = await self.bot.team_role_service.runs_reserves()
         for division in divisions:
             teams = await self.bot.team_service.get_division_teams(division.id)
+            if not reserves:
+                teams = [team for team in teams if not team["is_reserve"]]
             block = [f"\U0001f4c2 **{division.name}** — lineup once confirmed"]
             for team in teams:
                 # A fake driver is named as the posted lineup names it, its test name beside the
