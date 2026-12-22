@@ -270,8 +270,9 @@ def judge_answer(
     """Judge what the driver typed at the question their wizard asks.
 
     *message* gives ``content`` and ``attachments``; *fake* says the driver is a fake driver, the
-    one whose teammate is typed (a real driver picks theirs, `judge_button`). Pure: the wizard is read and nothing is
-    saved or posted, so that the check and the job that saves it share one set of rules.
+    one whose teammate is typed (a real driver picks theirs, `judge_button`). Pure: the wizard is
+    read and nothing is saved or posted, so that the check and the job that saves it share one set
+    of rules.
     """
     state = wizard.wizard_state
     snapshot = wizard.config_snapshot

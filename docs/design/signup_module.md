@@ -391,11 +391,11 @@ in the module's group, as `architecture.md` puts a module's test-mode tools.
 **One function judges who may answer a wizard**, `may_answer` (`signup_views.py`), by the core
 specification's rule ("Fake drivers and rosters") and the signup specification's ("Wizard flow").
 Every button and menu of the wizard and every typed answer calls it, so that the rule is written
-once and they cannot differ. It is handed what it reads rather than looking a service up: the listener passes
-the bot's config and driver services, and `WizardStepView` is handed them with the signup service
-and the change queue and passes them on, the views registered at start-up being handed the same. A
-typed answer is keyed to the wizard's owner, the fake driver, so the signup holds it as the driver's
-own.
+once and they cannot differ. It is handed what it reads rather than looking a service up: the
+listener passes the bot's config and driver services, and `WizardStepView` is handed them with the
+signup service and the change queue and passes them on, the views registered at start-up being
+handed the same. A typed answer is keyed to the wizard's owner, the fake driver, so the signup holds
+it as the driver's own.
 
 The cog holds three listeners. `on_message` hands a message typed in a driver's channel to
 `take_typed_answer`, once `may_answer` has admitted the author, which asks the driver's own
@@ -713,25 +713,26 @@ job.
 | the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, and the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
-**A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its lane where
-Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel Signup id
-(`WITHDRAW_ID`) and what every other question's buttons and menu begin with (`QUESTION_PREFIXES`,
-from which each question builds their ids), the review panel's three (`REVIEW_IDS`) and what the
-correction choices begin with (`CORRECTION_PREFIX`), with `is_signup_channel_button` and
-`is_review_button` saying which a closing and a fresh panel take down. `take_answer_buttons`, a job
-of `signup.answer` after the answer is saved, leaves an answered question only its Cancel Signup, by
-the id of the message the press or pick came from (`replace_view`); a typed teammate or notes answer carries
-no such id, so the channel is read back for that question's answer button (`take_buttons_down`).
-`take_choices_down`, a job of `signup.recollect`, takes a chosen correction's field buttons off by
-the id the press carried. `post_panel`, where it replaces an earlier panel, reads the channel back
-and takes the earlier panel's buttons and any unchosen choices down before it posts the fresh one,
-and `close_signup` does the same for every signup button once it has locked the channel. Each takes
-down through a helper that catches `discord.HTTPException` by name and hands back what Discord
-refused or found gone instead of raising; the job turns that into its lines under Signup in the log
-channel and goes on with the answer, the fresh panel, the next question, the prompt to re-submit or
-the lock and deletion, as the specification's "Wizard flow" has it. The reading back is the
-exception to `architecture.md`'s rule against scanning a channel, and the lane going on past a
-refusal its exception to "A job that fails stops its lane"; both, and their reasons, are there.
+**A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
+lane where Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel
+Signup id (`WITHDRAW_ID`) and what every other question's buttons and menu begin with
+(`QUESTION_PREFIXES`, from which each question builds their ids), the review panel's three
+(`REVIEW_IDS`) and what the correction choices begin with (`CORRECTION_PREFIX`), with
+`is_signup_channel_button` and `is_review_button` saying which a closing and a fresh panel take
+down. `take_answer_buttons`, a job of `signup.answer` after the answer is saved, leaves an answered
+question only its Cancel Signup, by the id of the message the press or pick came from
+(`replace_view`); a typed teammate or notes answer carries no such id, so the channel is read back
+for that question's answer button (`take_buttons_down`). `take_choices_down`, a job of
+`signup.recollect`, takes a chosen correction's field buttons off by the id the press carried.
+`post_panel`, where it replaces an earlier panel, reads the channel back and takes the earlier
+panel's buttons and any unchosen choices down before it posts the fresh one, and `close_signup` does
+the same for every signup button once it has locked the channel. Each takes down through a helper
+that catches `discord.HTTPException` by name and hands back what Discord refused or found gone
+instead of raising; the job turns that into its lines under Signup in the log channel and goes on
+with the answer, the fresh panel, the next question, the prompt to re-submit or the lock and
+deletion, as the specification's "Wizard flow" has it. The reading back is the exception to
+`architecture.md`'s rule against scanning a channel, and the lane going on past a refusal its
+exception to "A job that fails stops its lane"; both, and their reasons, are there.
 
 **The latest review panel is known by an id the row keeps, not by reading the channel.** Which
 presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records

@@ -2,8 +2,8 @@
 
 The sign-up button, the wizard's question buttons and teammate menu, the withdrawal button, and
 the admin review's Approve / Request Changes / Reject and correction buttons live here, with the
-helpers and the state they use, so a signup job imports no cog (docs/design/architecture.md, "How modules and
-core fit together"). The cogs register them and the wizard posts them.
+helpers and the state they use, so a signup job imports no cog (docs/design/architecture.md, "How
+modules and core fit together"). The cogs register them and the wizard posts them.
 
 The heavy state-machine logic is delegated to WizardService.
 
@@ -53,8 +53,8 @@ WITHDRAW_ID = "withdraw_button"
 #: What the `custom_id` of every other button or menu of a question begins with, one prefix a
 #: question: the platform's, the driver type's, the teams', the teammate's and the notes'. Each
 #: question's buttons and menu, its Cancel Signup among them, build their ids from its prefix, so
-#: none can leave the set a closing takes down. The ids are what a restart re-registers the views by and
-#: are never changed.
+#: none can leave the set a closing takes down. The ids are what a restart re-registers the views by
+#: and are never changed.
 PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
 TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
 QUESTION_PREFIXES = (
@@ -86,10 +86,10 @@ def is_review_button(custom_id: str | None) -> bool:
 
 def is_signup_channel_button(custom_id: str | None) -> bool:
     """Whether *custom_id* is that of a button or menu the bot posts in a driver's signup channel
-    to collect, review or correct a signup: any button or menu of a question, the review panel's, or one of
-    a correction's field choices. The Sign Up button, which stands in the signup channel proper,
-    is not one. This is the one place those ids are told apart from the rest: a signup's closing
-    takes down every button it names."""
+    to collect, review or correct a signup: any button or menu of a question, the review panel's,
+    or one of a correction's field choices. The Sign Up button, which stands in the signup channel
+    proper, is not one. This is the one place those ids are told apart from the rest: a signup's
+    closing takes down every button it names."""
     return custom_id is not None and (
         custom_id == WITHDRAW_ID or custom_id.startswith(QUESTION_PREFIXES)
         or is_review_button(custom_id)
@@ -767,7 +767,10 @@ async def _refuse_wizard_button(
     await refuse(
         interaction,
         reply,
-        what=f"the “{label}” {control} of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard",
+        what=(
+            f"the “{label}” {control} of "
+            f"{await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
+        ),
     )
 
 
@@ -820,19 +823,20 @@ async def _answer(
     *,
     control: str = "button",
 ) -> None:
-    """Ask the queue to take the answer a wizard button or menu (*control*) names (`signup.answer`): the press is
-    acknowledged privately and the acknowledgement updated with what became of it. The answer is
-    judged, by the change's check, when the queue reaches it: a step already answered, a team
-    already picked, and a wizard gone are refused then, the line naming the button and the
-    driver's signup wizard. *queue* is the change queue the view was handed when it was built;
-    *button* is the kind `wizard_answers.judge_button` knows, *value* what the button names (or the
-    picked member's account id) and
-    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question
-    the button sits on (``answered_message_id``), for the answer's job to take its answer buttons
-    off, leaving Cancel Signup."""
+    """Ask the queue to take the answer a wizard button or menu (*control*) names
+    (`signup.answer`): the press is acknowledged privately and the acknowledgement updated with
+    what became of it. The answer is judged, by the change's check, when the queue reaches it: a
+    step already answered, a team already picked, and a wizard gone are refused then, the line
+    naming the button and the driver's signup wizard. *queue* is the change queue the view was
+    handed when it was built; *button* is the kind `wizard_answers.judge_button` knows, *value*
+    what the button names (or the picked member's account id) and *drivers* names a fake driver
+    whose wizard it is. The payload carries the id of the question the button sits on
+    (``answered_message_id``), for the answer's job to take its answer buttons off, leaving Cancel
+    Signup."""
     if queue is None:
         raise RuntimeError("a signup view was built with no change queue to ask")
-    named = f"the “{label}” {control} of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
+    owner = await _wizard_owner(interaction, owner_id, drivers)
+    named = f"the “{label}” {control} of {owner} signup wizard"
     question = getattr(interaction.message, "id", None)
     await queue.ask(
         "signup.answer",
