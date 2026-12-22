@@ -190,6 +190,11 @@ async def test_record_abandoned_writes_each_standard_form_and_never_raises(case)
         pytest.param("``a`b`` and `<@5>`", "``a`b`` and <@5>", id="beside a two-backtick name"),
         pytest.param("a\\`b\\`\\`c and `<@5>`", "a\\`b\\`\\`c and <@5>", id="beside an escaped name"),
         pytest.param("`Alex` left `<@5>`", "`Alex` left <@5>", id="beside a name in code"),
+        pytest.param(
+            "1: `` is unknown\n2: `<@5>` is out\n3: `` is unknown",
+            "1: `` is unknown\n2: <@5> is out\n3: `` is unknown",
+            id="between empty quotes on other lines",
+        ),
     ],
 )
 def test_a_quoted_mention_is_left_bare_and_a_name_in_code_is_kept(text, bared):

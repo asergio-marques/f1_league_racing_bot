@@ -101,7 +101,7 @@ async def name_mentions(bot: Any, text: str) -> str:
 
 #: A code span in one backtick or, round a name that holds one (`as_written`), in two; an escaped
 #: backtick opens none.
-_CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+_CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)")
 _MENTION = re.compile(r"<@[!&]?\d+>")
 
 
