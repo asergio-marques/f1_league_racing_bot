@@ -202,10 +202,10 @@ names you as the one who acted, and the driver by its test name beneath.
      **🏁 Driver Signups Are Open!**
 
      **Available time slots:**
-     • Monday 20:00 UTC
+     - Monday 20:00 UTC
 
      **Tracks:**
-     • Silverstone Circuit
+     - Silverstone Circuit
 
      **Time type:** Time Trial
      **Time image proof:** Required
@@ -483,7 +483,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Preferred teams:** Bravo Motorsport
       **Preferred teammate:** No Preference
       **Lap times:**
-        • Silverstone Circuit: `1:27.456`
+        - Silverstone Circuit: `1:27.456`
       **Notes:** Prefers evening races
 
       Please wait for an admin to validate your signup.
@@ -532,7 +532,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Preferred teams:** No Preference
     **Preferred teammate:** Wade Walsh
     **Lap times:**
-      • Silverstone Circuit: `1:28.000`
+      - Silverstone Circuit: `1:28.000`
     **Notes:** None
 
     Please wait for an admin to validate your signup.
@@ -570,7 +570,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Preferred teams:** No Preference
     **Preferred teammate:** No Preference
     **Lap times:**
-      • Silverstone Circuit: `1:29.000`
+      - Silverstone Circuit: `1:29.000`
     **Notes:** None
 
     Please wait for an admin to validate your signup.
@@ -784,7 +784,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Reply:**
       ```
       ⛔ The list was not signed up — 1 problem(s). **No drivers were added.**
-      • Signups are not open: fake drivers are signed up only while the window is open.
+      - Signups are not open: fake drivers are signed up only while the window is open.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 1 problem(s). **No drivers were added.**`
 
@@ -821,8 +821,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Reply:**
       ```
       ⛔ The list was not placed — 2 problem(s). **No drivers were placed.**
-      • Line 1: Driver is already assigned to a team in **Division 2**.
-      • Line 2: Driver is already assigned to a team in **Division 2**.
+      - Line 1: Driver is already assigned to a team in **Division 2**.
+      - Line 2: Driver is already assigned to a team in **Division 2**.
       ```
     - **Log:**
       ```

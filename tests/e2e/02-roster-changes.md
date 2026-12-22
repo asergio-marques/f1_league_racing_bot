@@ -277,8 +277,8 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Reply:**
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
-      • Signups are not open: fake drivers are signed up only while the window is open.
-      • Line 2: **Adam Archer** has already signed up.
+      - Signups are not open: fake drivers are signed up only while the window is open.
+      - Line 2: **Adam Archer** has already signed up.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
@@ -900,13 +900,13 @@ would show the old one's answers.
     - **Reply:**
       ```
       ⛔ The roster was not imported — 7 problem(s). **No drivers were added.**
-      • Line 2: expected 2 columns (ID, driver name) but found 3.
-      • Line 3: 1234 is below the range test drivers use. A real Discord account cannot be created as a fake driver.
-      • Line 4: `abc` is not a driver ID.
-      • Line 6: driver ID 9000000000000000051 is already used on line 5.
-      • Line 7: `Felix Fournier` is already named on line 5.
-      • Line 8: the driver has no name.
-      • Line 9: The formatting `` **Jari Jokinen** `` in the driver name reads differently as text and on a graphic. Remove it, then try again.
+      - Line 2: expected 2 columns (ID, driver name) but found 3.
+      - Line 3: 1234 is below the range test drivers use. A real Discord account cannot be created as a fake driver.
+      - Line 4: `abc` is not a driver ID.
+      - Line 6: driver ID 9000000000000000051 is already used on line 5.
+      - Line 7: `Felix Fournier` is already named on line 5.
+      - Line 8: the driver has no name.
+      - Line 9: The formatting `` **Jari Jokinen** `` in the driver name reads differently as text and on a graphic. Remove it, then try again.
       ```
       Line 5 is sound, and is not listed.
     - **Log:** `⛔ the “Import a test roster” form refused for <you> — The roster was not imported — 7 problem(s). **No drivers were added.**`
@@ -968,8 +968,8 @@ would show the old one's answers.
     - **Reply:**
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
-      • Line 2: expected 3 columns (ID, driver name, nationality) but found 2.
-      • Line 3: `Klingon` is not a nationality the bot knows.
+      - Line 2: expected 3 columns (ID, driver name, nationality) but found 2.
+      - Line 3: `Klingon` is not a nationality the bot knows.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
@@ -997,7 +997,7 @@ would show the old one's answers.
     - **Reply:**
       ```
       ⛔ The list was not signed up — 1 problem(s). **No drivers were added.**
-      • Line 2: the ID 9000000000000000047 is **Bruno Bianchi** on this server, not **Bruno Bonetti**.
+      - Line 2: the ID 9000000000000000047 is **Bruno Bianchi** on this server, not **Bruno Bonetti**.
       ```
       Bruno Bianchi was created by step 61, at Not Signed Up, and the ID is held under that name:
       sign-up-bulk signs up a driver the server holds only under the name it holds it by.

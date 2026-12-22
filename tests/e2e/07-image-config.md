@@ -569,9 +569,9 @@ otherwise:
 **A notice of a fallback** in a preview sits under `  Artwork not supplied by the league ×<n>`; no
 line names the template by its key (`lineup_template`, `calendar_template`, …). A notice met once
 names its field, one met several times is counted. For a class the league supplies:
-``• [`<field id>` — ]no `<class>` image is supplied for “<datum>”; the directory's fallback was drawn instead.[ (×<n>)]``
+``- [`<field id>` — ]no `<class>` image is supplied for “<datum>”; the directory's fallback was drawn instead.[ (×<n>)]``
 and, for one of the bot's own files (a marker, a weather icon, a tyre, `mystery`, `other`):
-``• [`<field id>` — ]the configured `<class>` directory has no image for “<datum>”; the bot's own `<name>.svg` was drawn instead.[ (×<n>)]``
+``- [`<field id>` — ]the configured `<class>` directory has no image for “<datum>”; the bot's own `<name>.svg` was drawn instead.[ (×<n>)]``
 A step below quotes only the detail, the part after the `—`. A missing division logo draws
 nothing and raises no notice.
 
@@ -588,7 +588,7 @@ nothing and raises no notice.
     ``no `team` image is supplied for “<shorthand>”`` for each of `BRV`, `CHL`, `DLT`, `ECH`, `FOX`,
     `GLF`, `HTL`, `IND`, `JLT`, `KLO` and the reserve team, and **none** for `ALP`. Each is met
     once, so names its field, for example
-    ``• `team_2_image` — no `team` image is supplied for “BRV”; the directory's fallback was drawn instead.``
+    ``- `team_2_image` — no `team` image is supplied for “BRV”; the directory's fallback was drawn instead.``
 
 30. **A fallback of the league's own.** Make one by hand, in the shell of step 7:
 
@@ -1052,8 +1052,8 @@ per-tier colours are off and no template marks the slot. The next spec's restore
       ✅ Per-tier colours are now **on**.
 
       ⚠️ These are wanted before your graphics will draw:
-        • `calendar_template` — `accent` is not set for **Division 1**
-        • `calendar_template` — `accent` is not set for **Division 2**
+        - `calendar_template` — `accent` is not set for **Division 1**
+        - `calendar_template` — `accent` is not set for **Division 2**
       ```
     - **Log:**
       ```
@@ -1107,8 +1107,8 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Reply**, no acknowledgement:
       ```
       ⛔ **Calendar** image output was **not** switched on — it cannot be drawn as things stand:
-        • `calendar_template` needs a per-tier colour: `accent` is not set for **Division 1**. Set it with `/images config per-tier-set-colour`.
-        • `calendar_template` needs a per-tier colour: `accent` is not set for **Division 2**. Set it with `/images config per-tier-set-colour`.
+        - `calendar_template` needs a per-tier colour: `accent` is not set for **Division 1**. Set it with `/images config per-tier-set-colour`.
+        - `calendar_template` needs a per-tier colour: `accent` is not set for **Division 2**. Set it with `/images config per-tier-set-colour`.
       Put that right and run this command again. The output is still posted as text in the meantime.
       ```
     - **Log:**
@@ -1148,15 +1148,15 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Reply:**
       ```
       ❌ Nothing was stored — 2 line(s) could not be read:
-        • line 2: expected a slot and a colour, got 'stripe'.
-        • line 3: `#GG0000` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.
+        - line 2: expected a slot and a colour, got 'stripe'.
+        - line 3: `#GG0000` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.
       ```
       The good first line is not stored either: a tier is set whole or not at all.
     - **Log:**
       ```
       ⛔ the “Set one tier's colours” form refused for <you> — 2 line(s) could not be read:
-        • line 2: expected a slot and a colour, got 'stripe'.
-        • line 3: `#GG0000` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.
+        - line 2: expected a slot and a colour, got 'stripe'.
+        - line 3: `#GG0000` is not a valid colour. Give a `#` followed by exactly six hexadecimal digits, for example `#A020F0`.
       ```
 
 76. **Do:** `/images config per-tier-bulk-colour division:Division 2`, and paste:
@@ -1173,7 +1173,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Then:**
       ```
       ✅ **Division 2** — 1 colour(s) set.
-        • `accent` = `#3B0D4F`
+        - `accent` = `#3B0D4F`
       ```
     - **Log:**
       ```
@@ -1227,12 +1227,12 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Reply:**
       ```
       ❌ Nothing was stored:
-        • XML syntax error: <the parser's message, for example "Premature end of data in tag division line 1, line 1, column 39 (<string>, line 1)">
+        - XML syntax error: <the parser's message, for example "Premature end of data in tag division line 1, line 1, column 39 (<string>, line 1)">
       ```
     - **Log:**
       ```
       ⛔ the “Import tier colours” form refused for <you> — the document could not be read:
-        • XML syntax error: <the same message>
+        - XML syntax error: <the same message>
       ```
 
 81. **A refusal: every block rejected.** **Do:** `/images config colour-xml-import`, and paste:
@@ -1245,12 +1245,12 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Reply:**
       ```
       ⚠️ 1 block(s) were not imported:
-        • `---` is not a division name the bot can store colours under.
+        - `---` is not a division name the bot can store colours under.
       ```
     - **Log:**
       ```
       ⛔ the “Import tier colours” form refused for <you> — every block was rejected:
-        • `---` is not a division name the bot can store colours under.
+        - `---` is not a division name the bot can store colours under.
       ```
 
 82. **Some blocks taken, some passed over.** **Do:** `/images config colour-xml-import`, and
@@ -1269,10 +1269,10 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Then:**
       ```
       ✅ Imported 1 colour(s) across 1 tier(s).
-        • **Division 1** — 1 colour(s)
+        - **Division 1** — 1 colour(s)
       ⚠️ 2 block(s) were not imported:
-        • `Division 2`: `accent` is given twice, as #4E342E and #000000.
-        • `---` is not a division name the bot can store colours under.
+        - `Division 2`: `accent` is given twice, as #4E342E and #000000.
+        - `---` is not a division name the bot can store colours under.
       ```
     - **Log:**
       ```
@@ -1306,8 +1306,8 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Then:**
       ```
       ✅ Imported 2 colour(s) across 2 tier(s) (1 changed, 1 already held).
-        • **Division 1** — 1 colour(s)
-        • **Division 2** — 1 colour(s)
+        - **Division 1** — 1 colour(s)
+        - **Division 2** — 1 colour(s)
       ```
     - **Log:**
       ```
