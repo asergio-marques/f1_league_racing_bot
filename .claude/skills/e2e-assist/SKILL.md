@@ -138,7 +138,7 @@ clears every ephemeral reply on the maintainer's screen, so collect them before 
 
 ## What is checked, and what is skipped
 
-These hold for every spec (decided by the maintainer, 2026-12-12, during `06-settings`):
+These hold for every spec (decided by the maintainer, 2026-12-12):
 
 - **The acknowledgement is never checked.** The change queue's first answer
   (`⏳ <doing>. This message will be updated …`) is replaced by the outcome within a second, and
