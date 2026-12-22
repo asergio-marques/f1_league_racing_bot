@@ -395,7 +395,7 @@ CANCELS = [
     ("DriverTypeButtonView", "cancel"),
     ("PreferredTeamsButtonView", "_cancel_callback"),
     ("NoPreferenceTeammateView", "cancel"),
-    ("PickTeammateView", "cancel"),
+    pytest.param("PickTeammateView", "cancel"),
 ]
 
 #: The reason a press of Cancel Signup is refused where the signup has already ended (S5-A6).
