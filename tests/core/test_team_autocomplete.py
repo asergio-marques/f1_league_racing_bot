@@ -139,11 +139,8 @@ _OFFERED = [("Reserve", "Reserve")]
     [
         *(pytest.param(command, True, _OFFERED, id=f"{command.split(':')[1]}-with-a-role")
           for command in _PLACING),
-        *(pytest.param(
-            command, False, [], id=f"{command.split(':')[1]}-with-no-role",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#746: the Reserve team is still offered with no role"),
-        ) for command in _PLACING),
+        *(pytest.param(command, False, [], id=f"{command.split(':')[1]}-with-no-role")
+          for command in _PLACING),
         pytest.param(_MODIFY, False, _OFFERED, id="TeamCog.team_modify-with-no-role"),
     ],
 )

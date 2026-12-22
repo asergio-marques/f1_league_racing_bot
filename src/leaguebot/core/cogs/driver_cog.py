@@ -369,8 +369,11 @@ class DriverCog(commands.Cog):
     async def _team_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A team is typed by its shorthand; offered under both its names, Reserve included."""
-        return await team_autocomplete(self.bot, current, include_reserve=True)
+        """A team is typed by its shorthand; offered under both its names, Reserve included
+        where the league runs with reserves."""
+        return await team_autocomplete(
+            self.bot, current, include_reserve=await self.bot.team_role_service.runs_reserves()
+        )
 
     @bounded_autocomplete()
     async def _nationality_autocomplete(
