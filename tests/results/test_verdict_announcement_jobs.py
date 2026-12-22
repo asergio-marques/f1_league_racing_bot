@@ -71,6 +71,7 @@ from tests.support.review_league import (
 )
 from tests.support.settings_league import unruled
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 APPEALS_PROMPT = 8902
 
@@ -791,7 +792,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
     """Attendance is on, with its real hook, the real placement service and the real lineup
     poster (roles granted and revoked by doubles on the real team-role service), and division 11
     (Pro) has an attendance channel but was never given a lineup channel. Pro sets an autoreserve
-    threshold of one point and has a Reserve team with a free seat; Lewis, raced round 4 without
+    threshold of one point and has a Reserve team with a role and a free seat; Lewis, raced round 4 without
     an RSVP, is on the threshold, and round 5 is still to run. Alex approves round 3's reports:
     Lewis is moved
     to the Reserve team, and the queue stops at the lineup the sanction owes, its stop line
@@ -813,6 +814,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
                                      drawing=bot.image_drawing)
 
     league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
+    await reserve_team_has_a_role(league.db_path)
     await a_round_to_come(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 1")

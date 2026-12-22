@@ -48,6 +48,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 SERVER_ID = 8408
 SEASON_ID = 1
@@ -70,7 +71,11 @@ RESERVE_PROFILE = 202
 # ---------------------------------------------------------------------------
 
 
-async def _make_db(tmp_path, *, with_division_config: bool = True) -> str:
+async def _make_db(
+    tmp_path, *, with_division_config: bool = True, reserve_role: bool = True
+) -> str:
+    """Round 1 of Division 1, with a full-timer at Alpha and a reserve in its Reserve team, which
+    holds a role unless *reserve_role* is False, the league then running without reserves."""
     db_path = os.path.join(str(tmp_path), "rsvp_lifecycle.db")
     await run_migrations(db_path)
 
@@ -147,6 +152,8 @@ async def _make_db(tmp_path, *, with_division_config: bool = True) -> str:
                 (profile_id, SEASON_ID, DIVISION_ID, seat_id),
             )
         await db.commit()
+    if reserve_role:
+        await reserve_team_has_a_role(db_path)
     return db_path
 
 
@@ -302,6 +309,30 @@ async def test_a_repost_keeps_every_answer_already_given(tmp_path, earlier_stand
     [reserve] = [line for line in lines if f"<@{RESERVE_PROFILE}>" in line]
     assert full_timer.endswith("(✅)")
     assert reserve.endswith("(❌)")
+
+
+@pytest.mark.parametrize(
+    "reserve_role",
+    [
+        pytest.param(True, id="with-reserves"),
+        pytest.param(False, id="without-reserves"),
+    ],
+)
+async def test_the_call_heads_the_reserve_team_only_while_it_has_a_role(tmp_path, reserve_role):
+    """Division 1 has a full-timer at Alpha and an empty Reserve team, which has a role or has none.
+    Round 1's call is posted: its roster lists Alpha and the full-timer, and heads the Reserve team
+    only where it has a role."""
+    db_path = await _make_db(tmp_path, reserve_role=reserve_role)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE team_seats SET driver_profile_id = NULL WHERE id = 21")
+        await db.commit()
+    bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
+
+    await _ask(bot)
+
+    roster = "\n".join(_roster_lines(bot))
+    assert "Alpha" in roster and f"<@{FULL_TIME_PROFILE}>" in roster
+    assert ("Reserve" in roster) is reserve_role
 
 
 async def test_a_repost_discards_an_answer_from_a_driver_who_has_left(tmp_path):

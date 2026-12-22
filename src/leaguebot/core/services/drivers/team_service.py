@@ -577,6 +577,26 @@ class TeamService:
         return seated
 
     @staticmethod
+    async def reserve_user_ids_on(db: aiosqlite.Connection) -> list[str]:
+        """The account of each driver holding a Reserve seat in any division of the live season,
+        read on *db*, in the order of their ids: a driver test mode created and a placement not
+        yet confirmed included. Empty with no live season. It writes nothing and commits
+        nothing."""
+        cursor = await db.execute(
+            """
+            SELECT DISTINCT dp.discord_user_id
+            FROM team_seats ts
+            JOIN team_instances ti ON ti.id = ts.team_instance_id
+            JOIN divisions d ON d.id = ti.division_id
+            JOIN seasons s ON s.id = d.season_id
+            JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
+            WHERE s.status IN ('SETUP', 'ACTIVE') AND ti.is_reserve = 1
+            ORDER BY dp.discord_user_id
+            """
+        )
+        return [str(row["discord_user_id"]) for row in await cursor.fetchall()]
+
+    @staticmethod
     async def seat_holders_on(db: aiosqlite.Connection, division_id: int) -> list[SeatHolder]:
         """`seated_drivers_on`, with each driver's profile and team shorthand: the drivers holding
         a seat of *division_id*, the reserve team's included, a seat held on a placement not yet

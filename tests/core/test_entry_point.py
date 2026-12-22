@@ -1563,3 +1563,34 @@ async def test_the_builder_signs_signup_up_to_a_confirmation_refused_after_resul
         ("signup faults",
          (bot.module_service, bot.signup_module_service, bot.config_service, 7, None), {}),
     ]
+
+
+async def test_the_builder_signs_attendance_up_to_a_confirmation_refused_after_signup(
+    tmp_path, monkeypatch
+):
+    """Straight after `build`, attendance's refusals are signed up to the hook a season's
+    confirmation is refused through, after signup's, so a league sees results' and signup's
+    refusals first; nothing is called yet. Each is handed the season and which confirmation is
+    judged. Without it nothing refuses a season confirmed with auto-reserve on and no Reserve
+    role."""
+    from leaguebot.attendance.services.hooks import attendance_hooks
+    from leaguebot.signup.services import signup_prerequisites
+
+    called: list[tuple] = []
+
+    def _spy(module):
+        async def refusals(*args, **_kwargs):
+            called.append((module, args[-2:]))
+            return []
+        return refusals
+
+    monkeypatch.setattr(signup_prerequisites, "confirmation_refusals", _spy("signup"))
+    monkeypatch.setattr(attendance_hooks, "confirmation_refusals", _spy("attendance"))
+
+    bot = await built_bot(tmp_path, now=_NOW)
+    assert called == []
+
+    await bot.confirmation_refused.call(7, "the placements review")
+
+    assert called == [("signup", (7, "the placements review")),
+                      ("attendance", (7, "the placements review"))]

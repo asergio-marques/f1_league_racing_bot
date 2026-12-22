@@ -73,6 +73,7 @@
 - <NEW COMMAND> An "attendance config autoreserve" command will be made available to league managers, which shall have as input an integer standing for the number of attendance points upon which a driver will be unassigned from their current seat and assigned to the reserve team of the same division. A value of 0 means that the autoreserve functionality is disabled.
     - By default, this value will be false (disabled).
     - The autoreserve functionality is only applied to drivers not in the reserve team.
+    - Without reserves (core specification, Running without reserves), a value other than 0 shall be refused. While the module is enabled and autoreserve is on, a Reserve team holding no role shall also refuse the confirmation of a season's configuration, the placements review and the season's approval, naming both ways out: giving the Reserve team a role, or setting autoreserve to 0. Decided 2026-12-22 (#746).
 
 ## RSVPing
 - A driver whose placement is not yet committed shall receive no check-in call, shall not be listed upon one, shall not be distributed as a reserve, and shall accrue no attendance points.
@@ -83,7 +84,7 @@
         - Time: <Datetime of the event as a dynamic discord timestamp>
         - Location: <Location of the circuit where the event is configured to take place at> - Mystery if event type is Mystery
         - Event type: Normal/Sprint/Mystery/Endurance
-        - A mini-list for each one of the teams in the division (plus reserves), containing the display name of the drivers in that team plus an indicator of their RSVP status (if the driver has not checked-in, then it will be just "()").
+        - A mini-list for each one of the teams in the division (plus reserves, where the league runs with them: without reserves the call carries no Reserve heading, decided 2026-12-22, #746), containing the display name of the drivers in that team plus an indicator of their RSVP status (if the driver has not checked-in, then it will be just "()").
     - Three buttons distributed horizontally will be placed below the embedded:
         - "Accept" with the green checkmark emoji
         - "Tentative" with default background and the white question mark emoji
@@ -121,6 +122,7 @@
     - The reply shall be seen by the asker alone, divided between messages where it is long and never inside a driver's presses. It shall record nothing, in the log channel or elsewhere, and it shall not wait on the change queue.
 
 ### Distribution of reserves
+- In a league that runs without reserves (core specification, Running without reserves) when the deadline falls, the deadline shall close the check-in, recording the seats, locking the answers and taking the buttons off the call, and shall place nobody and post nothing, so that no team still short is named. Full-time drivers are charged attendance points as ever. A role set or cleared after the deadline fell, however late the deadline runs, changes nothing of this. The job that closes the check-in shall be named for that, and shall not be discarded. Decided 2026-12-22 (#746).
 - Once the RSVP deadline is reached, reserves that have confirmed their presence with "accepted", as their answers stood at the deadline, and against the seats as they stood at the deadline, however late the distribution runs, will be distributed by teams according to the following priority:
     1. Teams with no full-time drivers seated at all;
     2. Teams in which drivers have declined the check-in;

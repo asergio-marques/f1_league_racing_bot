@@ -50,6 +50,7 @@ from tests.support.season_league import (
     round_id,
     run_attendance_channel_command,
 )
+from tests.support.teams import reserve_team_has_a_role
 
 KIND = "attendance.check_in.call"
 CHECK_IN = DIVISIONS[PRO][3].checkin
@@ -365,11 +366,12 @@ async def _seat_kinds(league: SeasonLeague, round_: int = ROUND_4) -> dict[int, 
 
 
 async def test_a_call_opens_each_driver_s_row_with_the_seat_they_hold(tmp_path):
-    """Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
+    """The Reserve team has a role. Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
     full-time and Max's as reserve. Lewis is then moved to the Reserve team and the call reposted
     before its deadline: Lewis's row is kept with the seat it was opened with, which only the
     deadline takes again."""
     league = await _call_league(tmp_path)
+    await reserve_team_has_a_role(league.db_path)
     await _to_pro_s_reserve_team(league, MAX)
 
     await _ask(league)

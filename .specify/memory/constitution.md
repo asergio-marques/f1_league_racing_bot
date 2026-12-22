@@ -1,6 +1,33 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-22 — v14.29.0 → v14.30.0: MINOR — a Reserve team with no role means the league runs without reserves (issue #746)]
+  Version change    : 14.29.0 → 14.30.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-11-29 and
+                      2026-12-22 on #746 give the Reserve team's role a meaning, that the league
+                      runs with reserves, and bound when it may be cleared. No principle is added
+                      or removed.
+
+  Modified sections :
+    - Principle IX, Reserve team: with no role the league runs without reserves and nobody is
+      placed in Reserve; the role is not cleared once placements are confirmed, nor while a driver
+      sits in Reserve; the unlimited seat count holds while it has a role.
+    - Principle XIII, RSVP Check-in Embed: the roster leaves the Reserve team out in a league
+      without reserves.
+    - Principle XIII, RSVP Locking Rules: in such a league the deadline closes the check-in,
+      distributes nobody and posts nothing.
+    - Principle XIII, Automatic Sanction Enforcement: the autoreserve threshold is refused without
+      reserves, as a setting and at a season's confirmations.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+  Templates checked : .specify/templates/*.md name no Reserve rule — no change needed.
+  Documents to follow: the core, attendance, image and signup specifications, the README, the
+                      guides and the design files already say so on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-21 — v14.28.0 → v14.29.0: MINOR — the attendance record carries its seat, both sanction marks and a total set at a return (issue #840)]
   Version change    : 14.28.0 → 14.29.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-15 to
@@ -6377,7 +6404,10 @@ point:
 - **Reserve team**: The Reserve team MUST always exist in every division and MUST NOT be
   removable, renameable, or otherwise modified by any user command, with one exception: a
   league MAY set and clear its **role**, through the command that changes a team, and nothing
-  else about it. Its seat count is unlimited. It MUST likewise exist in the **server's team configuration**, and MUST be created
+  else about it. **A Reserve team with no role means the league runs without reserves**: a driver
+  MUST NOT be placed or moved into it. The role MAY be set or replaced at any stage at which a
+  team's role may be changed; it MUST NOT be cleared once the season's placements are confirmed,
+  nor while any driver sits in Reserve. Its seat count is unlimited while it has a role. It MUST likewise exist in the **server's team configuration**, and MUST be created
   whenever that configuration is read or written and none is present.
 - **A team's three names**: A team MUST carry a **full name**, a **shorthand** and a **role**,
   and each MUST do one job and no other. The **full name** is what is shown wherever a team is
@@ -6903,7 +6933,8 @@ division's configured RSVP channel. The embed MUST contain:
   round type is Mystery and track identity is withheld).
 - **Fields**: scheduled datetime as a dynamic Discord timestamp; location (canonical circuit
   name, or "Mystery" for Mystery rounds); event type (Normal / Sprint / Mystery / Endurance).
-- **Driver roster**: a mini-list per team (including the Reserve team) showing each driver's
+- **Driver roster**: a mini-list per team (including the Reserve team, except in a league that
+  runs without reserves, Principle IX) showing each driver's
   display name alongside their current RSVP status indicator (empty brackets `()` if not
   yet responded; ✅ if accepted; ❓ if tentative; ❌ if declined).
 - **Three action buttons** (horizontal): Accept (green ✅), Tentative (grey ❓), Decline
@@ -6922,7 +6953,9 @@ all downstream operations.
   they have accepted the check-in. A reserve who remains tentative or declined is
   locked out at round start regardless.
 - After the RSVP deadline, the bot MUST process the reserve distribution (see below) and
-  post a standby/assignment message to the division's RSVP channel.
+  post a standby/assignment message to the division's RSVP channel. In a league that ran without
+  reserves when the deadline fell due (Principle IX), it MUST close the check-in all the same,
+  and MUST distribute nobody and post nothing.
 
 #### Reserve Distribution
 
@@ -7070,7 +7103,9 @@ After attendance points are distributed, the bot MUST evaluate each driver's tot
   total attendance points meet or exceed this threshold, the bot MUST unassign them from
   their current team seat and assign them to the Reserve team of the same division,
   producing an audit log entry (Principle V). This action MUST NOT be applied to drivers
-  already seated in the Reserve team.
+  already seated in the Reserve team. The threshold MUST NOT be set while the league runs without
+  reserves (Principle IX), and, while the attendance module is enabled, a season's configuration
+  and its placements at approval MUST NOT be confirmed with it set in such a league.
 - **Autosack** (`autosack_threshold`, default disabled): if a driver's total attendance
   points meet or exceed this threshold, the bot MUST remove them from all team seats
   across all divisions (equivalent to `/driver sack`), producing an audit log entry per
@@ -9544,4 +9579,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.29.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-21
+**Version**: 14.30.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-22

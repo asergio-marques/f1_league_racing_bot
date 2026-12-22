@@ -572,7 +572,19 @@ it only to place it; the rules governing it belong to its own specification.
 ## Teams
 - A server shall hold a list of teams. The teams of a division shall be created from that list when the division is created, carrying the names the team holds then, so that a season keeps the names it ran under.
 - The list shall ship holding the Reserve team alone. A league shall build its own.
-- The Reserve team shall always exist upon the server and in every division. It shall not be added, renamed or removed, and it shall have no limit of seats. Its role shall be set or cleared with the command that changes a team, whose form shall offer the role alone, optional, an empty field clearing it.
+- The Reserve team shall always exist upon the server and in every division. It shall not be added, renamed or removed, and it shall have no limit of seats. Its role shall be set or cleared with the command that changes a team, and whether it holds one decides whether the league runs with reserves.
+
+### Running without reserves
+Decided 2026-12-22 (#746).
+
+- A Reserve team that holds no role shall mean that the league runs without reserves. A role since deleted from the server still counts as held, being something to repair (Changing a team).
+- Without reserves:
+    - No driver shall be placed in Reserve. A single placement, a line of a bulk placement and a move to Reserve shall each be refused, naming the command that sets the role, and the commands that place a driver shall not suggest the Reserve team. The command that changes a team shall offer it still.
+    - The lineup shall carry no Reserve heading.
+    - Neither season review shall warn that the Reserve team has no role. The team list still shows that it holds none.
+    - What the check-in, auto-reserve and the image previews do is set out in the attendance and image specifications.
+- The signup wizard asks Full-Time or Reserve either way (signup specification).
+- A lineup shown as text shall list every driver seated in Reserve.
 
 ### A team's three names
 Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
@@ -604,7 +616,9 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 - One command shall change a team, taking the team by its shorthand and offering its shorthand, its full name and its role together, each filled with what the team holds now. Submitting it unchanged shall change nothing.
     - The shorthand and the full name may be changed only while the team list may be changed. The form shall offer them only then.
     - The role may be changed whatever the state of the season, so that a role deleted from the server may be repaired. Pending completion is the one exception: nothing is raced then, and completing the season revokes every team role a few steps later, so the mapping is repaired once the season has ended, for the season that follows.
-    - The Reserve team's form shall offer its role alone, never its names, whatever the state of the season. The role field shall be optional and filled with the role the team holds, an empty field clearing the role. Submitted as it opened, it shall change nothing.
+    - The Reserve team's form shall offer its role alone, never its names, whatever the state of the season. The role field shall be filled with the role the team holds. Submitted as it opened, it shall change nothing.
+    - An empty role field shall clear the Reserve team's role. Once placements have been confirmed, in any of the three ongoing states, the field shall be required where a role is held, so that the role may only be replaced; a league holding none may still set one, and so start using reserves. Decided 2026-12-22 (#746).
+    - Clearing the Reserve team's role shall be refused in any of the three ongoing states, and while any driver holds a seat in a Reserve team of the season, a driver created by test mode and a placement not yet committed included. The refusal for seated drivers shall name each, and they are moved or removed first. Both shall be judged again when the change comes up to run. Decided 2026-12-22 (#746).
     - A submission naming a field that may not be changed at that moment shall be refused as a whole, saying which, and nothing at all shall be written.
     - A change of name shall be recorded in the log of what changed, as a change of role is.
     - The log line of a team's change, and the reply to it, shall state what the change replaced and what it set, "old → new". The line shall state the full name and the shorthand, each changed one as it was and as it became and an unchanged one as it stands, with no arrow, and the role as the team held it and as it holds it now only where the change set a role. The reply shall name only what changed: each changed name as it was and as it became, and the role likewise where it changed. "Before" is what the change replaced when it was saved, which a change asked earlier may have altered since this one was asked; a name the change did not write shall be taken as the team holds it when it is saved. A role shall be written as its name and its mention; as its mention alone where the server no longer has it; and, where the team held none, as `no role`.
@@ -677,7 +691,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
     - The driver shall be Unassigned or Assigned. With the signup module off the driver shall be Not Signed Up or Assigned, a member holding no profile being treated as Not Signed Up. Decided 2026-11-24 (#624).
     - The season shall stand in Placements, or in Ongoing, placements where the driver is uncommitted; or, for a committed driver, in any of the three ongoing states, the seat then being given in a division where they hold none and committed at once: the roles of the division and of the team shall be granted, and the division's lineup posted, as a move does, the placement being a further seat and nothing being revoked. Decided 2026-11-25 (#724).
     - The driver shall hold at most one seat in any one division, and may hold a seat in more than one division.
-    - The team shall have a seat free. The Reserve team shall always have one.
+    - The team shall have a seat free. The Reserve team shall always have one, and shall take no driver while it holds no role (Running without reserves).
     - A driver who was Unassigned shall become Assigned, and so shall one who was Not Signed Up, with the signup module off.
 - Drivers may be placed in bulk, from a pasted list giving each driver, division and team, in the order of the list. Every line shall be judged as a single placement is, a committed driver's line included, so that in the ongoing states a line may give a committed driver a further seat in a division where they hold none, committed at once; and where any is refused none shall be placed. Decided 2026-11-25 (#633), 2026-12-04 (#724).
     - Each line shall name its driver by mention, a past account of a driver standing for their current one, and only the current account need be in the server. A line shall be refused for a driver that is not a member of the server, or that no driver is found for, as a single placement is.
@@ -692,7 +706,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 - A command shall move a committed driver from their seat in one division to a team of the same division or of another: from a full-time seat to Reserve, from one team to another, or from one division to another.
     - The season shall stand in one of the three ongoing states.
     - A driver shall not be moved into a division other than the one they leave where they already hold a seat.
-    - The team shall have a seat free. The Reserve team shall always have one.
+    - The team shall have a seat free. The Reserve team shall always have one, and shall take no driver while it holds no role (Running without reserves).
     - The move shall be made as one change. The roles of the seat left shall be revoked where no other seat of the driver maps to them, the roles of the seat taken shall be granted, and the lineup of each division it touches shall be posted once.
     - A driver moved to another division shall leave the points they scored in the division they left.
 - A command shall release a committed driver from one division, while they keep every other seat they hold.

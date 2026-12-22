@@ -747,17 +747,17 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_p
     assert "`/season abort`" not in _private(messages)
 
 
-async def test_a_reserve_team_with_no_role_is_warned_about(db_path):
-    """Drivers on it fail result validation, which is discovered at the first submission
-    unless the review says so first; the warning names `/team modify team:Reserve`, where the
-    role is set."""
+async def test_a_reserve_team_with_no_role_is_not_warned_about(db_path):
+    """A Reserve team with no role means the league runs without reserves, which is its choice:
+    the placements review says nothing of the missing role, nor of `/team modify team:Reserve`."""
     cog = _cog(
         db_path, teams_with_roles=[{"name": "Reserves", "full_name": "Reserves", "role_id": None, "is_reserve": True}]
     )
     messages = await _review(cog, _interaction())
 
-    assert "Reserve team has no role assigned" in _public(messages)
-    assert "/team modify team:Reserve" in _public(messages)
+    said = _public(messages) + _private(messages)
+    assert "Reserve team has no role" not in said
+    assert "/team modify team:Reserve" not in said
 
 
 # ---------------------------------------------------------------------------

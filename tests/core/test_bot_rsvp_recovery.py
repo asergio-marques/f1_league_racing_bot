@@ -45,6 +45,7 @@ from tests.support.change_queue import (
     text_channel,
 )
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 SERVER_ID = 12908
 SEASON_ID = 1
@@ -372,7 +373,7 @@ async def _check_in_bot(db_path: str) -> tuple:
 
 async def test_a_restart_after_a_deadline_that_placed_nobody_posts_no_second_notice(tmp_path):
     """Issue #429, end to end. Division 1's round is an hour off, its six-hour deadline passed
-    while the bot was down, and no reserve is there to place. The first start asks the queue
+    while the bot was down, and no reserve is there to place, the Reserve team holding a role. The first start asks the queue
     for the deadline and the queue runs it for real: nobody is placed, the no-reserves notice
     goes out in the check-in channel, and the call is marked as run. The second start must find
     it done and ask nothing."""
@@ -384,6 +385,7 @@ async def test_a_restart_after_a_deadline_that_placed_nobody_posts_no_second_not
             (DIVISION_ID,),
         )
         await db.commit()
+    await reserve_team_has_a_role(db_path)
     bot, check_in = await _check_in_bot(db_path)
 
     await _step(bot)

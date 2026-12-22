@@ -27,6 +27,7 @@ from leaguebot.attendance.services.check_in.attendance_config_service import (
     derive_checkin_deadline,
 )
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
+from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
@@ -172,11 +173,16 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
             "drivers": [{"driver_profile_id": int, "discord_user_id": str,
                          "test_display_name": str | None}, ...]
         }
+
+    A league that runs without reserves (`TeamRoleService.runs_reserves_on`) has no Reserve team
+    in the list, so its call heads none.
     """
     # A driver whose placement is not yet confirmed is not called to check-in (issue #220),
     # and so holds no attendance row for the round either: core reads such a seat as empty.
     async with get_connection(db_path) as db:
         division_teams = await TeamService.division_teams_on(db, division_id, committed_only=True)
+        if not await TeamRoleService.runs_reserves_on(db):
+            division_teams = [team for team in division_teams if not team["is_reserve"]]
         names = await driver_test_names_on(
             db,
             [

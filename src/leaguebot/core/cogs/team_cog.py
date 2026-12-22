@@ -18,6 +18,7 @@ from leaguebot.core.services.drivers.team_changes import (
     TEAM_RESERVE_ROLE,
     gone_reply,
     list_lock_reply,
+    reserve_role_fixed,
     season_done_reply,
 )
 from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, SHORTHAND_MAX
@@ -170,8 +171,9 @@ class TeamCog(commands.Cog):
         all and the command is refused before any form opens. Every field comes pre-filled, so
         submitting it unchanged changes nothing.
 
-        The Reserve team's form holds the role alone at every one of those stages, and the field
-        may be left empty, which clears the role: its names are not a league's to change.
+        The Reserve team's form holds the role alone at every one of those stages: its names are
+        not a league's to change. The field may be left empty, which clears the role, until the
+        season is ongoing; from then a role held can only be replaced, and the field is required.
         """
         if await self._refuse_once_the_season_is_done(
             interaction, "modify", what=describe(interaction)
@@ -182,9 +184,13 @@ class TeamCog(commands.Cog):
             await refuse(interaction, f"⛔ {reference.refusal}", what=describe(interaction))
             return
         reserve = bool(reference.team["is_reserve"])
+        role_required = not reserve or (
+            reference.team["role_id"] is not None
+            and reserve_role_fixed(await self.bot.season_service.get_setup_or_active_season())
+        )
         await interaction.response.send_modal(
             _TeamModifyModal(
-                self, team=reference.team, reserve=reserve, role_required=not reserve,
+                self, team=reference.team, reserve=reserve, role_required=role_required,
                 names_offered=not reserve and await self._team_list_is_open(),
             )
         )
@@ -512,12 +518,17 @@ class TeamCog(commands.Cog):
                         for attachment in files:
                             attachment.close()
 
+        # A league whose Reserve team has no role runs without reserves, and its text lineup
+        # has no Reserve team to head.
+        reserves = await self.bot.team_role_service.runs_reserves()
         lines: list[str] = []
         for div in all_divisions:
             lines.append(f"**{div.name}**")
             teams = await self.bot.team_service.get_division_teams(
                 div.id, committed_only=True
             )
+            if not reserves:
+                teams = [team for team in teams if not team["is_reserve"]]
             if not teams:
                 lines.append("  *(no teams)*")
             else:
@@ -528,7 +539,14 @@ class TeamCog(commands.Cog):
                         for s in team["seats"]
                         if s["driver_profile_id"] is not None
                     }
-                    for seat_num in range(1, team["max_seats"] + 1):
+                    # The Reserve team has no seat limit (`max_seats` is -1), so it is listed
+                    # by the seats its drivers hold; a team of the grid lists every seat.
+                    seat_numbers = (
+                        sorted(filled)
+                        if team["is_reserve"]
+                        else range(1, team["max_seats"] + 1)
+                    )
+                    for seat_num in seat_numbers:
                         uid = filled.get(seat_num)
                         if uid:
                             member = interaction.guild.get_member(int(uid)) if interaction.guild else None
@@ -668,8 +686,8 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
     again on submit — a form can stand open across a stage change.
 
     The Reserve team's form (*reserve*) holds the role alone whatever the stage, since its names
-    are never a league's to change, and the role is optional: left empty, it clears the role.
-    Whether the role is required is the form's own argument, not the Reserve team's alone.
+    are never a league's to change. Whether the role is required is the form's own argument: an
+    optional one, left empty, clears the Reserve team's role.
     """
 
     def __init__(
@@ -711,8 +729,9 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
         self.add_item(discord.ui.Label(
             text="Role",
             description=(
-                "Granted to every Reserve driver. Leave it empty to clear the role."
-                if reserve else "Granted to every driver placed in the team."
+                "Granted to every driver placed in the team." if not reserve
+                else "Granted to every Reserve driver." if role_required
+                else "Granted to every Reserve driver. Leave it empty to clear the role."
             ),
             component=self.role,
         ))

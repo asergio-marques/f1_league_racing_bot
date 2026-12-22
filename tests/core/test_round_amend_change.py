@@ -72,6 +72,7 @@ from tests.support.season_league import (
     run_at_once,
 )
 from tests.support.mentions import NOBODY, notified
+from tests.support.teams import reserve_team_has_a_role
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
@@ -1568,8 +1569,11 @@ async def test_a_check_in_deadline_that_passed_while_the_save_stood_stopped_is_r
     assert reposts.posted == []
 
 
-async def _deadline_not_yet_run(league: Any) -> None:
-    """Round 3's reserves not yet distributed: no announcement recorded."""
+async def _deadline_not_yet_run(league: Any, *, reserves: bool = True) -> None:
+    """Round 3's reserves not yet distributed: the Reserve team holds a role, unless *reserves* is
+    False, the league then running without reserves, and no announcement is recorded."""
+    if reserves:
+        await reserve_team_has_a_role(league.db_path)
     await league.write(
         "UPDATE rsvp_embed_messages SET distribution_msg_id = NULL WHERE round_id = ?", R3
     )
@@ -1685,6 +1689,8 @@ _NAMED_JOBS = [
                  "posting the check-in call of round 3 in **Pro** again", id="post_call"),
     pytest.param("its deadline passed while the save stood stopped", "distribute",
                  "placing the reserves of round 3 in **Pro**", id="distribute"),
+    pytest.param("its deadline passed so, in a league without reserves", "distribute",
+                 "closing the check-in of round 3 in **Pro**", id="distribute without reserves"),
     pytest.param("its call gone before its deadline was run", "close_without_call",
                  "closing the check-in of round 3 in **Pro**, which has no call",
                  id="close_without_call"),
@@ -1710,7 +1716,8 @@ async def test_a_module_s_job_of_the_amendment_is_named_as_today_when_it_stops_t
     and phase 1's forecast is deleted as phase 2's supersedes it. Its deadline passed while the
     save stood stopped: round 3, two hours and five minutes out, is moved a day later, the save
     stops, and ten minutes on, past the old deadline, a league admin discards it, so the deadline
-    is run. Its call gone before its deadline was run: as the last, but the round's call record is
+    is run; or the same in a league without reserves, the Reserve team having no role, where the
+    job closes the check-in. Its call gone before its deadline was run: as the last, but the round's call record is
     deleted once the round is armed again, so its check-in is closed as having no call. The day
     after it passed while the save stood stopped: weather on too, round 3, thirty minutes out, its
     phase 3 forecast (message 8003) posted, is moved a day later, the save stops, and a day and
@@ -1757,7 +1764,7 @@ async def test_a_module_s_job_of_the_amendment_is_named_as_today_when_it_stops_t
             league.clock.advance(days=1, minutes=40)
             await discard_job(league.bot)
     else:
-        await _deadline_not_yet_run(league)
+        await _deadline_not_yet_run(league, reserves="without reserves" not in scenario)
         await _place_and_discard_past_the_deadline(league)
 
     assert await _stopped_at(league) == job

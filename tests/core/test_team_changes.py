@@ -1653,7 +1653,9 @@ async def _reserves_role_now_managed(league):
     _grantable(league, RESERVES_ROLE, "Reserves").managed = True
 
 
-@pytest.mark.parametrize("season", _LIST_OPEN)
+@pytest.mark.parametrize(
+    "season", [*_LIST_OPEN, pytest.param(_season_in("PLACEMENTS"), id="in-placements")]
+)
 @pytest.mark.parametrize(
     "role_id, meanwhile, was, role",
     [
@@ -1667,8 +1669,8 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
     tmp_path, role_id, meanwhile, was, role, season,
 ):
     """The core specification's team list, and its record of what changed. Season 3 is in
-    Configuration, or completed, the server holding no live season, and the Reserve team is mapped
-    to the role 815, "Reserve". Admin runs `/team modify` of the Reserve team and submits its form
+    Configuration, or completed, the server holding no live season, or in Placements, nobody
+    seated in Reserve, and the Reserve team is mapped to the role 815, "Reserve". Admin runs `/team modify` of the Reserve team and submits its form
     with the role 816, "Reserves", or with the role field emptied, clearing it; or with 816, the
     Reserve team then being mapped to 816 by another change before the queue runs this one. They
     are answered at once with the queue's acknowledgement, "Setting the Reserve team's role" or
@@ -1936,29 +1938,18 @@ async def _reserve_seated_league(tmp_path, *seated: int):
     return league
 
 
-@pytest.mark.parametrize(
-    "role_id, role",
-    [
-        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set"),
-        pytest.param(None, _RESERVE_CLEARED, id="cleared"),
-    ],
-)
-async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(
-    tmp_path, role_id, role,
-):
+async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, and the Reserve team is mapped to
     815. Lewis sits in Pro's Reserve team and Charles in Am's, each placement confirmed and each
     holding 815; Max stays at Ferrari. Admin submits the Reserve team's `/team modify` form with
-    816, or with the role field emptied, clearing it. The queue runs it. The Reserve team is mapped to 816, or to none, one
-    `TEAM_ROLE_CONFIG` entry recording it, and then the queue moves Lewis's roles and Charles's,
-    each in a job of its own: 815 taken from each and 816 given, or, cleared, nothing given,
-    Discord's audit log told "Reserve team's role changed" for each. Max is left alone and gets no
-    job. The reply states the role as it was and as it became, "Reserve team role: Reserve
-    (<@&815>) → Reserves (<@&816>)." or "… → cleared.", then "2 seated driver(s) moved to the new
-    role.", and the success line states the role in the same words. Takes the place of
-    `test_team_cog.py`'s mocked "the drivers seated in reserve follow its new role" and
-    `test_driver_move.py`'s "a role cleared is taken and nothing granted"."""
+    816. The queue runs it. The Reserve team is mapped to 816, one `TEAM_ROLE_CONFIG` entry
+    recording it, and then the queue moves Lewis's roles and Charles's, each in a job of its own:
+    815 taken from each and 816 given, Discord's audit log told "Reserve team's role changed" for
+    each. Max is left alone and gets no job. The reply states the role as it was and as it became,
+    "Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", then "2 seated driver(s) moved
+    to the new role.", and the success line states the role in the same words. Takes the place of
+    `test_team_cog.py`'s mocked "the drivers seated in reserve follow its new role"."""
     import json
 
     from tests.support.change_queue import run_queue, step_rows
@@ -1966,30 +1957,169 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     from tests.support.settings_league import last_said, log_lines
 
     league = await _reserve_seated_league(tmp_path, LEWIS, CHARLES)
-    asked = await _ask_reserve_role(league, role_id)
+    asked = await _ask_reserve_role(league)
     await run_queue(league.bot)
 
-    assert (await _server_list(league))["Reserve"] == ("Reserve", role_id)
+    assert (await _server_list(league))["Reserve"] == ("Reserve", RESERVES_ROLE)
     assert [
         (row["change_type"], row["old_value"], row["new_value"])
         for row in await _team_audits(league)
     ] == [
         ("TEAM_ROLE_CONFIG", {"team": "Reserve", "role_id": RESERVE_ROLE},
-         {"team": "Reserve", "role_id": role_id}),
+         {"team": "Reserve", "role_id": RESERVES_ROLE}),
     ]
     assert sorted(
         json.loads(row["payload"])["user_id"]
         for row in await step_rows(league.db_path) if row["name"] == "move_roles"
     ) == [LEWIS, CHARLES]
     assert league.revoked == {LEWIS: [RESERVE_ROLE], CHARLES: [RESERVE_ROLE]}
-    if role_id is None:
-        assert league.granted == {}
-    else:
-        assert league.granted == {LEWIS: [RESERVES_ROLE], CHARLES: [RESERVES_ROLE]}
-        assert league.grant_reasons[LEWIS] == league.grant_reasons[CHARLES] == [_RESERVE_REASON]
+    assert league.granted == {LEWIS: [RESERVES_ROLE], CHARLES: [RESERVES_ROLE]}
+    assert league.grant_reasons[LEWIS] == league.grant_reasons[CHARLES] == [_RESERVE_REASON]
     assert league.revoke_reasons[LEWIS] == league.revoke_reasons[CHARLES] == [_RESERVE_REASON]
-    assert last_said(asked) == _reserve_set(role, moved=2)
-    assert _team_lines(await log_lines(league), "/team modify") == [_reserve_line(role)]
+    assert last_said(asked) == _reserve_set(moved=2)
+    assert _team_lines(await log_lines(league), "/team modify") == [_reserve_line()]
+
+
+async def test_a_first_reserve_role_is_accepted_once_the_season_is_ongoing(tmp_path):
+    """The season is ongoing and has run without reserves, the Reserve team mapped to no role.
+    Admin submits the Reserve team's `/team modify` form with 816. The queue runs it: the Reserve
+    team is mapped to 816, so the league has reserves from then on, and the reply reads "✅ Reserve
+    team role: no role → Reserves (<@&816>)."."""
+    from tests.support.change_queue import run_queue
+    from tests.support.settings_league import last_said
+
+    league = await _seated_league(tmp_path)
+    await _reserves_on_the_server(league)
+    asked = await _ask_reserve_role(league)
+    await run_queue(league.bot)
+
+    assert (await _server_list(league))["Reserve"] == ("Reserve", RESERVES_ROLE)
+    assert last_said(asked) == _reserve_set(_was_to("no role", _RESERVES_NAMED))
+
+
+async def _in_placements(league):
+    """The season put back in Placements, not yet confirmed, and every placement with it."""
+    await league.write("UPDATE driver_season_assignments SET committed = 0")
+    await _season_in("PLACEMENTS")(league)
+
+
+async def _into_reserve(league, user_id: int, instance_id: int):
+    """The driver's seat moved into the division's Reserve team *instance_id* (33 is Pro's, 34
+    Am's, as `_reserve_seated_league` makes them)."""
+    from tests.support.season_league import profile_id
+
+    await league.write(
+        "UPDATE team_seats SET team_instance_id = ? WHERE driver_profile_id = ?",
+        instance_id, profile_id(user_id),
+    )
+
+
+async def _assert_clearing_refused(league, asked) -> str:
+    """The role stands: the reply is a refusal, the log channel's one line on it is that refusal,
+    naming the form, nothing is recorded and no driver's roles are touched. Returns the reply."""
+    from tests.support.settings_league import last_said, log_lines
+
+    reply = last_said(asked)
+    assert reply.startswith("⛔ "), reply
+    assert await log_lines(league) == [_refusal(_MODIFY_FORM, reply)]
+    assert (await _server_list(league))["Reserve"] == ("Reserve", RESERVE_ROLE)
+    assert await _team_audits(league) == []
+    assert league.granted == {} and league.revoked == {}
+    return reply
+
+
+@pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
+async def test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage(tmp_path, stage):
+    """The Reserve team is mapped to 815 and nobody sits in it. Admin opens its `/team modify` form
+    in Placements, the season's placements are confirmed while the form stands open (the season
+    ongoing, or ongoing with signups or placements open), and Admin submits it with the role field
+    emptied. They are refused at once and the log channel takes the refusal; nothing is asked of
+    the queue and the Reserve team keeps 815."""
+    from tests.support.change_queue import change_rows
+
+    league = await _reserve_seated_league(tmp_path)
+    await _in_placements(league)
+    asked = await _ask_modify(league, "Reserve", cleared=True, meanwhile=_season_in(stage))
+
+    await _assert_clearing_refused(league, asked)
+    assert await change_rows(league.db_path) == []
+
+
+async def test_the_reserve_role_cannot_be_cleared_while_drivers_sit_in_reserve(tmp_path):
+    """The season is in Placements, no placement confirmed, and the Reserve team is mapped to 815.
+    Lewis sits in Pro's Reserve team and Tester, a driver test mode created, in Am's; Max sits at
+    Ferrari. Admin submits the Reserve team's `/team modify` form with the role field emptied. They
+    are refused at once, the refusal naming Lewis and Tester and not Max; nothing is asked of the
+    queue and the Reserve team keeps 815."""
+    from tests.support.change_queue import change_rows
+    from tests.support.season_league import LEWIS, MAX, TEST_DRIVER
+
+    league = await _reserve_seated_league(tmp_path, LEWIS)
+    await _into_reserve(league, TEST_DRIVER, 34)
+    await _in_placements(league)
+    asked = await _ask_reserve_role(league, None)
+
+    reply = await _assert_clearing_refused(league, asked)
+    assert f"<@{LEWIS}>" in reply and f"<@{TEST_DRIVER}>" in reply
+    assert f"<@{MAX}>" not in reply
+    assert await change_rows(league.db_path) == []
+
+
+async def test_the_refusal_to_clear_the_reserve_role_names_a_fake_driver(tmp_path):
+    """The season is in Placements and the Reserve team is mapped to 815. Tester, a driver test
+    mode created, sits in Am's Reserve team. Admin submits the Reserve team's `/team modify` form
+    with the role field emptied. The refusal puts the test name beside the mention of an account no
+    member holds."""
+    from tests.support.season_league import TEST_DRIVER
+
+    league = await _reserve_seated_league(tmp_path)
+    await league.write(
+        "UPDATE driver_profiles SET test_display_name = 'Tester' WHERE discord_user_id = ?",
+        str(TEST_DRIVER),
+    )
+    await _into_reserve(league, TEST_DRIVER, 34)
+    await _in_placements(league)
+    asked = await _ask_reserve_role(league, None)
+
+    reply = await _assert_clearing_refused(league, asked)
+    assert f"<@{TEST_DRIVER}> (Tester)" in reply
+
+
+async def _lewis_into_reserve(league):
+    from tests.support.season_league import LEWIS
+
+    await _into_reserve(league, LEWIS, 33)
+
+
+@pytest.mark.parametrize("in_the_save", [False, True], ids=["as-it-starts", "in-the-save"])
+@pytest.mark.parametrize(
+    "meanwhile, named",
+    [
+        pytest.param(_season_in("ONGOING"), None, id="the-placements-confirmed"),
+        pytest.param(_lewis_into_reserve, "<@101>", id="a-driver-placed-in-reserve"),
+    ],
+)
+async def test_clearing_the_reserve_role_is_judged_again(tmp_path, meanwhile, named, in_the_save):
+    """The season is in Placements, the Reserve team mapped to 815 and nobody seated in it. Admin
+    submits its `/team modify` form with the role field emptied and is acknowledged. Before the
+    queue runs the change, or once its check has passed and before its save, the season's
+    placements are confirmed, or Lewis is placed in Pro's Reserve team. The change is refused, the
+    second naming Lewis, its acknowledgement updated to the refusal, which the log channel takes:
+    the Reserve team keeps 815 and the queue is not stopped."""
+    from tests.support.change_queue import run_queue, stopped_job
+
+    league = await _reserve_seated_league(tmp_path)
+    await _in_placements(league)
+    asked = await _ask_reserve_role(league, None)
+    if in_the_save:
+        _check_then(league, "core.team_reserve_role", meanwhile)
+    else:
+        await meanwhile(league)
+    await run_queue(league.bot)
+
+    reply = await _assert_clearing_refused(league, asked)
+    assert named is None or named in reply
+    assert await stopped_job(league.db_path) is None
 
 
 async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queue_goes_on(

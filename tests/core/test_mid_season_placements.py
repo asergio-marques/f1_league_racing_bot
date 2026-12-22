@@ -368,6 +368,7 @@ def _report_cog(*, placements, unsettled=(), channels=(), configuration=(), divi
     cog = _cog(":memory:", SeasonStage.ONGOING_PLACEMENTS)
     answer_switch(cog.bot.module_service, "images", images)
     cog.bot.change_queue.ask = AsyncMock(return_value=1)
+    cog.bot.team_role_service.runs_reserves = AsyncMock(return_value=True)
     cog.bot.placement_service.uncommitted_placements = AsyncMock(return_value=placements)
     cog.bot.season_service.get_divisions = AsyncMock(
         return_value=divisions
@@ -508,6 +509,28 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
     assert review["reviewer_id"] == 42
     assert review["evidence"]
     assert cog.views_made == []
+
+
+async def test_the_mid_season_review_of_a_league_without_reserves_heads_no_reserve_team(
+    monkeypatch,
+):
+    """The Reserve team has no role, so the league runs without reserves. Season 1 is placing one
+    driver mid-season to Alpha Racing in Pro. The review's lineup of Pro names Alpha and carries
+    no Reserve heading."""
+    cog = _report_cog(placements=[_placement("1002")])
+    cog.bot.team_role_service.runs_reserves = AsyncMock(return_value=False)
+    cog.bot.team_service.get_division_teams = AsyncMock(
+        return_value=[
+            {"name": "Alpha", "is_reserve": False, "seats": [{"discord_user_id": "1001"}]},
+            {"name": "Reserve", "is_reserve": True, "seats": [{"discord_user_id": None}]},
+        ]
+    )
+
+    await _mid_season_report(cog, monkeypatch)
+
+    text = "\n".join(cog.review_asked["report"])
+    assert "**Alpha**: <@1001>" in text
+    assert "**Reserve**" not in text
 
 
 async def test_a_mid_season_review_with_nothing_new_says_so(monkeypatch):

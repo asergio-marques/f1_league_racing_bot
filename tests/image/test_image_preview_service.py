@@ -36,6 +36,7 @@ from leaguebot.image.services.preview.image_preview_service import (
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.saves import create_image_defaults, set_field
+from tests.support.teams import reserve_team_has_a_role
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -210,7 +211,9 @@ async def _seat_driver(
 
 @pytest.fixture
 async def league(db_path):
-    """One ordinary league: a division of two teams, four seated drivers, three rounds."""
+    """One ordinary league: a division of two teams, four seated drivers, three rounds, its
+    Reserve team holding a role."""
+    await reserve_team_has_a_role(db_path)
     season_id = await _seed_season(db_path)
     division_id = await _seed_division(db_path, season_id, "Division 1")
     await _seed_division(db_path, season_id, "Division 2", tier=2)
@@ -336,6 +339,20 @@ class TestTeamsAndDrivers:
         assert len(context.drivers) == 4
         assert all(d.fabricated for d in context.drivers)
         assert len({d.display_name for d in context.drivers}) == 4
+
+    async def test_a_league_without_reserves_is_drawn_no_reserve(self, bot, db_path):
+        """The Reserve team has no role, so the league runs without reserves. A division seats
+        nobody: Redline has two empty seats and its Reserve team two more. Its preview draws
+        Redline alone, with two invented drivers, and no Reserve team or invented reserve."""
+        season_id = await _seed_season(db_path)
+        division_id = await _seed_division(db_path, season_id, "Empty")
+        await _seed_team(db_path, division_id, "Redline", seats=2)
+        await _seed_team(db_path, division_id, "Reserve", seats=2, reserve=True)
+
+        context = await resolve_context(bot, "Empty")
+
+        assert [team.name for team in context.teams] == ["Redline"]
+        assert [driver.team_name for driver in context.drivers] == ["Redline", "Redline"]
 
     async def test_a_fabricated_driver_carries_a_nationality_where_the_league_collects(
         self, bot, db_path

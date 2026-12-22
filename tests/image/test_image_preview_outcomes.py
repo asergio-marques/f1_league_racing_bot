@@ -31,6 +31,7 @@ from leaguebot.image.services.preview.image_preview_service import (
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.saves import create_image_defaults
+from tests.support.teams import reserve_team_has_a_role
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -105,7 +106,9 @@ async def bot(db_path):
 
 @pytest.fixture
 async def league(db_path):
-    """Two teams of two seated drivers, and rounds of every format."""
+    """Two teams of two seated drivers, and rounds of every format; the Reserve team's role set,
+    so a division given a Reserve team draws it."""
+    await reserve_team_has_a_role(db_path)
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "INSERT INTO seasons (start_date, status, season_number) "

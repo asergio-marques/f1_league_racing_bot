@@ -495,6 +495,11 @@ The attendance preview chooses outcomes and attendance scores them: each driver'
 the code's own choice is the first driver of the Reserve team, and the other reserves, never
 distributed, are left out.
 
+A league that runs without reserves (`core.md`) has its Reserve team left out by the previews' own
+loader (`image_preview_service._load_teams_and_drivers`), before any driver is invented, so that no
+preview draws the team or a driver for it (image specification, the rules every preview shares).
+A posted lineup needs no such step, drawing Reserve only where a driver sits in it.
+
 *Rejected:* image scoring the cells itself, from counts of its own, which holds the rule twice,
 and the cells could show a figure the league's penalties never give.
 

@@ -63,6 +63,7 @@ from tests.support.season_league import set_module_flag
 from tests.support.settings_league import unruled
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 SEASON_ID = 1
@@ -882,7 +883,8 @@ SERVER_NAME = "Racer"
 async def _a_member_owed_an_autoreserve(league: _League) -> None:
     """Make the driver a real one (Discord user 5101, known to the server as "Racer"), not a test
     driver, owed an auto-reserve rather than an auto-sack: the no-show penalty of 5 against an
-    auto-reserve of 3, auto-sack off."""
+    auto-reserve of 3, auto-sack off; the Reserve team has a role, so the league has reserves."""
+    await reserve_team_has_a_role(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute(
             "UPDATE driver_profiles SET is_test_driver = 0 WHERE id = ?", (DRIVER_PROFILE,)

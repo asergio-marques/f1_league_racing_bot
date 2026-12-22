@@ -73,9 +73,11 @@ def _make_cog(
     teams=None,
     resolve=(11, "Division 1"),
     drawing: LineupDrawingStub | None = None,
+    reserves: bool = True,
 ) -> TeamCog:
     """The cog over a bot whose drawing is *drawing*: by default one that does not draw the
-    lineup, so the command takes its textual path."""
+    lineup, so the command takes its textual path. The Reserve team holds a role unless
+    *reserves* is False, the league then running without reserves."""
     bot = MagicMock()
     bot.image_drawing = drawing if drawing is not None else LineupDrawingStub(wanted=False)
     bot.season_service = MagicMock()
@@ -89,6 +91,8 @@ def _make_cog(
     bot.team_service.get_division_teams = AsyncMock(
         return_value=teams if teams is not None else []
     )
+    bot.team_role_service = MagicMock()
+    bot.team_role_service.runs_reserves = AsyncMock(return_value=reserves)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 
@@ -650,3 +654,35 @@ async def test_the_lineup_names_each_team_by_its_full_name():
     await _lineup(cog, interaction)
 
     assert "Oracle Red Bull Racing" in _sent(interaction)
+
+
+async def test_a_reserve_team_with_no_role_has_no_heading():
+    """The league does not draw its lineup, and its Reserve team has no role, so it runs without
+    reserves. Division 1 has Alpha and an empty Reserve team: the text lists Alpha and never names
+    Reserve."""
+    cog = _make_cog(
+        teams=[_team("Alpha", 1, [(1, None, None)]), _team("Reserve", -1, [])], reserves=False
+    )
+    interaction = _interaction()
+
+    await _lineup(cog, interaction)
+
+    assert "Alpha" in _sent(interaction)
+    assert "Reserve" not in _sent(interaction)
+
+
+async def test_every_seated_reserve_is_listed_under_the_reserve_heading():
+    """The league does not draw its lineup, and its Reserve team has a role. Division 1's Reserve
+    team, whose seats have no limit (stored as -1), seats Lewis in seat 1 and Max in seat 3, seat 2
+    standing empty since a driver left it: the text names both under the Reserve heading."""
+    lewis, max_ = MagicMock(display_name="Lewis"), MagicMock(display_name="Max")
+    cog = _make_cog(teams=[
+        _team("Alpha", 1, [(1, None, None)]),
+        _team("Reserve", -1, [(1, 55, "4242"), (2, None, None), (3, 56, "4343")]),
+    ])
+    interaction = _interaction(members={4242: lewis, 4343: max_})
+
+    await _lineup(cog, interaction)
+
+    under = _sent(interaction).split("**Reserve**")[1]
+    assert "Lewis" in under and "Max" in under

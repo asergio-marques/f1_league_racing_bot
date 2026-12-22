@@ -38,6 +38,7 @@ from tests.support.season_league import (
     round_id,
 )
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 #: The moment every round is placed relative to.
 NOW = datetime(2026, 10, 5, 18, 0, tzinfo=timezone.utc)
@@ -463,8 +464,9 @@ CALL, LAST_NOTICE, ANNOUNCEMENT = CALL_MESSAGES
 async def _moved_league(tmp_path) -> object:
     """The league above, with Pro's check-in channel moved to `MOVED`, and the attendance
     service the check-in's change types hold reading the database
-    (`attendance_from_the_database`)."""
+    (`attendance_from_the_database`), the Reserve team holding a role."""
     league = await ongoing_league(tmp_path, attendance=True)
+    await reserve_team_has_a_role(league.db_path)
     moved = league._recording(channel(MOVED, league.events))
     moved.guild = league.guild
     league.channels[MOVED] = moved

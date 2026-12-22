@@ -187,7 +187,7 @@ You do not have to do anything to keep the window running. Drivers press the but
 | 2 | Platform | Buttons — Steam, EA, Xbox, PlayStation | — |
 | 3 | Platform ID | Typing | — |
 | 4 | Availability | Typing slot numbers, e.g. `1 3 5` | — |
-| 5 | Full-Time or Reserve | Buttons | — |
+| 5 | Full-Time or Reserve, asked whether or not you run with reserves | Buttons | — |
 | 6 | Up to three preferred teams, ranked | Buttons, one per team, each showing the team's full name | The driver chose Reserve |
 | 7 | Preferred teammate | Typing, or a No Preference button | — |
 | 8 | A lap time per track | Typing, plus a screenshot if required | You opened with no tracks |
@@ -306,7 +306,7 @@ Then settle every one of them:
 
 **Every signup must be settled before placements are confirmed.** Place each Unassigned driver with `/driver assign`, or turn them down with `/driver reject`, which returns them to Not Signed Up, takes the driver role back and withdraws the approval of their signup; the signup itself stays with the season. A signup still in review is settled from its review panel. `/season placements-review` names anyone left, and withholds its button until nobody is.
 
-A driver can hold one seat per division, and a team runs out of seats. The Reserve team is the exception: it has room for everyone.
+A driver can hold one seat per division, and a team runs out of seats. The Reserve team is the exception: it has room for everyone, though it takes nobody while it has no role, which is how a league runs without reserves.
 
 `/driver assign` is refused for a real driver while test mode is active — a real driver is never seated under test. A fake driver is created by `/test-mode roster add`, signs up, and is placed here once approved, and every `/driver` command acts on it, named by mention; see [Testing with test mode](test-mode.md).
 

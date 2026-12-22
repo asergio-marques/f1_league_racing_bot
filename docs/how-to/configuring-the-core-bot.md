@@ -230,13 +230,15 @@ The rules for a team's names are checked the moment you set them, and are listed
 
 > **These rules apply whether or not you ever use pictures.** A name is only cheap to fix at the moment you set it, so the bot constrains it then, rather than leaving you stuck with a name you cannot correct without losing that team's history.
 
-**Set the Reserve team's role too:**
+**Set the Reserve team's role too, if your league runs with reserves:**
 
 ```
 /team modify team:Reserve
 ```
 
-Its form holds the **Role** alone: choose `@Reserve` in it and submit. Emptying the field clears the role. The Reserve team's names are not yours to change, and the form never offers them. This is easy to forget and the bot warns you about it at every season review, because a driver sitting in Reserve without it will be rejected when results are submitted.
+Its form holds the **Role** alone: choose `@Reserve` in it and submit. The Reserve team's names are not yours to change, and the form never offers them.
+
+**The role is what says whether you run with reserves.** While Reserve has no role, the bot seats nobody there, heads no Reserve block on the lineup or the check-in call, places no reserves at the check-in deadline, and will not set auto-reserve ([Running without reserves](../../README.md#running-without-reserves)). The season reviews do not remind you, so set the role before placing anyone if you want reserves. Emptying the field clears the role, which you can do until placements are confirmed, once nobody sits in Reserve. From then it can only be replaced, though a league that started without reserves may still set one and start using them.
 
 Every division you create later is built from this list, each team with **two seats**, and keeps the names the team held then. Build the list before you confirm a season's configuration: from that moment until the season ends, `/team add` and `/team remove` are refused, and so are the two names in `/team modify`.
 
@@ -468,7 +470,7 @@ Every driver the signup window let through is **Unassigned**, and each of them h
 
 **A placement is not live until it is confirmed.** Nothing is granted and nothing is posted when you assign: the division and team roles (and, with the signup module off, the driver role) are handed out, and every lineup posted, when you confirm placements in step 12. Until then, `/driver unassign` takes a placement back without trace.
 
-A driver may hold one seat per division. A team runs out of seats; the Reserve team always has room.
+A driver may hold one seat per division. A team runs out of seats; the Reserve team always has room, but takes nobody while it has no role.
 
 **With the signup module off, you give each driver's nationality yourself.** The wizard that would have asked is not running, so a flag on the lineup, the standings and the other graphics comes from `/driver nationality user:@Alice nationality:British` — a nationality, a country or `other`, offered as you type — and `/driver nationality user:@Alice` with no value clears it. The member needs a profile first, which `/driver assign` gives; any stage of the season will do, and nothing is redrawn when it changes, the next graphic showing it. With the signup module on the command is refused: the nationality is the one the approved signup gave. It is refused too while the league's nationality switch is off (`/images config nationality-toggle`, whose state the configuration review states even with the image module off), since a league that accepts none has none to set.
 
@@ -511,8 +513,6 @@ Read it properly. It is the last look you get at the season as a whole before it
 > Only the **latest** round of each kind is named, beside that division's calendar. Every earlier round is implied by it: put that round right and you have put all of them right. Move the round with `/round amend`, or for a window shorten the window instead, then review again. Either way you get no **Approve** button until it is settled.
 >
 > The confirmation checks it a second time, because the review stands for five minutes and a round can cross a window while it is sitting there. So you can also meet this as a refusal on the button itself, having seen nothing wrong in the report.
-
-One warning it raises that is easy to skim past: **"Reserve team has no role assigned"** — go back to step 3.
 
 **And every signup must be settled.** A driver still Unassigned, awaiting approval or correcting their signup takes the button away. The review lists each of them by name, in its public report, so that anyone reading it can see who is still waiting — go back to step 10.
 
@@ -836,7 +836,7 @@ you. The old server's channels and roles do not, so you set those again on the n
 3. **Invite the bot to the new server** and run `/bot init` there, as in step 1. It claims the
    new server and takes the four settings afresh; test mode and your module settings are as you
    left them.
-4. **Give each team its role again**, with `/team modify`, the Reserve team's included — the roles on
+4. **Give each team its role again**, with `/team modify`, the Reserve team's included if you run with reserves — the roles on
    the old server mean nothing on the new one. Set the league's two roles again with
    `/bot base-role` and `/bot driver-role`, the hub with `/bot hub-channel` if you had one,
    and if the signup module is on, its channel with `/signup channel`.
@@ -872,7 +872,7 @@ command.
 - [ ] The bot is running, and its role sits above every role it must grant
 - [ ] `/bot init` has been run, both roles are set, and the log channel is one your drivers cannot read
 - [ ] Every module you want is on — none can be turned on once placements are confirmed
-- [ ] Every team is on the list, each with a role, and the Reserve team has one too
+- [ ] Every team is on the list, each with a role, and the Reserve team has one too if you run with reserves
 - [ ] Division tiers run 1, 2, 3… with no gaps
 - [ ] Every division has at least one round, and no two rounds in it share a time
 - [ ] Every round time is in UTC

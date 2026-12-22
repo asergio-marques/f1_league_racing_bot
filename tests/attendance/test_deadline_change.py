@@ -52,6 +52,7 @@ from tests.support.season_league import (
     ongoing_league,
     round_id,
 )
+from tests.support.teams import reserve_team_has_a_role
 
 KIND = "attendance.check_in.deadline"
 CLEAN_UP_KIND = "attendance.check_in.clean_up"
@@ -70,10 +71,13 @@ FULL_TIME, RESERVE, NOT_SEATED = "FULL_TIME", "RESERVE", "NOT_SEATED"
 LATE = 109
 
 
-async def _league(tmp_path: Any) -> SeasonLeague:
+async def _league(tmp_path: Any, *, reserves: bool = True) -> SeasonLeague:
     """The league of the module docstring: round 3 an hour off, its deadline passed and not
-    run, its call standing and nothing announced."""
+    run, its call standing and nothing announced; the Reserve team holding a role unless
+    *reserves* is False, the league then running without reserves."""
     league = await ongoing_league(tmp_path, attendance=True)
+    if reserves:
+        await reserve_team_has_a_role(league.db_path)
     attendance_from_the_database(league)
     when = league.clock.now + timedelta(hours=1)
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
@@ -701,3 +705,92 @@ async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_
         "📋 **Reserve Distribution Results**\n"
         f"  <@{RHEA}> → **Scuderia Ferrari**"
     )
+
+
+async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(tmp_path):
+    """The Reserve team has no role, so the league runs without reserves. Lewis accepted round 3's
+    call and Max never answered it, so Ferrari is short, and Lewis's row of the round records a
+    Reserve seat. The deadline falls and the queue runs it: the call's buttons are taken off, each
+    driver's row records the full-time seat they hold, and the call is marked as run at the queue's
+    clock. Nothing is posted, neither a placement nor the teams still short, and no announcement is
+    recorded."""
+    league = await _league(tmp_path, reserves=False)
+    await _open_as(league, {LEWIS: RESERVE})
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _edited(league) == [CALL]
+    assert _sent(league) == []
+    row = await _call_row(league)
+    assert datetime.fromisoformat(row["deadline_run_at"]) == league.clock.now
+    assert row["distribution_msg_id"] is None
+    assert await _seat_kinds(league) == {LEWIS: FULL_TIME, MAX: FULL_TIME}
+
+
+async def test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it(tmp_path):
+    """Round 3's deadline falls while the Reserve team has no role. Before the queue reaches it, the
+    Reserve team is given a role and Rhea, who had accepted the call half an hour before the
+    deadline, is seated in it. The queue runs the deadline as the league stood when it fell due:
+    the call is locked and marked as run, Rhea is neither placed nor on standby, and nothing is
+    posted."""
+    league = await _league(tmp_path, reserves=False)
+    await _ask(league)
+    await reserve_team_has_a_role(league.db_path)
+    await _reserves(league, rhea=_deadline(league) - timedelta(minutes=30))
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _edited(league) == [CALL]
+    assert (await _call_row(league))["deadline_run_at"] is not None
+    assert await _placement(league, RHEA) == (None, 0)
+    assert _sent(league) == []
+
+
+async def test_closing_the_check_in_of_a_league_without_reserves_cannot_be_discarded(tmp_path):
+    """The Reserve team has no role. The save of round 3's deadline fails and stops the queue at
+    `distribute`. The log channel's notice names the job as closing the check-in of round 3 in
+    Pro, and a league admin's Discard is refused, saying that check-in would never be closed; the
+    queue stays stopped there. Once the fault is lifted, a Retry takes the call's buttons off and
+    posts nothing."""
+    league = await _league(tmp_path, reserves=False)
+    await refuse_the_job(league.db_path, KIND, "distribute", True)
+    await _ask(league)
+    await run_queue(league.bot)
+
+    [notice] = [line for line in league.bot.log_channel.sent if "The queue is stopped at" in line]
+    assert ": closing the check-in of round 3 in **Pro** for " in notice
+    refused = await discard_job(league.bot)
+    assert acknowledgement(refused) == (
+        "⛔ This job can't be discarded: without it the check-in of round 3 in **Pro** would "
+        "never be closed. Fix what stopped it and press **Retry**."
+    )
+    assert (await stopped_job(league.db_path))["name"] == "distribute"
+
+    await refuse_the_job(league.db_path, KIND, "distribute", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _edited(league) == [CALL]
+    assert _sent(league) == []
+
+
+async def test_a_deadline_queued_before_the_bot_recorded_its_reserves_is_still_run(tmp_path):
+    """Round 3's deadline waits on the queue with a reading of the committed seats alone, as the
+    bot queued it before it recorded whether the league ran with reserves. The queue runs it as a
+    league with reserves: the call's buttons are taken off and the placements announced."""
+    league = await _league(tmp_path)
+    await _ask(league)
+    await league.write(
+        "UPDATE queued_changes SET payload = "
+        "json_remove(payload, '$.seats_at_deadline.runs_reserves') WHERE kind = ?", KIND,
+    )
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _edited(league) == [CALL]
+    [posted] = _sent(league)
+    assert (await _call_row(league))["distribution_msg_id"] == str(posted)

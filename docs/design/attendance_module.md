@@ -347,6 +347,19 @@ name drivers by teams they had left. Pinned by
 `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` and
 `test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline`.
 
+**The same reading says whether the league ran reserves** (`core.md`; the specification's
+"Distribution of reserves"). `seats_at_deadline_on` records it beside the seats, so a role set or
+cleared after the deadline fell changes nothing of a run made late. Without reserves `distribute`
+still retakes the seats and marks the call's deadline as run, and `lock_call` still takes the buttons
+off the call, but nobody is placed and no `announce` is planned. The description of `distribute` and
+its refusal to be discarded speak of closing the check-in, an amendment's words for it included.
+*Rejected:* reading the role at the run, where a league that set one after the deadline would have
+reserves placed against a call that offered none. Pinned by
+`test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it`.
+
+The call's roster is read with the role as it stands at each drawing
+(`rsvp_service.query_division_roster`), so a call drawn without reserves heads no Reserve team.
+
 A seat held on a placement not yet committed is no seat for any of them: the driver stands outside
 the championship and a round run meanwhile is run without them (the core specification's "The
 ongoing states", the Ongoing, placements state), so their seat is empty for the round, a vacancy a
@@ -405,7 +418,10 @@ finds. The refusal of a timing once a season's placements are confirmed compares
 the change's check too. Pinned by `test_set_setting_refuses_a_timing_that_breaks_the_invariant`,
 `test_set_setting_refuses_an_autosack_and_autoreserve_that_overlap` and
 `test_set_setting_refuses_a_timing_change_once_a_season_is_confirmed`. A threshold of 0 is carried
-as `None`, as the column stores it.
+as `None`, as the column stores it. The autoreserve's check also refuses a threshold while the
+league runs without reserves (`needs_reserves` on its spec), and
+`attendance_hooks.confirmation_refusals` refuses a confirmation that finds one set, since the role
+can be cleared after the setting was made.
 
 **A penalty changed while a season is ongoing recalculates the season** (`penalty_recalculation`;
 the rule is the attendance specification's "Attendance points", resting on "Resynchronising
@@ -558,8 +574,9 @@ failures").
 
 A discard of a job lets the queue go on past a stop, so a job whose dropping would leave the bot
 wrong is refused its discard and moved only by a retry. Two of attendance's are: `distribute`, which
-places the reserves and records every row's seat again (dropped, they would never be placed, and
-every driver would keep the seat recorded when the call opened) and `mark_cleared`, which marks the
+places the reserves and records every row's seat again (dropped, they would never be placed, or,
+without reserves, the check-in never closed, and every driver would keep the seat recorded when the
+call opened) and `mark_cleared`, which marks the
 round's check-in over (dropped, the next restart would take the round's answers for a call whose
 messages had not been cleared and delete them). Pinned by
 `test_placing_the_reserves_cannot_be_discarded` and
@@ -784,6 +801,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and its configuration in the season's fingerprint, whatever its switch |
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's check-in for `/test-mode advance` |
 | `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Check-in" with its word for where the check-in stands and its steps (call, last notice, deadline, clean-up) each keyed by its job's kind; a step asked of the change queue and not yet run is in hand, and a last notice never sent once the deadline has run is passed over (what a league reads is the core specification's "The ongoing states") |
+| `confirmation_refused` | `attendance_hooks.confirmation_refusals`, signed up in `wiring.sign_up_to_confirmation_refused` | refuses each of a season's three confirmations while attendance is on, auto-reserve is on and the Reserve team has no role; the entry point signs it up after signup's |
 | `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the attendance specification ("Attendance points", the autosack rule) names, and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
 
@@ -1019,7 +1037,7 @@ Each is stated where it lives and pinned by the test named.
 | The lock is judged in the answer's save and not in its check, so that a refused press is kept | `check_in_answer_changes`' docstring | `test_an_answer_pressed_after_the_lock_is_refused` and `test_every_refused_press_is_recorded` |
 | The earlier call comes down only after the new one is posted and recorded | `check_in_call`'s docstring | `test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it` |
 | A round is owed one call, however many are asked at once | `check_in_call_change`'s docstring | `test_two_calls_posted_at_once_for_one_round_post_one` |
-| `distribute` and `mark_cleared` cannot be discarded | `would_never_be_placed` and `would_lose_the_answers`, the readers of what a drop would leave | `test_placing_the_reserves_cannot_be_discarded`, `test_marking_the_check_in_over_cannot_be_discarded` |
+| `distribute` and `mark_cleared` cannot be discarded | `lost_by_a_discard` and `would_lose_the_answers`, the readers of what a drop would leave | `test_placing_the_reserves_cannot_be_discarded`, `test_marking_the_check_in_over_cannot_be_discarded` |
 | The four timers are armed with no lateness limit, and the handlers judge lateness | `check_in_leads`' module docstring | `test_each_lead_is_armed_under_the_round_s_id_moment_and_name` |
 | A missed last notice is sent late, while the deadline is ahead | `_notice_not_due`'s docstring | `test_a_last_notice_missed_while_the_bot_was_down_is_sent_when_it_is_back` |
 | A last notice asked before its late call posts waits behind the call | `_notice_not_due`'s docstring | `test_a_last_notice_asked_before_the_late_call_posts_is_posted_once_the_call_stands` |

@@ -37,6 +37,7 @@ from leaguebot.image.services.validity.image_validity_service import ImageValidi
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.saves import create_image_defaults
 from tests.support.switches import switches
+from tests.support.teams import reserve_team_has_a_role
 
 SERVER_ID = 9494
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
@@ -160,7 +161,7 @@ async def league(db_path):
         # list, which is exactly why SC-004 wants the preview drawn against real teams.
         # Seeding the packaged names is what lets the shipped template render at all.
         # The template also declares reserve slots and treats the first as mandatory, so
-        # the reserve team is seated alongside them.
+        # the reserve team is seated alongside them, and given its role below.
         for team_name in PACKAGED_TEAMS + ("Reserve",):
             cursor = await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
@@ -193,6 +194,7 @@ async def league(db_path):
                 )
                 user_id += 1
         await db.commit()
+    await reserve_team_has_a_role(db_path)
     return division_id
 
 

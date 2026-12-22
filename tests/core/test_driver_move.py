@@ -150,6 +150,22 @@ async def test_a_full_time_driver_is_moved_to_reserve_in_one_step(db_path):
     assert result["lineups"] == [PRO]
 
 
+async def test_a_move_to_a_reserve_team_with_no_role_is_refused(db_path):
+    """The driver is seated at Alpha in Pro, and the Reserve team has no role, so the league runs
+    without reserves. Moving them to Pro's Reserve team is refused, naming the command that sets
+    the role, and they keep their seat at Alpha."""
+    from leaguebot.framework.models.refusal import Refused
+    await _seat(db_path, PRO, "Alpha")
+    async with get_connection(db_path) as db:
+        await db.execute("DELETE FROM team_role_configs WHERE team_name = 'Reserve'")
+        await db.commit()
+
+    with pytest.raises(Refused, match="/team modify team:Reserve"):
+        await _move(_service(db_path), PRO, "Reserve")
+
+    assert await _where(db_path) == [(PRO, "Alpha")]
+
+
 async def test_a_driver_is_promoted_to_another_division(db_path):
     await _seat(db_path, AM, "Bravo")
     service = _service(db_path)

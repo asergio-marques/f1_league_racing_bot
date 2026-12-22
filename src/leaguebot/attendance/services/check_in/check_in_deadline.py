@@ -4,7 +4,8 @@ The deadline is asked by its timer, the restart and `/test-mode advance`. Each a
 division's seats as they stand when it is asked (`seats_at_deadline_of`), carried in the job's
 payload as `seats_at_deadline`: the bot changes seats only through its own queue, so those are
 the seats as they stood at the deadline, however long the job waits and however late it runs
-(a stopped queue, a restart with the job pending). Its `distribute` job places the reserves on the
+(a stopped queue, a restart with the job pending). The same reading records whether the league then
+ran with reserves (`TeamRoleService.runs_reserves_on`). Its `distribute` job places the reserves on the
 answers as they stood at the deadline (an answer saved after it is left out) and against those
 seats, records on every row of the call the seat its driver then held, and marks the call as run, in
 the one save; then `lock_call` takes the buttons off the call, and `announce` posts the placements,
@@ -13,10 +14,14 @@ seats, recorded with that channel. A round whose deadline falls with no call sta
 `close_without_call` instead, which closes its check-in, clears the answers kept for it and asks the
 clean-up.
 
+In a league that ran without reserves when the deadline fell due, `distribute` still records the
+seats and marks the call as run, and `lock_call` still takes its buttons off, but nobody is placed
+and no `announce` is planned: nothing is posted, neither placements nor the teams short.
+
 A refused lock or announcement stops the queue; a discarded announcement leaves the placements,
 and is not run again, since the call's mark says the deadline has run. `distribute` cannot be
-discarded: dropped, the reserves would never be placed, so a Discard on it is refused and only a
-Retry moves it.
+discarded: dropped, the reserves would never be placed, or without reserves the check-in never
+closed, so a Discard on it is refused and only a Retry moves it.
 
 A step that `/test-mode advance` asks carries `advanced` in its payload, and its deadline places
 the reserves on every answer held. What the call, the last notice and the clean-up share, the
@@ -67,6 +72,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
@@ -74,9 +80,11 @@ from leaguebot.framework.utils.channels import as_text_channel
 log = logging.getLogger(__name__)
 
 
-#: The payload key of the seats read when the deadline is asked, and the one read it holds.
+#: The payload key of the seats read when the deadline is asked, and what that one reading holds:
+#: the committed seats, and whether the league ran with reserves.
 SEATS_AT_DEADLINE = "seats_at_deadline"
 COMMITTED_SEATS = "committed"
+RUNS_RESERVES = "runs_reserves"
 
 
 async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> dict[str, Any]:
@@ -87,6 +95,9 @@ async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> di
     driver stands outside the championship until committed, core specification, Ongoing
     placements; attendance specification, RSVPing).
 
+    With them, whether the league runs with reserves (`RUNS_RESERVES`), so that a deadline run
+    late goes by what stood when it fell due, a Reserve role set or cleared since notwithstanding.
+
     Whoever asks the deadline reads them as it asks, so the distribution, the teams named short,
     the seats recorded and the announcement all go by one reading, taken when the deadline fell
     due and not when the job runs; the seats are read nowhere else. A deadline an amendment finds
@@ -94,6 +105,7 @@ async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> di
     """
     return {
         COMMITTED_SEATS: await TeamService.division_teams_on(db, division_id, committed_only=True),
+        RUNS_RESERVES: await TeamRoleService.runs_reserves_on(db),
     }
 
 
@@ -102,6 +114,23 @@ async def seats_at_deadline_of(db_path: str, division_id: int) -> dict[str, Any]
     timer, the restart and `/test-mode advance`."""
     async with get_connection(db_path) as db:
         return await seats_at_deadline_on(db, division_id)
+
+
+def _reading_of(ctx: StepContext) -> dict[str, Any]:
+    """The reading the deadline's job goes by: its step's, where an amendment planned it, else the
+    change's."""
+    reading: dict[str, Any] = (
+        ctx.step_payload.get(SEATS_AT_DEADLINE) or ctx.payload[SEATS_AT_DEADLINE]
+    )
+    return reading
+
+
+def ran_reserves(ctx: StepContext) -> bool:
+    """Whether the league ran with reserves when the deadline of *ctx*'s job fell due.
+
+    A reading without the answer was queued before the bot recorded it, when every deadline placed
+    the reserves. The job outlives the update and cannot be discarded, so it must still run."""
+    return bool(_reading_of(ctx).get(RUNS_RESERVES, True))
 
 
 def _doing_deadline(payload: dict[str, Any]) -> str:
@@ -157,38 +186,43 @@ def check_in_deadline_steps(
         if stored["deadline_run_at"] is not None:
             return StepResult(result={"dropped": True})
         division_id: int = row["division_id"]
-        seats: dict[str, Any] = (
-            ctx.step_payload.get(SEATS_AT_DEADLINE) or ctx.payload[SEATS_AT_DEADLINE]
-        )
-        assignments, standby = await rsvp_service.reserve_distribution_on(
-            db, round_id, division_id, teams=seats[COMMITTED_SEATS],
-            answered_by=None if ctx.payload.get("advanced") else deadline_of(row),
-        )
+        seats = _reading_of(ctx)
+        reserves = ran_reserves(ctx)
+        assignments: list[tuple[int, int]] = []
+        standby: list[int] = []
+        if reserves:
+            assignments, standby = await rsvp_service.reserve_distribution_on(
+                db, round_id, division_id, teams=seats[COMMITTED_SEATS],
+                answered_by=None if ctx.payload.get("advanced") else deadline_of(row),
+            )
         await rsvp_service.retake_seats_on(db, round_id, division_id, seats[COMMITTED_SEATS])
         await rsvp_service.write_distribution_on(
             db, round_id, division_id, assignments, standby, at=now()
         )
         placed = bool(assignments or standby)
-        short = await rsvp_service.teams_still_short_on(
-            db, round_id, division_id, assignments, teams=seats[COMMITTED_SEATS]
-        )
         base = {"round_id": round_id, "division_id": division_id, "distributed": True}
+        then = [
+            PlannedStep(LOCK_CALL, {
+                **base, "channel_id": int(stored["channel_id"]),
+                "message_id": int(stored["message_id"]),
+            }),
+        ]
+        if reserves:
+            short = await rsvp_service.teams_still_short_on(
+                db, round_id, division_id, assignments, teams=seats[COMMITTED_SEATS]
+            )
+            then.append(PlannedStep(ANNOUNCE, {
+                **base, "placed": placed, "short": short, "teams": seats[COMMITTED_SEATS],
+            }))
         return StepResult(
             result={"placed": placed, "assigned": len(assignments), "standby": len(standby)},
-            then=(
-                PlannedStep(LOCK_CALL, {
-                    **base, "channel_id": int(stored["channel_id"]),
-                    "message_id": int(stored["message_id"]),
-                }),
-                PlannedStep(ANNOUNCE, {
-                    **base, "placed": placed, "short": short, "teams": seats[COMMITTED_SEATS],
-                }),
-            ),
+            then=tuple(then),
         )
 
     async def describe_distribute(ctx: StepContext) -> str:
+        doing = "placing the reserves" if ran_reserves(ctx) else "closing the check-in"
         return (
-            f"placing the reserves of round {ctx.payload.get('round_number', '?')} in "
+            f"{doing} of round {ctx.payload.get('round_number', '?')} in "
             f"**{ctx.payload.get('division_name', '?')}**"
         )
 
@@ -318,13 +352,15 @@ def check_in_deadline_steps(
             f"in **{ctx.payload.get('division_name', '?')}**"
         )
 
-    async def would_never_be_placed(ctx: StepContext) -> str:
+    async def lost_by_a_discard(ctx: StepContext) -> str:
         called = await season_service.round_called(ctx.db_path, int(ctx.payload["round_id"]))
-        return f"the reserves of {called} would never be placed"
+        if ran_reserves(ctx):
+            return f"the reserves of {called} would never be placed"
+        return f"the check-in of {called} would never be closed"
 
     return {
         DISTRIBUTE: Step(DISTRIBUTE, StepKind.SAVE, distribute, still_due=still_due,
-                         describe=describe_distribute, undiscardable=would_never_be_placed),
+                         describe=describe_distribute, undiscardable=lost_by_a_discard),
         CLOSE_WITHOUT_CALL: Step(CLOSE_WITHOUT_CALL, StepKind.SAVE, close_without_call,
                                  still_due=still_due, describe=describe_close),
         LOCK_CALL: Step(LOCK_CALL, StepKind.EDIT, lock, still_due=still_due,
