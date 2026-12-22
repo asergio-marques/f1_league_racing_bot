@@ -8,10 +8,14 @@ The ownership guard is the load-bearing part. ``discard_render`` and
 ``discard_attachment`` are called from ten posting sites, several of which also handle a
 league's own artwork or a buffer-backed CSV, so being safe to call on anything is what
 makes them safe to call at all.
+
+The environment ``rasterise`` starts the converter in is covered here too, beside the tests that
+stand in for the converter's process.
 """
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 from pathlib import Path
 
@@ -223,3 +227,33 @@ def test_rasterise_keeps_the_png_it_succeeds_with(tmp_path, monkeypatch):
     assert rasterise(b"<svg/>", destination, (100, 100)) == destination
     assert destination.exists()
     assert not destination.with_suffix(".svg").exists(), "the SVG never survives"
+
+
+# ── The environment the converter is started in ───────────────────────────
+
+
+def test_inkscape_is_started_off_the_desktop_bus(tmp_path, monkeypatch):
+    """The bot runs in a desktop session, with a message bus address in its environment, and draws
+    a picture. Inkscape is told the bus is disabled, as copies started together crash there; the
+    rest of the environment reaches it unchanged, and the bot's own is left as it was."""
+    bus = "unix:path=/run/user/1000/bus"
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", bus)
+    monkeypatch.setenv("LEAGUEBOT_TEST_SETTING", "kept")
+    monkeypatch.setattr(
+        "leaguebot.image.services.render.image_render_service.find_converter", lambda: "inkscape"
+    )
+    destination = tmp_path / "lineup_template.png"
+    given = {}
+
+    def _run(command, *, env=None, **_kwargs):
+        given.update(os.environ if env is None else env)
+        destination.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr(subprocess, "run", _run)
+
+    rasterise(b"<svg/>", destination, (100, 100))
+
+    assert given["DBUS_SESSION_BUS_ADDRESS"] == "disabled:"
+    assert given["LEAGUEBOT_TEST_SETTING"] == "kept"
+    assert os.environ["DBUS_SESSION_BUS_ADDRESS"] == bus
