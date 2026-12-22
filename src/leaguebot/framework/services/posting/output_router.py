@@ -39,7 +39,7 @@ import discord
 from leaguebot.framework.db.database import inserted_id
 from leaguebot.framework.utils.answering import answering_now
 from leaguebot.framework.utils.background import start_background
-from leaguebot.utils.messages import ROLE_MENTION, USER_MENTION, chunk_message
+from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
 
 #: Every mention a log line can carry, wrapped whole as code so it names without notifying.
 #: Built from the shared forms, so ``<@!123>`` is wrapped as ``<@123>`` is.
@@ -434,12 +434,21 @@ class OutputRouter:
     @staticmethod
     def _as_log_line(content: str, *, keep_role: int | None = None) -> str:
         """Wrap mentions in code so they name without notifying, and append the separator;
-        *keep_role*'s mention alone is left as it is."""
+        *keep_role*'s mention alone is left as it is.
+
+        A mention already inside a code span is passed over: a second pair of code marks there
+        would break the span up, and a member nicknamed `a<@123>b` would not be shown whole. A
+        span read wrongly notifies nobody, the line being sent with mentions switched off.
+        """
         kept = None if keep_role is None else f"<@&{keep_role}>"
-        content = _MENTION_RE.sub(
-            lambda found: found.group(1) if found.group(1) == kept else f"`{found.group(1)}`",
-            content,
-        )
+        spans = [span.span() for span in CODE_SPAN.finditer(content)]
+
+        def wrapped(found: re.Match[str]) -> str:
+            if found.group(1) == kept or any(a < found.start() < b for a, b in spans):
+                return found.group(1)
+            return f"`{found.group(1)}`"
+
+        content = _MENTION_RE.sub(wrapped, content)
         return content + "\n" + "\u2015" * 36
 
     async def _send(

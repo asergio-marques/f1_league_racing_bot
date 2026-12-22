@@ -111,26 +111,20 @@ async def test_every_mention_in_a_log_line_is_written_as_code(mention):
     assert allowed.to_dict() == discord.AllowedMentions.none().to_dict()
 
 
-_WRAPPED_AGAIN = "#901: the log writer still wraps a mention that already stands in code"
-
-
 @pytest.mark.parametrize(
     ("line", "written"),
     [
         pytest.param(
             "`a<@123>b` (<@4242>) | /x | Success", "`a<@123>b` (`<@4242>`) | /x | Success",
             id="a name holding a mention",
-            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
         ),
         pytest.param(
             "``a`<@123>b`` (<@4242>) | /x | Success", "``a`<@123>b`` (`<@4242>`) | /x | Success",
             id="a name holding a backtick and a mention",
-            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
         ),
         pytest.param(
             "`<@123>` is out", "`<@123>` is out",
             id="a mention already in code",
-            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
         ),
         pytest.param(
             "`/x` of <@4242> by `Alex`", "`/x` of `<@4242>` by `Alex`",

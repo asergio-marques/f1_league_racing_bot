@@ -19,6 +19,11 @@ from datetime import datetime
 USER_MENTION = r"<@!?(\d+)>"
 ROLE_MENTION = r"<@&(\d+)>"
 
+#: A code span in one backtick or, round a text that holds one (`as_written`), in two, the fence
+#: its first group and what it holds its second; an escaped backtick opens none, and no span
+#: crosses a line.
+CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)")
+
 
 def chunk_message(content: str, limit: int = 1990, *, records: bool = False) -> list[str]:
     """Split *content* into chunks that fit within Discord's message limit.

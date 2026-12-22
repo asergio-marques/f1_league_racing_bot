@@ -57,7 +57,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import CODE_SPAN, chunk_message
 
 log = logging.getLogger(__name__)
 
@@ -99,20 +99,18 @@ async def name_mentions(bot: Any, text: str) -> str:
     return _USER_MENTION.sub(lambda found: names[str(int(found[1]))], text)
 
 
-#: A code span in one backtick or, round a name that holds one (`as_written`), in two; an escaped
-#: backtick opens none.
-_CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)")
 _MENTION = re.compile(r"<@[!&]?\d+>")
 
 
 def bare_mentions(text: str) -> str:
-    """*text* with every code span that holds a user or role mention left bare.
+    """*text* with every code span that is nothing but a user or role mention left bare.
 
-    A reply quotes a mention in code, as typed; the log writer puts every mention in code itself,
-    so a reason handed to it with the mention already quoted would be wrapped twice. The spans are
-    paired left to right, so a mention standing bare between two spans is never taken for one.
+    A reply quotes a mention in code, as typed; a log line carries it bare, for the log writer to
+    put in code. A span that holds more than a mention is kept, a name in code among them: a
+    member may be nicknamed `a<@123>b`. The spans are paired left to right, so a mention standing
+    bare between two spans is never taken for one.
     """
-    return _CODE_SPAN.sub(lambda span: span[2] if _MENTION.search(span[2]) else span[0], text)
+    return CODE_SPAN.sub(lambda span: span[2] if _MENTION.fullmatch(span[2]) else span[0], text)
 
 
 def reply_reason(reply: str) -> str:
