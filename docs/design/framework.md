@@ -492,14 +492,14 @@ being a query rather than a line posted (its docstring). A line the log channel 
 waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 
 **Whoever writes a member's name into a text puts it in code** (`as_written`, in
-`utils/messages.py`; `member_named` for a name before its mention, which
-`test_no_name_in_the_bot_stands_bare_before_its_mention` holds every text to). The core
-specification asks it of text the members at large cannot read, and only the writer knows where a
-name begins and who reads the text: the log writer is handed a finished string, so it cannot tell a
-name from the words around it. A text formed for a log line keeps its code marks wherever it is
-kept or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts
-backslashes into a name a manager copies to search for, and into the host's log, which renders
-none; it is kept only for a name no code fence fits.
+`utils/messages.py`; `member_named` forms a name before its mention, and
+`test_no_name_in_the_bot_stands_bare_before_its_mention` refuses an f-string that writes the name
+there without `as_written`). The core specification asks it of text the members at large cannot
+read, and only the writer knows where a name begins and who reads the text: the log writer is handed
+a finished string, so it cannot tell a name from the words around it. A text formed for a log line
+keeps its code marks wherever it is kept or copied, the host's log included. *Rejected:* escaping
+the name's Markdown, which puts backslashes into a name a manager copies to search for, and into the
+host's log, which renders none; it is kept only for a name no code fence fits.
 
 **A log line's mentions are wrapped by the log writer**
 (`test_every_mention_in_a_log_line_is_written_as_code`), save one already inside a code span, so
