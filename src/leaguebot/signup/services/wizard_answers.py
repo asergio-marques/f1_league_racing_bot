@@ -530,7 +530,10 @@ def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardSt
     was not asked of the answers held before it, when it goes on to that one: a reserve
     corrected to full-time is asked their preferred teams, which no reserve ever was (#884). A
     driver type given as it stood changes nothing and ends the correction, which is why the
-    choice of Driver Type takes the signup's present one into the draft."""
+    choice of Driver Type takes the signup's present one into the draft.
+
+    *Rejected:* naming Driver Type and the preferred teams in the correction's own move, which
+    would be a second judgement of who is asked what, beside `is_asked`."""
     snapshot = wizard.config_snapshot
     assert snapshot is not None
     state = wizard.wizard_state
