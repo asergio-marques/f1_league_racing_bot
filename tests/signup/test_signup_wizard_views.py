@@ -21,7 +21,8 @@ the lookup finds nothing, which must be a refusal rather than a crash or, worse,
 unauthenticated pass.
 
 **Cancel is tested on every view that offers it.** It is the one button that destroys work, and
-a driver reaching it from step 2 must be treated exactly as one reaching it from step 7.
+a driver reaching it from the platform question must be treated exactly as one reaching it from
+the teammate question.
 
 These tests are `async def` throughout, as `CLAUDE.md` requires of anything constructing a
 `View`: apt's discord.py calls `asyncio.get_running_loop()` in `View.__init__`, so a sync test

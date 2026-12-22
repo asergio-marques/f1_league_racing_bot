@@ -169,6 +169,25 @@ async def _press(league: SeasonLeague, view_class: str, label: str, **built: Any
     await button.callback(press)
 
 
+async def _press_team(league: SeasonLeague, team: str) -> None:
+    """Kimi presses *team* on the first preferred-team question, which offers Alpha and Beta. The
+    press carries the message it was made on, where the view reads the team's name."""
+    from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
+    from tests.support.change_queue import button_rows
+
+    view = PreferredTeamsButtonView(str(SIGNING_UP), league.bot.change_queue,
+                                    team_names=["Alpha", "Beta"],
+                                    signup=league.bot.signup_module_service)
+    [button] = [child for child in view.children if getattr(child, "label", None) == team]
+    press = member_interaction(league.bot, user=league._member(SIGNING_UP))
+    press.guild = league.guild
+    press.channel_id = KIMI_CHANNEL
+    press.channel = league.channel(KIMI_CHANNEL)
+    press.message = MagicMock(components=button_rows(view))
+    press.data = {"custom_id": button.custom_id, "component_type": 2}
+    await button.callback(press)
+
+
 async def _answer(league: SeasonLeague, state: str) -> None:
     """Kimi gives an answer the step *state* accepts, as a driver gives it there."""
     if state == "COLLECTING_NATIONALITY":
@@ -277,15 +296,17 @@ async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
 
 
 async def test_a_reserve_driver_is_not_asked_which_team_they_prefer(tmp_path):
-    """A reserve is not placed in a team, so the answer could not be honoured. Kimi presses
-    Reserve Driver; once the queue runs his wizard asks for a preferred teammate, never his
-    preferred teams."""
+    """A reserve is not placed in a team, so the answer could not be honoured. Kimi, asked no
+    nationality, presses Reserve Driver as his fourth answer; once the queue runs his wizard asks
+    for a preferred teammate, never his preferred teams, and the question is headed Step 5."""
     league = await _league(tmp_path, "COLLECTING_DRIVER_TYPE")
 
     await _press(league, "DriverTypeButtonView", "Reserve Driver")
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 5 — Preferred Teammate**")
 
 
 async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
@@ -296,6 +317,20 @@ async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMS"
+
+
+async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
+    """The picks of preferred teams are one step. Kimi, a full-time driver asked no nationality,
+    is asked his first preferred team as Step 5 and presses Alpha; once the queue runs the
+    question for his second is posted, headed Step 5 too."""
+    league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMS",
+                           draft={"driver_type": "Full-Time Driver"})
+
+    await _press_team(league, "Alpha")
+    await run_queue(league.bot)
+
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 5 — 2nd Preferred Team**")
 
 
 # ---------------------------------------------------------------------------
@@ -326,10 +361,12 @@ async def test_lap_times_are_asked_for_when_tracks_are_selected(tmp_path):
 
 
 async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
-    """The only step the wizard can stay on. Two tracks selected; Kimi types his time for the
-    first. Once the queue runs his wizard still asks a lap time, now for the second track, one
-    question is posted, and his 24 hours are armed again."""
-    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=0)
+    """The only step the wizard can stay on. Two tracks selected; Kimi, a full-time driver asked
+    no nationality, types his time for the first, asked as Step 7. Once the queue runs his wizard
+    still asks a lap time, now for the second track, one question is posted, headed Step 7 too
+    since the tracks share one number, and his 24 hours are armed again."""
+    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=0,
+                           draft={"driver_type": "Full-Time Driver"})
 
     await _answer(league, "COLLECTING_LAP_TIME")
     await run_queue(league.bot)
@@ -339,20 +376,25 @@ async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
     assert (wizard["wizard_state"], wizard["current_lap_track_index"]) == (
         "COLLECTING_LAP_TIME", 1
     )
-    assert len(league.channel(KIMI_CHANNEL).texts) == 1
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 7 — Time Trial (2/2: 02)**")
     assert any(call.args and call.args[0] == INACTIVITY_TIMER
                for call in league.bot.scheduler_service.arm_once.call_args_list)
 
 
 async def test_the_last_track_moves_the_wizard_on(tmp_path):
-    """Two tracks selected; Kimi types his time for the second. Once the queue runs his wizard
-    asks his notes."""
-    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=1)
+    """Two tracks selected; Kimi, a full-time driver asked no nationality, types his time for the
+    second, asked as Step 7. Once the queue runs his wizard asks his notes, headed Step 8: the
+    lap times still count as one step once the last is in."""
+    league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=1,
+                           draft={"driver_type": "Full-Time Driver"})
 
     await _answer(league, "COLLECTING_LAP_TIME")
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_NOTES"
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 8 — Additional Notes**")
 
 
 # ---------------------------------------------------------------------------
@@ -577,7 +619,33 @@ async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
         "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP)
     )
     assert state["current_state"] == "PENDING_ADMIN_APPROVAL"
-    assert not any("Step 3 — Platform ID" in text for text in league.channel(KIMI_CHANNEL).texts)
+    assert not any("Enter your platform username" in text
+                   for text in league.channel(KIMI_CHANNEL).texts)
+
+
+@pytest.mark.parametrize(("state", "heading"), [
+    pytest.param("COLLECTING_LAP_TIME", "**Time Trial (2/2: 02)**", id="the second track's time"),
+    pytest.param("COLLECTING_PREFERRED_TEAMS", "**2nd Preferred Team**",
+                 id="the second preferred team"),
+])
+async def test_the_later_messages_of_a_correction_carry_no_step_number(tmp_path, state, heading):
+    """Kimi, a full-time driver, is correcting his lap times (two tracks, 01 and 02) or his
+    preferred teams. He types his time for the first track, or presses Alpha as his first team.
+    Once the queue runs the next question of the same correction, the second track's time or his
+    second team, is posted headed with its name alone and no "Step"."""
+    league = await _league(tmp_path, state, tracks=("01", "02"),
+                           draft=dict(ANSWERED_TO_NOTES, _is_correction=True),
+                           driver_state="PENDING_DRIVER_CORRECTION")
+
+    if state == "COLLECTING_LAP_TIME":
+        await _answer(league, state)
+    else:
+        await _press_team(league, "Alpha")
+    await run_queue(league.bot)
+
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith(heading)
+    assert "Step" not in question
 
 
 async def test_the_correction_flag_is_consumed_rather_than_left_behind(tmp_path):

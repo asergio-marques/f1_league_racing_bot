@@ -154,6 +154,7 @@ from leaguebot.signup.services.wizard_service import (
     _CORRECTION_PARAMETER_STATES,
     WizardService,
     build_step_view,
+    is_asked,
 )
 
 if TYPE_CHECKING:
@@ -596,11 +597,8 @@ async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str]
     if snapshot is None:
         return None
     offered = {key for _, key in CorrectionParameterView._PARAMETERS}
-    if not snapshot.nationality_required:
-        offered.discard("nationality")
-    if not snapshot.selected_track_ids:
-        offered.discard("lap_times")
-    return offered
+    # Judged with no answers, so that a reserve is still offered Preferred Teams.
+    return {key for key in offered if is_asked(_CORRECTION_PARAMETER_STATES[key], snapshot, {})}
 
 
 def choices_change(

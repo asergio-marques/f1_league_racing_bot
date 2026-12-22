@@ -126,6 +126,15 @@ deletions name no channel: a departing member's `leave` deletes a row that holds
 `driver_account_changed_on` deletes the new account's abandoned draft, which the re-keyed row
 would otherwise collide with.
 
+**Which questions a driver is asked is judged in one place.** `wizard_service.is_asked` judges it
+from the frozen configuration (below) and the answers so far, over the order `QUESTION_ORDER` holds.
+The first question is chosen by it, the wizard moves on by it, a correction's choices are offered by
+it (with an empty draft, so the frozen configuration alone decides) and each question is numbered by
+it, as the specification's "Wizard flow" has the numbering. No number is stored: `step_number`
+counts it from the earlier answers as the question is posted. A correction is told by its draft's
+`_is_correction` mark, set as the choice is made, and `question_heading` then gives the question's
+name alone.
+
 **The wizard asks against a frozen copy of the configuration.** `config_snapshot_json` is taken as
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
 and the teams' names and shorthands; the wizard judges every answer against it, so a setting changed
@@ -305,7 +314,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
 | The window | `window_changes`, `window_close`, `information_post` | `signup.open` and `signup.close`, and the window's close at a season's end; the close timer, its handler and its catch-up; the one post of the information message |
-| The wizard | `wizard_changes`, `wizard_answers`, `wizard_service`, `driver_naming` | the start, the end, a held channel's deletion and a member leaving; the answers, the submission and the review panel; `WizardService`, the channel's making and lock, the prompts and the review panel's text; how a signup names its driver wherever it names one (log lines, posts, job descriptions, refusals), a fake driver by its test name |
+| The wizard | `wizard_changes`, `wizard_answers`, `wizard_service`, `driver_naming` | the start, the end, a held channel's deletion and a member leaving; the answers, the submission and the review panel; `WizardService`, the channel's making and lock, the prompts and the review panel's text, the order of the questions, which of them a driver is asked (`is_asked`) and how each is numbered; how a signup names its driver wherever it names one (log lines, posts, job descriptions, refusals), a fake driver by its test name |
 | The review | `review_changes` | Approve, Request Changes, the correction choices and their lapse |
 | A channel's closing | `closing_steps` | the jobs that close a driver's channel (notice, lock, deletion armed), `signup.closing`, the timers' names and asks, the window's closing jobs, and the start-up catch-ups of the wizards and of the held channels |
 | Posting | `signup_posting`, `signup_views` | the one place signup posts, and takes its buttons down (below); every view and button signup posts, with the pending reasons, and the ids that name them |
@@ -939,6 +948,7 @@ Each is stated where it lives and pinned by the test named.
 | A notice refused on the driver's lane stops that lane alone | `closing_steps`' docstring | `test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refusal_stops_only_it` |
 | The undiscardable jobs | each job's `undiscardable` reader | the tests of "The steps that cannot be discarded" |
 | The review panel is divided, and a retry posts its parts once | `post_review_panel`'s docstring | `test_the_worst_case_panel_is_posted_in_parts`, `test_a_divided_panel_retried_posts_its_earlier_parts_once` |
+| A skipped question takes no step number, and a correction's question carries none | `step_number`'s and `question_heading`'s docstrings | `test_the_steps_a_driver_is_shown_run_without_a_gap`, `test_the_second_preferred_team_keeps_the_first_s_number`, `test_a_question_asked_again_carries_no_step_number`, `test_the_later_messages_of_a_correction_carry_no_step_number` |
 | A correction's choice is judged at the press | `review_changes`' docstring | `test_a_choice_pressed_in_time_counts_though_it_runs_after` |
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
 | Only the review panel last posted acts: a press, or a change asked, from an earlier panel, or from a channel the signup has left, is refused; each ground stands only where both its sides are known | `panel_superseded`'s docstring | `test_a_signup_already_actioned_or_its_panel_replaced_is_refused`, `test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded`, `test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run` |

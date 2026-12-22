@@ -923,7 +923,7 @@ class WithdrawButtonView(WizardStepView):
 
 
 class NoNotesButtonView(WizardStepView):
-    """Step 9 view — 'No Notes' shortcut alongside Cancel Signup."""
+    """The notes question's view — 'No Notes' shortcut alongside Cancel Signup."""
 
     @discord.ui.button(
         label="No Notes",
@@ -955,7 +955,7 @@ class NoNotesButtonView(WizardStepView):
 
 
 class PlatformButtonView(WizardStepView):
-    """Step 2 — one button per platform, plus Cancel Signup."""
+    """The platform question's view — one button per platform, plus Cancel Signup."""
 
     async def _pick(self, interaction: discord.Interaction, platform: str) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
@@ -1010,7 +1010,7 @@ class PlatformButtonView(WizardStepView):
 
 
 class DriverTypeButtonView(WizardStepView):
-    """Step 5 — Full-Time / Reserve buttons, plus Cancel Signup."""
+    """The driver type question's view — Full-Time / Reserve buttons, plus Cancel Signup."""
 
     async def _pick(self, interaction: discord.Interaction, driver_type: str) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
@@ -1049,7 +1049,8 @@ class DriverTypeButtonView(WizardStepView):
 
 
 class PreferredTeamsButtonView(WizardStepView):
-    """Step 6 — one button per available team, No Preference, and Cancel Signup."""
+    """The preferred teams question's view — one button per available team, No Preference, and
+    Cancel Signup."""
 
     def __init__(
         self,
@@ -1150,7 +1151,7 @@ class PreferredTeamsButtonView(WizardStepView):
 
 
 class NoPreferenceTeammateView(WizardStepView):
-    """Step 7 — No Preference shortcut plus Cancel Signup."""
+    """The teammate question's view — No Preference shortcut plus Cancel Signup."""
 
     @discord.ui.button(
         label="No Preference",
