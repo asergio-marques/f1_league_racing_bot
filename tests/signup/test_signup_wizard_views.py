@@ -399,6 +399,8 @@ CANCELS = [
     ("DriverTypeButtonView", "cancel"),
     ("PreferredTeamsButtonView", "_cancel_callback"),
     ("NoPreferenceTeammateView", "cancel"),
+    pytest.param("PickTeammateView", "cancel",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
 ]
 
 #: The reason a press of Cancel Signup is refused where the signup has already ended (S5-A6).
@@ -515,13 +517,22 @@ async def test_each_driver_type_button_reports_its_own_type(tmp_path, button, dr
     assert (await _draft(league))["driver_type"] == driver_type
 
 
-async def test_no_preference_answers_the_teammate_question(tmp_path):
-    """Kimi, at the teammate question, presses No Preference: the press asks signup.answer on
-    the lane of his signup channel, and once the queue runs his wizard has moved past the
-    teammate question with no teammate recorded."""
+@pytest.mark.parametrize("view_name, registered", [
+    pytest.param("NoPreferenceTeammateView", False, id="typed form"),
+    pytest.param("PickTeammateView", False, id="picker",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+    pytest.param("PickTeammateView", True, id="picker posted before a restart",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+])
+async def test_no_preference_answers_the_teammate_question(tmp_path, view_name, registered):
+    """Kimi, at the teammate question, presses No Preference: on the form of the question a fake
+    driver types at, on the member picker a real driver is given, or on the picker registered at
+    start-up, which finds the wizard by its channel (one league each). The press asks
+    signup.answer on the lane of his signup channel, and once the queue runs his wizard has moved
+    past the teammate question with no teammate recorded."""
     league = await _kimi_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
 
-    await _press_on(league, "NoPreferenceTeammateView", "no_preference")
+    await _press_on(league, view_name, "no_preference", registered=registered)
 
     [asked] = await _changes(league)
     assert (asked["kind"], asked.get("lane")) == ("signup.answer", KIMI_LANE)
@@ -571,6 +582,10 @@ def _button_ids(message: Any) -> list[str]:
     pytest.param("COLLECTING_PREFERRED_TEAMMATE", "NoPreferenceTeammateView", "no_preference",
                  lambda draft, state: state != "COLLECTING_PREFERRED_TEAMMATE",
                  id="teammate No Preference"),
+    pytest.param("COLLECTING_PREFERRED_TEAMMATE", "PickTeammateView", "no_preference",
+                 lambda draft, state: state != "COLLECTING_PREFERRED_TEAMMATE",
+                 id="teammate No Preference beside the picker",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
     pytest.param("COLLECTING_NOTES", "NoNotesButtonView", "no_notes_button",
                  lambda draft, state: state != "COLLECTING_NOTES", id="No Notes"),
 ])
@@ -579,10 +594,10 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
 ):
     """Kimi's wizard asks a question answered by a button, posted in his signup channel with
     its buttons: his platform (Steam), his driver type (Full-Time Driver), his teams (Ferrari,
-    or No Preference), his teammate (No Preference) or his notes (No Notes). He presses the
-    answer on that question (one league each) and the queue runs. His answer is saved, and the
-    question he answered is left carrying one button, Cancel Signup (`withdraw_button`), its
-    answer buttons gone."""
+    or No Preference), his teammate (No Preference, on the typed form and beside the member
+    picker) or his notes (No Notes). He presses the answer on that question (one league each) and
+    the queue runs. His answer is saved, and the question he answered is left carrying one
+    control, Cancel Signup (`withdraw_button`), its answer buttons and any picker gone."""
     league = await _kimi_at(tmp_path, state)
     question = _question_posted(league, view_name)
 
