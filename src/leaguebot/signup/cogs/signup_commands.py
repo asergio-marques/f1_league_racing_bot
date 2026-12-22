@@ -684,7 +684,7 @@ async def signup_unassigned_list(bot: LeagueBot, interaction: discord.Interactio
         # What a driver types (the teammate and the notes) may hold a blank line, which would
         # read as the gap between two drivers, where the records are divided.
         picked = _without_blank_lines(d["preferred_teammate"])
-        teammate = as_written(picked) if picked else "—"
+        teammate = as_written(picked) if picked else "N/A"
         chosen = set(d["availability_slot_ids"])
         # An answer naming a slot the league has since removed is reported as unknown
         # rather than printed raw: the durable ID is a storage form no league should see.

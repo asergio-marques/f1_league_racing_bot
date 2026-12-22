@@ -213,9 +213,6 @@ async def test_a_driver_s_details_are_all_shown(tmp_path):
         assert detail in sent
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#901: the unassigned list still shows a dash for no preferred teammate"
-)
 async def test_a_driver_with_no_preferences_shows_a_dash_rather_than_a_blank(tmp_path):
     """A blank mid-line reads as a bug rather than as an answer: no preferred team is a dash, and
     no preferred teammate "N/A", as the signup specification has it. Neither is a name, so neither
