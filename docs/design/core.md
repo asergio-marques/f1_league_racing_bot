@@ -1208,17 +1208,16 @@ found by reading the channel back (architecture.md, "Posts are remembered"), so 
 that protects those messages. The cut-off is taken from the queue's clock at the confirm press and
 handed in. The messages are chosen in `choose`, at the change's turn, which plans one
 `delete_message` job for each message chosen, so a refusal by Discord stops the lane at that
-message as for any post. The channels of a sweep are
-asked of core's registry (`core_channels_on`) and of `setting_channels_read`, never named by a
-module's column. Each channel is read back through Discord to its beginning, since the bot keeps no
-list of its own posts, and a bound would leave every post older than it standing for good.
-*Rejected:* one register of every post the bot makes, a second place to forget a post and blind to
-every one made before it; a bounded count or look-back, which goes against the full auditing the
-bot keeps; an off-queue sweep as the factory reset's is, since the specification makes a
-confirmed clearing a change on the queue; and deleting the chosen messages together through
-`bulk_delete`, since the specification asks for one job for each message deleted and counts only
-the messages deleted, which one request, unable to tell a message it deleted from one already
-gone, can do neither of.
+message as for any post. The channels of a sweep are asked of core's registry (`core_channels_on`)
+and of `setting_channels_read`, never named by a module's column. Each channel is read back through
+Discord to its beginning, since the bot keeps no list of its own posts, and a bound would leave
+every post older than it standing for good. *Rejected:* one register of every post the bot makes, a
+second place to forget a post and blind to every one made before it; a bounded count or look-back,
+which goes against the full auditing the bot keeps; an off-queue sweep as the factory reset's is,
+since the specification makes a confirmed clearing a change on the queue; and deleting the chosen
+messages together through `bulk_delete`, since the specification asks for one job for each message
+deleted and counts only the messages deleted, which one request, unable to tell a message it deleted
+from one already gone, can do neither of.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of

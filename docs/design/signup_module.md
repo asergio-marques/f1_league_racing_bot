@@ -195,7 +195,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | `signup_availability_slots` | `signup_settings` | a slot added or removed |
 | `signup_windows` | `signup_module_service` | a window opened, its close time, its closing; a season's windows deleted |
 | | `signup_off_change` (`switch_off`) | the open window stamped closed |
-| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice and the lapse), `review_panel_message_id` (written by `post_panel` in its job's own save) |
+| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`), `closing_steps.drivers_returned_on` and `window_changes`' `return_drivers` | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack; a returned driver's wizard ended |
 | | `held_channel_moves` (`DELETE_REPLACED_CHANNEL`) | the replaced account's row, deleted with its channel |
@@ -510,12 +510,12 @@ picked availability is judged against the wizard's frozen slots alone, nothing a
 and the queue knows a repeat of it whatever order the slots were ticked in (`_answer_key`'s
 docstring). A correction choice is judged against the press's time, carried in its payload, against
 the wizard's `correction_offered_at` (`review_changes`' module docstring;
-`test_a_choice_pressed_in_time_counts_though_it_runs_after`), and against the message the row
-records as carrying the choices, `correction_choices_message_id`: a press where no choices stand, or
-on another message's choices, is of a request that has ended (`choose_change`'s docstring). It is
-checked at the press and again as the change comes up, so a stale press is never queued and cannot
-hold off the lapse. A press on new choices before their record saves is refused too, which is
-accepted as momentary.
+`test_a_choice_pressed_in_time_counts_though_it_runs_after`), and against the message the row records
+as carrying the choices, `correction_choices_message_id`: a press where no choices stand, or, where
+both ids are known, on another message's choices, is of a request that has ended (`choose_change`'s
+docstring). It is checked at the press and again as the change comes up, so a stale press is never
+queued and cannot hold off the lapse. A press on new choices before their record saves is refused
+too, which is accepted as momentary.
 
 ### Saves are all or nothing
 
@@ -771,13 +771,13 @@ tell a press apart, not to take buttons down: a fresh panel still reads the chan
 (`post_panel`), because earlier panels and earlier correction choices whose buttons stayed through a
 refusal by Discord keep no id. The latest choices' id is kept for the same purpose, to tell a press
 apart and not to find buttons. Each id belongs to the channel it was posted in: a signup that takes
-the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs, and
-the pressed message's channel is compared with the row's `signup_channel_id` as a second ground, so
-that a panel in the old channel is told apart while the new panel is not yet recorded. The two
-grounds are judged apart and each stands only where both its sides are known: the message ground
-needs a recorded id and a pressed message's id, the channel ground a recorded channel and a pressed
-channel. A row with no id is therefore still judged on the channel, which is the very case of a row
-just taken over; a press carrying no id for a side is not judged on that side.
+the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs. For
+the panel, the pressed message's channel is also compared with the row's `signup_channel_id`, as a
+second ground, so that a panel in the old channel is told apart while the new panel is not yet
+recorded. The two grounds are judged apart and each stands only where both its sides are known: the
+message ground needs a recorded id and a pressed message's id, the channel ground a recorded channel
+and a pressed channel. A row with no id is therefore still judged on the channel, which is the very
+case of a row just taken over; a press carrying no id for a side is not judged on that side.
 
 **The information message is plain text, divided where it is long.** Discord notifies no one for a
 mention inside an embed, so the message is text, as the signup specification's "Signup module
