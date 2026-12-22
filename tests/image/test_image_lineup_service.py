@@ -291,18 +291,21 @@ def test_more_teams_than_blocks_is_fatal_and_names_the_teams():
     assert "2 team blocks" in message
 
 
+@pytest.mark.xfail(strict=True, reason="#901: a name holding a backtick breaks the code it is given in")
 def test_more_drivers_than_slots_is_fatal_and_names_the_drivers():
-    """FR-012. The drivers, not the seats: a driver is what would be dropped."""
+    """FR-012. The drivers, not the seats: a driver is what would be dropped. Red Bull seats Ann,
+    Ben and "C`al" and the template draws two: the refusal names C`al as he writes it, in code
+    his own backtick does not break."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw(
         [_team("Red Bull", [_seat(1, "a"), _seat(2, "b"), _seat(3, "c")])],
-        display_names={"a": "Ann", "b": "Ben", "c": "Cal"},
+        display_names={"a": "Ann", "b": "Ben", "c": "C`al"},
     )
     with pytest.raises(LineupDataError) as exc:
         build_fill_spec(drawing, _tpl(blocks=2, seats=2))
 
-    assert "Cal" in str(exc.value)
+    assert "``C`al`` would be dropped" in str(exc.value)
 
 
 def test_configured_seats_beyond_the_block_are_not_fatal_while_nobody_fills_them():
