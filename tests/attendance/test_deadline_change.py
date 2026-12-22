@@ -775,3 +775,22 @@ async def test_closing_the_check_in_of_a_league_without_reserves_cannot_be_disca
     assert await stopped_job(league.db_path) is None
     assert _edited(league) == [CALL]
     assert _sent(league) == []
+
+
+async def test_a_deadline_queued_before_the_bot_recorded_its_reserves_is_still_run(tmp_path):
+    """Round 3's deadline waits on the queue with a reading of the committed seats alone, as the
+    bot queued it before it recorded whether the league ran with reserves. The queue runs it as a
+    league with reserves: the call's buttons are taken off and the placements announced."""
+    league = await _league(tmp_path)
+    await _ask(league)
+    await league.write(
+        "UPDATE queued_changes SET payload = "
+        "json_remove(payload, '$.seats_at_deadline.runs_reserves') WHERE kind = ?", KIND,
+    )
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _edited(league) == [CALL]
+    [posted] = _sent(league)
+    assert (await _call_row(league))["distribution_msg_id"] == str(posted)

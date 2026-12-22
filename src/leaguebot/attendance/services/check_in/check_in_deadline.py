@@ -126,8 +126,11 @@ def _reading_of(ctx: StepContext) -> dict[str, Any]:
 
 
 def ran_reserves(ctx: StepContext) -> bool:
-    """Whether the league ran with reserves when the deadline of *ctx*'s job fell due."""
-    return bool(_reading_of(ctx)[RUNS_RESERVES])
+    """Whether the league ran with reserves when the deadline of *ctx*'s job fell due.
+
+    A reading without the answer was queued before the bot recorded it, when every deadline placed
+    the reserves. The job outlives the update and cannot be discarded, so it must still run."""
+    return bool(_reading_of(ctx).get(RUNS_RESERVES, True))
 
 
 def _doing_deadline(payload: dict[str, Any]) -> str:
