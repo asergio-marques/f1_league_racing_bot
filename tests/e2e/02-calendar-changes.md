@@ -373,7 +373,7 @@ round has started cannot be reached with a round dated a year ahead.
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
       Japan where `resources/league/flags/` holds it, else the packaged fallback flag. The
       notice of step 17 stays.
-    - **Log:** as step 14, with `track: Suzuka International Racing Course`; then
+    - **Log:** as `01-full-season.md` step 4, with `track: Suzuka International Racing Course`; then
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Suzuka International Racing Course`
       with its JSON, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
       the new circuit's parameters, not Silverstone's.
@@ -382,7 +382,7 @@ round has started cannot be reached with a round dated a year ahead.
 
     **Expect:** the call, posted afresh for the new circuit.
     - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Suzuka International Racing Course**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 14.
+    - **Log:** as `01-full-season.md` step 5.
     - **Posts** (`#d1-rsvp`): `<@&<Division 1 role id>>`, the check-in picture of the
       `Japanese Grand Prix`, the embed titled `Season 1 Round 1 — Suzuka International Racing Course`
       with `📍 Location` `Suzuka International Racing Course` and the same `📅 Date`, and the three
