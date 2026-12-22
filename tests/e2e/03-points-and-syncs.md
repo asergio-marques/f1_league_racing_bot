@@ -654,3 +654,57 @@ stands.
       ```
       ℹ️ The standings channel of **Division 2** was not changed to keep only the latest: no round of it has been raced yet.
       ```
+
+---
+
+## Part F — A round called off, and a standings channel moved
+
+Both post the division's latest standings again, so they come once a round has been raced.
+
+37. **Do:** `/round cancel division_name:Division 1 round_number:2`, then press
+    `🗑️ Cancel round 2` on its panel.
+
+    **Expect:**
+    - **Reply:** `✅ Round **2** in **Division 1** cancelled.`, and any notices section for the
+      pictures.
+    - **Posts**, each new message posted before the one it replaces is deleted:
+      - `#d1-attendance`: the attendance sheet after round 1 again, its figures unchanged, the
+        **heading of round 2 veiled**: a dark panel with a red cross over its number and flag;
+      - `#d1-standings`: drivers and teams again, `Final Results`, with the totals of step
+        36, the heading of round 2 veiled in both in the same way;
+      - `#d1-calendar`: a new calendar, round 2 covered by its cancellation overlay.
+
+      Nothing in `#d1-rsvp`, `#d1-weather` or `#d1-results`: nothing was out for round 2, and its
+      notices wait for the moments its own posts would have come.
+    - **Log:**
+      ```
+      <you> | /round cancel | Success
+        division: Division 1
+        round: 2
+      ```
+      and any notice blocks for the pictures.
+
+38. **Do:** in Discord, outside the bot, create `#d1-standings-new`, a text channel, giving the
+    bot in it the permissions it has in `#d1-standings`. Then
+    `/results channel standings name:Division 1 channel:#d1-standings-new`
+
+    **Expect:**
+    - **Reply:** `✅ Standings channel for **Division 1** updated to <#<d1-standings-new id>>. The standings already up are being moved across.`
+    - **Posts:** drivers and teams again in `#d1-standings-new`, as step 37 left them, then that
+      step's pair deleted from `#d1-standings`.
+    - **Log:** the setting's line, then the move's:
+      ```
+      <you> | /results channel standings | Success
+        division: Division 1
+        channel: #d1-standings-new (was <#<d1-standings id>>)
+      ```
+      ```
+      <you> | Carrying the standings of **Division 1** from <#<d1-standings id>> to <#<d1-standings-new id>> | Success
+        division: Division 1
+        from: <#<d1-standings id>>
+        to: <#<d1-standings-new id>>
+      ```
+      followed, where a picture drew with notices, by the `⚠️ **Image notices**` section.
+
+    Delete `#d1-standings-new` by hand: the next spec's restore gives the division its own
+    channel back.
