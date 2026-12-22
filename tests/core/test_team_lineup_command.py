@@ -73,9 +73,11 @@ def _make_cog(
     teams=None,
     resolve=(11, "Division 1"),
     drawing: LineupDrawingStub | None = None,
+    reserves: bool = True,
 ) -> TeamCog:
     """The cog over a bot whose drawing is *drawing*: by default one that does not draw the
-    lineup, so the command takes its textual path."""
+    lineup, so the command takes its textual path. The Reserve team holds a role unless
+    *reserves* is False, the league then running without reserves."""
     bot = MagicMock()
     bot.image_drawing = drawing if drawing is not None else LineupDrawingStub(wanted=False)
     bot.season_service = MagicMock()
@@ -89,6 +91,8 @@ def _make_cog(
     bot.team_service.get_division_teams = AsyncMock(
         return_value=teams if teams is not None else []
     )
+    bot.team_role_service = MagicMock()
+    bot.team_role_service.runs_reserves = AsyncMock(return_value=reserves)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 

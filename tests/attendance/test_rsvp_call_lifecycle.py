@@ -48,6 +48,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 SERVER_ID = 8408
 SEASON_ID = 1
@@ -147,6 +148,7 @@ async def _make_db(tmp_path, *, with_division_config: bool = True) -> str:
                 (profile_id, SEASON_ID, DIVISION_ID, seat_id),
             )
         await db.commit()
+    await reserve_team_has_a_role(db_path)
     return db_path
 
 

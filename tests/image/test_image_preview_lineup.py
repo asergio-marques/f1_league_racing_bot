@@ -20,6 +20,7 @@ from leaguebot.image.services.preview.image_preview_service import (
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.saves import create_image_defaults, set_field
+from tests.support.teams import reserve_team_has_a_role
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -140,6 +141,7 @@ async def _seed(db_path, *, seat_drivers: bool, teams=("Redline", "Bluewave")):
             (division_id,),
         )
         await db.commit()
+    await reserve_team_has_a_role(db_path)
     return division_id
 
 

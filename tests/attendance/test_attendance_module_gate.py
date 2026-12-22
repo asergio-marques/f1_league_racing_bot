@@ -34,6 +34,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 SERVER_ID = 7714
 SEASON_ID = 1
@@ -126,6 +127,7 @@ async def _make_db(tmp_path, *, attendance_enabled: bool, scheduled_at: datetime
                 (profile_id, SEASON_ID, DIVISION_ID),
             )
         await db.commit()
+    await reserve_team_has_a_role(db_path)
     return db_path
 
 

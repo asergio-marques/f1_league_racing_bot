@@ -52,6 +52,7 @@ from tests.support.season_league import (
 )
 from tests.support.settings_league import last_said
 from tests.support.switches import answer_switch
+from tests.support.teams import reserve_team_has_a_role
 
 CHECK_IN = DIVISIONS[PRO][3].checkin
 ROUND_4 = round_id(PRO, 4)
@@ -347,9 +348,10 @@ async def test_the_attendance_rows_are_opened_after_the_post_either_way(
 
 async def _deadline_league(tmp_path: Any, monkeypatch: Any) -> tuple[SeasonLeague, AsyncMock]:
     """Pro's round 3 an hour off, so its two-hour check-in deadline passed an hour ago, its call
-    (7001) standing in Pro's check-in channel and nothing announced; the check-in graphic stood
-    in for by a double that records each draw."""
+    (7001) standing in Pro's check-in channel and nothing announced, the Reserve team holding a
+    role; the check-in graphic stood in for by a double that records each draw."""
     league = await ongoing_league(tmp_path, attendance=True, images=True)
+    await reserve_team_has_a_role(league.db_path)
     attendance_from_the_database(league)
     when = league.clock.now + timedelta(hours=1)
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",

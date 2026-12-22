@@ -52,6 +52,7 @@ from tests.support.season_league import (
     ongoing_league,
     round_id,
 )
+from tests.support.teams import reserve_team_has_a_role
 
 KIND = "attendance.check_in.deadline"
 CLEAN_UP_KIND = "attendance.check_in.clean_up"
@@ -70,10 +71,13 @@ FULL_TIME, RESERVE, NOT_SEATED = "FULL_TIME", "RESERVE", "NOT_SEATED"
 LATE = 109
 
 
-async def _league(tmp_path: Any) -> SeasonLeague:
+async def _league(tmp_path: Any, *, reserves: bool = True) -> SeasonLeague:
     """The league of the module docstring: round 3 an hour off, its deadline passed and not
-    run, its call standing and nothing announced."""
+    run, its call standing and nothing announced; the Reserve team holding a role unless
+    *reserves* is False, the league then running without reserves."""
     league = await ongoing_league(tmp_path, attendance=True)
+    if reserves:
+        await reserve_team_has_a_role(league.db_path)
     attendance_from_the_database(league)
     when = league.clock.now + timedelta(hours=1)
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",

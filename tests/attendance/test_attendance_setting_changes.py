@@ -48,6 +48,7 @@ from tests.support.change_queue import (
 from tests.support.season_league import set_module_flag
 from tests.support.settings_league import audit_rows, fault_in, last_said, unruled
 from tests.support.settings_league import interaction as member_asks
+from tests.support.teams import reserve_team_has_a_role
 from tests.support.undecorate import undecorate
 
 ACTOR_ID = 77
@@ -72,13 +73,14 @@ KINDS = {
 
 async def _league(tmp_path, **config: Any):
     """The league's bot: attendance on, its configuration the packaged defaults (notice 5 days,
-    last notice 24 hours, deadline 2 hours, no threshold) bar *config*, no season confirmed, and
-    the real queue with "now" pinned."""
+    last notice 24 hours, deadline 2 hours, no threshold) bar *config*, the Reserve team holding a
+    role, no season confirmed, and the real queue with "now" pinned."""
     db_path = os.path.join(str(tmp_path), "attendance_settings.db")
     await run_migrations(db_path)
     await seed_server(db_path)
     await set_module_flag(db_path, "attendance", True)
     await _write(db_path, **config)
+    await reserve_team_has_a_role(db_path)
     bot = await league_bot(db_path)
     league_queue(bot, db_path, now=Clock(NOW))
     return bot, db_path

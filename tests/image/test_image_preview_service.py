@@ -36,6 +36,7 @@ from leaguebot.image.services.preview.image_preview_service import (
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.saves import create_image_defaults, set_field
+from tests.support.teams import reserve_team_has_a_role
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -210,7 +211,9 @@ async def _seat_driver(
 
 @pytest.fixture
 async def league(db_path):
-    """One ordinary league: a division of two teams, four seated drivers, three rounds."""
+    """One ordinary league: a division of two teams, four seated drivers, three rounds, its
+    Reserve team holding a role."""
+    await reserve_team_has_a_role(db_path)
     season_id = await _seed_season(db_path)
     division_id = await _seed_division(db_path, season_id, "Division 1")
     await _seed_division(db_path, season_id, "Division 2", tier=2)

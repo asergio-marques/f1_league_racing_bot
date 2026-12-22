@@ -72,6 +72,7 @@ from tests.support.season_league import (
     run_at_once,
 )
 from tests.support.mentions import NOBODY, notified
+from tests.support.teams import reserve_team_has_a_role
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
@@ -1569,7 +1570,9 @@ async def test_a_check_in_deadline_that_passed_while_the_save_stood_stopped_is_r
 
 
 async def _deadline_not_yet_run(league: Any) -> None:
-    """Round 3's reserves not yet distributed: no announcement recorded."""
+    """Round 3's reserves not yet distributed: the Reserve team holds a role, and no announcement
+    is recorded."""
+    await reserve_team_has_a_role(league.db_path)
     await league.write(
         "UPDATE rsvp_embed_messages SET distribution_msg_id = NULL WHERE round_id = ?", R3
     )

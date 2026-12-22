@@ -33,6 +33,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.core.services.drivers.placement_service import PlacementService
+from tests.support.teams import reserve_team_has_a_role
 
 
 SERVER_ID = 11008
@@ -54,7 +55,10 @@ async def _make_db(
     team_seats: int = 2,
     reserve_seats: int = 1,
     is_test_driver: bool = False,
+    reserve_role: bool = True,
 ) -> str:
+    """A division of a race team and a Reserve team, and one driver. The Reserve team holds a
+    role unless *reserve_role* is False, the league then running without reserves."""
     db_path = os.path.join(str(tmp_path), "assign.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -102,6 +106,8 @@ async def _make_db(
             (PROFILE_ID, state, int(is_test_driver)),
         )
         await db.commit()
+    if reserve_role:
+        await reserve_team_has_a_role(db_path)
     return db_path
 
 

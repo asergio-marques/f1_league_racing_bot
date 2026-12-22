@@ -29,8 +29,10 @@ async def _league_past_its_deadline(tmp_path, *, marked: bool, announced: bool):
         ongoing_league,
         round_id,
     )
+    from tests.support.teams import reserve_team_has_a_role
 
     league = await ongoing_league(tmp_path, attendance=True)
+    await reserve_team_has_a_role(league.db_path)
     attendance_from_the_database(league)
     now = league.clock.now
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",

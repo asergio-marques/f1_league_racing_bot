@@ -88,6 +88,7 @@ from tests.support.review_league import (
     verdict_headings,
 )
 from tests.results.test_review_open_change import _refuse_the_job
+from tests.support.teams import reserve_team_has_a_role
 
 KIND = "results.reports.approve"
 
@@ -1678,9 +1679,10 @@ async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
 
 async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
     """Division 11 sets an autoreserve threshold of one point and has a Reserve team with a free
-    seat. Lewis, in the seat of team 3001, raced round 4, the last final round and so where the
+    seat, the Reserve team holding a role. Lewis, in the seat of team 3001, raced round 4, the last final round and so where the
     division's totals stand, without an RSVP, which puts him on the threshold. Round 5 is still
     to run, so round 4 is not the division's last round."""
+    await reserve_team_has_a_role(league.db_path)
     await a_round_to_come(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 1")

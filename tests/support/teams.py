@@ -10,6 +10,26 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+from leaguebot.framework.db.database import get_connection
+
+#: The Discord role `reserve_team_has_a_role` gives the Reserve team, where a test names none.
+RESERVE_TEAM_ROLE = 5599
+
+
+async def reserve_team_has_a_role(db_path: str, role_id: int = RESERVE_TEAM_ROLE) -> None:
+    """Map the Reserve team to *role_id* on the server's list: the league runs with reserves.
+
+    A Reserve team with no role means the league runs without them (#746), so a test that seats,
+    places or announces a reserve says first that its league has them.
+    """
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+            "VALUES ('Reserve', ?, '2031-03-04T05:06:07+00:00')",
+            (role_id,),
+        )
+        await db.commit()
+
 
 async def seed_team_instances(db, division_id: int, *team_ids: int) -> None:
     """Create a non-reserve team of *division_id* for each of *team_ids*, keeping its id.
