@@ -1034,7 +1034,9 @@ def submit_change(
     second connection, and a correction is told from a first submission by the state they stood in);
     `commit` is one save: the signup record, the driver at Pending Admin Approval, the wizard parked
     with its draft cleared, and the line ("Submitted", or "Correction submitted" naming what was
-    corrected); `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
+    corrected). A correction leaves a driver who is not asked preferred teams with none, as any
+    reserve's signup has, so that one corrected back to full-time is asked for them again; one
+    that went on from Driver Type to the teams names both in its line (#884). `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
     lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or
     any end of the signup, it is no longer due and nothing is saved.
     """
@@ -1093,6 +1095,13 @@ def submit_change(
             ):
                 if key in draft:
                     setattr(record, key, draft[key])
+            # A driver corrected to a type that is never asked preferred teams keeps none (#884).
+            snapshot = wizard.config_snapshot
+            if snapshot is not None and not is_asked(
+                WizardState.COLLECTING_PREFERRED_TEAMS, snapshot,
+                {"driver_type": record.driver_type},
+            ):
+                record.preferred_teams = []
         else:
             record = SignupRecord(
                 id=-1, discord_user_id=user_id,
