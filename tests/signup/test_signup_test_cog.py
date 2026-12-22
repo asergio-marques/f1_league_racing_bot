@@ -187,7 +187,11 @@ async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
 #: the reply carries. A fake driver's signup under way or approved is named by its test name, not addressed
 #: as "you" as a member's own Sign Up is.
 _START_REFUSALS = [
-    pytest.param("real", f"<@{LEWIS}>", "only a fake driver is signed up this way", id="a real driver"),
+    pytest.param("real", f"<@{LEWIS}>",
+                 "**`Lewis`** is a real driver: only a fake driver is signed up this way.",
+                 id="a real driver",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#901: signup's messages do not yet give names in code")),
     pytest.param("closed", f"<@{MOCK}>", "Signups are closed.", id="signups closed"),
     pytest.param("PENDING_SIGNUP_COMPLETION", f"<@{MOCK}>",
                  f"**{MOCK_NAME}** already has a signup in progress.", id="its signup under way"),
@@ -270,6 +274,22 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
     ]
     assert fake_kind == real_kind
     assert fake_payload == {**real_payload, "user_id": str(MOCK)}
+
+
+@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
+async def test_a_refused_cancel_names_the_driver_in_code(tmp_path):
+    """Test mode is on. Admin runs the test-mode `/signup cancel` of Lewis, a real driver placed in
+    a seat. The reply refuses it, giving Lewis's name in code, and the log channel takes the
+    refusal as a line giving it the same way."""
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _league(tmp_path)
+
+    asked = await _run_test_command(league, "signup cancel", f"<@{LEWIS}>")
+
+    refusal = "`Lewis`'s signup has already been approved and they hold a seat."
+    assert last_said(asked).startswith(f"⛔ {refusal}")
+    assert [line for line in await log_lines(league) if line.startswith("⛔") and refusal in line]
 
 
 @pytest.mark.parametrize(

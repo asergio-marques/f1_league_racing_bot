@@ -616,14 +616,17 @@ async def test_rejection_grants_no_role(tmp_path):
     assert any("rejected" in text.lower() for text in _texts(league)), _texts(league)
 
 
+@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_rejection_reason_reaches_the_driver(tmp_path):
     """The driver has to know what to fix before signing up again: the closing notice posted in
-    Kimi's channel gives "Lap time unverified"."""
+    Kimi's channel gives "Lap time unverified", and names the manager who rejected him, Admin, in
+    code."""
     league = await _league(tmp_path)
 
     await _type_reason(league, "reject", "Lap time unverified")
 
-    assert any("Lap time unverified" in text for text in _texts(league)), _texts(league)
+    [told] = [text for text in _texts(league) if "Lap time unverified" in text]
+    assert "rejected by **`Admin`**." in told, told
 
 
 async def test_a_rejection_reason_is_logged(tmp_path):

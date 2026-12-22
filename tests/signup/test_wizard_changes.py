@@ -2154,6 +2154,7 @@ def _refusal_lines(league: SeasonLeague) -> list[str]:
         pytest.param("PENDING_ADMIN_APPROVAL", None, id="awaiting-review-no-reason"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_manager_s_cancellation_ends_the_signup_tells_the_driver_and_holds_the_channel(
     tmp_path, state, reason,
 ):
@@ -2180,7 +2181,7 @@ async def test_a_manager_s_cancellation_ends_the_signup_tells_the_driver_and_hol
     assert (_lane(end), _lane(closing)) == ("league", KIMI_LANE)
     assert end["id"] < closing["id"]
     [told] = _cancelled(league)
-    assert f"<@{SIGNING_UP}>" in told and "cancelled by **Admin**" in told
+    assert f"<@{SIGNING_UP}>" in told and "cancelled by **`Admin`**." in told
     assert (reason in told) if reason else ("Reason" not in told)
     assert _locked(league)
     assert _armed(league, DELETE_TIMER) == [

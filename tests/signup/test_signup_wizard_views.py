@@ -711,6 +711,7 @@ _PICKER_STANDING = ["tmmate_pick", "tmmate_nopref", "tmmate_cancel"]
     pytest.param(False, id="as posted"),
     pytest.param(True, id="posted before a restart"),
 ])
+@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, registered):
     """Kimi, at the teammate question, picks Lewis (username "lewis"), who holds the league's base
     role: on the picker built for him, or on the one registered at start-up, which finds the
@@ -741,15 +742,17 @@ async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, register
     assert _typing(league)[-1] is True
     lines = [line for line in league.log().splitlines() if "Preferred teammate" in line]
     assert len(lines) == 1, league.log()
-    assert lines[0].endswith("| Signup | Preferred teammate: Lewis (lewis)"), lines[0]
+    assert lines[0].endswith("| Signup | Preferred teammate: `Lewis (lewis)`"), lines[0]
     assert f"<@{LEWIS}>" not in league.log()
     assert _button_ids(question) == ["withdraw_button"]
 
 
 @pytest.mark.parametrize("picked, reason", [
-    pytest.param(LEWIS, "**Lewis** does not hold the league's base role, so they cannot be your "
+    pytest.param(LEWIS, "**`Lewis`** does not hold the league's base role, so they cannot be your "
                  "preferred teammate. Pick another member, or press **No Preference**.",
-                 id="without the base role"),
+                 id="without the base role",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#901: signup's messages do not yet give names in code")),
     pytest.param(MAX, "That member is no longer in the server. Pick another, or press "
                  "**No Preference**.", id="no longer in the server"),
     pytest.param(SIGNING_UP, "You cannot pick yourself as your preferred teammate. Pick another "
