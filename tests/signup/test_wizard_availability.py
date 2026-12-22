@@ -152,11 +152,12 @@ def _record(slot_ids):
 
 class TestReviewPanel:
     def test_review_panel_labels_resolve_by_slot_id(self):
+        """A signup holding Monday and Friday shows both by day and time, in that order."""
         from leaguebot.signup.services.wizard_service import WizardService
 
         labels = {s.slot_id: s.display_label for s in _slots()}
-        panel = WizardService._format_review_panel(_record(["Fri_21_00"]), labels)
-        assert "**Availability:** Friday 21:00 UTC" in panel
+        panel = WizardService._format_review_panel(_record(["Mon_19_00", "Fri_21_00"]), labels)
+        assert "**Availability:** Monday 19:00 UTC, Friday 21:00 UTC\n" in panel
 
     def test_answer_for_a_removed_slot_named_not_printed(self):
         """A slot that no longer exists has no label; the storage form is not shown."""
