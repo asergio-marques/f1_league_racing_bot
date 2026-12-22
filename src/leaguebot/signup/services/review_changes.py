@@ -33,7 +33,8 @@ and the "Correction requested" line, and asks back `signup.choices` on the drive
 
 `signup.choices` is the conversation's own turn: `delete_reason` takes down the reason the manager
 typed, `post_choices` posts the correction choices and **its record saves the time they were
-posted** (`correction_offered_at`), and `arm_lapse`, a job of its own after them, arms the five
+posted** (`correction_offered_at`) with the message carrying them
+(`correction_choices_message_id`), and `arm_lapse`, a job of its own after them, arms the five
 minutes from that time, so the manager's five minutes start when the buttons appear and not when
 the reason was typed, however long the queue held it. A choices change whose conversation has
 ended is dropped. `arm_lapse` cannot be discarded (#439, slice 8): dropped, nothing would end the
@@ -42,14 +43,18 @@ the season's placements; a Discard on it is refused and only a Retry moves it.
 
 **The choice of what to correct** asks `signup.correction.choose` (C86) when a manager presses one of
 the correction choices, acknowledged privately and updated. Its check refuses a request that has
-ended (the five minutes lapsed, another choice was made, the signup was decided, the wizard is gone)
+ended (the five minutes lapsed, another choice was made, the signup was decided, the wizard is gone,
+no choices stand yet, or the choices pressed are an earlier request's, whose buttons stay only where
+Discord refused to take them down or until the fresh panel is posted)
 and a press made more than five minutes after the choices appeared, **judged at the press's time**
 (the payload's ``pressed_at`` against the wizard's ``correction_offered_at``), so a choice pressed in
 time counts though the queue reaches it later, and a choice pressed late is refused though the
 lapse has not yet run. Its jobs are `name_driver`, `choose` (a save: Pending Driver Correction, the
 wizard moved to the step that re-collects the answer, the line written) and `arm_inactivity`, a
 job of its own after it, which takes the five minutes away and arms the driver's 24 hours from
-when it ran. `choose` and `arm_inactivity` cannot be discarded
+when it ran. A correction asks the one question chosen, save that a reserve corrected to
+full-time goes on to the preferred teams before it is submitted (#884). `choose` and
+`arm_inactivity` cannot be discarded
 (#439, slice 8): dropped, the driver would be left awaiting a choice nobody can make, or a
 correction that never times out, either an unsettled signup that refuses the season's placements;
 a Discard on either is refused and only a Retry moves it. The choice asks back `signup.recollect` on the driver's own lane for the permission
@@ -505,6 +510,8 @@ def request_changes_change(
         if payload["text"]:
             wizard.draft_answers["_correction_reason"] = payload["text"]
         await signup().save_wizard_on(db, wizard)
+        # No choices stand until this request's are posted, whatever an earlier one left.
+        await signup().set_correction_choices_on(db, user_id, None, None)
         named = next(
             (str((view.result or {}).get("named")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -589,19 +596,26 @@ async def _driver_in_state(db: aiosqlite.Connection, channel_id: int, state: Dri
 async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str] | None:
     """The fields a correction of *user_id*'s signup offers, by stored key: the questions the
     configuration frozen on their wizard asked, so Nationality only where it asked nationality
-    (under test mode, the switch as it stood when the signup channel was made), and Lap Times
-    only where the window had signup tracks, without which no time is collected. None, which
+    (under test mode, the switch as it stood when the signup channel was made), Lap Times
+    only where the window had signup tracks, without which no time is collected, and Preferred
+    Teams only where the signup under review is not a reserve's, who is never asked for them
+    (#884). Where no signup is on record, its driver type is not judged. None, which
     offers all nine, where the driver has no wizard or it holds no frozen configuration; every
-    wizard a signup channel makes holds one. Read in the act step, never inside a save. The copy
-    is fixed for the wizard's life, so a press needs no check that the panel still agrees with
-    it."""
+    wizard a signup channel makes holds one. Read in the act step, never inside a save. The
+    configuration is fixed for the wizard's life, and the signup's driver type changes only by a
+    correction, which ends the request, so a press needs no check that the panel still agrees
+    with them."""
     wizard = await signup.get_wizard(user_id)
     snapshot = None if wizard is None else wizard.config_snapshot
     if snapshot is None:
         return None
     offered = {key for _, key in CorrectionParameterView._PARAMETERS}
-    # Judged with no answers, so that a reserve is still offered Preferred Teams.
-    return {key for key in offered if is_asked(_CORRECTION_PARAMETER_STATES[key], snapshot, {})}
+    record = await signup.get_record(user_id)
+    answers = {} if record is None else {"driver_type": record.driver_type}
+    return {
+        key for key in offered
+        if is_asked(_CORRECTION_PARAMETER_STATES[key], snapshot, answers)
+    }
 
 
 def choices_change(
@@ -675,9 +689,11 @@ def choices_change(
         })
 
     async def offered(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-        at = (result.result or {}).get("at")
-        if at is not None:
-            await signup().set_correction_offered_at_on(db, str(ctx.step_payload["user_id"]), at)
+        posted = result.result or {}
+        if posted.get("at") is not None:
+            await signup().set_correction_choices_on(
+                db, str(ctx.step_payload["user_id"]), posted["at"], posted["new"]
+            )
 
     async def arm_lapse(ctx: StepContext) -> StepResult:
         posted = next(
@@ -759,6 +775,22 @@ def choose_change(
     ``choices_message_id`` (the message of the choices pressed, which the follow-on carries to take
     its buttons down). *now*, *arm_once* and
     *disarm* are the queue's clock and the scheduler service's one-off timer and its removal.
+
+    Where Driver Type is chosen, `choose` takes the signup's present driver type into the
+    wizard's draft, so that the driver's answer can be compared with it and a reserve corrected
+    to full-time goes on to the preferred teams (#884). With no signup on record nothing is
+    taken and nothing is raised, since the job cannot be discarded.
+
+    The check refuses a press as of a request that has ended where no choices stand
+    (``correction_offered_at`` is empty), or where the message pressed and the one the wizard
+    records as carrying the choices are both known and differ: an earlier request's choices keep
+    their buttons where Discord refused to take them down, and until the fresh panel is posted,
+    and would else answer a later one. A press with no message id, or a row that records none, is
+    not refused on the second ground. One window is accepted:
+    between Discord showing the new choices and their record being saved, a press on them is told
+    the request has ended. It is momentary, and where that save fails the Retry posts fresh
+    choices. The check runs at the press and again as the change comes up, so a stale press is
+    never queued and cannot hold off the lapse (#884).
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -773,9 +805,13 @@ def choose_change(
         ):
             return ended
         offered = wizard.correction_offered_at
-        if offered is not None and (
-            _instant(str(ctx.payload["pressed_at"])) > _instant(offered) + CORRECTION_WINDOW
-        ):
+        if offered is None:
+            return ended
+        pressed = ctx.payload.get("choices_message_id")
+        standing = wizard.correction_choices_message_id
+        if pressed is not None and standing is not None and int(pressed) != standing:
+            return ended
+        if _instant(str(ctx.payload["pressed_at"])) > _instant(offered) + CORRECTION_WINDOW:
             return ended
         return Verdict.go()
 
@@ -821,9 +857,13 @@ def choose_change(
         if target == WizardState.COLLECTING_PREFERRED_TEAMS:
             wizard.draft_answers.pop("_pref_teams_step", None)
             wizard.draft_answers["preferred_teams"] = []
+        if target == WizardState.COLLECTING_DRIVER_TYPE:
+            record = await signup().get_record_on(db, user_id)
+            if record is not None:
+                wizard.draft_answers["driver_type"] = record.driver_type
         wizard.last_activity_at = now().isoformat()
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_offered_at_on(db, user_id, None)
+        await signup().set_correction_choices_on(db, user_id, None, None)
         owner = next(
             (str((view.result or {}).get("owner")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -1162,7 +1202,7 @@ def lapse_change(
         for key in ("_is_correction", "_correction_reason", "_correction_requested_by"):
             wizard.draft_answers.pop(key, None)
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_offered_at_on(db, user_id, None)
+        await signup().set_correction_choices_on(db, user_id, None, None)
         return StepResult(result={
             "requested_by": requested_by,
             "channel_id": wizard.signup_channel_id,

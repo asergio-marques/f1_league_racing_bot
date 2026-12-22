@@ -902,6 +902,9 @@ CREATE TABLE "signup_wizard_records" (
     -- When the correction choices a manager asked for were posted in the driver's channel: the
     -- five minutes to choose run from then. NULL while no correction is awaited.
     correction_offered_at       TEXT,
+    -- The message carrying the latest correction choices, so that a press on the choices of an
+    -- earlier request is told apart. NULL while none is recorded.
+    correction_choices_message_id INTEGER,
     -- When the hold on the driver's signup channel runs out: its deletion is due from then and
     -- not before. NULL while the channel is not held.
     held_until                  TEXT,

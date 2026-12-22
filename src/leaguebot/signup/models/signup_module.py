@@ -168,6 +168,9 @@ class SignupWizardRecord:
     #: When the correction choices a manager asked for were posted in the driver's channel (the
     #: five minutes to choose run from then); None while no correction is awaited.
     correction_offered_at: str | None = None
+    #: The message carrying those correction choices; None while none is recorded. A press on the
+    #: choices of any other message is of an earlier request.
+    correction_choices_message_id: int | None = None
     #: When the hold on the driver's signup channel runs out, from which its deletion is due
     #: (ISO-8601 UTC); None while the channel is not held.
     held_until: str | None = None

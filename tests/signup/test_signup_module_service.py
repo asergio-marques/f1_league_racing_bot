@@ -628,10 +628,11 @@ async def test_ending_a_wizard_on_the_save_handed_commits_nothing_and_keeps_its_
 async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_review_panel_id(
     db_path,
 ):
-    """Driver w1's wizard row, in signup channel 777, records review panel message 9001. Saved
-    again in channel 777, as a correction going on does, it still records 9001. Saved for a new
-    signup in channel 778, it records none: no panel of the old channel
-    can be pressed as the new signup's latest."""
+    """Driver w1's wizard row, in signup channel 777, records review panel message 9001, and
+    correction choices posted at noon as message 9002. Saved again in channel 777, as a
+    correction going on does, it still records all three. Saved for a new signup in channel 778,
+    it records none of them: no panel or choices of the old channel can be pressed as the new
+    signup's latest."""
     from dataclasses import replace
 
     from leaguebot.framework.db.database import get_connection
@@ -642,13 +643,20 @@ async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_r
     await _save_wizard(svc, db_path, wizard)
     async with get_connection(db_path) as db:
         await svc.set_review_panel_on(db, "w1", 9001)
+        await svc.set_correction_choices_on(db, "w1", "2026-12-01T12:00:00+00:00", 9002)
         await db.commit()
 
     await _save_wizard(svc, db_path, replace(wizard, draft_answers={"nationality": "fr"}))
     assert await svc.get_review_panel_message_id("w1") == 9001
+    kept = await svc.get_wizard("w1")
+    assert (kept.correction_offered_at, kept.correction_choices_message_id) == (
+        "2026-12-01T12:00:00+00:00", 9002
+    )
 
     await _save_wizard(svc, db_path, replace(wizard, signup_channel_id=778))
     assert await svc.get_review_panel_message_id("w1") is None
+    cleared = await svc.get_wizard("w1")
+    assert (cleared.correction_offered_at, cleared.correction_choices_message_id) == (None, None)
 
 
 async def test_the_drivers_mid_signup_are_listed_oldest_first_with_the_channel_they_have(db_path):

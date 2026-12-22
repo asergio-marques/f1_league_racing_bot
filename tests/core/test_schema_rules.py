@@ -682,6 +682,7 @@ POSTED_IN = {
     ("signup_module_config", "signup_button_message_ids"): "signup_button_message_channel_id",
     ("signup_module_config", "signup_closed_message_id"): "signup_closed_message_channel_id",
     ("signup_wizard_records", "review_panel_message_id"): "signup_channel_id",
+    ("signup_wizard_records", "correction_choices_message_id"): "signup_channel_id",
     ("verdict_banner_messages", "message_id"): "channel_id",
 }
 

@@ -204,15 +204,15 @@ class Accepted:
     """An answer the wizard keeps. *answers* are the keys to merge into the draft and *drop* the
     bookkeeping keys to take out of it; *lap_advanced* says a lap time was given for the track
     the wizard asks, and *sub_step* that the team step has more picks to take. *line* is what a
-    button's answer leaves in the log channel, *ends_step* whether it ends its step (a correction
-    ended by it writes "Correction submitted" instead)."""
+    button's answer leaves in the log channel; a correction the answer ends writes "Correction
+    submitted" instead, while one it does not end (a further team pick, or a driver type that
+    goes on to the preferred teams) records it."""
 
     answers: dict[str, Any]
     drop: tuple[str, ...] = ()
     lap_advanced: bool = False
     sub_step: bool = False
     line: str | None = None
-    ends_step: bool = True
 
 
 @dataclass(frozen=True)
@@ -426,7 +426,7 @@ def judge_button(
         )
     return Accepted(
         {"preferred_teams": picks, "_pref_teams_step": step + 1}, sub_step=True,
-        line=f"Preferred team: {value}", ends_step=False,
+        line=f"Preferred team: {value}",
     )
 
 
@@ -524,7 +524,16 @@ def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardSt
     team sub-step and the lap time of the next track, or ("done", None) once the signup is
     complete or a correction ends. The order of the questions is `wizard_service.QUESTION_ORDER`
     and which of them are skipped is `wizard_service.is_asked`'s; lap times are asked once per
-    selected track."""
+    selected track.
+
+    A correction asks one question and ends, unless the answer makes a later question asked that
+    was not asked of the answers held before it, when it goes on to that one: a reserve
+    corrected to full-time is asked their preferred teams, which no reserve ever was (#884). A
+    driver type given as it stood changes nothing and ends the correction, which is why the
+    choice of Driver Type takes the signup's present one into the draft.
+
+    *Rejected:* naming Driver Type and the preferred teams in the correction's own move, which
+    would be a second judgement of who is asked what, beside `is_asked`."""
     snapshot = wizard.config_snapshot
     assert snapshot is not None
     state = wizard.wizard_state
@@ -536,10 +545,11 @@ def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardSt
         return "stay", state
     if state is WizardState.COLLECTING_LAP_TIME and lap_index < len(snapshot.selected_track_ids):
         return "stay", state
-    if draft.get("_is_correction"):
-        return "done", None
+    correcting = bool(draft.get("_is_correction"))
     for follower in QUESTION_ORDER[QUESTION_ORDER.index(state) + 1:]:
-        if is_asked(follower, snapshot, draft):
+        if is_asked(follower, snapshot, draft) and not (
+            correcting and is_asked(follower, snapshot, wizard.draft_answers)
+        ):
             return "move", follower
     return "done", None
 
@@ -777,7 +787,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         kind, to_state = _next(wizard, judged)
         line = None
         if judged.line is not None and not (
-            judged.ends_step and wizard.draft_answers.get("_is_correction")
+            kind == "done" and wizard.draft_answers.get("_is_correction")
         ):
             line = f"{ctx.named} | Signup | {judged.line}"
             # A league admin answers for a fake driver: the line names it too, by its test name.
@@ -1027,9 +1037,12 @@ def submit_change(
     second connection, and a correction is told from a first submission by the state they stood in);
     `commit` is one save: the signup record, the driver at Pending Admin Approval, the wizard parked
     with its draft cleared, and the line ("Submitted", or "Correction submitted" naming what was
-    corrected); `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
-    lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or
-    any end of the signup, it is no longer due and nothing is saved.
+    corrected). A correction leaves a driver who is not asked preferred teams with none, as any
+    reserve's signup has, so that one corrected back to full-time is asked for them again; one that
+    went on from Driver Type to the teams names both in its line (#884). `disarm_timers` takes the
+    24 hours away. It asks back `signup.panel` on the driver's lane, saying that a correction's
+    panel replaces the earlier. Behind a close of the window, or any end of the signup, it is no
+    longer due and nothing is saved.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -1065,6 +1078,16 @@ def submit_change(
         draft = wizard.draft_answers
         correcting = bool(draft.get("_is_correction"))
         existing = await signup().get_record_on(db, user_id)
+        corrected = next(
+            (key for key, state in _CORRECTION_PARAMETER_STATES.items() if state == wizard.wizard_state),
+            None,
+        )
+        # A correction standing at the teams with a driver type other than the signup's went on to
+        # them from Driver Type. Judged before the answers are applied to the signup.
+        went_on = (
+            existing is not None and corrected == "preferred_teams" and "driver_type" in draft
+            and draft["driver_type"] != existing.driver_type
+        )
         if correcting:
             # A correction amends the signup it was asked of, and makes no new one (#220).
             if existing is None:
@@ -1076,6 +1099,13 @@ def submit_change(
             ):
                 if key in draft:
                     setattr(record, key, draft[key])
+            # A driver corrected to a type that is never asked preferred teams keeps none (#884).
+            snapshot = wizard.config_snapshot
+            if snapshot is not None and not is_asked(
+                WizardState.COLLECTING_PREFERRED_TEAMS, snapshot,
+                {"driver_type": record.driver_type},
+            ):
+                record.preferred_teams = []
         else:
             record = SignupRecord(
                 id=-1, discord_user_id=user_id,
@@ -1091,10 +1121,6 @@ def submit_change(
             )
             if prior == DriverState.PENDING_DRIVER_CORRECTION.value and existing is not None:
                 record.id = existing.id
-        corrected = next(
-            (key for key, state in _CORRECTION_PARAMETER_STATES.items() if state == wizard.wizard_state),
-            None,
-        )
         await signup().save_record_on(db, record, now=now())
         await drivers().transition_on(db, user_id, DriverState.PENDING_ADMIN_APPROVAL)
         wizard.wizard_state = WizardState.UNENGAGED
@@ -1105,7 +1131,8 @@ def submit_change(
         elif corrected is None:
             text = "Correction submitted"
         else:
-            text = f"Correction submitted: {_CORRECTION_LABELS[corrected]}"
+            names = ("driver_type", corrected) if went_on else (corrected,)
+            text = f"Correction submitted: {', '.join(_CORRECTION_LABELS[key] for key in names)}"
         return StepResult(
             result={"committed": True},
             lines=(

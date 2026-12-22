@@ -86,6 +86,11 @@ QUESTION_ORDER: tuple[WizardState, ...] = (
 )
 
 
+def is_reserve(driver_type: str | None) -> bool:
+    """Whether *driver_type* is a reserve's, who is never asked for preferred teams."""
+    return driver_type == "Reserve Driver"
+
+
 def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any]) -> bool:
     """Whether a driver with the answers *draft* is asked the question *state* under *snapshot*:
     nationality only where required, no preferred teams for a reserve, lap times only where the
@@ -93,7 +98,7 @@ def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, A
     if state is WizardState.COLLECTING_NATIONALITY:
         return snapshot.nationality_required
     if state is WizardState.COLLECTING_PREFERRED_TEAMS:
-        return draft.get("driver_type") != "Reserve Driver"
+        return not is_reserve(draft.get("driver_type"))
     if state is WizardState.COLLECTING_LAP_TIME:
         return bool(snapshot.selected_track_ids)
     return True
@@ -112,7 +117,8 @@ def question_heading(
     state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any], title: str
 ) -> str:
     """The heading of the question *state*: its step number and *title*, or *title* alone where
-    the draft is a correction's, which asks one question again."""
+    the draft is a correction's, which asks one question again, and a second only where the
+    answer to that one calls for it (a reserve corrected to full-time)."""
     if draft.get("_is_correction"):
         return f"**{title}**"
     return f"**Step {step_number(state, snapshot, draft)} — {title}**"
@@ -168,8 +174,8 @@ def build_step_view(
 
 
 #: The answer a manager may ask a driver to correct, by the key the review's buttons carry, and
-#: the wizard step that re-collects it. `_commit_correction` reads it backwards to name what was
-#: corrected.
+#: the wizard step that re-collects it. `wizard_answers.submit_change`'s `commit` reads it
+#: backwards to name what was corrected.
 _CORRECTION_PARAMETER_STATES: dict[str, WizardState] = {
     "nationality":          WizardState.COLLECTING_NATIONALITY,
     "platform":             WizardState.COLLECTING_PLATFORM,
@@ -400,7 +406,10 @@ class WizardService:
         fake: bool = False,
     ) -> str:
         """The review panel's text for *record*. A fake driver (*fake*) has no account to
-        mention, so the panel names it by the name its signup holds and mentions nobody."""
+        mention, so the panel names it by the name its signup holds and mentions nobody.
+
+        A reserve's preferred teams read "Not collected", as they are never asked for them;
+        "No Preference" is a full-time driver's who picked none (#884)."""
         # slot_labels is keyed by durable slot ID ("Mon_19_00"), which is a storage
         # form no league should ever read. An answer with no label is a time that no
         # longer exists, so it is named as such rather than printed raw.
@@ -411,10 +420,10 @@ class WizardService:
             )
         else:
             availability_str = "None"
-        teams_str = (
-            ", ".join(record.preferred_teams)
-            if record.preferred_teams else "No Preference"
-        )
+        if is_reserve(record.driver_type):
+            teams_str = "Not collected"
+        else:
+            teams_str = ", ".join(record.preferred_teams) or "No Preference"
         lap_lines = (
             "\n".join(
                 f"  - {(track_name_map or {}).get(tid, tid)}: `{t}`"

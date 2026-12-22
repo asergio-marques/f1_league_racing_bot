@@ -86,6 +86,8 @@ EARLIER_PANEL = 880_001
 FRESH_PANEL = 880_002
 #: What a press on a review panel a fresh one has replaced is told, and what its line gives.
 SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
+#: What a press on a correction choice whose request is over is told, and what its line gives.
+ENDED = "This correction request has ended. Nothing was changed."
 #: The channel a later signup of Kimi's takes his wizard row over in, his earlier one left behind.
 LATER_CHANNEL = KIMI_CHANNEL + 1000
 
@@ -163,13 +165,16 @@ async def _press_approve(league: SeasonLeague) -> Any:
     return press
 
 
-async def _press_choice(league: SeasonLeague, parameter: str = "nationality") -> Any:
-    """Manager 77 presses *parameter* among the correction choices in Kimi's channel, now. The
-    choices are handed the change queue (A23) and the services they read (#286) when they are
-    built."""
+async def _press_choice(league: SeasonLeague, parameter: str = "nationality", *,
+                        on: int | None = None) -> Any:
+    """Manager 77 presses *parameter* among the correction choices in Kimi's channel, now, on the
+    message *on* where given; otherwise the message pressed carries no id. The choices are handed
+    the change queue (A23) and the services they read (#286) when they are built."""
     from leaguebot.signup.services.signup_views import CorrectionParameterView
 
     press = _press(league)
+    if on is not None:
+        press.message = discord.Object(id=on)
     view = CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
                                    **correction_services(league.bot))
     [button] = [item for item in view.children
@@ -267,6 +272,12 @@ def _sent_with(league: SeasonLeague, view: str) -> list[Any]:
     """The messages posted in Kimi's channel with a view of the class named *view*."""
     return [call for call in league.channel(KIMI_CHANNEL).send.call_args_list
             if type(call.kwargs.get("view")).__name__ == view]
+
+
+def _choices_message_id(league: SeasonLeague) -> int:
+    """The id of the latest message in Kimi's channel carrying correction choices."""
+    return max(message_id for message_id, message in league.channel(KIMI_CHANNEL).messages.items()
+               if type(message.view).__name__ == "CorrectionParameterView")
 
 
 def _locked(league: SeasonLeague) -> bool:
@@ -571,20 +582,30 @@ CORRECTION_FIELDS = [
 ]
 
 
-@pytest.mark.parametrize(("nationality_asked", "tracks", "left_out"), [
-    pytest.param(True, ["1", "2"], set(), id="asked"),
-    pytest.param(False, ["1", "2"], {"nationality"}, id="no_nationality"),
-    pytest.param(True, [], {"lap_times"}, id="no_lap_times"),
+@pytest.mark.parametrize(("driver_type", "nationality_asked", "tracks", "left_out"), [
+    pytest.param("Full-Time Driver", True, ["1", "2"], set(), id="asked"),
+    pytest.param("Full-Time Driver", False, ["1", "2"], {"nationality"}, id="no_nationality"),
+    pytest.param("Full-Time Driver", True, [], {"lap_times"}, id="no_lap_times"),
+    pytest.param("Reserve Driver", True, ["1", "2"], {"preferred_teams"}, id="reserve"),
+    pytest.param(None, True, ["1", "2"], set(), id="no_signup_on_record"),
 ])
 async def test_the_choices_offer_only_the_fields_the_signup_asked(
-    tmp_path, nationality_asked, tracks, left_out
+    tmp_path, driver_type, nationality_asked, tracks, left_out
 ):
-    """Kimi's signup was started under a configuration that asked nationality or did not, in a
-    window with signup tracks or none, frozen on his wizard. Manager 77 types the reason after
-    Request Changes and the queue runs: the one set of choices posted in his channel offers every
-    field that configuration asked and no other, so a manager is never offered a question the
-    signup never put, whatever the league's setting says now (#861)."""
+    """Kimi's signup is a full-time driver's or a reserve's, or none of his is on record. It was
+    started under a configuration that asked nationality or did not, in a window with signup
+    tracks or none, frozen on his wizard. Manager 77 types the reason after Request Changes and
+    the queue runs: the one set of choices posted in his channel offers every field the signup
+    asked and no other, so a manager is never offered a question the signup never put, whatever
+    the league's setting says now (#861), and a reserve, never asked for preferred teams, is not
+    offered them (#884). With no signup on record all nine are offered."""
     league = await _league(tmp_path)
+    if driver_type is None:
+        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?",
+                           str(SIGNING_UP))
+    else:
+        await league.write("UPDATE signup_records SET driver_type = ? WHERE discord_user_id = ?",
+                           driver_type, str(SIGNING_UP))
     await league.write(
         "UPDATE signup_wizard_records SET config_snapshot_json = ? WHERE discord_user_id = ?",
         json.dumps({
@@ -606,18 +627,20 @@ async def test_the_five_minutes_start_when_the_choices_appear(tmp_path):
     """Manager 77 types the reason after Request Changes; the queue does not reach it until
     three minutes later. When it runs, the choices' time saved on Kimi's wizard is the time they
     were posted, and the correction's lapse is armed five minutes after that — eight minutes
-    after the reason was typed, not five."""
+    after the reason was typed, not five. The message saved beside the time is the one carrying
+    the choices, by which a press on an earlier request's is told apart."""
     league = await _league(tmp_path)
 
     await _type_reason(league)
     league.clock.advance(minutes=3)
     await run_queue(league.bot)
 
-    offered = datetime.fromisoformat((await _wizard(league))["correction_offered_at"])
-    assert offered == league.clock.now
+    wizard = await _wizard(league)
+    assert datetime.fromisoformat(wizard["correction_offered_at"]) == league.clock.now
     assert _armed(league, CORRECTION_TIMER) == [
         (CORRECTION_TIMER, str(SIGNING_UP), league.clock.now + timedelta(minutes=5))
     ]
+    assert wizard["correction_choices_message_id"] == _choices_message_id(league)
 
 
 async def test_the_correction_timer_is_armed_by_a_job_of_its_own_after_the_choices(tmp_path):
@@ -815,6 +838,79 @@ async def test_a_choice_pressed_after_the_five_minutes_is_refused(tmp_path):
     assert "⛔" in _answered(press)
     assert await _driver_state(league) == "AWAITING_CORRECTION_PARAMETER"
     assert not any("re-submit" in text.lower() for text in _texts(league))
+
+
+async def _a_request_lapsed(league: SeasonLeague) -> int:
+    """Manager 77 asks for changes to Kimi's signup, the choices are posted and nobody chooses:
+    the five minutes run out and Kimi awaits approval again. Gives the id of the choices' message.
+    The bot takes its buttons down as it posts the fresh panel, and they stay only where Discord
+    refuses. They stay here: the channel's double keeps no history to find the message by."""
+    await _type_reason(league)
+    await run_queue(league.bot)
+    earlier = _choices_message_id(league)
+    league.clock.advance(minutes=5)
+    await _timer_callback(league, CORRECTION_TIMER)(str(SIGNING_UP))
+    await run_queue(league.bot)
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    return earlier
+
+
+async def _refused_as_ended(league: SeasonLeague, earlier: int) -> None:
+    """Manager 77 presses Platform on the *earlier* request's choices: he is told the request has
+    ended, one line in the log says so, no choice is asked of the queue, and once the queue runs
+    Kimi still awaits a correction parameter, his wizard as it was."""
+    before = await _wizard(league)
+
+    press = await _press_choice(league, "platform", on=earlier)
+
+    assert await _changes_of(league, CHOOSE_KIND) == []
+    await run_queue(league.bot)
+    assert f"⛔ {ENDED}" in _answered(press), _answered(press)
+    assert "✅" not in _answered(press)
+    refusals = [line for line in league.log().splitlines() if " refused for " in line]
+    assert len(refusals) == 1 and "the “Platform” button" in refusals[0], league.log()
+    assert ENDED in refusals[0]
+    assert await _driver_state(league) == "AWAITING_CORRECTION_PARAMETER"
+    assert await _wizard(league) == before
+
+
+async def test_a_choice_left_from_an_earlier_request_is_refused(tmp_path):
+    """Manager 77's first request for changes lapsed with nobody choosing, its buttons still in
+    Kimi's channel, as they stay where Discord refuses to take them down. 77 asks again and the
+    new choices are posted. He presses Platform on the earlier message: he is told "This
+    correction request has ended. Nothing was changed.", the log channel has one line saying so,
+    no choice is queued, and Kimi still awaits a correction parameter, his wizard as it was. 77
+    then presses Notes on the new message, which is taken: Kimi is Pending Driver Correction,
+    asked for his notes again."""
+    league = await _league(tmp_path)
+    earlier = await _a_request_lapsed(league)
+    await _type_reason(league)
+    await run_queue(league.bot)
+    standing = _choices_message_id(league)
+    assert standing != earlier
+
+    await _refused_as_ended(league, earlier)
+
+    await _press_choice(league, "notes", on=standing)
+    await run_queue(league.bot)
+    assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
+    assert (await _wizard(league))["wizard_state"] == "COLLECTING_NOTES"
+
+
+async def test_a_choice_pressed_before_the_new_choices_are_posted_is_refused(tmp_path):
+    """Manager 77's first request for changes lapsed, its buttons still in Kimi's channel, as they
+    stay where Discord refuses to take them down. 77 asks again, but Discord refuses the new
+    choices, so none are posted yet. He presses Platform on the earlier message: he is told "This
+    correction request has ended. Nothing was changed.", the log channel has one line saying so,
+    no choice is queued, and Kimi still awaits a correction parameter, his wizard as it was."""
+    league = await _league(tmp_path)
+    earlier = await _a_request_lapsed(league)
+    league.channel(KIMI_CHANNEL).send.side_effect = http_error(discord.Forbidden, status=403)
+    await _type_reason(league)
+    await run_queue(league.bot)
+    assert _choices_message_id(league) == earlier
+
+    await _refused_as_ended(league, earlier)
 
 
 # ---------------------------------------------------------------------------

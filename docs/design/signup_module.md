@@ -32,7 +32,7 @@ runs, on a connection the change queue or a core hook hands in.
 | `signup_module_settings` | the two question settings (time type, time image) | `CHECK (id = 1)`; the settings are `NOT NULL` with column defaults |
 | `signup_availability_slots` | one time slot a driver may give as available, by day and time | `UNIQUE (day_of_week, time_hhmm)` |
 | `signup_windows` | one opening of the window for a season: its tracks, its close time, when it opened and when it closed | `idx_signup_windows_one_open`, a partial unique index on the season where `closed_at IS NULL`: a season has one open window at a time |
-| `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`), the message carrying its latest review panel's buttons (`review_panel_message_id`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
+| `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`), the message carrying them (`correction_choices_message_id`), the message carrying its latest review panel's buttons (`review_panel_message_id`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
 | `signup_records` | one completed signup: its season, the window it came through, the account it was made from, its answers, its lap sum (`total_lap_ms`) and whether it is approved | keyed by its id; indexed by account and by season |
 | `season_signup_config` | the signup configuration a season was confirmed with: the two settings and its slots (`slots_json`), stamped `captured_at` | keyed by the season |
 
@@ -118,8 +118,8 @@ by name and read as the driver having moved on). **The wizard's state is signup'
 |---|---|
 | Pending Signup Completion | a `COLLECTING_*` state, the 24 hours counted from `last_activity_at` |
 | Pending Admin Approval | `UNENGAGED`, the review panel standing in the channel |
-| Awaiting Correction Parameter | `UNENGAGED`, `correction_offered_at` the moment the choices were posted |
-| Pending Driver Correction | the `COLLECTING_*` state of the answer being re-collected |
+| Awaiting Correction Parameter | `UNENGAGED`; once the choices are posted, `correction_offered_at` their moment and `correction_choices_message_id` their message, both empty until then |
+| Pending Driver Correction | the `COLLECTING_*` state of the answer being re-collected, or of the preferred teams where a reserve has just been corrected to full-time |
 | any, once the signup has ended | `UNENGAGED`, the row kept while its channel is held, `held_until` the end of the hold |
 
 The wizard is `UNENGAGED` while it waits on a manager, so a restart's sweep never expires a signup
@@ -136,11 +136,21 @@ would otherwise collide with.
 **Which questions a driver is asked is judged in one place.** `wizard_service.is_asked` judges it
 from the frozen configuration (below) and the answers so far, over the order `QUESTION_ORDER` holds.
 The first question is chosen by it, the wizard moves on by it, a correction's choices are offered by
-it (with an empty draft, so the frozen configuration alone decides) and each question is numbered by
-it, as the specification's "Wizard flow" has the numbering. No number is stored: `step_number`
-counts it from the earlier answers as the question is posted. A correction is told by its draft's
-`_is_correction` mark, set as the choice is made, and `question_heading` then gives the question's
-name alone.
+it and each question is numbered by it, as the specification's "Wizard flow" has the numbering. No
+number is stored: `step_number` counts it from the earlier answers as the question is posted. A
+correction is told by its draft's `_is_correction` mark, set as the choice is made, and
+`question_heading` then gives the question's name alone.
+
+A correction goes by the same judgement three times, so that it follows what a reserve is and is not
+asked, as the specification's "Wizard flow" has it. Its choices are judged with the driver type of
+the signup under review (with no answers where no signup is on record). After the answer, `_next`
+moves to a later question only where it is asked under the new answers and was not under the draft as
+it stood: in practice the preferred teams of a reserve corrected to full-time. For that comparison
+the choice of Driver Type takes the signup's present one into the draft. As the correction is
+submitted, a signup whose driver is not asked preferred teams keeps none. *Rejected:* naming Driver
+Type and the teams in the correction's own move, which would be a second judgement of who is asked
+what; and ending the correction at the one answer, which leaves a full-time signup whose teams were
+never asked.
 
 **The teammate question has two forms,** as the specification's "Wizard flow" has it. A real driver
 picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
@@ -185,7 +195,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | `signup_availability_slots` | `signup_settings` | a slot added or removed |
 | `signup_windows` | `signup_module_service` | a window opened, its close time, its closing; a season's windows deleted |
 | | `signup_off_change` (`switch_off`) | the open window stamped closed |
-| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at`, `review_panel_message_id` (written by `post_panel` in its job's own save) |
+| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`), `closing_steps.drivers_returned_on` and `window_changes`' `return_drivers` | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack; a returned driver's wizard ended |
 | | `held_channel_moves` (`DELETE_REPLACED_CHANNEL`) | the replaced account's row, deleted with its channel |
@@ -500,7 +510,12 @@ picked availability is judged against the wizard's frozen slots alone, nothing a
 and the queue knows a repeat of it whatever order the slots were ticked in (`_answer_key`'s
 docstring). A correction choice is judged against the press's time, carried in its payload, against
 the wizard's `correction_offered_at` (`review_changes`' module docstring;
-`test_a_choice_pressed_in_time_counts_though_it_runs_after`).
+`test_a_choice_pressed_in_time_counts_though_it_runs_after`), and against the message the row records
+as carrying the choices, `correction_choices_message_id`: a press where no choices stand, or, where
+both ids are known, on another message's choices, is of a request that has ended (`choose_change`'s
+docstring). It is checked at the press and again as the change comes up, so a stale press is never
+queued and cannot hold off the lapse. A press on new choices before their record saves is refused
+too, which is accepted as momentary.
 
 ### Saves are all or nothing
 
@@ -723,7 +738,7 @@ job.
 |---|---|---|---|---|
 | the information message with its Sign Up button | standing post | the signup channel | `post_standing_parts`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
-| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, and the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id` |
+| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
 **A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
@@ -749,19 +764,20 @@ exception to "A job that fails stops its lane"; both, and their reasons, are the
 
 **The latest review panel is known by an id the row keeps, not by reading the channel.** Which
 presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records
-the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`,
-in the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
+the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`, in
+the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
 three changes compare the pressed message's id with it (`panel_superseded`). The kept id serves to
 tell a press apart, not to take buttons down: a fresh panel still reads the channel back for those
-(`post_panel`), because the correction choices, and earlier panels whose buttons stayed through an
-earlier refusal, keep no id. The id belongs to the channel it was posted in: a signup that takes the
-row over in a new channel (`save_wizard_row_on`) clears it, and the pressed message's channel is
-compared with the row's `signup_channel_id` as a second ground, so that a panel in the old channel
-is told apart while the new panel is not yet recorded. The two grounds are judged apart and each
-stands only where both its sides are known: the message ground needs a recorded id and a pressed
-message's id, the channel ground a recorded channel and a pressed channel. A row with no id is
-therefore still judged on the channel, which is the very case of a row just taken over; a press
-carrying no id for a side is not judged on that side.
+(`post_panel`), because earlier panels and earlier correction choices whose buttons stayed through a
+refusal by Discord keep no id. The latest choices' id is kept for the same purpose, to tell a press
+apart and not to find buttons. Each id belongs to the channel it was posted in: a signup that takes
+the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs. For
+the panel, the pressed message's channel is also compared with the row's `signup_channel_id`, as a
+second ground, so that a panel in the old channel is told apart while the new panel is not yet
+recorded. The two grounds are judged apart and each stands only where both its sides are known: the
+message ground needs a recorded id and a pressed message's id, the channel ground a recorded channel
+and a pressed channel. A row with no id is therefore still judged on the channel, which is the very
+case of a row just taken over; a press carrying no id for a side is not judged on that side.
 
 **The information message is plain text, divided where it is long.** Discord notifies no one for a
 mention inside an embed, so the message is text, as the signup specification's "Signup module
@@ -831,7 +847,7 @@ several modules join a hook the entry point calls the function in its order.
 | `season_end_closes`, `drivers_returned`, `driver_returned_jobs`, `season_end_steps` | `closing_steps`, `window_changes.season_end_steps` | the window closed at a season's end, each returned driver's wizard ended, told and their channel closed |
 | `season_deleted`, `bot_packed` | `season_deleted_on`, `bot_packed_on` | see "The database" |
 | `channel_uses_read`, `setting_channels_read` | `channel_uses` | the channels signup holds: `channel_uses` only while it is on, `setting_channels` whatever its switch |
-| `held_messages_read` | `signup_module_service.held_messages` | the ids of every part of the information message, the closed message and the review panels it holds, in any season and whatever the switch, which the test-mode purge leaves |
+| `held_messages_read` | `signup_module_service.held_messages` | the ids of every part of the information message, the closed message, the review panels and the correction choices it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channel, window, settings and slots in the season's fingerprint, whatever its switch |
 | `in_memory_state_cleared` | `signup_views.clear_pending_reasons` | drops the pending reasons |
 | `fake_signups_ready_read` | `fake_signups.fake_signups_faults_on` | the faults that stand in the way of signing fake drivers up, as values, whatever the switch says: the module off, or else unconfigured, or else signups not open and no availability slot |
@@ -998,6 +1014,11 @@ Each is stated where it lives and pinned by the test named.
 | The review panel is divided, and a retry posts its parts once | `post_review_panel`'s docstring | `test_the_worst_case_panel_is_posted_in_parts`, `test_a_divided_panel_retried_posts_its_earlier_parts_once` |
 | A skipped question takes no step number, and a correction's question carries none | `step_number`'s and `question_heading`'s docstrings | `test_the_steps_a_driver_is_shown_run_without_a_gap`, `test_the_second_preferred_team_keeps_the_first_s_number`, `test_a_question_asked_again_carries_no_step_number`, `test_the_later_messages_of_a_correction_carry_no_step_number` |
 | A correction's choice is judged at the press | `review_changes`' docstring | `test_a_choice_pressed_in_time_counts_though_it_runs_after` |
+| A reserve is not offered Preferred Teams among the correction choices | `_fields_asked`'s docstring | `test_the_choices_offer_only_the_fields_the_signup_asked` |
+| A correction goes on only to a question its answer newly asks | `_next`'s docstring | `test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams`, `test_a_driver_type_answered_as_it_stood_ends_the_correction` |
+| A driver corrected to reserve keeps no preferred teams | `submit_change`'s docstring | `test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_teams` |
+| A press where no choices stand, or on an earlier request's choices, is refused | `choose_change`'s docstring | `test_a_choice_left_from_an_earlier_request_is_refused`, `test_a_choice_pressed_before_the_new_choices_are_posted_is_refused` |
+| A reserve's panel says the preferred teams were not collected, never "No Preference" | `_format_review_panel`'s docstring | `test_the_teams_line_tells_never_asked_from_no_preference` |
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
 | Only the review panel last posted acts: a press, or a change asked, from an earlier panel, or from a channel the signup has left, is refused; each ground stands only where both its sides are known | `panel_superseded`'s docstring | `test_a_signup_already_actioned_or_its_panel_replaced_is_refused`, `test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded`, `test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run` |
 | A refusal to take a signup's buttons down is a line and never a stop of the lane | `closing_steps`', `take_buttons_down`'s and `replace_view`'s docstrings | `test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on`, `test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands`, `test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands`, `test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again` |

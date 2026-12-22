@@ -92,10 +92,10 @@ async def purgeable(
 
     - **Held:** every message in *held*, the ids the parts hold a record of, which the bot posts
       again, edits or deletes later by that id.
-    - **Still carrying a button:** a driver's signup-channel buttons are found by reading the
-      channel back, and their ids are kept nowhere (architecture.md, "Posts are remembered"), so
-      this is the only thing that protects them. It is a rule, and holds for any message carrying
-      a component, held or not.
+    - **Still carrying a button:** the buttons on a signup wizard's questions are found by
+      reading the channel back, and their ids are kept nowhere (architecture.md, "Posts are
+      remembered"), so this is the only thing that protects them. It is a rule, and holds for any
+      message carrying a component, held or not.
     - **Posted at or after *before*,** the time the purge was confirmed, so that the purge's own
       acknowledgement, and whatever the bot posts while it waits, are left.
     """
