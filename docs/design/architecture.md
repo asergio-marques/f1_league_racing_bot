@@ -685,10 +685,10 @@ would make the file's write wait on a record of it.
   back.** The channel is short-lived and holds one driver's dialogue, so a read finds every message
   the bot posted in it without a guess about which are its own; the read edits only the bot's own
   messages that carry a signup button, and nothing else. Which jobs read it, and which take a button
-  down by the id its own press carries and read nothing, is `signup_module.md`'s. The review panel's
-  id is kept, but to tell a press on a replaced panel apart, not to find its buttons. *Rejected:*
-  keeping each message's id to find its buttons by, which would add a stored id for every question
-  and set of choices.
+  down by the id its own press carries and read nothing, is `signup_module.md`'s. The ids of the
+  latest review panel and of the latest correction choices are kept, but to tell a press on a
+  replaced message apart, not to find its buttons. *Rejected:* keeping each message's id to find its
+  buttons by, which would add a stored id for every question and every earlier set of choices.
 
   A deletion that fails stops its lane like any other job (below). A deletion that follows a post
   which was discarded deletes nothing, since the post left no new message for the old one to give

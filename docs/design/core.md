@@ -1203,11 +1203,12 @@ standing, read through `queue_records.notice_message_ids_on`) and each module's 
 service, whatever its switch, in any season. A guard test ties every column whose name records a
 message id, and one named by hand, to one of those readers, so such a column added later fails the
 suite until a reader holds it. The spec's button rule is applied in `purgeable` itself, since no
-part's reader holds those ids: a driver's signup-channel buttons are found by reading the channel
-back (architecture.md, "Posts are remembered"), so this rule is all that protects them. The cut-off
-is taken from the queue's clock at the confirm press and handed in. The messages are chosen in
-`choose`, at the change's turn, which plans one `delete_message` job for each message chosen, so a
-refusal by Discord stops the lane at that message as for any post. The channels of a sweep are
+part's reader holds the ids of a signup wizard's questions: a driver's signup-channel buttons are
+found by reading the channel back (architecture.md, "Posts are remembered"), so this rule is all
+that protects those messages. The cut-off is taken from the queue's clock at the confirm press and
+handed in. The messages are chosen in `choose`, at the change's turn, which plans one
+`delete_message` job for each message chosen, so a refusal by Discord stops the lane at that
+message as for any post. The channels of a sweep are
 asked of core's registry (`core_channels_on`) and of `setting_channels_read`, never named by a
 module's column. Each channel is read back through Discord to its beginning, since the bot keeps no
 list of its own posts, and a bound would leave every post older than it standing for good.
