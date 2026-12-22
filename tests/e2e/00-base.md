@@ -39,9 +39,9 @@ early March is UTC.
 
 | Round | Division 1 | Division 2 |
 |---|---|---|
-| 1 | `<YEAR+1>-03-01` 20:00 — Normal — Silverstone Circuit (12) | `<YEAR+1>-03-01` 21:00 — Normal — Autodromo Nazionale Monza (16) |
-| 2 | `<YEAR+1>-03-08` 20:00 — Sprint — Hungaroring (14) | `<YEAR+1>-03-08` 21:00 — Sprint — Circuit de Spa-Francorchamps (13) |
-| 3 | `<YEAR+1>-03-15` 20:00 — Mystery | `<YEAR+1>-03-15` 21:00 — Normal — Circuit Zandvoort (15) |
+| 1 | `2035-03-01` 20:00 — Normal — Silverstone Circuit (12) | `2035-03-01` 21:00 — Normal — Autodromo Nazionale Monza (16) |
+| 2 | `2035-03-08` 20:00 — Sprint — Hungaroring (14) | `2035-03-08` 21:00 — Sprint — Circuit de Spa-Francorchamps (13) |
+| 3 | `2035-03-15` 20:00 — Mystery | `2035-03-15` 21:00 — Normal — Circuit Zandvoort (15) |
 
 **Drivers.** Fake drivers, IDs 9000000000000000001 to 9000000000000000045, created, signed up
 and approved with the nationality below by `/test-mode roster sign-up-bulk` (step 23) while
@@ -560,44 +560,44 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 ### The calendar
 
 27. **Do:** `/round add-xml`. In the form **Add rounds from XML**, paste the following into
-    **XML payload**, with `<YEAR+1>` replaced by the year after the run (six places), and submit.
+    **XML payload**, and submit.
 
     ```xml
     <config>
       <division name="Division 1">
         <round>
-          <datetime><YEAR+1>-03-01T20:00</datetime>
+          <datetime>2035-03-01T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>12</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-08T20:00</datetime>
+          <datetime>2035-03-08T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Sprint</format>
           <track>14</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-15T20:00</datetime>
+          <datetime>2035-03-15T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Mystery</format>
         </round>
       </division>
       <division name="Division 2">
         <round>
-          <datetime><YEAR+1>-03-01T21:00</datetime>
+          <datetime>2035-03-01T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>16</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-08T21:00</datetime>
+          <datetime>2035-03-08T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Sprint</format>
           <track>13</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-15T21:00</datetime>
+          <datetime>2035-03-15T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>15</track>

@@ -239,7 +239,7 @@ Stefan Sommer for `CHL` in Division 2.
        reported as an image notice), the date, and the moment check-in closes, two hours before
        the race;
      - an embed titled `Season 1 Round 1 — Silverstone Circuit`, with the fields `📅 Date`
-       (`<t:<the race: 20:00 on <YEAR+1>-03-01>:F>`), `📍 Location` (`Silverstone Circuit`) and
+       (`<t:<the race: 20:00 on 2035-03-01>:F>`), `📍 Location` (`Silverstone Circuit`) and
        `🏁 Event Type` (`Normal`); then the roster under `🧑‍🤝‍🧑 Driver Roster`, continued in a
        field with a blank name where it outgrows one. One block per team, headed
        `**<full name>**`, `Alpha Racing` to `Kilo Racing`, then `***(Reserve)* Reserve**` last;
@@ -333,7 +333,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
    - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
    - **Log:** as step 5, with `division: Division 2`.
    - **Posts** (`#d2-rsvp`): `<@&<Division 2 role id>>`, the picture (`Italian Grand Prix` over
-     `Autodromo Nazionale Monza`, check-in closing at 19:00 on `<YEAR+1>-03-01`), and the embed
+     `Autodromo Nazionale Monza`, check-in closing at 19:00 on `2035-03-01`), and the embed
      titled `Season 1 Round 1 — Autodromo Nazionale Monza`, `🏁 Event Type` `Normal`. In its
      roster, `**Bravo Motorsport**` with one line,
      `  <@9000000000000000011> (Kevin Keller) ()`, and `**Charlie GP**` with
@@ -2644,7 +2644,7 @@ backup is gone.
       ℹ️ All phases for all rounds and divisions have been executed. There is nothing left to advance.
       Use `/season complete` when all rounds are finalized to end the season.
       ```
-      No `⏭️` line above it: every round is dated in `<YEAR+1>`, so no step was passed over for a
+      No `⏭️` line above it: every round is dated in 2035, so no step was passed over for a
       race already run.
     - **Log:** ``⛔ `/test-mode advance` refused for <you> — All phases for all rounds and divisions have been executed. There is nothing left to advance.``
     - Nothing posted.

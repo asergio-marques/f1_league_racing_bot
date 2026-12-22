@@ -465,8 +465,8 @@ granted at the approval with the signup module off is held by the unit tests
     **datetime UTC, format, track — one per line**, and submit:
 
     ```
-    <YEAR+1>-03-29T20:00, Rally, 12
-    <YEAR+1>-04-05T20:00, Mystery, 12
+    2035-03-29T20:00, Rally, 12
+    2035-04-05T20:00, Mystery, 12
     ```
 
     **Expect:** both faults named at once, the second because a mystery round names no track.

@@ -62,7 +62,7 @@ magenta (`#FF00FF`).
 
    **Expect:** title `Calendar`, one picture, `✅ Calendar`. On the PNG: the heading underlined by
    a thin **red** rule across the full width; Division 1's three rounds, round 1 Silverstone
-   Circuit dated `<weekday> 01 Mar <YEAR+1>` at `20:00 UTC`, round 2 Hungaroring on 08 Mar, round
+   Circuit dated `Thu 01 Mar 2035` at `20:00 UTC`, round 2 Hungaroring on 08 Mar, round
    3 the mystery round on 15 Mar; nothing at the right-hand end of the band holding `Race Calendar`, below the heading rule. Save it as the
    picture the later steps compare against.
 

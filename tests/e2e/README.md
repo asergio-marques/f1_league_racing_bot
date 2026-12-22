@@ -49,9 +49,6 @@ Any of 01 to 07 may also be run alone, or in another order. The last two come la
   copy the two into the bot host folder as `bot.staged.db` and `scheduler.staged.db`, and start the
   bot: it swaps them in as it starts, and the host's log says `Started on a restored database.`
 
-**The base has a date of its own.** Its rounds are dated in the March of the year after it was
-built. Once that March arrives, build it again: a restored base then holds rounds already past.
-
 ## Restoring the base
 
 1. **Check that test mode is on:** `/test-mode backup status` answers. Every spec but the full season
@@ -114,9 +111,10 @@ A live run is slow, so a step has to earn its place:
 
 ## Dates
 
-Rounds are dated in the **year after the run**, written `<YEAR+1>`: run in 2026, type 2027. That
+Rounds are dated in **2035**, written out, so that every command can be pasted as it stands. That
 puts every round beyond the check-in notice and every weather phase deadline, which approval
-requires, and keeps the spec from rotting as the calendar moves on.
+requires. The base's rounds fall before British Summer Time begins, on 25 March 2035, so a time in
+Europe/London is also UTC.
 
 ## Reporting a failure
 
