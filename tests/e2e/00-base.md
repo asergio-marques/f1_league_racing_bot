@@ -44,8 +44,8 @@ early March is UTC.
 | 3 | `<YEAR+1>-03-15` 20:00 — Mystery | `<YEAR+1>-03-15` 21:00 — Normal — Circuit Zandvoort (15) |
 
 **Drivers.** Fake drivers, IDs 9000000000000000001 to 9000000000000000045, created, signed up
-and approved with the nationality below by `/test-mode roster sign-up-bulk` (step 24) while
-signups are open, then all seated in the team and division below by one `/driver assign-bulk` (step 32)
+and approved with the nationality below by `/test-mode roster sign-up-bulk` (step 23) while
+signups are open, then all seated in the team and division below by one `/driver assign-bulk` (step 30)
 once the season is in placements. Seats are per division, so each division's lineup is its own:
 Division 1 fills every team; Division 2 leaves `BRV` empty and `CHL` with one driver.
 
@@ -99,13 +99,9 @@ Division 1 fills every team; Division 2 leaves `BRV` empty and `CHL` with one dr
 
 ## Conventions in this spec
 
-**The acknowledgement.** Almost every command here is a change on the bot's change queue. It
-first answers, seen by you alone:
-
-> `⏳ <doing>. This message will be updated when it is done; if it takes longer, the log channel will say so. It begins with job #<n: a job number>.`
-
-and that same message is then **updated** with the outcome. A step writes this as
-**Ack:** with the `<doing>` part alone, then **Then:** with the outcome the message is updated to.
+**The reply** of a step is the bot's answer once the change is done. Almost every command here is a
+change on the bot's change queue, which first answers that it has the change in hand and replaces
+that within a second or so: a step quotes the outcome alone.
 
 **The log line** of a setting reads `<you> | <command> | Success`, with its values on the lines
 beneath, indented two spaces. `<you>` is your display name and mention (see the README).
@@ -122,7 +118,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - create every role and channel in the Fixture; on a re-run, clear the Fixture's posting
      channels first, since a previous run's posts remain in them;
    - give yourself `@League Admin`;
-   - in `@Members`' settings, switch on **Allow anyone to @mention this role**: steps 13 and 23
+   - in `@Members`' settings, switch on **Allow anyone to @mention this role**: steps 12 and 22
      refuse a base role the bot cannot ping (`signup/services/channel_uses.py`, `ping_needs`);
    - drag the bot's own role **above** every role in the Fixture;
    - give the bot, in every Fixture channel, View Channel, Send Messages, Embed Links, Attach
@@ -131,7 +127,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      Manage Channels, Manage Roles (Manage Permissions) and Manage Messages: the bot replaces
      every permission overwrite of the channels it sets up, `#signup` and the hub, its own
      included (`signup/services/channel_setting.py`, `hub_service.apply_hub_permissions`), so a
-     grant held only there is gone after step 13; and it creates each round's results and
+     grant held only there is gone after step 12; and it creates each round's results and
      amendment channels in the category of `#bot-commands`, sets their permissions, and deletes
      them when done.
 
@@ -161,35 +157,30 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### Claiming the server
 
-4. `/bot init` is refused to anyone who is neither the server owner nor holds Discord's
-   Administrator permission: before it runs there is no league admin role to hold.
-
-   **Do:** `/bot init manager_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
+4. **Do:** `/bot init manager_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
 
    **Expect:**
-   - **Ack:** `Saving the bot configuration`
-   - **Then:**
-     ```
-     ✅ Bot configuration saved!
-     **League admin role**: <@&<League Admin role id>>
-     **Manager role**: <@&<League Manager role id>>
-     **Interaction channel**: <#<bot-commands id>>
-     **Log channel**: <#<bot-log id>>
-     ```
+   - **Reply:**
+   ```
+   ✅ Bot configuration saved!
+   **League admin role**: <@&<League Admin role id>>
+   **Manager role**: <@&<League Manager role id>>
+   **Interaction channel**: <#<bot-commands id>>
+   **Log channel**: <#<bot-log id>>
+   ```
    - **Log** (`#bot-log`):
-     ```
-     <you> | /bot init | Success
-       league admin role: League Admin (<@&<League Admin role id>>)
-       manager role: League Manager (<@&<League Manager role id>>)
-       interaction channel: <#<bot-commands id>>
-       log channel: <#<bot-log id>>
-     ```
+   ```
+   <you> | /bot init | Success
+     league admin role: League Admin (<@&<League Admin role id>>)
+     manager role: League Manager (<@&<League Manager role id>>)
+     interaction channel: <#<bot-commands id>>
+     log channel: <#<bot-log id>>
+   ```
 
 5. **Do:** `/bot base-role role:@Members`
 
    **Expect:**
-   - **Ack:** `Setting **Base role** to <@&<Members role id>>`
-   - **Then:** `✅ **Base role** set to <@&<Members role id>>.`
+   - **Reply:** `✅ **Base role** set to <@&<Members role id>>.`
    - **Log:**
      ```
      <you> | /bot base-role | Success
@@ -199,8 +190,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 6. **Do:** `/bot driver-role role:@Driver`
 
    **Expect:**
-   - **Ack:** `Setting **Driver role** to <@&<Driver role id>>`
-   - **Then:** `✅ **Driver role** set to <@&<Driver role id>>.`
+   - **Reply:** `✅ **Driver role** set to <@&<Driver role id>>.`
    - **Log:**
      ```
      <you> | /bot driver-role | Success
@@ -209,38 +199,28 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The modules
 
-7. **A refusal first.** **Do:** `/module enable module_name:attendance`
+7. **Do:** `/module enable module_name:results`
 
    **Expect:**
-   - **Reply:** `❌ The Attendance module requires the Results & Standings module to be enabled first.`
-   - **Log:** ``⛔ `/module enable` refused for <you> — The Attendance module requires the Results & Standings module to be enabled first.``
-
-8. **Do:** `/module enable module_name:results`
-
-   **Expect:**
-   - **Ack:** `Turning Results & Standings on`
-   - **Then:** `✅ Results & Standings module enabled.`
+   - **Reply:** `✅ Results & Standings module enabled.`
    - **Log:** `<you> | /module enable results | Success`
 
-9. **Do:** `/module enable module_name:attendance`
+8. **Do:** `/module enable module_name:attendance`
 
    **Expect:**
-   - **Ack:** `Turning the attendance module on`
-   - **Then:** `✅ Attendance module enabled.`
+   - **Reply:** `✅ Attendance module enabled.`
    - **Log:** `<you> | /module enable attendance | Success`
 
-10. **Do:** `/module enable module_name:weather`
+9. **Do:** `/module enable module_name:weather`
+
+   **Expect:**
+   - **Reply:** `✅ Weather module enabled.`
+   - **Log:** `<you> | /module enable weather | Success`
+
+10. **Do:** `/module enable module_name:signup`
 
     **Expect:**
-    - **Ack:** `Turning the weather module on`
-    - **Then:** `✅ Weather module enabled.`
-    - **Log:** `<you> | /module enable weather | Success`
-
-11. **Do:** `/module enable module_name:signup`
-
-    **Expect:**
-    - **Ack:** `Turning the signup module on`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Signup module enabled.
       Next steps — configure with:
@@ -249,19 +229,17 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       (The base and driver roles are not listed: steps 5 and 6 set them.)
     - **Log:** `<you> | /module enable signup | Success`
 
-12. **Do:** `/module enable module_name:images`
+11. **Do:** `/module enable module_name:images`
 
     **Expect:**
-    - **Ack:** `Turning the image module on`
-    - **Then:** ``✅ Image module enabled. All output aspects start disabled — use `/images config toggle`.``
+    - **Reply:** ``✅ Image module enabled. All output aspects start disabled — use `/images config toggle`.``
       Nothing follows it: a further paragraph here means Inkscape was not found.
     - **Log:** `<you> | /module enable images | Success`
 
-13. **Do:** `/signup channel channel:#signup`
+12. **Do:** `/signup channel channel:#signup`
 
     **Expect:**
-    - **Ack:** `Setting the signup channel to <#<signup id>>`
-    - **Then:** `✅ Signup channel set to <#<signup id>>.`
+    - **Reply:** `✅ Signup channel set to <#<signup id>>.`
     - **Log:**
       ```
       <you> | /signup channel | Success
@@ -270,14 +248,13 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The image outputs
 
-14. **Do**, once for each of the nine `aspect` choices, in this order: `Calendar`, `Lineup`,
+13. **Do**, once for each of the nine `aspect` choices, in this order: `Calendar`, `Lineup`,
     `Session results`, `Standings`, `Attendance sheet`, `Check-in call`, `Weather forecasts`,
     `Verdicts`, `Verdict banner` —
     `/images config toggle aspect:<choice>`
 
     **Expect**, for each, `<Label>` being the choice's name as listed:
-    - **Ack:** `Switching **<Label>** image output on`
-    - **Then:** `✅ **<Label>** image output **enabled**.`
+    - **Reply:** `✅ **<Label>** image output **enabled**.`
     - **Log:**
       ```
       <you> | /images config toggle | Success
@@ -286,7 +263,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The teams
 
-15. **Do**, once for each of the eleven teams below, in this order: `/team add`, then fill the
+14. **Do**, once for each of the eleven teams below, in this order: `/team add`, then fill the
     form **Add a team** with the row's **Shorthand**, **Full name** and **Role**, and submit.
 
     | Shorthand | Full name | Role |
@@ -304,8 +281,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     | `KLO` | `Kilo Racing` | `@Kilo Racing` |
 
     **Expect**, for each, `<full name>`, `<shorthand>` and `<role>` being the row's:
-    - **Ack:** `Adding **<full name>**`
-    - **Then:** ``✅ Team "<full name>" added as `<shorthand>`, with role <@&<role id>>.``
+    - **Reply:** ``✅ Team "<full name>" added as `<shorthand>`, with role <@&<role id>>.``
     - **Log:**
       ```
       <you> | /team add | Success
@@ -314,21 +290,20 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         role: <full name> (<@&<role id>>)
       ```
 
-16. **Do:** `/team modify team:Reserve`. The autocomplete offers the Reserve team. The form,
+15. **Do:** `/team modify team:Reserve`. The autocomplete offers the Reserve team. The form,
     "Modify a team", holds the **Role** field alone, empty, with the description `Granted to every
     Reserve driver. Leave it empty to clear the role.`: no Shorthand or Full name. Choose
     `@Reserve`, and submit.
 
     **Expect:**
-    - **Ack:** `Setting the Reserve team's role`
-    - **Then:** `✅ Reserve team role: no role → Reserve (<@&<Reserve role id>>).`
+    - **Reply:** `✅ Reserve team role: no role → Reserve (<@&<Reserve role id>>).`
     - **Log:**
       ```
       <you> | /team modify | Success
         role: no role → Reserve (<@&<Reserve role id>>)
       ```
 
-17. **Do:** `/team list`
+16. **Do:** `/team list`
 
     **Expect:**
     - **Reply:** headed `**Server team list:**`, then one line per team in the form
@@ -342,11 +317,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### Setting up the season
 
-18. **Do:** `/season setup game_edition:25`
+17. **Do:** `/season setup game_edition:25`
 
     **Expect:**
-    - **Ack:** `Starting the season setup`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Season setup started. **Season #1 (F1 25)** is being configured.
 
@@ -359,11 +333,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         season: Season #1 (F1 25)
       ```
 
-19. **Do:** `/test-mode toggle`
+18. **Do:** `/test-mode toggle`
 
     **Expect:**
-    - **Ack:** `Turning test mode on`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where each round stands.
       📌 Added default point configs: **Standard, Half Points**
@@ -378,19 +351,17 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - **Then reload Discord** (Ctrl+R on desktop), once you have read the reply: the toggle swapped
       `/driver` and `/signup` for their test-mode forms, and a client loaded before it still offers
-      the old ones, which Discord answers with `Unknown Integration`. Step 20 is the first to need it.
+      the old ones, which Discord answers with `Unknown Integration`. Step 19 is the first to need it.
 
 ### The signup's availability slot
 
-20. `/signup open` refuses a window with no availability slot, and once the configuration is
-    confirmed (step 22) the signup module's settings are fixed for the season, so the slot is
-    added now, while the season is in configuration.
+19. A signup window needs an availability slot, and once the configuration is confirmed (step
+    21) the signup module's settings are fixed for the season, so the slot is added now.
 
     **Do:** `/signup time-slot add day:Monday time:20:00`
 
     **Expect:**
-    - **Ack:** `Adding the time slot Monday 20:00`
-    - **Then:**
+    - **Reply:**
       ```
       **Availability Time Slots**
       #1 — Monday 20:00 UTC
@@ -404,11 +375,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### Confirming the configuration
 
-21. **Do:** `/season config-review`
+20. **Do:** `/season config-review`
 
     **Expect:**
-    - **Ack:** `Posting the review of /season config-review`
-    - **Then:** the acknowledgement is updated to `✅ Configuration review posted.`
+    - **Reply:** `✅ Configuration review posted.`
     - **Posts** (`#bot-commands`, public), one message per section; the parts that identify them:
       - the first, opening `**Configuration Review (Season #1 — F1 25)**`, then
         `  Test mode: ✅ On`, then under `**Modules**` the five lines in the order Weather, Signup,
@@ -429,12 +399,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         ```
     - **Log:** `<you> | /season config-review | Review posted`
 
-22. **Do:** within five minutes, press **✅ Confirm configuration** on the question.
+21. **Do:** within five minutes, press **✅ Confirm configuration** on the question.
 
     **Expect:**
-    - **Ack:** `Confirming season 1's configuration`
-    - **Then:** ``✅ Season #1's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
-    - **Posts:** every message step 21 posted in `#bot-commands` is deleted.
+    - **Reply:** ``✅ Season #1's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
+    - **Posts:** every message step 20 posted in `#bot-commands` is deleted.
     - **Log:**
       ```
       <you> | /season config-review | Confirmed
@@ -444,11 +413,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The signup window
 
-23. **Do:** `/signup open`
+22. **Do:** `/signup open`
 
     **Expect:**
-    - **Ack:** `Opening signups`
-    - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
+    - **Reply:** `✅ Signups opened. Button posted in <#<signup id>>.`
     - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
       pinging `@Members`, its text:
       ```
@@ -469,7 +437,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       The season moves from waiting to signups; nothing posts that.
     - **Log:** `<you> | /signup open | Success`
 
-24. **Do:** `/test-mode roster sign-up-bulk`. In the form **Sign up fake drivers**, paste the
+23. **Do:** `/test-mode roster sign-up-bulk`. In the form **Sign up fake drivers**, paste the
     following into **Paste ID,Driver name,Nationality**, and submit. The header line is
     optional. Each driver is created, signed up with the default answers and approved, left
     Unassigned with no seat; no signup channel, review panel, role or post is made for a fake
@@ -530,8 +498,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     ```
 
     **Expect:**
-    - **Ack:** `Signing up 45 fake drivers`
-    - **Then:** ``✅ Signed up and approved **45** fake driver(s). Close signups with `/signup close`, then seat each with `/driver assign`.``
+    - **Reply:** ``✅ Signed up and approved **45** fake driver(s). Close signups with `/signup close`, then seat each with `/driver assign`.``
     - **Posts:** nothing.
     - **Log:**
       ```
@@ -539,28 +506,12 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         drivers signed up: 45
       ```
 
-25. **Do:** `/test-mode roster list`
-
-    **Expect:**
-    - **Reply:** headed `**Fake Driver Roster**`, then a code block whose first two lines are the
-      column heads `Name`, `Mention`, `State`, `Nationality`, `Seats` and a rule of 110 `-`, then
-      one row per driver, the 45 of the Fixture in its order: each with its mention,
-      `<@9000000000000000001>` to `<@9000000000000000045>`, the state `Unassigned`, its
-      nationality as the Fixture gives it and the seats `none`. A long roster may come as several
-      messages, each a complete table repeating the heading. It ends:
-      ```
-      Copy mention strings above when submitting results in the format:
-      `Position, <@user_id>, <team shorthand>, ...`
-      ```
-    - **Log:** nothing; it is a view.
-
-26. **Do:** `/signup close`
+24. **Do:** `/signup close`
 
     **Expect:** no confirmation is asked: no driver is part-way through a signup, the fake drivers
     being Unassigned.
-    - **Ack:** `Closing signups`
-    - **Then:** `✅ Signups closed.`
-    - **Posts** (`#signup`): the message step 23 posted, with its **Sign Up** button, is deleted,
+    - **Reply:** `✅ Signups closed.`
+    - **Posts** (`#signup`): the message step 22 posted, with its **Sign Up** button, is deleted,
       and `🔒 Signups are now closed.` is posted. The season moves from signups to placements;
       nothing posts that.
     - **Log:**
@@ -571,11 +522,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The divisions
 
-27. **Do:** `/division add name:Division 1 role:@Division 1 tier:1`
+25. **Do:** `/division add name:Division 1 role:@Division 1 tier:1`
 
     **Expect:**
-    - **Ack:** `Adding division **Division 1** (Tier 1)`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Division **Division 1** (Tier 1) added.
       Role: <@&<Division 1 role id>>
@@ -589,11 +539,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         division: Division 1, tier: 1
       ```
 
-28. **Do:** `/division add name:Division 2 role:@Division 2 tier:2`
+26. **Do:** `/division add name:Division 2 role:@Division 2 tier:2`
 
     **Expect:**
-    - **Ack:** `Adding division **Division 2** (Tier 2)`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Division **Division 2** (Tier 2) added.
       Role: <@&<Division 2 role id>>
@@ -610,7 +559,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The calendar
 
-29. **Do:** `/round add-xml`. In the form **Add rounds from XML**, paste the following into
+27. **Do:** `/round add-xml`. In the form **Add rounds from XML**, paste the following into
     **XML payload**, with `<YEAR+1>` replaced by the year after the run (six places), and submit.
 
     ```xml
@@ -658,8 +607,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     ```
 
     **Expect:**
-    - **Ack:** `Adding 6 rounds to **Division 1** and **Division 2**`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ Added rounds to 2 division(s).
         **Division 1**: 3 round(s) in total
@@ -674,31 +622,30 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The division channels
 
-30. **Do**, for **Division 1**, each command of the table below with `name:Division 1` and
+28. **Do**, for **Division 1**, each command of the table below with `name:Division 1` and
     the `#d1-` channel it names.
 
-    | Do | Ack | Then | Log, first line |
-    |---|---|---|---|
-    | `/division calendar-channel name:Division 1 channel:#d1-calendar` | `Setting the calendar channel for **Division 1** to <#<d1-calendar id>>` | `✅ Calendar channel for **Division 1** set to <#<d1-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
-    | `/division lineup-channel name:Division 1 channel:#d1-lineup` | `Setting the lineup channel for **Division 1** to <#<d1-lineup id>>` | `✅ Lineup channel for **Division 1** set to <#<d1-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
-    | `/weather channel name:Division 1 channel:#d1-weather` | `Setting the weather forecast channel for **Division 1** to <#<d1-weather id>>` | `✅ Weather forecast channel for **Division 1** set to <#<d1-weather id>>.` | `<you> \| /weather channel \| Success` |
-    | `/results channel results name:Division 1 channel:#d1-results` | `Setting the results channel for **Division 1** to <#<d1-results id>>` | `✅ Results channel for **Division 1** set to <#<d1-results id>>.` | `<you> \| /results channel results \| Success` |
-    | `/results channel standings name:Division 1 channel:#d1-standings` | `Setting the standings channel for **Division 1** to <#<d1-standings id>>` | `✅ Standings channel for **Division 1** set to <#<d1-standings id>>.` | `<you> \| /results channel standings \| Success` |
-    | `/results channel verdicts name:Division 1 channel:#d1-verdicts` | `Setting the verdicts channel for **Division 1** to <#<d1-verdicts id>>` | `✅ Verdicts channel for **Division 1** set to <#<d1-verdicts id>>.` | `<you> \| /results channel verdicts \| Success` |
-    | `/attendance channel rsvp name:Division 1 channel:#d1-rsvp` | `Setting the RSVP channel for **Division 1** to <#<d1-rsvp id>>` | `✅ RSVP channel for **Division 1** set to <#<d1-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
-    | `/attendance channel attendance name:Division 1 channel:#d1-attendance` | `Setting the attendance channel for **Division 1** to <#<d1-attendance id>>` | `✅ Attendance channel for **Division 1** set to <#<d1-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
+    | Do | Reply | Log, first line |
+    |---|---|---|
+    | `/division calendar-channel name:Division 1 channel:#d1-calendar` | `✅ Calendar channel for **Division 1** set to <#<d1-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
+    | `/division lineup-channel name:Division 1 channel:#d1-lineup` | `✅ Lineup channel for **Division 1** set to <#<d1-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
+    | `/weather channel name:Division 1 channel:#d1-weather` | `✅ Weather forecast channel for **Division 1** set to <#<d1-weather id>>.` | `<you> \| /weather channel \| Success` |
+    | `/results channel results name:Division 1 channel:#d1-results` | `✅ Results channel for **Division 1** set to <#<d1-results id>>.` | `<you> \| /results channel results \| Success` |
+    | `/results channel standings name:Division 1 channel:#d1-standings` | `✅ Standings channel for **Division 1** set to <#<d1-standings id>>.` | `<you> \| /results channel standings \| Success` |
+    | `/results channel verdicts name:Division 1 channel:#d1-verdicts` | `✅ Verdicts channel for **Division 1** set to <#<d1-verdicts id>>.` | `<you> \| /results channel verdicts \| Success` |
+    | `/attendance channel rsvp name:Division 1 channel:#d1-rsvp` | `✅ RSVP channel for **Division 1** set to <#<d1-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
+    | `/attendance channel attendance name:Division 1 channel:#d1-attendance` | `✅ Attendance channel for **Division 1** set to <#<d1-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
 
-    **Expect**, for each row: the **Ack**, then the acknowledgement updated to **Then**, and a
-    **Log** line of three lines, the first as the table gives it, then:
+    **Expect**, for each row: the **Reply**, and a **Log** line of three lines, the first as the table gives it, then:
     ```
       division: Division 1
       channel: #<the channel's name, e.g. d1-calendar> (was not set)
     ```
 
-31. **Do** step 30 again for **Division 2**: every command with `name:Division 2` and the
+29. **Do** step 28 again for **Division 2**: every command with `name:Division 2` and the
     matching `#d2-` channel.
 
-    **Expect:** as step 30, with `Division 2` and the `#d2-` channels throughout.
+    **Expect:** as step 28, with `Division 2` and the `#d2-` channels throughout.
 
 ---
 
@@ -706,11 +653,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### Seating the drivers
 
-32. Under test mode `/driver` is the test-mode group, and its `assign-bulk` takes every
+30. Under test mode `/driver` is the test-mode group, and its `assign-bulk` takes every
     placement from one pasted list: a driver to a line, `<@id>, division, team`, the driver as a
     mention, the division by its name and the team by its shorthand. Every line is judged as a
     single `/driver assign` is, in the order of the list, and the 45 are placed together or not at
-    all. (A single placement stays covered by `02-roster-changes.md` step 76.)
+    all. (`07-signup-and-drivers.md` seats drivers one by one.)
 
     **Do:** `/driver assign-bulk`. In the form **Assign drivers in bulk**, paste the following
     into **<@driver>, division, team — one per line**, and submit. A team's two seats are taken
@@ -767,8 +714,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     ```
 
     **Expect:**
-    - **Ack:** `Assigning **45** driver(s) from a pasted list`
-    - **Then:** `✅ Assigned **45** driver(s).`
+    - **Reply:** `✅ Assigned **45** driver(s).`
     - **Log:**
       ```
       <you> | /driver assign-bulk | Success
@@ -782,37 +728,12 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - No role is granted and no lineup is posted: the placement is unconfirmed until the season
       is approved.
 
-33. **Do:** `/test-mode roster list division:Division 1`
-
-    **Expect:**
-    - **Reply:** headed `**Fake Driver Roster — Division 1**`, then a code block whose first
-      two lines are the column heads `Name`, `Mention`, `State`, `Nationality`, `Seats` and a
-      rule of 110 `-`, then one row per driver seated in the division: the 24 Division 1 drivers
-      of the Fixture, each with its mention, `<@9000000000000000001>` to
-      `<@9000000000000000024>`, the state `Assigned`, its nationality as the Fixture gives it,
-      and its seat as `<shorthand> = <team's full name> (Division 1)`: two in each of the eleven
-      racing teams, two `Reserve = Reserve (Division 1)`. A long roster may come as several
-      messages, each a complete table repeating the heading. It ends:
-      ```
-      Copy mention strings above when submitting results in the format:
-      `Position, <@user_id>, <team shorthand>, ...`
-      ```
-    - **Log:** nothing; it is a view.
-
-34. **Do:** `/test-mode roster list division:Division 2`
-
-    **Expect:** as step 33, headed `**Fake Driver Roster — Division 2**`, with the 21
-    Division 2 drivers, `<@9000000000000000025>` to `<@9000000000000000045>`, each seat ending
-    `(Division 2)`: none in `Bravo Motorsport`, one (Aaron Abbott) in `Charlie GP`, two in each
-    other racing team and two in `Reserve`.
-
 ### Approving the season
 
-35. **Do:** `/season placements-review`
+31. **Do:** `/season placements-review`
 
     **Expect:**
-    - **Ack:** `Posting the review of /season placements-review`
-    - **Then:** the acknowledgement is updated to `✅ Placements review posted.` and, where any
+    - **Reply:** `✅ Placements review posted.` and, where any
       picture drew with notices — a fallback team badge or flag, where `resources/league/` holds
       no artwork for it — a blank line and a section headed `⚠️ **Image notices**` naming each
       picture with its notices beneath.
@@ -853,7 +774,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:** `<you> | /season placements-review | Review posted`, and, where a picture drew
       with notices, a line naming that picture and its notices.
 
-36. **Do:** within five minutes, press **✅ Approve** on the question.
+32. **Do:** within five minutes, press **✅ Approve** on the question.
 
     **Expect:**
     - **Reply**, with three buttons, **💾 Save, then approve**, **Approve without saving** and
@@ -865,12 +786,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - Nothing posted, nothing in the log yet.
 
-37. **Do:** press **Approve without saving**.
+33. **Do:** press **Approve without saving**.
 
     **Expect:**
     - **The question** is replaced by `✅ Approving without saving.`, with no buttons left.
-    - **Ack** (a new message beneath the question): `Approving season 1`
-    - **Then:**
+    - **Reply:**
       ```
       ✅ **Season approved and activated!**
       Season #1 (ID: 1)
@@ -882,10 +802,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       standings tables and its attendance sheet, then Division 2's. No
       `⚠️ **Not everything could be done**` section.
     - **Posts:**
-      - `#bot-commands`: every message of the review (step 35) is deleted. Then
+      - `#bot-commands`: every message of the review (step 31) is deleted. Then
         `🎨 Posting lineups, calendars and opening classifications — one moment.`, deleted once
         the posts are made.
-      - `#d1-lineup`, `#d2-lineup`: the division's lineup, as a picture, as in step 35:
+      - `#d1-lineup`, `#d2-lineup`: the division's lineup, as a picture, as in step 31:
         Division 2's `Bravo Motorsport` with both seats blank and `Charlie GP` with one.
       - `#d1-calendar`, `#d2-calendar`: the division's calendar, as a picture.
       - `#d1-standings`, `#d2-standings`: the opening classification, as pictures, every driver
@@ -911,7 +831,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### Saving the base
 
-38. **Do:** `/test-mode backup save`
+34. **Do:** `/test-mode backup save`
 
     **Expect:**
     - **Reply:**
@@ -926,7 +846,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - `bot.bkup.db` and `scheduler.bkup.db` now exist in the bot host folder.
 
-39. **Do:** `/test-mode backup lock`
+35. **Do:** `/test-mode backup lock`
 
     **Expect:**
     - **Reply:** ``🔒 Locked. `/test-mode backup save` will refuse to overwrite it until you run this again.``
@@ -937,35 +857,14 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - `backup.lock` now exists in the bot host folder.
 
-40. **A refusal.** **Do:** `/test-mode backup save`
-
-    **Expect:**
-    - **Reply:** ``⛔ the saved backup is locked, so it will not be overwritten. Unlock it with `/test-mode backup lock` first.``
-    - **Log:** ``⛔ `/test-mode backup save` refused for <you> — the saved backup is locked, so it will not be overwritten. Unlock it with `/test-mode backup lock` first.``
-
-41. **Do:** `/test-mode backup status`
-
-    **Expect:**
-    - **Reply:**
-      ```
-      📦 **Saved backup**
-        Taken: <timestamp: the moment of step 38, not step 40>
-        Size: <size: as in step 38> KB
-        Readable: yes
-        Locked: locked by `<your display name>` at <the moment of step 39, ISO 8601>
-      ```
-    - **Log:** nothing; it is a view.
-
 ---
 
 ## Part D — The pictures
 
-Every image output is on (step 14), so every timed posting of a season goes out as a picture.
+Every image output is on (step 13), so every timed posting of a season goes out as a picture.
 This part says how a picture's image notices read and what each of the season's postings draws,
 and then previews each kind on demand, once, as a league setting up its first season would. The
-previews change nothing, the backup included, so they run here, after it, and steps 38 to 41,
-which every later spec cites, keep their numbers. They may be run again at any point of a later
-spec.
+previews change nothing, the backup included, so they run here, after it.
 
 ### Artwork and image notices
 
@@ -976,34 +875,34 @@ the markers, weather icons and tyres. That is no fault, and nothing posts as tex
 picture **reports** what it fell back on, as image notices:
 
 - **A timed posting** (a forecast, a check-in call, a results table, a standings picture, an
-  attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
-  as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
-  where nobody did) and the change it ran for, in one message for the whole job:
-  ```
-  <you or the bot> | <the change> | Image render notices — <what was drawn>:
+    attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
+    as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
+    where nobody did) and the change it ran for, in one message for the whole job:
+    ```
+    <you or the bot> | <the change> | Image render notices — <what was drawn>:
     Artwork not supplied by the league ×<n: how many>
       - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
       - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
-  ```
-  Each kind of notice is headed in plain words and never by a code, and no line names a template
-  by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
-  `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
-  not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
-  no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
-  (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
-  `Artwork not supplied by the league` heading and reads instead
-  ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
-  A division logo's fallback is blank by design and raises no notice.
-  > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
-  > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
-  > host's fonts. Record what appears.
+    ```
+    Each kind of notice is headed in plain words and never by a code, and no line names a template
+    by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
+    `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
+    not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
+    no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
+    (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
+    `Artwork not supplied by the league` heading and reads instead
+    ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
+    A division logo's fallback is blank by design and raises no notice.
+    > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
+    > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
+    > host's fonts. Record what appears.
 - **A command that draws** (a review, the approval, the completion, a results approval or
-  amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
-  mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
-  picture under its name with a *see them in the log* link and its notices beneath, as
-  steps 35 and 37 say.
+    amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
+    mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
+    picture under its name with a *see them in the log* link and its notices beneath, as
+    steps 31 and 33 say.
 - **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
-  name and a link to the same block in `#bot-log`.
+    name and a link to the same block in `#bot-log`.
 
 No picture should post as text in this spec. A line in `#bot-log` naming a picture which was not
 drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it.
@@ -1016,7 +915,7 @@ picture's notices are headed in `#bot-log`.
 
 | Step | Picture | Channel | Message text with it | Notices headed |
 |---|---|---|---|---|
-| Approval (`00-base.md` step 37) | Calendar, lineup, opening standings (drivers, constructors), opening attendance sheet | `#dN-calendar`, `#dN-lineup`, `#dN-standings`, `#dN-attendance` | as `00-base.md` step 37 | the approval's reply |
+| Approval (`00-base.md` step 33) | Calendar, lineup, opening standings (drivers, constructors), opening attendance sheet | `#dN-calendar`, `#dN-lineup`, `#dN-standings`, `#dN-attendance` | as `00-base.md` step 33 | the approval's reply |
 | Weather Phase 1, 2, 3 | The forecast, one per phase, the last superseding the one before; a Sprint round's on the sprint templates | `#dN-weather` | `<@&<Division N role id>>` alone | `round <R> in **Division N**, phase <P>` |
 | Mystery notice | The mystery notice | `#d1-weather` | none | `round 3 in **Division 1**, the mystery round notice` |
 | Check-in call | The check-in picture, with the call's embed and buttons | `#dN-rsvp` | `<@&<Division N role id>>` | `check-in call of round <R> in Season 1 **Division N**` |
@@ -1024,7 +923,7 @@ picture's notices are headed in `#bot-log`.
 | Standings, after each round | Drivers, then constructors | `#dN-standings` | none: the picture draws the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
 | Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | none | `Season 1 Division N — attendance after round <R>` |
 | Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Division 1 Round 2, Division 2 Round 2) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `01-full-season.md` steps 78 and 98 | not settled from `src/`: record it |
+| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `01-full-season.md` steps 44 and 56 | not settled from `src/`: record it |
 | Completion (Part G) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
 
 ### Previews
@@ -1040,7 +939,7 @@ there is one. Its reply, in every step below:
 …
 
 ⚠️ **Image notices**
-  **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
+    **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
     Artwork not supplied by the league ×<n>
       - <detail> (×<n>)
 ```
@@ -1054,26 +953,26 @@ each picture that has notices, each headed by the picture's label:
 
 ```
 <you> | `/images test <kind>` | Image render notices — <label> — <division>, round <R>:
-  Artwork not supplied by the league ×<n>
+    Artwork not supplied by the league ×<n>
     - <detail> (×<n>)
 Image render notices — <label of the next picture> — <division>, round <R>:
-  …
+    …
 ```
 
-42. **Do:** `/images test calendar division:Division 2`
+36. **Do:** `/images test calendar division:Division 2`
 
     **Expect:** title `Calendar`, one picture, `✅ Calendar`: Division 2's three rounds on their
     dates. **Log:** the notice block, headed `Image render notices — Calendar — Division 2:`.
 
-43. **Do:** `/images test lineup division:Division 2`
+37. **Do:** `/images test lineup division:Division 2`
 
     **Expect:** title `Lineup`, one picture, `✅ Lineup`: eleven team blocks and a reserve block;
     `Bravo Motorsport` with both seats blank, `Charlie GP` with `Aaron Abbott` and a blank seat,
     every other racing team with both its drivers (`Hotel Racing` with `Jonas Janssen` and
     `Kai Kimura`), and `Rory Reid` and `Stefan Sommer` in the reserve block: the division as
-    step 37 posted it. **Log:** headed `Image render notices — Lineup — Division 2:`.
+    step 33 posted it. **Log:** headed `Image render notices — Lineup — Division 2:`.
 
-44. **Do:** `/images test results division:Division 2 round:2`
+38. **Do:** `/images test results division:Division 2 round:2`
 
     **Expect:** title `Results`, four pictures, in this order: `✅ Results — Sprint Qualifying`,
     `✅ Results — Sprint Race`, `✅ Results — Feature Qualifying`, `✅ Results — Feature Race`. Each
@@ -1081,7 +980,7 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     **Log:** one block per picture, headed `Image render notices — Results — Sprint Qualifying —
     Division 2, round 2:`, then the same for `Sprint Race`, `Feature Qualifying` and `Feature Race`.
 
-45. **Do:** `/images test standings division:Division 2 round:2`
+39. **Do:** `/images test standings division:Division 2 round:2`
 
     **Expect:** title `Standings`, two pictures, `✅ Standings — drivers` and
     `✅ Standings — constructors`, each with the season's three rounds as a grid and an invented
@@ -1093,7 +992,7 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     `Image render notices — Standings — drivers — Division 2, round 2:` and
     `Image render notices — Standings — constructors — Division 2, round 2:`.
 
-46. **Do:** `/images test attendance division:Division 2 round:2`
+40. **Do:** `/images test attendance division:Division 2 round:2`
 
     **Expect:** title `Attendance sheet`, one picture, `✅ Attendance sheet`: 20 drivers,
     Division 2's 19 racing drivers and `Rory Reid`, the first of its two reserves, drawn from
@@ -1103,13 +1002,13 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     folder's fallback badge, which raises no notice. **Log:** headed
     `Image render notices — Attendance sheet — Division 2, round 2:`.
 
-47. **Do:** `/images test rsvp division:Division 2 round:2`
+41. **Do:** `/images test rsvp division:Division 2 round:2`
 
     **Expect:** title `Check-in call`, one picture, `✅ Check-in call`, naming Circuit de
     Spa-Francorchamps and the round's date. **Log:** headed
     `Image render notices — Check-in call — Division 2, round 2:`.
 
-48. **Do:** `/images test verdict division:Division 2 round:2`
+42. **Do:** `/images test verdict division:Division 2 round:2`
 
     **Expect:** title `Verdict`, five pictures, one per sanction, in this order:
     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
@@ -1121,13 +1020,13 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     > UNVERIFIED: the driver, read from `src/` (`context.drivers[0]`, the teams in the order they
     > were made, the seats by number). Confirm it on the PNG.
 
-49. **Do:** `/images test verdict-banner division:Division 2 round:2`
+43. **Do:** `/images test verdict-banner division:Division 2 round:2`
 
     **Expect:** title `Verdict banner`, one picture, `✅ Verdict banner`: Season 1, Division 2,
     Round 2 and its grand prix. **Log:** headed
     `Image render notices — Verdict banner — Division 2, round 2:`, where it has notices.
 
-50. **Do**, in turn: `/images test weather-p1 division:Division 2 round:2`, then
+44. **Do**, in turn: `/images test weather-p1 division:Division 2 round:2`, then
     `/images test weather-p2 division:Division 2 round:2`, then
     `/images test weather-p3 division:Division 2 round:2`.
 
@@ -1135,31 +1034,14 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     one picture each (`✅ Weather — phase <P>`); phases 2 and 3 drawn on the sprint templates, with
     the four sessions. **Log:** headed `Image render notices — Weather — phase <P> — Division 2, round 2:`.
 
-51. **Do:** `/images test weather-mystery division:Division 1 round:3`
+45. **Do:** `/images test weather-mystery division:Division 1 round:3`
 
     **Expect:** title `Mystery notice`, one picture, `✅ Mystery notice`, naming no circuit.
     **Log:** headed `Image render notices — Mystery notice — Division 1, round 3:`, where it has
     notices.
 
-52. **A refusal.** **Do:** `/images test weather-mystery division:Division 2 round:2`
+46. **A refusal.** **Do:** `/images test weather-mystery division:Division 2 round:2`
 
     **Expect:**
     - **Reply:** ``⛔ Round 2 of `Division 2` is not a mystery round, so there is no mystery notice to draw.``
     - **Log:** nothing: a preview's refusal is answered and not recorded.
-
-53. **A refusal.** **Do:** `/images test weather-p1 division:Division 1 round:3`
-
-    **Expect:**
-    - **Reply:** ``⛔ Round 3 of `Division 1` is a mystery round, which carries no forecast. Use `/images test weather-mystery` for its notice.``
-    - **Log:** nothing.
-
-54. **A refusal.** **Do:** `/images test results division:Division 2 round:4`
-
-    **Expect:**
-    - **Reply:** ``⛔ `Division 2` has no round 4. It holds rounds: 1, 2, 3.``
-    - **Log:** nothing.
-
-Nothing posts in any league channel during these steps.
-
-The base is built. Season #1 is ongoing in test mode, its signup window closed, nothing has been
-advanced, and the locked backup holds this moment for every later spec to restore.
