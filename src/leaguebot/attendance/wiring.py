@@ -443,6 +443,7 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
     for setting in attendance_config_settings(
         modules=bot.module_service, seasons=bot.season_service, attendance=bot.attendance_service,
+        roles=bot.team_role_service,
     ):
         change = setting_change(setting)
         if setting.kind in PENALTY_COLUMNS:

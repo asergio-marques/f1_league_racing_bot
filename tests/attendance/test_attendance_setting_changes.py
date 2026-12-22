@@ -451,8 +451,7 @@ def _refusal_id(case) -> str:
         *(pytest.param(*case, id=_refusal_id(case)) for case in REFUSALS),
         pytest.param(
             "autoreserve", 5, {}, _without_reserves, "`/team modify team:Reserve`",
-            id="autoreserve-5-without_reserves", marks=pytest.mark.xfail(
-                strict=True, reason="#746: auto-reserve is still accepted with no Reserve role"),
+            id="autoreserve-5-without_reserves",
         ),
     ],
 )

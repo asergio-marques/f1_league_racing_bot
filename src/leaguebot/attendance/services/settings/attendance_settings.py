@@ -12,9 +12,11 @@ audit entry and its log line are one save, stamped by the queue's clock.
 change starts: the module on; for the three timings, no season's placements confirmed; the value
 in range; the configuration there; then the rules that compare a setting with another. Those are
 the timing invariant (`validate_timing_invariant`: the first notice before the last, the last
-before the deadline) and the exclusion of auto-sack and auto-reserve. They are judged here, by the
-service that writes the settings, and not in the command alone: a change ahead on the queue may
-have moved the other setting, or a season may have been confirmed, since the command asked
+before the deadline) and the exclusion of auto-sack and auto-reserve; and last, for auto-reserve
+alone, that the Reserve team holds a role, since a league without reserves has nowhere to move a
+driver (switching it off is always allowed). They are judged here, by the service that writes the
+settings, and not in the command alone: a change ahead on the queue may have moved the other
+setting or cleared the role, or a season may have been confirmed, since the command asked
 ("A rule that compares one setting with another", `docs/design/architecture.md`). Settings run
 one at a time on the league lane, so what the check reads as the change starts is what the save
 finds.
@@ -42,6 +44,7 @@ if TYPE_CHECKING:
 
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
     from leaguebot.framework.services.switches.module_service import ModuleService
+    from leaguebot.core.services.drivers.team_role_service import TeamRoleService
     from leaguebot.core.services.seasons.season_service import SeasonService
 
 KIND_PREFIX = "attendance.setting."
@@ -50,6 +53,10 @@ NOT_ENABLED_HERE = f"{NOT_ENABLED} Use `/module enable attendance` first."
 NO_CONFIGURATION = "❌ No attendance configuration found. Enable the module first."
 PLACEMENTS_CONFIRMED = (
     "❌ Attendance configuration cannot be changed once a season's placements are confirmed."
+)
+NO_RESERVES = (
+    "❌ Cannot set auto-reserve while the Reserve team has no role. "
+    "Give it one first (`/team modify team:Reserve`)."
 )
 
 
@@ -81,7 +88,8 @@ class _Spec:
     *minimum* the least value it takes (a threshold's disabled is None, carried apart from
     it) and *too_low* the words refusing one below it, and
     *judge* the rule that compares it with another setting, given the value and the
-    configuration, returning the words refusing it or None."""
+    configuration, returning the words refusing it or None, and *needs_reserves* whether a value
+    that switches it on is refused while the Reserve team holds no role."""
 
     command: str
     column: str
@@ -92,6 +100,7 @@ class _Spec:
     minimum: int
     too_low: str
     judge: Callable[[int | None, AttendanceConfig], str | None]
+    needs_reserves: bool = False
 
     @property
     def kind(self) -> str:
@@ -205,7 +214,7 @@ SPECS: tuple[_Spec, ...] = (
     ),
     _Spec(
         "autoreserve", "autoreserve_threshold", "auto-reserve threshold", _points_or_disabled,
-        _autoreserve_reply, False, 0, _THRESHOLD_LOW, _not_with_autosack,
+        _autoreserve_reply, False, 0, _THRESHOLD_LOW, _not_with_autosack, needs_reserves=True,
     ),
 )
 
@@ -230,9 +239,10 @@ def _setting(
     modules: "ModuleService",
     seasons: "SeasonService",
     attendance: "AttendanceService",
+    roles: "TeamRoleService",
 ) -> Setting:
-    """The setting of *spec*, its module, season and configuration read through the services
-    handed in."""
+    """The setting of *spec*, its module, season, configuration and the Reserve team's role read
+    through the services handed in."""
     async def check(ctx: CheckContext) -> Verdict:
         value = ctx.payload["value"]
         if not await modules.is_enabled(SWITCH_KEY):
@@ -245,7 +255,11 @@ def _setting(
         if cfg is None:
             return Verdict.refuse(NO_CONFIGURATION)
         refusal = spec.judge(value, cfg)
-        return Verdict.refuse(refusal) if refusal else Verdict.go()
+        if refusal:
+            return Verdict.refuse(refusal)
+        if spec.needs_reserves and value is not None and not await roles.runs_reserves():
+            return Verdict.refuse(NO_RESERVES)
+        return Verdict.go()
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         value = payload["value"]
@@ -293,10 +307,11 @@ def attendance_config_settings(
     modules: "ModuleService",
     seasons: "SeasonService",
     attendance: "AttendanceService",
+    roles: "TeamRoleService",
 ) -> tuple[Setting, ...]:
     """The eight settings, in the order of `SPECS`."""
     return tuple(
-        _setting(spec, modules=modules, seasons=seasons, attendance=attendance)
+        _setting(spec, modules=modules, seasons=seasons, attendance=attendance, roles=roles)
         for spec in SPECS
     )
 
