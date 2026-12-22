@@ -2028,7 +2028,6 @@ async def _assert_clearing_refused(league, asked) -> str:
     return reply
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the role is still cleared once the season is ongoing")
 @pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
 async def test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage(tmp_path, stage):
     """The Reserve team is mapped to 815 and nobody sits in it. Admin opens its `/team modify` form
@@ -2046,7 +2045,6 @@ async def test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage(tmp_path, 
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the role is still cleared while drivers sit in Reserve")
 async def test_the_reserve_role_cannot_be_cleared_while_drivers_sit_in_reserve(tmp_path):
     """The season is in Placements, no placement confirmed, and the Reserve team is mapped to 815.
     Lewis sits in Pro's Reserve team and Tester, a driver test mode created, in Am's; Max sits at
@@ -2073,7 +2071,6 @@ async def _lewis_into_reserve(league):
     await _into_reserve(league, LEWIS, 33)
 
 
-@pytest.mark.xfail(strict=True, reason="#746: clearing the role is not judged again as it runs")
 @pytest.mark.parametrize("in_the_save", [False, True], ids=["as-it-starts", "in-the-save"])
 @pytest.mark.parametrize(
     "meanwhile, named",

@@ -13,7 +13,9 @@ saved whole or not at all.
 
 A modify changes a team's names, its role, or both, and the Reserve team's role is set or cleared
 on the same command's form, as a change of its own (the Reserve team's names are not a league's
-to change). Each is the save, which writes the team's
+to change). That role says whether the league runs with reserves, so it is cleared only before the
+season is raced (`reserve_role_fixed`) and while nobody sits in Reserve, judged at the ask, as the
+change starts and again in its save. Each is the save, which writes the team's
 row (`modify_default_team_on`), its mapping (`set_team_role_config_on`, `rename_team_role_config_on`
 or `delete_team_role_config_on`) and the audit entries (`TEAM_NAMES` where the names change, and one
 `TEAM_ROLE_CONFIG` for the mapping, a rename and a new role together being one entry), and then, where
@@ -52,7 +54,7 @@ import aiosqlite
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import AuditRecord, LEAGUE_LANE, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.models.refusal import Refused
-from leaguebot.core.models.season import Season, SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES, Season, SeasonStage
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -62,7 +64,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, role_move_step
-from leaguebot.core.services.seasons.season_service import live_season
+from leaguebot.core.services.seasons.season_service import live_season, live_season_on
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME, TeamService, resolve_team_reference
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.channel_guard import role_grant_refusal
@@ -157,6 +159,31 @@ async def season_done_refusal(db_path: str, command: str) -> Verdict | None:
     """`season_done_reply` of the league's live season, as a refusal."""
     reply = season_done_reply(await live_season(db_path), command)
     return None if reply is None else Verdict.refuse(reply)
+
+
+def reserve_role_fixed(season: Season | None) -> bool:
+    """Whether a role the Reserve team holds may no longer be cleared, *season* being the live
+    one: it is being raced, its placements confirmed, so whether the league runs with reserves is
+    settled for it. The role may still be replaced, and a league holding none may set one."""
+    return season is not None and season.stage in ONGOING_STAGES
+
+
+async def _judge_clearing_on(db: aiosqlite.Connection) -> None:
+    """Refuse the clearing of the Reserve team's role, read on *db*: once the season is raced
+    (`reserve_role_fixed`), and while a driver of the live season sits in Reserve, who would be
+    left in a team the league no longer runs. Raises Refused in the words a league is told."""
+    if reserve_role_fixed(await live_season_on(db)):
+        raise Refused(
+            "The Reserve team's role cannot be cleared once the season's placements are "
+            "confirmed. It can still be changed to another role. Nothing was written."
+        )
+    seated = await TeamService.reserve_user_ids_on(db)
+    if seated:
+        named = ", ".join(f"<@{user_id}>" for user_id in seated)
+        raise Refused(
+            f"The Reserve team's role cannot be cleared while drivers sit in Reserve: {named}. "
+            "Move them out first. Nothing was written."
+        )
 
 
 async def _role_refusal(
@@ -381,7 +408,7 @@ async def _judge_remove(teams: TeamService, db: aiosqlite.Connection, shorthand:
 
 
 def _moves(
-    users: list[int], old_role: int | None, new_role: int | None
+    users: list[int], old_role: int | None, new_role: int
 ) -> tuple[PlannedStep, ...]:
     """The role move planned for each of *users*: *old_role* taken, *new_role* given."""
     return tuple(
@@ -390,7 +417,7 @@ def _moves(
             {
                 "user_id": user_id,
                 "revoke": [] if old_role is None else [old_role],
-                "grant": [] if new_role is None else [new_role],
+                "grant": [new_role],
             },
         )
         for user_id in users
@@ -575,10 +602,9 @@ def team_modify_change(
                     {"team": shorthand, "role_id": mapped},
                 )
             )
-        users = (
-            await roles.seated_user_ids_on(db, was)
-            if role_id is not None and old_role_id != role_id else []
-        )
+        moves: tuple[PlannedStep, ...] = ()
+        if role_id is not None and old_role_id != role_id:
+            moves = _moves(await roles.seated_user_ids_on(db, was), old_role_id, int(role_id))
         replaced: dict[str, Any] = {
             "was_full_name": current["full_name"], "was_shorthand": current["name"]
         }
@@ -587,7 +613,7 @@ def team_modify_change(
         return StepResult(
             result={"saved": True, **replaced},
             audits=tuple(audits),
-            then=_moves(users, old_role_id, mapped),
+            then=moves,
         )
 
     def details(ctx: StepContext) -> str:
@@ -683,24 +709,30 @@ def team_reserve_role_change(
     """
 
     async def check(ctx: CheckContext) -> Verdict:
-        """The refusals of the season and of the role, each in its words."""
+        """The refusals of the season, of the role and of clearing it, each in its words."""
         refused = await season_done_refusal(ctx.db_path, "modify")
         if refused is not None:
             return refused
         role_id = ctx.payload["role_id"]
         if role_id is None:
+            try:
+                async with get_connection(ctx.db_path) as db:
+                    await _judge_clearing_on(db)
+            except Refused as refusal:
+                return Verdict.refuse(f"⛔ {refusal}")
             return Verdict.go()
         return await _role_refusal(
             ctx, roles, int(role_id), other_than=RESERVE_NAME
         ) or Verdict.go()
 
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """The one save; see the module."""
+        """The one save; see the module. A clearing is judged again, before anything is deleted."""
         _actor(ctx)
         role_id = ctx.payload["role_id"]
         mapped = None if role_id is None else int(role_id)
         try:
             if mapped is None:
+                await _judge_clearing_on(db)
                 old_role_id = await roles.delete_team_role_config_on(db, RESERVE_NAME)
             else:
                 old_role_id = await roles.set_team_role_config_on(
@@ -717,12 +749,14 @@ def team_reserve_role_change(
                     {"team": RESERVE_NAME, "role_id": role_id},
                 ),
             )
-        users = (
-            await roles.seated_user_ids_on(db, RESERVE_NAME) if old_role_id != role_id else []
-        )
+        # A cleared role moves nobody: it is refused while anyone sits in Reserve.
+        moves: tuple[PlannedStep, ...] = ()
+        if mapped is not None and old_role_id != mapped:
+            moves = _moves(
+                await roles.seated_user_ids_on(db, RESERVE_NAME), old_role_id, mapped
+            )
         return StepResult(
-            result={"saved": True, "was_role_id": old_role_id}, audits=audits,
-            then=_moves(users, old_role_id, role_id),
+            result={"saved": True, "was_role_id": old_role_id}, audits=audits, then=moves,
         )
 
     def details(ctx: StepContext) -> str:

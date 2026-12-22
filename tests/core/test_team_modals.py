@@ -139,7 +139,6 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
 
 
 _MAY_CLEAR = "Granted to every Reserve driver. Leave it empty to clear the role."
-_STILL_CLEARS = "#746: the form still offers to clear the role once the season is ongoing"
 
 
 @pytest.mark.parametrize(
@@ -149,12 +148,9 @@ _STILL_CLEARS = "#746: the form still offers to clear the role once the season i
         pytest.param(None, None, False, id="no-season-holding-none"),
         pytest.param("PLACEMENTS", 111, False, id="placements-holding-a-role"),
         pytest.param("ONGOING", None, False, id="ongoing-holding-none"),
-        pytest.param("ONGOING", 111, True, id="ongoing-holding-a-role",
-                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
-        pytest.param("ONGOING_SIGNUPS", 111, True, id="ongoing-signups-holding-a-role",
-                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
-        pytest.param("ONGOING_PLACEMENTS", 111, True, id="ongoing-placements-holding-a-role",
-                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
+        pytest.param("ONGOING", 111, True, id="ongoing-holding-a-role"),
+        pytest.param("ONGOING_SIGNUPS", 111, True, id="ongoing-signups-holding-a-role"),
+        pytest.param("ONGOING_PLACEMENTS", 111, True, id="ongoing-placements-holding-a-role"),
     ],
 )
 async def test_the_reserve_team_s_form_offers_its_role_alone_required_once_it_cannot_be_cleared(
