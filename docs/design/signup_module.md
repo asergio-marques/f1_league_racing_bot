@@ -55,7 +55,9 @@ window closed in its save for the same reason, or the next opening would make a 
 
 **The preferred teammate is kept as text.** `preferred_teammate`, in the draft answers and in
 `signup_records`, holds what the league reads: a picked member's display name and username as they
-stood, "Lewis (lewis44)", or what was typed for a fake driver. *Rejected:* a mention or the member's
+stood, "Lewis (lewis44)", or what was typed for a fake driver. It holds no code marks: `as_written`
+adds them where a text is written that the members at large cannot read, so the CSV export and a
+public text take the value as it stands. *Rejected:* a mention or the member's
 account id, which may read as a bare number once the member has left; and the display name alone,
 which two members can share.
 
