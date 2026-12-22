@@ -212,12 +212,12 @@ class WizardService:
     ) -> None:
         self._db_path = db_path
         # Handed the signup module service it reads wizards through, rather than looking it up on
-        # the bot, and passed on to the step views it makes.
+        # the bot.
         self._signup = signup_module_service
-        # Handed the change queue when it is built, for the views it makes and the changes it asks
+        # Handed the change queue when it is built, for the changes it asks
         # (docs/design/architecture.md, "Services stay attached to the bot, and are built in one place").
         self._change_queue = change_queue
-        # Handed the services the step views it makes judge who may answer with.
+        # Handed with the rest; nothing here reads them, `build_step_view` being handed its own.
         self._config = config
         self._drivers = drivers
 
@@ -362,43 +362,6 @@ class WizardService:
         WizardState.COLLECTING_PREFERRED_TEAMS,
         WizardState.COLLECTING_PREFERRED_TEAMMATE,
     })
-
-
-
-
-    def _build_step_view(
-        self,
-        state: WizardState,
-        discord_user_id: str,
-        team_names: list[str] | None = None,
-        *,
-        fake: bool = False,
-    ) -> discord.ui.View:
-        """Return the appropriate view for the given wizard state."""
-        return build_step_view(
-            self._change_queue, state, discord_user_id, team_names, signup=self._signup,
-            config=self._config, drivers=self._drivers, fake=fake,
-        )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     # ------------------------------------------------------------------
     # Prompt builder helpers
