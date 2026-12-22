@@ -492,7 +492,6 @@ _TEAMMATE_STEP = "COLLECTING_PREFERRED_TEAMMATE"
 _NO_BASE_ROLE = "does not hold the league's base role"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refused(tmp_path):
     """Kimi, at the teammate question, picks Lewis, who holds the league's base role; the pick is
     taken in hand. Lewis loses the role before its turn comes. When the queue runs Kimi is told
@@ -516,7 +515,6 @@ async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refuse
     assert await stopped_job(league.db_path, KIMI_LANE) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 async def test_a_pick_refused_by_its_own_job_names_the_preferred_teammate_step(tmp_path):
     """Kimi's pick of Lewis passed its check as its turn came up, and Lewis no longer holds the
     base role as the answer change's judge job then runs. The job refuses the pick, planning no
@@ -548,7 +546,6 @@ async def test_a_pick_refused_by_its_own_job_names_the_preferred_teammate_step(t
     assert result.then == ()
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 @pytest.mark.parametrize("holds", [
     pytest.param(True, id="holding the base role"),
     pytest.param(False, id="without the base role"),
@@ -575,7 +572,6 @@ async def test_a_member_the_bot_has_not_cached_is_looked_up_before_a_pick_is_jud
     assert (await _draft(league)).get("preferred_teammate") == ("Lewis (lewis)" if holds else None)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 @pytest.mark.parametrize("server_missing", [
     pytest.param(False, id="Discord fails the lookup"),
     pytest.param(True, id="the league's server is not to be found"),

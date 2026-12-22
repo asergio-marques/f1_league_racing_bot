@@ -648,7 +648,6 @@ async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, register
     assert _button_ids(question) == ["withdraw_button"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 @pytest.mark.parametrize("picked, reason", [
     pytest.param(LEWIS, "**Lewis** does not hold the league's base role, so they cannot be your "
                  "preferred teammate. Pick another member, or press **No Preference**.",
