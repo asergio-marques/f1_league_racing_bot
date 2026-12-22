@@ -1,4 +1,4 @@
-# 07 — Signing fake drivers up, and the `/driver` commands
+# 06 — Signing fake drivers up, and the `/driver` commands
 
 Restores the base and runs the whole of a signup mid-season, as a league would, on fake drivers:
 `/signup open` while Season #1 is ongoing, with a close time armed, moved and cleared; four fake

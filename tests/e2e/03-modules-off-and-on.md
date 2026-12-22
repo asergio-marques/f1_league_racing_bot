@@ -1,4 +1,4 @@
-# 04 — Modules off and on
+# 03 — Modules off and on
 
 Restores the base and switches the modules off and on: `/module disable` of weather, attendance,
 images and results part-way through the running Season #1, what each does to the scheduled work,
@@ -43,7 +43,7 @@ the reply's first line without the mark it opens with (`❌`, `⛔`, `⚠️` or
 no line, and a view refused because its module is off writes none either (`changes_nothing`,
 `record=False`).
 
-**A step of `/test-mode advance`** writes its line to `#bot-log` as `01-full-season.md` sets out,
+**A step of `/test-mode advance`** writes its line to `#bot-log` as `08-full-season.md` sets out,
 and the step itself follows a moment later, as the change queue reaches it.
 
 **A switch's log line** is `<you> | /module <enable or disable> <module> | Success`, one line with
@@ -145,7 +145,7 @@ back on while the season runs, so nothing withdrawn comes back.
 
 7. **The advance passes weather by.** **Do:** `/test-mode advance`
 
-   **Expect:** as `01-full-season.md` step 5: the check-in call of Division 1's Round 1, not
+   **Expect:** as `08-full-season.md` step 5: the check-in call of Division 1's Round 1, not
    its Phase 2, which is no longer anyone's to post.
    - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
    - **Log:**
@@ -155,7 +155,7 @@ back on while the season runs, so nothing withdrawn comes back.
        division: Division 1
        round: 1
      ```
-   - **Posts** (`#d1-rsvp`): the call, as `01-full-season.md` step 5 describes it — the role
+   - **Posts** (`#d1-rsvp`): the call, as `08-full-season.md` step 5 describes it — the role
      mention, the check-in picture, the embed with every driver `()`, and the three buttons.
      Nothing in `#d1-weather`.
 
@@ -339,7 +339,7 @@ call are already gone, withdrawn when each module was switched off (Parts C and 
 14. **Do:** `/season cancel`, press `🗑️ Cancel the season` on its panel, and **reload Discord** once
     you have read the reply.
 
-    **Expect**, the modules being off, less than `08-endings-and-a-new-league.md` step 2 shows:
+    **Expect**, the modules being off, less than `07-endings-and-a-new-league.md` step 2 shows:
     - **Posts:** no `📢 **Season Cancelled**` notice in any `#dN-rsvp`, `#dN-weather` or
       `#dN-results`, each being its module's; and each `#dN-calendar` holds its calendar as text,
       Round 1 not struck through, being final, and Rounds 2 and 3 struck through and marked

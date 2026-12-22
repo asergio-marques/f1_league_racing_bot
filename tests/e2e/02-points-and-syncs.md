@@ -1,4 +1,4 @@
-# 03 — Points configurations, amendments and syncs
+# 02 — Points configurations, amendments and syncs
 
 Restores the base and works the season's points from every side a league manager reaches them:
 the points configurations the server holds and the copy the season took at approval, built by
@@ -10,7 +10,7 @@ standings channel keeps, `/results standings keep`; then a round called off and 
 moved, with standings up. Read [the README](README.md) first
 for the step format and how to report a failure, and run [`00-base.md`](00-base.md) first: this
 spec reuses its **Fixture** throughout, and the results paste of
-[`01-full-season.md`](01-full-season.md) for Division 1's round 1.
+[`08-full-season.md`](08-full-season.md) for Division 1's round 1.
 
 **The base survives it.** This spec ends with the season still ongoing and test mode on, and never
 touches the saved backup: run the next spec by restoring it again.
@@ -333,7 +333,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
 
 An amendment of the season's points rescores the rounds already raced, so one round is raced
 first. This part takes Division 1's round 1 to its final results, scored by **Standard**, with no penalty and no
-appeal. Everything it posts along the way is `01-full-season.md`'s to check; here
+appeal. Everything it posts along the way is `08-full-season.md`'s to check; here
 nobody answers either division's check-in call, which changes nothing in the points: with no
 reserve having accepted, the deadline places nobody and posts no reserve announcement, and a
 reserve may still race for any team.
@@ -342,14 +342,14 @@ reserve may still race for any team.
     `#s1-division-1-r1-results` appears with the **Qualifying** prompt: eleven advances. Division
     2's Phase 3 and deadline are not reached.
 
-18. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`
+18. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `08-full-season.md`
     step 17 and press **Standard**; then its race paste of step 18, and press **Standard**. Wait
     for the penalty review: the pictures take a minute or so to draw.
 
 19. **Do:** press **No Penalties / Confirm** on the review and **✅ Approve** on its question; then
     **No Changes / Confirm** on the appeals review and **✅ Approve** on its question.
 
-    Division 1's round 1 is final, on the totals of `01-full-season.md` step 18: Kevin Keller 34,
+    Division 1's round 1 is final, on the totals of `08-full-season.md` step 18: Kevin Keller 34,
     Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw 15, Olivier
     Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem Wouters 4, Liam
     Lavoie 3, Gabriel Gomes 2, Quinn Quayle 1, then eight on 0. Division 2 has no results, and

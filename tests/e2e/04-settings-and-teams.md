@@ -1,4 +1,4 @@
-# 05 — The bot's settings and the teams
+# 04 — The bot's settings and the teams
 
 Restores the base and works what is the bot's own rather than a season's: the hub, the manager and
 league admin roles, the interaction and log channels, the `!sync` command, the time zone and the
@@ -476,7 +476,7 @@ The team list is fixed, but a team's role is not.
     - Nothing cancelled: season 1 runs on as it did.
 
     Then run `/season cancel` again and press `🗑️ Cancel the season`. What a cancellation posts is
-    `08-endings-and-a-new-league.md` step 2's to check.
+    `07-endings-and-a-new-league.md` step 2's to check.
 
 28. **Do:** `/team add`, and in the form **Add a team** fill **Shorthand** `LMA`, **Full name**
     `Lima Racing`, **Role** `@Lima Racing`, and submit.

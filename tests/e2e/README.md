@@ -25,47 +25,50 @@ read-only helper bot, the logs and the reports kept on the host in `~/e2e-tests/
 | Spec | What it does |
 |---|---|
 | [00-base.md](00-base.md) | Builds the base from no database file: the server's roles and channels, every module on, teams, and a two-division test season taken through its signup window — fake drivers signed up in bulk, then seated with one `/driver assign-bulk` — with its calendar, approved. Saves that state as a **locked backup**, then previews every picture kind once, as a league setting up its first season would. |
-| [01-full-season.md](01-full-season.md) | Runs the season to completion: every forecast, check-in, submission, penalty and appeal of three rounds in two divisions, a driver racing in both, the attendance thresholds crossed, an amendment, and the completion. |
-| [02-calendar-changes.md](02-calendar-changes.md) | Changes the calendar mid-season: rounds amended before and after their work begins, a calendar channel moved, rounds and then a division cancelled. |
-| [03-points-and-syncs.md](03-points-and-syncs.md) | Works the points configurations, a mid-season amendment of the season's points, the results and standings syncs, what a standings channel keeps, and a standings channel moved. |
-| [04-modules-off-and-on.md](04-modules-off-and-on.md) | Switches the modules off mid-season and on again once the season is cancelled, checking what each keeps. |
-| [05-settings-and-teams.md](05-settings-and-teams.md) | Works the bot's own settings and the teams, then, the season cancelled, the team list and the signup settings a season fixes. |
-| [06-image-config.md](06-image-config.md) | Works the image configuration (templates, asset folders, outputs, colours and driver portraits), checking each change by preview. |
-| [07-signup-and-drivers.md](07-signup-and-drivers.md) | Opens signups mid-season, takes fake drivers through the real wizard with a league admin answering for them, reviews and seats them, and works `/driver sack` and `/driver move`. |
-| [08-endings-and-a-new-league.md](08-endings-and-a-new-league.md) | Ends seasons short of completion, packs the bot and factory-resets it; then, from that fresh install, sets up a second league with no signup module and no reserves, its reviews refused once stale and a driver seated in two divisions. **It erases everything.** |
+| [01-calendar-changes.md](01-calendar-changes.md) | Changes the calendar mid-season: rounds amended before and after their work begins, a calendar channel moved, rounds and then a division cancelled. |
+| [02-points-and-syncs.md](02-points-and-syncs.md) | Works the points configurations, a mid-season amendment of the season's points, the results and standings syncs, what a standings channel keeps, and a standings channel moved. |
+| [03-modules-off-and-on.md](03-modules-off-and-on.md) | Switches the modules off mid-season and on again once the season is cancelled, checking what each keeps. |
+| [04-settings-and-teams.md](04-settings-and-teams.md) | Works the bot's own settings and the teams, then, the season cancelled, the team list and the signup settings a season fixes. |
+| [05-image-config.md](05-image-config.md) | Works the image configuration (templates, asset folders, outputs, colours and driver portraits), checking each change by preview. |
+| [06-signup-and-drivers.md](06-signup-and-drivers.md) | Opens signups mid-season, takes fake drivers through the real wizard with a league admin answering for them, reviews and seats them, and works `/driver sack` and `/driver move`. |
+| [07-endings-and-a-new-league.md](07-endings-and-a-new-league.md) | Ends seasons short of completion, packs the bot and factory-resets it; then, from that fresh install, sets up a second league with no signup module and no reserves, its reviews refused once stale and a driver seated in two divisions. **It erases everything.** |
+| [08-full-season.md](08-full-season.md) | Runs the season to completion: every forecast, check-in, submission, penalty and appeal of three rounds in two divisions, a driver racing in both, the attendance thresholds crossed, an amendment, and the completion. |
 
 Run **`00-base.md` first**, from no database file. It fixes, in its **Fixture** table, every
 name and value the other specs reuse: channels, roles, divisions, teams and drivers.
 
-**Every other spec restores the base first**, so 01 to 07 may be run in any order, or one alone.
-Two take the base with them:
+**Every other spec restores the base first**, and run in this order they need it built only once.
+Any of 01 to 07 may also be run alone, or in another order. The last two come last for a reason:
 
-- `01-full-season.md` completes the season, which switches test mode off and deletes the saved
-  backup, lock and all. To save building the base again, copy `bot.bkup.db` and
+- `07-endings-and-a-new-league.md` erases everything the bot holds and deletes its messages, but
+  leaves the saved backup, so the base can still be restored after it. The base's own posts are gone
+  by then: where a later step says one of them is replaced, there is none left to delete.
+- `08-full-season.md` completes the season, which switches test mode off and **deletes the saved
+  backup**, lock and all. To save building the base again, copy `bot.bkup.db` and
   `scheduler.bkup.db` somewhere safe once `00-base.md` is done. To go back to them, stop the bot,
   copy the two into the bot host folder as `bot.staged.db` and `scheduler.staged.db`, and start the
   bot: it swaps them in as it starts, and the host's log says `Started on a restored database.`
-- `08-endings-and-a-new-league.md` ends in a factory reset and a league of its own. Run it last, and
-  `00-base.md` again before any other spec.
 
 **The base has a date of its own.** Its rounds are dated in the March of the year after it was
 built. Once that March arrives, build it again: a restored base then holds rounds already past.
 
 ## Restoring the base
 
-1. **Where the last spec cancelled its season,** test mode is off and the backup commands refuse to
-   run. Run `/season setup game_edition:25`, then `/test-mode toggle`, which switches it on again.
-   Never `/test-mode toggle` while test mode is on: switching it off deletes the backup.
-2. If the channels are crowded, `/test-mode purge` clears the bot's old posts that nothing needs. It
-   is a convenience, and no spec checks it.
-3. `/test-mode backup restore`, and press **♻️ Restore** on the question it asks.
-4. **Restart the bot.** A restore is only staged; the bot swaps the files in as it starts, so
+1. **Check that test mode is on:** `/test-mode backup status` answers. Every spec but the full season
+   ends with it on, but a run broken off after its season was cancelled leaves it off, and the backup
+   commands refuse. Only then, run `/season setup game_edition:25`, unless a season is already set
+   up, and `/test-mode toggle`. **Never toggle while test mode is on:** switching it off deletes the
+   backup.
+2. `/test-mode backup restore`, and press **♻️ Restore** on the question it asks.
+3. **Restart the bot.** A restore is only staged; the bot swaps the files in as it starts, so
    nothing changes until the restart. From a terminal, stop it and run it again; under a service,
    restart the service (`systemctl restart <unit>`). The host's log says
    `Started on a restored database.`
-5. **Reload Discord** (Ctrl+R on desktop) once the bot is back: the restart swaps `/driver` and
+4. **Reload Discord** (Ctrl+R on desktop) once the bot is back: the restart swaps `/driver` and
    `/signup` to suit the restored state, and a client loaded before it may still offer the other
    forms.
+5. Where posts of an earlier spec are in the way, `/test-mode purge` now clears those the restored
+   base does not need. It is a convenience, and no spec checks it.
 
 ## How a step is written
 
@@ -134,7 +137,7 @@ as the Fixture says, put the server right and run the step again.
 Discord account, so no driver presses a button, receives a role or is pinged: a step that would
 grant a real driver a role, or need one to act for themselves, is not walked. Test mode keeps the
 signup flow, and the specs walk it on fake drivers instead: `00-base.md` signs its drivers up in
-bulk while its window is open, and `07-signup-and-drivers.md` takes fake drivers through the real
+bulk while its window is open, and `06-signup-and-drivers.md` takes fake drivers through the real
 signup wizard, with a league admin answering each question for them, and works the `/driver`
 commands, each taking a fake driver by mention or ID.
 

@@ -1,7 +1,7 @@
 ---
 name: "e2e-assist"
 description: "Assist the maintainer through a manual end-to-end spec in tests/e2e/, run live on the test server in test mode: set up the run's log and report, start, restart and stop the bot on the maintainer's word, and check what the bot posted and logged at each step against the spec. The maintainer types every command and judges the run. Invoke when the user names an e2e spec to run, or asks to resume a paused run."
-argument-hint: "The spec, e.g. 01-full-season, or 'resume <spec>'"
+argument-hint: "The spec, e.g. 08-full-season, or 'resume <spec>'"
 user-invocable: true
 ---
 
@@ -13,7 +13,7 @@ say when a step is done, and have the last word on every finding. You assist. Yo
 log and report, start and restart the bot when they ask, and check at each step what the bot did
 against what the spec says it should do.
 
-The argument names the spec (`01-full-season`, or its file name). `resume <spec>` continues a
+The argument names the spec (`08-full-season`, or its file name). `resume <spec>` continues a
 paused run (see "Resuming").
 
 Read `tests/e2e/README.md` first, then the spec.
@@ -29,7 +29,7 @@ Read `tests/e2e/README.md` first, then the spec.
   - `reports/<run>.md`, the run's report;
   - `downloads/<channel>/`, the attachments the reader saves.
 
-  `<run>` is `<spec>-<date>-<time>`, such as `01-full-season-2026-11-24-1948`, fixed once at the
+  `<run>` is `<spec>-<date>-<time>`, such as `08-full-season-2026-11-24-1948`, fixed once at the
   start of a run. Every restart appends to the same log, so the start-up lines show where each
   restart begins.
 

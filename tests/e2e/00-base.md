@@ -657,7 +657,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     placement from one pasted list: a driver to a line, `<@id>, division, team`, the driver as a
     mention, the division by its name and the team by its shorthand. Every line is judged as a
     single `/driver assign` is, in the order of the list, and the 45 are placed together or not at
-    all. (`07-signup-and-drivers.md` seats drivers one by one.)
+    all. (`06-signup-and-drivers.md` seats drivers one by one.)
 
     **Do:** `/driver assign-bulk`. In the form **Assign drivers in bulk**, paste the following
     into **<@driver>, division, team — one per line**, and submit. A team's two seats are taken
@@ -909,7 +909,7 @@ drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it
 
 ### What each step drew
 
-The postings below are a season's as [`01-full-season.md`](01-full-season.md) runs it: the steps
+The postings below are a season's as [`08-full-season.md`](08-full-season.md) runs it: the steps
 and the Part the table names are that spec's, the approval excepted. The subject is how a
 picture's notices are headed in `#bot-log`.
 
@@ -923,7 +923,7 @@ picture's notices are headed in `#bot-log`.
 | Standings, after each round | Drivers, then constructors | `#dN-standings` | none: the picture draws the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
 | Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | none | `Season 1 Division N — attendance after round <R>` |
 | Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `01-full-season.md` steps 44 and 56 | not settled from `src/`: record it |
+| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `08-full-season.md` steps 44 and 56 | not settled from `src/`: record it |
 | Completion (Part G) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
 
 ### Previews

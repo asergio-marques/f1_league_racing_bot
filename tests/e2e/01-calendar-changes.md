@@ -1,4 +1,4 @@
-# 02 — Calendar changes mid-season
+# 01 — Calendar changes mid-season
 
 Restores the base and changes the calendar of the running Season #1: `/round amend` of a round's date, track and format before and after its timed
 work has begun, the division channels moved and the calendar reposted, `/round cancel`, and
@@ -24,7 +24,7 @@ the queue.
 two buttons, **✏️ Amend round <n>** and **Keep it**, for two minutes. Nothing is changed before
 **✏️ Amend round <n>** is pressed.
 
-**A step of `/test-mode advance`** writes its line to `#bot-log` as `01-full-season.md` sets out,
+**A step of `/test-mode advance`** writes its line to `#bot-log` as `08-full-season.md` sets out,
 and the step itself follows a moment later, as the change queue reaches it.
 
 **Pictures.** Every image output is on (`00-base.md` step 13), so a calendar, a check-in call and
@@ -283,7 +283,7 @@ round has started cannot be reached with a round dated a year ahead.
 
 14. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: Division 1's
     Phase 1 forecast in `#d1-weather`, then its check-in call in `#d1-rsvp`, both for Silverstone
-    Circuit (`01-full-season.md` steps 4 and 5).
+    Circuit (`08-full-season.md` steps 4 and 5).
 
 15. **Do:** `/attendance test rsvp division:Division 1`. In the form **Bulk Set RSVP Statuses**,
     paste into **Mention, status — one entry per line**, and submit:
@@ -373,7 +373,7 @@ round has started cannot be reached with a round dated a year ahead.
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
       Japan where `resources/league/flags/` holds it, else the packaged fallback flag. The
       notice of step 17 stays.
-    - **Log:** as `01-full-season.md` step 4, with `track: Suzuka International Racing Course`; then
+    - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; then
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Suzuka International Racing Course`
       with its JSON, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
       the new circuit's parameters, not Silverstone's.
@@ -382,7 +382,7 @@ round has started cannot be reached with a round dated a year ahead.
 
     **Expect:** the call, posted afresh for the new circuit.
     - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Suzuka International Racing Course**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as `01-full-season.md` step 5.
+    - **Log:** as `08-full-season.md` step 5.
     - **Posts** (`#d1-rsvp`): `<@&<Division 1 role id>>`, the check-in picture of the
       `Japanese Grand Prix`, the embed titled `Season 1 Round 1 — Suzuka International Racing Course`
       with `📍 Location` `Suzuka International Racing Course` and the same `📅 Date`, and the three
@@ -604,7 +604,7 @@ stays ongoing.
     Division 1's round 1, whose notes went out at step 23.
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
     - **Posts** (`#d1-weather`): the mystery notice, a picture with no text, as
-      `01-full-season.md` step 59.
+      `08-full-season.md` step 59.
     - **Log:**
       ```
       <you> | /test-mode advance | Success

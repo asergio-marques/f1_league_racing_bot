@@ -1,10 +1,10 @@
-# 06 — The image configuration
+# 05 — The image configuration
 
 Restores the base and works through the image module's configuration: the template folder and
 the template filenames, the eight asset folders, an output switched off and on, the fastest-lap
 colour, the per-tier colours and the driver portraits taken from Discord. Most changes are checked
 by an `/images test` preview, as the PNG Discord shows. The time zone, the clock and the date format
-are `05-settings-and-teams.md`'s. Read [the README](README.md) first for the step
+are `04-settings-and-teams.md`'s. Read [the README](README.md) first for the step
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout.
 

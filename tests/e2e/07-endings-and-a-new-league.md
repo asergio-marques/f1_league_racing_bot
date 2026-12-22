@@ -1,4 +1,4 @@
-# 08 — Season endings, a fresh install, and a league without signups or reserves
+# 07 — Season endings, a fresh install, and a league without signups or reserves
 
 The ways a season ends other than running it to completion, and the two ways the bot starts over:
 `/season cancel` of the running base season, `/season abort` and `/season cancel` of a season not yet
@@ -11,9 +11,9 @@ driver's nationality. Read [the README](README.md) first for the step format and
 failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, and
 its conventions.
 
-> **Run this spec last of all. It erases everything.** Part E is a factory reset, which replaces
+> **It erases everything but the saved backup.** Part E is a factory reset, which replaces
 > the bot's database with a fresh one and deletes the bot's messages from the test server. The spec
-> ends in a season of its own, not in the base: **run `00-base.md` again** before any other spec.
+> ends in a season of its own, from which the backup is restored as after any other spec.
 
 ## Why the parts come in this order
 
@@ -650,9 +650,8 @@ draws it.
 
 ## Where this leaves the server
 
-A season in which the signup module has never been on, ongoing, with four fake drivers placed. The
-base is gone, and nothing of this season is saved. **Before any other spec, run `00-base.md` again,
-from its step 1.** Its step 2 deletes `bot.db`, `scheduler.db`, the saved backup, the lock and
-the pre-restore copies, but does not name the factory reset's backups: delete `bot.factory-*.db` and
+A season in which the signup module has never been on, ongoing in test mode, with four fake drivers
+placed. The base's posts are gone, but its saved backup stands, so the next spec restores it as any
+other does. Nothing removes the factory reset's own backups: delete `bot.factory-*.db` and
 `scheduler.factory-*.db` from the bot host folder by hand, or keep them elsewhere, since nothing in
 the bot reads them.

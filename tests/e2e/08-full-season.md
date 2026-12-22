@@ -1,4 +1,4 @@
-# 01 — The full season
+# 08 — The full season
 
 Restores the base and runs Season #1 to its end through `/test-mode advance`, in the order the
 bot itself offers its steps: every weather phase, every check-in, every result submission and
