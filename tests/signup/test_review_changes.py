@@ -873,7 +873,6 @@ async def _refused_as_ended(league: SeasonLeague, earlier: int) -> None:
     assert await _wizard(league) == before
 
 
-@pytest.mark.xfail(strict=True, reason="#884: an earlier request's choice answers the later one")
 async def test_a_choice_left_from_an_earlier_request_is_refused(tmp_path):
     """Manager 77's first request for changes lapsed with nobody choosing, its buttons left in
     Kimi's channel. 77 asks again and the new choices are posted. He presses Platform on the
@@ -896,7 +895,6 @@ async def test_a_choice_left_from_an_earlier_request_is_refused(tmp_path):
     assert (await _wizard(league))["wizard_state"] == "COLLECTING_NOTES"
 
 
-@pytest.mark.xfail(strict=True, reason="#884: an earlier request's choice answers the later one")
 async def test_a_choice_pressed_before_the_new_choices_are_posted_is_refused(tmp_path):
     """Manager 77's first request for changes lapsed, its buttons left in Kimi's channel. 77 asks
     again, but Discord refuses the new choices, so none are posted yet. He presses Platform on the
