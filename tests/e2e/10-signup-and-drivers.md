@@ -509,18 +509,17 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     | Step 3 — Platform ID | type `XaviX` |
     | Step 4 — Availability | type `1` |
     | Step 5 — Driver Type | press **Reserve Driver** |
-    | Step 7 — Preferred Teammate | type `Wade Walsh` |
-    | Step 8 — Time Trial (1/1: Silverstone Circuit) | type `1:28.000`, attaching an image |
-    | Step 9 — Additional Notes | press **No Notes** |
+    | Step 6 — Preferred Teammate | type `Wade Walsh` |
+    | Step 7 — Time Trial (1/1: Silverstone Circuit) | type `1:28.000`, attaching an image |
+    | Step 8 — Additional Notes | press **No Notes** |
 
     **Expect:** the questions as in Part E, in that order, each answered one keeping only **Cancel
     Signup** (the typed teammate's **No Preference** and the **No Notes** of the last included).
-    **A reserve is asked no team:** step 6
-    is passed over, and **Step 7 — Preferred Teammate** follows **Reserve Driver** at once
-    (`wizard_answers._next`). The log lines, each with `  driver: Xavi Ximenez` beneath:
-    `<you> | Signup | Platform: EA`, `<you> | Signup | Driver type: Reserve Driver`, and once the
-    last answer is in, `<you> | Signup | Submitted`; No Notes writes none. Then the panel, in
-    `#xavi-ximenez-signup`:
+    **A reserve is asked no team:** **Step 6 — Preferred Teammate** follows **Reserve Driver** at
+    once, the questions numbered on without a gap (`wizard_service.is_asked`). The log lines,
+    each with `  driver: Xavi Ximenez` beneath: `<you> | Signup | Platform: EA`,
+    `<you> | Signup | Driver type: Reserve Driver`, and once the last answer is in,
+    `<you> | Signup | Submitted`; No Notes writes none. Then the panel, in `#xavi-ximenez-signup`:
     ```
     **📋 Signup Review**
     **Driver:** Xavi Ximenez
@@ -680,7 +679,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
       **Yuri Yashin** Please re-submit your **platform id**:
       **Reason:** Give your in-game name
-      **Step 3 — Platform ID**
+      **Platform ID**
       Enter your platform username / gamertag.
       ```
     - **Edits** step 34's message: its nine buttons are taken off, as the **Then** is written
