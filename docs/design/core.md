@@ -806,7 +806,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `placements_confirmed`, `placements_confirmed_steps` | A, P | results, attendance | `season_approval_change` |
 | `seats_committed` | A | attendance | `driver_changes` (an assign confirmed at once, a move into another division), `driver_assign_bulk_change`, `mid_season_confirm_change`; the season's approval does not call it, since nobody can have been sanctioned in a season not yet approved |
 | `configuration_confirmed` | A | signup, image | `configuration_confirm_change` |
-| `confirmation_refused` | A | results, signup | `confirmation_refusals.read_refusals`, called by the placements report, the press, `approval_checks` and `season_approval_change`'s queued check, which hands every subscriber the season and the server where its caller has one; a caller with none passes None, and a subscriber that needs the server then judges what it can without |
+| `confirmation_refused` | A | results, signup, attendance | `confirmation_refusals.read_refusals`, called by the placements report, the press, `approval_checks` and `season_approval_change`'s queued check, which hands every subscriber the season and the server where its caller has one; a caller with none passes None, and a subscriber that needs the server then judges what it can without |
 | `configuration_faults_read` | A | signup | `approval_checks` |
 | `review_sections_read` | A | signup, attendance, results, weather | `review_sections` |
 | `division_lines_read` | A | results, attendance, weather | `review_sections` |
@@ -946,6 +946,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| A clearing of the Reserve team's role is judged again in its save, before anything is deleted | `team_reserve_role_change`'s `save` docstring | `test_clearing_the_reserve_role_is_judged_again` |
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
 | A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
 | `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `config_service`'s docstring, `ConfigService.claim_on` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
@@ -1102,6 +1103,24 @@ connection (`DriverService.reassign_judged_on`), then writes; where the new acco
 driver's current one, the two profiles merge (`DriverService._merge`), the modules re-pointing their
 rows through `profiles_merged` first. Role moves, the modules' jobs (`driver_account_changed`) and
 the portrait's discard follow the save as jobs of their own.
+
+**Whether the league runs with reserves is one rule, read in one place** (core specification,
+"Running without reserves"). `TeamRoleService.runs_reserves_on` answers it from the Reserve team's
+role mapping, with `runs_reserves` for a caller holding no connection; no column or setting holds
+it. A placement is refused in `PlacementService._find_free_seat`, which every way of taking a seat
+goes through, an auto-reserve's move included. The placing commands hand the answer to the team
+suggestions as `include_reserve`, so the suggestion helper stays free of services. Attendance and
+image ask the same reader, attendance refusing a confirmation through `confirmation_refused`.
+*Rejected:* a setting of its own, which could disagree with the role that a results submission
+needs of a reserve; and each caller reading the mapping itself, which lets the rule drift.
+
+When the role may be cleared is one judgement (`team_changes._judge_clearing_on`), made by the
+change's check and again by its save, on the save's own connection and before anything is
+deleted, since a season confirmed or a driver seated while the change waited must still refuse it.
+The stage half of it, `reserve_role_fixed`, also decides whether the form requires the field. A
+clearing therefore moves nobody's roles. Pinned by
+`test_clearing_the_reserve_role_is_judged_again` and
+`test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage`.
 
 **A pasted list of placements is one change, judged in order.** `/driver assign-bulk` opens a form
 (`AssignBulkModal`) and asks `core.driver_assign_bulk` once for the whole list, which seats every
