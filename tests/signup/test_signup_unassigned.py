@@ -11,8 +11,8 @@ the order *survives* the formatting rather than to re-derive it.
 
 **Every optional answer needs a printed form for "not given".** A driver may have named no
 preferred teams, no teammate and no notes, and a blank in the middle of a line reads as a bug
-rather than as an answer. The list prints an em dash; the export leaves the CSV cell empty,
-which is the CSV convention and is different on purpose.
+rather than as an answer. The list prints an em dash, or "N/A" for no preferred teammate; the
+export leaves the CSV cell empty, which is the CSV convention and is different on purpose.
 
 **The list chunks at Discord's message limit.** A league of forty unassigned drivers produces
 well over 2,000 characters, and a single send would be rejected outright — the manager would
@@ -213,14 +213,19 @@ async def test_a_driver_s_details_are_all_shown(tmp_path):
         assert detail in sent
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#901: the unassigned list still shows a dash for no preferred teammate"
+)
 async def test_a_driver_with_no_preferences_shows_a_dash_rather_than_a_blank(tmp_path):
-    """A blank mid-line reads as a bug rather than as an answer."""
+    """A blank mid-line reads as a bug rather than as an answer: no preferred team is a dash, and
+    no preferred teammate "N/A", as the signup specification has it. Neither is a name, so neither
+    is in code."""
     interaction = _interaction()
     cog = _make_cog(listed=[_seeded(1, preferred_teams=(), teammate=None)])
 
     await _list(cog, interaction)
 
-    assert "Teams: — | Teammate: —" in _sent(interaction)
+    assert "Teams: — | Teammate: N/A" in _sent(interaction)
 
 
 async def test_notes_are_shown_when_given(tmp_path):
