@@ -156,8 +156,8 @@ are never judged.
    - **Reply:**
      ```
      ❌ Import rejected — 2 problem(s). **No rounds were added.**
-       • Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
-       • Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
+       - Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+       - Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
      ```
    - **Log:**
      ```
@@ -221,9 +221,9 @@ are never judged.
     - **Reply:**
       ```
       **Weather deadlines**
-        • Phase 1 deadline: 5 day(s) before race
-        • Phase 2 deadline: 2 day(s) before race
-        • Phase 3 deadline: 2h before race
+        - Phase 1 deadline: 5 day(s) before race
+        - Phase 2 deadline: 2 day(s) before race
+        - Phase 3 deadline: 2h before race
       ```
       the packaged defaults, which the base never changed and step 11 could not.
     - **Log:** nothing; it is a view.
@@ -298,8 +298,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 1** in **Division 1** cannot be amended:
-      • A round cannot be moved into the past. Its result submission would open late, at once, and not at the round's moment. Give it a moment still to come.
-      • The check-in deadline for that moment has already passed, so the round would have no check-in at all. Move it further out, or shorten the deadline.
+      - A round cannot be moved into the past. Its result submission would open late, at once, and not at the round's moment. Give it a moment still to come.
+      - The check-in deadline for that moment has already passed, so the round would have no check-in at all. Move it further out, or shorten the deadline.
 
       **Nothing has been changed.**
       ```
@@ -319,7 +319,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 1** in **Division 1** cannot be amended:
-      • The check-in deadline for that moment has already passed, so the round would have no check-in at all. Move it further out, or shorten the deadline.
+      - The check-in deadline for that moment has already passed, so the round would have no check-in at all. Move it further out, or shorten the deadline.
 
       **Nothing has been changed.**
       ```
@@ -333,7 +333,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 1** in **Division 1** cannot be amended:
-      • The check-in last notice for that moment has already passed, so drivers would have no time left to answer the check-in. Move it further out, or shorten the last notice.
+      - The check-in last notice for that moment has already passed, so drivers would have no time left to answer the check-in. Move it further out, or shorten the last notice.
 
       **Nothing has been changed.**
       ```
@@ -345,7 +345,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 3** in **Division 1** cannot be amended:
-      • A mystery round names no circuit. Change its format as well to give it one.
+      - A mystery round names no circuit. Change its format as well to give it one.
 
       **Nothing has been changed.**
       ```
@@ -358,7 +358,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 3** in **Division 2** cannot be amended:
-      • A Mystery round names no track: its circuit is decided when it is run. Leave track out when changing the format to Mystery.
+      - A Mystery round names no track: its circuit is decided when it is run. Leave track out when changing the format to Mystery.
 
       **Nothing has been changed.**
       ```
@@ -389,7 +389,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `time` → <t:<unix time: the moment given>:F>
+        - `time` → <t:<unix time: the moment given>:F>
       ⚠️ The check-in call for that moment is already due, so it will be posted at once.
       ```
       No call has been posted for this round, so confirmed, the amendment would post one at
@@ -413,7 +413,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✏️ Amend round 2** and **Keep it**:
       ```
       **Amend Round 2** in division **Division 1**:
-        • `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
+        - `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
       ```
       Nothing beneath it: no forecast is drawn, so weather notes nothing, and every check-in
       window falls in the future, so attendance warns of nothing.
@@ -467,7 +467,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply:**
       ```
       ⛔ **Round 3** in **Division 1** cannot be amended:
-      • This division already holds round 2 at <t:<…>:F>. Two rounds of one division cannot share a moment.
+      - This division already holds round 2 at <t:<…>:F>. Two rounds of one division cannot share a moment.
 
       **Nothing has been changed.**
       ```
@@ -481,7 +481,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 2**:
-        • `format` → `Sprint`
+        - `format` → `Sprint`
       ```
 
 29. **Do:** within two minutes, press **✏️ Amend round 1**.
@@ -706,7 +706,7 @@ round has started cannot be reached with a round dated a year ahead.
     - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `track` → `Suzuka International Racing Course`
+        - `track` → `Suzuka International Racing Course`
 
       ⚠️ This will withdraw and redraw Phase 1 for this round.
       ```
@@ -872,7 +872,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Reply:**
       ```
       ⛔ **Round 3** in **Division 2** cannot be amended:
-      • This round has been cancelled and can no longer be amended.
+      - This round has been cancelled and can no longer be amended.
 
       **Nothing has been changed.**
       ```
@@ -1098,7 +1098,7 @@ stays ongoing.
     - **Reply:**
       ```
       ⛔ **Round 1** in **Division 2** cannot be amended:
-      • This round has been cancelled and can no longer be amended.
+      - This round has been cancelled and can no longer be amended.
 
       **Nothing has been changed.**
       ```

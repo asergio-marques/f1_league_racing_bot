@@ -15,11 +15,11 @@ from tests.support.switches import answer_switch
 
 _LINES = [
     "**Signup Config**",
-    "  • Channel: <#900>",
-    "  • Time type: Time Trial",
-    "  • Time image: Required",
-    "  • Nationality: Not required",
-    "  • Available slots: Sunday 20:00",
+    "  - Channel: <#900>",
+    "  - Time type: Time Trial",
+    "  - Time image: Required",
+    "  - Nationality: Not required",
+    "  - Available slots: Sunday 20:00",
     "",
 ]
 
@@ -81,7 +81,7 @@ async def test_a_placements_review_with_no_signup_configuration_names_no_channel
     section = await _section(_service(configured=False), True, "PLACEMENTS")
 
     assert section.modules_note is None
-    assert section.lines[1] == "  • Channel: *(not configured)*"
+    assert section.lines[1] == "  - Channel: *(not configured)*"
 
 
 async def test_a_placements_review_with_no_signup_channel_says_so_beside_its_module():
@@ -90,7 +90,7 @@ async def test_a_placements_review_with_no_signup_channel_says_so_beside_its_mod
     section = await _section(_service(channel_id=None), True, "PLACEMENTS")
 
     assert section.modules_note == "Channel: *(not configured)*"
-    assert section.lines[1] == "  • Channel: *(not configured)*"
+    assert section.lines[1] == "  - Channel: *(not configured)*"
 
 
 @pytest.mark.parametrize("review", [
@@ -111,4 +111,4 @@ async def test_the_nationality_line_states_the_image_switch():
     section says a nationality is required, as the drawing answers."""
     section = await _section(_service(), True, "CONFIGURATION", _drawing(accepted=True))
 
-    assert section.lines[4] == "  • Nationality: Required"
+    assert section.lines[4] == "  - Nationality: Required"

@@ -151,7 +151,7 @@ def _refuse_edits_of(league: ReviewLeague, message_id: int) -> Any:
 WARNED_OF_FORTY = [
     "**Attendance limits reached on approval (40):**",
     *(
-        f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+        f"- <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
         "approving moves them to Reserve."
         for uid in range(5001, 5041)
     ),

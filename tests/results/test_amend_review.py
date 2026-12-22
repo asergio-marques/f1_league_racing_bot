@@ -726,7 +726,7 @@ async def test_the_panel_names_no_channel_command_for_a_fault_that_is_not_a_chan
         assert panel.lower().count("nothing would be changed") == 1
         assert "Approving rescores" not in panel
         assert "could not be published" not in panel
-        assert "•" not in panel
+        assert "- " not in panel
 
 
 async def test_a_sound_season_earns_no_channel_warning():

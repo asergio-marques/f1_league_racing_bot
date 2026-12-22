@@ -480,7 +480,7 @@ async def test_the_driver_role_goes_after_the_rejection_is_saved_and_a_refusal_i
     )
     assert await _valtteri(league) == ("NOT_SIGNED_UP", 0, 1)
     assert league.roles_held[UNASSIGNED] == {DRIVER_ROLE}
-    assert last_said(valtteri) == f"{_turned_down()}\n⚠️ Done, but on Discord:\n• {problem}"
+    assert last_said(valtteri) == f"{_turned_down()}\n⚠️ Done, but on Discord:\n- {problem}"
     assert _reject_lines(await log_lines(league)) == [
         f"{_reject_line()}\n  not done: {_as_logged(problem)}",
         _reject_line("Kimi", SIGNING_UP),

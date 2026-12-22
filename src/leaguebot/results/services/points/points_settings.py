@@ -306,7 +306,7 @@ def _config_points(modules: "ModuleService") -> Setting:
             ]
             if payload.get("notes"):
                 lines.append(
-                    "\u26a0\ufe0f Notes:\n" + "\n".join(f"  \u2022 {n}" for n in payload["notes"])
+                    "\u26a0\ufe0f Notes:\n" + "\n".join(f"  - {n}" for n in payload["notes"])
                 )
             notice = ordering_notice(name, label, saved["warnings"])
             if notice:
@@ -530,7 +530,7 @@ def _config_import(modules: "ModuleService") -> Setting:
             lines.append(f"  **{SessionType(session).label()}** FL: {points} pts{limit_text}")
         if payload["warnings"]:
             lines.append("\u26a0\ufe0f Warnings:")
-            lines.extend(f"  \u2022 {w}" for w in payload["warnings"])
+            lines.extend(f"  - {w}" for w in payload["warnings"])
         summary = "\n".join(lines) or "No changes."
         return f"\u2705 Config **{payload['config']}** updated:\n{summary}"
 
@@ -763,7 +763,7 @@ async def run_xml_import(
     try:
         payload, warnings = parse_xml_payload(xml_text)
     except XmlImportError as exc:
-        error_text = "\n".join(f"  • {e}" for e in exc.errors)
+        error_text = "\n".join(f"  - {e}" for e in exc.errors)
         await refuse(
             interaction,
             f"❌ XML parse/validation failed:\n{error_text}",
@@ -775,7 +775,7 @@ async def run_xml_import(
     # --- semantic validation (monotonic ordering) -------------------------
     mono_errors = validate_payload(payload, config_name)
     if mono_errors:
-        error_text = "\n".join(f"  • {e}" for e in mono_errors)
+        error_text = "\n".join(f"  - {e}" for e in mono_errors)
         await refuse(
             interaction,
             f"❌ Points ordering validation failed:\n{error_text}",

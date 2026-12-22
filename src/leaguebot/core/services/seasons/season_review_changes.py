@@ -783,7 +783,7 @@ def season_review_post_change(
             )
             text = "\n".join(undone if question_discarded else [posted, *undone])
             return f"{text}\n\n{section}" if section else text
-        body = "\n".join(f"\u2022 **{name}**: {fault}" for name, fault, _ in faults)
+        body = "\n".join(f"- **{name}**: {fault}" for name, fault, _ in faults)
         # The review's family words what is withheld: a season's approval, or the placements'
         # (or the configuration's) confirmation, as the review's other faults say.
         withheld = {

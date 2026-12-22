@@ -198,7 +198,7 @@ def _not_done(text: str) -> list[str]:
     """The bullets of the reply's "Not everything could be done" section, in order."""
     assert NOT_EVERYTHING in text, text
     section = text.split(NOT_EVERYTHING, 1)[1]
-    return [line[2:] for line in section.splitlines() if line.startswith("• ")]
+    return [line[2:] for line in section.splitlines() if line.startswith("- ")]
 
 
 async def _edit_round(league: Any) -> None:
@@ -250,7 +250,7 @@ _REFUSALS = {
     ),
     "the rasteriser gone": (
         _lose_rasteriser, {"images": True},
-        "• Inkscape is not installed on this host.",
+        "- Inkscape is not installed on this host.",
     ),
     "a signup channel deleted": (
         _delete_signup_channel, {"signup": True},
@@ -1218,9 +1218,9 @@ async def test_the_approval_s_reply_names_a_calendar_s_notices_and_not_its_fallb
     league = await _league_for(tmp_path, monkeypatch, images=True)
     notice = "a fallback flag stood in for Monaco's"
     lineup_notice = "a fallback portrait stood in for Charles's"
-    grouped = ("  Artwork not supplied by the league", f"    • `round_1_flag` — {notice}")
+    grouped = ("  Artwork not supplied by the league", f"    - `round_1_flag` — {notice}")
     lineup_grouped = (
-        "  Artwork not supplied by the league", f"    • `driver_portrait_1` — {lineup_notice}"
+        "  Artwork not supplied by the league", f"    - `driver_portrait_1` — {lineup_notice}"
     )
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -2146,7 +2146,7 @@ async def test_a_points_configuration_edited_out_of_order_while_the_approval_wai
     await retry_job(league.bot)
 
     assert _REFUSALS["a round edited"][2] in reply(press)
-    assert "• the points configurations" in reply(press)
+    assert "- the points configurations" in reply(press)
     assert (await _approval(league))["state"] == "REFUSED"
     assert len([line for line in _log_lines(league) if "⛔" in line and "Approve" in line]) == 1
     assert (await league.season())["stage"] == "PLACEMENTS"

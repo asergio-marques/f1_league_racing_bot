@@ -187,5 +187,5 @@ def format_sign_up_errors(errors: list[str]) -> str:
 
 def _format(errors: list[str], headline: str) -> str:
     lines = [headline]
-    lines += [f"• {problem}" for problem in errors]
+    lines += [f"- {problem}" for problem in errors]
     return "\n".join(lines)

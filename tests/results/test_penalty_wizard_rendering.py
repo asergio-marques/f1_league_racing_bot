@@ -57,7 +57,7 @@ DRIVER_B = 4002
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
     "**Attendance limits reached on approval (1):**",
-    f"• <@{DRIVER_A}> (Test Lewis) — 7 points, limit 6: approving moves them to Reserve.",
+    f"- <@{DRIVER_A}> (Test Lewis) — 7 points, limit 6: approving moves them to Reserve.",
 ]
 
 
@@ -336,8 +336,8 @@ def _pardon_of(driver: int) -> StagedPardon:
     ),
     pytest.param(
         "staged_pardons", _render_prompt_content,
-        f"  • <@{DRIVER_A}> (Test Lewis) — **Absence**",
-        f"  • <@{DRIVER_B}> — **Absence**",
+        f"  - <@{DRIVER_A}> (Test Lewis) — **Absence**",
+        f"  - <@{DRIVER_B}> — **Absence**",
         id="penalty-prompt-pardon",
     ),
     pytest.param(
@@ -577,7 +577,7 @@ async def test_a_prompt_too_long_for_one_message_is_split_posting_every_line(tmp
     warning = [
         "**Attendance limits reached on approval (40):**",
         *(
-            f"• <@{uid}> ({names[uid]}) — 7 points, limit 6: approving moves them to Reserve."
+            f"- <@{uid}> ({names[uid]}) — 7 points, limit 6: approving moves them to Reserve."
             for uid in attendees[:40]
         ),
     ]
@@ -716,7 +716,7 @@ async def test_an_appeals_prompt_too_long_for_one_message_is_split_posting_every
     warning = [
         "**Attendance limits reached on approval (40):**",
         *(
-            f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+            f"- <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
             "approving moves them to Reserve."
             for uid in drivers[:40]
         ),

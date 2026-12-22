@@ -478,7 +478,7 @@ async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_pi
     text = "\n".join(part.content for part in parts)
     days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     for day, hhmm in EVERY_HOUR:
-        label = f"• {days[day - 1]} {hhmm} UTC"
+        label = f"- {days[day - 1]} {hhmm} UTC"
         assert text.count(label) == 1, label
     assert [type(part.view).__name__ for part in parts] == (
         ["NoneType"] * (len(parts) - 1) + ["SignupButtonView"]

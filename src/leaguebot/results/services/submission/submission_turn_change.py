@@ -468,7 +468,7 @@ def turn_steps(
         if fl_refusal is not None:
             errors.insert(0, fl_refusal)
         if errors:
-            error_list = "\n".join(f"• {e}" for e in errors)
+            error_list = "\n".join(f"- {e}" for e in errors)
             return StepResult(
                 result={"refused": "validation"}, lines=(refused(),),
                 then=(

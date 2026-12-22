@@ -464,7 +464,7 @@ def _change(
         problems = not_done(ctx)
         reply = kind.done(ctx.payload, result, _roles_refused(ctx))
         if problems:
-            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
+            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
         return reply
 
     steps = {
@@ -1275,7 +1275,7 @@ def driver_reassign_change(
         reply = _reassign_reply(saved)
         problems = _problems(ctx)
         if problems:
-            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
+            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
         return reply
 
     steps = {

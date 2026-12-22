@@ -76,7 +76,7 @@ async def test_refuse_replies_to_the_member_and_logs_one_line(case):
     if case == "post fails":
         interaction.client.output_router.post_log.side_effect = RuntimeError("database is locked")
     if case == "over long":
-        reply = "\n".join(f"  • Line {n}: position must be a positive integer" for n in range(90))
+        reply = "\n".join(f"  - Line {n}: position must be a positive integer" for n in range(90))
     if case == "info mark":
         reply = "ℹ️ Signups are already open.\nClose them with `/signup close` first."
     if case == "hourglass mark":
@@ -298,9 +298,9 @@ def test_reply_reasons(reply, reasons):
 #: indented beneath the block's heading.
 GROUPED = (
     "  Font substituted ×25",
-    "    • Formula1 Display was unavailable, so a substitute was drawn (×25)",
+    "    - Formula1 Display was unavailable, so a substitute was drawn (×25)",
     "  Artwork not supplied by the league",
-    "    • `team_badge_1` — the directory's fallback was drawn for “Williams”",
+    "    - `team_badge_1` — the directory's fallback was drawn for “Williams”",
 )
 
 
@@ -360,4 +360,4 @@ def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its
     assert len(body) == 2 * width
     for shown, grouped in zip(body, GROUPED * 2):
         assert shown.endswith(grouped) and len(shown) > len(grouped), (shown, grouped)
-    assert sum(line.count("•") for line in body) == 4, body
+    assert sum(line.count("- ") for line in body) == 4, body

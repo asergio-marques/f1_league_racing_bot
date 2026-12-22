@@ -306,7 +306,7 @@ async def test_permissions_discord_refuses_are_reported_and_the_reassign_stands(
     assert [account for account, _due_at in _armed(league)] == [str(_NEW)]
     assert last_said(asked) == (
         f"{_reassigned('given a new account', _NEW, '<@106>')}\n⚠️ Done, but on Discord:\n"
-        f"• {problem}"
+        f"- {problem}"
     )
     assert _reassign_lines(await log_lines(league)) == [
         f"{_reassign_line(UNASSIGNED, _NEW, f'106, {_NEW}')}\n  not done: {_as_logged(problem)}"

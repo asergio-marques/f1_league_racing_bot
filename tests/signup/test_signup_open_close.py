@@ -875,8 +875,8 @@ async def test_a_driver_with_no_signup_channel_is_listed_by_name_alone(tmp_path)
     await _close(await _cog(db_path), interaction)
 
     replied = _replied(interaction)
-    assert "• 7000\n" in replied
-    assert "• 7001\n" in replied
+    assert "- 7000\n" in replied
+    assert "- 7001\n" in replied
     assert "<#" not in replied
 
 

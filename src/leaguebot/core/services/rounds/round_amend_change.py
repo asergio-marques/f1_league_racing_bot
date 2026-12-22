@@ -190,7 +190,7 @@ def no_longer_amendable(reasons: Iterable[str]) -> str:
     """The refusal of an amendment the rules no longer allow, in the words Confirm uses."""
     return (
         "⛔ This round can no longer be amended:\n"
-        + "\n".join(f"• {reason}" for reason in reasons)
+        + "\n".join(f"- {reason}" for reason in reasons)
         + f"\n\n{_NOTHING_CHANGED}"
     )
 
@@ -776,7 +776,7 @@ def _round_change(
         if not asked_by_manager(ctx):
             return ""
         if rearm_discarded(ctx):
-            return "⚠️ **Not done**\n  • " + not_armed_again(
+            return "⚠️ **Not done**\n  - " + not_armed_again(
                 ctx.payload["round_number"], str(ctx.payload["division_name"])
             )
         result = view(ctx, ARM).result
@@ -880,7 +880,7 @@ def _round_change(
                 failures.append(notices.NoticeFailure(division, *undone))
         if not failures:
             return ""
-        return "\n⚠️ **Not done**\n" + "\n".join(f"  • {each.describe()}" for each in failures)
+        return "\n⚠️ **Not done**\n" + "\n".join(f"  - {each.describe()}" for each in failures)
 
     steps: dict[str, Step] = {
         JUDGE: Step(

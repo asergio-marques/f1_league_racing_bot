@@ -489,7 +489,7 @@ async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one
         league.attendance.warnings = [
             "**Attendance limits reached on approval (40):**",
             *(
-                f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+                f"- <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
                 "approving moves them to Reserve."
                 for uid in range(5001, 5041)
             ),
@@ -1072,7 +1072,7 @@ async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_noti
     label, grouped = line.removeprefix(opening).split(":\n", 1)
     assert grouped.splitlines()[:2] == [
         "  Font substituted",
-        f"    • `driver_name_1` — {SESSION_NOTICE}",
+        f"    - `driver_name_1` — {SESSION_NOTICE}",
     ], line
     assert f"  **{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert told.count(SESSION_NOTICE) == 1, told

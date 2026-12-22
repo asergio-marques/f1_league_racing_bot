@@ -527,7 +527,7 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
     written, and the backup is still there. A league admin presses Discard: Admin's reply reads,
     word for word, "✅ Test mode **disabled**. The scheduler will resume normal operation for any
     remaining pending phases.", then, after a blank line, "⚠️ **Not everything could be done**"
-    and "• The saved test-mode state could not be deleted. It is deleted with the next
+    and "- The saved test-mode state could not be deleted. It is deleted with the next
     `/test-mode toggle` that switches test mode off.", as the season end words it; the log channel
     holds the toggle's one success line, naming Admin and test mode disabled (was enabled), with no
     driver
@@ -561,7 +561,7 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
 
     assert last_said(interaction) == (
         f"{DISABLED}"
-        f"\n\n⚠️ **Not everything could be done**\n• {BACKUP_KEPT}\n\n{RELOAD}"
+        f"\n\n⚠️ **Not everything could be done**\n- {BACKUP_KEPT}\n\n{RELOAD}"
     )
     assert _success_lines(cog) == [
         f"{NAMED} | /test-mode toggle | Success\n"

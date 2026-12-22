@@ -804,7 +804,7 @@ async def test_the_approval_s_reply_names_each_picture_drawn_with_notices(tmp_pa
         label, grouped = line.removeprefix(opening).split(":\n", 1)
         assert grouped.splitlines()[:2] == [
             "  Font substituted",
-            f"    • `driver_name_1` — {SESSION_NOTICE}",
+            f"    - `driver_name_1` — {SESSION_NOTICE}",
         ], line
         assert f"  **{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert told.count(SESSION_NOTICE) == len(held), told
@@ -1815,7 +1815,7 @@ async def test_an_amendment_is_refused_when_the_season_cannot_be_read(tmp_path):
     assert len(re.findall(r"nothing (?:was|has been) changed", reply, re.IGNORECASE)) == 1
     assert "**Nothing has been changed**" in reply
     assert "Repair the channels" not in reply
-    assert "•" not in reply
+    assert "- " not in reply
     [line] = _refusal_lines(league)
     assert line.split("\n")[1:] == ["―" * 36]
     assert await _approvals(league) == []

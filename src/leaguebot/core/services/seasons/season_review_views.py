@@ -380,7 +380,7 @@ class ApproveView(LeagueView):
             # review's own render rather than drawing everything a second time.
             changed = await self._changed_since_review()
             if changed:
-                bullets = "\n".join(f"• {area}" for area in changed)
+                bullets = "\n".join(f"- {area}" for area in changed)
                 await refuse(
                     interaction,
                     f"⛔ Your season has changed since this review, so the report above "
@@ -459,7 +459,7 @@ class ApproveView(LeagueView):
                     return
             changed = await self._changed_since_review()
             if changed:
-                bullets = "\n".join(f"• {area}" for area in changed)
+                bullets = "\n".join(f"- {area}" for area in changed)
                 await refuse(
                     interaction,
                     f"⛔ The season has changed since this review:\n{bullets}\n"

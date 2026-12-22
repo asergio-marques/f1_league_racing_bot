@@ -816,7 +816,7 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
         assert notices[0] == "  Font substituted", pictures
         [font] = [font for font in fonts if f"`driver_name_1` — {font} was" in notices[1]]
         assert notices[1:] == (
-            f"    • `driver_name_1` — {font} was unavailable, so a substitute was drawn",
+            f"    - `driver_name_1` — {font} was unavailable, so a substitute was drawn",
         ), pictures
     every = "\n".join(league.bot.log_channel.sent)
     assert all(every.count(font + " ") == 1 for font in fonts), every

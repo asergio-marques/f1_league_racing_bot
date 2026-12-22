@@ -1389,7 +1389,7 @@ class ImageDrawing:
             def _detail(report) -> str:
                 label = TEMPLATE_LABELS.get(report.template_key, report.template_key)
                 return (
-                    f"      • **{label}**: {plain_reason(report)}. "
+                    f"      - **{label}**: {plain_reason(report)}. "
                     f"{plain_remedy(report)}"
                 )
 
@@ -1427,7 +1427,7 @@ class ImageDrawing:
                 # `test_season_review_and_config_view_agree`. Borrowing it here would make
                 # the two surfaces look divergent when they are not.
                 lines.append(
-                    f"      • {unresolved} of these cannot be read — "
+                    f"      - {unresolved} of these cannot be read — "
                     f"`/images config view` names the fault."
                 )
 

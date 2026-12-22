@@ -68,7 +68,7 @@ def _paste(*days: int, track: str = "14", month: int = 6) -> str:
 def _rejected(*problems: str) -> str:
     """The rejection of an import for *problems*, word for word."""
     return (f"❌ Import rejected — {len(problems)} problem(s). **No rounds were added.**\n"
-            + "\n".join(f"  • {problem}" for problem in problems))
+            + "\n".join(f"  - {problem}" for problem in problems))
 
 
 def _success_line(source: str, *held: tuple[str, int]) -> str:

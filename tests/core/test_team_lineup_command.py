@@ -376,7 +376,7 @@ async def test_a_drawn_lineup_is_sent_as_files(tmp_path, public):
 #: reported the notice in.
 _NOTICE = "a fallback flag stood in for Zara's"
 #: That notice as the drawing hands it back: its kind's heading, then the notice naming its field.
-_GROUPED = ("  Artwork not supplied by the league", f"    • `driver_flag_1` — {_NOTICE}")
+_GROUPED = ("  Artwork not supplied by the league", f"    - `driver_flag_1` — {_NOTICE}")
 _NOTICES_LINK = "https://discord.test/4242/7"
 
 
@@ -487,7 +487,7 @@ async def test_a_notices_section_over_the_message_limit_is_sent_in_parts(tmp_pat
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     notices = {
         division: ("  Artwork not supplied by the league ×12", *(
-            f"    • `driver_flag_{n}` — Division {division} notice {n}: a fallback flag stood in "
+            f"    - `driver_flag_{n}` — Division {division} notice {n}: a fallback flag stood in "
             f"for the driver's own, since the league's flag artwork names no country of that code"
             for n in range(1, 13)
         ))

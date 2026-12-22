@@ -166,7 +166,7 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
     def detail(key: str) -> str:
         report = reports[key]
         return (
-            f"      • **{TEMPLATE_LABELS[key]}**: {plain_reason(report)}. {plain_remedy(report)}"
+            f"      - **{TEMPLATE_LABELS[key]}**: {plain_reason(report)}. {plain_remedy(report)}"
         )
 
     assert await drawing.review_section() == [
@@ -183,7 +183,7 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         "  Asset directories:",
         f"      ✅ {ASSET_LABELS[first]}: `resources/one`",
         f"      ⚠️ {ASSET_LABELS[second]}: `resources/two`",
-        "      • 1 of these cannot be read — `/images config view` names the fault.",
+        "      - 1 of these cannot be read — `/images config view` names the fault.",
         "  ❌ Driver portraits from Discord: disabled",
         "  ❌ Nationality switch: off",
         f"  _{ImageValidityService.depth_summary(reports)}_",

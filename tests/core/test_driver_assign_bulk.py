@@ -543,7 +543,7 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     reply = "✅ Assigned **2** driver(s), **2** confirmed at once."
     if lewis_refused:
         reply += (
-            f"\n⚠️ Done, but on Discord:\n• the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could "
+            f"\n⚠️ Done, but on Discord:\n- the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could "
             f"not be given to <@{LEWIS}>: Discord refused or failed a request from the bot"
         )
     assert last_said(asked) == reply
@@ -706,7 +706,7 @@ async def test_a_lineup_discord_refuses_stops_a_paste_and_once_discarded_is_name
     assert await _placements(league) == before + [("101", "Am", "McLaren", True)]
     assert last_said(asked) == (
         f"✅ Assigned **1** driver(s), **1** confirmed at once.\n⚠️ Done, but on Discord:\n"
-        f"• {unposted}"
+        f"- {unposted}"
     )
     [line] = [line for line in await _bulk_lines(league) if "Success" in line]
     assert f"not done: {unposted}" in line

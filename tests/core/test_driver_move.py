@@ -497,7 +497,7 @@ async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     }
     assert sorted(league.revoked[LEWIS]) == [PRO_ROLE, FERRARI_ROLE]
     assert LEWIS not in league.granted
-    assert last_said(lewis) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n• {problem}"
+    assert last_said(lewis) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n- {problem}"
     assert _move_lines(await log_lines(league)) == [
         f"{_move_line('Lewis', LEWIS)}\n  not done: {_as_logged(problem)}", _move_line("Max", MAX),
     ]
@@ -579,7 +579,7 @@ async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_nam
         "the next change to its drivers."
     )
     assert await _seated(league) == {**_STANDING, LEWIS: ("Am", "McLaren", True)}
-    assert last_said(asked) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n• {unposted}"
+    assert last_said(asked) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n- {unposted}"
     assert [line for line in await log_lines(league) if "| /driver move | Success" in line] == [
         f"{_move_line('Lewis', LEWIS)}\n  not done: {unposted}"
     ]

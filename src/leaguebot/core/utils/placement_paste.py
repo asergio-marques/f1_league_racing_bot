@@ -65,4 +65,4 @@ def format_placement_errors(errors: list[str]) -> str:
     into parts.
     """
     headline = f"⛔ The list was not placed — {len(errors)} problem(s). **No drivers were placed.**"
-    return "\n".join([headline, *(f"• {problem}" for problem in errors)])
+    return "\n".join([headline, *(f"- {problem}" for problem in errors)])

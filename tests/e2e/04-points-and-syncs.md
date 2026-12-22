@@ -213,7 +213,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       ✅ Set **Feature Race** position 2 → 30 pts in config **Test Ladder**.
       ⚠️ **Test Ladder**'s Feature Race table is now out of order:
-        • position 1 (25 pts) < position 2 (30 pts)
+        - position 1 (25 pts) < position 2 (30 pts)
       A lower position cannot be worth as much as the one above it. The change has been saved, but a season cannot be approved on this table.
       ```
     - **Log:** as step 12, with `position: 2, points: 30 (was not set)`. The warning is the reply's alone.
@@ -239,7 +239,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
         P3 → 15 pts
         P4 → 10 pts
       ⚠️ Notes:
-        • Duplicate position 4: previous value 12 overridden by 10
+        - Duplicate position 4: previous value 12 overridden by 10
       ```
       No ordering warning: the table now reads 25, 18, 15, 10.
     - **Log:**
@@ -264,14 +264,14 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
     - **Reply:**
       ```
       ❌ Nothing was applied: 2 line(s) of the paste could not be read. Correct them and paste the whole table again.
-        • Invalid position 'first' on line: 'first, 10'
-        • Points must be >= 0, got -2 on line: '3, -2'
+        - Invalid position 'first' on line: 'first, 10'
+        - Points must be >= 0, got -2 on line: '3, -2'
       ```
     - **Log:**
       ```
       ⛔ `/results config bulk-session` refused for <you> — 2 line(s) of the paste could not be read:
-        • Invalid position 'first' on line: 'first, 10'
-        • Points must be >= 0, got -2 on line: '3, -2'
+        - Invalid position 'first' on line: 'first, 10'
+        - Points must be >= 0, got -2 on line: '3, -2'
       ```
     - Nothing applied: the good line, `1, 26`, is not saved either. A paste is all or nothing.
 
@@ -433,7 +433,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
     - **Reply:**
       ```
       ❌ XML parse/validation failed:
-        • [Feature Qualifying] Fastest-lap bonus is not permitted for qualifying sessions.
+        - [Feature Qualifying] Fastest-lap bonus is not permitted for qualifying sessions.
       ```
     - **Log:** ``⛔ `/results config xml-import` into configuration Test Ladder refused for <you> — XML parse/validation failed: [Feature Qualifying] Fastest-lap bonus is not permitted for qualifying sessions.``
     - Nothing imported: the qualifying position 1 is not saved either.
@@ -455,7 +455,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
     - **Reply:**
       ```
       ❌ Points ordering validation failed:
-        • Config 'Test Ladder', Sprint Race: position 1 (5 pts) < position 2 (6 pts)
+        - Config 'Test Ladder', Sprint Race: position 1 (5 pts) < position 2 (6 pts)
       ```
     - **Log:** ``⛔ `/results config xml-import` into configuration Test Ladder refused for <you> — points ordering validation failed: Config 'Test Ladder', Sprint Race: position 1 (5 pts) < position 2 (6 pts)``
     - Nothing imported. Unlike `/results config session` (step 13), an import out of order is
@@ -951,7 +951,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       ✅ Updated in modification store: **Standard** Feature Race P2 → 40 pts.
       ⚠️ **Standard**'s Feature Race table is now out of order:
-        • position 1 (35 pts) < position 2 (40 pts)
+        - position 1 (35 pts) < position 2 (40 pts)
       A lower position cannot be worth as much as the one above it. The change has been staged, but this amendment cannot be approved on this table.
       ```
     - **Log:** as step 59, with `position: 2, points: 40 (was 27)`.
@@ -978,7 +978,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       Standard, Feature Race, fastest lap position limit: 15 → 10
 
       ⚠️ **These changes cannot be approved — the points would be out of order:**
-      • Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
+      - Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
       A lower position cannot be worth as much as the one above it. Repair the staged table, or `/results amend revert` to start again from the season's own.
 
       Approve these changes? **Keep it** leaves them staged, with amendment mode still on.
@@ -993,7 +993,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     - **Reply:**
       ```
       ❌ Amendment not approved — the points would be out of order:
-      • Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
+      - Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
       Nothing has been changed. The staged changes are still there to repair.
       ```
     - **Log:**

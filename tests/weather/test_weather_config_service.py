@@ -147,9 +147,9 @@ def test_deadlines_are_described_in_days_days_and_hours():
     config = WeatherPipelineConfig(phase_1_days=7, phase_2_days=3, phase_3_hours=6)
 
     assert describe_deadlines(config) == [
-        "  • Phase 1 deadline: 7 day(s) before race",
-        "  • Phase 2 deadline: 3 day(s) before race",
-        "  • Phase 3 deadline: 6h before race",
+        "  - Phase 1 deadline: 7 day(s) before race",
+        "  - Phase 2 deadline: 3 day(s) before race",
+        "  - Phase 3 deadline: 6h before race",
     ]
 
 

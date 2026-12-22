@@ -447,7 +447,7 @@ class RoundCog(commands.Cog):
             await refuse(
                 interaction,
                 f"\u26d4 **Round {rnd.round_number}** in **{div.name}** cannot be amended:\n"
-                + "\n".join(f"\u2022 {reason}" for reason in _verdict.refusals)
+                + "\n".join(f"- {reason}" for reason in _verdict.refusals)
                 + "\n\n**Nothing has been changed.**",
                 what=_round_amend_named(rnd.round_number, div.name),
                 reason="\n".join(_verdict.refusals),
@@ -481,12 +481,12 @@ class RoundCog(commands.Cog):
             # Discord timestamp and a format by its label.
             name = field_name(f_name)
             if isinstance(f_val, datetime):
-                summary_lines.append(f"  \u2022 `{name}` \u2192 {discord_ts(f_val)}")
+                summary_lines.append(f"  - `{name}` \u2192 {discord_ts(f_val)}")
                 continue
             shown: object = f_val
             if isinstance(f_val, RoundFormat):
                 shown = f_val.label
-            summary_lines.append(f"  \u2022 `{name}` \u2192 `{shown}`")
+            summary_lines.append(f"  - `{name}` \u2192 `{shown}`")
 
         # What the save adds to what was asked (`as_saved`): a round made a mystery round loses
         # its track, and the confirmation says so rather than leave it silent.
@@ -494,7 +494,7 @@ class RoundCog(commands.Cog):
         for f_name in as_saved(rnd, asked):
             if f_name not in asked and f_name == "track_name":
                 summary_lines.append(
-                    "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track"
+                    "  - `track` \u2192 none \u2014 a Mystery round names no track"
                 )
 
         # What the amendment costs, as the modules give it: the notes first (weather names the

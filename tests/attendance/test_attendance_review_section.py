@@ -15,14 +15,14 @@ from tests.support.switches import answer_switch
 
 _LINES = [
     "**Attendance Config**",
-    "  • RSVP notice: 5 day(s) before race",
-    "  • Last notice: 24h before deadline",
-    "  • Deadline: 2h before race",
-    "  • No-RSVP penalty: 1 pt(s)",
-    "  • Absent penalty: 2 pt(s)",
-    "  • No-show penalty: 3 pt(s)",
-    "  • Auto-reserve threshold: *(not set)*",
-    "  • Auto-sack threshold: 10 pts",
+    "  - RSVP notice: 5 day(s) before race",
+    "  - Last notice: 24h before deadline",
+    "  - Deadline: 2h before race",
+    "  - No-RSVP penalty: 1 pt(s)",
+    "  - Absent penalty: 2 pt(s)",
+    "  - No-show penalty: 3 pt(s)",
+    "  - Auto-reserve threshold: *(not set)*",
+    "  - Auto-sack threshold: 10 pts",
     "",
 ]
 

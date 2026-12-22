@@ -628,9 +628,9 @@ def grouped_notice_lines(notices: list[RenderNotice]) -> list[str]:
             # template's own key is named by neither: a league never reads it.
             if len(field_ids) == 1:
                 where = f"`{field_ids[0]}` — " if field_ids[0] else ""
-                lines.append(f"    • {where}{detail}")
+                lines.append(f"    - {where}{detail}")
             else:
-                lines.append(f"    • {detail} (×{len(field_ids)})")
+                lines.append(f"    - {detail} (×{len(field_ids)})")
     return lines
 
 

@@ -105,7 +105,7 @@ AMENDED = (
 )
 OUTSTANDING = (
     "❌ Cannot complete season — the following rounds are not yet finalised:\n"
-    "• Pro — Round 3 (Silverstone)\n• Pro — Round 4 (Silverstone)"
+    "- Pro — Round 3 (Silverstone)\n- Pro — Round 4 (Silverstone)"
 )
 UNFINISHED = (
     "❌ Cannot complete season — no round is outstanding, but these divisions have not finished: "
@@ -255,7 +255,7 @@ def _not_done(text: str) -> list[str]:
     """The bullets of the reply's "Not everything could be done" section, in order."""
     assert NOT_EVERYTHING in text, text
     section = text.split(NOT_EVERYTHING, 1)[1]
-    return [line[2:] for line in section.splitlines() if line.startswith("• ")]
+    return [line[2:] for line in section.splitlines() if line.startswith("- ")]
 
 
 def _logged(text: str) -> str:
@@ -1024,8 +1024,8 @@ async def test_the_list_of_outstanding_rounds_stops_at_twenty(tmp_path):
     interaction = await _asked(league)
 
     text = reply(interaction)
-    assert len([line for line in text.splitlines() if line.startswith("• ")]) == 20
-    assert "• Pro — Round 24 (Silverstone)" in text
+    assert len([line for line in text.splitlines() if line.startswith("- ")]) == 20
+    assert "- Pro — Round 24 (Silverstone)" in text
     assert "Round 25" not in text
     assert await season_end_changes(league) == []
 

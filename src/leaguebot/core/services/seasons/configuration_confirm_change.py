@@ -158,7 +158,7 @@ def configuration_confirm_change(
         )
         changed = SeasonFingerprint(areas=dict(ctx.payload["fingerprint"])).differs_from(current)
         if changed:
-            bullets = "\n".join(f"• {area}" for area in changed)
+            bullets = "\n".join(f"- {area}" for area in changed)
             return Verdict.refuse(
                 f"⛔ The season has changed since this review:\n{bullets}\n"
                 f"Run `/season config-review` again and confirm from the fresh report. "
@@ -176,7 +176,7 @@ def configuration_confirm_change(
             image_drawing=drawing,
         )
         if found:
-            bullets = "\n".join(f"• {fault}" for fault in found)
+            bullets = "\n".join(f"- {fault}" for fault in found)
             return Verdict.refuse(
                 f"⛔ The configuration cannot be confirmed:\n{bullets}\n"
                 "**Nothing has been confirmed.**",

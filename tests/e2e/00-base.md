@@ -244,7 +244,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
       ✅ Signup module enabled.
       Next steps — configure with:
-        • `/signup channel <channel>`
+        - `/signup channel <channel>`
       ```
       (The base and driver roles are not listed: steps 5 and 6 set them.)
     - **Log:** `<you> | /module enable signup | Success`
@@ -455,7 +455,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       **🏁 Driver Signups Are Open!**
 
       **Available time slots:**
-      • Monday 20:00 UTC
+      - Monday 20:00 UTC
 
       **Tracks:**
       No tracks specified
@@ -982,13 +982,13 @@ picture **reports** what it fell back on, as image notices:
   ```
   <you or the bot> | <the change> | Image render notices — <what was drawn>:
     Artwork not supplied by the league ×<n: how many>
-      • no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
-      • no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
+      - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
+      - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
   ```
   Each kind of notice is headed in plain words and never by a code, and no line names a template
   by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
   `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
-  not applied`. A notice met once names its field (``• `<field id>` — …``) and the heading carries
+  not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
   no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
   (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
   `Artwork not supplied by the league` heading and reads instead
@@ -1042,7 +1042,7 @@ there is one. Its reply, in every step below:
 ⚠️ **Image notices**
   **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
     Artwork not supplied by the league ×<n>
-      • <detail> (×<n>)
+      - <detail> (×<n>)
 ```
 
 with `, round <R>` left out for the calendar and the lineup. No line saying the season's
@@ -1055,7 +1055,7 @@ each picture that has notices, each headed by the picture's label:
 ```
 <you> | `/images test <kind>` | Image render notices — <label> — <division>, round <R>:
   Artwork not supplied by the league ×<n>
-    • <detail> (×<n>)
+    - <detail> (×<n>)
 Image render notices — <label of the next picture> — <division>, round <R>:
   …
 ```

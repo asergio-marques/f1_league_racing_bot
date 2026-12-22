@@ -299,7 +299,7 @@ def signup_off_change(
 
     def outcome(ctx: OutcomeContext) -> str:
         failed = _not_done(ctx.steps)
-        bullets = "".join(f"\n• {step}" for step in failed)
+        bullets = "".join(f"\n- {step}" for step in failed)
         if any(discarded(view) for view in ctx.steps if view.name == SWITCH_OFF):
             if ctx.payload["window"] is None:
                 return NOTHING_CHANGED

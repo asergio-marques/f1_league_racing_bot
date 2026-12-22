@@ -280,10 +280,10 @@ def points_amendment_change(
 
         ordering = await validate_modification_ordering(db_path, season_id)
         if ordering:
-            bullets = "\n• ".join(ordering)
+            bullets = "\n- ".join(ordering)
             return Verdict.refuse(
                 f"❌ Amendment not approved — the points would be out of order:\n"
-                f"• {bullets}\n"
+                f"- {bullets}\n"
                 f"Nothing has been changed. The staged changes are still there to repair.",
                 "\n".join(ordering),
             )
@@ -298,14 +298,14 @@ def points_amendment_change(
                 "changed** — not the season's points, not the staged changes, not amendment mode."
             )
         if faults.lines:
-            bullets = "\n• ".join(faults.lines)
+            bullets = "\n- ".join(faults.lines)
             repair = (
                 " Repair the channels above and review again."
                 if faults.kind is ApprovalFaultKind.CHANNELS else ""
             )
             return Verdict.refuse(
                 f"⛔ Amendment not approved — the result could not be published:\n"
-                f"• {bullets}\n"
+                f"- {bullets}\n"
                 f"**Nothing has been changed** — not the season's points, not the staged "
                 f"changes, not amendment mode. Approving rescores and reposts every round of "
                 f"every division, so it is refused entire rather than left half-published."

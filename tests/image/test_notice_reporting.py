@@ -73,7 +73,7 @@ def test_different_kinds_get_their_own_heading():
     ]
 
     lines = grouped_notice_lines(notices)
-    headings = [line.strip() for line in lines if not line.strip().startswith("•")]
+    headings = [line.strip() for line in lines if not line.strip().startswith("-")]
 
     assert len(headings) == 2, lines
     assert any(h.startswith("Artwork not supplied by the league") for h in headings)

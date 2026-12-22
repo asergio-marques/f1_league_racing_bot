@@ -396,7 +396,7 @@ async def test_every_bad_line_is_named_not_just_the_first(tmp_path):
     submitted = await _paste(league, "D", "bad\nalso bad\nstill bad")
 
     _not_asked(submitted)
-    assert said(submitted).count("•") == 3
+    assert said(submitted).count("- ") == 3
 
 
 async def test_a_bulk_slot_no_template_marks_is_called_out(tmp_path):
@@ -591,7 +591,7 @@ async def test_an_import_naming_one_tier_twice_under_two_spellings_stores_only_t
     assert any(
         "Division-1" in line and "Division 1" in line
         for line in reply.splitlines()
-        if "•" in line
+        if line.lstrip().startswith("- ")
     ), reply
     details = assert_one_line(league.bot, IMPORT)
     passed_over = details[details.index("passed over:") + 1:]

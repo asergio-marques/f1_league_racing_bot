@@ -362,7 +362,7 @@ def season_approval_change(
         )
         changed = SeasonFingerprint(areas=dict(ctx.payload["fingerprint"])).differs_from(current)
         if changed:
-            bullets = "\n".join(f"• {area}" for area in changed)
+            bullets = "\n".join(f"- {area}" for area in changed)
             return Verdict.refuse(
                 f"⛔ Your season has changed since this review, so the report above no longer "
                 f"describes it:\n{bullets}\n"
@@ -385,7 +385,7 @@ def season_approval_change(
             ctx.db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
         )
         if channels:
-            bullets = "\n".join(f"• {line}" for line in channels)
+            bullets = "\n".join(f"- {line}" for line in channels)
             return Verdict.refuse(
                 f"⛔ Season cannot be approved:\n{bullets}",
                 "the season cannot be approved:\n" + "\n".join(channels),
@@ -405,7 +405,7 @@ def season_approval_change(
             if fault:
                 return Verdict.refuse(
                     f"❌ Season cannot be approved — the image module is not correctly "
-                    f"configured:\n• {fault}",
+                    f"configured:\n- {fault}",
                     f"the image module is not correctly configured:\n{fault}",
                 )
         return Verdict.go()

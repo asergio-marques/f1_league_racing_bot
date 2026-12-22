@@ -680,7 +680,7 @@ async def test_the_roles_go_after_the_sack_is_saved_and_a_refused_one_is_reporte
     assert league.roles_held[LEWIS] == {PRO_ROLE, FERRARI_ROLE, LEAGUE_DRIVER_ROLE}
     assert last_said(lewis) == (
         "✅ **Lewis** has been sacked. Season assignments removed.\n"
-        f"⚠️ Done, but on Discord:\n• {problem}"
+        f"⚠️ Done, but on Discord:\n- {problem}"
     )
     assert _sack_lines(await log_lines(league)) == [
         f"{_sack_line('Lewis', LEWIS)}\n  not done: {_as_logged(problem)}", _sack_line("Max", MAX),

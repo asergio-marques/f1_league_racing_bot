@@ -75,7 +75,7 @@ def format_import_errors(errors: list[str]) -> str:
     characters is refused by Discord whole. The list is not cut to fit: whoever sends a long
     rejection divides it into parts.
     """
-    body = "\n".join(f"  • {error}" for error in errors)
+    body = "\n".join(f"  - {error}" for error in errors)
     return (
         f"❌ Import rejected — {len(errors)} problem(s). "
         f"**No rounds were added.**\n{body}"

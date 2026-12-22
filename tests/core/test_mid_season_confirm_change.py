@@ -174,7 +174,7 @@ def _refusal_lines(league: Any) -> list[str]:
 def _not_done(text: str) -> list[str]:
     assert NOT_EVERYTHING in text, text
     section = text.split(NOT_EVERYTHING, 1)[1]
-    return [line[2:] for line in section.splitlines() if line.startswith("• ")]
+    return [line[2:] for line in section.splitlines() if line.startswith("- ")]
 
 
 def _told(league: Any, text: str) -> int:
@@ -245,7 +245,7 @@ _REFUSALS = {
         "**Pro**'s lineup channel is no longer on the server — `/division lineup-channel`.",
     ),
     "the rasteriser gone": (_lose_rasteriser, {"images": True},
-                            "• Inkscape is not installed on this host."),
+                            "- Inkscape is not installed on this host."),
 }
 
 

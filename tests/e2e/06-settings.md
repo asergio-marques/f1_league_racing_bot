@@ -199,9 +199,9 @@ Each view answers you alone and writes nothing to the log channel.
    - **Reply:**
      ```
      **Weather deadlines**
-       • Phase 1 deadline: 5 day(s) before race
-       • Phase 2 deadline: 2 day(s) before race
-       • Phase 3 deadline: 2h before race
+       - Phase 1 deadline: 5 day(s) before race
+       - Phase 2 deadline: 2 day(s) before race
+       - Phase 3 deadline: 2h before race
      ```
      the packaged defaults, which the base never changed.
    - **Log:** nothing.
@@ -964,7 +964,7 @@ opens and closes mid-season (steps 68 to 70).
         **🏁 Driver Signups Are Open!**
 
         **Available time slots:**
-        • Monday 20:00 UTC
+        - Monday 20:00 UTC
 
         **Tracks:**
         No tracks specified

@@ -234,7 +234,7 @@ async def warning_items_on(
     division_name: str | None = None,
 ) -> list[str]:
     """One line for each driver the change concerning *subject_round_id* sanctions in the
-    division: ``• <@id> (name) — 7 points, limit 6: approving moves them to Reserve.``, or, where
+    division: ``- <@id> (name) — 7 points, limit 6: approving moves them to Reserve.``, or, where
     the subject is the division's last round and nobody is sanctioned, one for each driver it would
     otherwise have sanctioned, saying no sanction applies. Empty where no limit is set or nobody
     reaches one. *division_name* names the division in a penalty change's line, which can cover
@@ -273,12 +273,12 @@ async def warning_items_on(
         total = projected[read_at][profile_id]
         if last_round:
             items.append(
-                f"• {driver} — {_points(total)}, limit {limit}; no sanction applies, this being "
+                f"- {driver} — {_points(total)}, limit {limit}; no sanction applies, this being "
                 "the division's last round."
             )
         else:
             items.append(
-                f"• {driver} — {_points(total)}, limit {limit}: "
+                f"- {driver} — {_points(total)}, limit {limit}: "
                 f"{_clause(sanction, mode=mode, division_name=division_name)}"
             )
     return items

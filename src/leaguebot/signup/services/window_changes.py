@@ -233,7 +233,7 @@ def window_open_change(
         if missing:
             return Verdict.refuse(
                 "❌ Signups cannot be opened until the signup module's configuration is "
-                "put right:\n" + "\n".join(f"  • {m}" for m in missing),
+                "put right:\n" + "\n".join(f"  - {m}" for m in missing),
                 reason="the signup module's configuration is not put right: " + "; ".join(missing),
             )
         if not await signup.get_slots():
@@ -865,7 +865,7 @@ def window_close_change(
                 "⚠️ Signups were not closed: a job of the close could not be done and was "
                 "discarded. Run `/signup close` again."
             )
-            return text + "".join(f"\n• {step}" for step in failed)
+            return text + "".join(f"\n- {step}" for step in failed)
         text = "✅ Signups closed."
         if ctx.payload["confirmed"]:
             text += (
@@ -875,7 +875,7 @@ def window_close_change(
         if failed:
             text += (
                 "\n⚠️ The window is closed, but not every step succeeded:\n"
-                + "\n".join(f"• {step}" for step in failed)
+                + "\n".join(f"- {step}" for step in failed)
             )
         return text
 

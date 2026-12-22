@@ -493,7 +493,7 @@ class WizardService:
         )
         lap_lines = (
             "\n".join(
-                f"  • {(track_name_map or {}).get(tid, tid)}: `{t}`"
+                f"  - {(track_name_map or {}).get(tid, tid)}: `{t}`"
                 for tid, t in record.lap_times.items()
             )
             if record.lap_times else "  (none required)"

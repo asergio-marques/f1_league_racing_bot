@@ -76,7 +76,7 @@ async def post_information(
     if tracks:
         async with get_connection(bot.db_path) as db:
             names = await track_service.get_track_name_map(db)
-        tracks_display = "\n".join(f"• {names[each]}" for each in tracks)
+        tracks_display = "\n".join(f"- {names[each]}" for each in tracks)
     else:
         tracks_display = "No tracks specified"
     settings = await signup.get_settings()
@@ -92,7 +92,7 @@ async def post_information(
     text = (
         "**🏁 Driver Signups Are Open!**\n\n"
         "**Available time slots:**\n"
-        + "\n".join(f"• {s.display_label}" for s in slots)
+        + "\n".join(f"- {s.display_label}" for s in slots)
         + f"\n\n**Tracks:**\n{tracks_display}"
         + f"\n\n**Time type:** {time_type}"
         + f"\n**Time image proof:** {'Required' if settings.time_image_required else 'Not required'}"

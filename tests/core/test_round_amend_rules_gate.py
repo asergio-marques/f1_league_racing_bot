@@ -304,23 +304,23 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
 @pytest.mark.parametrize(("kwargs", "line"), [
     pytest.param(
         {"scheduled_at": "2099-06-21T18:00:00"},
-        f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
+        f"  - `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-no-zone",
     ),
     pytest.param(
         {"scheduled_at": "2099-06-21T20:00:00+02:00"},
-        f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
+        f"  - `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-a-zone",
     ),
-    pytest.param({"format": "sprint"}, "  • `format` → `Sprint`", id="a-new-format"),
+    pytest.param({"format": "sprint"}, "  - `format` → `Sprint`", id="a-new-format"),
     pytest.param(
         {"track": NEW_TRACK, "format": "NORMAL"},
-        "  • `format` → `Normal`",
+        "  - `format` → `Normal`",
         id="a-format-given-with-the-value-it-holds",
     ),
     pytest.param(
         {"format": "MYSTERY"},
-        "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track",
+        "  - `track` \u2192 none \u2014 a Mystery round names no track",
         id="a-round-made-a-mystery-round-loses-its-track",
     ),
 ])
@@ -328,11 +328,11 @@ async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_pa
     """The season is active, with attendance off, and round 1 a month out with nothing drawn. A
     manager amends it. The confirmation offered names each field in words and each new value as a
     league reads it: a new moment, typed with no zone or as 20:00 at +02:00, as the Discord
-    timestamp of 21 June 2099, 18:00 UTC, "• `time` → <t:…:F>", never `scheduled_at` or the moment
+    timestamp of 21 June 2099, 18:00 UTC, "- `time` → <t:…:F>", never `scheduled_at` or the moment
     as text; a format, whether new or the one the round already holds given beside
-    a new circuit, by its label, "• `format` → `Sprint`", never as ``RoundFormat.SPRINT``. A round
+    a new circuit, by its label, "- `format` → `Sprint`", never as ``RoundFormat.SPRINT``. A round
     at Bahrain International Circuit made a mystery round loses its track, and the confirmation
-    says so beneath the values asked: "• `track` → none — a Mystery round names no track"."""
+    says so beneath the values asked: "- `track` → none — a Mystery round names no track"."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     interaction = _interaction()
 
@@ -357,7 +357,7 @@ async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
+        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1, Phase 2 for this round."
     )
 
@@ -373,7 +373,7 @@ async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_pa
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `track` \u2192 `Silverstone Circuit`"
+        "  - `track` \u2192 `Silverstone Circuit`"
     )
     assert _offered_a_confirmation(interaction)
 
@@ -393,7 +393,7 @@ async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
+        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw Phase 1, Phase 2 for this round."
     )
 
@@ -419,7 +419,7 @@ async def test_the_summary_does_not_claim_to_withdraw_a_forecast_that_stands(tmp
     # Word for word, the round's new time given as a Discord timestamp.
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `time` \u2192 {_stamp(nearer)}\n"
+        f"  - `time` \u2192 {_stamp(nearer)}\n"
         "\n\u26a0\ufe0f The forecasts already posted for this round will stand."
     )
 
@@ -473,7 +473,7 @@ async def test_the_check_in_warnings_follow_the_forecasts_line(tmp_path, called,
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 3, 7, 5, 6))}\n"
+        f"  - `time` \u2192 {_stamp(datetime(2031, 3, 7, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 2 for this round.\n"
         + warning
     )
@@ -550,7 +550,7 @@ async def test_every_refusal_is_given_in_today_s_order(
 
     assert _reply(interaction) == (
         "\u26d4 **Round 1** in **Div A** cannot be amended:\n"
-        + "\n".join(f"\u2022 {reason}" for reason in refusals)
+        + "\n".join(f"- {reason}" for reason in refusals)
         + "\n\n**Nothing has been changed.**"
     )
     assert not _offered_a_confirmation(interaction)
@@ -560,15 +560,15 @@ async def test_every_refusal_is_given_in_today_s_order(
     pytest.param(
         {},
         "\u26d4 **Round 1** in **Div A** cannot be amended:\n"
-        f"\u2022 {_TRACK_DRAWN}\n\n**Nothing has been changed.**",
+        f"- {_TRACK_DRAWN}\n\n**Nothing has been changed.**",
         id="with-its-moment-standing-it-is-refused",
     ),
     pytest.param(
         {"scheduled_at": "2031-04-03T05:06:00"},
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 3, 5, 6))}\n"
-        "  \u2022 `format` \u2192 `Mystery`\n"
-        "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track\n"
+        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 3, 5, 6))}\n"
+        "  - `format` \u2192 `Mystery`\n"
+        "  - `track` \u2192 none \u2014 a Mystery round names no track\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
         id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
     ),

@@ -29,7 +29,7 @@ def test_a_long_list_of_failures_is_summed_up_in_the_reply():
     lines = cns.failure_lines(failures)
     assert len(lines) < 2000
     assert "and 22 more" in lines
-    assert lines.count("  • ") == cns.MAX_LINES + 1
+    assert lines.count("  - ") == cns.MAX_LINES + 1
 
 
 def test_the_log_names_every_failure_in_full():

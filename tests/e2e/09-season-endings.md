@@ -327,7 +327,7 @@ one never signed up.
     - **Ack:** `Opening signups`
     - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
     - **Posts** (`#signup`): a plain message headed `**🏁 Driver Signups Are Open!**` with its
-      **Sign Up** button, pinging `@Members`, its time slot the Fixture's `• Monday 20:00 UTC`, which the cancellation
+      **Sign Up** button, pinging `@Members`, its time slot the Fixture's `- Monday 20:00 UTC`, which the cancellation
       kept with the rest of the signup module's settings. The `🔒 Signups are now closed.` notice
       the base's close left in `#signup` is deleted, where an earlier spec has not already taken it
       down (`02-roster-changes.md` step 57 does); a notice already gone is passed over silently.
@@ -660,7 +660,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       No channel deleted: the bot deletes only the channels it created, a signup wizard's or a
       round's results submission or amendment channel, and no round was run and no signup
       window opened. Where a channel could not be cleaned, `These could not be cleaned:` and a
-      line `• <fault>` for each follow.
+      line `- <fault>` for each follow.
     - **Discord:** every message **of the bot's** is deleted from the channels it posts to, in
       every season: the lineups, calendars, standings and attendance sheets of `00-base.md`
       step 37, the cancellation notices of step 5, and every line in `#bot-log`. A message of

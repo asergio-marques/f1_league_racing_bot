@@ -1623,7 +1623,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         warning of the sanction approving applies:
         ```
         **Attendance limits reached on approval (1):**
-        • <@9000000000000000016> (Pim Prasert) — 5 points, limit 5: approving moves them to Reserve.
+        - <@9000000000000000016> (Pim Prasert) — 5 points, limit 5: approving moves them to Reserve.
         ```
         Dirk Dekker's 4 is short of it, and Willem Wouters, a reserve, is never named. Every
         redraw of the review below keeps the warning last.
@@ -1641,7 +1641,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       ✅ **No penalties staged.** Approve to move on to the appeals with no penalty applied.
 
       **Attendance limits reached on approval (1):**
-      • <@9000000000000000016> (Pim Prasert) — 5 points, limit 5: approving moves them to Reserve.
+      - <@9000000000000000016> (Pim Prasert) — 5 points, limit 5: approving moves them to Reserve.
       ```
     - **Log:**
       ```
@@ -1708,7 +1708,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Posts:** the review gains, beneath the staged penalties and a blank line,
       ```
       **Staged Attendance Pardons (1):**
-        • <@9000000000000000023> (Willem Wouters) — **No-show** *(justification logged)*  ← Remove Pardon #1 below
+        - <@9000000000000000023> (Willem Wouters) — **No-show** *(justification logged)*  ← Remove Pardon #1 below
       ```
       and a button to remove it, the warning of step 72 still beneath: a reserve's pardon moves
       no full-time driver's total.
@@ -1977,8 +1977,8 @@ same two pastes.
     ending with the warning of the sanctions approving applies:
     ```
     **Attendance limits reached on approval (2):**
-    • <@9000000000000000037> (Kai Kimura) — 5 points, limit 3: approving sacks them from every seat in every division.
-    • <@9000000000000000039> (Marco Moretti) — 3 points, limit 3: approving sacks them from every seat in every division.
+    - <@9000000000000000037> (Kai Kimura) — 5 points, limit 3: approving sacks them from every seat in every division.
+    - <@9000000000000000039> (Marco Moretti) — 3 points, limit 3: approving sacks them from every seat in every division.
     ```
 
 93. **Do:** press **🔄 Resubmit Initial Results** on the review. It asks no
@@ -2032,14 +2032,14 @@ same two pastes.
     - **Posts:** the review gains
       ```
       **Staged Attendance Pardons (1):**
-        • <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
+        - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
       ```
     - **Log:** as step 77, with `pardon: No-RSVP`,
       `driver: <@9000000000000000037> | round: 2 (Division 2)` and the justification.
 
     A No-RSVP pardon waives the no-RSVP penalty alone: Kai Kimura did not race, and his absent
     penalty stands. The warning beneath is redrawn counting it, Kai Kimura still on the limit:
-    `• <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.`
+    `- <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.`
 
 96. **An absence pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
     `Marco Moretti`, pardon `Absence`, justification `Declined for a hospital appointment`; submit.
@@ -2049,11 +2049,11 @@ same two pastes.
     - **Posts:** the review's pardons now
       ```
       **Staged Attendance Pardons (2):**
-        • <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
-        • <@9000000000000000039> (Marco Moretti) — **Absence** *(justification logged)*  ← Remove Pardon #2 below
+        - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
+        - <@9000000000000000039> (Marco Moretti) — **Absence** *(justification logged)*  ← Remove Pardon #2 below
 
       **Attendance limits reached on approval (1):**
-      • <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
+      - <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
       ```
       Marco Moretti is no longer named: the pardon keeps him under the limit.
     - **Log:** as step 95, with `pardon: Absence` and Marco Moretti's id.
@@ -2066,11 +2066,11 @@ same two pastes.
     ✅ **No penalties staged.**
 
     **Staged Attendance Pardons (2):**
-      • <@9000000000000000037> (Kai Kimura) — **No-RSVP**
-      • <@9000000000000000039> (Marco Moretti) — **Absence**
+      - <@9000000000000000037> (Kai Kimura) — **No-RSVP**
+      - <@9000000000000000039> (Marco Moretti) — **Absence**
 
     **Attendance limits reached on approval (1):**
-    • <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
+    - <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
 
     Approve to move on to the appeals with no penalty applied and these pardons granted.
     ```
@@ -2388,10 +2388,10 @@ before Division 1's last notice.
      ending with the warning, the drivers in the order they were placed:
      ```
      **Attendance limits reached on approval (4):**
-     • <@9000000000000000001> (Adam Archer) — 3 points, limit 3; no sanction applies, this being the division's last round.
-     • <@9000000000000000004> (Dirk Dekker) — 4 points, limit 3; no sanction applies, this being the division's last round.
-     • <@9000000000000000009> (Ian Irwin) — 3 points, limit 3; no sanction applies, this being the division's last round.
-     • <@9000000000000000016> (Pim Prasert) — 5 points, limit 3; no sanction applies, this being the division's last round.
+     - <@9000000000000000001> (Adam Archer) — 3 points, limit 3; no sanction applies, this being the division's last round.
+     - <@9000000000000000004> (Dirk Dekker) — 4 points, limit 3; no sanction applies, this being the division's last round.
+     - <@9000000000000000009> (Ian Irwin) — 3 points, limit 3; no sanction applies, this being the division's last round.
+     - <@9000000000000000016> (Pim Prasert) — 5 points, limit 3; no sanction applies, this being the division's last round.
      ```
      Pim Prasert, in Reserve and placed into no seat this round, is named on his total after
      Round 2.
@@ -2468,7 +2468,7 @@ sacks.
        ```
        ✅ Attendance of **Division 1** recalculated from round 1 on.
        Sanctions applied:
-       • <@9000000000000000016> (Pim Prasert) — autosack
+       - <@9000000000000000016> (Pim Prasert) — autosack
        Their announcements follow on the change queue.
        ```
        followed, where a picture drew with notices, by a blank line and a `⚠️ **Image notices**`
@@ -2583,12 +2583,12 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
      - **Reply:**
        ```
        ❌ Cannot complete season — the following rounds are not yet finalised:
-       • Division 2 — Round 3 (Circuit Zandvoort)
+       - Division 2 — Round 3 (Circuit Zandvoort)
        ```
      - **Log:**
        ```
        ⛔ `/season complete` refused for <you> — Cannot complete season — the following rounds are not yet finalised:
-       • Division 2 — Round 3 (Circuit Zandvoort)
+       - Division 2 — Round 3 (Circuit Zandvoort)
        ```
      - Nothing posted, nothing changed.
 
@@ -2623,7 +2623,7 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
      - **Posts** (submission channel): your message marked ⏳, then
        ```
        ❌ Validation failed:
-       • Row 20: driver <@9000000000000000044> has a lap gap (+x Laps) but appears after a DNF entry. Finishing order must be: lead-lap finishers first, then lapped drivers (+x Laps), then DNS/DNF/DSQ.
+       - Row 20: driver <@9000000000000000044> has a lap gap (+x Laps) but appears after a DNF entry. Finishing order must be: lead-lap finishers first, then lapped drivers (+x Laps), then DNS/DNF/DSQ.
        Please correct and resubmit.
        ```
        and the Race prompt again. No choice of configuration: nothing was taken.

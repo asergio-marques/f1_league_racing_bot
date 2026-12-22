@@ -120,7 +120,7 @@ def _halt(
     """The halt for the unusable channels: the reply the member reads, closing on *command* to run
     again, and the reason the ⛔ line states."""
     bullets = "\n".join(
-        f"• {_whose(kept)} <#{kept.channel_id}>: {', '.join(missing)}"
+        f"- {_whose(kept)} <#{kept.channel_id}>: {', '.join(missing)}"
         for kept, missing, _ways in unusable
     )
     reply = (
@@ -182,7 +182,7 @@ def kept_channels_check(
                 if presence.state is not PresenceState.GONE:
                     continue
                 said = "is no longer on the server"
-            named.append(f"• {_whose(each)} — `{each.command}`")
+            named.append(f"- {_whose(each)} — `{each.command}`")
             details.append(f"{_whose(each)} {said} — `{each.command}`")
         if unusable:
             return StepResult(result={HALTED: _halt(unusable, command)})

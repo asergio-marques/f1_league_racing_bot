@@ -223,9 +223,9 @@ the check-in timings may not, so they are read as they stand.
    - **Reply:**
      ```
      **Weather deadlines**
-       • Phase 1 deadline: 5 day(s) before race
-       • Phase 2 deadline: 2 day(s) before race
-       • Phase 3 deadline: 2h before race
+       - Phase 1 deadline: 5 day(s) before race
+       - Phase 2 deadline: 2 day(s) before race
+       - Phase 3 deadline: 2h before race
      ```
      the packaged defaults, which the base never changed.
    - **Log:** nothing; it is a view.
@@ -678,11 +678,11 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       ```
       ⚠️ **Disabling Results & Standings destroys this season's results.**
       The season is running, and switching the module off does not pause it. If you continue:
-      • every classification recorded this season is deleted, and every standing computed from them;
-      • every results and standings message already posted is removed from its channel;
-      • every penalty and appeal verdict already announced is removed from the verdicts channel, with the banner heading it;
-      • every round still waiting on results, report verdicts or appeal verdicts is closed as final with no results;
-      • no further results are collected for the rest of the season.
+      - every classification recorded this season is deleted, and every standing computed from them;
+      - every results and standings message already posted is removed from its channel;
+      - every penalty and appeal verdict already announced is removed from the verdicts channel, with the banner heading it;
+      - every round still waiting on results, report verdicts or appeal verdicts is closed as final with no results;
+      - no further results are collected for the rest of the season.
       **None of this can be undone**, and the module cannot be switched back on until the season ends.
       Your points configurations, the season's copy of them, and every division's channels are kept, and so are any auto-sack and auto-reserve announcements in the verdicts channel.
       ```
@@ -955,9 +955,9 @@ while it was off is then read back against Part B.
     - **Reply**, with two buttons, **🔌 Disable both** and **Keep it**:
       ```
       ⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and cannot run alone. If you continue:
-      • every check-in call, reminder and deadline still to come will stop;
-      • every check-in call still posted is replaced by a note that it is no longer valid;
-      • Attendance cannot be switched back on once a season's placements are confirmed.
+      - every check-in call, reminder and deadline still to come will stop;
+      - every check-in call still posted is replaced by a note that it is no longer valid;
+      - Attendance cannot be switched back on once a season's placements are confirmed.
       Its settings and every division's check-in and attendance channels are kept for when it is switched back on; any channel deleted or put to another use meanwhile will be named, for you to set again.
       ```
       No paragraph about destroying the season's results: no season is running.
@@ -1151,7 +1151,7 @@ to be answered, and the restore that follows is not hindered.
       - then a message reads:
         ```
         ⛔ **The configuration cannot be confirmed yet.**
-        • No points configuration is attached to this season — `/results config append`.
+        - No points configuration is attached to this season — `/results config append`.
         Put these right, then run `/season config-review` again.
         ```
       - no question, and no **✅ Confirm configuration** button. Do not attach a configuration to
