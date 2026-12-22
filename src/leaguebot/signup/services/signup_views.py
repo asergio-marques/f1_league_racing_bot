@@ -1,6 +1,6 @@
 """The views a signup's jobs post and the buttons they carry, beside the jobs that post them.
 
-The sign-up button, the wizard's question buttons, the withdrawal button, and the admin review's
+The sign-up button, the wizard's question buttons and teammate menu, the withdrawal button, and the admin review's
 Approve / Request Changes / Reject and correction buttons live here, with the helpers and the
 state they use, so a signup job imports no cog (docs/design/architecture.md, "How modules and
 core fit together"). The cogs register them and the wizard posts them.
@@ -50,10 +50,10 @@ log = logging.getLogger(__name__)
 
 #: The `custom_id` of the Cancel Signup button the first question carries.
 WITHDRAW_ID = "withdraw_button"
-#: What the `custom_id` of every other button of a question begins with, one prefix a question:
-#: the platform's, the driver type's, the teams', the teammate's and the notes'. Each question's
-#: buttons, its Cancel Signup among them, build their ids from its prefix, so a button cannot
-#: leave the set a closing takes down. The ids are what a restart re-registers the views by and
+#: What the `custom_id` of every other button or menu of a question begins with, one prefix a
+#: question: the platform's, the driver type's, the teams', the teammate's and the notes'. Each
+#: question's buttons and menu, its Cancel Signup among them, build their ids from its prefix, so
+#: none can leave the set a closing takes down. The ids are what a restart re-registers the views by and
 #: are never changed.
 PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
 TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
@@ -64,6 +64,10 @@ QUESTION_PREFIXES = (
 #: teammate's No Preference and the notes' No Notes.
 TEAMMATE_NO_PREFERENCE_ID = f"{TEAMMATE_PREFIX}nopref"
 NO_NOTES_ID = f"{NOTES_PREFIX}button"
+#: The `custom_id` of the teammate question's member menu, and the placeholder it shows, by which
+#: the log channel names it.
+TEAMMATE_PICK_ID = f"{TEAMMATE_PREFIX}pick"
+_PICK_PLACEHOLDER = "Pick a member"
 #: The `custom_id` of the review panel's three buttons.
 APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
 REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
@@ -81,8 +85,8 @@ def is_review_button(custom_id: str | None) -> bool:
 
 
 def is_signup_channel_button(custom_id: str | None) -> bool:
-    """Whether *custom_id* is that of a button the bot posts in a driver's signup channel to
-    collect, review or correct a signup: any button of a question, the review panel's, or one of
+    """Whether *custom_id* is that of a button or menu the bot posts in a driver's signup channel
+    to collect, review or correct a signup: any button or menu of a question, the review panel's, or one of
     a correction's field choices. The Sign Up button, which stands in the signup channel proper,
     is not one. This is the one place those ids are told apart from the rest: a signup's closing
     takes down every button it names."""
@@ -750,8 +754,11 @@ async def _refuse_wizard_button(
     label: str,
     reply: str,
     drivers: "DriverService | None",
+    *,
+    control: str = "button",
 ) -> None:
-    """Turn a press on a signup wizard's button away with *reply*, and record it.
+    """Turn a press on a signup wizard's button (or *control*, "menu") away with *reply*, and
+    record it.
 
     The line names the button and whose wizard it sits on, "the “Steam” button of Alex's signup
     wizard", and the member who pressed it (`refuse`). *owner_id* is the wizard's driver, None
@@ -760,17 +767,19 @@ async def _refuse_wizard_button(
     await refuse(
         interaction,
         reply,
-        what=f"the “{label}” button of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard",
+        what=f"the “{label}” {control} of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard",
     )
 
 
 async def _not_for_you(
     interaction: discord.Interaction, owner_id: str | None, label: str,
-    drivers: "DriverService | None",
+    drivers: "DriverService | None", *, control: str = "button",
 ) -> None:
-    """Refuse a press by somebody who does not own the wizard the button is on."""
+    """Refuse a use of a button (or *control*, "menu") by somebody who does not own the wizard it
+    is on."""
     await _refuse_wizard_button(
-        interaction, owner_id, label, "⛔ This button is not for you.", drivers
+        interaction, owner_id, label, f"⛔ This {control} is not for you.", drivers,
+        control=control,
     )
 
 
@@ -808,19 +817,22 @@ async def _answer(
     button: str,
     value: str | None,
     drivers: "DriverService | None",
+    *,
+    control: str = "button",
 ) -> None:
-    """Ask the queue to take the answer a wizard button names (`signup.answer`): the press is
+    """Ask the queue to take the answer a wizard button or menu (*control*) names (`signup.answer`): the press is
     acknowledged privately and the acknowledgement updated with what became of it. The answer is
     judged, by the change's check, when the queue reaches it: a step already answered, a team
     already picked, and a wizard gone are refused then, the line naming the button and the
     driver's signup wizard. *queue* is the change queue the view was handed when it was built;
-    *button* is the kind `wizard_answers.judge_button` knows, *value* what the button names and
+    *button* is the kind `wizard_answers.judge_button` knows, *value* what the button names (or the
+    picked member's account id) and
     *drivers* names a fake driver whose wizard it is. The payload carries the id of the question
     the button sits on (``answered_message_id``), for the answer's job to take its answer buttons
     off, leaving Cancel Signup."""
     if queue is None:
         raise RuntimeError("a signup view was built with no change queue to ask")
-    named = f"the “{label}” button of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
+    named = f"the “{label}” {control} of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
     question = getattr(interaction.message, "id", None)
     await queue.ask(
         "signup.answer",
@@ -1176,3 +1188,31 @@ class NoPreferenceTeammateView(WizardStepView):
             await _not_for_you(interaction, _user_id, "Cancel Signup", self._drivers)
             return
         await _withdraw(interaction, self._queue, _user_id, self._drivers)
+
+
+class PickTeammateView(NoPreferenceTeammateView):
+    """The teammate question's view for a real driver: a menu of the server's members above No
+    Preference and Cancel Signup. A fake driver is no member of the server, so its teammate is
+    typed, on `NoPreferenceTeammateView`.
+
+    It carries that view's two buttons under their ids, so registering this view at start-up
+    answers both forms of the question after a restart. The menu is declared by the decorator:
+    added with `add_item`, it would not fit above the inherited buttons."""
+
+    @discord.ui.select(
+        cls=discord.ui.UserSelect, placeholder=_PICK_PLACEHOLDER, min_values=1, max_values=1,
+        row=0, custom_id=TEAMMATE_PICK_ID,
+    )
+    async def pick_member(
+        self, interaction: discord.Interaction, menu: discord.ui.UserSelect
+    ) -> None:
+        _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
+        if _user_id is None or not await self._may_answer(interaction, _user_id):
+            await _not_for_you(
+                interaction, _user_id, _PICK_PLACEHOLDER, self._drivers, control="menu"
+            )
+            return
+        await _answer(
+            interaction, self._queue, _user_id, _PICK_PLACEHOLDER, "teammate",
+            str(menu.values[0].id), self._drivers, control="menu",
+        )

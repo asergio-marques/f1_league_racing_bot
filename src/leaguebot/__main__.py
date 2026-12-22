@@ -1458,7 +1458,7 @@ async def build(settings: Settings) -> LeagueBot:
         PlatformButtonView,
         DriverTypeButtonView,
         PreferredTeamsButtonView,
-        NoPreferenceTeammateView,
+        PickTeammateView,
     )
     from leaguebot.signup.services.signup_views import AdminReviewView, CorrectionParameterView
     from leaguebot.attendance.cogs.check_in_buttons import RsvpView
@@ -1488,7 +1488,8 @@ async def build(settings: Settings) -> LeagueBot:
             None, bot.change_queue, signup=bot.signup_module_service,
             config=bot.config_service, drivers=bot.driver_service,
         ),
-        NoPreferenceTeammateView(
+        # registers the member menu, and nopref + cancel for the typed form too
+        PickTeammateView(
             None, bot.change_queue, signup=bot.signup_module_service,
             config=bot.config_service, drivers=bot.driver_service,
         ),

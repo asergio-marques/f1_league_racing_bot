@@ -76,7 +76,6 @@ async def test_build_returns_every_service_complete(tmp_path):
     assert not hasattr(bot.wizard_service, "set_bot")
 
 
-@pytest.mark.xfail(strict=True, reason="#864: the member picker is not registered")
 async def test_the_builder_registers_the_teammate_picker_s_view(tmp_path):
     """Straight after `build` the bot answers the teammate question's controls on a message posted
     before it started: one registered view carries the member picker, No Preference and Cancel

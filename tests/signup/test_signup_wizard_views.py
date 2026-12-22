@@ -337,7 +337,6 @@ async def test_another_member_cannot_cancel_from_the_teammate_step():
     queue.ask.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 async def test_another_member_cannot_pick_a_driver_s_teammate():
     """The driver's teammate question stands with its member picker. Another member who can see
     the channel picks somebody on it: they are told it is not for them, nothing is asked of the
@@ -399,8 +398,7 @@ CANCELS = [
     ("DriverTypeButtonView", "cancel"),
     ("PreferredTeamsButtonView", "_cancel_callback"),
     ("NoPreferenceTeammateView", "cancel"),
-    pytest.param("PickTeammateView", "cancel",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+    ("PickTeammateView", "cancel"),
 ]
 
 #: The reason a press of Cancel Signup is refused where the signup has already ended (S5-A6).
@@ -520,10 +518,8 @@ async def test_each_driver_type_button_reports_its_own_type(tmp_path, button, dr
 
 @pytest.mark.parametrize("view_name, registered", [
     pytest.param("NoPreferenceTeammateView", False, id="typed form"),
-    pytest.param("PickTeammateView", False, id="picker",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
-    pytest.param("PickTeammateView", True, id="picker posted before a restart",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+    pytest.param("PickTeammateView", False, id="picker"),
+    pytest.param("PickTeammateView", True, id="picker posted before a restart"),
 ])
 async def test_no_preference_answers_the_teammate_question(tmp_path, view_name, registered):
     """Kimi, at the teammate question, presses No Preference: on the form of the question a fake
@@ -585,8 +581,7 @@ def _button_ids(message: Any) -> list[str]:
                  id="teammate No Preference"),
     pytest.param("COLLECTING_PREFERRED_TEAMMATE", "PickTeammateView", "no_preference",
                  lambda draft, state: state != "COLLECTING_PREFERRED_TEAMMATE",
-                 id="teammate No Preference beside the picker",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+                 id="teammate No Preference beside the picker"),
     pytest.param("COLLECTING_NOTES", "NoNotesButtonView", "no_notes_button",
                  lambda draft, state: state != "COLLECTING_NOTES", id="No Notes"),
 ])
@@ -732,7 +727,6 @@ async def test_a_button_on_a_step_already_answered_is_refused_and_recorded(
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 async def test_a_pick_on_a_teammate_question_already_answered_is_refused_and_recorded(tmp_path):
     """Kimi has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
     teammate question's picker, where he picks Max, who has left the server. He is told privately
