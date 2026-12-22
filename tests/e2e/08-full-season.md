@@ -125,6 +125,13 @@ nothing is recalculated.
    Setting a threshold judges nobody: it is judged at each report approval from here on. A
    division's last round sanctions nobody, so a limit meant to bite has to be reached before it.
 
+   **The timings are fixed by now, though.** **Then do:** `/attendance config rsvp-deadline hours:3`
+
+   **Expect:**
+   - **Reply:** `❌ Attendance configuration cannot be changed once a season's placements are confirmed.`
+   - **Log:** ``⛔ `/attendance config rsvp-deadline` refused for <you> — Attendance configuration cannot be changed once a season's placements are confirmed.``
+   - Nothing changed.
+
 ### A second seat
 
 3. **One driver, two divisions.** Kevin Keller holds a confirmed seat in Division 1, so mid-season
@@ -1433,7 +1440,16 @@ ahead of the two teams with an empty seat.
         staged: Penalty +5s for <@9000000000000000002> in Sprint Race
       ```
 
-43. **A no-show pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
+43. **A pardon of the wrong kind, then the right one.** **Do:** press **🏳️ Attendance Pardon**;
+    driver `Ian Irwin`, pardon `No-show`, justification `Family emergency`; submit.
+
+    **Expect:**
+    - **Reply:** `❌ No-show pardon rejected: <@9000000000000000009> (Ian Irwin) answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
+    - **Log:** `⛔ the “Attendance Pardon” form refused for <you> — No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
+    - Nothing staged. Ian Irwin answered tentative and missed the race: his is an absence, which
+      this round leaves to stand.
+
+    **Then do:** press **🏳️ Attendance Pardon**; driver
     `Willem Wouters`, pardon `No-show`, justification `Placed for Victor Vance, who raced after all`;
     submit.
 
