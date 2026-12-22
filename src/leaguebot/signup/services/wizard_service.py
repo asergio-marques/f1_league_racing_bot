@@ -3,8 +3,9 @@
 The wizard itself runs as changes on the change queue (`wizard_changes`, `wizard_answers`,
 `review_changes`, `closing_steps`), each answer a turn on the driver's lane. What is left here is
 what those changes and the commands outside signup still reach: the channel's making and its lock,
-the prompts and the review panel's text, the views a question carries, the order of the questions
-and which of them a driver is asked (`QUESTION_ORDER`, `is_asked`), and the restart's sweep
+the prompts and the review panel's text, the views a question carries, the order of the questions,
+which of them a driver is asked
+and how each is headed (`QUESTION_ORDER`, `is_asked`, `step_number`, `question_heading`), and the restart's sweep
 of the drivers parked awaiting a correction (`recover_correction_timeouts`). A held channel's move to a driver's new account is `held_channel_moves`'s.
 """
 
@@ -101,6 +102,25 @@ def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, A
     if state is WizardState.COLLECTING_LAP_TIME:
         return bool(snapshot.selected_track_ids)
     return True
+
+
+def step_number(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any]) -> int:
+    """The number the question *state* is headed with: one more than the questions before it
+    that this driver is asked. A skipped question takes no number, so the team picks share one
+    and the tracks' lap times share one. It reads only the answers to earlier questions, so no
+    number shown is overtaken by a later answer."""
+    earlier = QUESTION_ORDER[:QUESTION_ORDER.index(state)]
+    return 1 + sum(is_asked(question, snapshot, draft) for question in earlier)
+
+
+def question_heading(
+    state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any], title: str
+) -> str:
+    """The heading of the question *state*: its step number and *title*, or *title* alone where
+    the draft is a correction's, which asks one question again."""
+    if draft.get("_is_correction"):
+        return f"**{title}**"
+    return f"**Step {step_number(state, snapshot, draft)} — {title}**"
 
 
 def build_step_view(
@@ -388,36 +408,40 @@ class WizardService:
         wizard: SignupWizardRecord | None = None,
         track_name_map: dict[str, str] | None = None,
     ) -> str:
+        draft = wizard.draft_answers if wizard else {}
+
+        def heading(title: str) -> str:
+            return question_heading(state, snapshot, draft, title) + "\n"
 
         if state == WizardState.COLLECTING_NATIONALITY:
             return (
-                "**Step 1 — Nationality**\n"
+                heading("Nationality") +
                 "Enter your nationality (e.g. `British`) or country name (e.g. `United Kingdom`), or type `other`."
             )
         if state == WizardState.COLLECTING_PLATFORM:
-            return "**Step 2 — Platform**\nSelect your platform using the buttons below."
+            return heading("Platform") + "Select your platform using the buttons below."
         if state == WizardState.COLLECTING_PLATFORM_ID:
-            return "**Step 3 — Platform ID**\nEnter your platform username / gamertag."
+            return heading("Platform ID") + "Enter your platform username / gamertag."
         if state == WizardState.COLLECTING_AVAILABILITY:
             slot_lines = "\n".join(
                 f"  `{s.slot_sequence_id}` — {s.display_label}" for s in snapshot.slots
             )
             return (
-                "**Step 4 — Availability**\n"
+                heading("Availability") +
                 "Available slots:\n"
                 + slot_lines
                 + "\nEnter the IDs of the slots you can attend (e.g. `1 3 5`)."
             )
         if state == WizardState.COLLECTING_DRIVER_TYPE:
-            return "**Step 5 — Driver Type**\nSelect your driver type using the buttons below."
+            return heading("Driver Type") + "Select your driver type using the buttons below."
         if state == WizardState.COLLECTING_PREFERRED_TEAMS:
             return (
-                "**Step 6 — 1st Preferred Team**\n"
+                heading("1st Preferred Team") +
                 "Select your 1st preferred team, or press **No Preference** to skip."
             )
         if state == WizardState.COLLECTING_PREFERRED_TEAMMATE:
             return (
-                "**Step 7 — Preferred Teammate**\n"
+                heading("Preferred Teammate") +
                 "Enter your preferred teammate's username, or press **No Preference**."
             )
         if state == WizardState.COLLECTING_LAP_TIME:
@@ -429,12 +453,12 @@ class WizardService:
                 img_note = " **(attach screenshot)**" if snapshot.time_image_required else ""
                 total = len(snapshot.selected_track_ids)
                 return (
-                    f"**Step 8 — {label} ({idx + 1}/{total}: {track_name})**\n"
+                    heading(f"{label} ({idx + 1}/{total}: {track_name})") +
                     f"Enter your time in `M:ss.mmm` format (e.g. `1:23.456`).{img_note}"
                 )
         if state == WizardState.COLLECTING_NOTES:
             return (
-                "**Step 9 — Additional Notes**\n"
+                heading("Additional Notes") +
                 "Press **No Notes** or type any extra notes (max 50 chars)."
             )
         return "Ready for next step."

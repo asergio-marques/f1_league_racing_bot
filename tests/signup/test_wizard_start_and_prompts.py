@@ -164,7 +164,6 @@ def test_each_question_names_its_step_and_how_to_answer(state, step, instruction
     assert instruction in prompt
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 @pytest.mark.parametrize(
     "nationality,driver_type,tracks",
     [

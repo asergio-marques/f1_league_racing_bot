@@ -232,7 +232,6 @@ async def test_the_driver_is_prompted_in_their_channel_and_named(tmp_path):
     assert "platform id" in prompt.lower()
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a correction's question still carries a step number")
 @pytest.mark.parametrize(("parameter", "heading"), [
     pytest.param("platform_id", "**Platform ID**", id="Platform ID"),
     pytest.param("preferred_teammate", "**Preferred Teammate**", id="Preferred Teammate"),

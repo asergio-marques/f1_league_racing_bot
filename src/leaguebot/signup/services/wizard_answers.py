@@ -49,7 +49,7 @@ change for the whole signup, which would hold a driver's lane until the league h
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -87,6 +87,7 @@ from leaguebot.utils.messages import chunk_message
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import (
+    ConfigSnapshot,
     SignupRecord,
     SignupWizardRecord,
     WizardState,
@@ -114,6 +115,7 @@ from leaguebot.signup.services.wizard_service import (
     _wizard_gone_or_answered,
     build_step_view,
     is_asked,
+    question_heading,
 )
 
 if TYPE_CHECKING:
@@ -399,11 +401,17 @@ def judge_button(
     )
 
 
-def ordinal_prompt(step: int, picks: list[str]) -> str:
-    """The question for the team step's *step*-th sub-step (1 or 2), after *picks*."""
+def ordinal_prompt(
+    step: int, picks: list[str], snapshot: ConfigSnapshot, draft: Mapping[str, Any]
+) -> str:
+    """The question for the team step's *step*-th sub-step (1 or 2), after *picks*, headed under
+    *snapshot* for the driver's answers *draft*."""
     ordinal = ["1st", "2nd", "3rd"][step]
+    heading = question_heading(
+        WizardState.COLLECTING_PREFERRED_TEAMS, snapshot, draft, f"{ordinal} Preferred Team"
+    )
     return (
-        f"**Step 6 — {ordinal} Preferred Team** *(so far: {', '.join(picks)})*\n"
+        f"{heading} *(so far: {', '.join(picks)})*\n"
         f"Select your {ordinal} preferred team, or press **No Preference** to finish."
     )
 
@@ -786,7 +794,10 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
 
             picks = list(wizard.draft_answers.get("preferred_teams") or [])
-            text = ordinal_prompt(int(wizard.draft_answers.get("_pref_teams_step", 1)), picks)
+            text = ordinal_prompt(
+                int(wizard.draft_answers.get("_pref_teams_step", 1)), picks,
+                snapshot, wizard.draft_answers,
+            )
             view: discord.ui.View = PreferredTeamsButtonView(
                 user_id, queue, snapshot.team_names, excluded=picks, signup=signup(),
                 config=config, drivers=drivers(),

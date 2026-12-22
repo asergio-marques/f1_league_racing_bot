@@ -678,12 +678,7 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
     ("nationality", "first"),
     [
         pytest.param(True, "Step 1 — Nationality", id="nationality required"),
-        pytest.param(
-            False, "Step 1 — Platform", id="nationality not required",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#860: a question that is not asked still takes a number"
-            ),
-        ),
+        pytest.param(False, "Step 1 — Platform", id="nationality not required"),
     ],
 )
 async def test_the_first_question_is_nationality_only_where_required_and_a_button_step_locks_typing(

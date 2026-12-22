@@ -295,7 +295,6 @@ async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_a_reserve_driver_is_not_asked_which_team_they_prefer(tmp_path):
     """A reserve is not placed in a team, so the answer could not be honoured. Kimi, asked no
     nationality, presses Reserve Driver as his fourth answer; once the queue runs his wizard asks
@@ -320,7 +319,6 @@ async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMS"
 
 
-@pytest.mark.xfail(strict=True, reason="#860: the second team question is always headed Step 6")
 async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
     """The picks of preferred teams are one step. Kimi, a full-time driver asked no nationality,
     is asked his first preferred team as Step 5 and presses Alpha; once the queue runs the
@@ -362,7 +360,6 @@ async def test_lap_times_are_asked_for_when_tracks_are_selected(tmp_path):
     assert await _state(league) == "COLLECTING_LAP_TIME"
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
     """The only step the wizard can stay on. Two tracks selected; Kimi, a full-time driver asked
     no nationality, types his time for the first, asked as Step 7. Once the queue runs his wizard
@@ -385,7 +382,6 @@ async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
                for call in league.bot.scheduler_service.arm_once.call_args_list)
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_the_last_track_moves_the_wizard_on(tmp_path):
     """Two tracks selected; Kimi, a full-time driver asked no nationality, types his time for the
     second, asked as Step 7. Once the queue runs his wizard asks his notes, headed Step 8: the
@@ -627,7 +623,6 @@ async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
                    for text in league.channel(KIMI_CHANNEL).texts)
 
 
-@pytest.mark.xfail(strict=True, reason="#860: a correction's questions still carry a step number")
 @pytest.mark.parametrize(("state", "heading"), [
     pytest.param("COLLECTING_LAP_TIME", "**Time Trial (2/2: 02)**", id="the second track's time"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "**2nd Preferred Team**",
