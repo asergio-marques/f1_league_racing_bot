@@ -1,26 +1,37 @@
 """A round's attendance and the points it confers.
 
 `record_attendance_from_results_on` and `record_attendance_from_results_full_recompute` mark who
-attended from the round's results, and `distribute_attendance_points` computes each full-time
-driver's `points_awarded` and `total_points_after` and saves them, on the connection of the save
-that asks, which commits it. `_shared_or_own` lends a read the connection it was handed, or opens
-one where it was handed none. Carrying the running total through the rounds after is
-`attendance_recompute`'s.
+attended from the round's results, and `distribute_attendance_points` computes each charged driver's
+`points_awarded` and `total_points_after` and saves them, on the connection of the save that asks,
+which commits it. Who is charged is `scored_rows`': the drivers whose rows record the seat they held
+for the round, never the seats they hold now. `_shared_or_own` lends a read the connection it was
+handed, or opens one where it was handed none. Carrying the running total through the rounds after
+is `attendance_recompute`'s.
+
+A total is the running sum of the driver's rounds, held at a row's ``total_cap`` where a return
+after an auto-sack set one (`carried_total`): the cap is a recorded fact, written by
+`sack_return` on every row from the driver's latest scored row through the last round raced
+before the return, so a re-score never writes the raw sum over a total set at a return, and a
+round raced before it never takes the driver past it.
 """
 
 from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
+from collections.abc import Iterable, Mapping
+from typing import Any, NamedTuple
 
 import aiosqlite
 
-from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType, SeatKind
 from leaguebot.framework.db.database import get_connection
+from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.core.models.round import RoundStatus
-from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.services.seasons.season_service import division_round_states_on
+from leaguebot.core.services.seasons.season_service import (
+    division_round_states_on,
+    division_rounds_in_order_on,
+)
 from leaguebot.results.services.standings.standings_service import profiles_with_a_result_in_round_on
 
 
@@ -56,14 +67,32 @@ async def _is_a_live_round_of(db, round_id: int, division_id: int) -> bool:
     return round_id in states and states[round_id][1] != RoundStatus.CANCELLED.value
 
 
-async def _placed_profile_ids(db, division_id: int) -> tuple[set[int], set[int]]:
-    """The profile ids placed in the division's full-time teams and in its reserve team: the
-    seats are core's to give, and what a round holds against them is attendance's to sort."""
-    placed = await TeamService.placed_drivers_on(db, division_id)
-    return (
-        {p.profile_id for p in placed if not p.is_reserve},
-        {p.profile_id for p in placed if p.is_reserve},
-    )
+def scored_rows(rows: Iterable[aiosqlite.Row | Mapping[str, Any]]) -> dict[int, SeatKind]:
+    """The rows of one round and division that the round charges, as row ``id`` to the seat rule
+    that charges it: ``FULL_TIME`` for the full-time rule, ``RESERVE`` for the allocated
+    reserve's. *rows* carry ``id``, ``seat_kind`` and ``assigned_team_id``.
+
+    A row recorded ``FULL_TIME`` is charged by the full-time rule. A row recorded ``RESERVE`` is
+    charged only where the reserve was distributed into a team's seat for the round
+    (``assigned_team_id`` set), by the allocated reserve's rule; any other reserve row is
+    ignored, as is a ``NOT_SEATED`` one (a driver called who held no seat by the deadline).
+
+    It reads the rows alone and never the seats held now, so that every scoring of a round, the
+    first included, and every recalculation of it, charges the same drivers by the seat recorded
+    for the round: a driver moved to the reserve team, sacked or moved out since is corrected with
+    everyone else, and a reserve promoted since is not charged for a round they sat out. It
+    follows that a recalculation never adds a row to the scored ones or removes one, so the total
+    a driver was judged on (`latest_totals_on`) is the figure the recalculation moves, never
+    whether they have one.
+    """
+    scored: dict[int, SeatKind] = {}
+    for row in rows:
+        kind = SeatKind(row["seat_kind"])
+        if kind is SeatKind.FULL_TIME or (
+            kind is SeatKind.RESERVE and row["assigned_team_id"] is not None
+        ):
+            scored[int(row["id"])] = kind
+    return scored
 
 
 async def record_attendance_from_results_on(
@@ -73,7 +102,8 @@ async def record_attendance_from_results_on(
 ) -> None:
     """Populate attended flag for every full-time driver in the division (FR-001–FR-004).
 
-    - drivers seated in the Reserve team for this round are skipped (FR-002).
+    - drivers whose rows record a Reserve seat for this round are skipped unless distributed
+      into a team (FR-002).
     - upgrade-only when called during progressive session submission (FR-003): a driver
       already marked attended=1 is never reverted.
     - during amendment recalculation this function is still called the same way but the
@@ -92,24 +122,20 @@ async def record_attendance_from_results_on(
     # Outcome modifier is irrelevant — any row counts as attended (DSQ/DNS included).
     attended_ids = await profiles_with_a_result_in_round_on(db, round_id)
 
-    # Full-time DRA rows for this round, plus allocated reserve DRA rows
+    # The rows the round charges: full-time rows, plus allocated reserve rows
     # (assigned_team_id IS NOT NULL); unallocated reserves are excluded (FR-002).
-    full_time_ids, reserve_ids = await _placed_profile_ids(db, division_id)
     cursor = await db.execute(
         """
-        SELECT id, driver_profile_id, attended, assigned_team_id
+        SELECT id, driver_profile_id, attended, assigned_team_id, seat_kind
         FROM driver_round_attendance
         WHERE round_id = ?
           AND division_id = ?
         """,
         (round_id, division_id),
     )
-    dra_rows = [
-        r
-        for r in await cursor.fetchall()
-        if r["driver_profile_id"] in full_time_ids
-        or (r["driver_profile_id"] in reserve_ids and r["assigned_team_id"] is not None)
-    ]
+    all_rows = await cursor.fetchall()
+    scored = scored_rows(all_rows)
+    dra_rows = [r for r in all_rows if r["id"] in scored]
 
     for row in dra_rows:
         dra_id = row["id"]
@@ -154,22 +180,18 @@ async def record_attendance_from_results_full_recompute(
 
     attended_ids = await profiles_with_a_result_in_round_on(db, round_id)
 
-    full_time_ids, reserve_ids = await _placed_profile_ids(db, division_id)
     cursor = await db.execute(
         """
-        SELECT id, driver_profile_id, assigned_team_id
+        SELECT id, driver_profile_id, assigned_team_id, seat_kind
         FROM driver_round_attendance
         WHERE round_id = ?
           AND division_id = ?
         """,
         (round_id, division_id),
     )
-    dra_rows = [
-        r
-        for r in await cursor.fetchall()
-        if r["driver_profile_id"] in full_time_ids
-        or (r["driver_profile_id"] in reserve_ids and r["assigned_team_id"] is not None)
-    ]
+    all_rows = await cursor.fetchall()
+    scored = scored_rows(all_rows)
+    dra_rows = [r for r in all_rows if r["id"] in scored]
 
     for row in dra_rows:
         new_val = 1 if row["driver_profile_id"] in attended_ids else 0
@@ -192,8 +214,8 @@ def _net_points(
 
     *penalties* is the no-RSVP, absent and no-show penalty, in that order. An allocated reserve
     owes the no-show penalty alone, and only the no-show pardon waives it. Pure: the writer of a
-    round's points and the read-only projection of the sanction warnings both call it, so the two
-    cannot differ.
+    round's points, the read-only projection of the sanction warnings and the previews' cases
+    (`hooks.preview_sources.preview_cases`) all call it, so they cannot differ.
     """
     no_rsvp_pen, absent_pen, no_show_pen = penalties
     if allocated_reserve:
@@ -223,24 +245,45 @@ def _net_points(
     return max(0, net)  # never negative
 
 
+def carried_total(prior: int, points: int, cap: int | None) -> int:
+    """A driver's total after a round: *prior* (their total before it) plus its *points*, held
+    to the round's *cap* where its row carries one (``total_cap``, set at a return after an
+    auto-sack). Points are never negative, so holding every row from the latest scored one at the
+    return through the last round raced before it is taking the lower of the running total and the
+    cap at each of them. The one fold of a total: the stored totals, the warnings' projection and
+    the previews' scoring (`hooks.preview_sources`) all go through it."""
+    total = prior + points
+    return total if cap is None else min(total, cap)
+
+
 async def _prior_totals_on(db, division_id: int, finalised_before: list[int]) -> dict[int, int]:
-    """What each driver was given in the *finalised_before* rounds of the division, summed:
-    the running total a round is scored on top of. Reads only."""
+    """What each driver's total stood at after the *finalised_before* rounds of the division: the
+    running total a round is scored on top of, the rounds' points folded in round order through
+    `carried_total`, a row's ``total_cap`` holding the total where one was set. The rounds' order
+    is core's to give. Reads only."""
     if not finalised_before:
         return {}
+    states = await division_round_states_on(db, division_id)
+    number_of = {round_id: number for round_id, (number, _status) in states.items()}
     marks = ",".join("?" * len(finalised_before))
     cursor = await db.execute(
         f"""
-        SELECT driver_profile_id, SUM(points_awarded) AS prior_total
+        SELECT round_id, driver_profile_id, points_awarded, total_cap
         FROM driver_round_attendance
         WHERE division_id = ?
           AND round_id IN ({marks})
           AND points_awarded IS NOT NULL
-        GROUP BY driver_profile_id
         """,  # noqa: S608
         (division_id, *finalised_before),
     )
-    return {int(r["driver_profile_id"]): int(r["prior_total"]) for r in await cursor.fetchall()}
+    rows = sorted(await cursor.fetchall(), key=lambda r: number_of.get(int(r["round_id"]), 0))
+    totals: dict[int, int] = {}
+    for row in rows:
+        profile_id = int(row["driver_profile_id"])
+        totals[profile_id] = carried_total(
+            totals.get(profile_id, 0), int(row["points_awarded"]), row["total_cap"]
+        )
+    return totals
 
 
 async def distribute_attendance_points(
@@ -250,8 +293,11 @@ async def distribute_attendance_points(
     *,
     db: aiosqlite.Connection,
 ) -> None:
-    """Compute and persist points_awarded and total_points_after for every full-time
-    driver in the division for this round (FR-012–FR-015).
+    """Compute and persist points_awarded and total_points_after for every driver the round
+    charges in the division (FR-012–FR-015): the drivers whose rows record a full-time seat, and
+    the reserves whose rows record a reserve seat and were distributed into a team for the round
+    and accepted (`scored_rows`). A driver is charged by the seat recorded for the round, never
+    the seat held now, so the first scoring and every recalculation charge the same drivers.
 
     ``total_points_after`` is the driver's total **as at this round**: the points of every
     earlier finalised round of the division, plus this round's. It is not the season's total
@@ -260,6 +306,10 @@ async def distribute_attendance_points(
     this, so recomputing round 3 of ten wrote the whole season's figure onto round 3 and every
     round the cascade then touched read the same. Each round's copy is kept precisely so a
     figure that looks wrong can be traced round by round, which a flattened one cannot be.
+
+    A row carrying a ``total_cap`` (a return after an auto-sack set one) holds the total to it:
+    the figure written is `carried_total`, so a recalculation keeps a total set at a return, a
+    correction to an earlier round moving it within the cap and never above it.
 
     It follows that the latest round is where a division's current total stands, and that is
     the round a sheet is drawn against and the sanctions enforced upon — see
@@ -285,29 +335,15 @@ async def distribute_attendance_points(
     ]
 
     # Load penalty config for this division's server.
-    cursor = await db.execute(
-        """
-        SELECT no_rsvp_penalty, absent_penalty, no_show_penalty
-        FROM attendance_config
-        """,
-    )
-    cfg_row = await cursor.fetchone()
-    if cfg_row is None:
+    penalties = await stored_penalties_on(db)
+    if penalties is None:
         log.warning("distribute_attendance_points: no attendance_config for division %s", division_id)
         return
 
-    penalties = (
-        int(cfg_row["no_rsvp_penalty"] or 0),
-        int(cfg_row["absent_penalty"] or 0),
-        int(cfg_row["no_show_penalty"] or 0),
-    )
-
-    # The seats are core's: who is placed in the division's full-time teams and who in its
-    # reserve team. The round's rows are attendance's, and are read once and sorted by that.
-    full_time_ids, reserve_ids = await _placed_profile_ids(db, division_id)
+    # The round's rows are attendance's, read once and sorted by the seat each records.
     cursor = await db.execute(
         """
-        SELECT id, driver_profile_id, rsvp_status, attended, assigned_team_id
+        SELECT id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind, total_cap
         FROM driver_round_attendance
         WHERE round_id = ?
           AND division_id = ?
@@ -316,7 +352,8 @@ async def distribute_attendance_points(
         (round_id, division_id),
     )
     round_rows = await cursor.fetchall()
-    dra_rows = [r for r in round_rows if r["driver_profile_id"] in full_time_ids]
+    scored = scored_rows(round_rows)
+    dra_rows = [r for r in round_rows if scored.get(r["id"]) is SeatKind.FULL_TIME]
 
     # What each driver was given in the finalised rounds before this one. Those rounds are not
     # this one's, so what this one writes below cannot move it.
@@ -336,7 +373,7 @@ async def distribute_attendance_points(
 
         # Compute cumulative total across all finalized rounds in division.
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
-        total_after = prior_total + net
+        total_after = carried_total(prior_total, net, row["total_cap"])
 
         await db.execute(
             """
@@ -347,16 +384,14 @@ async def distribute_attendance_points(
             (net, total_after, dra_id),
         )
 
-    # Allocated-reserve DRA rows: reserve-seated drivers that were distributed into a
-    # full-time seat for this round (assigned_team_id IS NOT NULL) and RSVP'd ACCEPTED.
-    # Only no_show_penalty applies; non-allocated or non-ACCEPTED reserves
-    # remain excluded from attendance scoring.
+    # Allocated-reserve rows: reserves recorded for the round that were distributed into a
+    # full-time seat for it (assigned_team_id IS NOT NULL) and RSVP'd ACCEPTED. Only
+    # no_show_penalty applies; non-allocated or non-ACCEPTED reserves remain excluded from
+    # attendance scoring.
     reserve_dra_rows = [
         r
         for r in round_rows
-        if r["driver_profile_id"] in reserve_ids
-        and r["assigned_team_id"] is not None
-        and r["rsvp_status"] == CheckInAnswer.ACCEPTED
+        if scored.get(r["id"]) is SeatKind.RESERVE and r["rsvp_status"] == CheckInAnswer.ACCEPTED
     ]
 
     for row in reserve_dra_rows:
@@ -371,7 +406,7 @@ async def distribute_attendance_points(
         net = _net_points(row["rsvp_status"], attended, pardons, penalties, allocated_reserve=True)
 
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
-        total_after = prior_total + net
+        total_after = carried_total(prior_total, net, row["total_cap"])
 
         await db.execute(
             """
@@ -427,6 +462,47 @@ async def called_to_check_in(
         for profile_id in profile_ids
         if profile_id in names
     ]
+
+
+class LatestTotal(NamedTuple):
+    """A driver's total and the round it was recorded at, as `latest_totals_on` gives them."""
+
+    round_id: int
+    total: int
+
+
+async def latest_totals_on(db, division_id: int, up_to_number: int) -> dict[int, LatestTotal]:
+    """Each driver's total at their latest scored round of the division numbered at most
+    *up_to_number*, by profile id; a driver with no scored round up to it is absent.
+
+    A round is scored where its row carries a ``total_points_after``. The total is the driver's
+    **latest** up to the round, whether or not they raced it: a full-time driver is scored at
+    every round, a reserve only at the rounds they were placed into a seat for. The one reader of
+    a driver's total as the sheet shows it: the sheet (`attendance_sheet`), the sanctions owed
+    (`attendance_sanctions`) and the warnings' projection (`sanction_warnings`) all read it here,
+    so that all three agree. A total set at a return (`carried_total`) is read as it stands, the
+    latest row's. The division's rounds, in order, are core's to give. Reads only.
+    """
+    number_of = {
+        rnd.id: rnd.round_number for rnd in await division_rounds_in_order_on(db, division_id)
+    }
+    cursor = await db.execute(
+        """
+        SELECT round_id, driver_profile_id, total_points_after FROM driver_round_attendance
+        WHERE division_id = ? AND total_points_after IS NOT NULL
+        """,
+        (division_id,),
+    )
+    latest: dict[int, tuple[int, LatestTotal]] = {}
+    for row in await cursor.fetchall():
+        round_id = int(row["round_id"])
+        number = number_of.get(round_id)
+        if number is None or number > up_to_number:
+            continue
+        profile_id = int(row["driver_profile_id"])
+        if profile_id not in latest or number > latest[profile_id][0]:
+            latest[profile_id] = (number, LatestTotal(round_id, row["total_points_after"]))
+    return {profile_id: found for profile_id, (_number, found) in latest.items()}
 
 
 async def latest_scored_round(db, division_id: int) -> int | None:

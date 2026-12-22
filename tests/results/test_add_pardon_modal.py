@@ -140,7 +140,7 @@ async def _make_db(
         if attendance_row:
             await db.execute(
                 "INSERT INTO driver_round_attendance (id, round_id, division_id, "
-                "driver_profile_id, rsvp_status) VALUES (?, ?, ?, ?, ?)",
+                "driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, ?, 'FULL_TIME')",
                 (ATTENDANCE_ID, ROUND_ID, DIVISION_ID, PROFILE_ID, rsvp_status),
             )
         if in_results is not None:
@@ -358,7 +358,7 @@ async def test_the_pardon_form_lists_the_drivers_called_to_the_check_in(tmp_path
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, OTHER_PROFILE_ID),
         )
         await db.commit()

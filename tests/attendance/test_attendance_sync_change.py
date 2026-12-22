@@ -169,7 +169,7 @@ async def _league(tmp_path, *, rounds: dict[int, str] | None = None,
             if status == "FINAL":
                 await db.execute(
                     "INSERT INTO driver_round_attendance (round_id, division_id, "
-                    "driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+                    "driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
                     (number, DIVISION_ID, DRIVER_PROFILE),
                 )
         await db.execute(
@@ -546,17 +546,21 @@ async def test_a_sanction_the_sync_cannot_apply_is_named_and_the_sync_still_fini
 
 
 @pytest.mark.parametrize("other_profile", [100, 102],
-                         ids=["refused-driver-read-first", "refused-driver-read-second"])
-async def test_a_sanction_the_sync_cannot_apply_never_stops_the_others(tmp_path, other_profile):
+                         ids=["unconfirmed-driver-read-first", "unconfirmed-driver-read-second"])
+async def test_a_sync_passes_over_a_driver_whose_placement_is_not_yet_confirmed(
+    tmp_path, other_profile
+):
     """Round 1 is final and its driver owes an auto-sack. A second driver of Division 1 (profile
     *other_profile*, a test driver, Discord user 5102), seated in Alpha but with their placement
-    not yet confirmed, accepted round 1 and did not race it either, so is owed an auto-sack too,
-    which cannot be applied: only a confirmed placement can be sacked. The refused driver is read
-    before the other, and after them. Manager 77 runs `/attendance sync` from round 1 and the
-    queue is run. The queue does not stop. The first driver is sacked and carded, whichever was
-    read first; the second stays seated. The updated acknowledgement lists the first under
-    "Sanctions applied" and the second under "Still not applied", with the reason; the sync's one
-    line reads Incomplete with one sanction applied; and the log channel is told of no no-op."""
+    not yet confirmed, accepted round 1 and did not race it either, over the same limit. The
+    unconfirmed driver is read before the other, and after them. Manager 77 runs
+    `/attendance sync` from round 1 and the queue is run.
+
+    A placement not yet confirmed is owed no sanction (core spec :383): the queue does not stop,
+    the first driver is sacked and carded whichever was read first, and the second stays seated
+    and is named nowhere, neither in the verdicts channel nor in the updated acknowledgement,
+    which lists the first under "Sanctions applied" and has nothing still not applied. The sync's
+    one line reads Success with one sanction applied, and the log channel is told of no no-op."""
     league = await _league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -576,7 +580,7 @@ async def test_a_sanction_the_sync_cannot_apply_never_stops_the_others(tmp_path,
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (1, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (1, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (DIVISION_ID, other_profile),
         )
         await db.commit()
@@ -588,17 +592,17 @@ async def test_a_sanction_the_sync_cannot_apply_never_stops_the_others(tmp_path,
     assert await _seated(league.db_path) == [other_profile]
     heading, card = league.verdicts()
     assert heading == HEADING
+    assert "<@5101>" in card
+    assert "<@5102>" not in card
     reply = updated_reply(interaction)
-    applied, _, not_applied = reply.partition("Still not applied")
-    assert "Sanctions applied:" in applied
-    assert "• <@5101> (Full Timer) — autosack" in applied
-    assert "<@5102>" not in applied
-    assert "• <@5102> (Second Timer) — autosack: Only a driver whose placement is confirmed" \
-        in not_applied
-    assert "<@5101>" not in not_applied
+    assert "Sanctions applied:" in reply
+    assert "• <@5101> (Full Timer) — autosack" in reply
+    assert "Still not applied" not in reply
+    assert "<@5102>" not in reply
     [line] = league.sync_lines()
-    assert "| /attendance sync | Incomplete" in line
+    assert "| /attendance sync | Success" in line
     assert "sanctions applied: 1" in line
+    assert "5102" not in line
     assert not any("No-op" in each for each in league.log_lines())
 
 
@@ -845,8 +849,8 @@ async def test_a_sync_s_sack_of_a_driver_in_two_divisions_posts_both_lineups(
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, points_awarded, total_points_after) "
-                "VALUES (201, ?, ?, 'ACCEPTED', 1, 0, 0)",
+                "rsvp_status, attended, points_awarded, total_points_after, seat_kind) "
+                "VALUES (201, ?, ?, 'ACCEPTED', 1, 0, 0, 'FULL_TIME')",
                 (OTHER_DIVISION, DRIVER_PROFILE),
             )
         await db.commit()

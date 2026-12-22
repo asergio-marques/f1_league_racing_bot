@@ -222,7 +222,7 @@ async def test_a_pardon_comes_back_staged(tmp_path):
         )
         cursor = await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, 31, 'NO_RSVP')",
+            "rsvp_status, seat_kind) VALUES (?, ?, 31, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         attendance_id = cursor.lastrowid

@@ -5,7 +5,7 @@ import logging
 import os
 from datetime import datetime
 from pathlib import Path
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -15,7 +15,7 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 from leaguebot.attendance import wiring as attendance_wiring
-from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
+from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources, PreviewCheckIn
 from leaguebot.core.services.seasons.season_review_changes import recover_expired_review_prompts
 from leaguebot.core.services.test_mode.driver_commands import RELOAD
 from leaguebot.framework.services.jobs.start_up import start_up
@@ -135,7 +135,7 @@ def create_bot() -> LeagueBot:
 
 class LeaguePreviewSources(ResultsPreviewSources):
     """The image module's `PreviewSources`: results' share, with attendance's: the check-in's
-    deadline and the attendance sheet's order."""
+    deadline, the attendance sheet's order and the sanctions its rule owes."""
 
     def __init__(self, attendance: AttendancePreviewSources) -> None:
         self._attendance = attendance
@@ -150,6 +150,38 @@ class LeaguePreviewSources(ResultsPreviewSources):
         names: Mapping[int, str],
     ) -> list[int]:
         return self._attendance.attendance_sheet_order(totals, seats, names)
+
+    def attendance_sanctions_judged_at(
+        self, round_number: int, live_round_numbers: Collection[int]
+    ) -> bool:
+        return self._attendance.attendance_sanctions_judged_at(round_number, live_round_numbers)
+
+    def attendance_sanctions(
+        self,
+        totals: Mapping[int, int],
+        reserves: Collection[int],
+        *,
+        autoreserve_threshold: int | None,
+        autosack_threshold: int | None,
+        round_number: int,
+        live_round_numbers: Collection[int],
+    ) -> dict[int, str]:
+        return self._attendance.attendance_sanctions(
+            totals,
+            reserves,
+            autoreserve_threshold=autoreserve_threshold,
+            autosack_threshold=autosack_threshold,
+            round_number=round_number,
+            live_round_numbers=live_round_numbers,
+        )
+
+    async def attendance_cases(self) -> tuple[PreviewCheckIn, ...]:
+        return await self._attendance.attendance_cases()
+
+    async def attendance_scored(
+        self, chosen: Mapping[int, Mapping[int, str]]
+    ) -> dict[int, tuple[dict[int, int], dict[int, int]]]:
+        return await self._attendance.attendance_scored(chosen)
 
 
 def register_module_switches(modules: "ModuleService") -> None:
@@ -194,6 +226,7 @@ def _make_hooks(bot: LeagueBot) -> None:
     bot.configuration_confirmed = AwaitedHook()
     bot.driver_names_read = AwaitedHook()
     bot.driver_turned_down = AwaitedHook()
+    bot.seats_committed = AwaitedHook()
     bot.driver_account_changed = AwaitedHook()
     bot.driver_account_changed_steps = Hook()
     bot.season_end_closes = Hook()
@@ -750,7 +783,8 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(
         driver_move_change(
             placement=bot.placement_service, roles=bot.team_role_service,
-            lineups=bot.lineup_poster, now=lambda: bot.change_queue.now(),
+            lineups=bot.lineup_poster, seats_committed=bot.seats_committed,
+            now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
@@ -769,14 +803,14 @@ def register_change_types(bot: LeagueBot) -> None:
         driver_assign_change(
             placement=bot.placement_service, modules=bot.module_service,
             roles=bot.team_role_service, lineups=bot.lineup_poster,
-            now=lambda: bot.change_queue.now(),
+            seats_committed=bot.seats_committed, now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
         driver_assign_bulk_change(
             placement=bot.placement_service, modules=bot.module_service,
             roles=bot.team_role_service, lineups=bot.lineup_poster,
-            now=lambda: bot.change_queue.now(),
+            seats_committed=bot.seats_committed, now=lambda: bot.change_queue.now(),
         )
     )
     bot.change_queue.register(
@@ -942,6 +976,7 @@ def register_change_types(bot: LeagueBot) -> None:
             driver_names_read=bot.driver_names_read,
             division_channel_faults_read=bot.division_channel_faults_read,
             fingerprint_areas_read=bot.fingerprint_areas_read,
+            seats_committed=bot.seats_committed,
             now=lambda: bot.change_queue.now(),
         )
     )

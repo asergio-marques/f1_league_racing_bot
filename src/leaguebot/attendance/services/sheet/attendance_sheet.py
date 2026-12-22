@@ -18,6 +18,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import SanctionKind
+from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
@@ -477,25 +478,12 @@ async def _sheet_rows(
     reads them once for the sheet's rows and its picture; none reads them here.
     """
     current = await round_facts_on(db, round_id)
-    number_of = {
-        rnd.id: rnd.round_number for rnd in await division_rounds_in_order_on(db, division_id)
-    }
-    cursor = await db.execute(
-        """
-        SELECT round_id, driver_profile_id, total_points_after FROM driver_round_attendance
-        WHERE division_id = ? AND total_points_after IS NOT NULL
-        """,
-        (division_id,),
+    # Each driver's total at their latest scored round up to this one; an unreadable round gives
+    # none.
+    latest = (
+        {} if current is None
+        else await attendance_scoring.latest_totals_on(db, division_id, current.round_number)
     )
-    # Each driver's total at their latest scored round up to this one.
-    latest: dict[int, tuple[int, int]] = {}
-    for row in await cursor.fetchall():
-        number = number_of.get(int(row["round_id"]))
-        if current is None or number is None or number > current.round_number:
-            continue
-        profile_id = int(row["driver_profile_id"])
-        if profile_id not in latest or number > latest[profile_id][0]:
-            latest[profile_id] = (number, row["total_points_after"])
     if holders is None:
         holders = await TeamService.seat_holders_on(db, division_id)
     seated = {driver.profile_id for driver in holders if not driver.is_reserve}
@@ -510,7 +498,7 @@ async def _sheet_rows(
             "driver_profile_id": profile_id,
             "discord_user_id": account,
             "test_display_name": name,
-            "total_points_after": latest[profile_id][1] if profile_id in latest else 0,
+            "total_points_after": latest[profile_id].total if profile_id in latest else 0,
             "seat": seat_of.get(profile_id),
             "sanction": sanctions.get(profile_id),
         }
@@ -523,12 +511,12 @@ async def _standing_sanctions(
 ) -> dict[int, str]:
     """The kind of sanction standing against each driver on *division_id*'s sheet, by driver.
 
-    A sanction is recorded on the driver's attendance row when it is applied
-    (`apply_sanction_on`), and stands until the driver is seated again **in this division**,
-    judged on the seats the division holds at posting, as `seat_holders_on` reads them (a
-    placement not yet confirmed is no seat). Every sheet is drawn at the division's latest
-    round, so the seats as they stand are the seats as at the sheet's round, and no seat history
-    is kept or needed.
+    A sanction is noted on the driver's attendance row when it is applied (`apply_sanction_on`; a
+    row holds two kinds at most, `sanction` and `sanction_also`), and stands until the driver is
+    seated again **in this division**, judged on the seats the division holds at posting, as
+    `seat_holders_on` reads them (a placement not yet confirmed is no seat). Every sheet is drawn at
+    the division's latest round, so the seats as they stand are the seats as at the sheet's round,
+    and no seat history is kept or needed.
 
     - ``AUTORESERVE`` recorded on the driver's rows in this division stands while the driver
       holds no full-time seat in it (*seated*).
@@ -548,8 +536,8 @@ async def _standing_sanctions(
     standing: dict[int, str] = {}
     cursor = await db.execute(
         "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
-        "WHERE division_id = ? AND sanction = ?",
-        (division_id, SanctionKind.AUTORESERVE.value),
+        "WHERE division_id = ? AND (sanction = ? OR sanction_also = ?)",
+        (division_id, SanctionKind.AUTORESERVE.value, SanctionKind.AUTORESERVE.value),
     )
     for row in await cursor.fetchall():
         profile_id = int(row["driver_profile_id"])
@@ -558,8 +546,8 @@ async def _standing_sanctions(
     placeholders = ",".join("?" * len(season_division_ids))
     cursor = await db.execute(
         "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
-        f"WHERE sanction = ? AND division_id IN ({placeholders})",
-        (SanctionKind.AUTOSACK.value, *season_division_ids),
+        f"WHERE (sanction = ? OR sanction_also = ?) AND division_id IN ({placeholders})",
+        (SanctionKind.AUTOSACK.value, SanctionKind.AUTOSACK.value, *season_division_ids),
     )
     for row in await cursor.fetchall():
         profile_id = int(row["driver_profile_id"])

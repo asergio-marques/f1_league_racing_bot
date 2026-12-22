@@ -175,7 +175,7 @@ async def sheet_db(tmp_path):
         )
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, total_points_after) VALUES (3, 7, 1, 4)"
+            "(round_id, division_id, driver_profile_id, total_points_after, seat_kind) VALUES (3, 7, 1, 4, 'FULL_TIME')"
         )
         await db.commit()
     return path
@@ -362,8 +362,8 @@ async def _standing(db_path, *, sanctions, seat: str) -> None:
             round_id, division_id = round_of[where]
             await db.execute(
                 "INSERT INTO driver_round_attendance "
-                "(round_id, division_id, driver_profile_id, total_points_after, sanction) "
-                "VALUES (?, ?, 1, 3, ?)",
+                "(round_id, division_id, driver_profile_id, total_points_after, sanction, seat_kind) "
+                "VALUES (?, ?, 1, 3, ?, 'FULL_TIME')",
                 (round_id, division_id, kind),
             )
         await db.commit()
@@ -586,10 +586,12 @@ async def _seat(
             "(driver_profile_id, season_id, division_id, team_seat_id) VALUES (?, 1, 7, ?)",
             (profile_id, cursor.lastrowid),
         )
+        held = await db.execute("SELECT is_reserve FROM team_instances WHERE id = ?", (team,))
+        seat_kind = "RESERVE" if (await held.fetchone())["is_reserve"] else "FULL_TIME"
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, total_points_after) VALUES (3, 7, ?, ?)",
-            (profile_id, total),
+            "(round_id, division_id, driver_profile_id, total_points_after, seat_kind) VALUES (3, 7, ?, ?, ?)",
+            (profile_id, total, seat_kind),
         )
         await db.commit()
 
@@ -687,7 +689,7 @@ async def test_drivers_level_on_points_are_ordered_by_the_standings_final_tiebre
         )
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, total_points_after) VALUES (3, 7, 5, 3)"
+            "(round_id, division_id, driver_profile_id, total_points_after, seat_kind) VALUES (3, 7, 5, 3, 'FULL_TIME')"
         )
         await db.commit()
     channel = _FakeChannel([])

@@ -150,9 +150,9 @@ async def _make_db(
             )
             await db.execute(
                 "INSERT INTO driver_round_attendance "
-                "(round_id, division_id, driver_profile_id, rsvp_status) "
-                "VALUES (?, ?, ?, 'NO_RSVP')",
-                (ROUND_ID, DIVISION_ID, profile_id),
+                "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) "
+                "VALUES (?, ?, ?, 'NO_RSVP', ?)",
+                (ROUND_ID, DIVISION_ID, profile_id, "RESERVE" if team_id == 11 else "FULL_TIME"),
             )
 
         await db.execute(
@@ -305,7 +305,7 @@ async def test_the_last_notice_names_the_silent_drivers_in_seat_order(tmp_path):
         )
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'NO_RSVP')",
+            "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, FULL_TIME_A),
         )
         await db.commit()

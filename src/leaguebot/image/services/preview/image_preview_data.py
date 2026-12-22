@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
+from typing import NamedTuple
 
 #: A display name of the sort no league controls the length of. Any template field carrying
 #: a driver name should be bounded, and this is what proves it. Used for a fabricated driver
@@ -507,133 +508,200 @@ def fabricate_standings_round_results(
 # ── Attendance (FR-027) ───────────────────────────────────────────────────
 
 
-#: The most a single round can confer on one driver. The module's own defaults are a point
-#: for failing to check in and a point for being absent, and nothing stacks a third onto a
-#: round, so a fabricated cell never shows a number a real round could not produce.
-MAX_ROUND_PENALTY = 2
-
 #: The sack threshold a preview seeds where the calendar is long enough to reach it. A round
 #: of ten is what a league most often sets, and it leaves the near band well clear of zero.
 NOMINAL_ATTENDANCE_LIMIT = 10
 
 
-def fabricate_attendance_limit(round_ordinals) -> int:
-    """The point limit a preview seeds, for the rounds run so far.
+class AttendanceChoices(NamedTuple):
+    """What the attendance preview fabricates: the point *limit* the sheet is drawn against and,
+    for each driver's key, the case chosen for each round ordinal the driver holds a record of
+    (``{ordinal: case key}``). A driver who holds nothing maps to ``{}``."""
 
-    The limit and the totals must be fabricated together: the marks are the whole of what an
-    attendance sheet says beyond its numbers, and a limit of ten over two rounds run — four
-    points between every driver on the sheet — leaves every row unmarked and the graphic
-    unjudged. So where the rounds run cannot confer ten points on anyone, the limit falls to
-    what they can, and the tiers of the mark come down with it.
-    """
-    ceiling = MAX_ROUND_PENALTY * max(1, len(list(round_ordinals)))
-    return max(1, min(NOMINAL_ATTENDANCE_LIMIT, ceiling))
+    limit: int
+    chosen: dict[int, dict[int, str]]
 
 
-def _attendance_totals(count: int, limit: int) -> list[int]:
-    """The total each fabricated driver carries, in driver order.
+def _compose(
+    target: int, values: list[int], rounds: int, *, many: bool
+) -> tuple[int, list[int]]:
+    """The greatest total not above *target* that *values* can make over at most *rounds* rounds
+    (one value a round), and the values making it, largest first.
 
-    The last four drivers are placed deliberately: past the limit, on it, and at both values
-    inside the near band, so that a sheet drawn from these exercises the reached mark, the
-    near mark and their absence in one picture rather than painting one mark down the column.
-    The rest descend through the band below, cycling so that no two adjacent drivers share a
-    total — a field where everyone holds the same number tells a manager nothing about how
-    the sheet orders or draws it.
-    """
+    *many* has it use as many rounds as it can, the penalties spread thin; otherwise as few, a
+    round filled to what it can confer before the next. Where *target* itself cannot be made, the
+    penalties cannot make it, and the greatest total below it they can is the answer."""
+    reach: list[dict[int, int]] = [{0: 0}]
+    for _ in range(rounds):
+        step: dict[int, int] = {}
+        for total in sorted(reach[-1]):
+            for value in values:
+                if total + value <= target:
+                    step.setdefault(total + value, value)
+        reach.append(step)
+    for total in range(target, -1, -1):
+        counts = [count for count, sums in enumerate(reach) if total in sums]
+        if not counts:
+            continue
+        count = max(counts) if many else min(counts)
+        parts: list[int] = []
+        remaining = total
+        while count:
+            parts.append(reach[count][remaining])
+            remaining -= reach[count][remaining]
+            count -= 1
+        return total, sorted(parts, reverse=True)
+    return 0, []
+
+
+def fabricate_attendance_cases(
+    drivers,
+    round_ordinals,
+    cases,
+    *,
+    standing_through: int | None = None,
+    reserves: frozenset[int] = frozenset(),
+) -> AttendanceChoices:
+    """The limit and, for each of *drivers*, how each of *round_ordinals* went, chosen from
+    *cases*, the ways a round can go that attendance hands the previews with the points its rule
+    gives each. The preview only chooses: attendance scores every cell and total from the choice.
+
+    **The limit** is the most one full-time round confers, as many times over as rounds count
+    (those run, or those before the last where a sanction stands), and no more than
+    `NOMINAL_ATTENDANCE_LIMIT` points' worth of rounds: ten points over two rounds run would
+    leave every row unmarked. So the tiers of the mark come down with what the rounds can confer.
+
+    **The states drawn**, as far as the driver count and the penalties allow: a driver holding
+    nothing at all, one on the limit, two level two points short (one where the limit is two),
+    and several clear of the near band, descending so that adjacent rows differ. The driver on
+    the limit takes the round that confers most in each of the latest rounds it takes to reach the
+    limit, the last round run first. *standing_through*, the ordinal of the latest round run
+    before the last, adds a driver who reached the limit at that round and holds no record after
+    it, as a sheet at a division's last round shows a sanction standing from an earlier one. Every
+    other total is composed exactly from the cases: where the penalties cannot make a target the
+    greatest total below it they can is drawn. The second driver sits out the first round run
+    where their total still composes over the rounds left, and one driver of the band has one
+    round a pardon waived in full, the case that confers nothing (one of the pair where a field
+    of more than four has no band driver, none in a field of four).
+
+    **A reserve** among *reserves* (driver keys) holds no record, but the first of them, who is
+    distributed into a seat for the latest round run and holds that round alone, as a posted sheet
+    lists a reserve from the round they were first distributed into and no reserve before.
+
+    The choices are the same on every invocation."""
     from leaguebot.image.services.aspects.image_attendance_service import MARK_NEAR_BAND
 
-    if count <= 0:
-        return []
-
-    totals = [0] * count
-    marked = set()
-    # Worst first, from the end of the field: the sanctioned driver is the last of them.
-    for offset, value in enumerate((limit + 1, limit, limit - 1, limit - 2)):
-        index = count - 1 - offset
-        if index <= 0:  # never the driver drawn holding nothing at all
-            break
-        totals[index] = max(1, value)
-        marked.add(index)
-
-    # Everyone else sits below the near band, where a real field mostly does, descending so
-    # that adjacent rows differ and the sheet's ordering can be read off the column.
-    band = list(range(max(1, limit - MARK_NEAR_BAND - 1), 0, -1))
-    unmarked = [index for index in range(1, count) if index not in marked]
-    for position, index in enumerate(unmarked):
-        totals[index] = band[position % len(band)]
-
-    return totals
-
-
-def _scatter_penalties(
-    total: int, ordinals, offset: int, doubled: bool = False
-) -> dict[int, int | None]:
-    """*total* points spread over *ordinals*, at most `MAX_ROUND_PENALTY` in any one round.
-
-    The round the spreading starts from rotates with the driver, so the penalties fall across
-    the grid rather than stacking into the same early columns for every row. *doubled* fills
-    each round to the maximum before moving to the next, which is how a cell showing two ever
-    reaches a long calendar: spread thin over twenty rounds, no driver's total would ever
-    double up, and the sheet would draw one number in every filled cell.
-
-    A total larger than the rounds can carry is simply cut short — the record's total is read
-    back off the cells afterwards, so the number above a row can never disagree with the row.
-    """
-    ordinals = list(ordinals)
-    counts: dict[int, int] = {ordinal: 0 for ordinal in ordinals}
-    remaining = total
-    for step in range(MAX_ROUND_PENALTY * len(ordinals)):
-        if remaining <= 0:
-            break
-        column = step // MAX_ROUND_PENALTY if doubled else step
-        counts[ordinals[(offset + column) % len(ordinals)]] += 1
-        remaining -= 1
-    points: dict[int, int | None] = dict(counts)
-    return points
-
-
-def fabricate_attendance_records(drivers, round_ordinals, limit: int | None = None):
-    """One record per driver over *round_ordinals*, covering the range a sheet carries.
-
-    The states drawn, as far as the driver count allows: a driver holding nothing at all, one
-    absent from a round entirely, one carrying the sanction annotation, and — through
-    `_attendance_totals` — a driver at each tier of the limit mark and several at none of them.
-
-    *limit* is the threshold the sheet is drawn against, and defaults to the one
-    `fabricate_attendance_limit` seeds for the same rounds. A caller passing its own must pass
-    that same number to ``resolve_drawing``, or the marks will answer to a limit the plate
-    above them does not name.
-    """
-    from leaguebot.image.services.aspects.image_attendance_service import DriverRecord
-
     ordinals = list(round_ordinals)
-    limit = fabricate_attendance_limit(ordinals) if limit is None else limit
-    totals = _attendance_totals(len(drivers), limit)
+    full = [case for case in cases if not case.distributed]
+    plain = [case for case in full if not case.pardoned]
+    zero = min(plain, key=lambda case: case.points).key
+    positive: dict[int, str] = {}
+    for case in plain:
+        if case.points > 0:
+            positive.setdefault(case.points, case.key)
+    values = sorted(positive)
+    most = max((case.points for case in full), default=0)
 
-    records = []
-    for index, driver in enumerate(drivers):
-        if index == 0:
-            points: dict[int, int | None] = {}  # holds nothing at all: every cell empty
+    counted = ordinals if standing_through is None else ordinals[:-1]
+    reaching = min(max(1, len(counted)), max(1, NOMINAL_ATTENDANCE_LIMIT // max(1, most)))
+    limit = max(1, most * reaching)
+    chosen: dict[int, dict[int, str]] = {driver.key: {} for driver in drivers}
+    if not ordinals:
+        return AttendanceChoices(limit, chosen)
+
+    def fill(key: int, held: list[int], parts: list[int], offset: int) -> None:
+        """Give *key* a case in each of *held*: *parts* laid from round *offset* on, the rest
+        conferring nothing."""
+        chosen[key] = {ordinal: zero for ordinal in held}
+        for position, value in enumerate(parts):
+            chosen[key][held[(offset + position) % len(held)]] = positive[value]
+
+    eligible = [driver for driver in drivers if driver.key not in reserves]
+    standing = standing_through is not None
+    roles = ["limit", "standing", "short", "short"] if standing else ["limit", "short", "short"]
+    role: dict[int, str] = {}
+    for offset, name in enumerate(roles):
+        position = len(eligible) - 1 - offset
+        if position <= 0:  # never the driver drawn holding nothing at all
+            break
+        role[eligible[position].key] = name
+
+    # The driver on the limit and the one sanctioned earlier take the round that confers most in
+    # each of the latest rounds they hold, which takes `reaching` of them.
+    held_by = {"limit": ordinals}
+    if standing_through is not None:
+        held_by["standing"] = [o for o in ordinals if o <= standing_through]
+    for key, name in role.items():
+        if name in held_by:
+            held = held_by[name]
+            chosen[key] = {ordinal: zero for ordinal in held}
+            for ordinal in held[-reaching:]:
+                chosen[key][ordinal] = positive.get(most, zero)
+
+    short = max(0, limit - 1 if limit == 2 else limit - 2)
+    # Nobody but the driver on the limit reaches it: where a single round counted confers one
+    # point the limit is one, and the band falls to holding nothing.
+    band_targets = [
+        target for target in range(max(1, limit - MARK_NEAR_BAND - 1), 0, -1) if target < limit
+    ] or [0]
+    sat_out_key = eligible[1].key if len(eligible) > 1 else None
+    pardoned_case = next(
+        (case.key for case in full if case.pardoned and case.points == 0), None
+    )
+
+    def layout(key: int, target: int, many: bool) -> tuple[list[int], list[int], bool]:
+        """The rounds *key* holds, the values composing *target* over them and whether they sit
+        out the first round: only the second driver does, and only where *target* still composes
+        over the rounds left."""
+        total, parts = _compose(target, values, len(ordinals), many=many)
+        if key == sat_out_key and len(ordinals) > 1:
+            rest_total, rest_parts = _compose(target, values, len(ordinals) - 1, many=many)
+            if rest_total == total:
+                return ordinals[1:], rest_parts, True
+        return ordinals, parts, False
+
+    entries: list[tuple[int, int, int]] = []  # position among the eligible, key, target
+    band_position = 0
+    for position, driver in enumerate(eligible):
+        if position == 0 or role.get(driver.key) in ("limit", "standing"):
+            continue
+        if role.get(driver.key) == "short":
+            target = short
         else:
-            # The second driver took no part in the first round run, which is not the same
-            # as a round that conferred nothing on them: that column carries no cell at all.
-            # Not where one round has been run, though — that would leave them holding no
-            # cell at all, which is the first driver's case and not this one.
-            absent = index == 1 and len(ordinals) > 1
-            available = ordinals[1:] if absent else ordinals
-            points = _scatter_penalties(
-                totals[index], available, index, doubled=index % 2 == 1
-            )
+            target = band_targets[band_position % len(band_targets)]
+            band_position += 1
+        entries.append((position, driver.key, target))
 
-        records.append(
-            DriverRecord(
-                key=driver.key,
-                total=sum(value or 0 for value in points.values()),
-                round_points=points,
-                sanction="AUTOSACK" if points and index == len(drivers) - 1 else None,
-            )
-        )
-    return records
+    # The round a pardon waived in full goes to the first driver of the band below the marks, or
+    # where the field has none to spare (a field of four is a driver holding nothing, the pair
+    # and the one on the limit) of the pair, in a round that otherwise confers nothing on them:
+    # the cell is empty and the total is the same. The round is left them by spreading the
+    # driver's points over as few rounds as they can be.
+    pardon_key = None
+    if pardoned_case is not None:
+        shortlist = [entry for entry in entries if entry[1] not in role]
+        if len(drivers) > 4:
+            shortlist += [entry for entry in entries if role.get(entry[1]) == "short"]
+        for _position, key, target in shortlist:
+            held, parts, sat_out = layout(key, target, many=False)
+            if not sat_out and len(parts) < len(held):
+                pardon_key = key
+                break
+
+    for position, key, target in entries:
+        held, parts, _sat_out = layout(key, target, many=position % 2 == 0 and key != pardon_key)
+        fill(key, held, parts, position)
+        if key == pardon_key and pardoned_case is not None:
+            idle = [ordinal for ordinal in held if chosen[key][ordinal] == zero]
+            chosen[key][idle[0]] = pardoned_case
+
+    distributed = [case for case in cases if case.distributed and case.points < limit]
+    reserve = next((driver for driver in drivers if driver.key in reserves), None)
+    if reserve is not None and distributed:
+        case = max(distributed, key=lambda case: case.points)
+        chosen[reserve.key] = {ordinals[-1]: case.key}
+
+    return AttendanceChoices(limit, chosen)
 
 
 # ── Forecasts (FR-029 to FR-031) ──────────────────────────────────────────

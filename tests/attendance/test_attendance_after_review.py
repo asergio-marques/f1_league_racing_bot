@@ -21,9 +21,9 @@ correction removes is marked absent. The league chose the correction over the dr
 not "fix" this to the upgrade-only recording.
 
 **A sanction is one driver's, and one that does not apply raises** ("Each sanction is a job"):
-autosack supersedes autoreserve (FR-025), a driver already signed off or already in the reserve
-team is not owed one (attendance spec), and a division with no reserve team is a failure of the
-autoreserve, not a sanction passed over. The placement service, the team-role service and the
+autosack supersedes autoreserve (FR-025), a driver already signed off is not owed one, a driver in
+the reserve team is owed an autosack but never an autoreserve (attendance spec), and a division with
+no reserve team is a failure of the autoreserve, not a sanction passed over. The placement service, the team-role service and the
 lineup poster are the ones handed in, never the bot's.
 
 **A sheet Discord refuses raises**, for the queue to stop on and retry, rather than being put on
@@ -167,8 +167,9 @@ async def _totals(db_path: str, round_id: int, totals: dict[int, int]) -> None:
         for profile, total in totals.items():
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status, attended, total_points_after) VALUES (?, ?, ?, 'ACCEPTED', 1, ?)",
-                (round_id, DIVISION_ID, profile, total),
+                "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, ?, ?)",
+                (round_id, DIVISION_ID, profile, total,
+                 "RESERVE" if profile == STAND_IN else "FULL_TIME"),
             )
         await db.commit()
 
@@ -346,22 +347,84 @@ async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_auto
     assert {c["driver_user_id"] for c in candidates} == {LEWIS, MAX}
 
 
-async def test_a_driver_signed_off_or_in_the_reserve_team_is_not_owed_a_sanction(tmp_path):
-    """Attendance spec: a driver already sacked or already in the reserve team is not
-    sanctioned a second time, so a retried sanction job applies only what is owed."""
-    db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
-        )
-        await db.commit()
+#: Who of the reserve team is owed a sanction: each case is ``(autoreserve, autosack, the case's
+#: drivers and totals, the sanction each driver owed it is owed and the other divisions it
+#: reaches)``.
+RESERVE_TEAM_CASES = [
+    # The stand-in, in Pro's Reserve team and full-time in Am, is over the auto-sack limit and
+    # owed it like anyone else, reaching Am too; Lewis, over it too but signed off, is not.
+    pytest.param(10, 20, "stand-in-over-the-autosack-limit",
+                 {STAND_IN: ("AUTOSACK", [OTHER_DIVISION_ID])},
+                 id="reserve-team-driver-over-the-autosack-limit"),
+    # Auto-reserve alone: the stand-in is in the Reserve team already, and owed nothing.
+    pytest.param(10, None, "stand-in-over-the-autoreserve-limit", {},
+                 id="reserve-team-driver-over-the-autoreserve-limit"),
+    # Max, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
+    # earned no point since; he is sacked like anyone else.
+    pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: ("AUTOSACK", [])},
+                 id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
+]
+
+
+@pytest.mark.parametrize("autoreserve,autosack,case,owed", RESERVE_TEAM_CASES)
+async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserve(
+    tmp_path, autoreserve, autosack, case, owed,
+):
+    """Owner's decision (#840): a driver in the Reserve team is exempt from the auto-reserve
+    only. Pro's rounds 3 and 7 are final and round 8 is still to run; the auto-reserve and
+    auto-sack limits are as given. In one case the stand-in (Pro's Reserve team, and full-time in
+    team Bravo of division Am) has 25 points at round 7 and Lewis, signed off, 25 too; in another the stand-in has 15; in the last Max was
+    moved to Reserve at round 3 (his row there marks it) and has 12 at round 7. Asked who is owed
+    a sanction for round 7, attendance names each driver owed with the sanction given and the
+    other divisions it reaches, each candidate saying the driver is in the Reserve team and
+    naming round 7 as the round judged; a signed-off driver is never named."""
+    db_path = await _db(tmp_path, autoreserve=autoreserve, autosack=autosack)
+    if case == "stand-in-over-the-autosack-limit":
+        await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
+            )
+            await db.execute(
+                "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
+                "is_reserve) VALUES (12, ?, 'Bravo', 'Bravo', 2, 0)",
+                (OTHER_DIVISION_ID,),
+            )
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (24, 12, 1, ?)",
+                (STAND_IN,),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, 24, 1)",
+                (STAND_IN, SEASON_ID, OTHER_DIVISION_ID),
+            )
+            await db.commit()
+    elif case == "stand-in-over-the-autoreserve-limit":
+        await _totals(db_path, LATEST_ROUND, {STAND_IN: 15})
+    else:
+        await _moved_to_reserve(db_path, MAX)
+        await _totals(db_path, AMENDED_ROUND, {MAX: 6})
+        await _totals(db_path, LATEST_ROUND, {MAX: 12})
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
+                "WHERE round_id = ? AND driver_profile_id = ?",
+                (AMENDED_ROUND, MAX),
+            )
+            await db.commit()
 
     candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
         LATEST_ROUND, DIVISION_ID
     )
 
-    assert candidates == []
+    assert {
+        c["driver_profile_id"]: (c["sanction"], c["other_divisions"]) for c in candidates
+    } == owed
+    for candidate in candidates:
+        assert candidate["reserve"] is True
+        assert candidate["judged_round_id"] == LATEST_ROUND
 
 
 #: A driver's total against the two thresholds, and what they are owed: each case is
@@ -562,14 +625,152 @@ async def _sanction_on(db, profile_id: int):
     return row["sanction"]
 
 
-async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(tmp_path):
-    """Lewis is over the autosack threshold. Saving his autosack on the save handed takes him
-    back to Not Signed Up with no placement on that save, and records the sack on his attendance
-    row for the round, and commits nothing: rolled back, he is still seated in Alpha and his row
-    records no sanction. No role is changed and nothing is posted."""
+async def _sanctions_by_round(db_path: str, profile_id: int) -> dict[int, str | None]:
+    """The sanction noted on each of *profile_id*'s attendance rows in Pro, by round, as committed."""
+    async with get_connection(db_path) as db:
+        rows = await (await db.execute(
+            "SELECT round_id, sanction FROM driver_round_attendance "
+            "WHERE division_id = ? AND driver_profile_id = ?",
+            (DIVISION_ID, profile_id),
+        )).fetchall()
+    return {row["round_id"]: row["sanction"] for row in rows}
+
+
+#: The total a sanction is judged on and the row its kind is noted on: each case is ``(the driver,
+#: their totals by round, whether the candidate names the round judged, the total the log line
+#: names, the round whose row carries the note)``. Round 8, Pro's last, is approved, so a change to
+#: round 7 is judged at round 7 and the sanction applied at round 8; auto-sack is at 20.
+JUDGED_TOTAL_CASES = [
+    # The stand-in sat out rounds 7 and 8: their latest total, 25 at round 3, is the one judged.
+    pytest.param(STAND_IN, {AMENDED_ROUND: 25}, True, 25, AMENDED_ROUND,
+                 id="reserve-who-sat-out-the-round-judged"),
+    # Lewis is judged on his 25 at round 7, not the 27 he has at round 8 where it is applied.
+    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, True, 25, LATEST_ROUND,
+                 id="driver-whose-total-grew-after-the-round-judged"),
+    # A sanction queued before the upgrade names no round judged: it reads at the round handed.
+    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, False, 27, UPCOMING_ROUND,
+                 id="candidate-naming-no-round-judged"),
+]
+
+
+@pytest.mark.parametrize("profile,totals,names_judged,logged,noted", JUDGED_TOTAL_CASES)
+async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it(
+    tmp_path, profile, totals, names_judged, logged, noted,
+):
+    """Pro's rounds 3, 7 and 8 are final, 8 its last; auto-sack is at 20 and auto-reserve off.
+    The driver has the given totals by round. Attendance is asked who is owed a sanction for a
+    change to round 7, and the driver's autosack is applied at round 8, the latest round reached,
+    with the candidate as given (in one case stripped of the round judged, as one queued before
+    the upgrade would be). The log line names the total the driver was judged on, and the
+    autosack is noted on the row carrying that total and no other: the warning, the line and the
+    note agree."""
     db_path = await _db(tmp_path, autoreserve=None)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25})
-    guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = ?", (UPCOMING_ROUND,))
+        await db.commit()
+    for round_id, total in totals.items():
+        await _totals(db_path, round_id, {profile: total})
+    hook = _hook(_bot(db_path, guild=_role_guild()), _real_placement(db_path))
+    [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
+    if not names_judged:
+        owed.pop("judged_round_id", None)
+
+    async with get_connection(db_path) as db:
+        saved = await hook.apply_sanction_on(db, UPCOMING_ROUND, DIVISION_ID, owed, now=NOW)
+        await db.commit()
+
+    assert owed["driver_profile_id"] == profile
+    assert owed["sanction"] == "AUTOSACK"
+    assert saved["line"].endswith(f"total={logged} >= threshold=20")
+    assert await _sanctions_by_round(db_path, profile) == {
+        round_id: ("AUTOSACK" if round_id == noted else None) for round_id in totals
+    }
+
+
+async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks(tmp_path):
+    """Owner's decision (#840, "Keep both marks"). Pro's rounds 3 and 7 are final and round 8 is
+    still to run; auto-reserve is at 10 and auto-sack at 12. Max was moved to Reserve at round 7
+    on 12 points (his round-7 row notes it) and sits in Pro's Reserve team. Asked who is owed a
+    sanction for round 7, attendance names Max for an autosack on that same total, and it is
+    applied at round 7 and committed. Pro's sheet after round 7 then marks him Sacked while he
+    holds no seat; once he is seated again in Pro's Reserve team it marks him Moved to Reserve;
+    once he holds a full-time seat in Pro again it marks him nothing."""
+    from leaguebot.attendance.services.sheet.attendance_sheet import _sheet_rows
+
+    db_path = await _db(tmp_path, autoreserve=10, autosack=12)
+    await _moved_to_reserve(db_path, MAX)
+    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
+            "WHERE round_id = ? AND driver_profile_id = ?",
+            (LATEST_ROUND, MAX),
+        )
+        await db.commit()
+    hook = _hook(_bot(db_path, guild=_role_guild()), _real_placement(db_path))
+    [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
+    assert (owed["driver_profile_id"], owed["sanction"]) == (MAX, "AUTOSACK")
+    async with get_connection(db_path) as db:
+        await hook.apply_sanction_on(db, LATEST_ROUND, DIVISION_ID, owed, now=NOW)
+        await db.commit()
+
+    async def _mark_on_the_sheet() -> str | None:
+        async with get_connection(db_path) as db:
+            rows = await _sheet_rows(db, LATEST_ROUND, DIVISION_ID)
+        return next(row["sanction"] for row in rows if row["driver_profile_id"] == MAX)
+
+    async def _seat_max(seat_id: int, team_id: int, number: int) -> None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?", (MAX,)
+            )
+            await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?",
+                             (MAX,))
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number) VALUES (?, ?, ?) "
+                "ON CONFLICT (id) DO NOTHING",
+                (seat_id, team_id, number),
+            )
+            await db.execute(
+                "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?", (MAX, seat_id)
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (MAX, SEASON_ID, DIVISION_ID, seat_id),
+            )
+            await db.execute(
+                "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", (MAX,)
+            )
+            await db.commit()
+
+    assert await _state(db_path, MAX) == ("NOT_SIGNED_UP", 0)
+    assert await _mark_on_the_sheet() == "AUTOSACK"
+    await _seat_max(25, 11, 3)
+    assert await _mark_on_the_sheet() == "AUTORESERVE"
+    await _seat_max(21, 10, 2)
+    assert await _mark_on_the_sheet() is None
+
+
+#: Whose autosack is saved: each case is ``(the driver, the role of the team they sit in, the role
+#: the save must name to take back, or None where another test pins it)``. Lewis's Alpha role is
+#: pinned by `test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing`.
+@pytest.mark.parametrize("profile,team_role,revoked", [
+    pytest.param(LEWIS, ALPHA_ROLE, None, id="full-time-driver"),
+    pytest.param(STAND_IN, RESERVE_ROLE, RESERVE_ROLE, id="reserve-team-driver"),
+])
+async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(
+    tmp_path, profile, team_role, revoked,
+):
+    """The driver (Lewis, full-time in Alpha, or the stand-in, in the Reserve team) is over the
+    autosack threshold. Saving the autosack on the save handed takes them back to Not Signed Up
+    with no placement on that save, records the sack on their attendance row for the round, and
+    commits nothing: rolled back, they are still seated and their row records no sanction. The
+    stand-in's save names the Reserve team's role among those to take back. No role is changed
+    and nothing is posted."""
+    db_path = await _db(tmp_path, autoreserve=None)
+    await _totals(db_path, LATEST_ROUND, {profile: 25})
+    guild = _role_guild((PRO_ROLE, team_role))
     bot = _bot(db_path, guild=guild)
     hook = _hook(bot, _real_placement(db_path))
     [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
@@ -577,16 +778,23 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
     async with get_connection(db_path) as db:
         saved = await hook.apply_sanction_on(db, LATEST_ROUND, DIVISION_ID, owed, now=NOW)
         row = await (await db.execute(
-            "SELECT current_state FROM driver_profiles WHERE id = ?", (LEWIS,)
+            "SELECT current_state FROM driver_profiles WHERE id = ?", (profile,)
+        )).fetchone()
+        placed = await (await db.execute(
+            "SELECT COUNT(*) FROM driver_season_assignments WHERE driver_profile_id = ?",
+            (profile,),
         )).fetchone()
         assert row["current_state"] == "NOT_SIGNED_UP"
-        assert await _sanction_on(db, LEWIS) == "AUTOSACK"
+        assert placed[0] == 0
+        assert await _sanction_on(db, profile) == "AUTOSACK"
         await db.rollback()
 
     assert saved["line"].startswith("ATTENDANCE_AUTOSACK | ")
-    assert await _state(db_path, LEWIS) == ("ASSIGNED", 1)
+    if revoked is not None:
+        assert revoked in saved["roles"]["revoke"]
+    assert await _state(db_path, profile) == ("ASSIGNED", 1)
     async with get_connection(db_path) as db:
-        assert await _sanction_on(db, LEWIS) is None
+        assert await _sanction_on(db, profile) is None
     guild.member.remove_roles.assert_not_awaited()
     bot.output_router.post_log.assert_not_awaited()
 
@@ -1064,11 +1272,36 @@ async def test_the_round_carries_exactly_the_pardons_handed_in_on_the_save_it_is
         assert [p[0] for p in await _pardons(db)] == ["ABSENT"]
 
 
-async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_path):
+_FULL_TIMER_SACKED = (
+    "has reached the 20 attendance point limit in order to be removed from their full-time "
+    "seat. Therefore, they have been removed from all driving seats effective immediately, and "
+    "their current full-time seat will be offered to another driver."
+)
+_RESERVE_SACKED = (
+    "has reached the 20 attendance point limit in order to be removed from all driving seats. "
+    "Therefore, they have been removed from all driving seats effective immediately."
+)
+
+
+@pytest.mark.parametrize(("sanction", "flag", "justification"), [
+    pytest.param("AUTORESERVE", {}, "they have been demoted to a reserve driver effective "
+                 "immediately, and their current full-time seat will be offered to another "
+                 "driver.", id="autoreserve"),
+    pytest.param("AUTOSACK", {"reserve": True}, _RESERVE_SACKED, id="reserve-team-driver-sacked"),
+    pytest.param("AUTOSACK", {"reserve": False}, _FULL_TIMER_SACKED, id="full-timer-sacked"),
+    pytest.param("AUTOSACK", {}, _FULL_TIMER_SACKED, id="sack-queued-with-no-reserve-flag"),
+])
+async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
+    tmp_path, sanction, flag, justification,
+):
     """Image spec, verdict banner: one heading per approval over its verdicts and its sanctions.
     Round 3's verdicts went out under the written heading, recorded against the round; Max's
-    autoreserve is announced beneath it, with no second heading, even from a fresh hook (as after
-    a restart)."""
+    sanction is announced beneath it, with no second heading, even from a fresh hook (as after
+    a restart). The card's justification follows the candidate: an autoreserve (limit 10) says
+    he was demoted; an autosack (limit 20) of a candidate marked as a Reserve-team driver says
+    he was removed from all driving seats and names no full-time seat; one marked as not, or
+    queued before candidates carried the mark, says his full-time seat will be offered to
+    another driver."""
     from tests.support.review_league import (
         DIVISION_ID as PRO,
         MAX as MAX_ID,
@@ -1083,7 +1316,9 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_pa
     league = await review_league(tmp_path, attendance=True)
     league.channel(VERDICTS_CHANNEL).seed(8950, "**Season 1 Pro Round 3**")
     async with get_connection(league.db_path) as db:
-        await db.execute("UPDATE attendance_config SET autoreserve_threshold = 10")
+        await db.execute(
+            "UPDATE attendance_config SET autoreserve_threshold = 10, autosack_threshold = 20"
+        )
         await db.execute(
             "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at) "
             "VALUES (?, ?, '8950', '2026-10-05T11:00:00+00:00')",
@@ -1093,11 +1328,15 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(tmp_pa
 
     with in_a_job():
         await _hook(league.bot, _placement()).announce_sanction(
-            ROUND_ID, PRO, candidate(MAX_PROFILE, MAX_ID), as_text=False
+            ROUND_ID, PRO, {**candidate(MAX_PROFILE, MAX_ID, sanction), **flag}, as_text=False
         )
 
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 1
     assert verdict_headings(league) == []
+    [card] = league.sent_to(VERDICTS_CHANNEL)
+    content = league.channel(VERDICTS_CHANNEL).messages[card].content
+    assert content.endswith(justification)
+    assert ("full-time seat" in content) is (flag.get("reserve") is not True)
 
 
 async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_path):
@@ -1134,21 +1373,35 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("sanction", "label", "outcome"),
+    ("sanction", "reserve", "label", "outcome"),
     [
-        ("AUTOSACK", "Sacked", "they have been removed from all driving seats"),
-        ("AUTORESERVE", "Moved to Reserve", "they have been demoted to a reserve driver"),
+        pytest.param("AUTOSACK", False, "Sacked",
+                     "they have been removed from all driving seats", id="full-timer-sacked"),
+        pytest.param("AUTORESERVE", False, "Moved to Reserve",
+                     "they have been demoted to a reserve driver", id="moved-to-reserve"),
+        pytest.param(
+            "AUTOSACK", True, "Sacked",
+            " in order to be removed from all driving seats. Therefore, they have been removed "
+            "from all driving seats effective immediately.",
+            id="reserve-team-driver-sacked",
+        ),
     ],
 )
 def test_a_sanction_card_names_the_driver_the_limit_and_what_became_of_them(
-    sanction, label, outcome
+    sanction, reserve, label, outcome
 ):
     """Attendance writes the sanction card's wording: a sacking and a move to the reserve each
     carry their label, say the driver reached the limit of 20 points, and say what became of
-    the driver's seat."""
-    got_label, description, justification = sanction_card_texts(sanction, "<@101> (Lewis)", 20)
+    the driver's seat. A full-timer's card speaks of their full-time seat; a Reserve-team
+    driver's sack card says they reached the limit to be removed from all driving seats, and
+    names no full-time seat. A card asked for with no word of the reserve is the full-timer's."""
+    handed = {"reserve": True} if reserve else {}
+    got_label, description, justification = sanction_card_texts(
+        sanction, "<@101> (Lewis)", 20, **handed
+    )
 
     assert got_label == label
     assert description == f"{label} due to accumulation of attendance points."
     assert justification.startswith("<@101> (Lewis) has reached the 20 attendance point limit")
     assert outcome in justification
+    assert ("full-time seat" in justification) is not reserve

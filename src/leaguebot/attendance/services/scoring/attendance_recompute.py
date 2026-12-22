@@ -53,10 +53,14 @@ async def _recalculate_forward(
         no chance to justify themselves, and the record errs in their favour.
         ``record_attendance_from_results_full_recompute`` can flip present to absent, so it is
         not reached under ``"none"`` — by design, not by oversight. A driver's total is the sum
-        of their rounds, but a copy of the answer is stored on every round's row as
-        ``total_points_after``, and the sheet and the sanctions read a copy rather than the
+        of their rounds, held at a row's ``total_cap`` where a return after an auto-sack set one
+        (`attendance_scoring.carried_total`), but a copy of the answer is stored on every round's
+        row as ``total_points_after``, and the sheet and the sanctions read a copy rather than the
         sum; carrying the totals forward keeps the season's final sheet, drawn against the
-        last round with results, from publishing a figure worked out from an old one.
+        last round with results, from publishing a figure worked out from an old one. The
+        return's own save (`sack_return`) asks for it under ``"none"`` once it has written the
+        caps, so the total it sets is carried through every later round and kept by every
+        recalculation after, a correction included, never raised past the cap.
 
     The rebuild is a **full** one (FR-028), without the upgrade-only constraint, so it can
     flip a driver from present to absent. That is why it is not reached under ``"none"``.

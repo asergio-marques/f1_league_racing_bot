@@ -44,6 +44,24 @@ class SanctionKind(str, Enum):
     AUTOSACK = "AUTOSACK"
 
 
+class SeatKind(str, Enum):
+    """The seat a driver held in the division for a round, as `driver_round_attendance.seat_kind`
+    records it.
+
+    Written twice, in the column's CHECK list and here; a test ties the two. The row records it
+    when it is opened (by the call's roster, or by the driver's own answer for one placed after the
+    call) and takes it once more at the check-in's deadline, so it is a record of the seat as
+    settled there, never a copy kept in step with the seats. `FULL_TIME` is a seat in a named
+    team, `RESERVE` one in the division's Reserve team, and `NOT_SEATED` is for a driver called to
+    the round who held no seat in it by the deadline. Scoring goes by it, never by the seats held
+    now.
+    """
+
+    FULL_TIME = "FULL_TIME"
+    RESERVE = "RESERVE"
+    NOT_SEATED = "NOT_SEATED"
+
+
 class PardonType(str, Enum):
     """The three penalties a pardon can waive, as `attendance_pardons.pardon_type` records them.
 
@@ -93,6 +111,7 @@ class DriverRoundAttendance:
     round_id: int
     division_id: int
     driver_profile_id: int
+    seat_kind: SeatKind     # The seat held for the round, as settled at the deadline
     rsvp_status: str        # `NO_ANSWER`, or a `CheckInAnswer`'s value
     accepted_at: str | None
     assigned_team_id: int | None

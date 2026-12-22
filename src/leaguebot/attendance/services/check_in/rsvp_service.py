@@ -16,7 +16,12 @@ import aiohttp
 import aiosqlite
 import discord
 
-from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, RsvpEmbedMessage
+from leaguebot.attendance.models.attendance import (
+    NO_ANSWER,
+    CheckInAnswer,
+    RsvpEmbedMessage,
+    SeatKind,
+)
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     derive_checkin_deadline,
@@ -601,10 +606,17 @@ async def reserve_distribution_on(
     round_id: int,
     division_id: int,
     *,
+    teams: Sequence[Mapping[str, Any]],
     answered_by: datetime | None = None,
 ) -> tuple[list[tuple[int, int]], list[int]]:
     """Work out the reserve placements of *round_id* in *division_id*: the (answer, team) pairs
-    placed and the answers put on standby. Reads on *db*, writes nothing.
+    placed and the answers put on standby. Reads the answers on *db*, writes nothing.
+
+    *teams* are the division's teams and seats as `TeamService.division_teams_on` gave them, for
+    committed seats only, when the deadline's job was asked, which the placement goes by whenever
+    it runs: the seats are never read here, so a deadline run late places against the seats it
+    fell due on. A seat held on a placement not yet committed is therefore empty, a vacancy, and
+    its driver is never placed as a reserve.
 
     With *answered_by*, only an answer given by that moment is placed (a check-in's deadline
     places the reserves on the answers as they stood at the deadline: an answer saved after it,
@@ -617,10 +629,9 @@ async def reserve_distribution_on(
     3. Assign reserves to vacancies one-by-one; remaining reserves become standby.
     """
     # Accepted reserves ordered by accepted_at ASC (FR-022 / FR-019)
-    division_teams = await TeamService.division_teams_on(db, division_id)
     reserve_profiles = {
         seat["driver_profile_id"]
-        for team in division_teams
+        for team in teams
         if team["is_reserve"]
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
@@ -649,7 +660,7 @@ async def reserve_distribution_on(
     # division, none where there is no such round.
     earlier = [each for each in await division_round_states_on(db, division_id) if each < round_id]
     positions = await team_positions_in_round_on(db, max(earlier)) if earlier else {}
-    team_rows = _team_rows(division_teams, answers, positions)
+    team_rows = _team_rows(teams, answers, positions)
 
     def _static_tier(t) -> int:
         """Tier based solely on RSVP/seat state, used for eligibility filtering."""
@@ -729,6 +740,8 @@ async def teams_still_short_on(
     round_id: int,
     division_id: int,
     assignments: Sequence[tuple[int, int]],
+    *,
+    teams: Sequence[Mapping[str, Any]],
 ) -> list[str]:
     """The full names of the teams of *division_id* still short once *assignments* (the
     (answer, team) pairs `reserve_distribution_on` placed) stand, alphabetically. Reads on *db*,
@@ -738,21 +751,61 @@ async def teams_still_short_on(
     seats. A tentative driver is not one: the team is not named for them, though the placement
     algorithm counts them a vacancy. A team is short where its gaps outnumber the reserves placed
     in it; the reserve team never is. Worked out on the answers the placement was, and carried to
-    the post, so that what the post says is what the placement did.
+    the post, so that what the post says is what the placement did. *teams* are the committed seats
+    the placement went by, read when the deadline's job was asked: a seat held on a placement not
+    yet committed is empty, and so a gap.
     """
-    division_teams = await TeamService.division_teams_on(db, division_id)
     answers = await _answers_on(db, round_id, division_id)
     placed_in: dict[int, int] = {}
     for _answer, team_id in assignments:
         placed_in[team_id] = placed_in.get(team_id, 0) + 1
     short = [
         row["team_name"]
-        for row in _team_rows(division_teams, answers, {})
+        for row in _team_rows(teams, answers, {})
         if row["no_rsvp_count"] + row["declined_count"]
         + max(0, row["max_seats"] - row["total_drivers"])
         > placed_in.get(row["team_id"], 0)
     ]
     return sorted(short, key=lambda name: (name.lower(), name))
+
+
+async def retake_seats_on(
+    db: aiosqlite.Connection,
+    round_id: int,
+    division_id: int,
+    teams: Sequence[Mapping[str, Any]],
+) -> None:
+    """Record, on *db* and committing nothing, the seat each driver holds at the deadline on every
+    attendance row the round's call holds in *division_id*: `FULL_TIME` for a driver seated in a
+    named team, `RESERVE` for one in the Reserve team and `NOT_SEATED` for one holding no seat in
+    the division. *teams* are the division's teams read for committed seats only, when the
+    deadline's job was asked: a driver whose placement is not yet committed holds no seat.
+
+    Every scoring of the round goes by what is recorded here, whatever seat the driver holds
+    later, so the record is taken once, with the distribution in the one save. A row is never
+    opened (a driver placed after the call who never answered has none), and one is never
+    deleted: a driver called who holds no seat keeps their row and its answers, and scoring
+    ignores it. A call posted again by an amendment has its own deadline, whose run retakes the
+    seats, so the latest run stands.
+    """
+    held = {
+        int(seat["driver_profile_id"]): (
+            SeatKind.RESERVE if team["is_reserve"] else SeatKind.FULL_TIME
+        )
+        for team in teams
+        for seat in team["seats"]
+        if seat["driver_profile_id"] is not None
+    }
+    cursor = await db.execute(
+        "SELECT id, driver_profile_id FROM driver_round_attendance "
+        "WHERE round_id = ? AND division_id = ?",
+        (round_id, division_id),
+    )
+    for row in await cursor.fetchall():
+        kind = held.get(int(row["driver_profile_id"]), SeatKind.NOT_SEATED)
+        await db.execute(
+            "UPDATE driver_round_attendance SET seat_kind = ? WHERE id = ?", (kind.value, row["id"])
+        )
 
 
 async def write_distribution_on(
@@ -869,15 +922,22 @@ def no_reserve_notice(short: Sequence[str]) -> str:
 
 
 async def distribution_announcement(
-    db_path: str, round_id: int, division_id: int, short: Sequence[str] = ()
+    db_path: str,
+    round_id: int,
+    division_id: int,
+    short: Sequence[str] = (),
+    *,
+    teams: Sequence[Mapping[str, Any]],
 ) -> tuple[str, list[int]] | None:
     """The reserve distribution announcement of *round_id* (FR-025 / FR-026) and the Discord ids
     of the drivers it names, or None where no reserve accepted (no announcement then).
 
-    Composed from the placements as they stand when it is posted. A last line names the teams in
-    *short* (the full names `teams_still_short_on` gave at placement) as still short."""
+    Composed from the placements as they stand when it is posted, and from the seats the
+    placement went by: *teams* are the committed seats read when the deadline's job was asked, so
+    a driver moved since is named against the team they held then, and one whose placement was not
+    yet committed is named nowhere. A last line names the teams in *short* (the
+    full names `teams_still_short_on` gave at placement) as still short."""
     async with get_connection(db_path) as db:
-        division_teams = await TeamService.division_teams_on(db, division_id)
         cur = await db.execute(
             """
             SELECT driver_profile_id, assigned_team_id, is_standby
@@ -890,14 +950,14 @@ async def distribution_announcement(
         accepted = await cur.fetchall()
         reserves = {
             seat["driver_profile_id"]: int(seat["discord_user_id"])
-            for team in division_teams
+            for team in teams
             if team["is_reserve"]
             for seat in team["seats"]
             if seat["driver_profile_id"] is not None
         }
         names = await driver_test_names_on(db, list(reserves.values()))
-    team_names = {team["id"]: team["full_name"] for team in division_teams}
-    order = _seat_order(division_teams)
+    team_names = {team["id"]: team["full_name"] for team in teams}
+    order = _seat_order(teams)
     eligible_rows = [
         {
             "assigned_team_id": each["assigned_team_id"],

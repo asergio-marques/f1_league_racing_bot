@@ -565,7 +565,7 @@ async def _no_reserve_team(league: ReviewLeague) -> None:
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
             (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
         )
         await db.execute(
@@ -837,7 +837,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
             (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
         )
         await db.execute(

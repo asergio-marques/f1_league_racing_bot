@@ -85,20 +85,20 @@ async def db_path(tmp_path):
         await seat(6, 10, PRO)   # full-time, not yet scored
         await seat(2, 20, AM)    # sacked from Pro; still in Am
 
-        async def attendance(round_id, pid, total, assigned=None):
+        async def attendance(round_id, pid, total, assigned=None, seat_kind="FULL_TIME"):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "assigned_team_id, total_points_after) VALUES (?, ?, ?, ?, ?)",
-                (round_id, round_id // 100, pid, assigned, total),
+                "assigned_team_id, total_points_after, seat_kind) VALUES (?, ?, ?, ?, ?, ?)",
+                (round_id, round_id // 100, pid, assigned, total, seat_kind),
             )
 
         await attendance(101, 1, 0)
         await attendance(101, 2, 6)
         await attendance(101, 3, 4)
-        await attendance(101, 5, None)          # unplaced reserve: never scored
+        await attendance(101, 5, None, seat_kind="RESERVE")  # unplaced reserve: never scored
         await attendance(102, 1, 2)
-        await attendance(102, 3, None)          # in Reserve now, not placed
-        await attendance(102, 4, 3, assigned=10)
+        await attendance(102, 3, None, seat_kind="RESERVE")  # in Reserve now, not placed
+        await attendance(102, 4, 3, assigned=10, seat_kind="RESERVE")
         await db.commit()
     return path
 

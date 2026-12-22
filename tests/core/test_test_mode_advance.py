@@ -830,6 +830,14 @@ CHECK_IN_STEPS = [
     pytest.param(9, CHECK_IN_CLEAN_UP, "check-in cleanup", id="clean-up"),
 ]
 
+#: `CHECK_IN_STEPS` for the payload each step is asked with: the deadline's carries the committed
+#: seats alone.
+CHECK_IN_ASKS = [
+    *CHECK_IN_STEPS[:2],
+    pytest.param(7, CHECK_IN_DEADLINE, "RSVP deadline", id="deadline"),
+    CHECK_IN_STEPS[3],
+]
+
 
 #: Each check-in step's reply once it is on the change queue, by its phase.
 CHECK_IN_ASKED = {
@@ -878,7 +886,7 @@ NOT_DUE_REPLY = {
 }
 
 
-@pytest.mark.parametrize("phase,kind,label", CHECK_IN_STEPS)
+@pytest.mark.parametrize("phase,kind,label", CHECK_IN_ASKS)
 async def test_advancing_a_check_in_step_replies_on_the_change_queue(
     tmp_path, phase, kind, label
 ):
@@ -898,6 +906,10 @@ async def test_advancing_a_check_in_step_replies_on_the_change_queue(
                "advanced": True}
     if phase == 5:
         payload |= {"replaces": None, "late": False}
+    if phase == 7:
+        # The deadline carries its division and the committed seats read when it is asked (none
+        # seated here).
+        payload |= {"division_id": DIVISION_ID, "seats_at_deadline": {"committed": []}}
     assert _asked(cog) == [(kind, payload, CHECK_IN_WHAT[phase], ChangeOrigin.BOT)]
     assert _replied(interaction) == CHECK_IN_ASKED[phase]
     for name in _CHECK_IN_RUNNERS:

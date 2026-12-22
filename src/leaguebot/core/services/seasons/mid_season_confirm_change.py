@@ -22,7 +22,9 @@ reaches a service only through what the builder hands it; `ctx.bot` is used for 
 **The placements and the season's return to Ongoing are one job** (`apply`, architecture.md, "All
 or nothing in one step"): saved together or not at all, reading nothing but the connection it is
 handed, so a fault leaves the season in Ongoing, placements with nothing written and the queue
-stops at it to retry. A retry judges the confirmation again before it saves (`judge`), the setup
+stops at it to retry. The save hands every placement it commits to the `seats_committed` hook
+(`seat_commits`), inside it, writes the audit entries the modules hand back after its own and
+states their lines beneath the change's line. A retry judges the confirmation again before it saves (`judge`), the setup
 being open meanwhile. **Everything else follows the save as a job of its own** and stops the queue
 where Discord refuses it: each new driver's roles (`grant_roles`, a member Discord reports absent
 being passed over, one it cannot fetch for any other reason stopping the queue), each division's
@@ -80,10 +82,12 @@ from leaguebot.core.services.seasons.season_approval_change import (
 )
 from leaguebot.core.services.seasons.season_fingerprint_service import SeasonFingerprint, take_fingerprint
 from leaguebot.core.services.seasons.season_lifecycle_service import confirm_placements_on
+from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.services.drivers.placement_service import uncommitted_placements_on
+from leaguebot.core.services.drivers.seat_commits import seats_committed_on
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 
 if TYPE_CHECKING:
     from leaguebot.core.services.modules.image_drawing import ImageDrawing
@@ -204,6 +208,7 @@ def mid_season_confirm_change(
     driver_names_read: AwaitedHook,
     division_channel_faults_read: AwaitedHook,
     fingerprint_areas_read: AwaitedHook,
+    seats_committed: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The change that confirms a season's placements mid-season; see the module.
@@ -214,7 +219,9 @@ def mid_season_confirm_change(
     *driver_names_read* (the hook an unsettled driver is named through),
     *division_channel_faults_read* (the hook each module names its own channels' faults through),
     *fingerprint_areas_read* (the hook each module's own areas of the fingerprint are asked
-    through) and *now* (the queue's clock, which stamps the lineup's audit).
+    through), *seats_committed* (the hook the save hands every placement it commits, with the
+    audit entries and lines the modules hand back, `seat_commits`) and *now* (the queue's clock,
+    which stamps the lineup's audit).
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -313,6 +320,14 @@ def mid_season_confirm_change(
 
         placements = await uncommitted_placements_on(db, season_id)
         confirmed = await confirm_placements_on(db, season_id)
+        more_audits, details = await seats_committed_on(
+            seats_committed, db, season_id,
+            [
+                CommittedSeat(int(p["driver_profile_id"]), int(p["division_id"]))
+                for p in placements
+            ],
+            now=ctx.now,
+        )
 
         cursor = await db.execute(
             "SELECT id, name FROM divisions WHERE season_id = ? ORDER BY tier, id", (season_id,)
@@ -361,8 +376,9 @@ def mid_season_confirm_change(
                 "season_id": season_id,
                 "season_number": season_number,
                 "placements": confirmed.committed,
+                "details": list(details),
             },
-            audits=(audit,),
+            audits=(audit, *more_audits),
             then=tuple(steps),
         )
 
@@ -385,7 +401,11 @@ def mid_season_confirm_change(
     async def reply_lost(ctx: StepContext) -> bool:
         return not ctx.reply_updatable
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+    async def close(ctx: StepContext) -> StepResult:
+        """Write the line that records the confirmation, or the refusal that ended it.
+
+        An ACT step, holding no connection, because it names the modules' lines as the log channel
+        names a member (`name_mentions`), which asks the guild."""
         if not _applied(ctx):
             refused = (_view(ctx, APPLY) or _EMPTY).result
             if refused and refused.get("refused"):
@@ -400,6 +420,9 @@ def mid_season_confirm_change(
             f"{ctx.named} | /season placements-review | Confirmed\n"
             f"  season: Season #{applied.get('season_number', ctx.payload['season_number'])}\n"
             f"  placements: {applied.get('placements', 0)}"
+            + "".join(
+                [f"\n  {await name_mentions(ctx.bot, each)}" for each in applied.get("details", ())]
+            )
             + "".join(f"\n  not done: {each}" for each in _left(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
@@ -469,7 +492,7 @@ def mid_season_confirm_change(
             TELL_REVIEW_CHANNEL, StepKind.ACT, tell_review_channel, still_due=reply_lost,
             describe=describe_tell,
         ),
-        CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+        CLOSE: Step(CLOSE, StepKind.ACT, close, describe=describe_close),
     }
     return ChangeType(
         kind=KIND,

@@ -285,13 +285,13 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
                 )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-                "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+                "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
                 (ROUND_ID, DIVISION_ID, profile),
             )
         bea = await _profile(db, BEA)
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-            "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+            "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (OTHER_ROUND_ID, OTHER_DIVISION_ID, bea),
         )
         await db.commit()

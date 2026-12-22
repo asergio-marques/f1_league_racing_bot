@@ -1,12 +1,17 @@
 """A round's check-in deadline on the change queue: the change `attendance.check_in.deadline`.
 
-The deadline is asked by its timer and the restart. Its `distribute` job places the reserves on
-the answers as they stood at the deadline (an answer saved after it is left out) and marks the
-call as run, in the one save; then `lock_call` takes the buttons off the call, and `announce`
-posts the placements, or the notice that none were needed, in the division's check-in channel as
-it then stands, recorded with that channel. A round whose deadline falls with no call standing has
-`close_without_call` instead, which closes its check-in, clears the answers kept for it and asks
-the clean-up.
+The deadline is asked by its timer, the restart and `/test-mode advance`. Each asks it with the
+division's seats as they stand when it is asked (`seats_at_deadline_of`), carried in the job's
+payload as `seats_at_deadline`: the bot changes seats only through its own queue, so those are
+the seats as they stood at the deadline, however long the job waits and however late it runs
+(a stopped queue, a restart with the job pending). Its `distribute` job places the reserves on the
+answers as they stood at the deadline (an answer saved after it is left out) and against those
+seats, records on every row of the call the seat its driver then held, and marks the call as run, in
+the one save; then `lock_call` takes the buttons off the call, and `announce` posts the placements,
+or the notice that none were needed, in the division's check-in channel, naming drivers by the same
+seats, recorded with that channel. A round whose deadline falls with no call standing has
+`close_without_call` instead, which closes its check-in, clears the answers kept for it and asks the
+clean-up.
 
 A refused lock or announcement stops the queue; a discarded announcement leaves the placements,
 and is not run again, since the call's mark says the deadline has run. `distribute` cannot be
@@ -62,10 +67,41 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
 
 log = logging.getLogger(__name__)
+
+
+#: The payload key of the seats read when the deadline is asked, and the one read it holds.
+SEATS_AT_DEADLINE = "seats_at_deadline"
+COMMITTED_SEATS = "committed"
+
+
+async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> dict[str, Any]:
+    """The seats of *division_id* as they stand now, read on *db*, for the deadline's job: the
+    division's teams for committed seats only (`COMMITTED_SEATS`, as the call's roster reads
+    them). A driver whose placement is not yet committed holds no seat, so a seat held on such a
+    placement is empty: a vacancy for the distribution, and never a reserve placed in it (a
+    driver stands outside the championship until committed, core specification, Ongoing
+    placements; attendance specification, RSVPing).
+
+    Whoever asks the deadline reads them as it asks, so the distribution, the teams named short,
+    the seats recorded and the announcement all go by one reading, taken when the deadline fell
+    due and not when the job runs; the seats are read nowhere else. A deadline an amendment finds
+    passed and plans in its own save carries them in its step's payload, read in that save.
+    """
+    return {
+        COMMITTED_SEATS: await TeamService.division_teams_on(db, division_id, committed_only=True),
+    }
+
+
+async def seats_at_deadline_of(db_path: str, division_id: int) -> dict[str, Any]:
+    """`seats_at_deadline_on` on a connection of its own, for the askers outside any save: the
+    timer, the restart and `/test-mode advance`."""
+    async with get_connection(db_path) as db:
+        return await seats_at_deadline_on(db, division_id)
 
 
 def _doing_deadline(payload: dict[str, Any]) -> str:
@@ -121,15 +157,21 @@ def check_in_deadline_steps(
         if stored["deadline_run_at"] is not None:
             return StepResult(result={"dropped": True})
         division_id: int = row["division_id"]
+        seats: dict[str, Any] = (
+            ctx.step_payload.get(SEATS_AT_DEADLINE) or ctx.payload[SEATS_AT_DEADLINE]
+        )
         assignments, standby = await rsvp_service.reserve_distribution_on(
-            db, round_id, division_id,
+            db, round_id, division_id, teams=seats[COMMITTED_SEATS],
             answered_by=None if ctx.payload.get("advanced") else deadline_of(row),
         )
+        await rsvp_service.retake_seats_on(db, round_id, division_id, seats[COMMITTED_SEATS])
         await rsvp_service.write_distribution_on(
             db, round_id, division_id, assignments, standby, at=now()
         )
         placed = bool(assignments or standby)
-        short = await rsvp_service.teams_still_short_on(db, round_id, division_id, assignments)
+        short = await rsvp_service.teams_still_short_on(
+            db, round_id, division_id, assignments, teams=seats[COMMITTED_SEATS]
+        )
         base = {"round_id": round_id, "division_id": division_id, "distributed": True}
         return StepResult(
             result={"placed": placed, "assigned": len(assignments), "standby": len(standby)},
@@ -138,7 +180,9 @@ def check_in_deadline_steps(
                     **base, "channel_id": int(stored["channel_id"]),
                     "message_id": int(stored["message_id"]),
                 }),
-                PlannedStep(ANNOUNCE, {**base, "placed": placed, "short": short}),
+                PlannedStep(ANNOUNCE, {
+                    **base, "placed": placed, "short": short, "teams": seats[COMMITTED_SEATS],
+                }),
             ),
         )
 
@@ -222,7 +266,8 @@ def check_in_deadline_steps(
         division = ctx.payload.get("division_name", "?")
         if ctx.step_payload.get("placed"):
             composed = await rsvp_service.distribution_announcement(
-                ctx.db_path, round_id, division_id, ctx.step_payload.get("short", [])
+                ctx.db_path, round_id, division_id, ctx.step_payload.get("short", []),
+                teams=ctx.step_payload["teams"],
             )
             if composed is None:
                 return StepResult(result={"none": True})
@@ -338,8 +383,9 @@ async def _standing_with_mark(db: aiosqlite.Connection, round_id: int) -> aiosql
 async def ask_check_in_deadline(
     queue: ChangeQueue, db_path: str, round_id: int, *, origin: ChangeOrigin
 ) -> None:
-    """Ask the queue to run *round_id*'s check-in deadline, as its timer does. A round that is not
-    there asks nothing; the change's check drops a request no longer owed."""
+    """Ask the queue to run *round_id*'s check-in deadline, as its timer does, carrying the
+    division's seats as they stand now (`seats_at_deadline_of`). A round that is not there asks
+    nothing; the change's check drops a request no longer owed."""
     async with get_connection(db_path) as db:
         row = await call_row(db, round_id)
     if row is None:
@@ -349,5 +395,6 @@ async def ask_check_in_deadline(
     payload: dict[str, Any] = {
         "round_id": round_id, "division_id": row["division_id"],
         "division_name": row["division_name"], "round_number": row["round_number"],
+        SEATS_AT_DEADLINE: await seats_at_deadline_of(db_path, row["division_id"]),
     }
     await queue.ask(CHECK_IN_DEADLINE, payload, what=_doing_deadline(payload), origin=origin)

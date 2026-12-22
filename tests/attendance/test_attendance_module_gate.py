@@ -136,13 +136,13 @@ async def _seed_rsvp_rows(db_path: str, *, reserve_accepted: bool = True) -> Non
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, 101, 'DECLINED')",
+            "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, 101, 'DECLINED', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID),
         )
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status, accepted_at) "
-            "VALUES (?, ?, 102, ?, ?)",
+            "(round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind) "
+            "VALUES (?, ?, 102, ?, ?, 'RESERVE')",
             (
                 ROUND_ID,
                 DIVISION_ID,

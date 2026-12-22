@@ -1,6 +1,27 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-21 — v14.28.0 → v14.29.0: MINOR — the attendance record carries its seat, both sanction marks and a total set at a return (issue #840)]
+  Version change    : 14.28.0 → 14.29.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-15 to
+                      2026-12-21 on #840 have each round charge a driver by the seat they held for
+                      it, keep both automatic-sanction marks, and set a returning auto-sacked
+                      driver's total; the entity list had not named the sanction note at all.
+
+  Modified sections :
+    - Data & State Management, DriverRoundAttendance: gains `seat_kind`, `sanction`,
+      `sanction_also`, `total_cap` and `sack_returned_at`; `total_points_after` is held to
+      `total_cap` where one is set.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+  Templates checked : .specify/templates/*.md name no entity — no change needed.
+  Documents to follow: the attendance and image specifications, the README, the attendance guide
+                      and the design files already say so on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-21 — v14.27.1 → v14.28.0: MINOR — a driver holds one nationality, and the nationality switch is the image module's (issue #878)]
   Version change    : 14.27.1 → 14.28.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-15 and
@@ -9405,7 +9426,18 @@ round while the Attendance module is enabled):
 - `points_awarded` (INTEGER, nullable — null until post-race penalties are finalized;
   net points after pardons applied)
 - `total_points_after` (INTEGER, nullable — cumulative attendance points for this driver
-  in this division after this round's distribution)
+  in this division after this round's distribution, held to `total_cap` where one is set)
+- `seat_kind` (ENUM: FULL_TIME / RESERVE / NOT_SEATED, required — the seat the driver held in
+  the division for the round, written as the row opens and again at the round's check-in
+  deadline; a round charges each driver by it)
+- `sanction` and `sanction_also` (ENUM: AUTORESERVE / AUTOSACK, nullable — the automatic
+  sanctions noted on the driver's row, both kept, so that a driver moved to Reserve and later
+  sacked keeps both marks)
+- `total_cap` (INTEGER, nullable — the auto-sack limit at a return, less one: written where a
+  driver auto-sacked through the division is seated there again, it holds their running total
+  through the rounds raced before that return)
+- `sack_returned_at` (TEXT, nullable — UTC ISO 8601; on a row noting an auto-sack, when the
+  driver was seated again in the division)
 
 **AttendancePardon** (per driver, per round, per attendance event type):
 - `pardon_id` (INTEGER PK, auto-increment)
@@ -9512,4 +9544,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.28.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-21
+**Version**: 14.29.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-21

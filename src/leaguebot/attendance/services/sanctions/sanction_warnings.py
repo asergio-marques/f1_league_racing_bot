@@ -8,7 +8,7 @@ them into the lines results places on its prompt, its question and its panel.
 
 **A read-only projection, sharing the scoring helpers.** The projection restates, in memory, what
 the four writers do to a division's attendance, and calls the same pure rules they do
-(`_net_points`, `_prior_totals_on`'s sum, `_owed_from_totals_on`, `_judged_round_on`), so that the
+(`_net_points`, `carried_total`, `_owed_from_totals_on`, `_judged_round_on`), so that the
 two cannot drift in what a point is worth or who is owed a sanction. Each mode mirrors its writer:
 
 ``"review"``
@@ -43,9 +43,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from leaguebot.attendance.models.attendance import CheckInAnswer
+from leaguebot.attendance.models.attendance import CheckInAnswer, SeatKind
 from leaguebot.attendance.services.sanctions import attendance_sanctions
 from leaguebot.attendance.services.scoring import attendance_scoring
+from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.seasons.season_service import division_on, division_round_states_on
 from leaguebot.results.services.standings.standings_service import profiles_with_a_result_in_round_on
@@ -64,21 +65,6 @@ _MODES = (REVIEW, AMENDMENT, POINTS, PENALTIES)
 _APPROVED = (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
 
 
-async def _configured_penalties_on(db) -> tuple[int, int, int] | None:
-    """The (no-RSVP, absent, no-show) penalties as `distribute_attendance_points` reads them,
-    None where attendance has no configuration."""
-    row = await (await db.execute(
-        "SELECT no_rsvp_penalty, absent_penalty, no_show_penalty FROM attendance_config"
-    )).fetchone()
-    if row is None:
-        return None
-    return (
-        int(row["no_rsvp_penalty"] or 0),
-        int(row["absent_penalty"] or 0),
-        int(row["no_show_penalty"] or 0),
-    )
-
-
 def _pardon_type(pardon: Any) -> str:
     """A staged pardon's type as the stored column holds it."""
     kind = pardon.pardon_type
@@ -89,12 +75,17 @@ async def projected_totals_on(
     db, division_id: int, *, from_round_id: int, latest_round_id: int, mode: str,
     pardons: Sequence[Any] = (), penalties: tuple[int, int, int] | None = None,
 ) -> dict[int, dict[int, int]]:
-    """The totals *mode*'s change would leave, as ``{round id: {profile id: total as at that
-    round}}`` for the division's approved rounds from *from_round_id* (the round the change
-    concerns, which counts as approved) to *latest_round_id*; empty where the round is not one of
-    the division's live rounds. See the module for what each mode rebuilds. *pardons* are the
-    staged pardons the review's and the amendment's modes apply, and *penalties* the
-    (no-RSVP, absent, no-show) values a penalty change overrides the configuration with. Reads
+    """The totals *mode*'s change would leave, as ``{round id: {profile id: latest total as at that
+    round}}``, a driver's total being their latest up to the round, whether or not they raced it
+    (`attendance_scoring.latest_totals_on`, which seeds each projection with the totals before the
+    first round simulated, each round's own rebuilt or stored totals then overriding), for the
+    division's approved rounds from *from_round_id* (the round the change concerns, which counts as
+    approved) to *latest_round_id*; empty where the round is not one of the division's live rounds.
+    Each simulated round charges the drivers `attendance_scoring.scored_rows` names from its rows'
+    recorded seats, as the writers do, in every mode, so a driver moved to Reserve since is still
+    projected for a round they held a full-time seat in. See the module for what each mode rebuilds.
+    *pardons* are the staged pardons the review's and the amendment's modes apply, and *penalties*
+    the (no-RSVP, absent, no-show) values a penalty change overrides the configuration with. Reads
     only."""
     if mode not in _MODES:
         raise ValueError(f"unknown projection mode {mode!r}")
@@ -110,15 +101,14 @@ async def projected_totals_on(
         round_id for round_id in approved if from_number <= states[round_id][0] <= latest_number
     ]
     simulated.sort(key=lambda round_id: states[round_id][0])
-    config = penalties if penalties is not None else await _configured_penalties_on(db)
+    config = penalties if penalties is not None else await stored_penalties_on(db)
     if config is None:
         return {}
 
-    full_time_ids, reserve_ids = await attendance_scoring._placed_profile_ids(db, division_id)
     marks = ",".join("?" * len(approved))
     cursor = await db.execute(
         "SELECT id, round_id, driver_profile_id, rsvp_status, attended, assigned_team_id, "  # noqa: S608
-        f"points_awarded, total_points_after FROM driver_round_attendance "
+        f"seat_kind, points_awarded, total_points_after, total_cap FROM driver_round_attendance "
         f"WHERE division_id = ? AND round_id IN ({marks}) ORDER BY id",
         (division_id, *approved),
     )
@@ -148,6 +138,21 @@ async def projected_totals_on(
         }
         for round_id, each in rows.items()
     }
+    # A row's ``total_cap`` (set at a return after an auto-sack) holds a total as the stored
+    # totals hold it: every fold below goes through `carried_total`, in round order.
+    caps: dict[int, dict[int, int | None]] = {
+        round_id: {int(row["driver_profile_id"]): row["total_cap"] for row in each}
+        for round_id, each in rows.items()
+    }
+    # A driver's total is their latest, as the sheet shows it, whether or not they raced the round
+    # (`attendance_scoring.latest_totals_on`): each round's projection starts from the totals the
+    # division holds before the first simulated round, and carries every driver's latest forward.
+    carried = {
+        profile_id: found.total
+        for profile_id, found in (
+            await attendance_scoring.latest_totals_on(db, division_id, from_number - 1)
+        ).items()
+    }
     projected: dict[int, dict[int, int]] = {}
     for round_id in simulated:
         number = states[round_id][0]
@@ -158,16 +163,18 @@ async def projected_totals_on(
             for row in rows[round_id] if row["total_points_after"] is not None
         }
         priors: dict[int, int] = {}
-        for earlier, each in awarded.items():
+        for earlier in sorted(awarded, key=lambda each: states[each][0]):
             if earlier != round_id and states[earlier][0] < number:
-                for profile_id, points in each.items():
-                    priors[profile_id] = priors.get(profile_id, 0) + points
+                for profile_id, points in awarded[earlier].items():
+                    priors[profile_id] = attendance_scoring.carried_total(
+                        priors.get(profile_id, 0), points, caps[earlier].get(profile_id)
+                    )
+        # Who the round charges is the writers' rule, read off the rows' recorded seats.
+        scored = attendance_scoring.scored_rows(rows[round_id])
         for row in rows[round_id]:
             profile_id = int(row["driver_profile_id"])
-            counted = profile_id in full_time_ids or (
-                profile_id in reserve_ids and row["assigned_team_id"] is not None
-            )
-            if counted and rebuilt:
+            kind = scored.get(int(row["id"]))
+            if kind is not None and rebuilt:
                 if mode == REVIEW:
                     # Upgrade-only (FR-003): a driver recorded as attending is never revoked.
                     if profile_id in attended_ids:
@@ -179,14 +186,11 @@ async def projected_totals_on(
             if row["attended"] is None:
                 continue
             kinds = pardoned.get(int(row["id"]), set())
-            if profile_id in full_time_ids:
+            if kind is SeatKind.FULL_TIME:
                 net = attendance_scoring._net_points(
                     row["rsvp_status"], bool(row["attended"]), kinds, config
                 )
-            elif (
-                profile_id in reserve_ids and row["assigned_team_id"] is not None
-                and row["rsvp_status"] == CheckInAnswer.ACCEPTED
-            ):
+            elif kind is SeatKind.RESERVE and row["rsvp_status"] == CheckInAnswer.ACCEPTED:
                 net = attendance_scoring._net_points(
                     row["rsvp_status"], bool(row["attended"]), kinds, config,
                     allocated_reserve=True,
@@ -194,8 +198,11 @@ async def projected_totals_on(
             else:
                 continue
             awarded[round_id][profile_id] = net
-            totals[profile_id] = priors.get(profile_id, 0) + net
-        projected[round_id] = totals
+            totals[profile_id] = attendance_scoring.carried_total(
+                priors.get(profile_id, 0), net, caps[round_id].get(profile_id)
+            )
+        carried.update(totals)
+        projected[round_id] = dict(carried)
     return projected
 
 

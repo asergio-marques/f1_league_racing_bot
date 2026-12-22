@@ -287,31 +287,31 @@ concerns the machinery alone (the bot starting, a timed event falling due, a mod
 is the framework's. What this section says of core declaring and calling a hook holds for the
 framework's moments as well. Where something in core has to let the modules act (a round's amendment
 judged, a round amended or its timed work armed again, a round's timed work read as leads, a round,
-a division or a season cancelled, a round's results made final, placements confirmed, a season's
-approval saved, a season's configuration confirmed, a review gathering its lines, the placements
-review gathering each division's lines, a division's channel faults read, a channel's uses read as a
-command sets it or as a module is switched on (weather, results, attendance and signup answer it
-only while the module is on), the channels a picture posts to read as an output is switched to one
-or the image module is switched on (core answers it for the lineup and the calendar, and weather,
-results and attendance each for their own outputs, only while on), the pictures' time zone, clock
-format or date format changed or the calendar output switched (each part answers with the jobs that
-draw again what it owns: core with the calendars of the divisions still racing, attendance, only
-while on, with the standing check-in calls' pictures), the factory reset and the test-mode purge
-gathering the channels each module holds, the purge asking each part for the messages it holds, a
-driver's signup name and username read for a season, which
-the modules that draw a driver ask through core's reader, the divisions a driver's
-accounts raced in read, the accounts holding a signup read, the faults in the way of signing fake
-drivers up read and the fake drivers signed up and approved, a driver's standing in a division read
-for the season's history, a season's fingerprint taken, a season's pending test-mode steps read, a
-round's progress read for the season's status, a season's confirmation judged, a division's final
-round read, a season ending, a season, division, round or driver deleted, a driver merged into
-another or turned down, a driver's account changed, a base role changed, the bot packed, test mode
-turned on, the bot's in-memory state cleared, the hub's panel gathering its options, a module's
-switch read), core declares a hook. The builder, or the module's wiring it calls, signs each module
-up to it before the bot connects. Core calls whoever signed up, and never imports a module, the
-bot's type aside (see "How the code is laid out"). A module turned on or off is not a hook but a
-change of the module's own, which core asks for by its kind (see "Each module turns itself on and
-off").
+a division or a season cancelled, a round's results made final, placements confirmed at a season's
+approval, a seat committed for a driver in the ongoing states, a season's approval saved, a season's
+configuration confirmed, a review gathering its lines, the placements review gathering each
+division's lines, a division's channel faults read, a channel's uses read as a command sets it or as
+a module is switched on (weather, results, attendance and signup answer it only while the module is
+on), the channels a picture posts to read as an output is switched to one or the image module is
+switched on (core answers it for the lineup and the calendar, and weather, results and attendance
+each for their own outputs, only while on), the pictures' time zone, clock format or date format
+changed or the calendar output switched (each part answers with the jobs that draw again what it
+owns: core with the calendars of the divisions still racing, attendance, only while on, with the
+standing check-in calls' pictures), the factory reset and the test-mode purge gathering the channels
+each module holds, the purge asking each part for the messages it holds, a driver's signup name and
+username read for a season, which the modules that draw a driver ask through core's reader, the
+divisions a driver's accounts raced in read, the accounts holding a signup read, the faults in the
+way of signing fake drivers up read and the fake drivers signed up and approved, a driver's standing
+in a division read for the season's history, a season's fingerprint taken, a season's pending
+test-mode steps read, a round's progress read for the season's status, a season's confirmation
+judged, a division's final round read, a season ending, a season, division, round or driver deleted,
+a driver merged into another or turned down, a driver's account changed, a base role changed, the
+bot packed, test mode turned on, the bot's in-memory state cleared, the hub's panel gathering its
+options, a module's switch read), core declares a hook. The builder, or the module's wiring it
+calls, signs each module up to it before the bot connects. Core calls whoever signed up, and never
+imports a module, the bot's type aside (see "How the code is laid out"). A module turned on or off
+is not a hook but a change of the module's own, which core asks for by its kind (see "Each module
+turns itself on and off").
 
 **A hook core declares is a list of subscribers.** Core declares the moment and what it hands over:
 what the moment concerns, where it concerns anything (the rows, the round, the driver's accounts,

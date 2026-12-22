@@ -315,7 +315,7 @@ async def test_the_cleanup_keeps_the_answers(tmp_path):
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+            "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
             (EARLIER_ROUND, DIVISION_ID, DRIVER_PROFILE),
         )
         await db.commit()

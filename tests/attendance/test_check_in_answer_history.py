@@ -97,8 +97,9 @@ async def _attendance(db_path: str, driver: tuple, status: str) -> None:
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id,"
-            " rsvp_status) VALUES (?, ?, ?, ?)",
-            (ROUND_ID, DIVISION_ID, driver[0], status),
+            " rsvp_status, seat_kind) VALUES (?, ?, ?, ?, ?)",
+            (ROUND_ID, DIVISION_ID, driver[0], status,
+             "RESERVE" if driver in (RESERVE, LATE_RESERVE) else "FULL_TIME"),
         )
         await db.commit()
 

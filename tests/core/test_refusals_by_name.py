@@ -262,7 +262,8 @@ async def _tiers_checked(tmp_path, monkeypatch) -> None:
 
 #: One case per catch: what it guards, and how to raise a bug's `ValueError` inside it.
 CATCHES = [
-    pytest.param(_placement_check("driver_move_change", roles=MagicMock(), lineups=MagicMock()),
+    pytest.param(_placement_check("driver_move_change", roles=MagicMock(), lineups=MagicMock(),
+                                  seats_committed=MagicMock()),
                  id="driver move check"),
     pytest.param(_placement_check("driver_sack_change", roles=MagicMock(), lineups=MagicMock()),
                  id="driver sack check"),
@@ -271,7 +272,7 @@ CATCHES = [
     pytest.param(
         _placement_check(
             "driver_assign_change", modules=MagicMock(is_enabled_on=AsyncMock(return_value=True)),
-            roles=MagicMock(), lineups=MagicMock(),
+            roles=MagicMock(), lineups=MagicMock(), seats_committed=MagicMock(),
         ),
         id="driver assign check",
     ),

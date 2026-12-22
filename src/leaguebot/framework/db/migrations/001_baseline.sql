@@ -377,15 +377,35 @@ CREATE TABLE driver_round_attendance (
                            REFERENCES divisions(id),
     driver_profile_id  INTEGER NOT NULL
                            REFERENCES driver_profiles(id),
+    -- seat_kind: the seat the driver held in the division for the round, as settled at the
+    -- check-in's deadline: recorded when the row is opened (by the call's roster, or by the
+    -- driver's own answer for one placed after the call) and taken once more at the deadline,
+    -- NOT_SEATED for a driver called who held no seat by then; a record of that seat, never a
+    -- copy kept in step with the seats. Scoring goes by it.
+    seat_kind          TEXT    NOT NULL
+                           CHECK (seat_kind IN ('FULL_TIME', 'RESERVE', 'NOT_SEATED')),
     rsvp_status        TEXT    NOT NULL DEFAULT 'NO_RSVP',
     accepted_at        TEXT,
     assigned_team_id   INTEGER REFERENCES team_instances(id),
     is_standby         INTEGER NOT NULL DEFAULT 0,
     attended           INTEGER, points_awarded   INTEGER, total_points_after INTEGER,
-    -- sanction: the kind applied to the driver on this round's review, kept so every later sheet
-    -- of the division can mark it while it stands (NULL where none was applied).
+    -- sanction: the kind of sanction applied to the driver, noted on their latest scored row up to
+    -- the round it was judged at, kept so every later sheet of the division can mark it while it
+    -- stands (NULL where none was noted). sanction_also: the second kind where the row carries
+    -- two, a driver moved to Reserve and then sacked on the same total keeping both notes.
     sanction           TEXT    CHECK (sanction IN ('AUTORESERVE', 'AUTOSACK')),
-    UNIQUE (round_id, division_id, driver_profile_id)
+    sanction_also      TEXT    CHECK (sanction_also IN ('AUTORESERVE', 'AUTOSACK')),
+    -- total_cap: the auto-sack limit at a return after an auto-sack, less one. Written on the
+    -- driver's rows in the division from their latest scored row at the return through the last
+    -- round raced before it; their total through each such row is held to it, whatever re-scores
+    -- it, so a round raced before the return never takes them past it. A recorded fact, never a
+    -- copy of anything, and never raised once set. NULL where none.
+    total_cap          INTEGER,
+    -- sack_returned_at: on a row noting AUTOSACK, the moment the driver was seated again in the
+    -- division, as ISO 8601 with its UTC offset. NULL while the sack stands unanswered.
+    sack_returned_at   TEXT,
+    UNIQUE (round_id, division_id, driver_profile_id),
+    CHECK (sack_returned_at IS NULL OR sanction IS 'AUTOSACK' OR sanction_also IS 'AUTOSACK')
 );
 CREATE INDEX idx_dra_round_division
     ON driver_round_attendance (round_id, division_id);

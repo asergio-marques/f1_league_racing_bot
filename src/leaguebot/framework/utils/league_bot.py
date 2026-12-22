@@ -303,6 +303,16 @@ class LeagueBot(commands.Bot):
     #: after its own. The builder makes it and hands it to the toggle's change
     #: (`test_mode_toggle_change`).
     test_mode_turned_on: AwaitedHook
+    #: A save that commits seats for drivers in a division (the mid-season confirmation of
+    #: placements, `/driver assign` confirmed at once, the confirmed lines of `/driver assign-bulk`,
+    #: `/driver move` into another division), given the save's connection, the season's id, the
+    #: seats committed as `(profile id, division id)` pairs and the queue's clock: each module
+    #: signing up what it sets for a driver seated again (attendance's total for a driver it
+    #: sacked), and handing back its part: the audit entries the save writes and the lines the
+    #: change's log line states beneath its own. The builder makes it and hands it to the four
+    #: changes, which call it inside their saves. The season's approval does not call it: nobody
+    #: has been sacked in a season not yet approved.
+    seats_committed: AwaitedHook
     #: A season's approval saved, given the save's connection and the season's id: each module
     #: signing up what it keeps for the season from this moment (results' snapshot of the server's
     #: points configurations). The builder makes it and hands it to the approval, which calls it

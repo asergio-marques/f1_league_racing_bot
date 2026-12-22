@@ -1029,15 +1029,20 @@ class TestAttendancePreview:
         assert requests[0][1] == "attendance_template"
 
     async def test_no_record_falls_after_the_round_named(self, bot, league):
-        """FR-027 — a round yet to be run confers nothing, and its cells stay empty."""
-        from leaguebot.image.services.preview.image_preview_data import fabricate_attendance_records
+        """FR-027 — a round yet to be run confers nothing, and its cells stay empty: the Premier
+        division's drivers, rounds 1 and 2 run, choose their rounds from the cases attendance
+        hands the previews at the default penalties, and no driver is given a case for a round
+        after round 2."""
+        from leaguebot.image.services.preview.image_preview_data import fabricate_attendance_cases
 
         context = await _context(bot, round_number=2, require_teams=True)
+        cases = await bot.preview_sources.attendance_cases()
 
-        records = fabricate_attendance_records(context.drivers, [1, 2])
+        choices = fabricate_attendance_cases(context.drivers, [1, 2], cases)
 
-        for record in records:
-            assert all(ordinal <= 2 for ordinal in record.round_points)
+        assert choices.chosen
+        for rounds in choices.chosen.values():
+            assert all(ordinal <= 2 for ordinal in rounds)
 
     async def test_the_drawn_sheet_carries_both_marks(self, bot, league):
         """The marks are the whole of what the sheet says beyond its numbers.
@@ -1073,12 +1078,211 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
-    async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
+    @pytest.mark.parametrize(
+        ("stored", "cells", "limit"),
+        [
+            pytest.param((1, 2, 3, 4), {2, 3, 4, 5}, 10, id="penalties-2-3-4"),
+            pytest.param((0, 2, 3, 4), {2, 3, 4, 5}, 10, id="penalties-2-3-4-attendance-off"),
+            pytest.param((1, 0, 0, 0), {1, 2}, 4, id="penalties-nought-scored-at-defaults"),
+        ],
+    )
+    async def test_the_preview_s_cells_are_the_points_attendance_scores_at_the_league_s_penalties(
+        self, bot, league, db_path, stored, cells, limit
+    ):
         """`/images test attendance` after round 2 of the Premier division, whose two teams seat
-        two drivers each: the one row marked Sacked reads "Unseated", and its badge is asked for
-        with no datum, which the catalogue answers with the team folder's fallback and no notice.
-        Every other row reads its driver's team, beside that team's badge."""
+        two drivers each, with the league's penalties stored. At 2 for no answer, 3 for absent and
+        4 for a no-show, whether attendance is on or off, every filled cell is a figure those
+        penalties give a round (2, 3, 4 or 5) and the limit drawn is 10, the most a round confers
+        twice over. At penalties of nothing, which confer no point, the preview scores at the
+        defaults of 1, 1 and 1: every filled cell is 1 or 2 and the limit is 4. In every case one
+        row alone reaches the limit, standing on it, both marks are drawn, and every row's total
+        is the sum of the cells drawn beneath it."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_NEAR,
+            MARK_REACHED,
+        )
         from leaguebot.image.utils.svg_document import load_svg
+
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO attendance_config (id, module_enabled, no_rsvp_penalty, "
+                "absent_penalty, no_show_penalty) VALUES (1, ?, ?, ?, ?)",
+                stored,
+            )
+            await db.commit()
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        filled = {
+            int(spec.text[f"row_{n}_round_{r}_points"])
+            for n in rows
+            for r in (1, 2)
+            if spec.text.get(f"row_{n}_round_{r}_points")
+        }
+        assert filled and filled <= cells
+        assert int(spec.text["limit_value"]) == limit
+        totals = [int(spec.text.get(f"row_{n}_points") or 0) for n in rows]
+        assert [total for total in totals if total >= limit] == [limit]
+        for n, total in zip(rows, totals):
+            drawn = [
+                int(value)
+                for name, value in spec.text.items()
+                if name.startswith(f"row_{n}_round_") and name.endswith("_points") and value
+            ]
+            assert total == sum(drawn), f"row {n} totals {total} over cells {drawn}"
+        marks = {
+            value
+            for name, value in spec.image_data.items()
+            if name.endswith("_points_background")
+        }
+        assert (MARK_ASSET_CLASS, MARK_REACHED) in marks
+        assert (MARK_ASSET_CLASS, MARK_NEAR) in marks
+
+    @pytest.mark.parametrize(
+        ("stored", "round_2_cell", "total"),
+        [
+            pytest.param(None, "1", 1, id="defaults"),
+            pytest.param((1, 1, 1, 0), "", 0, id="no-show-penalty-nought"),
+        ],
+    )
+    async def test_the_preview_draws_one_reserve_from_the_round_first_distributed_into(
+        self, bot, league, db_path, monkeypatch, stored, round_2_cell, total
+    ):
+        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
+        two drivers each and whose Reserve team seats two more, Reserve 1 and Reserve 2. With no
+        penalty configured the defaults of 1, 1 and 1 apply. One of the two reserves is drawn,
+        distributed into a seat for round 2, the latest round run: their round 1 cell is empty
+        and their round 2 cell carries the no-show penalty, 1, their total 1. With penalties of
+        1, 1 and 0 the reserve is still drawn, holding a total of 0, both cells empty. The other
+        reserve, never distributed, holds no record and is not drawn. Attendance is asked to
+        score the rounds the preview chose, and exactly one round of one driver is one a pardon
+        waived in full, its cell drawn empty."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        async with get_connection(db_path) as db:
+            if stored is not None:
+                await db.execute(
+                    "INSERT INTO attendance_config (id, module_enabled, no_rsvp_penalty, "
+                    "absent_penalty, no_show_penalty) VALUES (1, ?, ?, ?, ?)",
+                    stored,
+                )
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
+                "is_reserve) VALUES (?, 'Reserve', 'Reserve', 2, 1)",
+                (league,),
+            )
+            team_id = cursor.lastrowid
+            season_id = (
+                await (
+                    await db.execute("SELECT season_id FROM divisions WHERE id = ?", (league,))
+                ).fetchone()
+            )["season_id"]
+            for seat_number in (1, 2):
+                user_id = 9_200_000 + seat_number
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                    (team_id, seat_number),
+                )
+                seat_id = cursor.lastrowid
+                cursor = await db.execute(
+                    "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                    "VALUES (?, 'ACTIVE')",
+                    (user_id,),
+                )
+                profile_id = cursor.lastrowid
+                await db.execute(
+                    "INSERT INTO signup_records (created_at, discord_user_id, "
+                    "server_display_name, discord_username, nationality) "
+                    "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'r', 'British')",
+                    (str(user_id), f"Reserve {seat_number}"),
+                )
+                await db.execute(
+                    "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                    "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                    (profile_id, season_id, league, seat_id),
+                )
+            await db.commit()
+
+        real = bot.preview_sources.attendance_scored
+        chosen_seen: list[dict[int, dict[int, str]]] = []
+
+        async def attendance_scored(chosen):
+            chosen_seen.append({key: dict(rounds) for key, rounds in chosen.items()})
+            return await real(chosen)
+
+        monkeypatch.setattr(bot.preview_sources, "attendance_scored", attendance_scored)
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        row_of = {}
+        n = 1
+        while f"row_{n}_points" in spec.text:
+            row_of[spec.text[f"row_{n}_driver_name"]] = n
+            n += 1
+
+        drawn_reserves = [name for name in ("Reserve 1", "Reserve 2") if name in row_of]
+        assert len(drawn_reserves) == 1, f"reserves drawn: {drawn_reserves}"
+        assert len(row_of) == len(context.drivers) - 1
+        reserve_row = row_of[drawn_reserves[0]]
+        assert not spec.text.get(f"row_{reserve_row}_round_1_points")
+        assert (spec.text.get(f"row_{reserve_row}_round_2_points") or "") == round_2_cell
+        assert int(spec.text.get(f"row_{reserve_row}_points") or 0) == total
+
+        assert len(chosen_seen) == 1, "attendance was not asked once to score the rounds chosen"
+        pardoned = [
+            (key, ordinal)
+            for key, rounds in chosen_seen[0].items()
+            for ordinal, case in rounds.items()
+            if case == "pardoned"
+        ]
+        assert len(pardoned) == 1
+        ((key, ordinal),) = pardoned
+        name_of = {driver.key: driver.display_name for driver in context.drivers}
+        assert not spec.text.get(f"row_{row_of[name_of[key]]}_round_{ordinal}_points")
+
+    @pytest.mark.parametrize(
+        ("cancelled", "latest_round"),
+        [
+            pytest.param(
+                (),
+                2,
+                id="round-2-run",
+            ),
+            pytest.param(
+                (2,),
+                1,
+                id="round-2-cancelled",
+            ),
+        ],
+    )
+    async def test_the_sacked_driver_is_drawn_unseated(
+        self, bot, league, db_path, cancelled, latest_round
+    ):
+        """`/images test attendance` at round 2 of the Premier division (rounds 1 to 4), whose two
+        teams seat two drivers each: round 2 run, or round 2 cancelled with rounds 3 and 4 still
+        to come, so that the sheet stands after round 1, a round before the division's last. The
+        mark Sacked falls where attendance's rule puts it, on the one driver whose total reaches
+        the limit the sheet draws, having reached it in the latest round run, their cell there
+        filled, and on no other. That row reads "Unseated", and its badge is asked for with no
+        datum, which the catalogue answers with the team folder's fallback and no notice. Every
+        other row reads its driver's team, beside that team's badge, and stands short of the
+        limit."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        if cancelled:
+            async with get_connection(db_path) as db:
+                await db.executemany(
+                    "UPDATE rounds SET status = 'CANCELLED' "
+                    "WHERE division_id = ? AND round_number = ?",
+                    [(league, number) for number in cancelled],
+                )
+                await db.commit()
 
         context = await _context(bot, round_number=2, require_teams=True)
         requests = await build_attendance_preview(bot, context)
@@ -1091,6 +1295,11 @@ class TestAttendancePreview:
         assert len(sacked) == 1
         assert unseated == sacked
         row = sacked[0]
+        limit = int(spec.text["limit_value"])
+        reached = [n for n in rows if int(spec.text.get(f"row_{n}_points") or 0) >= limit]
+        assert reached == [row]
+        assert int(spec.text[f"row_{row}_points"]) == limit
+        assert spec.text.get(f"row_{row}_round_{latest_round}_points")
         assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
         assert f"row_{row}_team_image" not in spec.empty
         assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
@@ -1101,16 +1310,149 @@ class TestAttendancePreview:
                     "team", spec.text[f"row_{n}_team_name"]
                 )
 
+    async def test_the_preview_marks_sacked_the_drivers_attendance_names(
+        self, bot, league, monkeypatch
+    ):
+        """`/images test attendance` after round 2 of the Premier division, with attendance's
+        answer to whom its rule sanctions stubbed to name two drivers short of the greatest
+        total, and not the driver standing on the limit. Those two rows read "Sacked" and
+        "Unseated"; the driver on the limit keeps their team, carries no annotation and is drawn
+        with the mark of the limit reached. The mark is asked of attendance, not decided by the
+        preview."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_REACHED,
+        )
+        from leaguebot.image.utils.svg_document import load_svg
+
+        named: list = []
+        asked_at: list = []
+
+        def attendance_sanctions(totals, reserves, **kwargs):
+            asked_at.append(kwargs.get("round_number"))
+            greatest = max(totals.values())
+            named[:] = sorted(key for key, total in totals.items() if total < greatest)[:2]
+            return {key: "AUTOSACK" for key in named}
+
+        monkeypatch.setattr(
+            bot.preview_sources, "attendance_sanctions", attendance_sanctions, raising=False
+        )
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        assert asked_at == [2], "attendance was not asked whom it sanctions after round 2"
+        name_of = {driver.key: driver.display_name for driver in context.drivers}
+        rows = range(1, len(context.drivers) + 1)
+        sacked = {
+            spec.text[f"row_{n}_driver_name"]
+            for n in rows
+            if spec.text.get(f"row_{n}_sanction") == "Sacked"
+        }
+        unseated = {
+            spec.text[f"row_{n}_driver_name"]
+            for n in rows
+            if spec.text[f"row_{n}_team_name"] == "Unseated"
+        }
+        assert sacked == {name_of[key] for key in named}
+        assert unseated == sacked
+
+        limit = int(spec.text["limit_value"])
+        (at_limit,) = [
+            n for n in rows if int(spec.text.get(f"row_{n}_points") or 0) >= limit
+        ]
+        assert spec.text[f"row_{at_limit}_team_name"] in {"Redline", "Bluewave"}
+        assert not spec.text.get(f"row_{at_limit}_sanction")
+        assert spec.image_data[f"row_{at_limit}_points_background"] == (
+            MARK_ASSET_CLASS, MARK_REACHED
+        )
+
+    @pytest.mark.parametrize(
+        ("named_round", "cancelled", "standing_round", "latest_round"),
+        [
+            pytest.param(4, (), 3, 4, id="last-round"),
+            pytest.param(3, (4,), 2, 3, id="later-round-cancelled"),
+            pytest.param(4, (4,), 2, 3, id="named-round-cancelled"),
+            pytest.param(1, (2, 3, 4), None, 1, id="only-round-run"),
+            pytest.param(4, (2, 3, 4), None, 1, id="only-round-run-named-cancelled"),
+        ],
+    )
+    async def test_at_the_division_s_last_round_only_a_sanction_standing_from_an_earlier_round_is_drawn(
+        self, bot, league, db_path, named_round, cancelled, standing_round, latest_round
+    ):
+        """`/images test attendance` on the Premier division (rounds 1 to 4) at its last round
+        run: round 4; round 3 with round 4 cancelled; round 4 itself cancelled, judged at round
+        3, the latest round run; and round 1 with rounds 2 to 4 cancelled, named at round 1 or
+        at round 4. Attendance sanctions nobody at a division's last round, so no driver who
+        reached the limit there is drawn sacked. Where a round was run before it, exactly one
+        row reads "Sacked", and it alone "Unseated": a driver standing on the limit drawn, who
+        reached it at the latest round run before the last, their cell there filled, and holds
+        no record after it, those cells empty. The other driver on the limit, who reached it in
+        the last round run, keeps their team, carries no annotation and the mark of the limit
+        reached, their cell in that round filled. Where no round was run before the last, no
+        row reads "Sacked" or "Unseated", and a seated row carries the mark of the limit
+        reached."""
+        from leaguebot.image.services.aspects.image_attendance_service import (
+            MARK_ASSET_CLASS,
+            MARK_REACHED,
+        )
+        from leaguebot.image.utils.svg_document import load_svg
+
+        if cancelled:
+            async with get_connection(db_path) as db:
+                await db.executemany(
+                    "UPDATE rounds SET status = 'CANCELLED' "
+                    "WHERE division_id = ? AND round_number = ?",
+                    [(league, number) for number in cancelled],
+                )
+                await db.commit()
+
+        context = await _context(bot, round_number=named_round, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        limit = int(spec.text["limit_value"])
+        sacked = [n for n in rows if spec.text.get(f"row_{n}_sanction") == "Sacked"]
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+        reached_mark = (MARK_ASSET_CLASS, MARK_REACHED)
+
+        def cell(n, round_number):
+            return spec.text.get(f"row_{n}_round_{round_number}_points")
+
+        if standing_round is None:
+            assert sacked == []
+            assert unseated == []
+            assert any(
+                spec.image_data.get(f"row_{n}_points_background") == reached_mark
+                for n in rows
+            )
+            return
+
+        assert len(sacked) == 1
+        assert unseated == sacked
+        (standing,) = sacked
+        assert int(spec.text[f"row_{standing}_points"]) == limit
+        assert cell(standing, standing_round)
+        assert not any(cell(standing, later) for later in range(standing_round + 1, 5))
+
+        (latest,) = [
+            n for n in rows
+            if n != standing and int(spec.text.get(f"row_{n}_points") or 0) >= limit
+        ]
+        assert spec.text[f"row_{latest}_team_name"] in {"Redline", "Bluewave"}
+        assert not spec.text.get(f"row_{latest}_sanction")
+        assert spec.image_data[f"row_{latest}_points_background"] == reached_mark
+        assert cell(latest, latest_round)
+
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
             pytest.param("names-against-teams", id="names-against-teams"),
             pytest.param("named-teams-against-names", id="named-teams-against-names"),
-            pytest.param(
-                "reserve-against-name",
-                id="reserve-against-name",
-            ),
+            pytest.param("reserve-against-name", id="reserve-against-name"),
         ],
     )
     async def test_the_preview_draws_its_rows_in_the_sheet_s_order(
@@ -1119,19 +1461,21 @@ class TestAttendancePreview:
         """The Premier division's sheet after round 2, as `/images test attendance` previews it:
         its rows run from most points down, and drivers level on points stand in the order of
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
-        round orders them (image spec, Attendance, Test data). Once as the division stands, each
-        driver named after their team, where the two drivers level on points share Bluewave.
-        The driver marked Sacked is drawn holding no seat, which ranks after the reserve team.
-        Once with Bluewave's first driver moved to a third seat in Redline and renamed Zed, and
-        Bluewave's second, the one marked Sacked, renamed Abe: the two level on points are then
-        Zed of Redline and Abe holding no seat, ordered one way by seat (Zed first) and the other
-        way by name (Abe first). Once with Bluewave given three more seated drivers, its first
-        renamed Zed and Redline's second renamed Abe: those two are level on 1 point, neither of
-        them the driver marked Sacked, and are ordered one way by team (Zed, Bluewave, first) and
-        the other way by name (Abe first). Once with Bluewave's first driver moved to the reserve
-        team and renamed Abe, Bluewave renamed Williams and its second driver Zed: the preview
-        marks Sacked a driver of a named team, so Zed is drawn holding no seat and Abe keeps the
-        reserve row, and holding no seat ranks after the reserve team, so Abe is drawn first."""
+        round orders them (image spec, Attendance, Test data). One driver stands alone on the
+        limit and is drawn holding no seat; the two level two points short of it are Redline's
+        second driver and Bluewave's first. Once as the division stands, each driver named after
+        their team, so that team and name agree (Bluewave 1 first). Once with Bluewave's first
+        driver renamed Zed and Redline's second renamed Abe: the two level are then ordered one
+        way by team (Zed, Bluewave, first) and the other way by name (Abe first). Once with
+        Bluewave given three more seated drivers, its first renamed Zed and Redline's second
+        renamed Abe: those two are level on 1 point, below the pair short of the limit, and are
+        ordered one way by team (Zed first) and the other way by name (Abe first). Once with
+        Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
+        Williams, its second driver renamed Zed and three more seated drivers given it, Williams
+        3 to 5: Abe, the reserve distributed into round 2, has an empty round 1 cell and carries
+        the no-show penalty of 1 in round 2, level with Zed of Williams, and the reserve team
+        ranks after every named team, whatever its name, so Zed is drawn directly before Abe
+        though both team and name would put Abe first."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
@@ -1177,30 +1521,62 @@ class TestAttendancePreview:
                         (new_name, old_name),
                     )
                 await db.commit()
-        elif case != "names-follow-teams":
+        elif case == "names-against-teams":
             async with get_connection(db_path) as db:
-                if case == "names-against-teams":
+                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
                     await db.execute(
-                        "UPDATE team_instances SET max_seats = 3 WHERE name = 'Redline'"
+                        "UPDATE signup_records SET server_display_name = ? "
+                        "WHERE server_display_name = ?",
+                        (new_name, old_name),
                     )
+                await db.commit()
+        elif case == "reserve-against-name":
+            async with get_connection(db_path) as db:
+                cursor = await db.execute(
+                    "SELECT season_id FROM divisions WHERE id = ?", (league,)
+                )
+                season_id = (await cursor.fetchone())[0]
+                await db.execute(
+                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Redline'"
+                )
+                for seat_number in (3, 4, 5):
+                    user_id = 9_200_000 + seat_number
                     cursor = await db.execute(
                         "INSERT INTO team_seats (team_instance_id, seat_number) "
-                        "SELECT id, 3 FROM team_instances WHERE name = 'Redline'"
+                        "SELECT id, ? FROM team_instances WHERE name = 'Redline'",
+                        (seat_number,),
                     )
-                else:
+                    seat_id = cursor.lastrowid
                     cursor = await db.execute(
-                        "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
-                        "is_reserve) VALUES (?, 'Reserve', 'Reserve', 1, 1)",
-                        (league,),
+                        "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                        "VALUES (?, 'ACTIVE')",
+                        (user_id,),
                     )
-                    cursor = await db.execute(
-                        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)",
-                        (cursor.lastrowid,),
+                    profile_id = cursor.lastrowid
+                    await db.execute(
+                        "INSERT INTO signup_records (created_at, discord_user_id, "
+                        "server_display_name, discord_username, nationality) "
+                        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                        (str(user_id), f"Williams {seat_number}"),
                     )
                     await db.execute(
-                        "UPDATE team_instances SET name = 'Williams', full_name = 'Williams' "
-                        "WHERE name = 'Bluewave'"
+                        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                        "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                        (profile_id, season_id, league, seat_id),
                     )
+                cursor = await db.execute(
+                    "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
+                    "is_reserve) VALUES (?, 'Reserve', 'Reserve', 1, 1)",
+                    (league,),
+                )
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)",
+                    (cursor.lastrowid,),
+                )
+                await db.execute(
+                    "UPDATE team_instances SET name = 'Williams', full_name = 'Williams' "
+                    "WHERE name = 'Redline'"
+                )
                 await db.execute(
                     "UPDATE driver_season_assignments SET team_seat_id = ? "
                     "WHERE driver_profile_id = (SELECT p.id FROM driver_profiles p "
@@ -1208,12 +1584,7 @@ class TestAttendancePreview:
                     "WHERE s.server_display_name = 'Bluewave 1')",
                     (cursor.lastrowid,),
                 )
-                renames = (
-                    (("Bluewave 1", "Zed"), ("Bluewave 2", "Abe"))
-                    if case == "names-against-teams"
-                    else (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed"))
-                )
-                for old_name, new_name in renames:
+                for old_name, new_name in (("Bluewave 1", "Abe"), ("Redline 2", "Zed")):
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -1249,9 +1620,12 @@ class TestAttendancePreview:
                 (a[2:], b[2:]) for a, b in level
             ]
         if case == "reserve-against-name":
-            assert [(a[2:], b[2:]) for a, b in level] == [
-                (("reserve", "abe"), ("unseated", "zed"))
+            assert (("williams", "zed"), ("reserve", "abe")) in [
+                (a[2:], b[2:]) for a, b in level
             ]
+            (abe,) = [n for n in range(1, len(rows) + 1) if rows[n - 1][3] == "abe"]
+            assert not spec.text.get(f"row_{abe}_round_1_points")
+            assert spec.text.get(f"row_{abe}_round_2_points") == "1"
         assert all(a[1:] <= b[1:] for a, b in level)
 
     async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
@@ -1277,7 +1651,9 @@ class TestAttendancePreview:
          "fabricate_standings_round_results"),
         (build_standings_preview, "standings_constructors_template",
          "fabricate_standings_round_results"),
-        (build_attendance_preview, "attendance_template", "fabricate_attendance_records"),
+        pytest.param(
+            build_attendance_preview, "attendance_template", "fabricate_attendance_cases",
+        ),
     ],
     ids=["drivers", "constructors", "attendance"],
 )

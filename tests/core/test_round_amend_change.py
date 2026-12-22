@@ -4050,8 +4050,8 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
     await _place(league, at=days_out)
     await league.write(
         "INSERT INTO driver_round_attendance "
-        "(round_id, division_id, driver_profile_id, rsvp_status, assigned_team_id) "
-        "VALUES (?, ?, ?, 'ACCEPTED', ?)",
+        "(round_id, division_id, driver_profile_id, rsvp_status, assigned_team_id, seat_kind) "
+        "VALUES (?, ?, ?, 'ACCEPTED', ?, 'FULL_TIME')",
         AM_3, AM, profile_id(CHARLES), MCLAREN,
     )
 

@@ -412,11 +412,23 @@ async def test_a_division_s_and_a_round_s_statuses_match_their_enums(db_path):
 
 
 async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
-    """The sanction applied on a round is written twice, in the CHECK list on
-    `driver_round_attendance.sanction` and in attendance's `SanctionKind`, and must not drift."""
+    """The sanction applied on a round is written in the CHECK lists on
+    `driver_round_attendance.sanction` and on `sanction_also`, the second kind a row can note, and
+    in attendance's `SanctionKind`, and must not drift."""
     from leaguebot.attendance.models.attendance import SanctionKind
 
     assert _check_list(db_path, "driver_round_attendance", "sanction") == {k.value for k in SanctionKind}
+    assert _check_list(db_path, "driver_round_attendance", "sanction_also") == {k.value for k in SanctionKind}
+
+
+async def test_an_attendance_row_s_seat_kinds_match_the_enum(db_path):
+    """The seat a driver held in the division for a round, as settled at the check-in's deadline
+    (full-time, reserve, or no seat at all), is written in the CHECK list on
+    `driver_round_attendance.seat_kind` and in attendance's `SeatKind`, and must not drift."""
+    from leaguebot.attendance.models.attendance import SeatKind
+
+    assert _check_list(db_path, "driver_round_attendance", "seat_kind") == {k.value for k in SeatKind}
+    assert {k.value for k in SeatKind} == {"FULL_TIME", "RESERVE", "NOT_SEATED"}
 
 
 async def test_a_pardon_s_types_match_the_enum(db_path):

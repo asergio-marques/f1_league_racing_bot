@@ -99,11 +99,14 @@ async def _add_driver(db, *, profile_id, user_id, team_instance_id, division_id=
     )
 
 
-async def _add_dra(db, *, round_id, division_id=10, driver_profile_id, rsvp_status="NO_RSVP"):
-    """Insert a driver_round_attendance row."""
+async def _add_dra(
+    db, *, round_id, division_id=10, driver_profile_id, rsvp_status="NO_RSVP",
+    seat_kind="FULL_TIME",
+):
+    """Insert a driver_round_attendance row, recording the seat the driver held for the round."""
     await db.execute(
-        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status) VALUES (?, ?, ?, ?)",
-        (round_id, division_id, driver_profile_id, rsvp_status),
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, ?, ?)",
+        (round_id, division_id, driver_profile_id, rsvp_status, seat_kind),
     )
 
 
@@ -175,7 +178,8 @@ async def test_record_attendance_sets_attended_flags(tmp_path):
 
 @pytest.mark.asyncio
 async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
-    """FR-002: Reserve-team driver's DRA row is not updated."""
+    """FR-002: a driver whose row records a Reserve seat for the round is not marked attended:
+    the row's recorded seat decides, not the team they hold now."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -183,7 +187,7 @@ async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
         # Driver 3 is in the Reserve team
         await _add_driver(db, profile_id=3, user_id=1003, team_instance_id=2)  # Reserve
         await _add_round(db, round_id=1, round_number=1)
-        await _add_dra(db, round_id=1, driver_profile_id=3)
+        await _add_dra(db, round_id=1, driver_profile_id=3, seat_kind="RESERVE")
         await _add_session_result(db, round_id=1, driver_profile_id=3, user_id=1003)
         await db.commit()
 
@@ -306,8 +310,8 @@ async def _make_single_driver_db(tmp_path, *, rsvp_status: str, attended: int) -
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=1)
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(round_id, division_id, driver_profile_id, rsvp_status, attended) "
-            "VALUES (1, 10, 1, ?, ?)",
+            "(round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) "
+            "VALUES (1, 10, 1, ?, ?, 'FULL_TIME')",
             (rsvp_status, attended),
         )
         await db.commit()
@@ -397,7 +401,7 @@ async def test_point_distribution_all_scenarios(tmp_path):
         for profile_id, rsvp, att, _ in scenarios:
             await _add_driver(db, profile_id=profile_id, user_id=1000 + profile_id, team_instance_id=1)
             await db.execute(
-                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (1, 10, ?, ?, ?)",
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (1, 10, ?, ?, ?, 'FULL_TIME')",
                 (profile_id, rsvp, att),
             )
         await db.commit()
@@ -416,6 +420,29 @@ async def test_point_distribution_all_scenarios(tmp_path):
         )
 
 
+async def test_a_league_holding_no_attendance_configuration_is_scored_nothing(tmp_path):
+    """A league holding no attendance configuration has its round scored nothing.
+
+    A driver who neither checked in nor raced would carry 3 at this file's penalties; with the
+    configuration row gone, the distribution writes no points and no running total to any row.
+    Pins what the scoring does where no penalties are stored, which reading them through one
+    function shared with the other readers must not change.
+    """
+    db_file = await _make_single_driver_db(tmp_path, rsvp_status="NO_RSVP", attended=0)
+    async with get_connection(db_file) as db:
+        await db.execute("DELETE FROM attendance_config")
+        await db.commit()
+
+    await _distribute(db_file, round_id=1, division_id=10)
+
+    async with get_connection(db_file) as db:
+        cur = await db.execute(
+            "SELECT points_awarded, total_points_after FROM driver_round_attendance"
+        )
+        rows = await cur.fetchall()
+    assert [(row["points_awarded"], row["total_points_after"]) for row in rows] == [(None, None)]
+
+
 # ---------------------------------------------------------------------------
 # 7. test_point_distribution_with_pardons  (FR-013, FR-015)
 # ---------------------------------------------------------------------------
@@ -431,7 +458,7 @@ async def test_point_distribution_with_pardons(tmp_path):
         # Driver: NO_RSVP + absent → base = 2+1 = 3; with NO_RSVP pardon → net = 1
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=1)
         await db.execute(
-            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (10, 1, 10, 1, 'NO_RSVP', 0)"
+            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (10, 1, 10, 1, 'NO_RSVP', 0, 'FULL_TIME')"
         )
         # Stage NO_RSVP pardon only
         await db.execute(
@@ -465,13 +492,13 @@ async def test_total_points_after_accumulates_across_rounds(tmp_path):
         # Round 1 — already finalized — driver earned 2 points
         await _add_round(db, round_id=1, round_number=1, status="AWAITING_APPEAL_VERDICTS")
         await db.execute(
-            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, points_awarded, total_points_after) VALUES (1, 10, 1, 'NO_RSVP', 1, 2, 2)"
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, points_awarded, total_points_after, seat_kind) VALUES (1, 10, 1, 'NO_RSVP', 1, 2, 2, 'FULL_TIME')"
         )
 
         # Round 2 — being finalized now
         await _add_round(db, round_id=2, round_number=2, status="AWAITING_APPEAL_VERDICTS")
         await db.execute(
-            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (2, 10, 1, 'NO_RSVP', 1)"
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (2, 10, 1, 'NO_RSVP', 1, 'FULL_TIME')"
         )
         await db.commit()
 
@@ -512,8 +539,8 @@ async def _make_reserve_driver_db(
         await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=2)
         await db.execute(
             "INSERT INTO driver_round_attendance "
-            "(id, round_id, division_id, driver_profile_id, rsvp_status, attended, assigned_team_id) "
-            "VALUES (10, 1, 10, 1, ?, ?, ?)",
+            "(id, round_id, division_id, driver_profile_id, rsvp_status, attended, assigned_team_id, seat_kind) "
+            "VALUES (10, 1, 10, 1, ?, ?, ?, 'RESERVE')",
             (rsvp_status, attended, assigned_team_id),
         )
         if with_no_show_pardon:
@@ -535,15 +562,65 @@ async def test_an_allocated_reserve_who_accepted_is_scored_as_a_full_timer(
     tmp_path, attended, expected
 ):
     """Allocated reserve + ACCEPTED + absent = no_show_penalty (3).
-    Allocated reserve + ACCEPTED + attended = 0."""
+    Allocated reserve + ACCEPTED + attended = 0.
+
+    The row's recorded seat (Reserve) and its distribution decide, not the team held now."""
     db = await _make_reserve_driver_db(tmp_path, attended=attended, assigned_team_id=1)
     await _distribute(db, round_id=1, division_id=10)
     assert await _points(db) == expected
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "seat_kind, seat_now, expected",
+    [("FULL_TIME", "reserve", 3), ("FULL_TIME", "sacked", 3), ("RESERVE", "full_time", None),
+     ("NOT_SEATED", "full_time", None)],
+    ids=["full_timer_moved_to_reserve", "full_timer_sacked", "reserve_promoted",
+         "unseated_at_the_deadline_seated_since"],
+)
+async def test_a_round_is_first_scored_by_the_seat_each_driver_held_for_it(
+    tmp_path, seat_kind, seat_now, expected
+):
+    """A round charges each driver by the seat their row records for it, as settled at the
+    check-in's deadline, whatever seat they hold when the round is approved.
+
+    Driver 1 answered nothing and did not race; driver 2, a full-timer, raced. A full-timer
+    at the deadline moved to the Reserve team or sacked before the approval is charged
+    no-RSVP plus absent (2 + 1); a reserve not distributed at the deadline and promoted
+    before the approval sat the round out and is charged nothing; and a driver called to the
+    round who held no seat in the division by its deadline, seated full-time since, keeps their
+    record and is charged nothing for it."""
+    db_file = await _make_db(tmp_path)
+    async with get_connection(db_file) as db:
+        await _setup_division(db)
+        team_now = {"reserve": 2, "full_time": 1, "sacked": 1}[seat_now]
+        await _add_driver(db, profile_id=1, user_id=1001, team_instance_id=team_now)
+        if seat_now == "sacked":
+            await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = 1")
+            await db.execute("DELETE FROM team_seats WHERE driver_profile_id = 1")
+        await _add_driver(db, profile_id=2, user_id=1002, team_instance_id=1)
+        await _add_round(db, round_id=1, round_number=1)
+        for profile, answer, kind in ((1, "NO_RSVP", seat_kind), (2, "ACCEPTED", "FULL_TIME")):
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, seat_kind) VALUES (1, 10, ?, ?, ?)",
+                (profile, answer, kind),
+            )
+        await _add_session_result(db, round_id=1, driver_profile_id=2, user_id=1002)
+        await db.commit()
+
+    async with get_connection(db_file) as db:
+        await record_attendance_from_results_on(db, round_id=1, division_id=10)
+        await db.commit()
+    await _distribute(db_file, round_id=1, division_id=10)
+
+    assert await _points(db_file) == expected
+
+
+@pytest.mark.asyncio
 async def test_non_allocated_reserve_absent_unaffected(tmp_path):
-    """Non-allocated reserve (assigned_team_id NULL) stays excluded from scoring."""
+    """Non-allocated reserve (assigned_team_id NULL) stays excluded from scoring: the row's
+    recorded seat (Reserve) decides, and it was distributed into none."""
     db = await _make_reserve_driver_db(tmp_path, attended=0, assigned_team_id=None)
     await _distribute(db, round_id=1, division_id=10)
     # points_awarded must remain NULL — the driver was not processed
@@ -580,7 +657,7 @@ async def test_amendment_recalculation_preserves_pardons(tmp_path):
         await _add_round(db, round_id=1, round_number=1, status="AWAITING_APPEAL_VERDICTS")
         # DRA row with id=10 — driver was absent with NO_RSVP
         await db.execute(
-            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended) VALUES (10, 1, 10, 1, 'NO_RSVP', 0)"
+            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) VALUES (10, 1, 10, 1, 'NO_RSVP', 0, 'FULL_TIME')"
         )
         # Pre-existing pardon from before amendment
         await db.execute(
@@ -692,8 +769,8 @@ async def _make_two_round_db(tmp_path):
             round_ids.append(round_id)
             await db.execute(
                 "INSERT INTO driver_round_attendance "
-                "(round_id, division_id, driver_profile_id, rsvp_status, attended) "
-                "VALUES (?, ?, ?, 'NO_RSVP', 0)",
+                "(round_id, division_id, driver_profile_id, rsvp_status, attended, seat_kind) "
+                "VALUES (?, ?, ?, 'NO_RSVP', 0, 'FULL_TIME')",
                 (round_id, division_id, profile_id),
             )
         await db.commit()

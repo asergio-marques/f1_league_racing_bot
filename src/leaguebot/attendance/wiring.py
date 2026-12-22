@@ -36,9 +36,15 @@ def register_switch(modules: "ModuleService") -> None:
 
 
 def sign_up(bot: "LeagueBot") -> None:
-    """Sign attendance up to each hook only attendance joins: none at present, and its kinds of
-    round job with core's round jobs. The hooks several modules join are signed up by the entry
-    point, in the order they are called, through the functions below."""
+    """Sign attendance up to each hook only attendance joins: `seats_committed`, which sets the
+    total of a driver the auto-sack removed and a save seats again, and its kinds of round job with
+    core's round jobs. The hooks several modules join are signed up by the entry point, in the
+    order they are called, through the functions below."""
+    from leaguebot.attendance.services.sanctions import sack_return
+
+    bot.seats_committed.subscribe(
+        partial(sack_return.seats_committed_on, bot.module_service, bot.db_path)
+    )
     sign_up_round_kinds(bot)
 
 

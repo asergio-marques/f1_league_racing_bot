@@ -140,8 +140,11 @@ class AttendanceAfterReview(Protocol):
         """Each driver still owed a sanction for a change concerning *subject_round_id*, the round
         the change records or corrects, which attendance judges from (none where it is the
         division's last round): a dict of ``driver_profile_id``,
-        ``driver_user_id``, ``sanction`` (``"AUTOSACK"`` or ``"AUTORESERVE"``) and
-        ``other_divisions``, the divisions an autosack reaches, whose sheets are posted again.
+        ``driver_user_id``, ``sanction`` (``"AUTOSACK"`` or ``"AUTORESERVE"``),
+        ``other_divisions``, the divisions an autosack reaches, whose sheets are posted again,
+        ``reserve``, whether the driver is in the division's Reserve team, and
+        ``judged_round_id``, the round the sanction was judged at. Results copies a candidate
+        whole and reads neither.
         A driver already sanctioned is not listed, so a sanction tried again applies only what
         is owed."""
 

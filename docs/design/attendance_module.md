@@ -28,10 +28,14 @@ runs, on a connection the change queue or a core hook hands in.
 |---|---|---|
 | `attendance_config` | the module's switch and its eight settings: the three lead times of the check-in (`rsvp_notice_days`, `rsvp_last_notice_hours`, `rsvp_deadline_hours`), the three penalties, and the autoreserve and autosack thresholds (null where off) | `CHECK (id = 1)`; every value but the thresholds is `NOT NULL` with a column default |
 | `attendance_division_config` | one division's check-in channel, its attendance channel, the id of its live sheet and the channel that sheet was posted in | keyed by the division |
-| `driver_round_attendance` | one driver's attendance of one round of one division: the answer (`rsvp_status`, `NO_ANSWER` or a `CheckInAnswer`'s value, with no `CHECK` on the column) and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kind of sanction applied to the driver at that round (`sanction`, `SanctionKind`, the check list tied to it by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) | `UNIQUE (round_id, division_id, driver_profile_id)` |
+| `driver_round_attendance` | one driver's attendance of one round of one division: the answer (`rsvp_status`, `NO_ANSWER` or a `CheckInAnswer`'s value, with no `CHECK` on the column) and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kinds of sanction noted on the row, the one carrying the total the driver was judged on (`sanction` and `sanction_also`, `SanctionKind`, a row keeping two where a driver moved to Reserve was then sacked on the same total, each check list tied to the enum by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) and the seat the driver held for the round (`seat_kind`, `SeatKind`: `FULL_TIME`, `RESERVE` or `NOT_SEATED`, `NOT NULL` with no default, its check list tied to the enum by `test_an_attendance_row_s_seat_kinds_match_the_enum`), the seat as settled at the check-in's deadline, which every scoring goes by, and what a return after an auto-sack recorded: `total_cap`, the figure the total through the row is held to (null where none), and `sack_returned_at`, on a row noting `AUTOSACK`, the moment the driver was seated again in the division (null while the sack stands unanswered), tied to the note by a `CHECK (sack_returned_at IS NULL OR sanction IS 'AUTOSACK' OR sanction_also IS 'AUTOSACK')` | `UNIQUE (round_id, division_id, driver_profile_id)` |
 | `rsvp_embed_messages` | a round's check-in call and what follows it: the call's message and channel, the last notice's and the distribution's, and `deadline_run_at`, the mark that the deadline has run | `UNIQUE (round_id, division_id)` |
 | `attendance_pardons` | one pardon of one kind (`NO_RSVP`, `ABSENT` or `NO_SHOW`) on one attendance row, with its justification and who granted it | `UNIQUE (attendance_id, pardon_type)`, `CHECK` on the kind, `PardonType`, tied to it by `test_a_pardon_s_types_match_the_enum`; goes with its attendance row by cascade |
 | `check_in_answers` | one press of a check-in button by a driver holding an attendance row: the answer, the moment it was pressed, `refused` (null where it was recorded as the driver's answer, otherwise an `RsvpOutcome` name) and `judged_against`, the lock moment the press was compared with (null for the maintainer's form, which no lock judges) | `CHECK` on the answer, `CheckInAnswer`, tied to it by `test_a_check_in_answer_s_values_match_the_enum`; no `CHECK` on `refused`, whose values live in `RsvpOutcome`; goes with its attendance row by cascade |
+
+*Rejected:* a seventh table of returns, one row for each: it would take attendance past its six
+tables (`TABLE_OWNER`) and need hooks of its own, where two nullable columns ride the delete and
+merge hooks the table already has.
 
 The switch is `attendance_config.module_enabled`, in attendance's own table, as `architecture.md`'s
 "Each module turns itself on and off" has a module keep it. `attendance_enabled_on` reads it on a
@@ -64,11 +68,12 @@ write.
 | | `attendance_sheet` (`record_sheet_on`) | the live sheet's message id and the channel it was posted in |
 | | `attendance_config_service` (`switch_off_on`) | every row's sheet message id cleared, the channels kept, so a returning module posts a sheet afresh and keeps its channels |
 | | `attendance_hooks` | a deleted division's row; every sheet id cleared when the bot is packed |
-| `driver_round_attendance` | `attendance_config_service` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`) and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`) |
-| | `rsvp_service` | the reserves' placement, made at the deadline and cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
+| `driver_round_attendance` | `attendance_config_service` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`), each with the seat its driver holds, and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open |
+| | `rsvp_service` | the reserves' placement and, for every row of the round's call, `seat_kind` again (`retake_seats_on`), both made at the deadline in one save, the placement cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
 | | `check_in_call` | the answers of drivers the division no longer holds, deleted when a call replaces one |
-| | `attendance_scoring` | `attended`, `points_awarded` and `total_points_after` |
-| | `attendance_sanctions` (`apply_sanction_on`) | `sanction`, on the row of the round the sanction is applied at, on the connection the caller hands it |
+| | `attendance_scoring` | `attended`, `points_awarded` and `total_points_after`, the total held to the row's `total_cap` where one is set |
+| | `sack_return` (`seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
+| | `attendance_sanctions` (`apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
 | `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
@@ -89,10 +94,34 @@ table, not that a single file do.
 ### The stored copies of derived figures
 
 Attendance keeps three columns on `driver_round_attendance` that are a copy of something worked out
-from other rows: `attended` (from the round's results), `points_awarded` (from the answers held,
-the pardons and the penalties set) and `total_points_after` (the driver's running total through the
-round). A driver's total is the sum of their rounds, but the sheet and the sanctions read the copy,
-so a copy left behind would publish a figure worked out from an old one.
+from other rows: `attended` (from the round's results), `points_awarded` (from the answers held, the
+pardons and the penalties set) and `total_points_after` (the driver's running total through the
+round). A driver's total is the sum of their rounds, held at the row's `total_cap` where a return
+set one (`attendance_scoring.carried_total`, the one fold: the stored totals, the warning's
+projection and the previews' scoring all go through it), but the sheet and the sanctions read the
+copy, so a copy left behind would publish a figure worked out from an old one.
+
+`total_cap` is a recorded fact and not a copy: no recompute works it out, and every re-score keeps
+it. A return writes it on every row of the driver in the division from their latest scored row
+through the last round raced before the return, so that the rounds the attendance specification
+("Attendance points", the autosack rule) holds inside the figure, those raced before the return,
+never take the driver past it however late they are approved (`sack_return`'s docstring holds how
+"raced before" is read off the rounds). Points are never negative, so holding each of those rows to
+the cap is taking the lower of the running total and the cap at each. *Rejected:* the cap on the
+latest row alone, which lets a round raced before the return carry the driver past the figure when
+it is approved after it.
+
+`attendance_scoring.latest_totals_on` reads each driver's total at their latest scored round up to a
+round's number. The sheet and the sanctions read the total through it, so the two
+cannot disagree about a figure. The warning's projection is seeded from it and then carries each
+driver's latest total forward through the rounds it simulates, each simulated round's own rows,
+rebuilt in memory or read as stored, overriding it.
+
+A re-score never changes which rows are scored: who a round charges is read from the rows alone
+(`scored_rows`, below), so the row a total was judged on, and the sanction's notes on it, stay put
+however a recalculation moves the figures. `seat_kind` is not one of these copies: it is the record
+of the seat as settled at the deadline, written as the row opens and again at each deadline's run,
+never kept in step with the seats, so no recompute is owed it.
 
 One function recomputes them, as `architecture.md`'s "The database" has a stored copy kept:
 `attendance_recompute._recalculate_forward`. It rebuilds the round asked, as much of its `attended`
@@ -108,6 +137,7 @@ status before it records the attendance. Its callers:
 | `AttendanceAfterReview.record_on`, a round's first approval | `"none"`, the flags having been recorded upgrade-only | `test_recording_a_round_carries_every_later_round_s_total_on_the_save_it_is_handed` |
 | `AttendanceAfterReview.recalculate_on`, an amendment's approval | `"round"` | `test_the_amended_round_s_attendance_is_rebuilt_both_ways_on_the_save_it_is_handed` |
 | `AttendanceAfterReview.recalculate_on(rebuild=False)`, a points amendment's approval at each division's latest approved round | `"none"`: it changes nobody's attendance, so a driver recorded as attending a round whose results hold no row for them stays attending | `test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_latest_round` |
+| `sack_return.seats_committed_on`, inside the save of the placement that seats an auto-sacked driver again, from the driver's latest scored round | `"none"`: it changes no attendance, only the totals, through the caps it has just written | `test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_the_limit` |
 | the sync's save (`attendance.sync`) | `"all"` | `test_a_sync_recalculates_from_the_named_round_on_and_leaves_earlier_rounds_alone` |
 | a penalty's save while the season is ongoing (`penalty_recalculation`), once for each division, through the sync's per-division save (`recalculate_division_on`) | `"all"`, from the division's first approved round | `test_a_penalty_changed_mid_season_recalculates_every_approved_round_as_a_sync_would` |
 
@@ -128,12 +158,14 @@ SET module_enabled = 1`, naming the flag alone. A first switch-on, with no row, 
 values to the schema, and the defaults live in one place; a later one finds the row and raises the
 flag, so a module turned off and on again comes back with the values it was left with (Principle X,
 rule 6). *Rejected:* `INSERT OR REPLACE`, which deletes the stored row and writes the defaults over
-the league's settings.
-`get_config_or_defaults` reads the same defaults off the schema where no row is stored, so a read
-creates no row. A read hook, the leads core asks for when a round is armed, is a reader and writes
-nothing (`attendance_hooks.round_leads`). Pinned by
+the league's settings. `get_config_or_defaults` reads the same defaults off the schema where no row
+is stored, so a read creates no row, and so do `windows_on` and the previews'
+`default_penalties_on`, all three through `config_defaults_on`, the one read of the schema's
+defaults. A read hook, the leads core asks for when a round is armed, is a reader and writes nothing
+(`attendance_hooks.round_leads`). Pinned by
 `test_re_enabling_attendance_keeps_the_league_s_settings`,
-`test_enabling_attendance_leaves_the_schema_s_own_defaults` and
+`test_enabling_attendance_leaves_the_schema_s_own_defaults`,
+`test_a_league_holding_no_configuration_reads_the_schema_s_defaults` and
 `test_reading_a_round_s_window_writes_nothing`.
 
 ### Links, and what stops a delete
@@ -179,12 +211,12 @@ topic. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_restyled` (the call's picture drawn again after a restyle of the dates), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
-| `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
-| `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed against the seats the deadline's job carries, the seats recorded again at the deadline, `retake_seats_on`, the last notice's text, the call's graphic), `check_in_restyled` (the call's picture drawn again after a restyle of the dates), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `scoring/` | `attendance_scoring` (who a round charges, `scored_rows`, from each row's recorded seat, who attended, the points a round confers and each driver's latest total, `latest_totals_on`, and the one fold of a total, `carried_total`), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
+| `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `sack_return` (the total set when a driver the auto-sack removed is seated again, below), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction, `sanction` and `sanction_also`; `total_cap` and `sack_returned_at` at a return); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets), `sheet_redraw` (the live sheet posted again on a cancellation of any scope) | `attendance_division_config` (the sheet's id and its channel) |
-| `settings/` | `attendance_settings` (the eight), `penalty_recalculation` (a penalty changed while a season is ongoing), `channel_settings` and `division_channels` (the two channels), `module_switch_settings` (the switch) | `attendance_config`, `attendance_division_config`; through the sync's save, the recalculation's and the sanctions' tables |
-| `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw and the order its sheet lists drivers in after a round), `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `fingerprint_areas` | the rows of the delete hooks |
+| `settings/` | `attendance_settings` (the eight), `penalty_recalculation` (a penalty changed while a season is ongoing), `channel_settings` and `division_channels` (the two channels), `module_switch_settings` (the switch), `config_defaults` (`config_defaults_on`, the one read of the schema's defaults), `penalties` (`stored_penalties_on`, `default_penalties_on`, `penalties_on`: the one read of the three penalties for every reader that scores with them, the scoring, the warnings' projection, a penalty change's warnings and the previews, each deciding what no configuration means to it) | `attendance_config`, `attendance_division_config`; through the sync's save, the recalculation's and the sanctions' tables |
+| `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw, the order its sheet lists drivers in after a round, whether a round sanctions anyone, the sanctions `sanction_owed` owes the totals the attendance preview fabricates, the cases a round is scored by through `_net_points` at `penalties_on`'s penalties or the defaults where they confer nothing, and its scoring of the cases chosen, folded through `carried_total`), `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `fingerprint_areas` | the rows of the delete hooks |
 
 **The check-in is four changes, each in a file of its own,** with the file that holds the steps an
 amendment plans over them and the file they share; a fifth, the withdrawal, is asked by a switch-off
@@ -248,18 +280,19 @@ of each standing call.
 ### The wiring and the models
 
 `attendance/wiring.py` is attendance's part of the builder (`architecture.md`, "A module's wiring"):
-`register_switch`, `sign_up` (the hooks attendance alone joins, none at present), one `sign_up_to_*`
-for each hook several modules join, `register_change_types`, `register_scheduler_callbacks` and
-`start_up_steps`. It holds no rule, no database code and no clock: each start-up step stands for a
-function of `check_in_recovery`, handed the bot and its queue, and every `now` a change type or a
-hook is handed is the queue's clock (`bot.change_queue.now`).
+`register_switch`, `sign_up` (the hooks attendance alone joins: `seats_committed`), one
+`sign_up_to_*` for each hook several modules join, `register_change_types`,
+`register_scheduler_callbacks` and `start_up_steps`. It holds no rule, no database code and no
+clock: each start-up step stands for a function of `check_in_recovery`, handed the bot and its
+queue, and every `now` a change type or a hook is handed is the queue's clock
+(`bot.change_queue.now`).
 
 `attendance/models/` holds plain data: the dataclasses of four of its tables, the names of the
 check-in's four kinds of change, `CheckInAnswer` (the three answers, tied to the `CHECK` on
 `check_in_answers.answer`) and `NO_ANSWER` (what `rsvp_status` holds before any answer, kept out of
-the enum since it is no answer), the enums of the sanctions and the pardons, `RecoveryFailed`
-(below, "Errors and failures"), and `SWITCH_KEY` (`switch.py`), the key attendance's switch is read
-by.
+the enum since it is no answer), the enums of the sanctions, the pardons and the seat kinds
+(`SeatKind`, tied to the `CHECK` on `driver_round_attendance.seat_kind`), `RecoveryFailed` (below,
+"Errors and failures"), and `SWITCH_KEY` (`switch.py`), the key attendance's switch is read by.
 
 ---
 
@@ -283,6 +316,45 @@ a league is told.
 | `module.off:attendance` | `/module disable attendance` | one save: the flag lowered, the sheet message ids cleared and the audit entry; then two `After` steps: the withdrawal's ask (`WITHDRAW_CHECK_INS`) and the hub's refresh |
 | `module.on:attendance` | `/module enable attendance` | before it, `check_kept_channels`; then one save: the flag, the clear of each channel another setting took, and the audit entries; then the hub's refresh, an `After` step |
 | `attendance.setting.no_rsvp_penalty`, `attendance.setting.absent_penalty`, `attendance.setting.no_show_penalty` | the commands | the Reserve capacity, one save (the value, the season's recalculation and the sanctions it owes), then the roles, cards, lineups, sheets and deletions the sync's jobs make |
+
+**A row records the seat its driver held, and the deadline settles it.** A row is opened by two
+statements and no others: the call's record, for every driver on the posted roster (the Reserve
+team's included), and an answer from a driver placed after the call, who had no row. Each writes the
+seat the driver holds then (`SeatKind`), and an answer to a row already open never changes it. The
+deadline's `distribute` records every row of the round's call again, in the save that places the
+reserves: `FULL_TIME` for a driver in a named team's committed seat, `RESERVE` for one in the
+Reserve team's, and `NOT_SEATED` for one holding no committed seat. Who a round then charges, and
+what a driver with no seat keeps, is the specification's "Attendance" and "RSVPing"; `scored_rows`
+reads the recorded kind alone, and `retake_seats_on` opens no row. From then on nothing writes the
+kind: a call posted again by an amendment has a deadline of its own, whose run retakes it, so the
+latest deadline's run stands. `seat_kind` is the record of the seat as settled at the deadline, not
+a copy kept in step with the seats (`architecture.md`, "The database"), which is why a later move
+changes nothing. *Rejected:* reading the seats now, which charges a driver
+moved to Reserve since nothing and a reserve promoted since for a round they sat out.
+
+**The deadline's job carries the seats read when it is asked, and so does its announcement.**
+Whoever asks the deadline (the timer, the restart, `/test-mode advance`, an amendment's plan, all
+through `seats_at_deadline_on`) reads the division's teams once, committed seats only, and carries
+them in the job's payload (`seats_at_deadline`). `reserve_distribution_on`, `teams_still_short_on`,
+`retake_seats_on` and the announcement's mentions read those, never the tables at the run, which is
+the specification's "Distribution of reserves" ("against the seats as they stood at the deadline").
+For the timer, the restart and `/test-mode advance`, the seats at the ask are those at the deadline
+however long the job then waits: the bot changes seats only through its own queue, and a restart
+asks a missed deadline before the queue starts. An amendment that finds the deadline already passed
+reads the seats in its own save, as `seats_at_deadline_on`'s docstring says. *Rejected:* reading the
+seats at the run, where a deadline run late would place reserves against seats changed after it, and
+name drivers by teams they had left. Pinned by
+`test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` and
+`test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline`.
+
+A seat held on a placement not yet committed is no seat for any of them: the driver stands outside
+the championship and a round run meanwhile is run without them (the core specification's "The
+ongoing states", the Ongoing, placements state), so their seat is empty for the round, a vacancy a
+confirmed reserve fills, and they are neither placed as a reserve nor put on standby. *Rejected:*
+reading every seat for the distribution and the committed ones for the retake alone, which counted
+the answer of a driver who answered while committed, so that a team looked full with a gap in it and
+a placement not yet committed could take a confirmed reserve's seat. Pinned by
+`test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline`.
 
 Attendance also contributes jobs to changes core owns, through the hooks of a round amended, a
 cancellation and a season approved or completed: the reopening of a round's check-in inside the
@@ -486,13 +558,14 @@ failures").
 
 A discard of a job lets the queue go on past a stop, so a job whose dropping would leave the bot
 wrong is refused its discard and moved only by a retry. Two of attendance's are: `distribute`, which
-places the reserves (dropped, they would never be placed) and `mark_cleared`, which marks the
+places the reserves and records every row's seat again (dropped, they would never be placed, and
+every driver would keep the seat recorded when the call opened) and `mark_cleared`, which marks the
 round's check-in over (dropped, the next restart would take the round's answers for a call whose
 messages had not been cleared and delete them). Pinned by
 `test_placing_the_reserves_cannot_be_discarded` and
-`test_marking_the_check_in_over_cannot_be_discarded`. A refused announcement, lock or deletion
-stops the queue and may be discarded; a discarded announcement leaves the placements, and is not run
-again at a restart, since the call's mark says the deadline has run.
+`test_marking_the_check_in_over_cannot_be_discarded`. A refused announcement, lock or deletion stops
+the queue and may be discarded; a discarded announcement leaves the placements, and is not run again
+at a restart, since the call's mark says the deadline has run.
 
 ---
 
@@ -633,20 +706,21 @@ A division's sheet is posted by one of five jobs, each raising where it cannot p
 `attendance_sheet`, in a round's review, through `AttendanceAfterReview.post_sheet`; `post_sheet`,
 which the sync and a penalty's change plan among their jobs; and `opening_sheet` and `final_sheet`,
 attendance's jobs in core's approval of a season's placements and in its completion, under the
-occasion's heading; and `redraw_sheet`, which a cancellation of any scope, and a round ended as not held (core's
-`end_round_not_held_on` calls the same hook), plans for a division holding a live sheet and a
-round with attendance scored, and which posts that round's sheet afresh, so that a stop leaves
-both standing, the old one deleted after by the framework's `delete_replaced`, which core
-registers for its calendar, so that attendance does not register it again. It puts no aspect gate on whether it runs, being the
-module's own posting step: its posting still asks `attendance_wanted()` for the picture. What it
-is due for, and when, is the specification's "Changes to a round". Each stops the queue where Discord refuses the post or the division has no attendance
-channel, to be set and retried. The rows are the drivers core seats full-time in the
-division (`seat_holders_on`), and every driver with a total recorded in the division up to the
-round, so that one sacked or moved to Reserve stays on the sheet (`_sheet_rows`' docstring). Each
-row carries the seat its driver holds now, a named team, the reserve team or none, and the rows are
-ordered through `after_round_order`, which calls results' `order_drivers` with the attendance
-points and no finishes, so that drivers level on points are ordered as the attendance
-specification, "Updating attendance sheets", asks.
+occasion's heading; and `redraw_sheet`, which a cancellation of any scope, and a round ended as not
+held (core's `end_round_not_held_on` calls the same hook), plans for a division holding a live sheet
+and a round with attendance scored, and which posts that round's sheet afresh, so that a stop leaves
+both standing, the old one deleted after by the framework's `delete_replaced`, which core registers
+for its calendar, so that attendance does not register it again. It puts no aspect gate on whether
+it runs, being the module's own posting step: its posting still asks `attendance_wanted()` for the
+picture. What it is due for, and when, is the specification's "Changes to a round". Each stops the
+queue where Discord refuses the post or the division has no attendance channel, to be set and
+retried. The rows are the drivers core seats in the division (`seat_holders_on`: every driver
+holding a committed seat there, the Reserve team's included), and every driver with a total recorded
+in the division up to the round, so that one sacked or moved to Reserve stays on the sheet
+(`_sheet_rows`' docstring). Each row carries the seat its driver holds now, a named team, the
+reserve team or none, and the rows are ordered through `after_round_order`, which calls results'
+`order_drivers` with the attendance points and no finishes, so that drivers level on points are
+ordered as the attendance specification, "Updating attendance sheets", asks.
 
 *Rejected:* a copy of the tiebreak in attendance, which would drift from the standings' the first
 time one changed. *Rejected:* a `final_tiebreak_key` split out of results, which adds a public
@@ -663,22 +737,24 @@ penalty's change posts each division's once, against its latest approved round.
 **A sanction is marked on every sheet it stands on, and no job carries who was sanctioned.** An
 applied sanction leaves nothing in core's tables that says so, since a seat removed by an auto-sack
 is a seat removed. Attendance therefore writes the kind of sanction on the driver's attendance row
-when it applies it (`apply_sanction_on`), and `_standing_sanctions`, called from `_sheet_rows`,
-works out from it, at each posting, the sanction that still stands against each driver on the
-division's sheet: the division's auto-reserve records and the season's auto-sack records, read
-against the seats core reports (`seat_holders_on`, the seats of the division at posting, a placement
-not yet committed standing outside them) and the season's divisions through core's reader
+when it applies it (`apply_sanction_on`; the row carrying the total judged, in one of two columns,
+`sanction` and `sanction_also`), and `_standing_sanctions`, called from `_sheet_rows`, works out
+from it, at each posting, the sanction that still stands against each driver on the division's
+sheet: the division's auto-reserve records and the season's auto-sack records, read against the
+seats core reports (`seat_holders_on`, the seats of the division at posting, a placement not yet
+committed standing outside them) and the season's divisions through core's reader
 (`season_divisions_on`), with no join of core's tables in attendance's query. Every sheet is drawn
 at the division's latest scored round, as the paragraph above gives it, so the seats as they stand
-at posting are the seats as at the sheet's round and no history of seats is kept; the final sheet
-holds, because the completion posts it before the driver pass empties the seats. The words of the
-two kinds are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture alike, so
-that the two never differ. When a mark stands and when it drops is the attendance specification's,
-"Updating attendance sheets"; the design point is that the rule is read off the seats at posting and
-is not stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only
-the sheet posted with the sanction could mark. *Rejected:* a record of each seat held at each round,
-for a rule that needs only the seats now. The price is the hand-removal case the same section
-accepts, which a seat history would be needed to tell apart.
+at posting are the seats as at the sheet's round, the marks needing no history of seats (a row's
+`seat_kind` records the kind of seat held for scoring, never which team); the final sheet holds,
+because the completion posts it before the driver pass empties the seats. The words of the two kinds
+are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture alike, so that the two
+never differ. When a mark stands and when it drops is the attendance specification's, "Updating
+attendance sheets"; the design point is that the rule is read off the seats at posting and is not
+stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only the sheet
+posted with the sanction could mark. *Rejected:* a record of each team seat held at each round, for
+a rule that needs only the seats now. The price is the hand-removal case the same section accepts,
+which a seat history would be needed to tell apart.
 
 ---
 
@@ -708,6 +784,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and its configuration in the season's fingerprint, whatever its switch |
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's check-in for `/test-mode advance` |
 | `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Check-in" with its word for where the check-in stands and its steps (call, last notice, deadline, clean-up) each keyed by its job's kind; a step asked of the change queue and not yet run is in hand, and a last notice never sent once the deadline has run is passed over (what a league reads is the core specification's "The ongoing states") |
+| `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the attendance specification ("Attendance points", the autosack rule) names, and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
 
 Attendance's switch is the keyed hook `ModuleService.register_switch` under `"attendance"`. The
@@ -727,12 +804,17 @@ A round's review asks of attendance what results' protocol, `AttendanceAfterRevi
 the save they are handed and commit nothing, so a round's attendance lands with the penalties and
 points or not at all; its posting methods raise `StepFailedOnDiscord` for the queue to stop on.
 Which methods act whatever the switch says is the protocol's docstring's. **A sanction is one
-driver's:** the candidate carries the profile, the Discord user, the sanction and the divisions an
-autosack reaches, and the thresholds and the driver's total are read again when the sanction is
-applied or announced. It is checked (`check_sanction`, with an autoreserve's capacity guards), saved
-on the caller's save (`apply_sanction_on`, through core's `move_on` and `sack_on`, which stamp the
-queue's clock; it also records the kind on the driver's attendance row) and has its roles changed
-(`change_sanction_roles`) in three calls.
+driver's:** the candidate carries the profile, the Discord user, the sanction, the divisions an
+autosack reaches, `reserve` and `judged_round_id`, and the thresholds and the driver's total are
+read again when the sanction is applied or announced. `reserve` chooses the sack card's wording and
+cannot be read again, the sack having freed the Reserve seat by then. `judged_round_id` names the
+round the sanction was judged at, up to which the total is read again, the sanction being applied at
+the latest round, which differs from it once the last round is approved. A candidate carrying
+neither key is worded as a full-timer's card by `announce_sanction` and read at the round it is
+handed by `apply_sanction_on`. It is checked (`check_sanction`, with an autoreserve's capacity
+guards), saved on the caller's save (`apply_sanction_on`, through core's `move_on` and `sack_on`,
+which stamp the queue's clock; it also records the kind on the driver's attendance row) and has its
+roles changed (`change_sanction_roles`) in three calls.
 
 ### Whom a change sanctions
 
@@ -741,25 +823,49 @@ the attendance specification's, "Updating attendance sheets" and "Attendance poi
 changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync's
 per-division save, which the penalty change runs for each division, hands it to `owed_sanctions`
 directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core's
-`division_round_states_on` and answers with the round whose stored totals decide, **J**, or None:
-None where the subject is the division's last round, otherwise the latest approved round that is not
-the last, from the subject on, the subject counting as approved because the change concerns it.
-Totals only grow, which is why a correction judged at J still catches a driver it took over a limit
-at an earlier round.
+`division_round_states_on` and answers with the round whose totals decide, **J**, or None: None
+where `sanctions_judged_at`, the one place the last-round test is written, says the subject is the
+division's last round or is cancelled, otherwise the latest approved round that is not the last,
+from the subject on, the subject counting as approved because the change concerns it. Each placed
+driver is judged on their latest total up to J (`latest_totals_on`), as the specification's
+"Updating attendance sheets" has it. A reserve's total is stored only for the rounds they were
+placed into a seat for, which is why the read goes to the latest stored row and not to J's. A total
+only grows from one round to the next, but for the figure a return set (`total_cap`), which holds it
+down once, at the return, and for the rounds raced before it; a correction judged at J still catches
+a driver it took over a limit at an earlier round, since the latest stored total is what is judged.
 
-The sanction is still recorded at, and its line totalled at, the latest round (`apply_sanction_on`,
-`_sanction_facts_on`), and the sheet is posted there. Who is owed from a set of totals is
-`_owed_from_totals_on`, one function for the stored totals and for the projection below.
+The sanction is applied (`apply_sanction_on`) and the sheet posted at the latest round, while its
+line's total and its kind are read and noted on the driver's latest scored row up to J
+(`_judged_total_on`, from the candidate's `judged_round_id`), so that the warning, the log line and
+the note name one figure. The row exists, the total judged having come from it. The sheet reads the
+kind whichever row carries it, so the choice of row decides nothing it draws. **A row keeps two
+notes** (`sanction` and `sanction_also`) because a driver moved to Reserve and sacked on the same
+total, with no round scored between, has both on the one row, and one column would let the second
+overwrite the first: `_record_kind_on` writes the first of the two that is free and never twice.
+`_standing_sanctions` reads both columns, and which mark shows is the specification's "Updating
+attendance sheets".
+
+Who is owed is written once, in `sanction_owed`, which holds no record of an earlier move and takes
+the driver's reserve flag; the rule it applies is the specification's "Updating attendance sheets".
+`_owed_from_totals_on` asks it for every placed driver with a total who holds a committed seat in
+the division (`placed_drivers_on` filtered by `seat_holders_on`), one function for the stored totals
+and for the projection below. A driver placed again but not yet committed stands outside the
+championship (the core specification's "The ongoing states", the Ongoing, placements state) and is
+owed nothing, so no warning names them and no sack is tried that core's `judge_sack_on` would refuse
+and so stop the queue (`test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction`).
 
 **The warning is a read-only projection, not a rehearsal.** `sanction_warnings.projected_totals_on`
-works out in memory the totals a change would leave in each of four modes (`"review"`,
-`"amendment"`, `"points"`, `"penalties"`), mirroring the writer of each, through the scoring helpers
-the writers share (`_net_points`, the prior totals), and `warning_items_on` judges them with
-`_judged_round_on` and `_owed_from_totals_on`, `warning_lines_on` adding the heading the approvals
-carry; the penalty panel reads `warning_items_on`, under a heading of its own. Where the subject is
-the last round it names whoever would otherwise be owed, saying no sanction applies. Attendance
-composes the wording, as it does the cards', and results only places the lines. The hook's
-`sanction_warnings` gives none while attendance is off.
+works out in memory the totals a change would leave, seeded with each driver's latest total up to
+the round before the first it simulates and carried forward through the rounds simulated, each
+round's own rebuilt or stored rows overriding it, in each of four modes (`"review"`, `"amendment"`,
+`"points"`, `"penalties"`), mirroring the writer of each, through the scoring helpers the writers
+share (`_net_points`, `carried_total`, the prior totals, `scored_rows`, which gives each simulated
+round its drivers and their seats from the rows' recorded `seat_kind`), and `warning_items_on`
+judges them with `_judged_round_on` and `_owed_from_totals_on`, `warning_lines_on` adding the
+heading the approvals carry; the penalty panel reads `warning_items_on`, under a heading of its own.
+Where the subject is the last round it names whoever would otherwise be owed, saying no sanction
+applies. Attendance composes the wording, as it does the cards', and results only places the lines.
+The hook's `sanction_warnings` gives none while attendance is off.
 
 *Rejected:* running the change on a connection that is rolled back, which would write outside the
 change queue's one write lock, so that a warning drawn while another change saves would wait on it.
@@ -775,8 +881,7 @@ Attendance reads core's and results' tables only through their owners' readers (
 from core's round facts (`round_facts_on`), the drivers a division seats from `seat_holders_on`, a
 season's divisions (`season_divisions_on`), a division's teams (`division_teams_on`), a driver by
 Discord account and a division's placements from core, the live season (`live_season_on`) for the
-withdrawal, drivers' test-mode names
-(`driver_test_names_on`), the order of a division's rounds
+withdrawal, drivers' test-mode names (`driver_test_names_on`), the order of a division's rounds
 (`division_round_states_on`, `division_rounds_in_order_on`), the track registry (`tracks_by_name`),
 the rounds of a season in an ongoing stage from `rounds_of_ongoing_seasons`; and from results, who
 raced a round (`profiles_with_a_result_in_round_on`), a division's verdicts channel
@@ -784,8 +889,8 @@ raced a round (`profiles_with_a_result_in_round_on`), a division's verdicts chan
 (`team_positions_in_round_on`) and an amendment open in a division (`open_amendment_in_division`). A
 reader answers as a join on the tables would, so that reading through it changes nobody a league
 calls, scores or sanctions: a check-in press is judged by the seat holders (`seat_holders_on`)
-filtered by the placements (`placed_drivers_on`), so that a driver holding a seat in the division
-with no placement row there is refused as not a member
+filtered by the placements (`placed_drivers_on`), as are the sanctions, so that a driver holding a
+seat in the division with no placement row there is refused as not a member
 (`test_the_seat_read_through_core_judges_a_driver_as_the_old_join_did`,
 `test_both_seat_joins_read_the_drivers_core_s_reader_seats`).
 
@@ -829,10 +934,14 @@ module's stated needs (`division_channels.channel_needs`, above) and, for the ve
 results' (`channel_needs` in `results.services.module`); both ask the same drawing whether the
 aspect attaches files (`ImageDrawing.aspect_attaches_files`), which the cog reads off the bot. It
 also implements its share of the image module's `PreviewSources`, the check-in deadline the previews
-draw and the order its sheet lists drivers in after a round (`attendance_sheet_order`, through
+draw, the order its sheet lists drivers in after a round (`attendance_sheet_order`, through
 `after_round_order`, handed each fabricated driver's team as a named team, read from the preview
-context's drivers), and the builder joins it with results' share and hands the whole in as
-`bot.preview_sources`.
+context's drivers), whether a round sanctions anyone (`sanctions_judged_at`'s answer) and whom
+`sanction_owed` sanctions at the totals the attendance preview fabricates, none where the round is
+the division's last or is cancelled, the cases a round is scored by (`attendance_cases`, at the
+league's penalties whether or not the module is on, or at the defaults where they let no full-time
+round confer a point) and its scoring of the cases the preview chose (`attendance_scored`), and the
+builder joins it with results' share and hands the whole in as `bot.preview_sources`.
 
 ---
 
@@ -890,9 +999,17 @@ Each is stated where it lives and pinned by the test named.
 | The switch-on writes the flag alone: a first one leaves the eight values to the column defaults, a later one keeps the stored row | `module_on_attendance`'s save | `test_re_enabling_attendance_keeps_the_league_s_settings` and `test_enabling_attendance_leaves_the_schema_s_own_defaults` |
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
 | A cross-setting rule is judged by the setting's change as it starts | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
-| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the five tests of "The stored copies of derived figures" |
+| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the six tests of "The stored copies of derived figures" |
 | A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
+| Every scoring charges a round's drivers by the row's recorded `seat_kind`, never the seats held now | `scored_rows`' docstring | `test_a_recalculation_rescores_a_driver_whatever_their_seat_now` |
+| The deadline places, records and announces against the seats read when it was asked, never at the run | `seats_at_deadline_on`'s docstring | `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` |
+| The distribution, the teams short and the announcement read committed seats only: a seat held on a placement not yet committed is a vacancy | `seats_at_deadline_on`'s docstring | `test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline` |
+| Every reader that scores with the penalties reads them through `penalties`, each deciding what no configuration means to it | `penalties`' module docstring | `test_the_penalties_are_read_as_stored_or_as_none`, `test_the_penalties_fall_back_to_the_schema_s_defaults`, `test_a_league_holding_no_attendance_configuration_is_scored_nothing`, `test_the_projection_is_empty_where_attendance_holds_no_configuration` and `test_a_penalty_change_warns_of_nothing_where_attendance_holds_no_configuration` |
+| A total set at a return survives every re-score: it is held at its row's `total_cap` | `carried_total`'s and `_recalculate_forward`'s docstrings | `test_a_recalculation_keeps_a_total_set_at_a_return` |
+| A round raced before the return is held inside the set total, whenever it is approved | the attendance specification's "Attendance points" (the autosack rule); `sack_return`'s docstring for the boundary | `test_a_round_raced_before_the_return_is_held_inside_the_set_total` |
 | The warning's projection mirrors each of the four writers' rebuilds | `sanction_warnings`' module docstring | `test_the_warning_names_exactly_whom_the_change_then_sanctions` |
+| A sanction's kind is noted, and its line totalled, on the driver's latest scored row up to the round judged | `_record_kind_on`'s and `_judged_total_on`'s docstrings | `test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it` |
+| A row keeps two kinds, so that a driver moved to Reserve and sacked on the same total has both | `_record_kind_on`'s docstring | `test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks` |
 | The sync's recalculation and sanctions are one save, its cards later jobs | `attendance_sync_change`'s docstring | `test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart` |
 | A penalty's change stops the lane where Discord refuses its posts, as the sync's do | `penalty_recalculation`'s docstring | `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` |
 | A penalty's save refuses to recalculate on a Reserve capacity nobody read | `penalty_recalculation`'s docstring | `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` |

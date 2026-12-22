@@ -5,7 +5,8 @@ rest. What another module owns is not image's to fetch: image declares here what
 module implements it, handed to image by the builder as `bot.preview_sources`
 (docs/design/architecture.md, "How modules and core fit together"). A method hands back a worked
 answer, never a row or a service of the module's: image does no arithmetic over what a module
-decides.
+decides. It may read the points of the cases a module hands it, to choose among them and to set a
+limit it fabricates, but every cell and total it draws is the module's own scoring.
 """
 from __future__ import annotations
 
@@ -24,6 +25,22 @@ class SampleSession(Protocol):
 
     @property
     def is_qualifying(self) -> bool: ...
+
+
+class SampleCheckIn(Protocol):
+    """One way a driver's round can go for attendance, as the module that owns the rule names it."""
+
+    @property
+    def key(self) -> str: ...
+
+    @property
+    def points(self) -> int: ...
+
+    @property
+    def pardoned(self) -> bool: ...
+
+    @property
+    def distributed(self) -> bool: ...
 
 
 class PreviewSources(Protocol):
@@ -46,6 +63,47 @@ class PreviewSources(Protocol):
         a round lists them. *seats* maps a driver to ``(team rank, team name)``, rank 0 a named
         team and 1 the reserve team; a driver absent from it holds no seat. *names* is by the
         same keys."""
+        ...
+
+    def attendance_sanctions_judged_at(
+        self, round_number: int, live_round_numbers: Collection[int]
+    ) -> bool:
+        """Whether the attendance module sanctions anyone after the round numbered
+        *round_number*, *live_round_numbers* being the numbers of the division's rounds not
+        cancelled: never at the division's last round, nor after a cancelled one."""
+        ...
+
+    def attendance_sanctions(
+        self,
+        totals: Mapping[int, int],
+        reserves: Collection[int],
+        *,
+        autoreserve_threshold: int | None,
+        autosack_threshold: int | None,
+        round_number: int,
+        live_round_numbers: Collection[int],
+    ) -> dict[int, str]:
+        """The sanction the attendance module's rule owes each driver of *totals* (their totals
+        as at the round numbered *round_number*), by key: ``"AUTOSACK"`` or ``"AUTORESERVE"``.
+        A driver owed none is absent, and so is every driver where that round sanctions nobody
+        (`attendance_sanctions_judged_at`). *reserves* are the keys of the Reserve team's
+        drivers."""
+        ...
+
+    async def attendance_cases(self) -> Sequence[SampleCheckIn]:
+        """The ways a driver's round can go, each with the points the attendance module's rule
+        gives it at the penalties the league configured, whether or not the module is on, or at
+        the module's defaults where the league's penalties let no full-time round confer a point
+        (so that every mark can be drawn)."""
+        ...
+
+    async def attendance_scored(
+        self, chosen: Mapping[int, Mapping[int, str]]
+    ) -> dict[int, tuple[dict[int, int], dict[int, int]]]:
+        """Each driver's chosen cases scored by the attendance module's rule: *chosen* maps a
+        driver's key to ``{round ordinal: case key}``, and the answer to ``(points per ordinal,
+        running total per ordinal)``, folded in ordinal order. An ordinal not chosen holds no
+        record."""
         ...
 
     def sample_sessions(self, round_format: str) -> Sequence[SampleSession]:
