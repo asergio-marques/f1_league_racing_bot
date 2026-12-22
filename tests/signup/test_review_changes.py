@@ -842,8 +842,9 @@ async def test_a_choice_pressed_after_the_five_minutes_is_refused(tmp_path):
 
 async def _a_request_lapsed(league: SeasonLeague) -> int:
     """Manager 77 asks for changes to Kimi's signup, the choices are posted and nobody chooses:
-    the five minutes run out and Kimi awaits approval again. Gives the id of the choices' message,
-    whose buttons the lapse leaves."""
+    the five minutes run out and Kimi awaits approval again. Gives the id of the choices' message.
+    The bot takes its buttons down as it posts the fresh panel, and they stay only where Discord
+    refuses. They stay here: the channel's double keeps no history to find the message by."""
     await _type_reason(league)
     await run_queue(league.bot)
     earlier = _choices_message_id(league)
@@ -874,12 +875,13 @@ async def _refused_as_ended(league: SeasonLeague, earlier: int) -> None:
 
 
 async def test_a_choice_left_from_an_earlier_request_is_refused(tmp_path):
-    """Manager 77's first request for changes lapsed with nobody choosing, its buttons left in
-    Kimi's channel. 77 asks again and the new choices are posted. He presses Platform on the
-    earlier message: he is told "This correction request has ended. Nothing was changed.", the
-    log channel has one line saying so, no choice is queued, and Kimi still awaits a correction
-    parameter, his wizard as it was. 77 then presses Notes on the new message, which is taken:
-    Kimi is Pending Driver Correction, asked for his notes again."""
+    """Manager 77's first request for changes lapsed with nobody choosing, its buttons still in
+    Kimi's channel, as they stay where Discord refuses to take them down. 77 asks again and the
+    new choices are posted. He presses Platform on the earlier message: he is told "This
+    correction request has ended. Nothing was changed.", the log channel has one line saying so,
+    no choice is queued, and Kimi still awaits a correction parameter, his wizard as it was. 77
+    then presses Notes on the new message, which is taken: Kimi is Pending Driver Correction,
+    asked for his notes again."""
     league = await _league(tmp_path)
     earlier = await _a_request_lapsed(league)
     await _type_reason(league)
@@ -896,11 +898,11 @@ async def test_a_choice_left_from_an_earlier_request_is_refused(tmp_path):
 
 
 async def test_a_choice_pressed_before_the_new_choices_are_posted_is_refused(tmp_path):
-    """Manager 77's first request for changes lapsed, its buttons left in Kimi's channel. 77 asks
-    again, but Discord refuses the new choices, so none are posted yet. He presses Platform on the
-    earlier message: he is told "This correction request has ended. Nothing was changed.", the
-    log channel has one line saying so, no choice is queued, and Kimi still awaits a correction
-    parameter, his wizard as it was."""
+    """Manager 77's first request for changes lapsed, its buttons still in Kimi's channel, as they
+    stay where Discord refuses to take them down. 77 asks again, but Discord refuses the new
+    choices, so none are posted yet. He presses Platform on the earlier message: he is told "This
+    correction request has ended. Nothing was changed.", the log channel has one line saying so,
+    no choice is queued, and Kimi still awaits a correction parameter, his wizard as it was."""
     league = await _league(tmp_path)
     earlier = await _a_request_lapsed(league)
     league.channel(KIMI_CHANNEL).send.side_effect = http_error(discord.Forbidden, status=403)
