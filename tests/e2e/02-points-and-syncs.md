@@ -655,6 +655,16 @@ stands.
       ℹ️ The standings channel of **Division 2** was not changed to keep only the latest: no round of it has been raced yet.
       ```
 
+    **Then do**, the league having changed its mind: `/results standings keep rounds:Every round`
+
+    **Expect:**
+    - **Reply:** `✅ The standings channels now keep **every round's** standings. Each division's standings channel is being changed to match.`
+    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the same totals,
+      and the pair before them deleted. The opening classification is not brought back. Nothing in
+      `#d2-standings`.
+    - **Log:** as above, with `standings kept: every round (was only the latest)`,
+      `kept: every round`, and `was not changed to keep every round` for Division 2.
+
 ---
 
 ## Part F — A round called off, and a standings channel moved
