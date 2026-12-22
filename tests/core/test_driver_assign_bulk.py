@@ -41,7 +41,7 @@ _WILLIAMS_ROLE = 813
 def _unseated_mid_season(name: str) -> str:
     """Why a pasted line for *name*, holding no confirmed seat, is refused mid-season."""
     return (
-        f"**{name}** holds no confirmed seat, and is placed only while the season is in "
+        f"**`{name}`** holds no confirmed seat, and is placed only while the season is in "
         "placements, or mid-season while the drivers of a closed signup window are being placed."
     )
 
@@ -309,7 +309,9 @@ async def _as_built(_league):
         ),
         pytest.param(
             _signup_on, "<@108>, Am, Williams",
-            "No driver profile found for **Oscar**.", id="signup-on-no-profile",
+            "No driver profile found for **`Oscar`**.", id="signup-on-no-profile",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _as_built, "<@108>, Masters, Williams",
@@ -550,10 +552,11 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_mid_season_a_line_without_a_confirmed_seat_is_refused_and_nobody_placed(tmp_path):
     """#724. The season is ongoing: Lewis confirmed at Ferrari in Pro, Valtteri approved and never
     placed. The league admin pastes Lewis into Williams in Am, then Valtteri into McLaren in Am.
-    The reply names line 2, "**Valtteri** holds no confirmed seat, and is placed only while the
+    The reply names line 2, "**`Valtteri`** holds no confirmed seat, and is placed only while the
     season is in placements, or mid-season while the drivers of a closed signup window are being
     placed.", and not line 1. Nobody is placed, Lewis included; no role is given or taken, no
     lineup posted, no audit entry written and no change left on the queue."""
@@ -850,6 +853,8 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
             _approve_placements,
             [(1, _unseated_mid_season("Valtteri")), (2, _unseated_mid_season("Oscar"))],
             id="the-placements-approved",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
     ],
 )

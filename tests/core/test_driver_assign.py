@@ -90,7 +90,7 @@ _UNPLACED = ([], "UNASSIGNED")
 
 def _assigning(name: str = "Valtteri") -> str:
     """How the queue words `/driver assign` of *name* to McLaren in Am."""
-    return f"Assigning **{name}** to **McLaren F1 Team** in **Am**"
+    return f"Assigning **`{name}`** to **McLaren F1 Team** in **Am**"
 
 
 def _assign_line(name: str = "Valtteri", user_id: int = 106) -> str:
@@ -165,18 +165,19 @@ async def _fill_the_standings(league):
     ))
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_assignment_and_its_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's placement and its record of what changed. The season is in
     Placements; Valtteri was approved and never placed, and McLaren's second seat in Am is free.
     The league admin Admin (77) runs `/driver assign` of Valtteri to McLaren in Am. They are
-    answered at once with the queue's acknowledgement, "Assigning **Valtteri** to **McLaren F1
+    answered at once with the queue's acknowledgement, "Assigning **`Valtteri`** to **McLaren F1
     Team** in **Am**", naming its first job, and nothing is placed until the queue runs the
     change, of kind `core.driver_assign`. Once it has, Valtteri sits at McLaren in Am, not
     confirmed, and is Assigned; one audit entry, `DRIVER_ASSIGN`, by Admin, on Am, stamped with
     the queue's clock, records him Unassigned before and at McLaren in Am, Assigned, after; the
     log channel holds today's success line once; no role is given on Discord and no lineup is
     posted, the placement being unconfirmed; and the acknowledgement is updated to today's reply,
-    "✅ Assigned **Valtteri** to **McLaren F1 Team** in **Am**."."""
+    "✅ Assigned **`Valtteri`** to **McLaren F1 Team** in **Am**."."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import AM, DIVISIONS, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
@@ -207,9 +208,10 @@ async def test_a_driver_assignment_and_its_audit_entry_and_line_are_one_save(tmp
     assert league.granted == {} and league.revoked == {}
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     assert league.texts(DIVISIONS[PRO][3].lineup) == []
-    assert last_said(asked) == "✅ Assigned **Valtteri** to **McLaren F1 Team** in **Am**."
+    assert last_said(asked) == "✅ Assigned **`Valtteri`** to **McLaren F1 Team** in **Am**."
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     """The season is in Placements; Valtteri was approved and never placed. The league admin runs
     `/driver assign` of Valtteri to McLaren in Am, and as the queue runs it the database fails
@@ -217,7 +219,7 @@ async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     its line being one save: Valtteri sits nowhere and is still Unassigned, McLaren's second seat
     is free, no audit entry is written and the log channel holds no success line. The league's
     lane stops at the job. Once a league admin discards the stopped job, the reply says "Nothing
-    was assigned: **Valtteri** is not placed in **Am**. Run `/driver assign` again."; and the
+    was assigned: **`Valtteri`** is not placed in **Am**. Run `/driver assign` again."; and the
     lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.settings_league import audit_rows, fault_in, last_said, log_lines
@@ -239,7 +241,7 @@ async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was assigned: **Valtteri** is not placed in **Am**. Run `/driver assign` again."
+        "Nothing was assigned: **`Valtteri`** is not placed in **Am**. Run `/driver assign` again."
     )
     assert await stopped_job(league.db_path) is None
 
@@ -372,7 +374,7 @@ async def _ongoing_standings_full(tmp_path):
 _NOT_SIGNED_UP_REFUSED = (
     "⛔ Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up)."
 )
-_NO_PROFILE = "⛓ No driver profile found for **Oscar**."
+_NO_PROFILE = "⛓ No driver profile found for **`Oscar`**."
 #: Nico's current account, gone from the server, and a past account of his still in it.
 _NICO, _NICO_PAST = 109, 110
 _PAST_ACCOUNT_GONE = (
@@ -454,7 +456,9 @@ async def _placing_past_account_gone(tmp_path):
             id="signup-on-not-signed-up",
         ),
         pytest.param(
-            _placing_signup_on, 108, "Am", "McLaren", _NO_PROFILE, id="signup-on-no-profile"
+            _placing_signup_on, 108, "Am", "McLaren", _NO_PROFILE, id="signup-on-no-profile",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _placing_test_mode, 108, "Am", "McLaren", _TEST_MODE,
@@ -495,7 +499,7 @@ async def test_a_driver_assignment_is_refused_at_the_ask(
     module on, Oscar, Not Signed Up, is refused as he always was, his state named as the core
     specification names it: "Driver must be Unassigned or Assigned to be placed (current state:
     Not Signed Up)."; and Oscar holding no profile is refused, "No driver profile found for
-    **Oscar**.". With the signup module off and test mode on, Oscar, a real member with no profile,
+    **`Oscar`**.". With the signup module off and test mode on, Oscar, a real member with no profile,
     is refused as any real driver is under test mode. With the signup module off, Nico's past
     account (110) names Nico, whose current account (109) has left the server, and the assignment
     is refused as today: "<@110> is a past account of a driver whose current account, <@109>, is
@@ -520,6 +524,7 @@ async def test_a_driver_assignment_is_refused_at_the_ask(
     assert league.granted == {} and league.revoked == {}
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_assignment_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -572,6 +577,7 @@ async def _signup_off_not_signed_up(tmp_path):
         pytest.param(_signup_off_not_signed_up, id="not-signed-up"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_member_not_signed_up_is_placed(tmp_path, build):
     """#624. The season is in Placements and its configuration was confirmed with the signup
     module off; test mode is off and McLaren's second seat in Am is free. Oscar is a member of the
@@ -580,7 +586,7 @@ async def test_with_signup_off_a_member_not_signed_up_is_placed(tmp_path, build)
     exactly one profile, on his account, and is Assigned, sitting at McLaren in Am, not confirmed;
     one audit entry, `DRIVER_ASSIGN`, by Admin, on Am, records him Not Signed Up before and at
     McLaren in Am, Assigned, after; the log channel holds the usual success line; no role is given
-    on Discord, the placement being unconfirmed; and the reply is the usual "✅ Assigned **Oscar**
+    on Discord, the placement being unconfirmed; and the reply is the usual "✅ Assigned **`Oscar`**
     to **McLaren F1 Team** in **Am**."."""
     from tests.support.change_queue import run_queue
     from tests.support.season_league import AM, NEWCOMER
@@ -616,9 +622,10 @@ async def test_with_signup_off_a_member_not_signed_up_is_placed(tmp_path, build)
     }
     assert _assign_lines(await log_lines(league)) == [_assign_line("Oscar", NEWCOMER)]
     assert league.granted == {} and league.revoked == {}
-    assert last_said(asked) == "✅ Assigned **Oscar** to **McLaren F1 Team** in **Am**."
+    assert last_said(asked) == "✅ Assigned **`Oscar`** to **McLaren F1 Team** in **Am**."
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_second_assign_of_a_member_with_no_profile_is_refused_at_its_check(
     tmp_path,
 ):
@@ -647,7 +654,7 @@ async def test_with_signup_off_a_second_assign_of_a_member_with_no_profile_is_re
     await run_queue(league.bot)
 
     refusal = "⛔ Driver is already assigned to a team in **Am**."
-    assert last_said(first) == "✅ Assigned **Oscar** to **McLaren F1 Team** in **Am**."
+    assert last_said(first) == "✅ Assigned **`Oscar`** to **McLaren F1 Team** in **Am**."
     assert last_said(second) == refusal
     [profile] = await league.rows(
         "SELECT id, current_state FROM driver_profiles WHERE discord_user_id = ?", str(NEWCOMER)
@@ -682,22 +689,23 @@ def _confirmed_line() -> str:
 
 def _confirmed_reply() -> str:
     """`/driver assign`'s reply for Lewis given a seat at McLaren in Am confirmed at once."""
-    return "✅ Assigned **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once."
+    return "✅ Assigned **`Lewis`** to **McLaren F1 Team** in **Am**, confirmed at once."
 
 
 @pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_path, stage):
     """#724. The season is ongoing, with signups open, or with the placements of a closed signup
     window being made; Lewis holds a confirmed seat at Ferrari in Pro, with Pro's role and
     Ferrari's, and McLaren in Am has seats free. The league admin Admin (77) runs `/driver assign`
     of Lewis to McLaren in Am. They are answered at once with the queue's acknowledgement,
-    "Assigning **Lewis** to **McLaren F1 Team** in **Am**", naming its first job. Once the queue
+    "Assigning **`Lewis`** to **McLaren F1 Team** in **Am**", naming its first job. Once the queue
     has run it, Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed, still
     Assigned, and has taken part in Am; one `DRIVER_ASSIGN` audit entry, by Admin, on Am, records
     him Assigned before and at McLaren in Am, confirmed, after; the log channel holds the success
     line ending "confirmed at once"; Lewis is given Am's role and McLaren's and nothing is taken
     from him; Am's lineup is posted once and Pro's not at all; and the reply reads "✅ Assigned
-    **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once.\""""
+    **`Lewis`** to **McLaren F1 Team** in **Am**, confirmed at once.\""""
     from tests.support.change_queue import run_queue, step_rows
     from tests.support.season_league import (
         AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO, SEASON_ID, profile_id,
@@ -740,6 +748,7 @@ async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_
     assert last_said(asked) == _confirmed_reply()
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_seat_kept(tmp_path):
     """#724, "as a move does": roles given after the save end on a fault rather than stopping the
     lane. The season is ongoing; Lewis holds a confirmed seat at Ferrari in Pro, and Discord
@@ -776,6 +785,7 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_without_roles(
     tmp_path,
 ):
@@ -784,7 +794,7 @@ async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_wi
     assign` of Lewis to McLaren in Am, and Lewis leaves the server before the queue runs it. The
     seat is saved: Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed, and the log
     channel holds the success line ending "confirmed at once" alone. No role is given him or taken
-    from him, and nothing is reported of his roles: the reply is "✅ Assigned **Lewis** to
+    from him, and nothing is reported of his roles: the reply is "✅ Assigned **`Lewis`** to
     **McLaren F1 Team** in **Am**, confirmed at once.", word for word. Am's lineup is posted once,
     and the lane is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
@@ -804,6 +814,7 @@ async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_wi
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_discarded_is_named(
     tmp_path,
 ):
@@ -814,7 +825,7 @@ async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_
     queue runs it. The seat is saved and his roles given: he sits at McLaren in Am, confirmed, and
     is given Am's role and McLaren's; but the league's lane stops at Am's lineup, nothing posted
     there. A league admin discards the stopped job. The seat stands; the reply is "✅ Assigned
-    **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once.", then "⚠️ Done, but on
+    **`Lewis`** to **McLaren F1 Team** in **Am**, confirmed at once.", then "⚠️ Done, but on
     Discord:" and a bullet, "**Am** — its lineup could not be posted. No command posts it again;
     it is posted with the next change to its drivers."; the log channel's success line carries a
     "not done:" line in the same words; Am's lineup is not posted at all; and the lane is

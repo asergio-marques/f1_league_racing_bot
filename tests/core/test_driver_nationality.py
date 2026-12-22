@@ -146,13 +146,13 @@ def _doing(nationality: str | None, name: str = "Racer") -> str:
     """The queue's acknowledgement of the change: setting the nationality asked for, or clearing
     it where none is."""
     if nationality is None:
-        return f"Clearing **{name}**'s nationality"
-    return f"Setting **{name}**'s nationality to **{nationality}**"
+        return f"Clearing **`{name}`**'s nationality"
+    return f"Setting **`{name}`**'s nationality to **{nationality}**"
 
 
 def _done(new: str | None, old: str | None, name: str = "Racer") -> str:
     """The reply once the change is saved: the nationality held now, and the one it replaced."""
-    return f"✅ **{name}**'s nationality is now **{_shown(new)}** (was **{_shown(old)}**)."
+    return f"✅ **`{name}`**'s nationality is now **{_shown(new)}** (was **{_shown(old)}**)."
 
 
 #: The refusal while the signup module is on: the nationality is then the approved signup's.
@@ -239,17 +239,18 @@ async def test_the_nationality_field_offers_the_canonical_nationalities(league):
         pytest.param(None, "British", "British", _season_ongoing, id="a season under way"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored, meanwhile):
     """Racer's profile holds *held* (none, French or British). In the fifth case the image module
     is off, its nationality switch still on; in the sixth a season is under way. Admin (77) runs
     `/driver nationality` for Racer with *typed* ("British", or the country "United Kingdom"), or
     with the value left out. They are answered at once with the queue's acknowledgement, "Setting
-    **Racer**'s nationality to **British**", or "Clearing **Racer**'s nationality" where the value
+    **`Racer`**'s nationality to **British**", or "Clearing **`Racer`**'s nationality" where the value
     is left out, naming its first job, and nothing is written until the queue runs the change, of
     kind `core.driver_nationality`. Once it has, Racer holds *stored* (British, the country being
     stored as its adjective; none where the value was left out); one audit entry,
     `DRIVER_NATIONALITY_SET`, by Admin, on no division, stamped with the queue's clock, names Racer
-    and his account and records the nationality before and after; the reply reads "✅ **Racer**'s
+    and his account and records the nationality before and after; the reply reads "✅ **`Racer`**'s
     nationality is now **<new>** (was **<old>**).", "not set" standing for none; and the log
     channel holds the success line once, naming Racer and mentioning his account, then
     "nationality: <new> (was <old>)". The change holds its save alone, a single job, so nothing is
@@ -297,12 +298,13 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
         pytest.param(None, None, id="a clear with none held"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_value_already_held_changes_nothing(league, held, typed):
     """The core specification's record of what changed: a setting found already holding the value
     asked for states that value alone. Racer's profile holds British, and Admin (77) runs
     `/driver nationality` for Racer with "British"; or it holds none, and Admin runs it with the
     value left out. The queue runs the change: Racer still holds the same value, no audit entry is
-    written, the reply reads "Nothing changed: **Racer**'s nationality is already **<value>**.",
+    written, the reply reads "Nothing changed: **`Racer`**'s nationality is already **<value>**.",
     "not set" standing for none, and the log channel holds one line, "Nothing changed", naming
     Racer and mentioning his account, then the nationality alone, with no "(was …)"."""
     await _holds(league, held)
@@ -314,7 +316,7 @@ async def test_a_value_already_held_changes_nothing(league, held, typed):
     assert await _held(league) == [held]
     assert await audit_rows(league.db_path) == []
     assert last_said(interaction) == (
-        f"Nothing changed: **Racer**'s nationality is already **{_shown(held)}**."
+        f"Nothing changed: **`Racer`**'s nationality is already **{_shown(held)}**."
     )
     assert _lines(league) == [
         f"{_NAMED} | /driver nationality | Nothing changed\n"
@@ -394,12 +396,13 @@ async def test_a_value_the_bot_does_not_know_is_refused_at_the_command(league):
     assert _lines(league) == [_refusal_line(unknown)]
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_member_with_no_profile_is_refused(league):
     """The signup module is off and Racer, a member of the server, holds no driver profile.
     Admin (77) runs `/driver nationality` for him with "British". Admin is refused at once: "⛓ No
-    driver profile found for **Racer**." No profile is made, nothing is queued or audited, and the
+    driver profile found for **`Racer`**." No profile is made, nothing is queued or audited, and the
     log channel takes the refusal as its only line."""
-    no_profile = "⛓ No driver profile found for **Racer**."
+    no_profile = "⛓ No driver profile found for **`Racer`**."
     await _write(league, "DELETE FROM driver_profiles")
     interaction, racer = _asks(league)
 
@@ -434,18 +437,19 @@ async def _profile_deleted(league) -> None:
         pytest.param(_signup_on, _SIGNUP_ON, [None], id="signup switched on"),
         pytest.param(_switch_off, _SWITCH_OFF, [None], id="the switch saved off"),
         pytest.param(
-            _profile_deleted, "⛓ No driver profile found for **Racer**.", [],
+            _profile_deleted, "⛓ No driver profile found for **`Racer`**.", [],
             id="the profile deleted",
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwhile, refusal, left):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British"
     and is acknowledged; before the queue runs the change, the signup module is switched on, the
     image module's nationality switch is saved off, or Racer's driver profile is deleted. The
     change judges again as it starts and is refused: Admin's reply becomes the refusal the command
     gives at the ask, word for word (the signup module's, the switch's naming
-    `/images config nationality-toggle`, or "⛓ No driver profile found for **Racer**."); Racer
+    `/images config nationality-toggle`, or "⛓ No driver profile found for **`Racer`**."); Racer
     holds no nationality still (or no profile at all), no audit entry is written, the log channel
     takes that refusal as its only line, and the league's lane is not stopped."""
     interaction, racer = _asks(league)
@@ -467,13 +471,14 @@ async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwh
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_discarded_save_changes_nothing(league):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British",
     and the audit entry's write fails on the database as the queue runs the change. The
     nationality is not saved either, the nationality and its audit entry being one save: Racer
     holds none still, no audit entry stands and the log channel holds no success line. The
     league's lane stops at the job. Once a league admin discards the stopped job, Admin's reply
-    reads "Nothing was changed: **Racer**'s nationality is still **not set**. Run
+    reads "Nothing was changed: **`Racer`**'s nationality is still **not set**. Run
     `/driver nationality` again.", and the lane is clear."""
     from tests.support.change_queue import discard_job
     from tests.support.settings_league import fault_in
@@ -492,7 +497,7 @@ async def test_a_discarded_save_changes_nothing(league):
     await discard_job(league.bot)
 
     assert last_said(interaction) == (
-        "Nothing was changed: **Racer**'s nationality is still **not set**. "
+        "Nothing was changed: **`Racer`**'s nationality is still **not set**. "
         "Run `/driver nationality` again."
     )
     assert await _held(league) == [None]
@@ -508,11 +513,12 @@ async def test_a_discarded_save_changes_nothing(league):
 GHOST = "9000000000000000001"
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(league):
     """The server is in test mode, and Ghost, a fake driver at Not Signed Up with no member behind
     it, holds no nationality, beside Racer. Admin (77) runs the test-mode group's
     `/driver nationality`, naming Ghost by its mention, with "British", and the queue runs the
-    change. Ghost holds British and Racer still none; the reply reads "✅ **Ghost**'s nationality
+    change. Ghost holds British and Racer still none; the reply reads "✅ **`Ghost`**'s nationality
     is now **British** (was **not set**)."; one `DRIVER_NATIONALITY_SET` audit entry, by Admin,
     on no division, names Ghost by its test name and its account; and the log channel's success
     line names Ghost and mentions its account, then "nationality: British (was not set)". The

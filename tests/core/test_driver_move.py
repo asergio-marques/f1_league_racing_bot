@@ -369,13 +369,13 @@ _ADMIN = "`Admin` (`<@77>`)"
 
 def _moving(name: str, team: str = "McLaren F1 Team", division: str = "Am") -> str:
     """How the queue words `/driver move` of *name* into *team* of *division*."""
-    return f"Moving **{name}** to **{team}** in **{division}**"
+    return f"Moving **`{name}`** to **{team}** in **{division}**"
 
 
 def _moved(name: str) -> str:
     """`/driver move`'s reply once saved, word for word, as today."""
     return (
-        f"✅ Moved **{name}** from **Scuderia Ferrari** in **Pro** to **McLaren F1 Team** in "
+        f"✅ Moved **`{name}`** from **Scuderia Ferrari** in **Pro** to **McLaren F1 Team** in "
         "**Am**."
     )
 
@@ -408,13 +408,14 @@ def _move_lines(lines):
     return [line for line in lines if "/driver move" in line]
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_roles_and_lineups(
     tmp_path,
 ):
     """The core specification's placements and its record of what changed. The season is
     ongoing; Lewis sits at Ferrari in Pro, holding Pro's role and Ferrari's. The league admin
     Admin (77) runs `/driver move` of Lewis from Pro into McLaren in Am. They are answered at once
-    with the queue's acknowledgement, "Moving **Lewis** to **McLaren F1 Team** in **Am**", naming
+    with the queue's acknowledgement, "Moving **`Lewis`** to **McLaren F1 Team** in **Am**", naming
     its first job, and nothing is moved, no role touched and no lineup posted until the queue runs
     the change, of kind `core.driver_move`. Once it has, Lewis sits at McLaren in Am, still
     confirmed, and every other driver where they sat; one audit entry, `DRIVER_MOVE`, by Admin, on
@@ -459,6 +460,7 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
     assert last_said(asked) == _moved("Lewis")
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     """architecture.md, "A job that fails stops its lane": a member's roles moved after their
     driver's change end on a fault rather than stopping the lane. The season is ongoing; Lewis and
@@ -506,13 +508,14 @@ async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     assert last_said(max_) == _moved("Max")
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_move_moves_nothing(tmp_path):
     """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move`
     of Lewis into McLaren in Am, and as the queue runs it the database fails writing the audit
     entry. Nothing of the move is saved, the move, its audit entry and its line being one save:
     every driver sits where they sat, no audit entry is written, the log channel holds no success
     line, no role is touched on Discord and no lineup posted. The league's lane stops at the job.
-    Once a league admin discards the stopped job, the reply says "Nothing was moved: **Lewis**
+    Once a league admin discards the stopped job, the reply says "Nothing was moved: **`Lewis`**
     stays where they were. Run `/driver move` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, LEWIS, PRO
@@ -534,11 +537,12 @@ async def test_a_failed_driver_move_moves_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was moved: **Lewis** stays where they were. Run `/driver move` again."
+        "Nothing was moved: **`Lewis`** stays where they were. Run `/driver move` again."
     )
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_named(tmp_path):
     """The core specification's "How a change is carried out": a post Discord refuses stops the
     queue, and one a league admin discards is left unposted. The season is ongoing; Lewis sits at
@@ -738,6 +742,7 @@ async def test_a_driver_move_is_refused_at_the_ask(
     assert league.revoked == {} and league.granted == {}
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -768,6 +773,7 @@ async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(t
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_who_left_the_server_before_the_move_runs_is_moved_without_roles(
     tmp_path,
 ):
