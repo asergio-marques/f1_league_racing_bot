@@ -22,14 +22,15 @@ wizard has moved past is refused when its turn comes, naming the step it was typ
 a pick is judged by the change's check, so a refusal is the queue's: the press's acknowledgement is
 updated and one line records it.
 
-**An answered question keeps only Cancel Signup.** A button answer the wizard took sends the id of
-the question its button sat on, and `take_answer_buttons`, right after the save, edits that
-question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
-press of an answer button on a question the wizard has moved past is not offered. The edit is
-decoration: where Discord refuses it, or finds the question gone, the answer stands, the next
-question is posted and one line in the log channel says which. A question answered by typing
-(the teammate, the notes) is not known by its message: once its answer is taken, the job reads
-the channel back for the message carrying that question's answer button and edits it the same.
+**An answered question keeps only Cancel Signup.** A button answer or a pick the wizard took sends
+the id of the question its button or menu sat on, and `take_answer_buttons`, right after the save,
+edits that question (addressed by its id, so the channel is not read) to carry Cancel Signup alone,
+so that a press of an answer button on a question the wizard has moved past is not offered. The
+edit is decoration: where Discord refuses it, or finds the question gone, the answer stands, the
+next question is posted and one line in the log channel says which. A question answered by typing
+(a fake driver's teammate, the notes) is not known by its message: once its answer is taken, the
+job reads the channel back for the message carrying that question's answer button and edits it the
+same.
 
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
