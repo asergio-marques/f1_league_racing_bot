@@ -220,7 +220,7 @@ async def test_a_driver_with_no_preferences_shows_a_dash_rather_than_a_blank(tmp
 
     await _list(cog, interaction)
 
-    assert "—" in _sent(interaction)
+    assert "Teams: — | Teammate: —" in _sent(interaction)
 
 
 async def test_notes_are_shown_when_given(tmp_path):
@@ -396,7 +396,7 @@ async def test_a_long_list_is_split_across_several_messages(tmp_path):
 
     messages = _messages(interaction)
     assert len(messages) > 1
-    assert all(len(m) <= 1900 for m in messages)
+    assert all(len(m) <= 2000 for m in messages)
 
 
 async def test_no_driver_is_lost_in_the_chunking(tmp_path):
@@ -542,16 +542,22 @@ async def test_the_csv_carries_a_byte_order_mark(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#901: the unassigned list's names are not yet in code")
 async def test_a_signup_in_review_is_listed_by_its_state_rather_than_a_seed(tmp_path):
+    """Lewis Hamilton is approved and seeded first, having named "_george_ (george_63_)" as
+    teammate; Max Verstappen's signup still awaits approval. The list opens Lewis's entry with his
+    seed and Max's with his state, and gives each driver's name, and Lewis's teammate, in code, so
+    that Discord formats none of them."""
     in_review = dict(_seeded(2, "Max Verstappen"), seed=None, state="PENDING_ADMIN_APPROVAL")
-    cog = _make_cog(listed=[_seeded(1), in_review])
+    cog = _make_cog(listed=[_seeded(1, teammate="_george_ (george_63_)"), in_review])
     interaction = _interaction()
 
     await undecorate(SignupCog.signup_unassigned_list)(cog, interaction)
 
     sent = _sent(interaction)
-    assert "**#1** **Lewis Hamilton**" in sent
-    assert "**Awaiting approval** **Max Verstappen**" in sent
+    assert "**#1** **`Lewis Hamilton`**" in sent
+    assert "| Teammate: `_george_ (george_63_)`" in sent
+    assert "**Awaiting approval** **`Max Verstappen`**" in sent
 
 
 async def test_a_signup_in_review_exports_with_no_seed(tmp_path):

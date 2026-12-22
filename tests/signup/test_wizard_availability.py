@@ -171,3 +171,26 @@ class TestReviewPanel:
 
         panel = WizardService._format_review_panel(_record([]), {})
         assert "**Availability:** None" in panel
+
+    @pytest.mark.xfail(strict=True, reason="#901: the review panel's names are not yet in code")
+    def test_the_names_a_driver_gave_are_shown_as_written(self):
+        """A driver known on the server as "*Max*", username "_max_", signs up with the platform
+        ID "__max__" and picks "_lewis_ (lewis_44_)" as teammate. The panel shows each of the four
+        in code, so that Discord formats none of them; a second driver, who named no teammate, is
+        shown "No Preference" as plain text."""
+        import dataclasses
+
+        from leaguebot.signup.services.wizard_service import WizardService
+
+        named = dataclasses.replace(
+            _record([]), discord_username="_max_", server_display_name="*Max*",
+            platform_id="__max__", preferred_teammate="_lewis_ (lewis_44_)",
+        )
+        panel = WizardService._format_review_panel(named, {}).splitlines()
+        assert "**Driver:** <@7> (`_max_`)" in panel
+        assert "**Display name:** `*Max*`" in panel
+        assert "**Platform ID:** `__max__`" in panel
+        assert "**Preferred teammate:** `_lewis_ (lewis_44_)`" in panel
+
+        alone = WizardService._format_review_panel(_record([]), {}).splitlines()
+        assert "**Preferred teammate:** No Preference" in alone
