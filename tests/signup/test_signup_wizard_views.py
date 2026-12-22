@@ -131,7 +131,7 @@ def _assert_refusal_recorded(interaction, label: str, *, control: str = "button"
     assert line.startswith(f"⛔ the “{label}” {control}"), line
     assert "signup wizard" in line
     assert f"refused for {interaction.user.display_name} (<@{interaction.user.id}>)" in line
-    assert "is not for you." in line
+    assert f"This {control} is not for you." in line
 
 
 # ---------------------------------------------------------------------------
