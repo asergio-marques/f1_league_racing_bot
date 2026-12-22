@@ -156,8 +156,9 @@ At set-up, before step 1, go through the spec and list the steps to skip, whole 
 the reason for each, and confirm the list with the maintainer. A refusal changes nothing, so no
 later step depends on a skipped one; a step that changes state, or puts it back for Discord's
 sake, is never skipped, even where it repeats another. Record the list and the maintainer's word
-in the report, and give each skipped step a row: `skipped`, and why. #827 reworks the specs to
-these rules; until it lands, the specs still carry such steps.
+in the report, and give each skipped step a row: `skipped`, and why. The specs are written to these
+rules (`tests/e2e/README.md`, "Writing or changing one"), so expect few such steps, and tell the
+maintainer of any you find, so that the spec can be corrected.
 
 ## Each step
 
