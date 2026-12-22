@@ -162,14 +162,11 @@ async def _fire_the_timer(league: SeasonLeague) -> None:
 
 
 async def _restart(league: SeasonLeague) -> None:
-    """The bot starts again: the wizard service, built with the change queue, recovers the
-    correction requests before the queue starts."""
-    from tests.support.season_league import wizard_service
+    """The bot starts again: the start's own sweep recovers the correction requests before the
+    queue starts."""
+    from leaguebot.signup.services.closing_steps import recover_correction_timeouts
 
-    wizards = wizard_service(
-        league.bot, league.db_path, change_queue=league.bot.change_queue,
-    )
-    await wizards.recover_correction_timeouts()
+    await recover_correction_timeouts(league.db_path, league.bot.change_queue)
 
 
 async def _lapses(league: SeasonLeague) -> list[dict[str, Any]]:

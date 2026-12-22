@@ -1330,11 +1330,7 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     bot.signup_module_service = SignupModuleService(settings.db_path)
-    bot.wizard_service = WizardService(
-        settings.db_path,
-        bot.signup_module_service,
-        change_queue=bot.change_queue,
-    )
+    bot.wizard_service = WizardService(bot.signup_module_service)
     bot.attendance_service = AttendanceService(settings.db_path)
 
     # What the image module's previews ask of the modules that own what they draw: results'

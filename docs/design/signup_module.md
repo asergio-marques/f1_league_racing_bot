@@ -349,12 +349,10 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 
 **Two service classes, the rest functions.** `SignupModuleService` carries the database path and the
 reads and writes of the module's own rows; `WizardService` carries the signup service, for finding a
-wizard by its channel, and the database path and the queue, which only its own form of the restart's
-sweep of the drivers awaiting a correction reads; the start itself runs `closing_steps`' function.
-The channel's making and the wizard's words are static methods of it, which use none of the three.
-`LeagueBot` holds the two as `signup_module_service` and `wizard_service`. Every change type is a
-factory the builder calls with what it needs, the services mostly handed as getters read when the
-change runs (the comments in `register_change_types` say why).
+wizard by its channel; the channel's making and the wizard's words are static methods of it, which
+use nothing it carries. `LeagueBot` holds the two as `signup_module_service` and `wizard_service`.
+Every change type is a factory the builder calls with what it needs, the services mostly handed as
+getters read when the change runs (the comments in `register_change_types` say why).
 
 **The views live among the services** (`signup_views.py`), beside the jobs that post them, so a
 signup job imports no cog (its module docstring). The entry point registers each as a persistent

@@ -22,8 +22,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import discord
 import pytest
@@ -77,35 +76,9 @@ def _wizard(state=WizardState.COLLECTING_PLATFORM, *, channel=OLD_CHANNEL, draft
     )
 
 
-def _service(
-    *,
-    existing=None,
-    signup_cfg=True,
-    snapshot=None,
-    record=None,
-    signups_open=True,
-):
-    signup = MagicMock()
-    signup.get_wizard = AsyncMock(return_value=existing)
-    signup.get_config = AsyncMock(
-        return_value=SimpleNamespace(
-            signup_channel_id=600,
-            signups_open=signups_open,
-            signup_button_message_id=8800 if signups_open else None,
-        )
-        if signup_cfg
-        else None
-    )
-    signup.get_window_state = AsyncMock(return_value=signup_cfg and signups_open)
-    signup.capture_config_snapshot = AsyncMock(return_value=snapshot or _snapshot())
-    signup.save_wizard = AsyncMock()
-    signup.delete_wizard = AsyncMock()
-    signup.get_record = AsyncMock(return_value=record)
-    signup.save_record = AsyncMock()
-
-    # Built as the builder builds it, handed the signup module service it reads wizards through
-    # (#286).
-    return WizardService(":memory:", signup, change_queue=MagicMock())
+def _service() -> WizardService:
+    """The wizard service, whose questions read nothing of the signup service it is handed."""
+    return WizardService(MagicMock())
 
 
 def _step_view(state, **handed):
