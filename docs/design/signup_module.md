@@ -348,8 +348,8 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | Seams with core | `signup_prerequisites`, `held_channel_moves`, `channel_uses`, `fingerprint_areas` | what a season's confirmation and configuration lack; the held channel's move to a new account; the channels signup holds; signup's area of a season's fingerprint |
 
 **Two service classes, the rest functions.** `SignupModuleService` carries the database path and the
-reads and writes of the module's own rows; `WizardService` carries the bot, the queue and the signup
-service for the channel's making and the wizard's words. `LeagueBot` holds them as
+reads and writes of the module's own rows; `WizardService` carries the database path, the signup
+service and the queue for the channel's making and the wizard's words. `LeagueBot` holds them as
 `signup_module_service` and `wizard_service`. Every change type is a factory the builder calls with
 what it needs, the services mostly handed as getters read when the change runs (the comments in
 `register_change_types` say why).

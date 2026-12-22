@@ -36,7 +36,6 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.core.services.drivers.driver_service import DriverService
     from leaguebot.core.services.settings.config_service import ConfigService
-    from leaguebot.framework.utils.league_bot import LeagueBot
 
     from leaguebot.signup.models.signup_module import AvailabilitySlot
     from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -200,10 +199,9 @@ _CORRECTION_LABELS: dict[str, str] = {
 class WizardService:
     """Manages the full lifecycle of a driver's signup wizard session.
 
-    Dependency wiring: the service is given the bot in its constructor, for the Discord guild
-    objects and the driver and signup module services it reaches through it. It is complete once
-    built, so a press on a signup button arriving while ``start_up`` is still recovering finds
-    the bot already there (#228).
+    Dependency wiring: the service is given the database path, the signup module service and the
+    change queue in its constructor. It is complete once built, so a press on a signup button
+    arriving while ``start_up`` is still recovering finds them already there (#228).
     """
 
     def __init__(
@@ -212,7 +210,6 @@ class WizardService:
         signup_module_service: "SignupModuleService",
         *,
         change_queue: "ChangeQueue",
-        bot: "LeagueBot",
     ) -> None:
         self._db_path = db_path
         # Handed the signup module service it reads wizards through, rather than looking it up on
@@ -221,7 +218,6 @@ class WizardService:
         # Handed the change queue when it is built, for the changes it asks
         # (docs/design/architecture.md, "Services stay attached to the bot, and are built in one place").
         self._change_queue = change_queue
-        self._bot = bot
 
     # ------------------------------------------------------------------
     # Channel helpers

@@ -36,9 +36,7 @@ from leaguebot.signup.models.signup_module import (
 )
 from leaguebot.signup.services.wizard_service import WizardService, build_step_view
 from tests.support.change_queue import button_rows
-from tests.support.switches import answer_switch
 
-SERVER_ID = 14208
 DRIVER = "4242"
 OLD_CHANNEL = 7199
 
@@ -84,9 +82,7 @@ def _service(
     existing=None,
     signup_cfg=True,
     snapshot=None,
-    teams=None,
     record=None,
-    module_enabled=True,
     signups_open=True,
 ):
     signup = MagicMock()
@@ -107,29 +103,9 @@ def _service(
     signup.get_record = AsyncMock(return_value=record)
     signup.save_record = AsyncMock()
 
-    drivers = MagicMock()
-
-    bot = MagicMock()
-    bot.driver_service = drivers
-    answer_switch(bot.module_service, "signup", module_enabled)
-    bot.config_service.get_server_config = AsyncMock(
-        return_value=SimpleNamespace(
-            manager_role_id=900, league_admin_role_id=901, test_mode_active=False
-        )
-    )
-    bot.team_service.get_default_teams = AsyncMock(
-        return_value=teams
-        if teams is not None
-        else [
-            SimpleNamespace(name="Red", full_name="Red Racing", is_reserve=False),
-            SimpleNamespace(name="Reserves", full_name="Reserves", is_reserve=True),
-        ]
-    )
-    bot.config_service.get_league_server_id = AsyncMock(return_value=SERVER_ID)
     # Built as the builder builds it, handed the signup module service it reads wizards through
-    # (#286), the bot then carrying none of its own.
-    bot.signup_module_service = None
-    return WizardService(":memory:", signup, change_queue=MagicMock(), bot=bot)
+    # (#286).
+    return WizardService(":memory:", signup, change_queue=MagicMock())
 
 
 def _step_view(state, **handed):

@@ -1334,7 +1334,6 @@ async def build(settings: Settings) -> LeagueBot:
         settings.db_path,
         bot.signup_module_service,
         change_queue=bot.change_queue,
-        bot=bot,
     )
     bot.attendance_service = AttendanceService(settings.db_path)
 
