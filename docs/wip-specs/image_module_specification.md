@@ -546,6 +546,7 @@ These hold for every image type of the module and are stated here rather than re
 - A season whose placements are yet to be confirmed shall be drawn exactly as one whose placements are confirmed is, in its divisions, its rounds, its teams, its seats and its seated drivers. No datum of it shall be substituted, and nothing shall be fabricated over it, on account of its status alone.
 - The reply shall name the number of the season drawn, and shall state where that season's placements are yet to be confirmed.
 - The name of a division shall be resolved among the divisions of the season drawn. A name matching no such division shall be rejected with a clear error. The completion offered for the parameter shall list the divisions of that same season.
+- In a league that runs without reserves (core specification, Running without reserves), no command of this family shall draw the reserve team or invent a driver for it. Decided 2026-12-22 (#746).
 - A division recorded as cancelled shall be offered and drawn as any other is. A command of this family posts nothing to a channel a driver reads, so the withdrawal of a division is no reason to withhold a preview of it, and a cancelled division is often the one a manager most wants to draw a template against. This is the one place a cancelled division is not filtered out, and it is deliberate.
 - The number of a round shall be resolved among the rounds configured for the division named. A number matching no such round shall be rejected with a clear error.
 - The following further rejections apply, each with a clear error naming the condition that was not met:
@@ -747,7 +748,7 @@ These hold for every image type of the module and are stated here rather than re
     - The "images test lineup" command is the one exception, having no textual counterpart to fall back to. A fatal error met by it shall be reported to the league manager who invoked it and no image posted.
 
 ### Test data
-- The "images test lineup" command shall generate a lineup image for the division named, holding exactly the teams of that division, the reserve team included, and the drivers seated upon them.
+- The "images test lineup" command shall generate a lineup image for the division named, holding exactly the teams of that division, the reserve team included where the league runs with reserves, and the drivers seated upon them.
     - Where the division named holds no seated driver at all, every seat shall be filled with a fabricated driver, so that a league that has configured its teams but not yet seated them may still judge the image.
     - Where the division holds at least one seated driver, the seats are drawn as they stand, an unoccupied seat being drawn unoccupied as a posting would draw it.
 - Should the division named hold no team beyond the reserve team, the command shall be rejected with a clear error, as there is no lineup to be drawn.
