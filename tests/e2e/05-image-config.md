@@ -529,12 +529,13 @@ nothing and raises no notice.
 
     ```
     cd "$CHECKOUT/resources/league"
-    [ -e teams/alp.svg ] && mv teams/alp.svg ~/alp.svg.league-backup
+    [ -e teams/alp.svg ] && ! cmp -s e2e/teams/alp.svg teams/alp.svg && mv teams/alp.svg ~/alp.svg.league-backup
     cp e2e/teams/alp.svg teams/alp.svg
     ```
 
     The second line sets the league's own badge aside, outside the checkout, where it has one; step
-    31 puts it back.
+    31 puts it back. It leaves the spec's own badge alone, so that a second run never writes over the
+    league's.
 
     **Do:** `/images test lineup division:Division 1`
 
@@ -885,12 +886,13 @@ The configuration is the next restore's to put back. The files are not.
 
     ```
     cd "$CHECKOUT/resources/league"
+    cmp -s e2e/teams/alp.svg teams/alp.svg && rm teams/alp.svg
     rm -r e2e
-    rm teams/alp.svg
     [ -e ~/alp.svg.league-backup ] && mv ~/alp.svg.league-backup teams/alp.svg
     ```
 
-    The last line puts back the badge step 16 set aside, where there was one.
+    The second line removes the badge only where it is the spec's own. The last puts back the badge
+    step 16 set aside, where there was one.
 
     **Expect:** `resources/league/e2e` is gone, the templates with it, so no preview draws until the base
     is restored; `resources/league/teams` holds what it held before step 16.
