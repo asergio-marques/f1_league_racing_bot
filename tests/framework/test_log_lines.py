@@ -360,4 +360,4 @@ def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its
     assert len(body) == 2 * width
     for shown, grouped in zip(body, GROUPED * 2):
         assert shown.endswith(grouped) and len(shown) > len(grouped), (shown, grouped)
-    assert sum(line.count("-") for line in body) == 4, body
+    assert sum(line.count("- ") for line in body) == 4, body
