@@ -49,10 +49,11 @@ Any of 01 to 07 may also be run alone, or in another order. The last two come la
   copy the two into the bot host folder as `bot.staged.db` and `scheduler.staged.db`, and start the
   bot: it swaps them in as it starts, and the host's log says `Started on a restored database.`
 
-**The base has a date of its own.** Its rounds are dated in the March of the year after it was
-built. Once that March arrives, build it again: a restored base then holds rounds already past.
-
 ## Restoring the base
+
+Where the last run ended by restoring the base, its closing start of the bot having logged
+`Started on a restored database.`, and nothing has been run since, the base is already in place:
+skip these steps.
 
 1. **Check that test mode is on:** `/test-mode backup status` answers. Every spec but the full season
    ends with it on, but a run broken off after its season was cancelled leaves it off, and the backup
@@ -75,7 +76,9 @@ built. Once that March arrives, build it again: a restored base then holds round
 Steps are numbered and grouped under headings. Each gives:
 
 - **Do:** the exact command with the exact option values, or the exact text to paste, or the
-  button to press.
+  button to press. It is ready to paste: no value is left for the tester to work out, and a long
+  run of commands stands together in one block, to copy in order. A long paste sent
+  again unchanged is named by the step that gives it.
 - **Expect:** what the bot answers, quoted **verbatim** from the string in `src/`:
   - **Reply** — the answer only you see;
   - **Posts** — what appears in each channel, by channel;
@@ -89,9 +92,6 @@ that identify it (a title, a key line) and says so.
 `` `Alex` (<@4242>) ``. In the log channel every mention is shown in code too, so it names without
 notifying, and every line ends with a rule of `―` characters. Backticks round a name inside a
 quoted string are the bot's own: Discord shows what they hold as code, and not the backticks.
-
-A step marked `> UNVERIFIED:` quotes something the author could not settle from `src/` alone.
-Settle it on the run and correct the step.
 
 **Set-up is not checked.** Where a step only gets the season to where the next one starts, it says
 what to run and expects nothing.
@@ -111,12 +111,16 @@ A live run is slow, so a step has to earn its place:
    is the unit tests' to check. So is test mode itself: the specs use it and do not test it.
 3. **The change queue's first answer is never quoted.** It says the change is in hand, and the
    outcome replaces it within a second or so: quote the outcome.
+4. **A step holds only what can be verified.** What neither `src/` nor a live run settles is left
+   out: the part in doubt, or the whole step where nothing else is left to check. No step asks the
+   tester to record what appears.
 
 ## Dates
 
-Rounds are dated in the **year after the run**, written `<YEAR+1>`: run in 2026, type 2027. That
+Rounds are dated in **2035**, written out, so that every command can be pasted as it stands. That
 puts every round beyond the check-in notice and every weather phase deadline, which approval
-requires, and keeps the spec from rotting as the calendar moves on.
+requires. The base's rounds fall before British Summer Time begins, on 25 March 2035, so a time in
+Europe/London is also UTC.
 
 ## Reporting a failure
 

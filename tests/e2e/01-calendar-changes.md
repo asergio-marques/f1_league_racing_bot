@@ -75,7 +75,10 @@ round anything it has already been given.
 3. **A moment past the call but before the last notice.** The call goes out five days before
    the race and the last notice 24 hours before it, so a race two days from now has its call
    already due and its last notice still to come. **Do:**
-   `/round amend division_name:Division 1 round_number:1 scheduled_at:<now + 2 days, in UTC, as YYYY-MM-DDTHH:MM:00>`
+   `/round amend division_name:Division 1 round_number:1 scheduled_at:<two days from now>`
+
+   The moment is the one value that depends on the day of the run. This prints it, in UTC, on the bot
+   host: `date -u -d '+2 days' +%Y-%m-%dT%H:%M:00`
 
    **Expect:**
    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
@@ -88,13 +91,13 @@ round anything it has already been given.
      once (`check_in_amendment.amendment_posts`, `_call_fell_due`).
    - **Log:** nothing yet.
 
-4. **Do:** `/round amend division_name:Division 1 round_number:2 scheduled_at:<YEAR+1>-03-22T20:00:00`
+4. **Do:** `/round amend division_name:Division 1 round_number:2 scheduled_at:2035-03-22T20:00:00`
 
    **Expect:**
    - **Reply**, with **✏️ Amend round 2** and **Keep it**:
      ```
      **Amend Round 2** in division **Division 1**:
-       - `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
+       - `time` → <t:<unix time: 2035-03-22 20:00 UTC>:F>
      ```
      Nothing beneath it: no forecast is drawn, so weather notes nothing, and every check-in
      window falls in the future, so attendance warns of nothing.
@@ -111,7 +114,9 @@ round anything it has already been given.
 
 ### Amendments that go through
 
-5. **The date.** **Do** step 4's command again, and within two minutes press **✏️ Amend round 2**.
+5. **The date.** **Do** step 4's command again,
+   `/round amend division_name:Division 1 round_number:2 scheduled_at:2035-03-22T20:00:00`, and within
+   two minutes press **✏️ Amend round 2**.
 
    **Expect:**
    - **Reply:** the confirmation of step 4.
@@ -121,9 +126,9 @@ round anything it has already been given.
      ✅ Round amended successfully.
 
      **Rounds:**
-       Round 1: Normal @ Silverstone Circuit — <t:<unix time: <YEAR+1>-03-01 20:00 UTC>:F>
-       Round 2: Mystery @ TBD — <t:<unix time: <YEAR+1>-03-15 20:00 UTC>:F>
-       Round 3: Sprint @ Hungaroring — <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
+       Round 1: Normal @ Silverstone Circuit — <t:<unix time: 2035-03-01 20:00 UTC>:F>
+       Round 2: Mystery @ TBD — <t:<unix time: 2035-03-15 20:00 UTC>:F>
+       Round 3: Sprint @ Hungaroring — <t:<unix time: 2035-03-22 20:00 UTC>:F>
      ```
      Moving the date renumbered the division: Hungaroring is round 3 now, and the mystery round
      round 2.
@@ -131,14 +136,14 @@ round anything it has already been given.
      ```
      <you> | /round amend | Success
        round 2 in **Division 1**
-       time: <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F> (was <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>)
+       time: <t:<unix time: 2035-03-22 20:00 UTC>:F> (was <t:<unix time: 2035-03-08 20:00 UTC>:F>)
      ```
      The line names the round by the number it bore when the amendment was asked.
    - **Posts:** none. No forecast was drawn and no call posted, so nothing is withdrawn or
      reposted, and the calendar in `#d1-calendar` does not update itself (step 8 reposts it).
 
 6. **A moment another round holds.** **Do:**
-   `/round amend division_name:Division 1 round_number:3 scheduled_at:<YEAR+1>-03-15T20:00:00`,
+   `/round amend division_name:Division 1 round_number:3 scheduled_at:2035-03-15T20:00:00`,
    the moment of the mystery round, now round 2.
 
    **Expect:** by the core specification, *"Two rounds of one division shall not be scheduled at
@@ -206,10 +211,10 @@ round anything it has already been given.
        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
      ```
-     Round 2 is the mystery round on `<YEAR+1>-03-15` and Round 3 Hungaroring on
-     `<YEAR+1>-03-22`. Every step of the moved round reads ⏳ due at its new moments, none
+     Round 2 is the mystery round on `2035-03-15` and Round 3 Hungaroring on
+     `2035-03-22`. Every step of the moved round reads ⏳ due at its new moments, none
      `no timer`: the amendment took its timed work down and armed it again for
-     `<YEAR+1>-03-22`. Division 2's rounds are at their own
+     `2035-03-22`. Division 2's rounds are at their own
      moments still: a format leaves the moment alone.
    - **Log:** nothing; it is a view.
 
@@ -271,15 +276,15 @@ channel. This part needs one channel the Fixture does not hold.
 Division 1's round 1 is given its first forecast and its check-in call, three drivers answer, and
 then its circuit is changed: the forecast is withdrawn and the call taken down, its answers
 kept. The call is posted again only when it is advanced: under test mode its new moment is still
-a year off.
+years off.
 
 **What test mode cannot show here.** A track change is refused while the first forecast, drawn
 for the present circuit, still stands, and a format change while the second does — "stands"
 meaning that the phase would have run already were the round always at its new moment
-(`forecast_amendment.judge_forecasts`). That is judged by the real clock, and every round is a
-year ahead, so under test mode an advanced forecast never stands: the amendment withdraws it
+(`forecast_amendment.judge_forecasts`). That is judged by the real clock, and every round is
+years ahead, so under test mode an advanced forecast never stands: the amendment withdraws it
 instead. The same holds for a round's start: the refusal of a track or format change once the
-round has started cannot be reached with a round dated a year ahead.
+round has started cannot be reached with a round dated years ahead.
 
 14. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: Division 1's
     Phase 1 forecast in `#d1-weather`, then its check-in call in `#d1-rsvp`, both for Silverstone
@@ -346,7 +351,7 @@ round has started cannot be reached with a round dated a year ahead.
       - `#d1-rsvp`: the call of step 14 deleted, with its picture, and **nothing posted in its
         place**. The amendment plans the call's repost, but the repost is posted only where the
         call has fallen due by the real clock (`check_in_amendment.call_still_due`,
-        `_call_fell_due`), and for a round a year away it has not, so the queue drops it as not
+        `_call_fell_due`), and for a round years away it has not, so the queue drops it as not
         yet due. The call's timers are armed again for the round, and the answers of step 15 are
         kept with the round.
       - `#d1-weather`: the Phase 1 forecast of step 14 deleted, then the notice, which mentions
@@ -355,7 +360,7 @@ round has started cannot be reached with a round dated a year ahead.
         <@&<Division 1 role id>> ⚠️ **Weather Forecast Invalidated**
         The configuration for **Suzuka International Racing Course** has been amended by an admin. All previously published forecasts for this round have been invalidated. An updated forecast will be posted automatically.
         ```
-        No forecast is drawn at once: Phase 1's horizon is still five days before a race a year
+        No forecast is drawn at once: Phase 1's horizon is still five days before a race years
         away.
     - **Log:**
       ```
@@ -373,9 +378,9 @@ round has started cannot be reached with a round dated a year ahead.
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
       Japan where `resources/league/flags/` holds it, else the packaged fallback flag. The
       notice of step 17 stays.
-    - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; then
+    - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; and
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Suzuka International Racing Course`
-      with its JSON, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
+      with its JSON, the two in either order, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
       the new circuit's parameters, not Silverstone's.
 
 19. **Do:** `/test-mode advance`
@@ -418,11 +423,11 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Reply:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
       calendar.
     - **Posts:**
-      - `#d2-calendar`: a new calendar, a picture with no text, round 3 covered by its
-        cancellation overlay; then the calendar posted at approval is deleted.
+      - `#d2-calendar`: a new calendar, a picture with no text, round 3 drawn dimmed
+        under its cancellation overlay, `CANCELLED` across it in red; then the calendar posted at approval is deleted.
       - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results`, `#d2-standings` or
-        `#d2-attendance`: no call, forecast or result was out for the round, and its start is a
-        year away. No round of Division 2 has been raced, so neither its standings nor its
+        `#d2-attendance`: no call, forecast or result was out for the round, and its start is
+        years away. No round of Division 2 has been raced, so neither its standings nor its
         attendance sheet is posted again. Its check-in call, Phase 1
         and start keep their timers to carry the three notices at their own moments; Division 2
         is cancelled in Part F before any of them comes up, and they are removed with it.
@@ -435,7 +440,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       with nothing beneath: no call was posted, so there is no check-in to record. Any notice
       block for the calendar.
 
-21. **A repeat.** **Do** step 20's command again.
+21. **A repeat.** **Do** step 20's command again: `/round cancel division_name:Division 2 round_number:3`
 
     **Expect:**
     - **Reply:** `❌ Round 3 in **Division 2** is already cancelled.`
@@ -466,7 +471,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         ```
         then the Phase 1 forecast of step 18 deleted, with its picture. The notice of step 17
         stays: it is no forecast.
-      - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is a year away, and
+      - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is years away, and
         its notes wait for it (step 23).
       - Nothing in `#d1-attendance`, and no standings posted again in `#d1-standings`: no round
         of Division 1 has been raced, so the opening classification and the opening sheet

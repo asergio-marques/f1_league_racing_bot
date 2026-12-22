@@ -236,9 +236,9 @@ and each posting is made as text until the module is back. No picture already po
     - **Posts** (`#d1-calendar`): a text message, no picture:
       ```
       📅 **Division 1 — Race Calendar**
-      Round 1: Silverstone Circuit — <t:<unix time: <YEAR+1>-03-01 20:00 UTC>:F>
-      Round 2: Hungaroring — <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>
-      Round 3: Mystery — <t:<unix time: <YEAR+1>-03-15 20:00 UTC>:F>
+      Round 1: Silverstone Circuit — <t:<unix time: 2035-03-01 20:00 UTC>:F>
+      Round 2: Hungaroring — <t:<unix time: 2035-03-08 20:00 UTC>:F>
+      Round 3: Mystery — <t:<unix time: 2035-03-15 20:00 UTC>:F>
       ```
       Discord shows each timestamp in your own time zone. Then the calendar picture posted at the
       base's approval is deleted: the new posting goes up first, the old one comes down after it.
@@ -359,7 +359,14 @@ is still on the server and no other setting took it, so it is not named either.
     - **Reply:** `❌ The Attendance module requires the Results & Standings module to be enabled first.`
     - **Log:** ``⛔ `/module enable` refused for <you> — The Attendance module requires the Results & Standings module to be enabled first.``
 
-16. **Do**, one after another: `/module enable` of `results`, `attendance`, `weather` and `images`.
+16. **Do**, one after another:
+
+    ```
+    /module enable module_name:results
+    /module enable module_name:attendance
+    /module enable module_name:weather
+    /module enable module_name:images
+    ```
 
     **Expect:**
     - **Reply**, for the first three, `✅ <Module> module enabled.`; for images:
@@ -460,8 +467,8 @@ The nationality switch is not the image module's to govern by its own switch: wi
 the review still states it, under its image heading and alone. Season #2 has no points
 configuration attached, so the review withholds its question.
 
-24. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, then
-    `/module disable module_name:images`.
+24. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, and **reload Discord** once you
+    have read its reply, then `/module disable module_name:images`.
 
 25. **Do:** `/season config-review`
 

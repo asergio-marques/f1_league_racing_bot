@@ -155,7 +155,8 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
      ```
    - Nothing applied: the good line, `1, 26`, is not saved either. A paste is all or nothing.
 
-   **Then do** the same with the table put right:
+   **Then do** `/results config bulk-session name:Test Ladder session:Feature Race` again, and paste
+   the table put right:
 
    ```
    2, 18
@@ -666,8 +667,8 @@ stands.
     - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the totals of
       step 35; then the pair step 35 posted, and the opening classification above it, drivers'
       and teams', deleted. The channel holds round 1's standings alone. Nothing in
-      `#d1-results`, and nothing in `#d2-standings`, whose opening classification stands: Division
-      2 has nothing raced.
+      `#d1-results`, and nothing new in `#d2-standings`: Division 2 has nothing raced. Its
+      opening classification is left alone, where it was not cleared from the channel between runs.
     - **Log:** the setting's line, then one for each division:
       ```
       <you> | /results standings keep | Success

@@ -111,30 +111,30 @@ beneath.
    the message stands. The log line carries `  tracks: Silverstone Circuit` beneath it.
 
 3. **A close time, armed, moved and cleared.** **Do**, one after another, each once the last has
-   answered: `/signup close-time add close_time:<YEAR+1>-01-01T20:00:00`,
-   `/signup close-time modify close_time:<YEAR+1>-01-02T20:00:00`, `/signup close-time cancel`.
+   answered: `/signup close-time add close_time:2035-01-01T20:00:00`,
+   `/signup close-time modify close_time:2035-01-02T20:00:00`, `/signup close-time cancel`.
 
    **Expect**, in turn:
    - The close time armed:
-     - **Reply:** `✅ Signups will auto-close at <timestamp: 1 January <YEAR+1>, 20:00 UTC, in your Discord time zone> (<relative timestamp>).`
+     - **Reply:** `✅ Signups will auto-close at <timestamp: 1 January 2035, 20:00 UTC, in your Discord time zone> (<relative timestamp>).`
      - **Log:**
        ```
        <you> | /signup close-time add | Success
-         close time: <timestamp: 1 January <YEAR+1>, 20:00 UTC> (was not set)
+         close time: <timestamp: 1 January 2035, 20:00 UTC> (was not set)
        ```
    - The close time moved:
-     - **Reply:** `✅ Signups will now auto-close at <timestamp: 2 January <YEAR+1>, 20:00 UTC> (<relative timestamp>).`
+     - **Reply:** `✅ Signups will now auto-close at <timestamp: 2 January 2035, 20:00 UTC> (<relative timestamp>).`
      - **Log:**
        ```
        <you> | /signup close-time modify | Success
-         close time: <timestamp: 2 January <YEAR+1>, 20:00 UTC> (was <timestamp: 1 January <YEAR+1>, 20:00 UTC>)
+         close time: <timestamp: 2 January 2035, 20:00 UTC> (was <timestamp: 1 January 2035, 20:00 UTC>)
        ```
    - The close time cleared:
      - **Reply:** ``✅ Auto-close time cleared. Signups stay open until you close them with `/signup close`.``
      - **Log:**
        ```
        <you> | /signup close-time cancel | Success
-         close time: not set (was <timestamp: 2 January <YEAR+1>, 20:00 UTC>)
+         close time: not set (was <timestamp: 2 January 2035, 20:00 UTC>)
        ```
 
 ---
@@ -181,8 +181,13 @@ beneath.
        driver: Wade Walsh
      ```
 
-   **Then do** the same for `<@9000000000000000047>`, `<@9000000000000000048>` and
-   `<@9000000000000000049>`.
+   **Then do**, one after another:
+
+   ```
+   /signup start user:<@9000000000000000047>
+   /signup start user:<@9000000000000000048>
+   /signup start user:<@9000000000000000049>
+   ```
 
    **Expect**, for each, the same, with its own name and channel: Xavi Ximenez in
    `#xavi-ximenez-signup`, Yuri Yashin in `#yuri-yashin-signup` and Zeno Zappa in
@@ -750,7 +755,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
     - **Posts:** nothing: Yuri Yashin is not placed either.
 
-    **Then do** the same with the first line alone.
+    **Then do** `/driver assign-bulk` again, and submit the form with the sound line alone:
+
+    ```
+    <@9000000000000000048>, Division 1, Reserve
+    ```
 
     **Expect:**
     - **Reply:** `✅ Assigned **1** driver(s), **1** confirmed at once.`

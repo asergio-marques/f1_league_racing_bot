@@ -372,9 +372,9 @@ time zone is free text, autocompleted, and checked.
       Look at Division 1's as a PNG: each round is drawn in Tokyo time, nine hours ahead of UTC
       with no daylight saving, so every round falls on the next day. Its date sits top right, in
       the date format, and its time bottom right beside the flag, and both fit their boxes:
-      round 1 Silverstone Circuit `<YEAR+1>-03-02` at `05:00 AM JST`, round 2 Hungaroring
-      `<YEAR+1>-03-09` at `05:00 AM JST`, round 3 the mystery round `<YEAR+1>-03-16` at
-      `05:00 AM JST`. The base drew `<weekday> 01 Mar <YEAR+1>` and `20:00 UTC`.
+      round 1 Silverstone Circuit `2035-03-02` at `05:00 AM JST`, round 2 Hungaroring
+      `2035-03-09` at `05:00 AM JST`, round 3 the mystery round `2035-03-16` at
+      `05:00 AM JST`. The base drew `Thu 01 Mar 2035` and `20:00 UTC`.
 
 ---
 
@@ -395,7 +395,7 @@ The team list is fixed, but a team's role is not.
     with `@Alpha Racing`. The **Shorthand** and **Full name** fields are not offered: the team
     list is fixed.
 
-    **Then do:** choose `@Lima Racing` in **Role**, and submit.
+    **Then do:** choose `@Lima Racing` in **Role**, typing its name to find it, and submit.
 
     **Expect:**
     - **Reply:**

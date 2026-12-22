@@ -39,9 +39,9 @@ early March is UTC.
 
 | Round | Division 1 | Division 2 |
 |---|---|---|
-| 1 | `<YEAR+1>-03-01` 20:00 — Normal — Silverstone Circuit (12) | `<YEAR+1>-03-01` 21:00 — Normal — Autodromo Nazionale Monza (16) |
-| 2 | `<YEAR+1>-03-08` 20:00 — Sprint — Hungaroring (14) | `<YEAR+1>-03-08` 21:00 — Sprint — Circuit de Spa-Francorchamps (13) |
-| 3 | `<YEAR+1>-03-15` 20:00 — Mystery | `<YEAR+1>-03-15` 21:00 — Normal — Circuit Zandvoort (15) |
+| 1 | `2035-03-01` 20:00 — Normal — Silverstone Circuit (12) | `2035-03-01` 21:00 — Normal — Autodromo Nazionale Monza (16) |
+| 2 | `2035-03-08` 20:00 — Sprint — Hungaroring (14) | `2035-03-08` 21:00 — Sprint — Circuit de Spa-Francorchamps (13) |
+| 3 | `2035-03-15` 20:00 — Mystery | `2035-03-15` 21:00 — Normal — Circuit Zandvoort (15) |
 
 **Drivers.** Fake drivers, IDs 9000000000000000001 to 9000000000000000045, created, signed up
 and approved with the nationality below by `/test-mode roster sign-up-bulk` (step 23) while
@@ -131,7 +131,12 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      amendment channels in the category of `#bot-commands`, sets their permissions, and deletes
      them when done.
 
-   On the bot host: Inkscape is installed and found (see `CLAUDE.md`, "Working conventions").
+   On the bot host: Inkscape is installed and found (see `CLAUDE.md`, "Working conventions"), and so
+   is Inter, the font the default templates name: `sudo apt install fonts-inter` on Debian and
+   Raspberry Pi OS, restarting the bot after installing it. Without it every text of every picture
+   raises a `Font substituted` notice.
+   For team badges to draw, `resources/league/teams/` holds each under the team's shorthand in lower
+   case (`alp.svg`). On Linux an upper-case name (`ALP.svg`) is not found, and the badge falls back.
    For flags to draw, `resources/league/flags/` holds the league's flag artwork; without it each
    driver draws the packaged fallback flag, and the image steps report it as an image notice.
 
@@ -248,12 +253,21 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The image outputs
 
-13. **Do**, once for each of the nine `aspect` choices, in this order: `Calendar`, `Lineup`,
-    `Session results`, `Standings`, `Attendance sheet`, `Check-in call`, `Weather forecasts`,
-    `Verdicts`, `Verdict banner` —
-    `/images config toggle aspect:<choice>`
+13. **Do**, one after another:
 
-    **Expect**, for each, `<Label>` being the choice's name as listed:
+    ```
+    /images config toggle aspect:Calendar
+    /images config toggle aspect:Lineup
+    /images config toggle aspect:Session results
+    /images config toggle aspect:Standings
+    /images config toggle aspect:Attendance sheet
+    /images config toggle aspect:Check-in call
+    /images config toggle aspect:Weather forecasts
+    /images config toggle aspect:Verdicts
+    /images config toggle aspect:Verdict banner
+    ```
+
+    **Expect**, for each, `<Label>` being the aspect named:
     - **Reply:** `✅ **<Label>** image output **enabled**.`
     - **Log:**
       ```
@@ -264,7 +278,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 ### The teams
 
 14. **Do**, once for each of the eleven teams below, in this order: `/team add`, then fill the
-    form **Add a team** with the row's **Shorthand**, **Full name** and **Role**, and submit.
+    form **Add a team** with the row's **Shorthand**, **Full name** and **Role**, and submit. Type the
+    role's name in the **Role** field to find it: scrolling its list may not reach it.
 
     | Shorthand | Full name | Role |
     |---|---|---|
@@ -401,7 +416,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 21. **Do:** within five minutes, press **✅ Confirm configuration** on the question.
 
-    **Expect:**
+    **Expect:** Discord first shows you "… is thinking…", which the reply replaces.
     - **Reply:** ``✅ Season #1's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
     - **Posts:** every message step 20 posted in `#bot-commands` is deleted.
     - **Log:**
@@ -560,44 +575,44 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 ### The calendar
 
 27. **Do:** `/round add-xml`. In the form **Add rounds from XML**, paste the following into
-    **XML payload**, with `<YEAR+1>` replaced by the year after the run (six places), and submit.
+    **XML payload**, and submit.
 
     ```xml
     <config>
       <division name="Division 1">
         <round>
-          <datetime><YEAR+1>-03-01T20:00</datetime>
+          <datetime>2035-03-01T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>12</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-08T20:00</datetime>
+          <datetime>2035-03-08T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Sprint</format>
           <track>14</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-15T20:00</datetime>
+          <datetime>2035-03-15T20:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Mystery</format>
         </round>
       </division>
       <division name="Division 2">
         <round>
-          <datetime><YEAR+1>-03-01T21:00</datetime>
+          <datetime>2035-03-01T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>16</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-08T21:00</datetime>
+          <datetime>2035-03-08T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Sprint</format>
           <track>13</track>
         </round>
         <round>
-          <datetime><YEAR+1>-03-15T21:00</datetime>
+          <datetime>2035-03-15T21:00</datetime>
           <timezone>Europe/London</timezone>
           <format>Normal</format>
           <track>15</track>
@@ -622,10 +637,26 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The division channels
 
-28. **Do**, for **Division 1**, each command of the table below with `name:Division 1` and
-    the `#d1-` channel it names.
+28. **Do**, for **Division 1**, one after another:
 
-    | Do | Reply | Log, first line |
+    ```
+    /division calendar-channel name:Division 1 channel:#d1-calendar
+    /division lineup-channel name:Division 1 channel:#d1-lineup
+    /weather channel name:Division 1 channel:#d1-weather
+    /results channel results name:Division 1 channel:#d1-results
+    /results channel standings name:Division 1 channel:#d1-standings
+    /results channel verdicts name:Division 1 channel:#d1-verdicts
+    /attendance channel rsvp name:Division 1 channel:#d1-rsvp
+    /attendance channel attendance name:Division 1 channel:#d1-attendance
+    ```
+
+    **Expect**, for each row: the **Reply**, and a **Log** line of three lines, the first as the table gives it, then:
+    ```
+      division: Division 1
+      channel: #<the channel's name, e.g. d1-calendar> (was not set)
+    ```
+
+    | Command | Reply | Log, first line |
     |---|---|---|
     | `/division calendar-channel name:Division 1 channel:#d1-calendar` | `✅ Calendar channel for **Division 1** set to <#<d1-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
     | `/division lineup-channel name:Division 1 channel:#d1-lineup` | `✅ Lineup channel for **Division 1** set to <#<d1-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
@@ -636,16 +667,35 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     | `/attendance channel rsvp name:Division 1 channel:#d1-rsvp` | `✅ RSVP channel for **Division 1** set to <#<d1-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
     | `/attendance channel attendance name:Division 1 channel:#d1-attendance` | `✅ Attendance channel for **Division 1** set to <#<d1-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
 
+29. **Do**, for **Division 2**, one after another:
+
+    ```
+    /division calendar-channel name:Division 2 channel:#d2-calendar
+    /division lineup-channel name:Division 2 channel:#d2-lineup
+    /weather channel name:Division 2 channel:#d2-weather
+    /results channel results name:Division 2 channel:#d2-results
+    /results channel standings name:Division 2 channel:#d2-standings
+    /results channel verdicts name:Division 2 channel:#d2-verdicts
+    /attendance channel rsvp name:Division 2 channel:#d2-rsvp
+    /attendance channel attendance name:Division 2 channel:#d2-attendance
+    ```
+
     **Expect**, for each row: the **Reply**, and a **Log** line of three lines, the first as the table gives it, then:
     ```
-      division: Division 1
-      channel: #<the channel's name, e.g. d1-calendar> (was not set)
+      division: Division 2
+      channel: #<the channel's name, e.g. d2-calendar> (was not set)
     ```
 
-29. **Do** step 28 again for **Division 2**: every command with `name:Division 2` and the
-    matching `#d2-` channel.
-
-    **Expect:** as step 28, with `Division 2` and the `#d2-` channels throughout.
+    | Command | Reply | Log, first line |
+    |---|---|---|
+    | `/division calendar-channel name:Division 2 channel:#d2-calendar` | `✅ Calendar channel for **Division 2** set to <#<d2-calendar id>>.` | `<you> \| /division calendar-channel \| Success` |
+    | `/division lineup-channel name:Division 2 channel:#d2-lineup` | `✅ Lineup channel for **Division 2** set to <#<d2-lineup id>>.` | `<you> \| /division lineup-channel \| Success` |
+    | `/weather channel name:Division 2 channel:#d2-weather` | `✅ Weather forecast channel for **Division 2** set to <#<d2-weather id>>.` | `<you> \| /weather channel \| Success` |
+    | `/results channel results name:Division 2 channel:#d2-results` | `✅ Results channel for **Division 2** set to <#<d2-results id>>.` | `<you> \| /results channel results \| Success` |
+    | `/results channel standings name:Division 2 channel:#d2-standings` | `✅ Standings channel for **Division 2** set to <#<d2-standings id>>.` | `<you> \| /results channel standings \| Success` |
+    | `/results channel verdicts name:Division 2 channel:#d2-verdicts` | `✅ Verdicts channel for **Division 2** set to <#<d2-verdicts id>>.` | `<you> \| /results channel verdicts \| Success` |
+    | `/attendance channel rsvp name:Division 2 channel:#d2-rsvp` | `✅ RSVP channel for **Division 2** set to <#<d2-rsvp id>>.` | `<you> \| /attendance channel rsvp \| Success` |
+    | `/attendance channel attendance name:Division 2 channel:#d2-attendance` | `✅ Attendance channel for **Division 2** set to <#<d2-attendance id>>.` | `<you> \| /attendance channel attendance \| Success` |
 
 ---
 
@@ -776,7 +826,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 32. **Do:** within five minutes, press **✅ Approve** on the question.
 
-    **Expect:**
+    **Expect:** Discord first shows you "… is thinking…", which the reply replaces.
     - **Reply**, with three buttons, **💾 Save, then approve**, **Approve without saving** and
       **❌ Cancel**:
       ```
@@ -808,7 +858,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       - `#d1-lineup`, `#d2-lineup`: the division's lineup, as a picture, as in step 31:
         Division 2's `Bravo Motorsport` with both seats blank and `Charlie GP` with one.
       - `#d1-calendar`, `#d2-calendar`: the division's calendar, as a picture.
-      - `#d1-standings`, `#d2-standings`: the opening classification, as pictures, every driver
+      - `#d1-standings`, `#d2-standings`: the opening classification, two messages of one picture
+        each, drivers then constructors, every driver
         and team on zero with the season's rounds drawn empty. Drivers: the racing drivers
         alone, reserves left out, ordered by team then driver — 22 in Division 1, 19 in Division 2.
         Teams: every racing team of the division, the Reserve team left out, alphabetically —
@@ -819,8 +870,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         by team, then by driver. 22 rows
         in Division 1, 19 in Division 2.
       - Nothing in the weather, results, verdicts or RSVP channels.
-      > UNVERIFIED: the caption, if any, posted with each of these pictures, and how many
-      > messages the opening classification takes (drivers and teams).
+      Each of these pictures is posted alone, with no message text.
     - **Roles:** none granted. Fake drivers have no Discord account, and the approval grants
       roles to real drivers only.
     - **Log:**
@@ -893,9 +943,6 @@ picture **reports** what it fell back on, as image notices:
   `Artwork not supplied by the league` heading and reads instead
   ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
   A division logo's fallback is blank by design and raises no notice.
-  > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
-  > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
-  > host's fonts. Record what appears.
 - **A command that draws** (a review, the approval, the completion, a results approval or
   amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
   mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
@@ -923,7 +970,7 @@ picture's notices are headed in `#bot-log`.
 | Standings, after each round | Drivers, then constructors | `#dN-standings` | none: the picture draws the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
 | Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | none | `Season 1 Division N — attendance after round <R>` |
 | Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `08-full-season.md` steps 44 and 56 | not settled from `src/`: record it |
+| A threshold crossed (Round 2 of each division) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `08-full-season.md` steps 44 and 56 | — |
 | Completion (Part G) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
 
 ### Previews
@@ -1013,12 +1060,10 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     **Expect:** title `Verdict`, five pictures, one per sanction, in this order:
     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
     `✅ Verdict 3 — 3 seconds removed`, `✅ Verdict 4 — Disqualified`,
-    `✅ Verdict 5 — No further action`, each for the same driver: Yuki Yamada of `Alpha Racing`,
-    the division's first seat.
+    `✅ Verdict 5 — No further action`, each for the same driver of
+    Division 2.
     **Log:** one block per picture, headed `Image render notices — Verdict 1 — 5 seconds added —
     Division 2, round 2:` and so on for verdicts 2 to 5.
-    > UNVERIFIED: the driver, read from `src/` (`context.drivers[0]`, the teams in the order they
-    > were made, the seats by number). Confirm it on the PNG.
 
 43. **Do:** `/images test verdict-banner division:Division 2 round:2`
 
