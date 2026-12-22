@@ -228,7 +228,6 @@ async def _valtteri_on_an_account_gone_from_the_server(league):
         pytest.param(_placing_mid_season, id="mid-season-placements"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_save_then_the_role(
     tmp_path, build,
 ):
@@ -286,20 +285,12 @@ async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_sa
         pytest.param(
             _in_placements, _approve_placements, 106, _NOT_PLACING, id="placements-approved",
         ),
-        pytest.param(
-            _in_placements, None, 103, _not_unassigned("Charles"), id="a-placed-driver",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
-        ),
+        pytest.param(_in_placements, None, 103, _not_unassigned("Charles"), id="a-placed-driver"),
         pytest.param(
             _in_placements, _valtteri_in_review, 106, _not_unassigned(), id="a-signup-in-review",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _in_placements, _valtteri_turned_down, 106, _not_unassigned(), id="not-signed-up",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _in_placements, _valtteri_on_an_account_gone_from_the_server, 106, _PAST_ACCOUNT,
@@ -308,8 +299,6 @@ async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_sa
         pytest.param(
             _placing_mid_season, _signup_off, 101, _no_unconfirmed("Lewis"),
             id="signup-off-mid-season-a-confirmed-driver",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
     ],
 )
@@ -344,7 +333,6 @@ async def test_a_driver_rejection_is_refused_at_the_ask(tmp_path, build, setup, 
     assert league.revoked == {} and league.granted == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
     """The season is in Placements; Valtteri is Unassigned and approved. The league admin runs
     `/driver reject` of Valtteri, and as the queue runs it the database fails writing the audit
@@ -387,8 +375,6 @@ async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
         pytest.param(
             _valtteri_in_review, _not_unassigned(), ("PENDING_ADMIN_APPROVAL", 1, 1),
             id="back-in-review",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _valtteri_on_an_account_gone_from_the_server, _PAST_ACCOUNT, _STANDING,
@@ -396,8 +382,6 @@ async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
         ),
         pytest.param(
             _valtteri_placed, _not_unassigned(), ("ASSIGNED", 1, 1), id="placed-meanwhile",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
     ],
 )
@@ -430,7 +414,6 @@ async def test_a_driver_rejection_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_rejection_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -461,7 +444,6 @@ async def test_a_driver_rejection_asked_again_while_it_waits_is_refused_as_a_rep
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_the_driver_role_goes_after_the_rejection_is_saved_and_a_refusal_is_reported(
     tmp_path,
 ):
@@ -577,7 +559,6 @@ async def _charles_state(league):
         pytest.param(_placing_mid_season, id="mid-season-placements"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(tmp_path, build):
     """#624. The season is in Placements, or placing drivers mid-season, and its configuration was
     confirmed with the signup module off; the league's driver role is set. Charles (103) sits at
@@ -606,7 +587,6 @@ async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(t
     assert last_said(asked) == _turned_down("Charles")
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path):
     """#624. The season is in Placements, the signup module off; Charles sits at McLaren in Am and
     at Ferrari in Pro, neither confirmed. The league admin runs `/driver reject` of Charles, and

@@ -170,7 +170,6 @@ async def _fill_the_standings(league):
     ))
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_assignment_and_its_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's placement and its record of what changed. The season is in
     Placements; Valtteri was approved and never placed, and McLaren's second seat in Am is free.
@@ -216,7 +215,6 @@ async def test_a_driver_assignment_and_its_audit_entry_and_line_are_one_save(tmp
     assert last_said(asked) == "✅ Assigned **`Valtteri`** to **McLaren F1 Team** in **Am**."
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     """The season is in Placements; Valtteri was approved and never placed. The league admin runs
     `/driver assign` of Valtteri to McLaren in Am, and as the queue runs it the database fails
@@ -251,7 +249,6 @@ async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_an_assignment_stopped_at_its_closing_job_names_the_driver_in_code(tmp_path):
     """The core specification's Channels: a member's name is in code in the log channel. The season
     is in Placements; Valtteri was approved and never placed. The league admin runs `/driver
@@ -302,8 +299,6 @@ async def _placements_and_profiles(league):
         ),
         pytest.param(
             _placing, 108, _turn_signup_on, _NO_PROFILE, id="no-profile-signup-switched-on",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
     ],
 )
@@ -495,8 +490,6 @@ async def _placing_past_account_gone(tmp_path):
         ),
         pytest.param(
             _placing_signup_on, 108, "Am", "McLaren", _NO_PROFILE, id="signup-on-no-profile",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
         pytest.param(
             _placing_test_mode, 108, "Am", "McLaren", _TEST_MODE,
@@ -562,7 +555,6 @@ async def test_a_driver_assignment_is_refused_at_the_ask(
     assert league.granted == {} and league.revoked == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_assignment_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -615,7 +607,6 @@ async def _signup_off_not_signed_up(tmp_path):
         pytest.param(_signup_off_not_signed_up, id="not-signed-up"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_member_not_signed_up_is_placed(tmp_path, build):
     """#624. The season is in Placements and its configuration was confirmed with the signup
     module off; test mode is off and McLaren's second seat in Am is free. Oscar is a member of the
@@ -663,7 +654,6 @@ async def test_with_signup_off_a_member_not_signed_up_is_placed(tmp_path, build)
     assert last_said(asked) == "✅ Assigned **`Oscar`** to **McLaren F1 Team** in **Am**."
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_a_second_assign_of_a_member_with_no_profile_is_refused_at_its_check(
     tmp_path,
 ):
@@ -731,7 +721,6 @@ def _confirmed_reply() -> str:
 
 
 @pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_path, stage):
     """#724. The season is ongoing, with signups open, or with the placements of a closed signup
     window being made; Lewis holds a confirmed seat at Ferrari in Pro, with Pro's role and
@@ -786,7 +775,6 @@ async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_
     assert last_said(asked) == _confirmed_reply()
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_seat_kept(tmp_path):
     """#724, "as a move does": roles given after the save end on a fault rather than stopping the
     lane. The season is ongoing; Lewis holds a confirmed seat at Ferrari in Pro, and Discord
@@ -823,7 +811,6 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_without_roles(
     tmp_path,
 ):
@@ -852,7 +839,6 @@ async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_wi
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_discarded_is_named(
     tmp_path,
 ):

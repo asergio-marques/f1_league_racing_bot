@@ -129,7 +129,6 @@ async def test_a_move_into_an_unknown_division_is_refused():
     assert cog.bot.change_queue.method_calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_move_of_a_member_with_no_profile_is_refused():
     cog = _cog(profile=None)
     interaction = _interaction()
@@ -233,7 +232,6 @@ async def test_a_release_from_an_unknown_division_is_refused():
     assert cog.bot.change_queue.method_calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_release_of_a_member_with_no_profile_is_refused():
     cog = _cog(profile=None)
     interaction = _interaction()

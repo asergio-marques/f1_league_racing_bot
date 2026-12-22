@@ -239,7 +239,6 @@ async def test_the_nationality_field_offers_the_canonical_nationalities(league):
         pytest.param(None, "British", "British", _season_ongoing, id="a season under way"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored, meanwhile):
     """Racer's profile holds *held* (none, French or British). In the fifth case the image module
     is off, its nationality switch still on; in the sixth a season is under way. Admin (77) runs
@@ -298,7 +297,6 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
         pytest.param(None, None, id="a clear with none held"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_value_already_held_changes_nothing(league, held, typed):
     """The core specification's record of what changed: a setting found already holding the value
     asked for states that value alone. Racer's profile holds British, and Admin (77) runs
@@ -396,7 +394,6 @@ async def test_a_value_the_bot_does_not_know_is_refused_at_the_command(league):
     assert _lines(league) == [_refusal_line(unknown)]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_member_with_no_profile_is_refused(league):
     """The signup module is off and Racer, a member of the server, holds no driver profile.
     Admin (77) runs `/driver nationality` for him with "British". Admin is refused at once: "⛓ No
@@ -442,7 +439,6 @@ async def _profile_deleted(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwhile, refusal, left):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British"
     and is acknowledged; before the queue runs the change, the signup module is switched on, the
@@ -471,7 +467,6 @@ async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwh
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_discarded_save_changes_nothing(league):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British",
     and the audit entry's write fails on the database as the queue runs the change. The
@@ -513,7 +508,6 @@ async def test_a_discarded_save_changes_nothing(league):
 GHOST = "9000000000000000001"
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(league):
     """The server is in test mode, and Ghost, a fake driver at Not Signed Up with no member behind
     it, holds no nationality, beside Racer. Admin (77) runs the test-mode group's

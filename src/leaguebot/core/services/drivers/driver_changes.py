@@ -126,6 +126,7 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.core.utils.season_gate import PLACEMENT_STAGES
+from leaguebot.utils.messages import as_written
 
 if TYPE_CHECKING:
     from leaguebot.core.services.modules.image_drawing import ImageDrawing
@@ -306,6 +307,12 @@ async def placing_refusal(
 NO_PROFILE_REFUSAL = "⛓ No driver profile found for **{driver_name}**."
 
 
+def _named_in_code(payload: dict[str, Any]) -> dict[str, Any]:
+    """*payload* with the driver's name as a reply shows it, for a text filled from it; the
+    payload itself keeps the name plain."""
+    return {**payload, "driver_name": as_written(payload["driver_name"])}
+
+
 async def profile_refusal(db_path: str, payload: dict[str, Any]) -> Verdict | None:
     """The refusal of a driver with no profile, else None: a payload naming no profile
     (`driver_profile_id` None) is a member the command found none for."""
@@ -317,7 +324,9 @@ async def profile_refusal(db_path: str, payload: dict[str, Any]) -> Verdict | No
             )
             found = await cursor.fetchone()
     if found is None:
-        return Verdict.refuse(NO_PROFILE_REFUSAL.format(driver_name=payload["driver_name"]))
+        return Verdict.refuse(
+            NO_PROFILE_REFUSAL.format(driver_name=as_written(payload["driver_name"]))
+        )
     return None
 
 
@@ -453,7 +462,7 @@ def _change(
         return StepResult(result={"closed": True}, lines=(line,))
 
     async def describe_close(ctx: StepContext) -> str:
-        return f"recording `{kind.command}` of **{ctx.payload['driver_name']}**"
+        return f"recording `{kind.command}` of **{as_written(ctx.payload['driver_name'])}**"
 
     def outcome(ctx: OutcomeContext) -> str:
         result = _saved_result(ctx)
@@ -461,7 +470,7 @@ def _change(
             nothing_done = kind.nothing_done
             if callable(nothing_done):
                 return nothing_done(ctx.payload)
-            return nothing_done.format(**ctx.payload)
+            return nothing_done.format(**_named_in_code(ctx.payload))
         problems = not_done(ctx)
         reply = kind.done(ctx.payload, result, _roles_refused(ctx))
         if problems:
@@ -571,13 +580,15 @@ def driver_move_change(
 
     def doing(payload: dict[str, Any]) -> str:
         return (
-            f"Moving **{payload['driver_name']}** to **{payload['team_full_name']}** in "
+            f"Moving **{as_written(payload['driver_name'])}** to "
+            f"**{payload['team_full_name']}** in "
             f"**{payload['to_division']}**"
         )
 
     def done(payload: dict[str, Any], saved: dict[str, Any], _roles_refused: bool) -> str:
         return (
-            f"✅ Moved **{payload['driver_name']}** from **{saved['from_team']}** in "
+            f"✅ Moved **{as_written(payload['driver_name'])}** from "
+            f"**{saved['from_team']}** in "
             f"**{saved['from_division']}** to **{saved['to_team']}** in **{saved['to_division']}**."
         )
 
@@ -646,11 +657,11 @@ def driver_sack_change(
         )
 
     def doing(payload: dict[str, Any]) -> str:
-        return f"Sacking **{payload['driver_name']}**"
+        return f"Sacking **{as_written(payload['driver_name'])}**"
 
     def done(payload: dict[str, Any], _saved: dict[str, Any], roles_refused: bool) -> str:
         removed = "Season assignments" if roles_refused else "All roles and season assignments"
-        return f"✅ **{payload['driver_name']}** has been sacked. {removed} removed."
+        return f"✅ **{as_written(payload['driver_name'])}** has been sacked. {removed} removed."
 
     def details(payload: dict[str, Any], _saved: dict[str, Any]) -> str:
         return f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
@@ -721,10 +732,11 @@ def driver_release_change(
         )
 
     def doing(payload: dict[str, Any]) -> str:
-        return f"Releasing **{payload['driver_name']}** from **{payload['division']}**"
+        return f"Releasing **{as_written(payload['driver_name'])}** from **{payload['division']}**"
 
     def done(payload: dict[str, Any], saved: dict[str, Any], _roles_refused: bool) -> str:
-        return f"✅ Released **{payload['driver_name']}** from **{saved['division_name']}**."
+        name = as_written(payload["driver_name"])
+        return f"✅ Released **{name}** from **{saved['division_name']}**."
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
@@ -833,7 +845,8 @@ def driver_assign_change(
                 db, str(payload["discord_user_id"])
             )
         else:
-            raise Refused(f"No driver profile found for **{payload['driver_name']}**.")
+            name = as_written(payload["driver_name"])
+            raise Refused(f"No driver profile found for **{name}**.")
         seated = await holds_confirmed_seat_on(
             db, driver_profile_id=driver_profile_id, season_id=season_id
         )
@@ -866,13 +879,15 @@ def driver_assign_change(
 
     def doing(payload: dict[str, Any]) -> str:
         return (
-            f"Assigning **{payload['driver_name']}** to **{payload['team_full_name']}** in "
+            f"Assigning **{as_written(payload['driver_name'])}** to "
+            f"**{payload['team_full_name']}** in "
             f"**{payload['division']}**"
         )
 
     def done(payload: dict[str, Any], saved: dict[str, Any], _roles_refused: bool) -> str:
         return (
-            f"✅ Assigned **{payload['driver_name']}** to **{saved['team_name']}** in "
+            f"✅ Assigned **{as_written(payload['driver_name'])}** to "
+            f"**{saved['team_name']}** in "
             f"**{saved['division_name']}**{', confirmed at once' if saved.get('confirmed') else ''}."
         )
 
@@ -951,11 +966,13 @@ def driver_unassign_change(
         )
 
     def doing(payload: dict[str, Any]) -> str:
-        return f"Unassigning **{payload['driver_name']}** from **{payload['division']}**"
+        name = as_written(payload["driver_name"])
+        return f"Unassigning **{name}** from **{payload['division']}**"
 
     def done(payload: dict[str, Any], saved: dict[str, Any], _roles_refused: bool) -> str:
         team_part = f"from **{saved['team_name']}** " if saved.get("team_name") else ""
-        return f"✅ Removed **{payload['driver_name']}** {team_part}in **{saved['division_name']}**."
+        name = as_written(payload["driver_name"])
+        return f"✅ Removed **{name}** {team_part}in **{saved['division_name']}**."
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
@@ -1038,14 +1055,14 @@ def driver_reject_change(
                     season_id=int(payload["season_id"]),
                 ):
                     return Verdict.go()
-                return Verdict.refuse(f"⛔ {NO_UNCONFIRMED_REFUSAL.format(**payload)}")
+                return Verdict.refuse(f"⛔ {NO_UNCONFIRMED_REFUSAL.format(**_named_in_code(payload))}")
             cursor = await db.execute(
                 "SELECT current_state FROM driver_profiles WHERE id = ?",
                 (int(payload["driver_profile_id"]),),
             )
             row = await cursor.fetchone()
         if row is None or DriverState(row["current_state"]) is not DriverState.UNASSIGNED:
-            return Verdict.refuse(NOT_UNASSIGNED_REFUSAL.format(**payload))
+            return Verdict.refuse(NOT_UNASSIGNED_REFUSAL.format(**_named_in_code(payload)))
         return Verdict.go()
 
     async def apply(db: aiosqlite.Connection, ctx: StepContext) -> _Saved:
@@ -1065,7 +1082,7 @@ def driver_reject_change(
             if not await placement.can_reject_on(
                 db, driver_profile_id=profile_id, season_id=season_id
             ):
-                raise Refused(NO_UNCONFIRMED_REFUSAL.format(**ctx.payload))
+                raise Refused(NO_UNCONFIRMED_REFUSAL.format(**_named_in_code(ctx.payload)))
             await placement.reject_placements_on(
                 db, driver_profile_id=profile_id, season_id=season_id
             )
@@ -1088,14 +1105,15 @@ def driver_reject_change(
         )
 
     def doing(payload: dict[str, Any]) -> str:
-        return f"Turning down **{payload['driver_name']}**"
+        return f"Turning down **{as_written(payload['driver_name'])}**"
 
     def nothing_turned_down(payload: dict[str, Any]) -> str:
         template = NOBODY_TURNED_DOWN_SIGNUP_OFF if payload.get("signup_off") else NOBODY_TURNED_DOWN
-        return template.format(**payload)
+        return template.format(**_named_in_code(payload))
 
     def done(payload: dict[str, Any], _saved: dict[str, Any], _roles_refused: bool) -> str:
-        return f"✅ Turned down **{payload['driver_name']}**. They are no longer signed up."
+        name = as_written(payload["driver_name"])
+        return f"✅ Turned down **{name}**. They are no longer signed up."
 
     def details(payload: dict[str, Any], _saved: dict[str, Any]) -> str:
         return f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"

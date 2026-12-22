@@ -408,7 +408,6 @@ def _move_lines(lines):
     return [line for line in lines if "/driver move" in line]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_roles_and_lineups(
     tmp_path,
 ):
@@ -460,7 +459,6 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
     assert last_said(asked) == _moved("Lewis")
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     """architecture.md, "A job that fails stops its lane": a member's roles moved after their
     driver's change end on a fault rather than stopping the lane. The season is ongoing; Lewis and
@@ -508,7 +506,6 @@ async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     assert last_said(max_) == _moved("Max")
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_move_moves_nothing(tmp_path):
     """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move`
     of Lewis into McLaren in Am, and as the queue runs it the database fails writing the audit
@@ -542,7 +539,6 @@ async def test_a_failed_driver_move_moves_nothing(tmp_path):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_named(tmp_path):
     """The core specification's "How a change is carried out": a post Discord refuses stops the
     queue, and one a league admin discards is left unposted. The season is ongoing; Lewis sits at
@@ -742,7 +738,6 @@ async def test_a_driver_move_is_refused_at_the_ask(
     assert league.revoked == {} and league.granted == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -773,7 +768,6 @@ async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(t
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_who_left_the_server_before_the_move_runs_is_moved_without_roles(
     tmp_path,
 ):

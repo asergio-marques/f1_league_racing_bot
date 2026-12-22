@@ -133,7 +133,6 @@ async def _confirm_charles(league):
         pytest.param(_placing_mid_season, id="mid-season-placements"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_unassignment_and_its_audit_entry_and_line_are_one_save(tmp_path, build):
     """The core specification's removal of a placement and its record of what changed. The season
     is in Placements, or placing drivers mid-season, the signup module on; Charles sits alone at
@@ -178,7 +177,6 @@ async def test_a_driver_unassignment_and_its_audit_entry_and_line_are_one_save(t
     assert last_said(asked) == "✅ Removed **`Charles`** from **McLaren F1 Team** in **Am**."
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_unassignment_removes_nothing(tmp_path):
     """The season is in Placements; Charles sits at McLaren in Am. The league admin runs `/driver
     unassign` of Charles from Am, and as the queue runs it the database fails writing the audit
@@ -301,7 +299,6 @@ async def test_a_driver_unassignment_is_refused_at_the_ask(tmp_path, setup, user
     assert league.granted == {} and league.revoked == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_unassigning_a_driver_who_holds_no_seat_names_no_team(tmp_path):
     """The season is in Placements; Charles is of Am but holds no seat in it, his seat at McLaren
     freed. The league admin runs `/driver unassign` of Charles from Am, and the queue runs it. The
@@ -325,7 +322,6 @@ async def test_unassigning_a_driver_who_holds_no_seat_names_no_team(tmp_path):
     ) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_unassignment_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -384,7 +380,6 @@ async def _nothing_else(league):
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_with_signup_off_an_unassignment_leaves_the_driver_as_the_placements_left(
     tmp_path, elsewhere, left, state
 ):

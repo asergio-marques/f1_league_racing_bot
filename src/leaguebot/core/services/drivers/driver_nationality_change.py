@@ -58,6 +58,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.utils.log_lines import NOT_SET, refusal_line, replaced, reply_reason
 from leaguebot.framework.utils.member_names import member_named
+from leaguebot.utils.messages import as_written
 
 DRIVER_NATIONALITY = "core.driver_nationality"
 
@@ -109,7 +110,7 @@ async def _judge_on(
         )
         profile = await cursor.fetchone()
     if profile is None:
-        return NO_PROFILE_REFUSAL.format(driver_name=payload["driver_name"])
+        return NO_PROFILE_REFUSAL.format(driver_name=as_written(payload["driver_name"]))
     return profile
 
 
@@ -172,14 +173,15 @@ def driver_nationality_change(*, modules: ModuleService, drawing: ImageDrawing) 
 
     def doing(payload: dict[str, Any]) -> str:
         if payload["nationality"] is None:
-            return f"Clearing **{payload['driver_name']}**'s nationality"
+            return f"Clearing **{as_written(payload['driver_name'])}**'s nationality"
         return (
-            f"Setting **{payload['driver_name']}**'s nationality to **{payload['nationality']}**"
+            f"Setting **{as_written(payload['driver_name'])}**'s nationality to "
+            f"**{payload['nationality']}**"
         )
 
     def outcome(ctx: OutcomeContext) -> str:
         saved = saved_result(ctx)
-        name = ctx.payload["driver_name"]
+        name = as_written(ctx.payload["driver_name"])
         if saved.get("refused"):
             return str(saved["refused"])
         if not saved.get("saved"):

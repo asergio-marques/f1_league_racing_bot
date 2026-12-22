@@ -118,7 +118,6 @@ _NOT_CONFIRMED = "⛔ That placement is not yet confirmed. Remove it with `/driv
 _NO_SEAT = "⛔ Driver holds no seat in that division."
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_release_and_its_audit_entry_and_line_are_one_save_then_roles_and_lineup(
     tmp_path,
 ):
@@ -214,7 +213,6 @@ async def test_a_driver_release_is_refused_at_the_ask(tmp_path, setup, division,
     assert league.revoked == {} and league.granted == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_release_releases_nothing(tmp_path):
     """The season is ongoing; Lewis sits at Ferrari in Pro and at McLaren in Am. The league admin
     runs `/driver release` of Lewis from Am, and as the queue runs it the database fails writing
@@ -294,7 +292,6 @@ async def test_a_driver_release_is_judged_again_as_it_starts(tmp_path, meanwhile
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_release_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The

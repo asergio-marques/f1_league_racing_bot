@@ -307,14 +307,7 @@ _NAMING_THE_DRIVER = (
 
 @pytest.mark.parametrize("case", [
     *sorted(set(_CASES).difference(_NAMING_THE_DRIVER)),
-    *(
-        pytest.param(
-            case,
-            marks=pytest.mark.xfail(
-                strict=True, reason="#901: driver replies do not yet give names in code"),
-        )
-        for case in _NAMING_THE_DRIVER
-    ),
+    *(pytest.param(case) for case in _NAMING_THE_DRIVER),
 ])
 async def test_a_refusal_of_the_driver_cog_is_recorded_in_the_log_channel(case):
     """A manager the driver cog's own checks turn away is answered as today, seen by them

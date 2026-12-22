@@ -584,7 +584,6 @@ async def _state(league, user_id):
     return row["current_state"]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_sack_and_its_audit_entry_and_line_are_one_save_then_roles_and_lineups(
     tmp_path,
 ):
@@ -642,7 +641,6 @@ async def test_a_driver_sack_and_its_audit_entry_and_line_are_one_save_then_role
     assert last_said(asked) == _sacked("Lewis")
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_the_roles_go_after_the_sack_is_saved_and_a_refused_one_is_reported(tmp_path):
     """The sack is saved before any role is taken, and a role Discord refuses ends its own step
     rather than stopping the lane (architecture.md, "A job that fails stops its lane"). The season
@@ -692,7 +690,6 @@ async def test_the_roles_go_after_the_sack_is_saved_and_a_refused_one_is_reporte
     assert last_said(max_) == _sacked("Max")
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_failed_driver_sack_sacks_nothing(tmp_path):
     """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver sack`
     of Lewis, and as the queue runs it the database fails writing the audit entry. Nothing of the
@@ -804,7 +801,6 @@ async def test_a_driver_sack_is_refused_at_the_ask(tmp_path):
     assert league.revoked == {} and league.granted == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_sack_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
@@ -835,7 +831,6 @@ async def test_a_driver_sack_asked_again_while_it_waits_is_refused_as_a_repeat(t
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
 async def test_a_driver_who_left_the_server_before_the_sack_runs_is_still_sacked(tmp_path):
     """Refusing would leave a departed driver holding a seat nobody could free. The season is
     ongoing; Lewis sits at Ferrari in Pro, holding Pro's role, Ferrari's and the driver role. The
