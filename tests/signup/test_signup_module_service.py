@@ -285,7 +285,8 @@ class TestSnapshotStoresTheDurableIdentity:
         ]
 
     async def test_ordinals_rebuilt_chronologically_however_stored(self, db_path):
-        """Order in the stored JSON must not decide the numbers a driver was shown."""
+        """The order in the stored JSON must not decide the order the slots are read in: they
+        come back chronologically, numbered from 1."""
         from leaguebot.signup.services.signup_module_service import SignupModuleService
 
         svc = SignupModuleService(db_path)
