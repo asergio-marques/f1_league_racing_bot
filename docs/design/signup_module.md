@@ -153,12 +153,12 @@ misspelt or ambiguous name; the menu for a fake driver's wizard, which could onl
 the server; and a select the bot fills with the base role's holders, which Discord caps at 25
 options. Discord's member menu cannot be limited to a role, so the pick is judged instead.
 
-**The availability question is one menu of the frozen copy's slots** (`PickAvailabilityView`), the
-same for a real driver and a fake one. It lists each slot by day and time, in chronological order,
-takes from one to all of them, and takes the pick as it closes. The step is one of
-`_BUTTON_ONLY_STATES`, and `judge_answer` refuses anything typed at it. The wizard neither shows
-nor takes a slot's display ordinal. *Rejected:* a button per slot, since a message carries 25
-buttons at most, Cancel Signup among them, against 25 slots; typed slot numbers, which leave a
+**The availability question is one menu,** as the specification's "Wizard flow" has it, so the
+wizard neither shows nor takes a slot's display ordinal. `PickAvailabilityView` takes its options
+from the wizard's frozen copy (below), one form serving a real driver and a fake one, and the pick
+is taken as the menu closes, with no Confirm step. The step is one of `_BUTTON_ONLY_STATES`, and
+`judge_answer` refuses anything typed at it. *Rejected:* a button per slot, since a message carries
+25 buttons at most, Cancel Signup among them, against 25 slots; typed slot numbers, which leave a
 driver to match numbers to times and can name a slot that is not there; and a Confirm button, a
 second press for what closing the menu already says.
 
