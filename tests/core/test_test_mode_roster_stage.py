@@ -151,5 +151,5 @@ async def test_every_test_roster_refusal_reaches_the_log_channel(
     assert await change_rows(league.db_path) == []
     assert await league.rows("SELECT 1 FROM driver_profiles WHERE is_test_driver = 1") == []
     assert [unruled(str(line)) for line in league.bot.log_channel.sent] == [
-        f"⛔ `/{name}` refused for Admin (`<@77>`) — {reply[2:]}"
+        f"⛔ `/{name}` refused for `Admin` (`<@77>`) — {reply[2:]}"
     ]

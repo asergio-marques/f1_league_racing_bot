@@ -129,7 +129,7 @@ def _assert_refusal_recorded(interaction, label: str, *, control: str = "button"
     line = lines[0]
     assert line.startswith(f"⛔ the “{label}” {control}"), line
     assert "signup wizard" in line
-    assert f"refused for {interaction.user.display_name} (<@{interaction.user.id}>)" in line
+    assert f"refused for `{interaction.user.display_name}` (<@{interaction.user.id}>)" in line
     assert f"This {control} is not for you." in line
 
 
@@ -505,7 +505,7 @@ def _one_refusal(league: SeasonLeague, label: str, reason: str, *,
     assert len(lines) == 1, league.log()
     assert lines[0].startswith(f"⛔ the “{label}” {control}"), lines[0]
     assert "signup wizard" in lines[0]
-    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
+    assert f"refused for `Kimi` (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
     assert reason in lines[0], lines[0]
 
 

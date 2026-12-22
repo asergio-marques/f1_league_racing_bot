@@ -1882,7 +1882,7 @@ def _outcome_context(*steps: Any) -> Any:
 
     return OutcomeContext(
         bot=MagicMock(), db_path="unused.db", change_id=1, kind=KIND, payload={},
-        what="the test's approval", actor_id=77, actor_name="Admin", named="Admin (<@77>)",
+        what="the test's approval", actor_id=77, actor_name="Admin", named="`Admin` (<@77>)",
         steps=tuple(steps),
     )
 
@@ -2392,12 +2392,12 @@ def _says_why(line: str, picture: str, source: str) -> bool:
 
 def _says_the_host_must_install_it(league: _League, sync: str) -> bool:
     """The log channel keeps the render's words for Inkscape's absence on a line opening with the
-    member and the change ("Admin (`<@4242>`) | the test's republication | ⚠️ ") and naming
+    member and the change ("`Admin` (`<@4242>`) | the test's republication | ⚠️ ") and naming
     round 3 of Pro, and that line says the host must install it, and that `/results {sync} sync`
     posts the picture once it has."""
     lines = [line for line in league.bot.log_channel.sent if CONVERTER_ABSENT_WORDS in line]
     return any(
-        line.startswith("Admin (`<@4242>`) | the test's republication | ⚠️ ")
+        line.startswith("`Admin` (`<@4242>`) | the test's republication | ⚠️ ")
         and "Pro" in line and "round 3" in line.lower()
         and f"{CONVERTER_ABSENT_REMEDY}run `/results {sync} sync`" in line
         for line in lines
@@ -2695,7 +2695,7 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     """Round 3's results and standings in Pro are posted again with the *picture* picture drawn,
     its render coming back with one notice, a flag falling back. The picture is posted and the
     queue runs to the end; the log channel carries the notice once, in a line that opens with the
-    member and the change ("Admin (`<@4242>`) | the test's republication |"), then "Image render
+    member and the change ("`Admin` (`<@4242>`) | the test's republication |"), then "Image render
     notices — <picture>:" naming Pro and round 3, and beneath it the notice under "Artwork not
     supplied by the league", naming its field `flag`, with no kind code and no template name. The
     job that posted the picture keeps the picture's name and its grouped notices on its result,
@@ -2728,7 +2728,7 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     log = "\n".join(league.bot.log_channel.sent)
     assert log.count(NOTICE_DETAIL) == 1, log
     [block] = [message for message in league.bot.log_channel.sent if NOTICE_DETAIL in message]
-    opening = "Admin (`<@4242>`) | the test's republication | Image render notices — "
+    opening = "`Admin` (`<@4242>`) | the test's republication | Image render notices — "
     assert block.startswith(opening), block
     heading, *grouped = unruled(block).splitlines()
     assert "Pro" in heading and "round 3" in heading.lower(), block

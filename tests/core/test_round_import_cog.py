@@ -170,7 +170,7 @@ async def test_a_twenty_round_import_is_one_queued_change(tmp_path):
 async def test_a_successful_import_reaches_the_log(tmp_path):
     """Season #1 in Placements, Pro holding no round. The manager pastes, in `/round add-bulk` for
     Pro, a round at the Hungaroring on 14 June, and the queue runs it. The log channel holds one
-    line: "Admin (`<@4242>`) | /round add-bulk | Success", then "  division: Pro, now holds 1
+    line: "`Admin` (`<@4242>`) | /round add-bulk | Success", then "  division: Pro, now holds 1
     round(s)"."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import log_lines

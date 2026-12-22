@@ -781,7 +781,7 @@ async def test_every_refused_penalty_or_correction_form_is_recorded(tmp_path, ap
     title = "Add Correction" if appeals else "Add Penalty"
     (line,) = _lines(interaction)
     assert line.startswith(f"⛔ the “{title}” form"), line
-    assert line.endswith(f" refused for Alex (<@77>) — {reason}"), line
+    assert line.endswith(f" refused for `Alex` (<@77>) — {reason}"), line
 
 
 async def test_a_correction_is_not_staged_once_the_appeals_are_approved(tmp_path):
@@ -800,7 +800,7 @@ async def test_a_correction_is_not_staged_once_the_appeals_are_approved(tmp_path
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = _lines(interaction)
     assert line.startswith("⛔ the “Add Correction” form"), line
-    assert line.endswith(f" refused for Alex (<@77>) — {reason}"), line
+    assert line.endswith(f" refused for `Alex` (<@77>) — {reason}"), line
 
 
 # ---------------------------------------------------------------------------
@@ -827,6 +827,6 @@ async def test_staging_writes_one_line(tmp_path, appeals):
     assert not line.startswith(("⛔", "↩️", "⌛")), line
     review = "appeals review" if appeals else "penalty review"
     for fragment in (
-        "Alex (<@77>)", f"{review} of round 3 (Division 1)", f"<@{DRIVER}>", "in Race", "+5s",
+        "`Alex` (<@77>)", f"{review} of round 3 (Division 1)", f"<@{DRIVER}>", "in Race", "+5s",
     ):
         assert fragment in line, (fragment, line)

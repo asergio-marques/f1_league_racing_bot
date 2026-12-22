@@ -35,7 +35,7 @@ from tests.support.undecorate import undecorate
 
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 
 #: Mock Alpha's synthetic id.
 MOCK_ID = "9000000000000000001"
@@ -213,7 +213,7 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     )
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)\n"
+        f"  driver: `Mock Alpha` (`<@{MOCK_ID}>`)\n"
         "  team: McLaren F1 Team"
     ]
 
@@ -501,7 +501,7 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     assert last_said(interaction) == "✅ Removed fake driver **Mock Alpha**."
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)"
+        f"  driver: `Mock Alpha` (`<@{MOCK_ID}>`)"
     ]
 
 

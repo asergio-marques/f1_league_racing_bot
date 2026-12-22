@@ -186,7 +186,7 @@ async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and
     interaction.response.send_message.assert_awaited_once_with(reason, ephemeral=True)
     [line] = [call.args[0] for call in bot.output_router.post_log.await_args_list]
     assert line.startswith("⛔ ")
-    assert "refused for Admin" in line
+    assert "refused for `Admin`" in line
     assert reason.removeprefix("⛔ ") in line
 
 

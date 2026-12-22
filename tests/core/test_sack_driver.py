@@ -561,7 +561,7 @@ def _sack_line(name: str, user_id: int) -> str:
     as every change on the queue names them."""
     from tests.core.test_driver_move import _ADMIN
 
-    return f"{_ADMIN} | /driver sack | Success\n  user: {name} (`<@{user_id}>`)"
+    return f"{_ADMIN} | /driver sack | Success\n  user: `{name}` (`<@{user_id}>`)"
 
 
 def _sack_refusal(reply: str) -> str:

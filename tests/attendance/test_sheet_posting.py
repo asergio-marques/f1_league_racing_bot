@@ -388,7 +388,7 @@ CONVERTER_ABSENT_REMEDY = (
 
 
 #: How the sync's job lines open: Alex, as `_sync_pro` names him, and the command he ran.
-_SYNC_OPENING = "Alex (`<@4242>`) | `/attendance sync` | "
+_SYNC_OPENING = "`Alex` (`<@4242>`) | `/attendance sync` | "
 
 
 @pytest.mark.parametrize("kind, detail", [

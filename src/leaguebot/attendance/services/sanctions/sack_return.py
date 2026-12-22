@@ -162,7 +162,7 @@ async def _line_on(
 ) -> str:
     """The line stating a total set: ``attendance total in Pro: <@id> set to 5 (was 7), the
     auto-sack limit being 6``. The driver holds the seat the save just committed, so they are among
-    the division's seat holders. A fake driver is named as every log line names one, "Tester
+    the division's seat holders. A fake driver is named as every log line names one, "`Tester`
     (<@id>)" (`member_named`, with their test name); the mention of a real driver is named as the
     log channel names a member by the change's closing step (`log_lines.name_mentions`), the save
     holding no guild to ask."""

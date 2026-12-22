@@ -296,7 +296,7 @@ def _assert_refusal_recorded(cog, interaction) -> None:
     line as the reason (#482)."""
     reason = _replied(interaction).splitlines()[0].removeprefix("❌ ")
     cog.bot.output_router.post_log.assert_awaited_once_with(
-        f"⛔ `/results amend review` refused for Admin (<@77>) — {reason}"
+        f"⛔ `/results amend review` refused for `Admin` (<@77>) — {reason}"
     )
 
 
@@ -531,7 +531,7 @@ async def test_a_rejection_is_recorded_as_a_cancel():
     stubs["approve"].assert_not_awaited()
     lines = _logged_lines(cog)
     assert [line for line in lines if line.startswith("↩️")] == [
-        f"↩️ `/results amend review` cancelled by Admin (<@77>)\n  {_NOTHING_APPROVED}"
+        f"↩️ `/results amend review` cancelled by `Admin` (<@77>)\n  {_NOTHING_APPROVED}"
     ]
     assert not any(line.startswith(("⛔", "⌛")) for line in lines)
 
@@ -566,7 +566,7 @@ async def test_a_panel_nobody_answers_changes_nothing():
     lines = _logged_lines(cog)
     (lapse,) = [line for line in lines if line.startswith("⌛")]
     assert lapse == (
-        f"⌛ `/results amend review` lapsed unconfirmed (started by Admin (<@77>))"
+        f"⌛ `/results amend review` lapsed unconfirmed (started by `Admin` (<@77>))"
         f"\n  {_NOTHING_APPROVED}"
     )
     assert not any(line.startswith(("⛔", "↩️")) for line in lines)
@@ -584,7 +584,7 @@ async def test_posting_the_panel_writes_one_line_naming_who_ran_it():
     posted = [
         line
         for line in _logged_lines(cog)
-        if line.startswith("Admin (<@77>) | /results amend review")
+        if line.startswith("`Admin` (<@77>) | /results amend review")
     ]
     assert len(posted) == 1
     assert "Success" not in posted[0]

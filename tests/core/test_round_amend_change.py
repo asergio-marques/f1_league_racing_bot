@@ -3655,7 +3655,7 @@ async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and
 
     [line] = _success_lines(league)
     head, _, body = line.partition("\n")
-    assert head == "Admin (`<@77>`) | /round amend | Success"
+    assert head == "`Admin` (`<@77>`) | /round amend | Success"
     changes = body.splitlines()
     assert changes[0] == "  round 3 in **Am**"
     for expected in lines:
@@ -3676,7 +3676,7 @@ async def test_a_round_amendment_line_leaves_out_a_field_given_at_the_value_it_h
 
     [line] = _success_lines(league)
     head, _, body = line.partition("\n")
-    assert head == "Admin (`<@77>`) | /round amend | Success"
+    assert head == "`Admin` (`<@77>`) | /round amend | Success"
     assert "  format: Sprint (was Normal)" in body.splitlines()
     assert "track:" not in body
 
@@ -3700,7 +3700,7 @@ async def test_a_round_amendment_that_fails_after_the_save_still_leaves_its_line
     assert await _stopped_at(league) == "draw_forecast"
     assert (await _round(league))["track_name"] == SILVERSTONE
     [line] = _success_lines(league)
-    assert line.startswith("Admin (`<@77>`) | /round amend | Success\n")
+    assert line.startswith("`Admin` (`<@77>`) | /round amend | Success\n")
     assert f"  track: {SILVERSTONE} (was {BAHRAIN})" in line.splitlines()
 
 

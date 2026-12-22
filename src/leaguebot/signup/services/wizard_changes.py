@@ -84,6 +84,7 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, name_of_member
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.models.signup_module import WizardState
+from leaguebot.utils.messages import as_written
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
     CHANNEL_GONE,
@@ -1272,7 +1273,7 @@ def member_left_change(
             if ctx.step_payload.get("channel_id") is None:
                 await signup().delete_wizard_on(db, user_id)
         return StepResult(result={}, lines=(
-            f"Driver left server: **{named.get('name') or user_id}** (<@{user_id}>) | "
+            f"Driver left server: **{as_written(str(named.get('name') or user_id))}** (<@{user_id}>) | "
             f"state: {named.get('state') or 'unknown'}",
         ))
 

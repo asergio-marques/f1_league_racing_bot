@@ -165,8 +165,8 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
 
     assert await stopped_job(league.db_path) is None
     assert [line for line in await log_lines(league) if "/module disable weather" in line] == [
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Success",
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Forecasts withdrawn",
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable weather | Success",
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable weather | Forecasts withdrawn",
     ]
     [note] = _sends(league, PRO_FORECAST)
     assert _text(note) == PRO_NOTE
@@ -200,7 +200,7 @@ async def test_a_weather_switch_off_with_no_forecast_standing_posts_nothing(tmp_
 
     assert last_said(asked) == DISABLED
     assert await log_lines(league) == [
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Success"]
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable weather | Success"]
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_FORECAST) == []
     assert _sends(league, AM_FORECAST) == []

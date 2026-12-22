@@ -369,7 +369,7 @@ async def test_a_wrong_channel_refusal_is_recorded():
         "⛔ This command can only be used in the configured interaction channel.", ephemeral=True
     )
     assert _logged(interaction) == [
-        "⛔ `/round add` refused for Alex (<@7>) — "
+        "⛔ `/round add` refused for `Alex` (<@7>) — "
         "This command can only be used in the configured interaction channel."
     ]
 
@@ -382,7 +382,7 @@ async def test_a_member_of_neither_tier_is_recorded_by_name_and_mention():
     await command(_cog(_config()), interaction)
 
     assert _logged(interaction) == [
-        "⛔ `/round add` refused for Alex (<@7>) — You don't have permission to use this "
+        "⛔ `/round add` refused for `Alex` (<@7>) — You don't have permission to use this "
         "command. You need **Stewards**, or **Owners**."
     ]
 
@@ -394,7 +394,7 @@ async def test_a_league_manager_refused_an_admin_command_is_recorded():
     await command(_cog(_config()), interaction)
 
     assert _logged(interaction) == [
-        "⛔ `/module enable` refused for Alex (<@7>) — "
+        "⛔ `/module enable` refused for `Alex` (<@7>) — "
         "This command is a league admin's. You need **Owners**."
     ]
 
@@ -407,7 +407,7 @@ async def test_an_admin_command_refused_for_want_of_an_admin_role_is_recorded():
 
     [line] = _logged(interaction)
     assert line.startswith(
-        "⛔ `/module enable` refused for Alex (<@7>) — No league admin role is configured"
+        "⛔ `/module enable` refused for `Alex` (<@7>) — No league admin role is configured"
     )
 
 
@@ -476,7 +476,7 @@ async def test_a_setup_command_refused_on_a_set_up_server_is_recorded():
     assert ran == []
     assert "Administrator" in _reply(interaction)
     assert _logged(interaction) == [
-        "⛔ `/bot admin-role` refused for Alex (<@7>) — You need **Owners**, or Discord's "
+        "⛔ `/bot admin-role` refused for `Alex` (<@7>) — You need **Owners**, or Discord's "
         "**Administrator** permission, to change the bot's settings."
     ]
 
@@ -510,7 +510,7 @@ async def test_a_factory_reset_refused_on_a_set_up_server_is_recorded():
 
     assert ran == []
     assert _logged(interaction) == [
-        "⛔ `/bot factory-reset` refused for Alex (<@7>) — Only this server's owner may "
+        "⛔ `/bot factory-reset` refused for `Alex` (<@7>) — Only this server's owner may "
         "factory-reset the bot, whatever roles or permissions anyone else holds."
     ]
 
@@ -586,7 +586,7 @@ async def test_a_refused_view_is_not_recorded(member, channel_id, caplog):
 
     assert ran == []
     [line] = _logged(acted)
-    assert line.startswith("⛔ `/track add` refused for Alex (<@7>) — ")
+    assert line.startswith("⛔ `/track add` refused for `Alex` (<@7>) — ")
 
 
 def test_the_view_commands_are_marked_as_changing_nothing():

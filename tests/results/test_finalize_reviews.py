@@ -244,7 +244,7 @@ async def _set(db_path: str, sql: str, *args: Any) -> None:
 def _refused_on_the_queue(league: ReviewLeague, interaction: Any, says: str) -> None:
     """Refused as it was asked: Alex told why, the refusal naming Alex in the log channel."""
     assert says in acknowledgement(interaction)
-    assert f"refused for Alex (`<@{STEWARD}>`)" in league.log()
+    assert f"refused for `Alex` (`<@{STEWARD}>`)" in league.log()
 
 
 async def _nothing_approved(league: ReviewLeague) -> None:
@@ -342,7 +342,7 @@ async def test_a_second_press_while_the_first_is_approving_is_refused(tmp_path):
 
     for interaction in (while_queued, while_running):
         assert acknowledgement(interaction) == _BEING_APPROVED
-    assert league.log().count(f"refused for Alex (`<@{STEWARD}>`)") == 2
+    assert league.log().count(f"refused for `Alex` (`<@{STEWARD}>`)") == 2
     assert len(await changes_of(league.db_path, REPORTS)) == 1
     assert len(await penalty_records(league.db_path)) == 1
     assert len(appeals_prompts(league)) == 1
@@ -843,7 +843,7 @@ async def test_a_second_appeals_approval_while_the_first_runs_is_refused(tmp_pat
 
     for interaction in (while_queued, while_running):
         assert acknowledgement(interaction) == _APPEALS_BEING_APPROVED
-    assert league.log().count(f"refused for Alex (`<@{STEWARD}>`)") == 2
+    assert league.log().count(f"refused for `Alex` (`<@{STEWARD}>`)") == 2
     assert len(await changes_of(league.db_path, APPEALS)) == 1
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 1
     assert await round_status(league.db_path) == "FINAL"
@@ -947,7 +947,7 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     assert replied == _APPEALS_BEING_APPROVED
     assert league.log().count(
         f"⛔ the “{label}” button of the appeals review of round 3 (Pro) refused for "
-        f"Alex (`<@{STEWARD}>`) — {_APPEALS_BEING_APPROVED.split(' ', 1)[1]}"
+        f"`Alex` (`<@{STEWARD}>`) — {_APPEALS_BEING_APPROVED.split(' ', 1)[1]}"
     ) == 1
 
 
@@ -1054,7 +1054,7 @@ async def test_an_approval_refused_at_approve_leaves_the_round_awaiting_its_verd
 
     assert await changes_of(league.db_path, APPEALS) == []
     assert "Approve the appeals again then." in league.log()
-    assert f"refused for Alex (`<@{STEWARD}>`)" in league.log()
+    assert f"refused for `Alex` (`<@{STEWARD}>`)" in league.log()
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
@@ -2044,7 +2044,7 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(tmp_pa
     await run_queue(league.bot)
 
     [line] = [str(line) for line in league.bot.log_channel.sent if str(line).startswith("⛔")]
-    assert f"refused for Alex (`<@{STEWARD}>`)" in line
+    assert f"refused for `Alex` (`<@{STEWARD}>`)" in line
     if case == "a-first-pass-refusal":
         assert "penalty review" in line
         assert "amendment" not in line and "/results rounds amend" not in line
@@ -2057,7 +2057,7 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(tmp_pa
 # display name and mention, and an approval writes one line of its own, not two.
 # ---------------------------------------------------------------------------
 
-_ALEX = f"Alex (`<@{STEWARD}>`)"
+_ALEX = f"`Alex` (`<@{STEWARD}>`)"
 
 
 def _line_of(league: ReviewLeague, heading: str) -> str:
@@ -2076,7 +2076,7 @@ def _line_of(league: ReviewLeague, heading: str) -> str:
 )
 async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token):
     """Alex approves the reports (or the appeals) of round 3 (Pro) with one penalty staged:
-    the approval's line reads "Alex (<@77>) | <TOKEN> | Success"."""
+    the approval's line reads "`Alex` (<@77>) | <TOKEN> | Success"."""
     if stage == "reports":
         league = await review_league(tmp_path)
         await _approve_reports(league, staged=[league_penalty(LEWIS)])
@@ -2099,7 +2099,7 @@ async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_
     """Alex's approval of round 3 (Pro)'s reports, one penalty staged and attendance on with Max
     owed an autoreserve, stops at the results post, Lewis's verdict or Max's sanction, and a
     league admin discards it. The approval's line names Alex, who pressed, not the admin:
-    "Alex (<@77>) | PENALTY_REVIEW_APPROVED | Incomplete"."""
+    "`Alex` (<@77>) | PENALTY_REVIEW_APPROVED | Incomplete"."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
     if discarded == "post_session_results":
@@ -2171,7 +2171,7 @@ async def _amendment_stage(tmp_path: Any, token: str, outcome: str) -> ReviewLea
 async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path, token, outcome):
     """Alex approves the report stage of round 3 (Pro)'s amendment, or its appeals stage, which
     runs clean or has its results post discarded by a league admin: the line each writes reads
-    "Alex (<@77>) | <TOKEN> | <outcome>", naming Alex who pressed and not the admin."""
+    "`Alex` (<@77>) | <TOKEN> | <outcome>", naming Alex who pressed and not the admin."""
     league = await _amendment_stage(tmp_path, token, outcome)
 
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | {outcome}")

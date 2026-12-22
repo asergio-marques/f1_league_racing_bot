@@ -98,7 +98,7 @@ def _assign_line(name: str = "Valtteri", user_id: int = 106) -> str:
     as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver assign | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         f"  team: McLaren F1 Team\n"
         f"  division: Am"
     )

@@ -1066,7 +1066,7 @@ async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_noti
     ), told
     assert told.count("⚠️ **Image notices**") == 1, told
     n, line = held[0]
-    opening = (f"Alex (`<@{MEMBER_ID}>`) | ✅ Approve on round 3's amendment appeals | "
+    opening = (f"`Alex` (`<@{MEMBER_ID}>`) | ✅ Approve on round 3's amendment appeals | "
                "Image render notices — ")
     assert line.startswith(opening), line
     label, grouped = line.removeprefix(opening).split(":\n", 1)

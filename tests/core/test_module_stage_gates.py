@@ -174,7 +174,7 @@ async def test_the_module_stage_check_logs_its_refusal_unless_record_is_false(tm
         [line] = lines
         assert line.startswith("⛔ ")
         assert "/module enable" in line
-        assert "refused for Admin (<@77>)" in line
+        assert "refused for `Admin` (<@77>)" in line
         assert "cannot be enabled" in line
     else:
         assert lines == []

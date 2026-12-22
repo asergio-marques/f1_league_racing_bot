@@ -44,7 +44,7 @@ from tests.support.change_queue import INTERACTION_CHANNEL_ID, MEMBER_ID
 from tests.support.settings_league import portrait_refresh_times
 
 #: The member as a saved log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 #: The enable's reply where the host carries the rasteriser.
 ENABLED = "✅ Image module enabled. All output aspects start disabled — use `/images config toggle`."
 #: The enable's reply where the module is switched on again over its kept configuration.

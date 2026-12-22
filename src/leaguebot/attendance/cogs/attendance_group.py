@@ -77,7 +77,7 @@ async def record(
     outcome: str,
     *details: str,
 ) -> None:
-    """Write one line in the success form, "Name (<@id>) | *what* | *outcome*", *details* beneath.
+    """Write one line in the success form, "`Name` (<@id>) | *what* | *outcome*", *details* beneath.
 
     For a success and for nothing changed, where the line is not saved with what it records (the
     settings' lines are, by their change). The post is bare: a line reporting that nothing went

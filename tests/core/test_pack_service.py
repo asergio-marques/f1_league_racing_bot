@@ -292,7 +292,7 @@ async def test_pack_clears_the_confirmations_left_open(db_path):
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO open_confirmations (token, member_named, member_id, what, detail) "
-            "VALUES ('t-1', 'Admin (<@4242>)', 4242, '`/round amend` of round 3', "
+            "VALUES ('t-1', '`Admin` (<@4242>)', 4242, '`/round amend` of round 3', "
             "'Nothing was changed.')")
         await db.commit()
 

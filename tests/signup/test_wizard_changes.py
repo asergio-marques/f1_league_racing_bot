@@ -1083,10 +1083,10 @@ async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
 # ---------------------------------------------------------------------------
 
 #: Kimi as the log channel shows him.
-KIMI_NAMED = f"Kimi (`<@{SIGNING_UP}>`)"
+KIMI_NAMED = f"`Kimi` (`<@{SIGNING_UP}>`)"
 #: Kimi as the panel's job names him, carried in the ending's payload; the log channel wraps the
 #: mention when it writes the line.
-KIMI_NAMED_IN_PAYLOAD = f"Kimi (<@{SIGNING_UP}>)"
+KIMI_NAMED_IN_PAYLOAD = f"`Kimi` (<@{SIGNING_UP}>)"
 #: The line the ending writes in the log channel.
 CHANNEL_GONE_LINE = (
     f"{KIMI_NAMED} | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup channel was "
@@ -1795,7 +1795,7 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
     [change] = await _changes_of(league, MEMBER_LEFT_KIND)
     assert (_lane(change), change["state"]) == ("league", "DONE")
     [line] = [line for line in league.bot.log_channel.sent if "Driver left server" in line]
-    assert f"Driver left server: **{named}** (`<@{LEWIS}>`) | state: {state}" in line
+    assert f"Driver left server: **`{named}`** (`<@{LEWIS}>`) | state: {state}" in line
     assert await _driver_state(league, LEWIS) == state
     assert [call.args for call in league.bot.scheduler_service.disarm.call_args_list
             if str(LEWIS) in call.args] == []
@@ -2365,7 +2365,7 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
     reply = _told_admin(asked)
     assert "⛔" in reply
     [line] = _refusal_lines(league)
-    assert line.startswith("⛔ `/signup cancel` refused for Admin (")
+    assert line.startswith("⛔ `/signup cancel` refused for `Admin` (")
     assert ("/driver reject" in reply) is names_driver_reject
     assert ("/driver reject" in line) is names_driver_reject
     assert await change_rows(league.db_path) == []

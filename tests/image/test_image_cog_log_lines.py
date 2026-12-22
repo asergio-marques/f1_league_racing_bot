@@ -667,7 +667,7 @@ async def test_a_success_records_one_line_naming_its_own_command(
     tmp_path, name, arguments, config, values
 ):
     """Acknowledged at once; once run, the reply is today's success and the log channel holds
-    one line, "Race Control (`<@42>`) | /<command> | Success", with what was set beneath, saved
+    one line, "`Race Control` (`<@42>`) | /<command> | Success", with what was set beneath, saved
     with its audit entry. The one line names the command, so none names the config group bare,
     "| /images config |" (A8)."""
     league = await _league(tmp_path, **config)

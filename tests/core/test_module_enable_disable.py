@@ -152,7 +152,7 @@ def _season():
 # and "now" pinned, and runs the queue.
 
 #: The member as a saved log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 
 
 async def _weather_league(tmp_path, *, on: bool):
@@ -1013,7 +1013,7 @@ async def test_every_module_enable_and_disable_refusal_reaches_the_log_channel(
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
     assert f"/module {verb or 'enable'}" in line
-    assert f"refused for Admin (<@{ACTOR_ID}>)" in line
+    assert f"refused for `Admin` (<@{ACTOR_ID}>)" in line
     assert said in line
 
 

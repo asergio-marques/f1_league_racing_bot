@@ -61,7 +61,7 @@ STAYS_STILL = (
 )
 #: Who a line the restore press writes names: the command, never the "♻️ Restore" button, as the
 #: refusals of the command itself do, and the maintainer who pressed.
-BY_THE_COMMAND = f"`/test-mode backup restore` %s for Manager (<@{USER_ID}>) — "
+BY_THE_COMMAND = f"`/test-mode backup restore` %s for `Manager` (<@{USER_ID}>) — "
 #: Why the bot could not stand still to stage the restore (#826).
 NOT_STILL = (
     "a change in hand did not finish within a minute; nothing was restored, and the bot "
@@ -334,7 +334,7 @@ async def test_the_scheduler_is_resumed_even_when_the_save_fails(live):
     assert "partly done" not in reply
     [line] = _log_lines(cog)
     assert line.startswith(
-        f"❌ `/test-mode backup save` failed for Manager (<@{USER_ID}>) — "
+        f"❌ `/test-mode backup save` failed for `Manager` (<@{USER_ID}>) — "
         "the bot hit an internal fault."
     )
 
@@ -357,7 +357,7 @@ async def test_a_save_whose_scheduler_copy_fails_says_the_previous_backup_is_unc
     assert "not a database" not in reply
     [line] = _log_lines(cog)
     assert line.startswith(
-        f"❌ `/test-mode backup save` failed for Manager (<@{USER_ID}>) — "
+        f"❌ `/test-mode backup save` failed for `Manager` (<@{USER_ID}>) — "
         "the bot hit an internal fault."
     )
     assert bs.backup_path(live.db).read_bytes() == league_backup
@@ -386,7 +386,7 @@ async def test_a_save_that_fails_unexpectedly_reaches_the_failure_line(live, mon
     assert "the disk is full" not in reply
     [line] = _log_lines(cog)
     assert line.startswith(
-        f"❌ `/test-mode backup save` failed for Manager (<@{USER_ID}>) — "
+        f"❌ `/test-mode backup save` failed for `Manager` (<@{USER_ID}>) — "
         "the bot hit an internal fault."
     )
     assert cog.bot.scheduler_service.events == ["pause", "resume"]
@@ -403,7 +403,7 @@ async def test_a_save_is_recorded(live):
     [line] = _log_lines(cog)
     kb = bs.state(str(live.db)).size_bytes // 1024
     assert line == (
-        f"Manager (<@{USER_ID}>) | /test-mode backup save | Success\n  size: {kb} KB"
+        f"`Manager` (<@{USER_ID}>) | /test-mode backup save | Success\n  size: {kb} KB"
     )
 
 
@@ -448,7 +448,7 @@ async def test_locking_and_unlocking_are_recorded(live):
 
     locked, unlocked = _log_lines(cog)
     for line in (locked, unlocked):
-        assert line.startswith(f"Manager (<@{USER_ID}>) | /test-mode backup lock | Success")
+        assert line.startswith(f"`Manager` (<@{USER_ID}>) | /test-mode backup lock | Success")
     assert "locked" in locked.lower() and "unlocked" not in locked.lower()
     assert "unlocked" in unlocked.lower()
 
@@ -584,7 +584,7 @@ async def test_only_the_requester_may_confirm(live):
         "⛔ Not your action.", ephemeral=True
     )
     assert _log_lines(cog) == [
-        f"⛔ `/test-mode backup restore` refused for Other (<@{USER_ID + 1}>) — Not your action."
+        f"⛔ `/test-mode backup restore` refused for `Other` (<@{USER_ID + 1}>) — Not your action."
     ]
 
 
@@ -609,7 +609,7 @@ async def test_cancelling_changes_nothing(live):
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
-    assert first == f"↩️ `/test-mode backup restore` cancelled by Manager (<@{USER_ID}>)"
+    assert first == f"↩️ `/test-mode backup restore` cancelled by `Manager` (<@{USER_ID}>)"
     assert any("Nothing was restored." in text for text in beneath)
     assert any("Run `/test-mode backup restore` again" in text for text in beneath)
 
@@ -800,7 +800,7 @@ async def test_a_staged_restore_is_recorded(live):
 
     assert bs.staged_path(live.db).is_file()
     [line] = _log_lines(cog)
-    assert line.startswith(f"Manager (<@{USER_ID}>) | ")
+    assert line.startswith(f"`Manager` (<@{USER_ID}>) | ")
     assert "restore" in line.lower() and "staged" in line.lower()
 
 

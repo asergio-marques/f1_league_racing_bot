@@ -109,7 +109,7 @@ async def test_refuse_replies_to_the_member_and_logs_one_line(case):
     if case == "post fails":
         return
     [line] = _logged(interaction)
-    assert line.startswith(f"⛔ `/signup open` refused for Alex (<@{USER}>) — ")
+    assert line.startswith(f"⛔ `/signup open` refused for `Alex` (<@{USER}>) — ")
     if case == "reason given":
         assert line.endswith(reason)
     elif case != "over long":
@@ -117,7 +117,7 @@ async def test_refuse_replies_to_the_member_and_logs_one_line(case):
         assert "Close them with" not in line, "the reason defaults to the reply's first line"
     if case in ("info mark", "hourglass mark", "chain mark", "pause mark"):
         # A reply's own mark is the member's, not the line's: the line carries its own ⛔.
-        assert line == f"⛔ `/signup open` refused for Alex (<@{USER}>) — Signups are already open."
+        assert line == f"⛔ `/signup open` refused for `Alex` (<@{USER}>) — Signups are already open."
         assert "ℹ" not in line and "⏳" not in line and "⛓" not in line and "⏸" not in line
 
 
@@ -168,10 +168,10 @@ async def test_record_abandoned_writes_each_standard_form_and_never_raises(case)
     [line] = _lines(bot)
     head = line.splitlines()[0]
     if case == "cancelled":
-        assert head == f"↩️ `/round amend` of round 3 cancelled by Alex (<@{USER}>)"
+        assert head == f"↩️ `/round amend` of round 3 cancelled by `Alex` (<@{USER}>)"
     elif case == "lapsed":
         assert head == (
-            f"⌛ `/round amend` of round 3 lapsed unconfirmed (started by Alex (<@{USER}>))"
+            f"⌛ `/round amend` of round 3 lapsed unconfirmed (started by `Alex` (<@{USER}>))"
         )
     elif case == "member has left":
         assert head == f"↩️ `/round amend` of round 3 cancelled by <@{USER}>"
@@ -179,7 +179,7 @@ async def test_record_abandoned_writes_each_standard_form_and_never_raises(case)
         assert head == "↩️ `/round amend` of round 3 cancelled by a member"
         assert "<@" not in line
     elif case == "detail beneath":
-        assert head == f"↩️ `/round amend` of round 3 cancelled by Alex (<@{USER}>)"
+        assert head == f"↩️ `/round amend` of round 3 cancelled by `Alex` (<@{USER}>)"
         assert line.splitlines()[1].strip() == detail
 
 
@@ -250,8 +250,8 @@ async def test_record_refusal_writes_the_standard_line_without_answering(case):
         return
     [line] = _lines(bot)
     named = {
-        "member object": f"Alex (<@{USER}>)",
-        "member id": f"Alex (<@{USER}>)",
+        "member object": f"`Alex` (<@{USER}>)",
+        "member id": f"`Alex` (<@{USER}>)",
         "member has left": f"<@{USER}>",
         "nobody recorded": "a member",
         "server look-up fails": f"<@{USER}>",
@@ -322,10 +322,10 @@ GROUPED = (
 def test_a_job_s_notice_line_opens_with_member_and_change_and_carries_the_grouped_body():
     from leaguebot.framework.utils.log_lines import drawn_notices_line
 
-    line = drawn_notices_line("Alex (<@4242>)", "Season approval", "lineup — Pro", GROUPED)
+    line = drawn_notices_line("`Alex` (<@4242>)", "Season approval", "lineup — Pro", GROUPED)
 
     assert line == "\n".join(
-        ["Alex (<@4242>) | Season approval | Image render notices — lineup — Pro:", *GROUPED]
+        ["`Alex` (<@4242>) | Season approval | Image render notices — lineup — Pro:", *GROUPED]
     )
 
 
@@ -337,19 +337,19 @@ def test_a_job_opens_each_line_of_its_own_once_with_member_and_change():
     from leaguebot.framework.utils.log_lines import job_notice_lines
 
     block = "\n".join(["Image render notices — drivers standings — Pro:", *GROUPED])
-    opened = "Alex (<@4242>) | Results approval | ⚠️ Verdict image — posted as text"
+    opened = "`Alex` (<@4242>) | Results approval | ⚠️ Verdict image — posted as text"
     fault = "⚠️ Standings image — the template could not be read"
 
     lines = job_notice_lines(
-        "Alex (<@4242>)", "Results approval", [fault, NoticeBlock(block), opened]
+        "`Alex` (<@4242>)", "Results approval", [fault, NoticeBlock(block), opened]
     )
 
     assert list(lines) == [
-        f"Alex (<@4242>) | Results approval | {fault}",
-        f"Alex (<@4242>) | Results approval | {block}",
+        f"`Alex` (<@4242>) | Results approval | {fault}",
+        f"`Alex` (<@4242>) | Results approval | {block}",
         opened,
     ]
-    assert job_notice_lines("Alex (<@4242>)", "Results approval", lines) == lines
+    assert job_notice_lines("`Alex` (<@4242>)", "Results approval", lines) == lines
 
 
 def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its_label():

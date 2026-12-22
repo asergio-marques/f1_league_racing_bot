@@ -312,7 +312,7 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
-    assert first == f"↩️ `/module disable` cancelled by Admin (<@{ACTOR_ID}>)"
+    assert first == f"↩️ `/module disable` cancelled by `Admin` (<@{ACTOR_ID}>)"
     assert any("Both modules remain enabled." in text for text in beneath)
     assert any("Run `/module disable` again" in text for text in beneath)
 
@@ -335,7 +335,7 @@ async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
-    assert first == f"↩️ `/module disable` cancelled by Admin (<@{ACTOR_ID}>)"
+    assert first == f"↩️ `/module disable` cancelled by `Admin` (<@{ACTOR_ID}>)"
     assert any(
         "Results & Standings remains enabled and nothing was deleted." in text
         for text in beneath
@@ -363,7 +363,7 @@ async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
     assert first == (
-        f"⌛ `/module disable` lapsed unconfirmed (started by Admin (<@{ACTOR_ID}>))"
+        f"⌛ `/module disable` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))"
     )
     assert any("Both modules remain enabled." in text for text in beneath)
     assert any("/module disable" in text for text in beneath)
@@ -413,7 +413,7 @@ async def test_only_the_actor_may_confirm(tmp_path):
         "⛔ Not your action.", ephemeral=True
     )
     assert _log_lines(cog) == [
-        f"⛔ `/module disable` refused for Other (<@{ACTOR_ID + 1}>) — Not your action."
+        f"⛔ `/module disable` refused for `Other` (<@{ACTOR_ID + 1}>) — Not your action."
     ]
 
 
@@ -455,12 +455,12 @@ async def test_a_disable_whose_season_cannot_be_wound_down_says_so_in_its_line(
     switch_off = [line for line in lines if "| /module disable results |" in line]
     assert len(switch_off) == 1
     first, *beneath = switch_off[0].splitlines()
-    assert first.startswith(f"Admin (`<@{ACTOR_ID}>`) | /module disable results")
+    assert first.startswith(f"`Admin` (`<@{ACTOR_ID}>`) | /module disable results")
     assert not any(text.startswith("  not done:") for text in beneath)
     [stop] = [line for line in lines if line.startswith(STOPPED_AT)]
     assert "turning the pending placements down and moving the season on" in stop
     assert "`/module disable results`" in stop
-    assert f"Admin (`<@{ACTOR_ID}>`)" in stop
+    assert f"`Admin` (`<@{ACTOR_ID}>`)" in stop
     assert "failed (the bot could not read or write its database)." in stop
 
 

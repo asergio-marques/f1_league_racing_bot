@@ -59,7 +59,7 @@ from tests.support.teams import seed_team_instances
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/module disable results`"
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 SUCCESS = "✅ Results & Standings module disabled."
 NOTHING_CHANGED = "Nothing was changed: Results & Standings is still on."
 COMPLETABLE = "the season can still be completed"

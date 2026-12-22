@@ -82,7 +82,7 @@ def _role(role_id: int = 555):
 NOW = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
 
 #: The log channel's name for the member asking: `member()`'s Admin (4242).
-NAMED = "Admin (`<@4242>`)"
+NAMED = "`Admin` (`<@4242>`)"
 
 #: The reply once a league admin has discarded the stopped save: nothing was added.
 ADD_DISCARDED = "Nothing was added: no division was created. Run `/division add` again."
@@ -810,7 +810,7 @@ async def test_add_refuses_a_bad_tier_in_todays_words_and_records_it(tmp_path, t
     """Season #1 is being set up, in placements, and holds Pro at tier 2; the league manager Admin
     (4242) adds Am at tier 0, -1 or 2. They get today's reply word for word and nothing else,
     nothing is asked of the change queue, the season still holds Pro alone, and the log channel
-    gets exactly one line, "⛔ `/division add` refused for Admin (`<@4242>`) — " and the reply's
+    gets exactly one line, "⛔ `/division add` refused for `Admin` (`<@4242>`) — " and the reply's
     words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
@@ -839,7 +839,7 @@ async def test_duplicate_refuses_a_bad_tier_in_todays_words_and_records_it(tmp_p
     league manager Admin (4242) copies it as Am at tier 0, -3 or 1. Duplicate keeps its own
     taken-tier words ("... in this season."). They get today's reply word for word and nothing
     else, nothing is asked of the change queue, the season still holds Pro alone, and the log
-    channel gets exactly one line, "⛔ `/division duplicate` refused for Admin (`<@4242>`) — " and
+    channel gets exactly one line, "⛔ `/division duplicate` refused for `Admin` (`<@4242>`) — " and
     the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
@@ -955,7 +955,7 @@ async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, 
     éLITE, which differs from it only in the case of letters, an accented one among them. They get
     today's reply word for word and nothing else, nothing is asked of the change queue, no
     division is added, and the log channel gets exactly one line, "⛔ `/division add` refused for
-    Admin (<@4242>) — " and the reply's words."""
+    `Admin` (<@4242>) — " and the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 
@@ -1013,7 +1013,7 @@ async def test_every_other_division_duplicate_refusal_is_recorded(
     division Rookie, which does not exist; the name **Am**, written with markup; or the name pro,
     which Pro already holds. They get today's reply word for word and nothing else, nothing is
     asked of the change queue, no division is created, and the log channel gets exactly one line,
-    "⛔ `/division duplicate` refused for Admin (`<@4242>`) — " and the reply's words."""
+    "⛔ `/division duplicate` refused for `Admin` (`<@4242>`) — " and the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 

@@ -1059,7 +1059,7 @@ async def test_every_mid_season_confirmation_refusal_is_recorded(
     head = line.splitlines()[0]
     assert head.startswith("⛔ ")
     assert "Confirm placements" in head and "/season placements-review" in head
-    assert " refused for Manager (<@42>) — " in head
+    assert " refused for `Manager` (<@42>) — " in head
     for item in carried:
         assert item in line, (item, line)
 

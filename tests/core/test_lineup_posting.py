@@ -599,12 +599,12 @@ async def test_a_refused_lineup_s_notices_reach_the_log_once_when_it_is_retried(
 @pytest.mark.parametrize(("start", "member", "change", "divisions"), [
     pytest.param(_lineup_asked, "the bot", "posting the lineup of **Pro**", ("Pro",),
                  id="a lineup asked"),
-    pytest.param(_review_approved, "Alex (`<@{member_id}>`)",
+    pytest.param(_review_approved, "`Alex` (`<@{member_id}>`)",
                  "✅ Approve on round 3's penalty review", ("Pro",), id="a review's sanction"),
-    pytest.param(_placements_approved, "Admin (`<@{admin_id}>`)",
+    pytest.param(_placements_approved, "`Admin` (`<@{admin_id}>`)",
                  "the ✅ Approve button of `/season placements-review`", ("Pro", "Am"),
                  id="the placements approved"),
-    pytest.param(_placements_confirmed, "Admin (`<@{admin_id}>`)",
+    pytest.param(_placements_confirmed, "`Admin` (`<@{admin_id}>`)",
                  "the ✅ Confirm placements button of `/season placements-review`",
                  ("Pro", "Am"), id="the placements confirmed mid-season"),
 ])

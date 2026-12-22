@@ -395,7 +395,7 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     assert any(told in text for text in _texts(league))
     refusals = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert len(refusals) == 1
-    assert "refused for Alex" in refusals[0]
+    assert "refused for `Alex`" in refusals[0]
     assert f"session {named}: FL override" in refusals[0]
     assert "FEATURE_RACE" not in refusals[0]
     assert "AMEND_REJECTED" not in league.log()
@@ -816,7 +816,7 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
     assert await _amendment_rows(league) == []
     [line] = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert "/results rounds amend" in line
-    assert "refused for Alex" in line
+    assert "refused for `Alex`" in line
     assert "AMEND_REJECTED" not in line and "AMEND_REFUSED" not in line
 
 
@@ -977,7 +977,7 @@ async def test_cancelling_the_session_picker_is_recorded(tmp_path):
 
     head, below = _one_line(cog.bot, "↩️ ")
     assert "/results rounds amend" in head
-    assert "cancelled by Manager (`<@77>`)" in head
+    assert "cancelled by `Manager` (`<@77>`)" in head
     assert "nothing" in below.lower()
     assert "/results rounds amend" in below, "the line gives no next step"
     assert not any(text.startswith("⌛ ") for text in _log_lines(cog.bot))
@@ -998,7 +998,7 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
 
     head, below = _one_line(cog.bot, "⌛ ")
     assert "/results rounds amend" in head
-    assert "lapsed unconfirmed (started by Manager (`<@77>`))" in head
+    assert "lapsed unconfirmed (started by `Manager` (`<@77>`))" in head
     assert "nothing" in below.lower()
     assert "/results rounds amend" in below, "the line gives no next step"
     message = interaction.followup.send.return_value
@@ -1072,11 +1072,11 @@ async def _cancel_by_a_non_manager(tmp_path: Any, monkeypatch: Any) -> tuple[Any
     [
         pytest.param(
             "continue-with-no-session-chosen", "Choose at least one session first.",
-            "Manager (`<@77>`)", id="continue-with-no-session-chosen",
+            "`Manager` (`<@77>`)", id="continue-with-no-session-chosen",
         ),
         pytest.param(
             "cancel-by-a-non-manager", "⛔ Only league managers can cancel.",
-            "Driver (`<@88>`)", id="cancel-by-a-non-manager",
+            "`Driver` (`<@88>`)", id="cancel-by-a-non-manager",
         ),
     ],
 )

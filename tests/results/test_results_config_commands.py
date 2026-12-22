@@ -58,7 +58,7 @@ from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
 
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 OTHER_ADMIN = 88
 CONFIG = "100%"
 #: The admin who ran `/results config remove`, handed to its confirmation as the member it names.

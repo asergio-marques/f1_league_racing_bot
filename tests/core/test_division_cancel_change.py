@@ -75,8 +75,8 @@ from tests.support.season_league import (
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
 CANCELLED = "✅ Division **Pro** cancelled."
-SUCCESS = "Admin (`<@77>`) | /division cancel | Success"
-REFUSAL = "⛔ `/division cancel` refused for Admin (`<@77>`) — "
+SUCCESS = "`Admin` (`<@77>`) | /division cancel | Success"
+REFUSAL = "⛔ `/division cancel` refused for `Admin` (`<@77>`) — "
 ACK = (
     "⏳ Cancelling **Pro**. This message will be updated when it is done; if it takes longer, the "
     "log channel will say so. It begins with job #"
@@ -316,7 +316,7 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue(tmp_path):
     [stop] = [line for line in _log_lines(league) if "The queue is stopped at job #" in line]
     assert "check-in call" in stop and "round 3" in stop and "**Pro**" in stop
     assert "`/division cancel`" in stop
-    assert "Admin (`<@77>`)" in stop
+    assert "`Admin` (`<@77>`)" in stop
 
     league.undeletable.clear()
     await retry_job(league.bot)

@@ -45,7 +45,7 @@ from tests.support.setup_rounds import acknowledged
 from tests.support.undecorate import undecorate
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 RACER = "4242"
@@ -236,7 +236,7 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     was = "" if former == value else f" (was {_YES_NO[former]})"
     assert _lines(league) == [
         f"{_NAMED} | /test-mode set-former-driver | Success\n"
-        f"  user: {name} (`<@{held}>`)\n"
+        f"  user: `{name}` (`<@{held}>`)\n"
         f"  former driver: {_YES_NO[value]}{was}"
     ]
 

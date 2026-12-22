@@ -57,8 +57,8 @@ from tests.framework.test_change_queue_lanes import _pings_the_admins
 MANAGER = {"member_id": 5151, "display_name": "Manager", "name": "Manager#0001"}
 ADMIN = {"member_id": 6161, "display_name": "Boss", "name": "Boss#0001"}
 #: The two pressers as a log line names them, the mention wrapped so it notifies nobody.
-MANAGER_NAMED = "Manager (`<@5151>`)"
-ADMIN_NAMED = "Boss (`<@6161>`)"
+MANAGER_NAMED = "`Manager` (`<@5151>`)"
+ADMIN_NAMED = "`Boss` (`<@6161>`)"
 #: The line of a stopped job clearing without going through, its number, what it was and why
 #: filled in.
 CLEARED = "ℹ️ Job #{id} ({job}) no longer stops the queue: {why}. The queue runs on."
@@ -287,7 +287,7 @@ async def test_a_press_by_a_member_without_a_tier_is_refused_and_logged(env):
 
     assert _private(retried) and _private(discarded)
     refusals = [line for line in await _lines(env)
-                if line.startswith("⛔") and "Driver (`<@7171>`)" in line]
+                if line.startswith("⛔") and "`Driver` (`<@7171>`)" in line]
     assert len(refusals) == 2
     assert (await stopped_job(env.db_path))["id"] == job["id"]
     assert ran == ["post"]
@@ -503,7 +503,7 @@ async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_bu
 
     job = await stopped_job(env.db_path)
     stop = STOPPED_AT.format(id=job["id"], job="posting the dummy", request=WHAT,
-                             asker="Admin (`<@4242>`)", fault="the bot hit an internal fault")
+                             asker="`Admin` (`<@4242>`)", fault="the bot hit an internal fault")
     [notice] = [m for m in env.bot.log_channel.posted if m.content.startswith(stop)]
     assert job["notice_message_id"] == notice.id
     assert _buttons(notice) == {"queue:retry", "queue:discard"}

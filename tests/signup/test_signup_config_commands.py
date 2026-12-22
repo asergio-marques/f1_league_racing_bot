@@ -330,7 +330,7 @@ async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
     lines = await log_lines(league)
     assert len(lines) == 2
     for line in lines:
-        assert line.startswith(f"{NAMED} (")
+        assert line.startswith(f"`{NAMED}` (")
         assert f" | /signup {command.replace('_', '-')} | Success" in line.splitlines()[0]
     assert [line.splitlines()[1:] for line in lines] == [[logged] for logged in _LOGGED[command]]
 

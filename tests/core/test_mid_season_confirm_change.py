@@ -92,7 +92,7 @@ LATE_REFUSAL_HEAD = (
     "queue, and your reply could no longer be updated:"
 )
 CONFIRMED_LINE = (
-    f"Admin (`<@{ADMIN_ID}>`) | /season placements-review | Confirmed\n"
+    f"`Admin` (`<@{ADMIN_ID}>`) | /season placements-review | Confirmed\n"
     "  season: Season #3\n  placements: 2\n" + "―" * 36
 )
 

@@ -589,7 +589,7 @@ async def test_the_changes_are_logged_as_attendance_test_rsvp(tmp_path):
     await _submit(bot, "<@900000001>, accept")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
-    assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
+    assert logged.splitlines()[0] == "`Maintainer` (<@77>) | /attendance test rsvp | Success"
     assert "  updates: 1" in logged.splitlines()
 
 
@@ -605,7 +605,7 @@ async def test_a_paste_with_nothing_applied_records_its_refusal(tmp_path):
     assert len(logged) == 1
     assert logged[0].startswith(
         "\u26d4 the \u201cBulk Set RSVP Statuses\u201d form for Pro refused for "
-        "Maintainer (<@77>) \u2014 "
+        "`Maintainer` (<@77>) \u2014 "
     )
     assert "Line 1: expected `<@driver>, status`" in logged[0]
 
@@ -666,7 +666,7 @@ async def test_a_form_whose_state_changed_while_open_is_refused(tmp_path, change
     logged = [str(c.args[0]) for c in bot.output_router.post_log.await_args_list]
     assert len(logged) == 1
     assert logged[0].startswith(
-        "\u26d4 the \u201cBulk Set RSVP Statuses\u201d form for Pro refused for Maintainer (<@77>)"
+        "\u26d4 the \u201cBulk Set RSVP Statuses\u201d form for Pro refused for `Maintainer` (<@77>)"
     )
 
 
@@ -708,7 +708,7 @@ async def test_an_empty_paste_records_that_nothing_changed(tmp_path):
     logged = [str(c.args[0]) for c in bot.output_router.post_log.await_args_list]
     assert len(logged) == 1
     assert logged[0].startswith(
-        "Maintainer (<@77>) | /attendance test rsvp | Nothing changed"
+        "`Maintainer` (<@77>) | /attendance test rsvp | Nothing changed"
     )
 
 
@@ -719,7 +719,7 @@ async def test_a_part_applied_paste_names_what_it_passed_over(tmp_path):
     await _submit(bot, "<@900000001>, accept\nrubbish")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
-    assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
+    assert logged.splitlines()[0] == "`Maintainer` (<@77>) | /attendance test rsvp | Success"
     assert "passed over: Line 2: expected `<@driver>, status`" in logged
 
 
@@ -735,7 +735,7 @@ async def test_a_call_not_redrawn_is_named_in_the_line(tmp_path, channel):
     await _submit(bot, "<@900000001>, accept")
 
     logged = str(bot.output_router.post_log.await_args.args[0])
-    assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
+    assert logged.splitlines()[0] == "`Maintainer` (<@77>) | /attendance test rsvp | Success"
     assert "  call not redrawn" in logged.splitlines()
 
 
@@ -767,7 +767,7 @@ async def test_an_entry_not_saved_is_passed_over(tmp_path):
     assert "900000002" not in applied
     assert "Line 2:" in errors and "900000002" in errors
     logged = str(bot.output_router.post_log.await_args.args[0])
-    assert logged.splitlines()[0] == "Maintainer (<@77>) | /attendance test rsvp | Success"
+    assert logged.splitlines()[0] == "`Maintainer` (<@77>) | /attendance test rsvp | Success"
     assert "  updates: 1" in logged.splitlines()
     changes = next(line for line in logged.splitlines() if line.startswith("  changes: "))
     assert "900000002" not in changes
@@ -795,7 +795,7 @@ async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
     assert len(logged) == 1
     assert logged[0].startswith(
         "\u26d4 the \u201cBulk Set RSVP Statuses\u201d form for Pro refused for "
-        "Maintainer (<@77>) \u2014 "
+        "`Maintainer` (<@77>) \u2014 "
     )
     assert "900000001" in logged[0] and "900000002" in logged[0]
 

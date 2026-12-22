@@ -26,7 +26,7 @@ from tests.support.setup_rounds import acknowledged
 from tests.support.undecorate import undecorate
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 
 #: The first synthetic id the roster gives a fake driver.
 MOCK_ID = "9000000000000000001"

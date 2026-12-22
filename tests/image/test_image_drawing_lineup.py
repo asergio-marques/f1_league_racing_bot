@@ -31,7 +31,7 @@ NAMES = {1001: "Zara Quill", 1002: "Yuri Vexley", 1003: "Cal Cole"}
 
 #: The member and the command `/team lineup` hands its drawing, for the log entry holding the
 #: picture's notices to open with, as every entry does.
-COMMANDED = {"named": "Alex (<@4242>)", "what": "`/team lineup`"}
+COMMANDED = {"named": "`Alex` (<@4242>)", "what": "`/team lineup`"}
 
 
 def _asked(draw: str, **handed):
@@ -275,7 +275,7 @@ async def test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_chann
     grouped = grouped_notice_lines(_two_lineup_notices())
     [call] = post_log.await_args_list
     assert call.args[0] == "\n".join(
-        ["Alex (<@4242>) | `/team lineup` | Image render notices — lineup — Pro:", *grouped]
+        ["`Alex` (<@4242>) | `/team lineup` | Image render notices — lineup — Pro:", *grouped]
     )
     assert tuple(picture.notices) == tuple(grouped)
     channel.send.assert_not_awaited()

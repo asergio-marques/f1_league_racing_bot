@@ -54,7 +54,7 @@ CONFIG = "100%"
 #: The live season of the league the commands run on.
 SEASON_ID = 1
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 RACE = app_commands.Choice(name="Feature Race", value="FEATURE_RACE")
 #: When a staged change is made, handed to the service rather than read off the clock.
 NOW = datetime(2026, 9, 28, 12, 0, tzinfo=timezone.utc)

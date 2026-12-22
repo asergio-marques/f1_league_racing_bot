@@ -56,7 +56,7 @@ SERVER_ID = 11908
 SEASON_ID = 1
 DIVISION_ID = 11
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 
 
 # ---------------------------------------------------------------------------
@@ -336,7 +336,7 @@ async def test_a_sync_with_nothing_to_post_records_that_nothing_changed(tmp_path
 
     [line] = [str(c.args[0]) for c in cog.bot.output_router.post_log.await_args_list]
     first, _, rest = line.partition("\n")
-    assert first == f"Manager (<@77>) | /results {label} sync | Nothing changed"
+    assert first == f"`Manager` (<@77>) | /results {label} sync | Nothing changed"
     assert "Pro" in rest
 
 
@@ -438,7 +438,7 @@ async def test_a_sync_waits_while_a_round_of_the_division_is_amended(tmp_path, l
     assert "Round 2 of **Pro** is being amended in <#8200>" in replied
     assert "Run this again then." in replied
     cog.bot.output_router.post_log.assert_awaited_once_with(
-        f"⛔ `/results {label} sync` refused for Alex (<@4242>) — "
+        f"⛔ `/results {label} sync` refused for `Alex` (<@4242>) — "
         + replied.removeprefix("⏸️ ")
     )
 

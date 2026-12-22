@@ -132,7 +132,7 @@ async def test_every_amend_refusal_is_recorded(tmp_path, command, run, amendment
     assert await change_rows(league.db_path) == []
     reason = reply.removeprefix("❌ ")
     assert await log_lines(league) == [
-        f"⛔ `/{command}` refused for Admin (`<@{MEMBER_ID}>`) — {reason}"
+        f"⛔ `/{command}` refused for `Admin` (`<@{MEMBER_ID}>`) — {reason}"
     ]
     async with get_connection(league.db_path) as db:
         cursor = await db.execute(

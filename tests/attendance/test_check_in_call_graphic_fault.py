@@ -306,7 +306,7 @@ async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_
     assert len(held) == 1, league.bot.log_channel.sent
     [(n, line)] = held
     assert unruled(line).startswith(
-        f"Admin (`<@4242>`) | posting the check-in call of round 4 in **{pro}** | "
+        f"`Admin` (`<@4242>`) | posting the check-in call of round 4 in **{pro}** | "
         "Image render notices — "
     ), line
     assert (f"  **check-in call of round 4 in Season 3 {pro}** "

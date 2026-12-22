@@ -533,7 +533,7 @@ async def test_a_notices_section_over_the_message_limit_is_sent_in_parts(tmp_pat
 async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):
     """The league draws its lineup, and Manager (member 77) runs `/team lineup` for Division 1.
     The drawing is handed, with the division, the member named as the log channel names them
-    ("Manager (<@77>)") and the command (`/team lineup`), so that the log entry holding the
+    ("`Manager` (<@77>)") and the command (`/team lineup`), so that the log entry holding the
     picture's notices opens with both, as every other entry does (owner decision 2026-11-24;
     Constitution V)."""
     png = tmp_path / "lineup.png"
@@ -546,7 +546,7 @@ async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):
     await _lineup(cog, interaction)
 
     assert drawing.drawn_for_command == [11]
-    assert drawing.commanded == [("Manager (<@77>)", "`/team lineup`")]
+    assert drawing.commanded == [("`Manager` (<@77>)", "`/team lineup`")]
 
 
 async def test_a_drawing_that_fails_fails_the_command(tmp_path):

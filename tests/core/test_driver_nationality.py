@@ -45,7 +45,7 @@ from tests.support.setup_rounds import acknowledged
 from tests.support.undecorate import undecorate
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 RACER = 4242
@@ -285,7 +285,7 @@ async def test_a_manager_sets_a_drivers_nationality(league, held, typed, stored,
     assert last_said(interaction) == _done(stored, held)
     assert _lines(league) == [
         f"{_NAMED} | /driver nationality | Success\n"
-        f"  driver: Racer (`<@{RACER}>`)\n"
+        f"  driver: `Racer` (`<@{RACER}>`)\n"
         f"  nationality: {_shown(stored)} (was {_shown(held)})"
     ]
 
@@ -318,7 +318,7 @@ async def test_a_value_already_held_changes_nothing(league, held, typed):
     )
     assert _lines(league) == [
         f"{_NAMED} | /driver nationality | Nothing changed\n"
-        f"  driver: Racer (`<@{RACER}>`)\n"
+        f"  driver: `Racer` (`<@{RACER}>`)\n"
         f"  nationality: {_shown(held)}"
     ]
 
@@ -549,6 +549,6 @@ async def test_a_fake_driver_is_given_a_nationality_through_the_test_mode_form(l
     )]
     assert _lines(league) == [
         f"{_NAMED} | /driver nationality | Success\n"
-        f"  driver: Ghost (`<@{GHOST}>`)\n"
+        f"  driver: `Ghost` (`<@{GHOST}>`)\n"
         "  nationality: British (was not set)"
     ]

@@ -313,7 +313,7 @@ async def test_a_line_never_tried_is_delivered_by_the_retry_loop_without_a_retry
     from leaguebot.framework.services.posting.retry_service import attempt_delivery
 
     db_path = await _make_db(str(tmp_path))
-    await enqueue(db_path, 555, "Admin (`<@4242>`) | /module disable results | Success", "", now=NOW)
+    await enqueue(db_path, 555, "`Admin` (`<@4242>`) | /module disable results | Success", "", now=NOW)
     [entry] = await get_all_pending(db_path)
     bot, channel = _delivering_bot(db_path)
 
@@ -353,7 +353,7 @@ async def test_attempt_delivery_sends_through_the_log_writer(tmp_path, monkeypat
     from leaguebot.framework.services.posting.retry_service import attempt_delivery
 
     db_path = await _make_db(str(tmp_path))
-    await enqueue(db_path, 555, "Admin (`<@4242>`) | /module disable results | Success", "503", now=NOW)
+    await enqueue(db_path, 555, "`Admin` (`<@4242>`) | /module disable results | Success", "503", now=NOW)
     [entry] = await get_all_pending(db_path)
     bot, channel = _delivering_bot(db_path)
     writer = AsyncMock()
@@ -363,7 +363,7 @@ async def test_attempt_delivery_sends_through_the_log_writer(tmp_path, monkeypat
     await _settle()
 
     writer.assert_awaited_once_with(
-        channel, "Admin (`<@4242>`) | /module disable results | Success"
+        channel, "`Admin` (`<@4242>`) | /module disable results | Success"
     )
     channel.send.assert_not_awaited()
     assert await _row_count(db_path) == 0
@@ -377,7 +377,7 @@ async def test_a_late_log_line_delivered_on_retry_reports_its_delivery_as_today(
     from leaguebot.framework.services.posting.retry_service import attempt_delivery
 
     db_path = await _make_db(str(tmp_path))
-    await enqueue(db_path, 555, "Admin (`<@4242>`) | /module disable results | Success", "503", now=NOW)
+    await enqueue(db_path, 555, "`Admin` (`<@4242>`) | /module disable results | Success", "503", now=NOW)
     [entry] = await get_all_pending(db_path)
     bot, _channel = _delivering_bot(db_path)
 
@@ -401,7 +401,7 @@ async def test_a_stuck_late_log_line_warns_before_its_retry_as_today(tmp_path):
     from leaguebot.framework.services.posting.retry_service import attempt_delivery
 
     db_path = await _make_db(str(tmp_path))
-    await enqueue(db_path, 555, "Admin (`<@4242>`) | /module disable results | Success", "503", now=NOW)
+    await enqueue(db_path, 555, "`Admin` (`<@4242>`) | /module disable results | Success", "503", now=NOW)
     [entry] = await get_all_pending(db_path)
     for _ in range(RETRY_WARN_THRESHOLD):
         await mark_failed(db_path, entry.id, now=NOW)
@@ -434,7 +434,7 @@ async def test_the_worker_writes_through_the_router_it_is_handed_never_the_bot_s
     from leaguebot.framework.services.posting.retry_service import attempt_delivery
 
     db_path = await _make_db(str(tmp_path))
-    await enqueue(db_path, 555, "Admin (`<@4242>`) | /module disable results | Success", "503", now=NOW)
+    await enqueue(db_path, 555, "`Admin` (`<@4242>`) | /module disable results | Success", "503", now=NOW)
     [entry] = await get_all_pending(db_path)
     bot, channel = _delivering_bot(db_path)
     handed = MagicMock()

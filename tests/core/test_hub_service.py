@@ -254,7 +254,7 @@ async def test_a_stale_press_is_recorded_in_the_log_channel(registered, named):
         hub_service.NO_LONGER_OFFERED, ephemeral=True
     )
     interaction.client.output_router.post_log.assert_awaited_once_with(
-        f"⛔ {named} refused for Alex (<@4242>) — "
+        f"⛔ {named} refused for `Alex` (<@4242>) — "
         "That option is no longer offered here. The panel has been refreshed."
     )
 

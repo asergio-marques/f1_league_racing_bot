@@ -84,6 +84,7 @@ def _interaction():
     interaction.guild_id = SERVER_ID
     interaction.user = MagicMock()
     interaction.user.id = 77
+    interaction.user.display_name = "Alex"
     interaction.followup = MagicMock()
     # The message a follow-up sends, which the question posted with it is bound to and edits.
     interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
@@ -288,6 +289,7 @@ async def test_the_question_inherits_what_is_left_of_the_review():
     # The stand-in above only shows what the method hands the view. The real view must keep
     # that timeout, or an unanswered question would stay open for discord's default three
     # minutes after the review had run out.
+    cog.bot.member.display_name = "Alex"
     assert build_view(
         "BackupBeforeApprovalView", cog.bot, timeout=captured[0]
     ).timeout == captured[0]
@@ -381,6 +383,7 @@ def _button_interaction():
     """A press on the question, reading as Discord's does: not yet answered until it is
     deferred, replied to or its message edited, answered from then on."""
     interaction = MagicMock()
+    interaction.user.display_name = "Alex"
     interaction.response = MagicMock()
     answered = {"done": False}
 
@@ -405,6 +408,7 @@ async def _view(cog=None, *, scheduler=None):
 
     cog = cog or _make_cog()
     cog.bot.scheduler_service = scheduler or PausingScheduler("/tmp/not-read-jobs.db")
+    cog.bot.member.display_name = "Alex"
     return build_view("BackupBeforeApprovalView", cog.bot, timeout=60)
 
 
@@ -589,7 +593,7 @@ async def test_cancelling_the_backup_question_is_recorded():
     head, *beneath = lines[0].splitlines()
     assert head.startswith("↩️ "), head
     assert "/season placements-review" in head, head
-    assert head.endswith("cancelled by Alex (<@77>)"), head
+    assert head.endswith("cancelled by `Alex` (<@77>)"), head
     detail = " ".join(text.strip() for text in beneath)
     assert detail == "Nothing has been approved, and nothing has been saved. Run the review again."
 
@@ -631,7 +635,7 @@ async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said):
     head, *beneath = lines[0].splitlines()
     assert head.startswith("⌛ "), head
     assert "/season placements-review" in head, head
-    assert head.endswith("lapsed unconfirmed (started by Alex (<@77>))"), head
+    assert head.endswith("lapsed unconfirmed (started by `Alex` (<@77>))"), head
     detail = " ".join(beneath)
     assert said in detail and "Nothing has been approved" in detail, detail
 
@@ -656,7 +660,7 @@ async def test_a_backup_saved_before_approving_writes_its_own_line():
     lines = _logged(cog)
     assert len(lines) == 1, lines
     head = lines[0].splitlines()[0]
-    assert head.startswith("Alex (<@77>) | "), head
+    assert head.startswith("`Alex` (<@77>) | "), head
     assert head.endswith("/season placements-review backup | Success"), head
 
 
@@ -734,7 +738,7 @@ async def test_a_backup_refused_is_recorded_with_its_reason():
     )
     lines = _logged(cog)
     assert len(lines) == 1, lines
-    refused, _, reason = lines[0].partition(" refused for Alex (<@77>) — ")
+    refused, _, reason = lines[0].partition(" refused for `Alex` (<@77>) — ")
     assert refused.startswith("⛔ "), lines[0]
     assert "Save, then approve" in refused, lines[0]
     assert reason == "the saved backup is locked"
@@ -775,5 +779,5 @@ async def test_a_backup_stopped_by_a_fault_is_recorded_and_the_approval_goes_on(
     assert len(lines) == 1, lines
     assert lines[0].startswith("❌ "), lines[0]
     assert "Save, then approve" in lines[0], lines[0]
-    assert "failed for Alex (<@77>) — the bot hit an internal fault." in lines[0], lines[0]
+    assert "failed for `Alex` (<@77>) — the bot hit an internal fault." in lines[0], lines[0]
     assert type(error).__name__ not in lines[0], lines[0]

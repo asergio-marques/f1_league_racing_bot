@@ -39,7 +39,7 @@ from tests.support.undecorate import undecorate
 SEASON_ID = 1
 CONFIG = "Standard"
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 LINKS = "SELECT config_name FROM season_points_links ORDER BY config_name"
 STAGED_FL = (
     "SELECT fl_points, fl_position_limit FROM season_modification_fl "

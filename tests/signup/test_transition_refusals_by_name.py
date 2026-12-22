@@ -56,7 +56,7 @@ async def _save(
     async with get_connection(db_path) as db:
         result = await step.run(db, StepContext(
             bot=MagicMock(), db_path=db_path, change_id=1, kind=kind, payload=dict(payload),
-            what="the change", actor_id=77, actor_name="Admin", named="Admin (<@77>)",
+            what="the change", actor_id=77, actor_name="Admin", named="`Admin` (<@77>)",
             steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
             step_name=step.name, step_payload=dict(payload),
         ))

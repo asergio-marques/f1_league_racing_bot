@@ -350,6 +350,6 @@ async def test_every_refusal_of_the_sync_is_recorded(tmp_path, arrange, reason, 
     assert carried.await_count == 1
     lines = [str(c.args[0]) for c in cog.bot.output_router.post_log.await_args_list]
     assert len(lines) == 1
-    assert lines[0].startswith("\u26d4 `/attendance sync` refused for Manager (<@77>) \u2014 ")
+    assert lines[0].startswith("\u26d4 `/attendance sync` refused for `Manager` (<@77>) \u2014 ")
     assert reason in lines[0]
 

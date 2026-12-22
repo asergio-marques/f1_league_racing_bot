@@ -101,8 +101,8 @@ R2, R3, R4 = round_id(PRO, 2), round_id(PRO, 3), round_id(PRO, 4)
 #: The message Am's calendar was posted as, where `_am_calendar_posted` says so.
 AM_CALENDAR_MESSAGE = 6002
 CANCELLED = "✅ Season cancelled."
-SUCCESS = "Admin (`<@77>`) | /season cancel | Success"
-REFUSAL = "⛔ `/season cancel` refused for Admin (`<@77>`) — "
+SUCCESS = "`Admin` (`<@77>`) | /season cancel | Success"
+REFUSAL = "⛔ `/season cancel` refused for `Admin` (`<@77>`) — "
 NOT_NOTIFIED = "⚠️ **Not notified**"
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
 ACK = (

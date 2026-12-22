@@ -52,6 +52,7 @@ def _role(role_id: int) -> MagicMock:
 def _member(*roles: int) -> MagicMock:
     member = MagicMock(spec=discord.Member)
     member.id = 7
+    member.display_name = "Alex"
     member.roles = [_role(r) for r in roles]
     member.guild_permissions = MagicMock()
     member.guild_permissions.administrator = True  # never a route to a tier
@@ -136,7 +137,7 @@ async def test_a_refused_choice_of_points_configuration_is_recorded(config):
     assert line.startswith("⛔ the “Standard” button"), line
     assert _SESSION in line
     assert line.endswith(
-        " refused for Alex (<@7>) — Only league managers can choose the points configuration."
+        " refused for `Alex` (<@7>) — Only league managers can choose the points configuration."
     ), line
 
 
@@ -149,7 +150,7 @@ async def test_a_choice_of_points_configuration_writes_one_line():
     assert view.selected == "Standard"
     (line,) = lines
     assert not line.startswith("⛔"), line
-    assert "Alex (<@7>)" in line and "Standard" in line and _SESSION in line, line
+    assert "`Alex` (<@7>)" in line and "Standard" in line and _SESSION in line, line
 
 
 # ── The signup review panel ───────────────────────────────────────────────

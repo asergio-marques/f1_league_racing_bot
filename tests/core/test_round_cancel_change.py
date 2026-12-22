@@ -85,8 +85,8 @@ from tests.support.season_league import (
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3 = round_id(PRO, 3)
 CANCELLED = "✅ Round **3** in **Pro** cancelled."
-SUCCESS = "Admin (`<@77>`) | /round cancel | Success"
-REFUSAL = "⛔ `/round cancel` refused for Admin (`<@77>`) — "
+SUCCESS = "`Admin` (`<@77>`) | /round cancel | Success"
+REFUSAL = "⛔ `/round cancel` refused for `Admin` (`<@77>`) — "
 ACK = (
     "⏳ Cancelling round 3 in **Pro**. This message will be updated when it is done; if it takes "
     "longer, the log channel will say so. It begins with job #"
@@ -419,7 +419,7 @@ async def test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_na
     [stop] = [line for line in _log_lines(league) if "The queue is stopped at job #" in line]
     assert f"posting the {note} for **Pro**" in stop
     assert "`/round cancel`" in stop
-    assert "Admin (`<@77>`)" in stop
+    assert "`Admin` (`<@77>`)" in stop
     assert "failed (Discord refused or failed a request from the bot)" in stop
 
     await discard_job(league.bot)

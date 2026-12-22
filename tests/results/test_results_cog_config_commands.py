@@ -286,7 +286,7 @@ async def test_the_results_module_gate_logs_its_refusal_unless_record_is_false(r
         [line] = lines
         assert line.startswith("⛔ ")
         assert "/results config add" in line
-        assert "refused for Manager (<@77>)" in line
+        assert "refused for `Manager` (<@77>)" in line
         assert "not enabled" in line
     else:
         assert lines == []

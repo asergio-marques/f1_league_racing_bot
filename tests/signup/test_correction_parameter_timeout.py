@@ -69,7 +69,7 @@ AWAITING = "AWAITING_CORRECTION_PARAMETER"
 #: "Log both as lapses").
 CORRECTION_LAPSE = (
     "⌛ the correction request for Kimi's signup lapsed unconfirmed "
-    f"(started by Admin (`<@{REVIEWER}>`))\n"
+    f"(started by `Admin` (`<@{REVIEWER}>`))\n"
     "  Kimi is back in the approval queue; a fresh review panel is in their channel."
 )
 
@@ -552,7 +552,7 @@ async def test_the_lapse_itself_cannot_be_discarded(tmp_path):
 
 #: The line the ending writes in the log channel, naming Kimi and his gone channel.
 CHANNEL_GONE_LINE = (
-    f"Kimi (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
+    f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
     "channel was gone when their review panel was due, so their signup ended. They may press "
     "Sign Up again while signups are open."
 )
@@ -652,7 +652,7 @@ async def test_a_lapse_whose_wizard_names_no_channel_ends_the_signup(tmp_path):
     assert "back in the approval queue" not in log, log
     assert log.count("| Signup | Ended") == 1, log
     assert log.count(
-        f"Kimi (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
+        f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
         "review panel was due, so their signup ended. They may press Sign Up again while signups "
         "are open."
     ) == 1, log

@@ -318,7 +318,7 @@ async def test_the_season_gate_logs_its_refusal_unless_record_is_false(record):
         [line] = lines
         assert line.startswith("⛔ ")
         assert "/results amend toggle" in line
-        assert "refused for Manager (<@77>)" in line
+        assert "refused for `Manager` (<@77>)" in line
         assert "there is none" in line
     else:
         assert lines == []

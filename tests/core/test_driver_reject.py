@@ -95,7 +95,7 @@ def _turned_down(name: str = "Valtteri") -> str:
 def _reject_line(name: str = "Valtteri", user_id: int = 106) -> str:
     """`/driver reject`'s line in the log channel, word for word: today's, the member asking
     named as every change on the queue names them."""
-    return f"{_ADMIN} | /driver reject | Success\n  user: {name} (`<@{user_id}>`)"
+    return f"{_ADMIN} | /driver reject | Success\n  user: `{name}` (`<@{user_id}>`)"
 
 
 def _reject_refusal(reply: str) -> str:

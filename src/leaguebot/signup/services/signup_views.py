@@ -482,7 +482,7 @@ class AdminReviewView(LeagueView):
 
         The entry keeps the press's own interaction, through which the reason step answers the
         manager and records what became of it, and the press is written to the log channel
-        ("Manager (<@id>) | the “Reject” button of Alex's signup review | Asked for a reason").
+        ("`Manager` (<@id>) | the “Reject” button of Alex's signup review | Asked for a reason").
         The reason lapses after five minutes (`_PENDING_REASONS`).
         """
         await interaction.response.defer(ephemeral=True)

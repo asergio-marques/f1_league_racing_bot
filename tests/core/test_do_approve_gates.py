@@ -1198,6 +1198,6 @@ async def test_every_approval_gate_refusal_is_recorded(db_path, monkeypatch, gat
     head = line.splitlines()[0]
     assert head.startswith("⛔ ")
     assert "Approve" in head and "/season placements-review" in head
-    assert " refused for Manager (<@77>) — " in head
+    assert " refused for `Manager` (<@77>) — " in head
     for carried in _what_the_line_carries(reply):
         assert carried in line, (carried, line)

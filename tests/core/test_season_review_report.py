@@ -1292,7 +1292,7 @@ async def test_every_placements_review_refusal_is_recorded(db_path, arrange, rep
     interaction.followup.send.assert_not_awaited()
     cog.bot.change_queue.ask.assert_not_awaited()
     assert _logged(cog) == [
-        f"⛔ `/season placements-review` refused for Alex (<@{USER_ID}>) — {reply[2:]}"
+        f"⛔ `/season placements-review` refused for `Alex` (<@{USER_ID}>) — {reply[2:]}"
     ]
 
 

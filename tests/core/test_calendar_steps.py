@@ -411,7 +411,7 @@ async def test_a_calendar_fallen_back_to_text_is_recorded_by_every_change_that_p
     logged = list(league.bot.log_channel.sent)
     named = [line for line in logged if PROBLEM in line]
     assert len(named) == len(divisions), named
-    opening = f"Admin (`<@{ADMIN_ID}>`) | {change}"
+    opening = f"`Admin` (`<@{ADMIN_ID}>`) | {change}"
     for division in divisions:
         line = opening + posted.format(division=division, problem=PROBLEM)
         assert sum(each.startswith(line) for each in named) == 1, named
@@ -490,11 +490,11 @@ async def test_a_calendar_whose_drawing_fails_says_what_puts_it_right_by_where_t
     assert not [line for line in logged if "KeyError" in line], logged
     assert not [line for line in logged if "fix the calendar template" in line], logged
     if cancelled:
-        opening = f"Admin (`<@{ADMIN_ID}>`) | `/season cancel`"
+        opening = f"`Admin` (`<@{ADMIN_ID}>`) | `/season cancel`"
         lines = [opening + POSTED_AS_TEXT_IN_A_CANCELLED_SEASON.format(
             division="Pro", problem=problem)]
     else:
-        opening = (f"Admin (`<@{ADMIN_ID}>`) | the \u2705 Approve button of "
+        opening = (f"`Admin` (`<@{ADMIN_ID}>`) | the \u2705 Approve button of "
                    "`/season placements-review`")
         lines = [opening + POSTED_AS_TEXT_BY_SOURCE.format(
             division=division, problem=problem, remedy=remedy, once=once)
@@ -549,7 +549,7 @@ async def test_a_drawn_calendar_s_notices_reach_the_log_once_in_its_posting_job(
     logged = [*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)]
     named = [line for line in logged if NOTICE in line]
     assert len(named) == 1, logged
-    assert named[0].startswith(f"Admin (`<@{ADMIN_ID}>`) | {change} |"), named[0]
+    assert named[0].startswith(f"`Admin` (`<@{ADMIN_ID}>`) | {change} |"), named[0]
     assert f"| {logged_block('calendar — Season 3 Pro')}" in named[0], named[0]
     told = reply(interaction)
     assert told.count("⚠️ **Image notices**") == 1, told

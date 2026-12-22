@@ -1006,7 +1006,7 @@ async def test_a_cancelled_resubmission_is_recorded_once_the_review_is_back(tmp_
     lines = league.bot.log_channel.sent
     [cancel] = [line for line in lines if "cancelled by" in line]
     assert cancel.startswith("↩️ ")
-    assert f"cancelled by Alex (`<@{MEMBER_ID}>`)" in cancel.split("\n", 1)[0]
+    assert f"cancelled by `Alex` (`<@{MEMBER_ID}>`)" in cancel.split("\n", 1)[0]
     assert "The earlier results stand." in cancel
     assert "Press 🔄 Resubmit Initial Results to start again." in cancel
     assert not any("RESULTS_RESUBMISSION | Cancelled" in line for line in lines)
@@ -1060,7 +1060,7 @@ async def test_a_cancelled_resubmission_whose_prompt_was_discarded_is_recorded_o
         league, "send", SUBMISSION_CHANNEL, cancel_lines[0]
     )
     [cancel] = [line for line in league.bot.log_channel.sent if "cancelled by" in line]
-    assert f"cancelled by Alex (`<@{MEMBER_ID}>`)" in cancel.split("\n", 1)[0]
+    assert f"cancelled by `Alex` (`<@{MEMBER_ID}>`)" in cancel.split("\n", 1)[0]
     assert "The earlier results stand." in cancel
     assert submission.messages[CANCEL_MESSAGE].view is None
     assert (await _channel_row(league.db_path))["resubmitting"] == 0

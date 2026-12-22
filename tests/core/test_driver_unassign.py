@@ -76,7 +76,7 @@ def _unassign_line(name: str = "Charles", user_id: int = 103) -> str:
     named as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver unassign | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         f"  division: Am"
     )
 

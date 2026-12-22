@@ -589,7 +589,7 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     mystery round; a mystery round names no track (core specification, Mystery rounds). The
     manager gets the reply word for word and nothing else, nothing is asked of the change queue,
     Pro's rounds are as they were, and the log channel gets exactly one line, "⛔ `/round amend`
-    refused for Admin (`<@4242>`) — " and the reply's first line."""
+    refused for `Admin` (`<@4242>`) — " and the reply's first line."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 
@@ -611,7 +611,7 @@ async def test_a_setup_round_amendment_before_placements_is_refused_and_recorded
     to the Silverstone Circuit. The amendment is refused for the stage before anything it names is
     looked for: the manager gets "❌ `/round amend` can only be used once the season is in
     placements." and nothing else, nothing is asked of the change queue, and the log channel gets
-    exactly one line, "⛔ `/round amend` refused for Admin (`<@4242>`) — " and those words."""
+    exactly one line, "⛔ `/round amend` refused for `Admin` (`<@4242>`) — " and those words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 

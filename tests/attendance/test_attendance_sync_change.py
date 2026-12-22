@@ -672,7 +672,7 @@ async def test_a_sync_is_refused_as_it_starts_where_the_league_changed_since_it_
     assert reason in updated_reply(interaction)
     refused = [line for line in league.log_lines() if "`/attendance sync` refused" in line]
     assert len(refused) == 1
-    assert refused[0].startswith("⛔ `/attendance sync` refused for Manager (`<@77>`) — ")
+    assert refused[0].startswith("⛔ `/attendance sync` refused for `Manager` (`<@77>`) — ")
     assert reason in refused[0]
     assert league.sync_lines() == []
 

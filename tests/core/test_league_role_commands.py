@@ -75,7 +75,7 @@ NOW = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
 
 #: The manager running the commands, as a log line names them, the mention wrapped so it
 #: notifies nobody.
-NAMED = "Manager (`<@77>`)"
+NAMED = "`Manager` (`<@77>`)"
 
 #: Passed as *signup_channel* for a league whose signup module is not enabled at all.
 NO_SIGNUP = object()

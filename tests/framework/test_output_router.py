@@ -98,7 +98,7 @@ async def test_send_log_text_divides_a_long_line_and_notifies_nobody():
 @pytest.mark.parametrize(
     "call",
     [
-        lambda router: router.post_log("Admin (<@4242>) | /season setup | Success"),
+        lambda router: router.post_log("`Admin` (<@4242>) | /season setup | Success"),
         lambda router: router.post_notice("❌ Stopped", MagicMock()),
     ],
     ids=["post_log", "post_notice"],

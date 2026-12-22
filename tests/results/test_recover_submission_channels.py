@@ -753,7 +753,7 @@ async def test_a_restart_mid_resubmission_is_recorded_as_a_lapse(tmp_path):
     head, *detail = records[0].splitlines()
     assert head == (
         "⌛ the “Resubmit Initial Results” button of round 3 (Pro) lapsed unconfirmed "
-        f"(started by Alex (<@{STARTER}>))"
+        f"(started by `Alex` (<@{STARTER}>))"
     )
     assert detail == [
         "  The sessions entered were lost. The earlier results stand. "
@@ -810,7 +810,7 @@ async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_
     head, *detail = records[0].splitlines()
     assert head == (
         "⌛ the “Resubmit Initial Results” button of round 3 (Pro) lapsed unconfirmed "
-        f"(started by Alex (<@{STARTER}>))"
+        f"(started by `Alex` (<@{STARTER}>))"
     )
     assert detail == [
         "  The sessions entered were lost. The earlier results stand. "

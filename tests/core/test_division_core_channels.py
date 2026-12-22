@@ -75,7 +75,7 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 #: The manager running the command, as a log line names them, the mention wrapped so it
 #: notifies nobody.
-NAMED = f"Manager (`<@{ACTOR_ID}>`)"
+NAMED = f"`Manager` (`<@{ACTOR_ID}>`)"
 
 #: command attribute and audit change_type.
 COMMANDS = {
@@ -718,7 +718,7 @@ async def test_every_channel_command_refusal_is_recorded(tmp_path, which, case):
     channel of Division 1, and the bot also lacks that permission there: the in-use or "already"
     reply comes first, never the missing-permissions one. The manager gets the reply word for word
     and nothing else, the setting is not written and nothing is audited, and the log channel gets
-    exactly one line, "⛔ `/division …-channel` refused for Manager (`<@77>`) — " and the reply's
+    exactly one line, "⛔ `/division …-channel` refused for `Manager` (`<@77>`) — " and the reply's
     first line, without its mark."""
     db_path = await _make_db(tmp_path, season=case != "no_season")
     name = "Division 9" if case == "an_unknown_division" else "Division 1"

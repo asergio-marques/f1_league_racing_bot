@@ -142,7 +142,7 @@ def drawn_notices_in(steps: Iterable[StepView]) -> tuple[DrawnNotices, ...]:
 class OutcomeContext:
     """What a change type's `outcome` reads: the change and every step of it.
 
-    *named* is the member as the log channel names them ("Name (<@id>)"); *actor_id* and
+    *named* is the member as the log channel names them ("`Name` (<@id>)"); *actor_id* and
     *actor_name* are what the audit records.
     """
 

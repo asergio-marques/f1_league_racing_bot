@@ -59,7 +59,7 @@ CLEAN_UPS_ARMED_AGAIN = (
 )
 #: The league manager who asks `/round rearm` in these tests, and how the log names them.
 MANAGER_ID = 78
-MANAGER_NAMED = "Manager (`<@78>`)"
+MANAGER_NAMED = "`Manager` (`<@78>`)"
 #: What a stopped re-arming's notice says a Discard of its judging or arming leaves (#718).
 DISCARD_WARNING = (
     "A Discard leaves this round's timed work as it stands, perhaps with none: run `/round rearm` "

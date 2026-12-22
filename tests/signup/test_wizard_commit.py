@@ -476,7 +476,7 @@ async def test_a_divided_panel_retried_posts_its_earlier_parts_once(tmp_path):
 
 #: The line the ending writes in the log channel, naming Kimi and his gone channel.
 CHANNEL_GONE_LINE = (
-    f"Kimi (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
+    f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
     "channel was gone when their review panel was due, so their signup ended. They may press "
     "Sign Up again while signups are open."
 )

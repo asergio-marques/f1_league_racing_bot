@@ -573,7 +573,7 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
             if SESSION_NOTICE in line]
     assert len(held) == 1, league.bot.log_channel.sent
     n, line = held[0]
-    opening = (f"Alex (`<@{MEMBER_ID}>`) | ✅ Approve on round 3's penalty review | "
+    opening = (f"`Alex` (`<@{MEMBER_ID}>`) | ✅ Approve on round 3's penalty review | "
                "Image render notices — ")
     assert line.startswith(opening), line
     label, grouped = line.removeprefix(opening).split(":\n", 1)

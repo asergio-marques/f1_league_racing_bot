@@ -470,7 +470,7 @@ async def test_a_paste_is_placed_while_placements_are_open_mid_season(tmp_path):
         name: value.endswith(" (confirmed at once)")
         for name, value in _placement_lines(line).items()
     }
-    assert marked == {"Valtteri": False, "Max": False, "Lewis": True}
+    assert marked == {"`Valtteri`": False, "`Max`": False, "`Lewis`": True}
     assert last_said(asked) == "✅ Assigned **3** driver(s), **1** confirmed at once."
 
 
@@ -539,7 +539,7 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     assert all(
         value.endswith(" (confirmed at once)") for value in _placement_lines(line).values()
     )
-    assert set(_placement_lines(line)) == {"Lewis", "Charles"}
+    assert set(_placement_lines(line)) == {"`Lewis`", "`Charles`"}
     reply = "✅ Assigned **2** driver(s), **2** confirmed at once."
     if lewis_refused:
         reply += (

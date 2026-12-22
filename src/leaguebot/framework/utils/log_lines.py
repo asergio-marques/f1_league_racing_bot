@@ -13,7 +13,7 @@ lines, so that each standard line is formed in one place:
 - **`record_abandoned`** writes the line for a confirmation cancelled or left to lapse:
   "↩️ {what} cancelled by {member}", or "⌛ {what} lapsed unconfirmed (started by {member})".
 
-**A member is named by their server display name and their mention**, "Alex (<@4242>)": the
+**A member is named by their server display name and their mention**, "`Alex` (<@4242>)": the
 name for the person reading the channel, the mention for the account it was. A member no longer
 on the server is named by mention alone, and a line with nobody recorded as "a member".
 
@@ -91,7 +91,7 @@ async def name_mentions(bot: Any, text: str) -> str:
     """*text* with every user mention in it named as the log channel names a member.
 
     For a line a module wrote inside a save, which holds no guild to ask: it writes the mention and
-    the change's closing step, which has the bot, names it, "Alex (<@4242>)" (`name_of_member`). A
+    the change's closing step, which has the bot, names it, "`Alex` (<@4242>)" (`name_of_member`). A
     member no longer on the server stays a mention alone. Never raises, as `name_of_member` does not.
     """
     ids = sorted({int(found) for found in _USER_MENTION.findall(text)})

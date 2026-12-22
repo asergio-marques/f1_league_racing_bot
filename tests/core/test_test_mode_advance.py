@@ -197,7 +197,7 @@ def _assert_failure_recorded(cog, interaction, phase: str) -> None:
     assert len(lines) == 1
     line = lines[0]
     assert "`/test-mode advance`" in line
-    assert "failed for Maintainer (<@77>) — the bot hit an internal fault." in line
+    assert "failed for `Maintainer` (<@77>) — the bot hit an internal fault." in line
     assert "RuntimeError" not in line
     assert f"at {named}" in line
 
@@ -377,7 +377,7 @@ async def test_advance_runs_the_kinds_own_step(tmp_path, monkeypatch, phase_numb
     assert _asked(cog) == []
     assert _replied(interaction) == f"⏩ {kind} is on the change queue."
     assert _log_lines(cog) == [
-        f"Maintainer (<@77>) | /test-mode advance | Success\n  phase: {kind}"
+        f"`Maintainer` (<@77>) | /test-mode advance | Success\n  phase: {kind}"
     ]
 
 
@@ -442,7 +442,7 @@ async def test_a_posted_mystery_notice_is_recorded(tmp_path):
     await _advance(cog, _interaction(), _entry(0))
 
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         "  phase: Mystery Round notice\n"
         "  division: Division 1\n"
         "  round: 3"
@@ -519,7 +519,7 @@ async def test_an_opened_submission_is_recorded_as_asked_of_the_queue(tmp_path):
     await _advance(cog, _interaction(), _entry(4))
 
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         "  phase: result submission (on the change queue)\n"
         "  division: Division 1\n"
         "  round: 3"
@@ -558,7 +558,7 @@ def _assert_refused(cog, interaction, reply: str) -> None:
     assert _replied(interaction) == reply
     reason = reply.removeprefix("⏸️").strip()
     assert _log_lines(cog) == [
-        f"⛔ `/test-mode advance` refused for Maintainer (<@77>) — {reason}"
+        f"⛔ `/test-mode advance` refused for `Maintainer` (<@77>) — {reason}"
     ]
 
 
@@ -712,7 +712,7 @@ async def test_a_fired_check_in_phase_is_logged_by_name(tmp_path, phase, name):
     await _advance(cog, _interaction(), _entry(phase))
 
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         f"  phase: {name}\n"
         "  division: Division 1\n"
         "  round: 3"
@@ -814,7 +814,7 @@ async def test_a_fired_cleanup_is_logged_by_name(tmp_path, phase, runner, label,
     await _advance(cog, _interaction(), _entry(phase))
 
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         f"  phase: {prefix}\n"
         "  division: Division 1\n"
         "  round: 3"
@@ -990,7 +990,7 @@ async def test_a_fired_weather_phase_is_logged_with_its_track(tmp_path):
     await _advance(cog, _interaction(), _entry(3))
 
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         "  phase: 3\n"
         "  division: Division 1\n"
         "  track: Silverstone Circuit\n"
@@ -1804,7 +1804,7 @@ async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queu
     ]
     assert _replied(interaction) == reply
     assert _log_lines(cog) == [
-        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
         f"  phase: {logged}\n"
         "  division: Division 1\n"
         "  round: 3"

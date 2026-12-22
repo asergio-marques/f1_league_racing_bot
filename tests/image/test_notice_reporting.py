@@ -165,7 +165,7 @@ def test_the_block_stands_without_a_subject():
 
 
 #: The member and the command a preview's log entry opens with.
-NAMED = "Tester (<@1>)"
+NAMED = "`Tester` (<@1>)"
 WHAT = "`/images test standings`"
 
 

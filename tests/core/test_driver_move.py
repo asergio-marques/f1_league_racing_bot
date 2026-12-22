@@ -364,7 +364,7 @@ async def _lewis_seats(league):
 _STANDING = {101: ("Pro", "Ferrari", True), 102: ("Pro", "Ferrari", True),
              103: ("Am", "McLaren", True)}
 
-_ADMIN = "Admin (`<@77>`)"
+_ADMIN = "`Admin` (`<@77>`)"
 
 
 def _moving(name: str, team: str = "McLaren F1 Team", division: str = "Am") -> str:
@@ -385,7 +385,7 @@ def _move_line(name: str, user_id: int) -> str:
     as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver move | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         "  from: Scuderia Ferrari, Pro\n"
         "  to: McLaren F1 Team, Am"
     )

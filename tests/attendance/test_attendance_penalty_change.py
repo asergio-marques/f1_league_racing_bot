@@ -74,7 +74,7 @@ from tests.support.switches import answer_switch
 from tests.support.undecorate import undecorate
 
 #: The manager asking, as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Manager (`<@{MANAGER_ID}>`)"
+NAMED = f"`Manager` (`<@{MANAGER_ID}>`)"
 
 #: Division 2's one round, approved: its id, as its number is 1.
 OTHER_ROUND = 201
@@ -814,7 +814,7 @@ async def test_only_the_manager_who_asked_may_answer_the_penalty_change_panel(tm
 
     assert "⛔ Not your action." in last_said(pressing)
     assert league.log_lines()[before:] == [
-        f"⛔ `/attendance config no-show-penalty` refused for Other (`<@{OTHER_ID}>`) — "
+        f"⛔ `/attendance config no-show-penalty` refused for `Other` (`<@{OTHER_ID}>`) — "
         "Not your action."
     ]
     assert await _penalty(league.db_path, "no_show_penalty") == 1

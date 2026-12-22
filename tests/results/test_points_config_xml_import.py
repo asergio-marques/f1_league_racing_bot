@@ -65,7 +65,7 @@ from tests.support.undecorate import undecorate
 
 CONFIG = "Standard"
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 
 VALID_XML = """
 <config>

@@ -801,7 +801,7 @@ async def test_confirming_with_the_submission_channel_unreachable_is_answered_an
     assert "could not be posted" in told, told
     (line,) = [line for line in _logged(state) if label in line]
     assert line.startswith(
-        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — "
+        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for `Alex` (<@77>) — "
     ), line
     assert "700" in line, line
 
@@ -926,7 +926,7 @@ async def test_going_back_keeps_the_corrections(tmp_path):
     ]
     assert _replied(interaction) == "", "a separate message was sent"
     (line,) = _all_lines(interaction, state)
-    _assert_appeals_clear_abandoned(line, "cancelled by Alex (<@77>)")
+    _assert_appeals_clear_abandoned(line, "cancelled by `Alex` (<@77>)")
 
 
 # ---------------------------------------------------------------------------
@@ -1019,7 +1019,7 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     reason = reply.split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line == (
-        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
+        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for `Alex` (<@77>) — {reason}"
     )
 
 
@@ -1080,7 +1080,7 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line == (
-        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
+        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for `Alex` (<@77>) — {reason}"
     )
 
 
@@ -1173,7 +1173,7 @@ async def test_every_press_of_the_appeals_review_writes_one_line(
         line for line in _logged(state) if all(part in line for part in (label, *said))
     ]
     assert not line.startswith(("⛔", "↩️", "⌛")), line
-    for fragment in ("Alex (<@77>)", label, "appeals review of round 3 (Pro)", *said):
+    for fragment in ("`Alex` (<@77>)", label, "appeals review of round 3 (Pro)", *said):
         assert fragment in line, (fragment, line)
 
 
@@ -1221,5 +1221,5 @@ async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path)
     assert panel_closings(interaction.edit_original_response) == [CLEAR_LAPSED]
     (line,) = _all_lines(interaction, state)
     assert line.startswith("⌛ "), line
-    _assert_appeals_clear_abandoned(line, "lapsed unconfirmed (started by Alex (<@77>))")
+    _assert_appeals_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
     assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]

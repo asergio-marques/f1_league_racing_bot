@@ -58,6 +58,7 @@ made, and its answer is judged against the locks at that moment.
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -330,8 +331,9 @@ async def _make_interaction(db_path: str, profile_id: int) -> MagicMock:
     log_channel = MagicMock(spec=discord.TextChannel)
 
     async def _send(content=None, **_kwargs):
-        # The queue's delivery names the member in code format and ends a line with a rule.
-        await bot.output_router.post_log(content.replace("`", "").split("\n\u2015")[0])
+        # The queue's delivery puts a mention in code format and ends a line with a rule.
+        bared = re.sub(r"`(<@[!&]?\d+>)`", r"\1", content)
+        await bot.output_router.post_log(bared.split("\n\u2015")[0])
         return MagicMock(id=1)
 
     log_channel.send = _send
@@ -845,7 +847,7 @@ async def test_every_refused_press_is_recorded(
     assert reason in _reply(interaction)
     logged = _logged(interaction)
     assert len(logged) == 1
-    assert logged[0].startswith(f"\u26d4 {what} refused for Driver (<@{profile}>) \u2014 ")
+    assert logged[0].startswith(f"\u26d4 {what} refused for `Driver` (<@{profile}>) \u2014 ")
     assert reason in logged[0]
     if kept is None:
         assert await _kept(db_path) == 0
@@ -882,7 +884,7 @@ async def test_an_answer_given_is_recorded_with_the_one_it_replaced(tmp_path):
         await _press(interaction, f"rsvp_accept_r{ROUND_ID}")
 
     assert _logged(interaction) == [
-        f"Driver (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | Success\n"
+        f"`Driver` (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | Success\n"
         "  answer: accepted (was: tentative)"
     ]
 
@@ -908,7 +910,7 @@ async def test_the_answer_already_held_records_that_nothing_changed(tmp_path):
     await _press(interaction, f"rsvp_accept_r{ROUND_ID}")
 
     assert _logged(interaction) == [
-        f"Driver (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | "
+        f"`Driver` (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | "
         "Nothing changed\n  answer: accepted"
     ]
 
@@ -922,7 +924,7 @@ async def test_an_answer_not_recorded_is_recorded_as_failed(tmp_path):
     await _press(interaction, f"rsvp_accept_r{ROUND_ID}")
 
     assert _logged(interaction) == [
-        f"Driver (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | Failed\n"
+        f"`Driver` (<@{FULL_TIME_PROFILE}>) | the \u201cAccept\u201d button {CALL} | Failed\n"
         "  answer: accepted\n  not recorded"
     ]
 

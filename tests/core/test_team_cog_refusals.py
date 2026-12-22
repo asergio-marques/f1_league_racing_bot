@@ -126,4 +126,4 @@ async def test_a_refusal_of_the_team_cog_is_recorded_in_the_log_channel(case):
     reply = sent[0].args[0]
     assert reply.startswith("⛔") and phrase in reply
     lines = [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
-    assert lines == [f"⛔ {what} refused for Alex (<@{MANAGER_ID}>) — {_reason(reply)}"]
+    assert lines == [f"⛔ {what} refused for `Alex` (<@{MANAGER_ID}>) — {_reason(reply)}"]

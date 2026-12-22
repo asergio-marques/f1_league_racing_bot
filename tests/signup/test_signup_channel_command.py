@@ -191,7 +191,7 @@ def _cannot_use(channel_id: int, missing: str) -> str:
 
 async def _assert_one_refusal_line(league, command: str, said: str) -> None:
     [line] = await log_lines(league)
-    assert line.startswith(f"⛔ `{command}` refused for {NAMED} (")
+    assert line.startswith(f"⛔ `{command}` refused for `{NAMED}` (")
     assert said in line
 
 
@@ -477,7 +477,7 @@ async def test_an_unforeseen_refusal_keeps_the_channel_and_names_the_fault(tmp_p
     assert "Discord refused or failed a request from the bot" in replied
     assert "Missing Permissions" not in replied
     [line] = await log_lines(league)
-    assert line.startswith(f"{NAMED} (")
+    assert line.startswith(f"`{NAMED}` (")
     assert "| /signup channel | Success" in line
     assert "Discord refused or failed a request from the bot" in line
 
@@ -699,7 +699,7 @@ async def test_a_closed_notice_that_cannot_be_carried_stays_where_it_was(tmp_pat
         assert f"https://discord.com/channels/{SERVER_ID}/{OLD}/{OLD_NOTICE}" in replied
         assert "by hand" in replied
     [failed] = [line for line in await log_lines(league) if line.startswith("❌ ")]
-    assert failed.startswith(f"❌ `/signup channel` failed for {NAMED} (")
+    assert failed.startswith(f"❌ `/signup channel` failed for `{NAMED}` (")
     said = (
         f"The closed notice was not carried to <#{NEW}>" if refused == "post"
         else "The old closed notice could not be"
@@ -1205,7 +1205,7 @@ async def test_a_move_that_cannot_unlock_the_old_channel_says_so_and_stands(tmp_
     assert f"Signup channel set to <#{NEW}>" in replied
     assert f"<#{OLD}>" in replied
     [line] = await log_lines(league)
-    assert line.startswith(f"{NAMED} (")
+    assert line.startswith(f"`{NAMED}` (")
     assert "| /signup channel | Success" in line
     assert f"<#{OLD}>" in line
 
@@ -1230,7 +1230,7 @@ async def test_a_signup_channel_edit_fault_goes_to_the_failure_path(tmp_path):
     assert "gateway closed" not in replied
     lines = await log_lines(league)
     [failed] = [line for line in lines if line.startswith("❌ ")]
-    assert failed.startswith(f"❌ `/signup channel` failed for {NAMED} (")
+    assert failed.startswith(f"❌ `/signup channel` failed for `{NAMED}` (")
     assert "— the bot hit an internal fault." in failed
     assert "RuntimeError" not in failed
     assert not any("gateway closed" in line for line in lines)

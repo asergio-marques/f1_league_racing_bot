@@ -117,7 +117,7 @@ class ResultsCog(
         """Answer a request that could have been carried out but changes nothing, and record it.
 
         The reply is *reply* under an information mark, and the log gets one line in the success
-        form, ``Name (<@id>) | /<command> | Nothing changed``, with *details* beneath it, as
+        form, "`Name` (<@id>) | /<command> | Nothing changed", with *details* beneath it, as
         "The record of what changed" asks of a no-op (#482). No audit entry is written: the
         caller has changed nothing to audit. A request that could not be carried out is a
         refusal and never comes here.

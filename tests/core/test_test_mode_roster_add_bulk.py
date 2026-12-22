@@ -27,7 +27,7 @@ from tests.support.setup_rounds import acknowledged
 
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 
 ALPHA, BETA = "9000000000000000001", "9000000000000000002"
 
