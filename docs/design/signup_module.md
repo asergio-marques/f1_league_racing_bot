@@ -142,14 +142,15 @@ correction is told by its draft's `_is_correction` mark, set as the choice is ma
 `question_heading` then gives the question's name alone.
 
 A correction goes by the same judgement three times, so that it follows what a reserve is and is not
-asked. Its choices are judged with the driver type of the signup under review (with no answers where
-no signup is on record). After the answer, `_next` moves to a later question only where it is asked
-under the new answers and was not under the draft as it stood: in practice the preferred teams of a
-reserve corrected to full-time. For that comparison the choice of Driver Type takes the signup's
-present one into the draft. As the correction is submitted, a signup whose driver is not asked
-preferred teams keeps none. *Rejected:* naming Driver Type and the teams in the correction's own
-move, which would be a second judgement of who is asked what; and ending the correction at the one
-answer, which leaves a full-time signup whose teams were never asked.
+asked, as the specification's "Wizard flow" has it. Its choices are judged with the driver type of
+the signup under review (with no answers where no signup is on record). After the answer, `_next`
+moves to a later question only where it is asked under the new answers and was not under the draft as
+it stood: in practice the preferred teams of a reserve corrected to full-time. For that comparison
+the choice of Driver Type takes the signup's present one into the draft. As the correction is
+submitted, a signup whose driver is not asked preferred teams keeps none. *Rejected:* naming Driver
+Type and the teams in the correction's own move, which would be a second judgement of who is asked
+what; and ending the correction at the one answer, which leaves a full-time signup whose teams were
+never asked.
 
 **The teammate question has two forms,** as the specification's "Wizard flow" has it. A real driver
 picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
