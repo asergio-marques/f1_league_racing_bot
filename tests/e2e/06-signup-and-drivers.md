@@ -7,7 +7,8 @@ of them cancelled, and the rest answered question by question in the driver's ow
 league admin, standing in for a driver who has no account; the review panel, with one signup
 approved, one rejected and one sent back for a correction and approved once corrected;
 `/test-mode roster sign-up-bulk`, the quick route; then `/signup close`, `/driver assign` and the
-mid-season confirmation of the placements; and last `/driver sack` and `/driver move`. Every post
+mid-season confirmation of the placements; and last `/driver sack`, `/driver move` and a
+pasted list of further seats, `/driver assign-bulk`. Every post
 and line of the signup names a fake driver by its test name, never by a mention. Read
 [the README](README.md) first for the step format and how to report a failure, and run
 [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every name, value and
@@ -45,7 +46,7 @@ to 9000000000000000045, so the four created at step 4 are given the IDs below.
 |---|---|---|---|
 | 9000000000000000046 | Wade Walsh | `roster add`, step 4 | approved (step 21); `BRV`, then moved to `CHL` |
 | 9000000000000000047 | Xavi Ximenez | `roster add`, step 4 | rejected (step 23) |
-| 9000000000000000048 | Yuri Yashin | `roster add`, step 4 | a correction round, then approved (step 28); `BRV` |
+| 9000000000000000048 | Yuri Yashin | `roster add`, step 4 | a correction round, then approved (step 28); `BRV`, and a further seat in Division 1's Reserve (step 37) |
 | 9000000000000000049 | Zeno Zappa | `roster add`, step 4 | cancelled (step 6), then signed up by `sign-up-bulk`, step 29; `CHL`, then sacked |
 | 9000000000000000050 | Vito Vargas | `sign-up-bulk`, step 29 | turned down with `/driver reject` |
 
@@ -728,4 +729,37 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         user: `Wade Walsh` (<@9000000000000000046>)
         from: Bravo Motorsport, Division 2
         to: Charlie GP, Division 2
+      ```
+
+37. **A pasted list with one line wrong places nobody.** Season #1 is ongoing, so a driver with a
+    confirmed seat may be given another in a division where they hold none, but not a second in the
+    same one. Here Yuri Yashin's line is sound and Wade Walsh's is not.
+
+    **Do:** `/driver assign-bulk`, and submit the form with:
+
+    ```
+    <@9000000000000000048>, Division 1, Reserve
+    <@9000000000000000046>, Division 2, BRV
+    ```
+
+    **Expect:**
+    - **Reply:**
+      ```
+      ⛔ The list was not placed — 1 problem(s). **No drivers were placed.**
+      - Line 2: Driver is already assigned to a team in **Division 2**.
+      ```
+    - **Posts:** nothing: Yuri Yashin is not placed either.
+
+    **Then do** the same with the first line alone.
+
+    **Expect:**
+    - **Reply:** `✅ Assigned **1** driver(s), **1** confirmed at once.`
+    - **Posts** (`#d1-lineup`): Division 1's lineup once, Yuri Yashin among the reserves with
+      Willem Wouters and Xavier Xu, and the lineup the base posted there deleted. Nothing in
+      `#d2-lineup`: he keeps his seat at `Bravo Motorsport`.
+    - **Log:**
+      ```
+      <you> | /driver assign-bulk | Success
+        placed: 1
+        `Yuri Yashin` (<@9000000000000000048>) → Reserve in Division 1 (confirmed at once)
       ```
