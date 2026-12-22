@@ -539,7 +539,14 @@ class TeamCog(commands.Cog):
                         for s in team["seats"]
                         if s["driver_profile_id"] is not None
                     }
-                    for seat_num in range(1, team["max_seats"] + 1):
+                    # The Reserve team has no seat limit (`max_seats` is -1), so it is listed
+                    # by the seats its drivers hold; a team of the grid lists every seat.
+                    seat_numbers = (
+                        sorted(filled)
+                        if team["is_reserve"]
+                        else range(1, team["max_seats"] + 1)
+                    )
+                    for seat_num in seat_numbers:
                         uid = filled.get(seat_num)
                         if uid:
                             member = interaction.guild.get_member(int(uid)) if interaction.guild else None

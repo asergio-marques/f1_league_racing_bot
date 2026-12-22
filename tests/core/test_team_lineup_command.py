@@ -671,7 +671,6 @@ async def test_a_reserve_team_with_no_role_has_no_heading():
     assert "Reserve" not in _sent(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the text lineup never lists the drivers seated in Reserve")
 async def test_every_seated_reserve_is_listed_under_the_reserve_heading():
     """The league does not draw its lineup, and its Reserve team has a role. Division 1's Reserve
     team, whose seats have no limit (stored as -1), seats Lewis in seat 1 and Max in seat 3, seat 2
