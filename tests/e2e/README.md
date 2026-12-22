@@ -107,8 +107,8 @@ A live run is slow, so a step has to earn its place:
    spec that already tests the principle, and extend that instead. Where another spec needs the same
    action to get somewhere, it is a set-up line.
 2. **A step checks a useful outcome, or an error a league would act on.** One refusal stands for each
-   kind of mistake; how each refusal is worded is the unit tests' to check. So is test mode itself:
-   the specs use it and do not test it.
+   kind of mistake, and a mistake leagues are known to make has its own; how each refusal is worded
+   is the unit tests' to check. So is test mode itself: the specs use it and do not test it.
 3. **The change queue's first answer is never quoted.** It says the change is in hand, and the
    outcome replaces it within a second or so: quote the outcome.
 
