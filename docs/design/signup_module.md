@@ -56,9 +56,8 @@ window closed in its save for the same reason, or the next opening would make a 
 **The preferred teammate is kept as text.** `preferred_teammate`, in the draft answers and in
 `signup_records`, holds what the league reads: a picked member's display name and username as they
 stood, "Lewis (lewis44)", or what was typed for a fake driver. *Rejected:* a mention or the member's
-account id, which may read as a bare number once the member has left, and a mention would ping the
-teammate from the review panel unless suppressed; and the display name alone, which two members can
-share.
+account id, which may read as a bare number once the member has left; and the display name alone,
+which two members can share.
 
 ### Signup's own column on core's tables
 
