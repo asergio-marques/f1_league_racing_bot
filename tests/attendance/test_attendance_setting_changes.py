@@ -389,6 +389,26 @@ async def _attendance_off(db_path: str) -> None:
     await set_module_flag(db_path, "attendance", False)
 
 
+async def _without_reserves(db_path: str) -> None:
+    """The Reserve team left with no role: the league runs without reserves."""
+    async with get_connection(db_path) as db:
+        await db.execute("DELETE FROM team_role_configs WHERE team_name = 'Reserve'")
+        await db.commit()
+
+
+async def test_auto_reserve_can_be_switched_off_without_a_reserve_role(tmp_path):
+    """Auto-reserve stands at 5 points and the Reserve team has no role. Manager 77 runs
+    `/attendance config autoreserve 0` and the queue is run: it is accepted and auto-reserve is
+    disabled, which is one of the two ways out of that combination."""
+    bot, db_path = await _league(tmp_path, autoreserve_threshold=5)
+    await _without_reserves(db_path)
+
+    interaction = await _run(bot, "autoreserve", 0)
+
+    assert await _setting(db_path, "autoreserve_threshold") is None
+    assert last_said(interaction) == "✅ Auto-reserve **disabled**."
+
+
 #: Every way a command is refused: the command, the value typed, the settings it starts from,
 #: what else stands (the module off, or a season confirmed), and the reason the reply and the
 #: line must carry.
@@ -426,13 +446,21 @@ def _refusal_id(case) -> str:
 
 
 @pytest.mark.parametrize(
-    "command,value,start,state,reason", REFUSALS, ids=[_refusal_id(c) for c in REFUSALS]
+    "command,value,start,state,reason",
+    [
+        *(pytest.param(*case, id=_refusal_id(case)) for case in REFUSALS),
+        pytest.param(
+            "autoreserve", 5, {}, _without_reserves, "`/team modify team:Reserve`",
+            id="autoreserve-5-without_reserves", marks=pytest.mark.xfail(
+                strict=True, reason="#746: auto-reserve is still accepted with no Reserve role"),
+        ),
+    ],
 )
 async def test_every_refusal_of_a_setting_is_recorded_and_saves_nothing(
     tmp_path, command, value, start, state, reason
 ):
     """Attendance is on with the packaged defaults bar *start*, and *state* stands (attendance
-    switched off, or Season 1's placements confirmed); manager 77 runs the command for *value*
+    switched off, Season 1's placements confirmed, or the Reserve team left with no role); manager 77 runs the command for *value*
     and the queue is run. The reply is a refusal carrying *reason*; the log channel's only line
     is that refusal, in the reply's words; no change is queued, no audit entry written, and the
     configuration stands as it was."""

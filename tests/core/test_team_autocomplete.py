@@ -122,3 +122,47 @@ async def test_team_modify_offers_the_reserve_team_and_team_remove_does_not(comm
     choices = await autocomplete(*binding, SimpleNamespace(client=bot), "res")
 
     assert [(c.name, c.value) for c in choices] == offered
+
+
+_PLACING = (
+    "leaguebot.core.cogs.driver_cog:DriverCog.assign",
+    "leaguebot.core.cogs.driver_cog:DriverCog.move",
+    "leaguebot.core.cogs.driver_test_cog:DriverTestCog.assign",
+    "leaguebot.core.cogs.driver_test_cog:DriverTestCog.move",
+)
+_MODIFY = "leaguebot.core.cogs.team_cog:TeamCog.team_modify"
+_OFFERED = [("Reserve", "Reserve")]
+
+
+@pytest.mark.parametrize(
+    "command, reserves, offered",
+    [
+        *(pytest.param(command, True, _OFFERED, id=f"{command.split(':')[1]}-with-a-role")
+          for command in _PLACING),
+        *(pytest.param(
+            command, False, [], id=f"{command.split(':')[1]}-with-no-role",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#746: the Reserve team is still offered with no role"),
+        ) for command in _PLACING),
+        pytest.param(_MODIFY, False, _OFFERED, id="TeamCog.team_modify-with-no-role"),
+    ],
+)
+async def test_the_placing_commands_offer_the_reserve_team_only_while_it_has_a_role(
+    tmp_path, command, reserves, offered
+):
+    """The server's list holds McLaren, Red Bull and the Reserve team, with a role or with none,
+    and the manager types "res" in the team field. `/driver assign` and `/driver move`, and their
+    test mode forms, offer the Reserve team while it has a role and nothing while it has none;
+    `/team modify`, which sets the role, offers it with none."""
+    import importlib
+
+    module_name, attribute = command.split(":")
+    owner, name = attribute.split(".")
+    command_object = getattr(getattr(importlib.import_module(module_name), owner), name)
+    autocomplete = command_object._params["team"].autocomplete
+    bot = await _bot(tmp_path, reserves=reserves)
+    binding = (SimpleNamespace(bot=bot),) if getattr(autocomplete, "pass_command_binding", False) else ()
+
+    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "res")
+
+    assert [(c.name, c.value) for c in choices] == offered

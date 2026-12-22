@@ -419,8 +419,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         confirmed`; then `**Roles**` with `  Base role: <@&<Members role id>>` and
         `  Driver role: <@&<Driver role id>>`; then `**Teams**`, one line per team of the form
         ``  <full name> — `<shorthand>` → <@&<role id>>``: the eleven teams of the Fixture, in shorthand
-        order (`ALP` to `KLO`), then ``  Reserve — `Reserve` → <@&<Reserve role id>>``. No line reading
-        `⚠️ **Reserve team has no role assigned**`.
+        order (`ALP` to `KLO`), then ``  Reserve — `Reserve` → <@&<Reserve role id>>``.
       - one message per module's settings, and one headed `**Image output**`;
       - no message opening `⛔ **The configuration cannot be confirmed yet.**`;
       - last, the question, with a **✅ Confirm configuration** button:

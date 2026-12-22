@@ -654,3 +654,37 @@ async def test_the_lineup_names_each_team_by_its_full_name():
     await _lineup(cog, interaction)
 
     assert "Oracle Red Bull Racing" in _sent(interaction)
+
+
+@pytest.mark.xfail(strict=True, reason="#746: the text lineup still heads a Reserve team with no role")
+async def test_a_reserve_team_with_no_role_has_no_heading():
+    """The league does not draw its lineup, and its Reserve team has no role, so it runs without
+    reserves. Division 1 has Alpha and an empty Reserve team: the text lists Alpha and never names
+    Reserve."""
+    cog = _make_cog(
+        teams=[_team("Alpha", 1, [(1, None, None)]), _team("Reserve", -1, [])], reserves=False
+    )
+    interaction = _interaction()
+
+    await _lineup(cog, interaction)
+
+    assert "Alpha" in _sent(interaction)
+    assert "Reserve" not in _sent(interaction)
+
+
+@pytest.mark.xfail(strict=True, reason="#746: the text lineup never lists the drivers seated in Reserve")
+async def test_every_seated_reserve_is_listed_under_the_reserve_heading():
+    """The league does not draw its lineup, and its Reserve team has a role. Division 1's Reserve
+    team, whose seats have no limit (stored as -1), seats Lewis in seat 1 and Max in seat 3, seat 2
+    standing empty since a driver left it: the text names both under the Reserve heading."""
+    lewis, max_ = MagicMock(display_name="Lewis"), MagicMock(display_name="Max")
+    cog = _make_cog(teams=[
+        _team("Alpha", 1, [(1, None, None)]),
+        _team("Reserve", -1, [(1, 55, "4242"), (2, None, None), (3, 56, "4343")]),
+    ])
+    interaction = _interaction(members={4242: lewis, 4343: max_})
+
+    await _lineup(cog, interaction)
+
+    under = _sent(interaction).split("**Reserve**")[1]
+    assert "Lewis" in under and "Max" in under

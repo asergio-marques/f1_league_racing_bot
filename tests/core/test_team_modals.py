@@ -138,18 +138,35 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
     assert modal.role is not None
 
 
-@pytest.mark.parametrize("stage", [None, "ONGOING"], ids=["list-open", "list-fixed"])
+_MAY_CLEAR = "Granted to every Reserve driver. Leave it empty to clear the role."
+_STILL_CLEARS = "#746: the form still offers to clear the role once the season is ongoing"
+
+
 @pytest.mark.parametrize(
-    "role_id, held", [(111, [111]), (None, [])], ids=["holding-a-role", "holding-none"]
+    "stage, role_id, required",
+    [
+        pytest.param(None, 111, False, id="no-season-holding-a-role"),
+        pytest.param(None, None, False, id="no-season-holding-none"),
+        pytest.param("PLACEMENTS", 111, False, id="placements-holding-a-role"),
+        pytest.param("ONGOING", None, False, id="ongoing-holding-none"),
+        pytest.param("ONGOING", 111, True, id="ongoing-holding-a-role",
+                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
+        pytest.param("ONGOING_SIGNUPS", 111, True, id="ongoing-signups-holding-a-role",
+                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
+        pytest.param("ONGOING_PLACEMENTS", 111, True, id="ongoing-placements-holding-a-role",
+                     marks=pytest.mark.xfail(strict=True, reason=_STILL_CLEARS)),
+    ],
 )
-async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_id, held, stage):
-    """`/team modify team:Reserve` is run with no season live, so the team list is open, and
-    again with season 3 ongoing, its list fixed, the Reserve team holding role 111, or holding
-    none. The "Modify a team" form opens with the Role field alone, never the shorthand or the
-    full name, with the list open and with it fixed alike; the field is optional, so it may be
-    submitted empty, pre-filled with the role the Reserve team holds or empty where it holds
-    none, and its description says that leaving it empty clears the role.
-    Takes the place of "the Reserve team is sent to its own command"."""
+async def test_the_reserve_team_s_form_offers_its_role_alone_required_once_it_cannot_be_cleared(
+    stage, role_id, required
+):
+    """`/team modify team:Reserve` is run with no season live, with season 3 in Placements, or in
+    each ongoing stage, the Reserve team holding role 111 or none. The "Modify a team" form opens
+    with the Role field alone, never the shorthand or the full name, pre-filled with the role held.
+    Up to and including Placements the field is optional and its description says that leaving it
+    empty clears the role. Once the season is ongoing and a role is held, the field is required and
+    its description no longer offers clearing; holding none, it is optional still. Takes the place
+    of "the Reserve team is sent to its own command"."""
     from leaguebot.core.cogs.team_cog import TeamCog, _TeamModifyModal
     from leaguebot.core.models.season import SeasonStage
     from tests.support.undecorate import undecorate
@@ -169,8 +186,10 @@ async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_i
     assert modal.shorthand is None and modal.full_name is None
     [label] = modal.children
     assert label.component is modal.role
-    assert (label.text, label.description) == (
-        "Role", "Granted to every Reserve driver. Leave it empty to clear the role."
-    )
-    assert modal.role.required is False and modal.role.min_values == 0
-    assert [o.id for o in modal.role.default_values] == held
+    assert label.text == "Role"
+    if required:
+        assert "clear" not in label.description and "empty" not in label.description
+    elif role_id is not None or stage is None:
+        assert label.description == _MAY_CLEAR
+    assert modal.role.required is required and modal.role.min_values == int(required)
+    assert [o.id for o in modal.role.default_values] == ([] if role_id is None else [role_id])

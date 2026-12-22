@@ -897,7 +897,8 @@ async def test_advancing_a_check_in_step_replies_on_the_change_queue(
     (`advanced`), judged by no clock. The deadline's reply says only that it is on the change
     queue, never that its reserves were distributed: they are distributed only once the queue
     reaches it."""
-    cog = _make_cog(await _make_db(tmp_path))
+    db_path = await _make_db(tmp_path)
+    cog = _make_cog(db_path)
     interaction = _interaction()
 
     mocks = await _advance(cog, interaction, _entry(phase))
@@ -907,9 +908,13 @@ async def test_advancing_a_check_in_step_replies_on_the_change_queue(
     if phase == 5:
         payload |= {"replaces": None, "late": False}
     if phase == 7:
-        # The deadline carries its division and the committed seats read when it is asked (none
-        # seated here).
-        payload |= {"division_id": DIVISION_ID, "seats_at_deadline": {"committed": []}}
+        # The deadline carries its division and what the deadline's own reader gives of its seats
+        # when it is asked (none seated here).
+        from leaguebot.attendance.services.check_in.check_in_deadline import seats_at_deadline_of
+
+        seats = await seats_at_deadline_of(db_path, DIVISION_ID)
+        assert seats["committed"] == []
+        payload |= {"division_id": DIVISION_ID, "seats_at_deadline": seats}
     assert _asked(cog) == [(kind, payload, CHECK_IN_WHAT[phase], ChangeOrigin.BOT)]
     assert _replied(interaction) == CHECK_IN_ASKED[phase]
     for name in _CHECK_IN_RUNNERS:

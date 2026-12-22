@@ -327,6 +327,28 @@ async def test_a_reserve_team_with_no_seats_at_all_still_takes_a_driver(tmp_path
     assert await _seat_of(db_path) == (1, "Reserve")
 
 
+@pytest.mark.xfail(strict=True, reason="#746: a driver is still seated in a Reserve team with no role")
+async def test_a_reserve_team_with_no_role_takes_no_driver(tmp_path):
+    """The Reserve team has no role, so the league runs without reserves, though Division 1's
+    Reserve team has a free seat. Placing an Unassigned driver in it is refused, naming the
+    command that sets the role; the driver holds no seat and no assignment, and stays
+    Unassigned."""
+    from leaguebot.framework.models.refusal import Refused
+    db_path = await _make_db(tmp_path, reserve_role=False)
+
+    with pytest.raises(Refused, match="/team modify team:Reserve"):
+        await _assign(_service(db_path), team="Reserve")
+
+    assert await _seat_of(db_path) is None
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT COUNT(*) AS n FROM driver_season_assignments")
+        assert (await cursor.fetchone())["n"] == 0
+        cursor = await db.execute(
+            "SELECT current_state FROM driver_profiles WHERE id = ?", (PROFILE_ID,)
+        )
+        assert (await cursor.fetchone())["current_state"] == DriverState.UNASSIGNED.value
+
+
 # ---------------------------------------------------------------------------
 # What the placement records
 # ---------------------------------------------------------------------------
@@ -520,3 +542,23 @@ async def test_a_member_with_no_profile_pasted_twice_into_one_division_is_refuse
     assert len(faults) == 1
     assert faults[0].startswith("Line 2:")
     assert "Driver is already assigned to a team in **Division 1**." in faults[0]
+
+
+@pytest.mark.xfail(strict=True, reason="#746: a pasted line into a Reserve team with no role is still accepted")
+async def test_a_pasted_line_into_a_reserve_team_with_no_role_is_refused(tmp_path):
+    """The Reserve team has no role. Three Unassigned drivers are pasted: the first into Alpha, the
+    second into Reserve, the third into Alpha. Only line 2 is refused, by its number, naming the
+    command that sets the role."""
+    db_path = await _make_db(tmp_path, team_seats=2, reserve_role=False)
+    await _add_driver(db_path, 102)
+    await _add_driver(db_path, 103)
+
+    faults = await _judge_paste(db_path, [
+        _pasted(1, profile_id=PROFILE_ID, user_id="4242"),
+        _pasted(2, profile_id=102, user_id="4102", team="Reserve"),
+        _pasted(3, profile_id=103, user_id="4103"),
+    ])
+
+    [fault] = faults
+    assert "2" in fault.split("/team modify team:Reserve")[0]
+    assert "/team modify team:Reserve" in fault

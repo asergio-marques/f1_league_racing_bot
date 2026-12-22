@@ -340,6 +340,22 @@ class TestTeamsAndDrivers:
         assert all(d.fabricated for d in context.drivers)
         assert len({d.display_name for d in context.drivers}) == 4
 
+    @pytest.mark.xfail(
+        strict=True, reason="#746: a preview still invents reserves with no Reserve role")
+    async def test_a_league_without_reserves_is_drawn_no_reserve(self, bot, db_path):
+        """The Reserve team has no role, so the league runs without reserves. A division seats
+        nobody: Redline has two empty seats and its Reserve team two more. Its preview draws
+        Redline alone, with two invented drivers, and no Reserve team or invented reserve."""
+        season_id = await _seed_season(db_path)
+        division_id = await _seed_division(db_path, season_id, "Empty")
+        await _seed_team(db_path, division_id, "Redline", seats=2)
+        await _seed_team(db_path, division_id, "Reserve", seats=2, reserve=True)
+
+        context = await resolve_context(bot, "Empty")
+
+        assert [team.name for team in context.teams] == ["Redline"]
+        assert [driver.team_name for driver in context.drivers] == ["Redline", "Redline"]
+
     async def test_a_fabricated_driver_carries_a_nationality_where_the_league_collects(
         self, bot, db_path
     ):
