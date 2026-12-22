@@ -1007,9 +1007,10 @@ class SignupModuleService:
         snapshot: ConfigSnapshot | None = None
         if row["config_snapshot_json"]:
             d = json.loads(row["config_snapshot_json"])
-            # The snapshot stores each slot's durable identity; the display ordinal is
-            # rebuilt from chronological order, which is how get_slots derived it in the
-            # first place, so a driver mid-wizard still sees the numbers they were shown.
+            # The snapshot stores each slot's durable identity. The slots are read in
+            # chronological order, the order the availability menu lists them in and a
+            # pick is kept in; the display ordinal is rebuilt from that order, as
+            # get_slots derives it, and the wizard does not show it.
             # A snapshot written before the durable identity existed carries
             # slot_sequence_id and no slot_id: both are derived here, so it reads
             # correctly without migrating stored JSON.
