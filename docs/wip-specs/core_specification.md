@@ -93,6 +93,7 @@ it only to place it; the rules governing it belong to its own specification.
     - The check shall be made when the command is asked and again as the change starts. A channel deleted while the change waited shall be refused as no longer on the server.
     - Where the bot cannot tell, because the server is not to be had or Discord answers with an error, the channel shall not be refused and shall be set. The signup channel alone is excepted where the server is not to be had: its permissions cannot be set without the server, so the command shall fail with nothing changed and the member told to run it again.
     - Switching an output to a picture, and enabling the image module with outputs already switched on, shall judge the channels those outputs post to on every permission their use needs, Attach Files included, and refuse the change where any lacks one or is gone from the server, as the image specification sets out. This is an exception to the rule just above: here, where the bot cannot tell, nothing shall change and the member shall be told to run the command again. The channels of a module that is switched off, of a cancelled division and of a completed season are passed over. Decided 2026-11-18 (#570).
+- A list whose items carry a bullet, in any message the bot sends, shall be written as a Discord Markdown list, each item opening with a dash, which Discord shows as a bullet point; no bullet character shall be typed. Decided 2026-12-22 (#642).
 
 ### The hub
 - The hub is the one channel every member of the league may use. A league need not set one.
