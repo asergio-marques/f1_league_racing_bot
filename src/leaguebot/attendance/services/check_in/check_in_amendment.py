@@ -78,6 +78,7 @@ from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_cl
 from leaguebot.attendance.services.check_in.check_in_deadline import (
     SEATS_AT_DEADLINE,
     check_in_deadline_steps,
+    ran_reserves,
     seats_at_deadline_of,
     seats_at_deadline_on,
 )
@@ -375,6 +376,12 @@ def amendment_steps(
             taking_down.result or {}
         )
 
+    async def describe_distribute(ctx: StepContext) -> str:
+        """The deadline's first job, named for the round as it stands now: placing its reserves,
+        or closing its check-in in a league that ran without them."""
+        doing = "placing the reserves" if ran_reserves(ctx) else "closing the check-in"
+        return await named(doing + " of round {number} in **{division}**")(ctx)
+
     async def window(ctx: StepContext) -> AttendanceWindows | None:
         """The lead times the amendment's judging kept, which the call is judged against, read
         afresh where it kept none; none where attendance is off."""
@@ -478,10 +485,7 @@ def amendment_steps(
             describe=named("posting the check-in call of round {number} in **{division}** again"),
         ),
         # The jobs of a deadline, named for the round the amendment stands for.
-        DISTRIBUTE: dataclasses.replace(
-            deadline[DISTRIBUTE],
-            describe=named("placing the reserves of round {number} in **{division}**"),
-        ),
+        DISTRIBUTE: dataclasses.replace(deadline[DISTRIBUTE], describe=describe_distribute),
         CLOSE_WITHOUT_CALL: dataclasses.replace(
             deadline[CLOSE_WITHOUT_CALL],
             describe=named(

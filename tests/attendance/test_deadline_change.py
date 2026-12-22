@@ -707,7 +707,6 @@ async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#746: a league without reserves still gets the deadline's post")
 async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(tmp_path):
     """The Reserve team has no role, so the league runs without reserves. Lewis accepted round 3's
     call and Max never answered it, so Ferrari is short, and Lewis's row of the round records a
@@ -730,7 +729,6 @@ async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(t
     assert await _seat_kinds(league) == {LEWIS: FULL_TIME, MAX: FULL_TIME}
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the deadline does not go by whether the league ran reserves when it fell due")
 async def test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it(tmp_path):
     """Round 3's deadline falls while the Reserve team has no role. Before the queue reaches it, the
     Reserve team is given a role and Rhea, who had accepted the call half an hour before the
@@ -751,7 +749,6 @@ async def test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it(
     assert _sent(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the stopped job still speaks of reserves in a league without them")
 async def test_closing_the_check_in_of_a_league_without_reserves_cannot_be_discarded(tmp_path):
     """The Reserve team has no role. The save of round 3's deadline fails and stops the queue at
     `distribute`. The log channel's notice names the job as closing the check-in of round 3 in

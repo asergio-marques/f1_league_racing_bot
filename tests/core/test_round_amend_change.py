@@ -1690,9 +1690,7 @@ _NAMED_JOBS = [
     pytest.param("its deadline passed while the save stood stopped", "distribute",
                  "placing the reserves of round 3 in **Pro**", id="distribute"),
     pytest.param("its deadline passed so, in a league without reserves", "distribute",
-                 "closing the check-in of round 3 in **Pro**", id="distribute without reserves",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#746: the job still speaks of reserves in a league without them"))),
+                 "closing the check-in of round 3 in **Pro**", id="distribute without reserves"),
     pytest.param("its call gone before its deadline was run", "close_without_call",
                  "closing the check-in of round 3 in **Pro**, which has no call",
                  id="close_without_call"),
