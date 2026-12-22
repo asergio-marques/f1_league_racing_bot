@@ -251,6 +251,18 @@ def converter_available(*, use_cache: bool = True) -> bool:
     return find_converter(use_cache=use_cache) is not None
 
 
+def converter_environment() -> dict[str, str]:
+    """The environment to start the converter in: the bot's own, with the desktop's message bus
+    disabled.
+
+    Inkscape registers itself on that bus as it starts, and copies started together crash there
+    (``Gio::DBus::Error``), so on a host with a desktop session two pictures drawn at once could
+    fail. The variable is set to ``disabled:`` rather than removed: with it absent the bus is still
+    found, and the copies crash as often.
+    """
+    return {**os.environ, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+
+
 def converter_absent_message() -> str:
     """The fatal, module-wide notice for a missing rasteriser (FR-008)."""
     return (
@@ -395,6 +407,7 @@ def rasterise(svg: bytes, destination: Path, canvas: tuple[int, int]) -> Path:
             capture_output=True,
             timeout=_RASTERISE_TIMEOUT_SECONDS,
             check=False,
+            env=converter_environment(),
         )
     except subprocess.TimeoutExpired as exc:
         raise RasterisationError(

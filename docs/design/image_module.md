@@ -633,6 +633,9 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   league's typing and a CSS selector (`svg_palette`).
 - **A palette is a stylesheet, not CSS custom properties**, which the rasteriser rejects
   (`svg_palette`'s module docstring).
+- **Inkscape is started with the desktop's message bus disabled**, not merely unset, as copies
+  started together crash there (`converter_environment`,
+  `test_inkscape_is_started_off_the_desktop_bus`).
 - **Layers 2 and 3 skip an empty catalogue rather than pass it**, so no template is reported checked
   more deeply than it was (`image_catalogues`, `image_validity_service`).
 - **The portrait register is written around the file**, claimed before and removed after

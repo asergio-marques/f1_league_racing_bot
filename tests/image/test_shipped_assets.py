@@ -145,7 +145,10 @@ def _png_size(data: bytes) -> tuple[int, int]:
 @pytest.mark.parametrize("name", ["other.svg", "mystery.svg", "fallback.svg"])
 def test_the_shipped_flags_rasterise_to_a_three_by_two_png(tmp_path, name):
     """The browser hides what the rasteriser exposes, so this asserts on real pixels."""
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
 
     source = PROJECT_ROOT / packaged_directory_for("flag") / name
     out = tmp_path / f"{name}.png"
@@ -160,6 +163,7 @@ def test_the_shipped_flags_rasterise_to_a_three_by_two_png(tmp_path, name):
         ],
         check=True,
         capture_output=True,
+        env=converter_environment(),
         timeout=120,
     )
 
@@ -176,7 +180,10 @@ def test_other_svg_actually_draws_something(tmp_path):
     Nothing here asserts *what* is drawn — only that the globe is not, say, entirely
     outside the viewBox, which no amount of reading the markup reliably catches.
     """
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
 
     source = PROJECT_ROOT / packaged_directory_for("flag") / "other.svg"
     out = tmp_path / "other.png"
@@ -191,6 +198,7 @@ def test_other_svg_actually_draws_something(tmp_path):
         ],
         check=True,
         capture_output=True,
+        env=converter_environment(),
         timeout=120,
     )
 

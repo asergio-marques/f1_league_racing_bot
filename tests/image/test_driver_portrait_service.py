@@ -948,7 +948,10 @@ def test_inkscape_draws_a_wrapped_portrait_referenced_as_an_external_file(tmp_pa
     """
     import subprocess
 
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
 
     # A red square, so a drawn portrait is unmistakably different from a blank one.
     red_png = base64.b64decode(
@@ -979,6 +982,7 @@ def test_inkscape_draws_a_wrapped_portrait_referenced_as_an_external_file(tmp_pa
             ],
             check=True,
             capture_output=True,
+            env=converter_environment(),
         )
         return out.read_bytes()
 
@@ -1016,7 +1020,10 @@ def test_a_non_square_portrait_is_cropped_to_its_centre_and_stays_inside_its_box
     import subprocess
     import zlib
 
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
 
     def _png(*pixels: tuple[int, int, int]) -> bytes:
         """A 1-row PNG of *pixels*, built here so the test carries no image dependency."""
@@ -1064,6 +1071,7 @@ def test_a_non_square_portrait_is_cropped_to_its_centre_and_stays_inside_its_box
         ],
         check=True,
         capture_output=True,
+        env=converter_environment(),
     )
 
     from PIL import Image
@@ -1095,7 +1103,10 @@ def test_a_wrapped_portrait_survives_the_whole_fill_and_render_path(tmp_path):
     """
     import subprocess
 
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
     from leaguebot.image.utils.svg_fill import FillSpec, fill
     from leaguebot.image.utils.svg_document import parse_svg_bytes
 
@@ -1134,6 +1145,7 @@ def test_a_wrapped_portrait_survives_the_whole_fill_and_render_path(tmp_path):
         ],
         check=True,
         capture_output=True,
+        env=converter_environment(),
     )
     assert out.is_file() and out.stat().st_size > 0
 

@@ -557,7 +557,10 @@ def test_a_relative_href_draws_exactly_what_a_missing_one_draws(tmp_path):
     import subprocess
 
     from leaguebot.image.models.image_constants import packaged_directory_for
-    from leaguebot.image.services.render.image_render_service import find_converter
+    from leaguebot.image.services.render.image_render_service import (
+        converter_environment,
+        find_converter,
+    )
     from leaguebot.framework.utils.paths import PROJECT_ROOT
 
     asset = PROJECT_ROOT / packaged_directory_for("flag") / "other.svg"
@@ -584,6 +587,7 @@ def test_a_relative_href_draws_exactly_what_a_missing_one_draws(tmp_path):
             ],
             check=True,
             capture_output=True,
+            env=converter_environment(),
         )
         return out.read_bytes()
 
