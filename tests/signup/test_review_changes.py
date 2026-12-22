@@ -284,7 +284,6 @@ def _answered(press: Any) -> str:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_approve_saves_grants_the_role_and_tells_the_driver_as_jobs(tmp_path):
     """Manager 77 presses Approve on Kimi's review panel. At once they are answered privately
     that the approval is under way; Kimi is still awaiting approval and holds no role. When the
@@ -538,7 +537,6 @@ async def test_the_closing_s_deletion_survives_the_disarm_whichever_lane_runs_fi
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_request_changes_deletes_the_reason_and_posts_the_choices_as_jobs(tmp_path):
     """Manager 77 pressed Request Changes on Kimi's review panel and types "Lap times look
     mistyped" in his channel. The reason is not deleted at once, and a `signup.request_changes`

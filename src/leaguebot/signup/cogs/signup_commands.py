@@ -67,8 +67,8 @@ DAY_CHOICES = [
 @dataclass(frozen=True)
 class SignupDriver:
     """The driver `/signup cancel` acts on: the account they use now, and the name the command
-    calls them by (a member's mention, a fake driver's test name). No member is carried: a fake
-    driver has none."""
+    calls them by (a member's mention, or in test mode their name in code, a fake driver's test
+    name). No member is carried: a fake driver has none."""
 
     account: str
     name: str
@@ -623,9 +623,9 @@ async def signup_close(bot: LeagueBot, interaction: discord.Interaction) -> None
         # A fake driver is no member of the server: named by its test name, never its number.
         fake = await fake_name_of(bot.db_path, uid)
         if fake is not None:
-            return fake
+            return as_written(fake)
         member = _guild.get_member(int(uid)) if _guild else None
-        return member.display_name if member else uid
+        return as_written(member.display_name) if member else uid
 
     returned: list[str] = []
     kept: list[str] = []

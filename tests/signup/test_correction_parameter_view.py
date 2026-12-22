@@ -330,7 +330,6 @@ async def test_a_choice_that_loses_the_race_to_the_request_ending_is_refused(tmp
     assert await _changes_of(league, RECOLLECT_KIND) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_choice_writes_one_line_naming_the_parameter(tmp_path):
     """Manager 77 presses "Platform" on Kimi's correction panel while the request is still
     open. Once the queue runs, Kimi is sent back to the platform question, and one line records

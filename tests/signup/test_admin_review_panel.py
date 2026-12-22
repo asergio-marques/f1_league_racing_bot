@@ -586,7 +586,6 @@ REJECT_LAPSED = (
 
 
 @pytest.mark.parametrize("button,label", NEGATIVE, ids=NEGATIVE_IDS)
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_the_negative_buttons_write_their_press_line_and_park_the_press(
     tmp_path, button, label
 ):

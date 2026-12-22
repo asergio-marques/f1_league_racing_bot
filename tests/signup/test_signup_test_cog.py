@@ -189,9 +189,7 @@ async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
 _START_REFUSALS = [
     pytest.param("real", f"<@{LEWIS}>",
                  "**`Lewis`** is a real driver: only a fake driver is signed up this way.",
-                 id="a real driver",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#901: signup's messages do not yet give names in code")),
+                 id="a real driver"),
     pytest.param("closed", f"<@{MOCK}>", "Signups are closed.", id="signups closed"),
     pytest.param("PENDING_SIGNUP_COMPLETION", f"<@{MOCK}>",
                  f"**{MOCK_NAME}** already has a signup in progress.", id="its signup under way"),
@@ -276,7 +274,6 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
     assert fake_payload == {**real_payload, "user_id": str(MOCK)}
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_refused_cancel_names_the_driver_in_code(tmp_path):
     """Test mode is on. Admin runs the test-mode `/signup cancel` of Lewis, a real driver placed in
     a seat. The reply refuses it, giving Lewis's name in code, and the log channel takes the

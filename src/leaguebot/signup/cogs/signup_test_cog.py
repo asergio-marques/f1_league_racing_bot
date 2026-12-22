@@ -43,6 +43,7 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.signup.cogs import signup_commands
 from leaguebot.signup.services.wizard_changes import START
+from leaguebot.utils.messages import as_written
 
 #: What a command is refused with while test mode is off.
 TEST_MODE_OFF_REFUSAL = (
@@ -270,7 +271,8 @@ class SignupTestCog(commands.Cog):
         await signup_commands.signup_cancel(
             self.bot, interaction,
             signup_commands.SignupDriver(
-                reference.discord_user_id, await self._name_of(interaction, reference)
+                reference.discord_user_id,
+                as_written(await self._name_of(interaction, reference)),
             ),
         )
 
@@ -295,7 +297,7 @@ class SignupTestCog(commands.Cog):
         if not reference.is_test_driver:
             name = await self._name_of(interaction, reference)
             await refuse(
-                interaction, NOT_A_FAKE_DRIVER.format(name=name), what=describe(interaction)
+                interaction, NOT_A_FAKE_DRIVER.format(name=as_written(name)), what=describe(interaction)
             )
             return
         await self.bot.change_queue.ask(

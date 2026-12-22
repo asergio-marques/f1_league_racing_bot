@@ -264,7 +264,6 @@ async def test_a_restart_reverts_even_within_the_five_minutes(tmp_path):
     assert await _state(league) == "PENDING_ADMIN_APPROVAL"
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_restart_mentions_the_admin_who_requested_the_correction(tmp_path):
     """Manager 77 asked for a correction of Kimi's signup and the bot restarted before a
     parameter was chosen. When the queue runs the lapse, 77 is mentioned in Kimi's channel and
@@ -278,7 +277,6 @@ async def test_a_restart_mentions_the_admin_who_requested_the_correction(tmp_pat
     assert CORRECTION_LAPSE in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_restart_says_that_the_bot_restarted(tmp_path):
     """The two lapse reasons read differently, so a manager knows which happened: the notice a
     restart's lapse posts in Kimi's channel says the bot restarted and gives his name in code, and
@@ -346,7 +344,6 @@ async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier
 # ── The ordinary five-minute lapse ────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
     """Manager 77 asked for a correction of Kimi's signup and chose no parameter within five
     minutes of the choices appearing. When the timer's lapse runs Kimi is back awaiting review,
@@ -448,7 +445,6 @@ async def _signup_close_press(league: SeasonLeague) -> Any:
     return press
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_the_close_confirmation_counts_a_driver_awaiting_a_correction_parameter(tmp_path):
     """Kimi awaits a correction parameter and manager 77 runs `/signup close`. Parked alone, he
     used to let the window shut with no confirmation at all: the confirmation counts him among
@@ -484,7 +480,6 @@ def _review_panels_standing(league: SeasonLeague) -> list[Any]:
             if type(message.view).__name__ == "AdminReviewView"]
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse(tmp_path):
     """Kimi's correction lapses and Discord refuses the fresh review panel in his channel, so the
     queue stops at `post_panel`. A league admin's Discard on it is refused, saying Kimi would
@@ -519,7 +514,6 @@ async def test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse
     assert CORRECTION_LAPSE in league.log(), league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_the_lapse_itself_cannot_be_discarded(tmp_path):
     """Kimi's correction lapses, but the save returning him to the approval queue fails, so the
     queue stops at `lapse`. A league admin's Discard on it is refused, saying Kimi would be left
@@ -570,7 +564,6 @@ LAPSE_CHANNEL_GONE = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_lapse_whose_channel_is_gone_ends_the_signup(tmp_path):
     """Manager 77 asked for a correction of Kimi's signup, and Kimi's signup channel 6405 is then
     deleted. The five minutes run out and the queue runs: the lapse returns Kimi to the approval
@@ -599,7 +592,6 @@ async def test_a_lapse_whose_channel_is_gone_ends_the_signup(tmp_path):
     assert log.count(CHANNEL_GONE_LINE) == 1, log
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_lapse_whose_server_is_out_of_cache_stops_rather_than_passing_the_driver_over(
     tmp_path,
 ):

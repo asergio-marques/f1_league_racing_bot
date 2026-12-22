@@ -91,7 +91,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import SIGNUP_ANSWER, parse_nationality
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, refusal_line
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import as_written, chunk_message
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import (
@@ -459,11 +459,11 @@ def _judge_pick(picked: PickedMember | None) -> Accepted | Refused:
         ))
     if not picked.holds_base_role:
         return _refused(step, (
-            f"**{picked.display_name}** does not hold the league's base role, so they cannot be "
+            f"**{as_written(picked.display_name)}** does not hold the league's base role, so they cannot be "
             "your preferred teammate. Pick another member, or press **No Preference**."
         ))
     name = f"{picked.display_name} ({picked.username})"
-    return Accepted({"preferred_teammate": name}, line=f"Preferred teammate: {name}")
+    return Accepted({"preferred_teammate": name}, line=f"Preferred teammate: {as_written(name)}")
 
 
 async def _picked_member(
@@ -545,8 +545,10 @@ def _next(wizard: SignupWizardRecord, accepted: Accepted) -> tuple[str, WizardSt
 
 
 def _owner(display_name: str | None, user_id: int | str) -> str:
-    """Whose wizard a line names: "Alex's", or "<@id>'s" where no name is to be had."""
-    return f"{display_name}'s" if isinstance(display_name, str) and display_name else f"<@{user_id}>'s"
+    """Whose wizard a line names: "`Alex`'s", or "<@id>'s" where no name is to be had."""
+    if isinstance(display_name, str) and display_name:
+        return f"{as_written(display_name)}'s"
+    return f"<@{user_id}>'s"
 
 
 def _what(step: str, owner: str) -> str:

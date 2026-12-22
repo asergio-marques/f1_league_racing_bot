@@ -327,7 +327,6 @@ async def test_a_typed_answer_while_its_turn_waits_is_turned_away_with_a_note_an
     assert (await _draft(league))["nationality"] == "British"
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_typed_answer_refused_is_answered_by_its_job_and_recorded(tmp_path):
     """Kimi types "Klingon" at the nationality question. Nothing is posted at once. When the
     queue runs, the job answers in his channel that the nationality is invalid, the refusal is
@@ -491,7 +490,6 @@ _TEAMMATE_STEP = "COLLECTING_PREFERRED_TEAMMATE"
 _NO_BASE_ROLE = "does not hold the league's base role"
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refused(tmp_path):
     """Kimi, at the teammate question, picks Lewis, who holds the league's base role; the pick is
     taken in hand. Lewis loses the role before its turn comes. When the queue runs Kimi is told
@@ -1157,7 +1155,6 @@ async def test_a_league_admin_picks_a_fake_driver_s_availability_on_its_menu(tmp
     assert f"<@{ADMIN_ID}>" in answered and MOCK_NAME in answered, answered
 
 
-@pytest.mark.xfail(strict=True, reason="#901: signup's messages do not yet give names in code")
 async def test_a_stale_press_on_a_fake_driver_s_wizard_refused_as_it_runs_names_it_by_its_test_name(
     tmp_path,
 ):
@@ -1458,16 +1455,8 @@ def _lapse_detail(league: SeasonLeague) -> str:
         _submitted_at_length, _press_cancel,
         id="after part of his divided panel is posted, he withdraws",
     ),
-    pytest.param(
-        _lapsed, _press_cancel, id="after his correction lapses, he withdraws",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#901: signup's messages do not yet give names in code"),
-    ),
-    pytest.param(
-        _lapsed, _leave, id="after his correction lapses, he leaves",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#901: signup's messages do not yet give names in code"),
-    ),
+    pytest.param(_lapsed, _press_cancel, id="after his correction lapses, he withdraws"),
+    pytest.param(_lapsed, _leave, id="after his correction lapses, he leaves"),
 ])
 async def test_a_withdrawn_driver_s_panel_is_no_longer_owed(tmp_path, waiting, going):
     """Kimi is owed a review panel in his channel (*waiting*: his signup just submitted, or his
