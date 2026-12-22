@@ -291,7 +291,6 @@ def test_more_teams_than_blocks_is_fatal_and_names_the_teams():
     assert "2 team blocks" in message
 
 
-@pytest.mark.xfail(strict=True, reason="#901: a name holding a backtick breaks the code it is given in")
 def test_more_drivers_than_slots_is_fatal_and_names_the_drivers():
     """FR-012. The drivers, not the seats: a driver is what would be dropped. Red Bull seats Ann,
     Ben and "C`al" and the template draws two: the refusal names C`al as he writes it, in code

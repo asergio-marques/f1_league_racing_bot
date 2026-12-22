@@ -378,7 +378,6 @@ RACE_PASTE_MAX_NO_LAP = (
     ],
 )
 @pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
-@pytest.mark.xfail(strict=True, reason="#901: the override refusals do not yet give the driver's name in code")
 async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     tmp_path, monkeypatch, paste, told, round_format, named,
 ):

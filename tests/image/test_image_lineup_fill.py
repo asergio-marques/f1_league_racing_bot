@@ -175,7 +175,6 @@ def test_reserve_slots_beyond_the_drivers_are_treated_as_unoccupied_seats():
     assert "reserve_driver_4_flag" in spec.remove
 
 
-@pytest.mark.xfail(strict=True, reason="#901: a name holding a backtick breaks the code it is given in")
 def test_reserve_drivers_beyond_the_slots_are_fatal_and_name_them():
     """Three reserves, the third named "R`3", on a template drawing two: the refusal names R`3 as
     he writes it, in code his own backtick does not break."""

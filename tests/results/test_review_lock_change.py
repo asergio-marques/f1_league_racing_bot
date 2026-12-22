@@ -114,7 +114,6 @@ def _lane(change: dict[str, Any]) -> str:
     return change.get("lane") or "league"
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the locked-channel warning does not yet give the name in code")
 async def test_a_message_in_a_locked_channel_is_deleted_and_warned_as_jobs(tmp_path):
     """Alex types in round 3's submission channel while its penalty review is open. Nothing is
     deleted or posted at once; a lock change is asked on round 3's lane. When it runs, his

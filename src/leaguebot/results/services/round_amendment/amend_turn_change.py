@@ -63,6 +63,7 @@ from leaguebot.results.services.module.attendance_hook import AttendanceAfterRev
 from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.utils.messages import as_written
 from leaguebot.results.services.round_amendment.amend_changes import (
     ARM_LAPSE,
     COMMAND,
@@ -353,7 +354,9 @@ def turn_steps(
             if not in_paste or no_lap:
                 guild = await league_guild(ctx.bot)
                 member = None if guild is None else guild.get_member(int(fl_override))
-                name = member.display_name if member is not None else str(fl_override)
+                name = (
+                    as_written(member.display_name) if member is not None else str(fl_override)
+                )
                 if not in_paste:
                     return refused(
                         f"❌ Amendment rejected — FL override **{name}** is not in the submitted "
