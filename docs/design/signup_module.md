@@ -142,17 +142,17 @@ counts it from the earlier answers as the question is posted. A correction is to
 `_is_correction` mark, set as the choice is made, and `question_heading` then gives the question's
 name alone.
 
-**The teammate question has two forms.** A real driver picks a member on Discord's member menu
-(`PickTeammateView`), and a fake driver's teammate is typed (`NoPreferenceTeammateView`), a fake
-driver being no member of the server. Both carry No Preference and Cancel Signup.
-`build_step_view`, `_prompt_for_state` and `judge_answer` are told whether the driver is a fake
-driver and choose the view, the wording and whether typing answers. The teammate step is one of
-`_BUTTON_ONLY_STATES`, which only moves a member's typing, so the league admin answering for a
-fake driver still types. *Rejected:* typing for a real driver, with the name matched to a member,
-which still leaves a misspelt or ambiguous name; the menu for a fake driver's wizard, which could
-only name a member of the server; and a select the bot fills with the base role's holders, which
-Discord caps at 25 options. Discord's member menu cannot be limited to a role, so the pick is
-judged instead.
+**The teammate question has two forms,** as the specification's "Wizard flow" has it. A real driver
+picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
+(`NoPreferenceTeammateView`), as the core specification's "Fake drivers and rosters" has it, a fake
+driver being no member of the server. Both carry No Preference and Cancel Signup. `build_step_view`,
+`_prompt_for_state` and `judge_answer` are told whether the driver is a fake driver and choose the
+view, the wording and whether typing answers. The teammate step is one of `_BUTTON_ONLY_STATES`,
+which only moves a member's typing, so the league admin answering for a fake driver still types.
+*Rejected:* typing for a real driver, with the name matched to a member, which still leaves a
+misspelt or ambiguous name; the menu for a fake driver's wizard, which could only name a member of
+the server; and a select the bot fills with the base role's holders, which Discord caps at 25
+options. Discord's member menu cannot be limited to a role, so the pick is judged instead.
 
 **The wizard asks against a frozen copy of the configuration.** `config_snapshot_json` is taken as
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
@@ -440,7 +440,7 @@ is told.
 | `signup.start`, `signup.end`, `signup.submit` | league | Sign Up, and `/signup start` for a fake driver; Cancel Signup, a Reject reason, a manager's `/signup cancel`, the 24 hours, a channel found gone; the last answer |
 | `signup.approve`, `signup.request_changes`, `signup.correction.choose`, `signup.correction.lapse` | league | the review's buttons; the five minutes' timer and the restart |
 | `signup.member_left` | league | the member-remove listener |
-| `signup.answer`, `signup.panel`, `signup.choices`, `signup.recollect`, `signup.closing`, `signup.reason.delete`, `signup.channel.delete` | the driver's, `channel:<id>` | a typed answer or a wizard button; asked back by the league's changes; the held channel's 24 hours |
+| `signup.answer`, `signup.panel`, `signup.choices`, `signup.recollect`, `signup.closing`, `signup.reason.delete`, `signup.channel.delete` | the driver's, `channel:<id>` | a typed answer, or a wizard button or menu; asked back by the league's changes; the held channel's 24 hours |
 
 Signup also contributes jobs to changes core owns, through the hooks of a season's end and a
 driver's account changed (below).
@@ -881,9 +881,10 @@ A driver's status and profile through `DriverService`, the accounts a driver hol
 `accounts_of_profile`, drivers by state through `drivers_in_states`, the live season's stage through
 `live_season_stage_on`, the league's roles and tiers through `ConfigService`, and the track registry
 through `track_service`. The base role is also what decides who may be picked as a preferred
-teammate, read as the pick is judged, the member themself being asked of the league's server
-(`league_guild`). A league manager's tier at the review's buttons is `_may_review_signup`'s
-one question of core's `is_league_manager` ("Errors and failures", below).
+teammate, as the specification's "Wizard flow" has it, read as the pick is judged, the member
+themself being asked of the league's server (`league_guild`). A league manager's tier at the
+review's buttons is `_may_review_signup`'s one question of core's `is_league_manager` ("Errors and
+failures", below).
 
 ### The dependency table and the image module
 
@@ -949,8 +950,8 @@ six places as `architecture.md` words them.
   after returning its drivers still tells each and closes their channels once;
 - **a close time, an expiry, a correction's lapse or a hold that fell due** is caught up, as above;
 - **a signup whose channel was deleted** while the bot was down is ended;
-- **the buttons and the teammate menu** of every signup view answer again, each registered as a
-  persistent view.
+- **the buttons and the teammate menu** of every signup view answer again, through the persistent
+  views registered at start-up.
 
 ---
 
