@@ -212,8 +212,6 @@ class WizardService:
         signup_module_service: "SignupModuleService",
         *,
         change_queue: "ChangeQueue",
-        config: "ConfigService",
-        drivers: "DriverService",
         bot: "LeagueBot",
     ) -> None:
         self._db_path = db_path
@@ -223,10 +221,6 @@ class WizardService:
         # Handed the change queue when it is built, for the changes it asks
         # (docs/design/architecture.md, "Services stay attached to the bot, and are built in one place").
         self._change_queue = change_queue
-        # Handed with the rest; nothing here reads them, `build_step_view` being handed its own.
-        self._config = config
-        self._drivers = drivers
-
         self._bot = bot
 
     # ------------------------------------------------------------------
