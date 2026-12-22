@@ -30,6 +30,7 @@ _NOT_PLACING = (
     "holds a confirmed seat."
 )
 _NO_SEAT = "⛔ **McLaren** in this division has no available seats."
+_NO_PROFILE = "⛓ No driver profile found for **`Oscar`**."
 _TEST_MODE = (
     "⛔ Test mode is active — a real driver cannot be assigned to a team. Turn it off with "
     "`/test-mode toggle` first."
@@ -144,6 +145,10 @@ async def _fill_mclaren(league):
 
 async def _turn_test_mode_on(league):
     await league.set_test_mode(True)
+
+
+async def _turn_signup_on(league):
+    await league.switch("signup", True)
 
 
 _STANDINGS_FULL = (
@@ -295,6 +300,11 @@ async def _placements_and_profiles(league):
         pytest.param(
             _ongoing, 101, _end_the_races, _NOT_PLACING, id="seated-the-races-ended",
         ),
+        pytest.param(
+            _placing, 108, _turn_signup_on, _NO_PROFILE, id="no-profile-signup-switched-on",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: driver replies do not yet give names in code"),
+        ),
     ],
 )
 async def test_a_driver_assignment_is_judged_again_as_it_starts(
@@ -306,16 +316,19 @@ async def test_a_driver_assignment_is_judged_again_as_it_starts(
     placed in McLaren's last free seat, test mode is turned on, or the image module comes to
     answer that the driver standings template cannot draw another driver. Or the season is
     ongoing, Lewis confirmed at Ferrari in Pro, the league admin runs `/driver assign` of Lewis to
-    McLaren in Am, and before the queue runs it the season's races end (Pending completion). The
-    queue runs. The assignment is refused as it starts, in the words it would meet at the ask, its
-    acknowledgement updated to them: "`/driver assign` is available only while the season is in
-    placements, or mid-season while the drivers of a closed signup window are being placed or for
-    a driver who already holds a confirmed seat.", "**McLaren** in this division has no available
-    seats.", "Test mode is active — a real driver cannot be assigned to a team. Turn it off with
-    `/test-mode toggle` first." or the image module's own words for the template's problem and
-    its remedy, between them "The driver was **not** assigned.". Every placement and every
-    profile stand as the meanwhile left them, no audit entry is written, no role is touched, no
-    lineup posted, the log channel holds the refusal alone, and the queue is not stopped."""
+    McLaren in Am, and before the queue runs it the season's races end (Pending completion). Or the
+    season is in Placements with the signup module off, the league admin runs `/driver assign` of
+    Oscar, a member holding no profile, to McLaren in Am, and before the queue runs it the signup
+    module is switched on. The queue runs. The assignment is refused as it starts, in the words it
+    would meet at the ask, its acknowledgement updated to them: "`/driver assign` is available only
+    while the season is in placements, or mid-season while the drivers of a closed signup window
+    are being placed or for a driver who already holds a confirmed seat.", "**McLaren** in this
+    division has no available seats.", "Test mode is active — a real driver cannot be assigned to a
+    team. Turn it off with `/test-mode toggle` first.", the image module's own words for the
+    template's problem and its remedy, between them "The driver was **not** assigned.", or "No
+    driver profile found for **`Oscar`**.". Every placement and every profile stand as the
+    meanwhile left them, no audit entry is written, no role is touched, no lineup posted, the log
+    channel holds the refusal alone, and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines
@@ -400,7 +413,6 @@ async def _ongoing_standings_full(tmp_path):
 _NOT_SIGNED_UP_REFUSED = (
     "⛔ Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up)."
 )
-_NO_PROFILE = "⛓ No driver profile found for **`Oscar`**."
 #: Nico's current account, gone from the server, and a past account of his still in it.
 _NICO, _NICO_PAST = 109, 110
 _PAST_ACCOUNT_GONE = (

@@ -856,15 +856,22 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
             marks=pytest.mark.xfail(
                 strict=True, reason="#901: driver replies do not yet give names in code"),
         ),
+        pytest.param(
+            _signup_on, [(2, "No driver profile found for **`Oscar`**.")],
+            id="the-signup-module-switched-on",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: driver replies do not yet give names in code"),
+        ),
     ],
 )
 async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, refused):
     """The season is in Placements. The league admin pastes Valtteri into McLaren in Am and Oscar
     (a member holding no profile, the signup module off) into Williams in Am and is acknowledged;
-    before the queue runs it, Max takes McLaren's last free seat, or the season's placements are
-    approved. The queue runs. The paste is refused as it starts, its reply updated to name each
-    refused line by its number and say why: line 1, McLaren has no seat free; or line 1, Valtteri,
-    and line 2, Oscar, each "holds no confirmed seat, and is placed only while the season is in
+    before the queue runs it, Max takes McLaren's last free seat, the season's placements are
+    approved, or the signup module is switched on. The queue runs. The paste is refused as it
+    starts, its reply updated to name each refused line by its number and say why: line 1, McLaren
+    has no seat free; line 2, "No driver profile found for **`Oscar`**."; or line 1, Valtteri, and
+    line 2, Oscar, each "holds no confirmed seat, and is placed only while the season is in
     placements, or mid-season while the drivers of a closed signup window are being placed.";
     nobody is placed, Oscar is given no profile, no audit entry is written, and the queue is not
     stopped."""
