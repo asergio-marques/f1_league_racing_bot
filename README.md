@@ -1773,7 +1773,7 @@ After them come the drivers still in review — awaiting approval, or correcting
 
 A fake driver left Unassigned is listed by its test name, with the answers its signup gave.
 
-Each driver's block carries their platform, driver type, lap total, **availability**, preferred teams (by their full names, as the driver was offered them), preferred teammate and any notes. Each driver's display name and preferred teammate are shown in code, as they are written. Availability names every slot the driver picked, in your own chronological slot order — none are elided, however many they ticked. A driver who picked none shows an em dash, and an answer naming a slot you have since removed reads `Unknown slot`.
+Each driver's block carries their platform, driver type, lap total, **availability**, preferred teams (by their full names, as the driver was offered them), preferred teammate and any notes. Each driver's display name and preferred teammate are shown in code, as they are written. Availability names every slot the driver picked, in your own chronological slot order — none are elided, however many they ticked. A driver who picked none shows an em dash, and an answer naming a slot you have since removed reads `Unknown slot`. A driver who named no preferred teammate shows `N/A`.
 
 #### `/signup unassigned export` — Export Unassigned drivers to CSV
 *Access: League manager*
