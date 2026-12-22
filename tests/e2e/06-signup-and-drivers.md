@@ -51,8 +51,8 @@ to 9000000000000000045, so the four created at step 4 are given the IDs below.
 | 9000000000000000050 | Vito Vargas | `sign-up-bulk`, step 29 | turned down with `/driver reject` |
 
 Division 2 has three racing seats free (`BRV` empty, one in `CHL`) and four drivers are approved,
-so one is turned down rather than seated in Reserve: a reserve seat is made on demand, but a third
-reserve may outgrow the lineup template's reserve block, which would withhold the confirmation.
+so one is turned down. Step 37 gives Division 1 a third reserve, its seat made on demand; the packaged
+lineup template has room for ten.
 
 **A signup channel** is made for each driver, named from its test name: lower-cased, every
 character but a letter, a digit, `_` and `-` made `-`, then `-signup`
