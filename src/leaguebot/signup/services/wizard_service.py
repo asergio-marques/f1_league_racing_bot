@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.framework.utils.league_bot import LeagueBot
 
+    from leaguebot.signup.models.signup_module import AvailabilitySlot
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
 log = logging.getLogger(__name__)
@@ -127,14 +128,17 @@ def build_step_view(
     config: "ConfigService",
     drivers: "DriverService",
     fake: bool = False,
+    slots: "Sequence[AvailabilitySlot]" = (),
 ) -> discord.ui.View:
     """The view that answers the wizard's question at *state*, for the driver *discord_user_id*,
     handed the change queue, *signup*, the signup service it finds the wizard through, and
     *config* and *drivers*, with which it judges who may answer (`may_answer`). *fake* says the
-    driver is a fake driver, whose teammate is typed rather than picked."""
+    driver is a fake driver, whose teammate is typed rather than picked. *slots* are the time
+    slots the availability question's menu lists."""
     from leaguebot.signup.services.signup_views import (  # lazy import — avoid circular
         WithdrawButtonView,
         PlatformButtonView,
+        PickAvailabilityView,
         DriverTypeButtonView,
         PreferredTeamsButtonView,
         NoPreferenceTeammateView,
@@ -144,6 +148,8 @@ def build_step_view(
     handed: dict[str, Any] = {"signup": signup, "config": config, "drivers": drivers}
     if state == WizardState.COLLECTING_PLATFORM:
         return PlatformButtonView(discord_user_id, queue, **handed)
+    if state == WizardState.COLLECTING_AVAILABILITY:
+        return PickAvailabilityView(discord_user_id, queue, slots=slots, **handed)
     if state == WizardState.COLLECTING_DRIVER_TYPE:
         return DriverTypeButtonView(discord_user_id, queue, **handed)
     if state == WizardState.COLLECTING_PREFERRED_TEAMS:
@@ -358,6 +364,7 @@ class WizardService:
     #: typing, and a fake driver is no member.
     _BUTTON_ONLY_STATES = frozenset({
         WizardState.COLLECTING_PLATFORM,
+        WizardState.COLLECTING_AVAILABILITY,
         WizardState.COLLECTING_DRIVER_TYPE,
         WizardState.COLLECTING_PREFERRED_TEAMS,
         WizardState.COLLECTING_PREFERRED_TEAMMATE,
@@ -391,14 +398,9 @@ class WizardService:
         if state == WizardState.COLLECTING_PLATFORM_ID:
             return heading("Platform ID") + "Enter your platform username / gamertag."
         if state == WizardState.COLLECTING_AVAILABILITY:
-            slot_lines = "\n".join(
-                f"  `{s.slot_sequence_id}` — {s.display_label}" for s in snapshot.slots
-            )
             return (
                 heading("Availability") +
-                "Available slots:\n"
-                + slot_lines
-                + "\nEnter the IDs of the slots you can attend (e.g. `1 3 5`)."
+                "Pick every time slot you can attend from the menu below."
             )
         if state == WizardState.COLLECTING_DRIVER_TYPE:
             return heading("Driver Type") + "Select your driver type using the buttons below."

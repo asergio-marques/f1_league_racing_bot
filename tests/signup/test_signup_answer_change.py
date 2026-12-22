@@ -1111,7 +1111,6 @@ async def test_a_league_admin_s_press_on_a_fake_driver_s_wizard_is_saved_as_its_
     assert f"<@{MOCK}>" not in league.log().replace("`", ""), league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
 async def test_a_league_admin_picks_a_fake_driver_s_availability_on_its_menu(tmp_path):
     """The server is in test mode. Mock Alpha, a fake driver, is at the platform ID question, the
     league offering Monday 19:00, Wednesday 20:00 and Friday 21:00. The league admin Admin (77)

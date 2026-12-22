@@ -311,7 +311,6 @@ async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refus
 
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
 async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down():
     """Every button and menu the bot posts in a driver's signup channel: each question's, whatever
     state the wizard is in (three time slots offered where it asks for availability, two teams

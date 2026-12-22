@@ -409,12 +409,9 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
     pytest.param("COLLECTING_NATIONALITY", "COLLECTING_PLATFORM", [False], id="platform"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE", [True, False],
                  id="preferred teammate"),
-    pytest.param("COLLECTING_PLATFORM_ID", "COLLECTING_AVAILABILITY", [False], id="availability",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#863: typing stays while availability is asked")),
+    pytest.param("COLLECTING_PLATFORM_ID", "COLLECTING_AVAILABILITY", [False], id="availability"),
     pytest.param("COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE", [True, False],
-                 id="driver type",
-                 marks=pytest.mark.xfail(strict=True, reason="#863: a picked availability is not taken yet")),
+                 id="driver type"),
 ])
 async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answered, asks, typing):
     """Platform and driver type are answered by a button, availability by a menu and the preferred

@@ -1023,6 +1023,7 @@ def recollect_change(
             view=build_step_view(
                 queue_of(), state, user_id, snapshot.team_names if snapshot else [],
                 signup=signup(), config=config, drivers=drivers(), fake=fake_name is not None,
+                slots=snapshot.slots if snapshot else (),
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,

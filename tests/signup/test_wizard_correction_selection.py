@@ -342,7 +342,6 @@ async def test_a_corrected_teammate_is_picked_and_the_pick_submits_the_correctio
     assert "Preferred teammate:" not in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#863: a corrected availability is still typed")
 async def test_a_corrected_availability_is_picked_and_the_pick_submits_the_correction(tmp_path):
     """The league offers Monday 19:00, Wednesday 20:00 and Friday 21:00. Manager 77 presses
     Availability and the queue runs: Kimi is asked with the same menu as when he signed up, above

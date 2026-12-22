@@ -930,7 +930,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             )
             view = build_step_view(
                 queue, state, user_id, snapshot.team_names, signup=signup(),
-                config=config, drivers=drivers(), fake=fake,
+                config=config, drivers=drivers(), fake=fake, slots=snapshot.slots,
             )
         await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),

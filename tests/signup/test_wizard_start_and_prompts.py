@@ -158,9 +158,6 @@ def _step_view(state, **handed):
         pytest.param(
             WizardState.COLLECTING_AVAILABILITY, "Step 4 — Availability",
             "Pick every time slot you can attend from the menu below.",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#863: the question still asks for typed slot numbers"
-            ),
         ),
         (WizardState.COLLECTING_DRIVER_TYPE, "Step 5 — Driver Type", "buttons below"),
         (WizardState.COLLECTING_PREFERRED_TEAMS, "Step 6 — 1st Preferred Team", "No Preference"),
@@ -230,7 +227,6 @@ def test_the_steps_a_driver_is_shown_run_without_a_gap(nationality, driver_type,
     assert numbers == list(range(1, len(asked) + 1))
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the slots are listed in the text, by number")
 async def test_the_availability_menu_lists_the_slots_by_day_and_time():
     """The league set Monday 19:00 and Friday 21:00. The question's text names neither slot, and
     its one menu, "Pick your time slots", above Cancel Signup, lists the two by day and time in
@@ -253,7 +249,6 @@ async def test_the_availability_menu_lists_the_slots_by_day_and_time():
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
 async def test_a_league_s_25_slots_can_all_be_picked_at_once():
     """The league set the most time slots it may, 25. The availability menu, which Discord limits
     to 25 options, offers every one, and lets the driver tick them all in one go."""
@@ -325,12 +320,7 @@ def test_a_state_with_no_question_says_so_rather_than_raising():
     "state,view_name",
     [
         (WizardState.COLLECTING_PLATFORM, "PlatformButtonView"),
-        pytest.param(
-            WizardState.COLLECTING_AVAILABILITY, "PickAvailabilityView",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#863: the availability question has no menu yet"
-            ),
-        ),
+        pytest.param(WizardState.COLLECTING_AVAILABILITY, "PickAvailabilityView"),
         (WizardState.COLLECTING_DRIVER_TYPE, "DriverTypeButtonView"),
         (WizardState.COLLECTING_PREFERRED_TEAMS, "PreferredTeamsButtonView"),
         pytest.param(WizardState.COLLECTING_PREFERRED_TEAMMATE, "PickTeammateView"),
