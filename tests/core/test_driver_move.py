@@ -150,7 +150,6 @@ async def test_a_full_time_driver_is_moved_to_reserve_in_one_step(db_path):
     assert result["lineups"] == [PRO]
 
 
-@pytest.mark.xfail(strict=True, reason="#746: a driver is still moved to a Reserve team with no role")
 async def test_a_move_to_a_reserve_team_with_no_role_is_refused(db_path):
     """The driver is seated at Alpha in Pro, and the Reserve team has no role, so the league runs
     without reserves. Moving them to Pro's Reserve team is refused, naming the command that sets

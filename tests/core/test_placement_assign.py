@@ -327,7 +327,6 @@ async def test_a_reserve_team_with_no_seats_at_all_still_takes_a_driver(tmp_path
     assert await _seat_of(db_path) == (1, "Reserve")
 
 
-@pytest.mark.xfail(strict=True, reason="#746: a driver is still seated in a Reserve team with no role")
 async def test_a_reserve_team_with_no_role_takes_no_driver(tmp_path):
     """The Reserve team has no role, so the league runs without reserves, though Division 1's
     Reserve team has a free seat. Placing an Unassigned driver in it is refused, naming the
@@ -544,7 +543,6 @@ async def test_a_member_with_no_profile_pasted_twice_into_one_division_is_refuse
     assert "Driver is already assigned to a team in **Division 1**." in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason="#746: a pasted line into a Reserve team with no role is still accepted")
 async def test_a_pasted_line_into_a_reserve_team_with_no_role_is_refused(tmp_path):
     """The Reserve team has no role. Three Unassigned drivers are pasted: the first into Alpha, the
     second into Reserve, the third into Alpha. Only line 2 is refused, by its number, naming the

@@ -9,6 +9,9 @@ the queue stopping where Discord does). It posts nothing. The seats are `Placeme
 builder, as is every change that gives or takes a role; it reads them only to name who is seated
 (`seated_user_ids_on`). It is handed no bot, since it grants through the guild or member it is
 given.
+
+The Reserve team's mapping also says whether the league runs with reserves at all
+(`runs_reserves_on`), which everything that would seat, list or announce a reserve asks here.
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.team import TeamRoleConfig
+from leaguebot.core.services.drivers.team_service import RESERVE_NAME
 
 log = logging.getLogger(__name__)
 
@@ -322,6 +326,20 @@ class TeamRoleService:
             )
         ).fetchone()
         return int(row["role_id"]) if row else None
+
+    @staticmethod
+    async def runs_reserves_on(db: aiosqlite.Connection) -> bool:
+        """Whether the league runs with reserves, read on *db*: whether the Reserve team is
+        mapped to a role. With none, no driver is placed in Reserve and nothing lists or
+        announces one. A role since deleted from the server still counts: the mapping is what
+        the league decided, and a deleted role is something to repair.
+        """
+        return await TeamRoleService.team_role_on(db, RESERVE_NAME) is not None
+
+    async def runs_reserves(self) -> bool:
+        """`runs_reserves_on`, on a connection of its own."""
+        async with get_connection(self._db_path) as db:
+            return await self.runs_reserves_on(db)
 
     @staticmethod
     async def seated_user_ids_on(db: aiosqlite.Connection, team_name: str) -> list[int]:

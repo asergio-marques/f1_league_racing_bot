@@ -205,7 +205,8 @@ class PlacementService:
 
         A race team's seats are finite and fill in number order; the reserve team makes another
         seat rather than refusing. Raises Refused for a team the division does not hold, or a
-        race team with no seat free.
+        race team with no seat free, and for the reserve team where the league runs without
+        reserves (`TeamRoleService.runs_reserves_on`).
         """
         cursor = await db.execute(
             """
@@ -218,6 +219,11 @@ class PlacementService:
         if ti_row is None:
             raise Refused(f"Team **{team_name}** not found in this division.")
         is_reserve = bool(ti_row["is_reserve"])
+        if is_reserve and not await TeamRoleService.runs_reserves_on(db):
+            raise Refused(
+                "The Reserve team has no role, so the league runs without reserves. Set one "
+                "with `/team modify team:Reserve` first."
+            )
 
         cursor = await db.execute(
             """
