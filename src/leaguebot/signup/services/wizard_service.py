@@ -2,7 +2,7 @@
 
 The wizard itself runs as changes on the change queue (`wizard_changes`, `wizard_answers`,
 `review_changes`, `closing_steps`), each answer a turn on the driver's lane. What is left here is
-what those changes and the commands outside signup still reach: the channel's making and its lock,
+what those changes and signup's message listener still reach: the channel's making and its lock,
 the prompts and the review panel's text, the views a question carries, the order of the questions,
 which of them a driver is asked and how each is headed (`QUESTION_ORDER`, `is_asked`,
 `step_number`, `question_heading`). A held channel's move to a driver's new account is
@@ -197,10 +197,10 @@ _CORRECTION_LABELS: dict[str, str] = {
 }
 
 class WizardService:
-    """Manages the full lifecycle of a driver's signup wizard session.
+    """What the wizard's changes and signup's message listener reach of the signup wizard.
 
     Dependency wiring: the service is given the signup module service in its constructor. It is
-    complete once built, so a press on a signup button arriving while ``start_up`` is still
+    complete once built, so a message typed in a signup channel while ``start_up`` is still
     recovering finds it already there (#228).
     """
 
@@ -440,11 +440,3 @@ class WizardService:
             f"**Notes:** {record.notes or 'None'}\n"
             "\nPlease wait for an admin to validate your signup.\n"
         )
-
-    # ------------------------------------------------------------------
-    # Internal correction-timeout helpers (T036, T038)
-    # ------------------------------------------------------------------
-
-
-
-
