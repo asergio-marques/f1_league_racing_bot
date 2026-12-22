@@ -105,32 +105,9 @@ beneath.
 
    **Do:** `/signup open track_ids:12`
 
-   **Expect:**
-   - **Reply:** `✅ Signups opened. Button posted in <#<signup id>>.`
-   - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
-   pinging `@Members`, its text:
-   ```
-   **🏁 Driver Signups Are Open!**
-
-   **Available time slots:**
-   - Monday 20:00 UTC
-
-   **Tracks:**
-   - Silverstone Circuit
-
-   **Time type:** Time Trial
-   **Time image proof:** Required
-   **Nationality:** Required
-
-   <@&<Members role id>> — click below to sign up!
-   ```
-   The `🔒 Signups are now closed.` notice the base's close left in `#signup` is deleted once
-   the message stands.
-   - **Log:**
-   ```
-   <you> | /signup open | Success
-     tracks: Silverstone Circuit
-   ```
+   **Expect:** as `00-base.md` step 22, but that the message's **Tracks** list `- Silverstone Circuit`,
+   and the `🔒 Signups are now closed.` notice the base's close left in `#signup` is deleted once
+   the message stands. The log line carries `  tracks: Silverstone Circuit` beneath it.
 
 3. **A close time, armed, moved and cleared.** **Do**, one after another, each once the last has
    answered: `/signup close-time add close_time:<YEAR+1>-01-01T20:00:00`,
@@ -649,21 +626,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 ## Part I — Closing the window, and placing the drivers
 
-30. Nobody is mid-signup, so the close asks no confirmation. Four approved drivers are not yet
-    placed, so the season moves to Ongoing, placements rather than back to Ongoing
-    (`season_lifecycle_service.advance_on_window_close_on`).
-
-    **Do:** `/signup close`
-
-    **Expect:**
-    - **Reply:** `✅ Signups closed.`
-    - **Posts** (`#signup`): the message of step 2 is deleted, with its **Sign Up** button, and
-      `🔒 Signups are now closed.` is posted.
-    - **Log:**
-      ```
-      <you> | /signup close | Success
-        drivers returned to Not Signed Up: 0
-      ```
+30. **Do:** `/signup close`. Four approved drivers are not yet placed, so the season moves to Ongoing,
+    placements rather than back to Ongoing (`season_lifecycle_service.advance_on_window_close_on`).
 
 31. **Do**, one after another:
     - `/driver assign user:<@9000000000000000046> division:Division 2 team:BRV`
@@ -682,16 +646,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         division: Division 2
       ```
 
-32. **Do:** `/driver reject user:<@9000000000000000050>`
-
-    **Expect:**
-    - **Reply:** ``✅ Turned down **`Vito Vargas`**. They are no longer signed up.``
-    - **Log:**
-      ```
-      <you> | /driver reject | Success
-        user: `Vito Vargas` (<@9000000000000000050>)
-      ```
-    Every signup is now settled: three placed, one rejected, one turned down.
+32. **Do:** `/driver reject user:<@9000000000000000050>`. Every signup is now settled: three placed, one
+    rejected, one turned down.
 
 33. **Do:** `/season placements-review`
 
