@@ -518,12 +518,17 @@ class TeamCog(commands.Cog):
                         for attachment in files:
                             attachment.close()
 
+        # A league whose Reserve team has no role runs without reserves, and its text lineup
+        # has no Reserve team to head.
+        reserves = await self.bot.team_role_service.runs_reserves()
         lines: list[str] = []
         for div in all_divisions:
             lines.append(f"**{div.name}**")
             teams = await self.bot.team_service.get_division_teams(
                 div.id, committed_only=True
             )
+            if not reserves:
+                teams = [team for team in teams if not team["is_reserve"]]
             if not teams:
                 lines.append("  *(no teams)*")
             else:

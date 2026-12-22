@@ -656,7 +656,6 @@ async def test_the_lineup_names_each_team_by_its_full_name():
     assert "Oracle Red Bull Racing" in _sent(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#746: the text lineup still heads a Reserve team with no role")
 async def test_a_reserve_team_with_no_role_has_no_heading():
     """The league does not draw its lineup, and its Reserve team has no role, so it runs without
     reserves. Division 1 has Alpha and an empty Reserve team: the text lists Alpha and never names
