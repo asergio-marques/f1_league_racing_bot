@@ -661,8 +661,9 @@ async def press_approve(league: SeasonLeague, review: Review | None = None, *,
     The press is an interaction of its own in the review's channel, a league admin's (user 77)
     unless *user*; it is returned, its reply read through `reply`. Under test mode the backup
     question is answered *backup* ("save", "skip" or "cancel"; "skip" where None), each answer
-    recorded in `league.backup_answers` with how many changes had been asked by then, and the
-    time the question was given to stand in `league.backup_timeouts`.
+    recorded in `league.backup_answers` with how many approvals had been asked by then, and the
+    time the question was given to stand in `league.backup_timeouts`. Only approvals are counted,
+    since the note that the question is open is asked in the background and may land first.
     """
     from leaguebot.framework.utils.league_server import LeagueView
 
@@ -676,7 +677,7 @@ async def press_approve(league: SeasonLeague, review: Review | None = None, *,
 
     async def _answer(view: Any) -> bool:
         view.answer = backup or "skip"
-        league.backup_answers.append((view.answer, len(await change_rows(league.db_path))))
+        league.backup_answers.append((view.answer, len(await approval_changes(league))))
         league.backup_timeouts.append(view.timeout)
         return False
 

@@ -53,6 +53,12 @@ second (the index's comment; `test_a_second_open_window_is_refused`). The switch
 window closed in its save for the same reason, or the next opening would make a second one
 (`signup_off_change`'s `switch_off`).
 
+**The preferred teammate is kept as text.** `preferred_teammate`, in the draft answers and in
+`signup_records`, holds what the league reads: a picked member's display name and username as they
+stood, "Lewis (lewis44)", or what was typed for a fake driver. *Rejected:* a mention or the member's
+account id, which may read as a bare number once the member has left; and the display name alone,
+which two members can share.
+
 ### Signup's own column on core's tables
 
 `server_configs.signup_module_enabled`, the module's switch (`OWN_COLUMNS`), as `architecture.md`'s
@@ -134,6 +140,18 @@ it, as the specification's "Wizard flow" has the numbering. No number is stored:
 counts it from the earlier answers as the question is posted. A correction is told by its draft's
 `_is_correction` mark, set as the choice is made, and `question_heading` then gives the question's
 name alone.
+
+**The teammate question has two forms,** as the specification's "Wizard flow" has it. A real driver
+picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
+(`NoPreferenceTeammateView`), as the core specification's "Fake drivers and rosters" has it, a fake
+driver being no member of the server. Both carry No Preference and Cancel Signup. `build_step_view`,
+`_prompt_for_state` and `judge_answer` are told whether the driver is a fake driver and choose the
+view, the wording and whether typing answers. The teammate step is one of `_BUTTON_ONLY_STATES`,
+which only moves a member's typing, so the league admin answering for a fake driver still types.
+*Rejected:* typing for a real driver, with the name matched to a member, which still leaves a
+misspelt or ambiguous name; the menu for a fake driver's wizard, which could only name a member of
+the server; and a select the bot fills with the base role's holders, which Discord caps at 25
+options. Discord's member menu cannot be limited to a role, so the pick is judged instead.
 
 **The wizard asks against a frozen copy of the configuration.** `config_snapshot_json` is taken as
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
@@ -329,7 +347,9 @@ what it needs, the services mostly handed as getters read when the change runs (
 
 **The views live among the services** (`signup_views.py`), beside the jobs that post them, so a
 signup job imports no cog (its module docstring). The entry point registers each as a persistent
-view, so its buttons answer after a restart.
+view, so its buttons and menu answer after a restart. The fake driver's teammate view is not
+registered apart: `PickTeammateView` extends it, carrying its two buttons under their ids, so one
+registration serves both forms (its docstring).
 
 ### The cogs
 
@@ -369,12 +389,12 @@ in the module's group, as `architecture.md` puts a module's test-mode tools.
 
 **One function judges who may answer a wizard**, `may_answer` (`signup_views.py`), by the core
 specification's rule ("Fake drivers and rosters") and the signup specification's ("Wizard flow").
-Every button of the wizard and every typed answer calls it, so that the rule is written once and the
-two cannot differ. It is handed what it reads rather than looking a service up: the listener passes
-the bot's config and driver services, and `WizardStepView` is handed them with the signup service
-and the change queue and passes them on, the views registered at start-up being handed the same. A
-typed answer is keyed to the wizard's owner, the fake driver, so the signup holds it as the driver's
-own.
+Every button and menu of the wizard and every typed answer calls it, so that the rule is written
+once and they cannot differ. It is handed what it reads rather than looking a service up: the
+listener passes the bot's config and driver services, and `WizardStepView` is handed them with the
+signup service and the change queue and passes them on, the views registered at start-up being
+handed the same. A typed answer is keyed to the wizard's owner, the fake driver, so the signup holds
+it as the driver's own.
 
 The cog holds three listeners. `on_message` hands a message typed in a driver's channel to
 `take_typed_answer`, once `may_answer` has admitted the author, which asks the driver's own
@@ -419,7 +439,7 @@ is told.
 | `signup.start`, `signup.end`, `signup.submit` | league | Sign Up, and `/signup start` for a fake driver; Cancel Signup, a Reject reason, a manager's `/signup cancel`, the 24 hours, a channel found gone; the last answer |
 | `signup.approve`, `signup.request_changes`, `signup.correction.choose`, `signup.correction.lapse` | league | the review's buttons; the five minutes' timer and the restart |
 | `signup.member_left` | league | the member-remove listener |
-| `signup.answer`, `signup.panel`, `signup.choices`, `signup.recollect`, `signup.closing`, `signup.reason.delete`, `signup.channel.delete` | the driver's, `channel:<id>` | a typed answer or a wizard button; asked back by the league's changes; the held channel's 24 hours |
+| `signup.answer`, `signup.panel`, `signup.choices`, `signup.recollect`, `signup.closing`, `signup.reason.delete`, `signup.channel.delete` | the driver's, `channel:<id>` | a typed answer, or a wizard button or menu; asked back by the league's changes; the held channel's 24 hours |
 
 Signup also contributes jobs to changes core owns, through the hooks of a season's end and a
 driver's account changed (below).
@@ -459,7 +479,11 @@ as it stands when the turn comes, and only the 24 hours count from the moment of
 is not due while an answer typed inside them waits on the lane (`end_change`'s check;
 `wizard_answers`' module docstring). A message typed while an earlier answer waits is turned away
 (`typed_turns`). `judge_answer` and `judge_button` are pure: they read the wizard and the answer and
-give what to keep or the refusal (`wizard_answers`' `Refused`, a result and no exception). A
+give what to keep or the refusal (`wizard_answers`' `Refused`, a result and no exception). A picked
+teammate is judged against the server too, so `judge_button` is handed what the member is
+(`PickedMember`) by the one reader beside it, `_picked_member`, which the change's check and the
+`judge` job both call, each as it runs. A member the cache lacks is fetched, and only Discord's
+not-found reads as a member who has left: any other failure is a fault, not a refusal of the pick. A
 correction choice is judged against the press's time, carried in its payload, against the wizard's
 `correction_offered_at` (`review_changes`' module docstring;
 `test_a_choice_pressed_in_time_counts_though_it_runs_after`).
@@ -688,25 +712,26 @@ job.
 | the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, and the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
-**A signup's buttons are taken down by edits, in four jobs, and none of them stops its lane where
-Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel Signup id
-(`WITHDRAW_ID`) and what every other question's buttons begin with (`QUESTION_PREFIXES`, from which
-each question builds its buttons' ids), the review panel's three (`REVIEW_IDS`) and what the
-correction choices begin with (`CORRECTION_PREFIX`), with `is_signup_channel_button` and
-`is_review_button` saying which a closing and a fresh panel take down. `take_answer_buttons`, a job
-of `signup.answer` after the answer is saved, leaves an answered question only its Cancel Signup, by
-the id of the message the press came from (`replace_view`); a typed teammate or notes answer carries
-no such id, so the channel is read back for that question's answer button (`take_buttons_down`).
-`take_choices_down`, a job of `signup.recollect`, takes a chosen correction's field buttons off by
-the id the press carried. `post_panel`, where it replaces an earlier panel, reads the channel back
-and takes the earlier panel's buttons and any unchosen choices down before it posts the fresh one,
-and `close_signup` does the same for every signup button once it has locked the channel. Each takes
-down through a helper that catches `discord.HTTPException` by name and hands back what Discord
-refused or found gone instead of raising; the job turns that into its lines under Signup in the log
-channel and goes on with the answer, the fresh panel, the next question, the prompt to re-submit or
-the lock and deletion, as the specification's "Wizard flow" has it. The reading back is the
-exception to `architecture.md`'s rule against scanning a channel, and the lane going on past a
-refusal its exception to "A job that fails stops its lane"; both, and their reasons, are there.
+**A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
+lane where Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel
+Signup id (`WITHDRAW_ID`) and what every other question's buttons and menu begin with
+(`QUESTION_PREFIXES`, from which each question builds their ids), the review panel's three
+(`REVIEW_IDS`) and what the correction choices begin with (`CORRECTION_PREFIX`), with
+`is_signup_channel_button` and `is_review_button` saying which a closing and a fresh panel take
+down. `take_answer_buttons`, a job of `signup.answer` after the answer is saved, leaves an answered
+question only its Cancel Signup, by the id of the message the press or pick came from
+(`replace_view`); a typed teammate or notes answer carries no such id, so the channel is read back
+for that question's answer button (`take_buttons_down`). `take_choices_down`, a job of
+`signup.recollect`, takes a chosen correction's field buttons off by the id the press carried.
+`post_panel`, where it replaces an earlier panel, reads the channel back and takes the earlier
+panel's buttons and any unchosen choices down before it posts the fresh one, and `close_signup` does
+the same for every signup button once it has locked the channel. Each takes down through a helper
+that catches `discord.HTTPException` by name and hands back what Discord refused or found gone
+instead of raising; the job turns that into its lines under Signup in the log channel and goes on
+with the answer, the fresh panel, the next question, the prompt to re-submit or the lock and
+deletion, as the specification's "Wizard flow" has it. The reading back is the exception to
+`architecture.md`'s rule against scanning a channel, and the lane going on past a refusal its
+exception to "A job that fails stops its lane"; both, and their reasons, are there.
 
 **The latest review panel is known by an id the row keeps, not by reading the channel.** Which
 presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records
@@ -760,8 +785,10 @@ to a new channel shows what an opened one does. It reads the close time through 
 on the queue's clock, so a time already passed is shown as none.
 
 **A driver's channel is a bot-owned channel**, handled as `architecture.md`'s table of the kinds of
-post ("Posting to Discord") has one. The review panel notifies users, never a group
-(`test_the_review_panel_notifies_no_group`).
+post ("Posting to Discord") has one. The review panel notifies the driver whose signup it is and
+nobody else, a fake driver's panel nobody, since what it quotes may read as a mention
+(`test_the_review_panel_notifies_no_group`,
+`test_a_fake_driver_s_review_panel_notifies_nobody`).
 
 **A departure is a line, not a post:** `signup.member_left` writes it in its `leave` save, naming a
 placed driver from their signup for the live season, as the specification's "Signup data" asks.
@@ -852,8 +879,11 @@ neither import signup (the `core-uses-no-module` contract) nor name its tables (
 A driver's status and profile through `DriverService`, the accounts a driver holds through
 `accounts_of_profile`, drivers by state through `drivers_in_states`, the live season's stage through
 `live_season_stage_on`, the league's roles and tiers through `ConfigService`, and the track registry
-through `track_service`. A league manager's tier at the review's buttons is `_may_review_signup`'s
-one question of core's `is_league_manager` ("Errors and failures", below).
+through `track_service`. The base role is also what decides who may be picked as a preferred
+teammate, as the specification's "Wizard flow" has it, read as the pick is judged, the member
+themself being asked of the league's server (`league_guild`). A league manager's tier at the
+review's buttons is `_may_review_signup`'s one question of core's `is_league_manager` ("Errors and
+failures", below).
 
 ### The dependency table and the image module
 
@@ -919,7 +949,8 @@ six places as `architecture.md` words them.
   after returning its drivers still tells each and closes their channels once;
 - **a close time, an expiry, a correction's lapse or a hold that fell due** is caught up, as above;
 - **a signup whose channel was deleted** while the bot was down is ended;
-- **the buttons** of every signup view answer again, each registered as a persistent view.
+- **the buttons and the teammate menu** of every signup view answer again, through the persistent
+  views registered at start-up.
 
 ---
 
@@ -953,11 +984,15 @@ Each is stated where it lives and pinned by the test named.
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
 | Only the review panel last posted acts: a press, or a change asked, from an earlier panel, or from a channel the signup has left, is refused; each ground stands only where both its sides are known | `panel_superseded`'s docstring | `test_a_signup_already_actioned_or_its_panel_replaced_is_refused`, `test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded`, `test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run` |
 | A refusal to take a signup's buttons down is a line and never a stop of the lane | `closing_steps`', `take_buttons_down`'s and `replace_view`'s docstrings | `test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on`, `test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands`, `test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands`, `test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again` |
-| Every button a signup channel carries is one its closing takes down | `is_signup_channel_button`'s docstring | `test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down` |
+| Every button and menu a signup channel carries is one its closing takes down | `is_signup_channel_button`'s docstring | `test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down` |
 | A close time already passed counts as none to a league, though the close timer and the restart still act on it | `close_time_ahead`'s and `close_time_settings`' docstrings | `test_close_is_refused_only_while_its_close_time_is_still_to_come`, `test_it_replaces_a_close_time_already_passed`, `TestModify::test_it_is_refused_when_nothing_is_armed`, `test_the_close_timer_and_a_restart_past_the_close_time_ask_the_close`, `test_a_close_time_missed_while_down_closes_on_start` |
 | No Sign Up button is posted in a replaced channel while a close's notice waits, and the notice reads the signup channel as it runs | `channel_setting`'s and `window_close_steps`' docstrings | `test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button`, `test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel` |
 | The close timer closes only where the stored close time has come | `close_when_due`'s docstring | `test_a_close_time_cancelled_does_not_close_signups` |
 | A fault reading the configuration at a review's button grants nothing | `_may_review_signup`'s docstring | `test_a_signup_review_refuses_when_the_config_cannot_be_read` |
+| A real driver's typed teammate is refused; a fake driver's is kept | `judge_answer`'s docstring | `test_a_real_driver_picks_their_teammate_and_a_fake_driver_s_is_typed` |
+| A pick is judged against the server and the base role as they stand on its turn | `wizard_answers`' module docstring | `test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refused` |
+| Only Discord's not-found says a picked member has left; any other failed lookup is a fault | `wizard_answers`' module docstring and `_picked_member`'s | `test_a_member_who_cannot_be_looked_up_stops_the_pick_rather_than_refusing_it` |
+| One registration serves both forms of the teammate question | `PickTeammateView`'s docstring | `test_the_builder_registers_the_teammate_picker_s_view` |
 | Core's season checks read signup only through its hooks | `signup_prerequisites`' docstring | `test_the_signup_module_lacks_only_its_channel_while_it_is_on` |
 | A pending reason is cleared, and its lapse cancelled, on a pack or reset | `clear_pending_reasons`' docstring | `test_a_reset_cancels_every_pending_lapse_and_none_fires_after` |
 | `/signup cancel`'s pending-reason refusal is made at the ask and the form's submit, never in the change's check | `reason_pending_for`'s and `cancellation_refusal`'s docstrings | `test_a_button_pressed_after_a_cancellation_is_asked_lets_it_go_ahead`, `test_a_cancellation_is_refused_while_a_manager_awaits_a_reason` |

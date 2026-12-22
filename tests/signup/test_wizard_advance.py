@@ -21,10 +21,11 @@ leaves once it has run.
   selected none. This is the only step the wizard can stay on, and `current_lap_track_index` is
   what distinguishes "ask again for the next track" from "move on".
 
-**The write permission flips around the button-only steps.** Platform, driver type and
-preferred teams are answered by pressing a button, and the driver's ability to type in the
-channel is revoked on the way in and restored on the way out. A driver left without write
-permission cannot answer the next typed question and the wizard stalls until it times out.
+**The write permission flips around the button-only steps.** Platform, driver type, preferred
+teams and preferred teammate are answered by pressing a button or picking from a menu, and the
+driver's ability to type in the channel is revoked on the way in and restored on the way out. A
+driver left without write permission cannot answer the next typed question and the wizard stalls
+until it times out.
 
 **Correction mode short-circuits the whole thing.** A driver amending one answer after review
 must commit that correction, not resume the sequence and be asked every later question again.
@@ -141,13 +142,14 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
     return league
 
 
-async def _type(league: SeasonLeague, content: str) -> None:
-    """Kimi types *content* in his signup channel, and the signup cog hears it."""
+async def _type(league: SeasonLeague, content: str, *, by: Any = None) -> None:
+    """Kimi, or *by* where given, types *content* in Kimi's signup channel, and the signup cog
+    hears it."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
 
     kimi = league._member(SIGNING_UP)
     kimi.bot = False
-    message = typed_message(league.channel(KIMI_CHANNEL), kimi, content,
+    message = typed_message(league.channel(KIMI_CHANNEL), by or kimi, content,
                             created_at=league.clock.now)
     message.guild = league.guild
     cog = SignupCog.__new__(SignupCog)
@@ -402,16 +404,25 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path):
-    """Platform is answered by a button, so typing is turned off to stop a driver answering in a
-    form the wizard will not read. Kimi types "British" at the nationality question; once the
-    queue runs his typing in his channel is revoked."""
-    league = await _league(tmp_path, "COLLECTING_NATIONALITY", nationality_required=True)
+@pytest.mark.parametrize("answered, asks, typing", [
+    pytest.param("COLLECTING_NATIONALITY", "COLLECTING_PLATFORM", [False], id="platform"),
+    pytest.param("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE", [True, False],
+                 id="preferred teammate"),
+])
+async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answered, asks, typing):
+    """Platform is answered by a button and the preferred teammate by a menu or a button, so
+    typing is turned off to stop a driver answering in a form the wizard will not read. Kimi types
+    "British" at the nationality question, and is asked his platform, or presses No Preference at
+    the preferred teams question, and is asked his preferred teammate. Once the queue runs his
+    typing in his channel has been revoked, and nothing else done to it, or, at the teammate
+    question, given back as he leaves the teams question and then revoked."""
+    league = await _league(tmp_path, answered, nationality_required=True)
 
-    await _answer(league, "COLLECTING_NATIONALITY")
+    await _answer(league, answered)
     await run_queue(league.bot)
 
-    assert _typing(league) == [False]
+    assert await _state(league) == asks
+    assert _typing(league) == typing
 
 
 async def test_write_is_restored_when_leaving_a_button_only_step(tmp_path):
@@ -534,10 +545,11 @@ def _labels(message: Any) -> list[str]:
 async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_notes_question_its_own(
     tmp_path, read_refused, teammate_left, warned,
 ):
-    """No tracks selected. The teammate question stands in Kimi's signup channel with its No
-    Preference and Cancel Signup buttons, and what the bot posts there from now on stands with the
-    buttons it was posted with. Kimi types "Lewis" as his preferred teammate and the queue runs.
-    His answer is saved, his wizard asks his notes, the notes question is posted with both its
+    """No tracks selected, and the server in test mode. Kimi is a fake driver, whose teammate is
+    typed, answered for by the league admin Admin (77). The teammate question stands in Kimi's
+    signup channel with its No Preference and Cancel Signup buttons, and what the bot posts there
+    from now on stands with the buttons it was posted with. Admin types "Lewis" as his preferred
+    teammate and the queue runs. His answer is saved, his wizard asks his notes, the notes question is posted with both its
     buttons, No Notes and Cancel Signup, and left so, and the turns in his channel are not
     stopped.
 
@@ -550,11 +562,16 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
     import discord
 
     from leaguebot.signup.services.signup_views import NoNotesButtonView, NoPreferenceTeammateView
-    from tests.support.change_queue import posted_earlier, read_back
-    from tests.support.change_queue import http_error
-    from tests.support.season_league import BOT_USER_ID
+    from tests.support.change_queue import http_error, posted_earlier, read_back, tier_member
+    from tests.support.season_league import ADMIN_ID, BOT_USER_ID
 
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=())
+    await league.write(
+        "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Kimi' "
+        "WHERE discord_user_id = ?", str(SIGNING_UP),
+    )
+    league.absent.add(SIGNING_UP)
+    await league.set_test_mode(True)
     chan = league.channel(KIMI_CHANNEL)
     read_back(chan, fails=http_error(discord.Forbidden, status=403, text="Missing Access")
                if read_refused else None)
@@ -564,7 +581,7 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
     )
     _posting_as_the_bot(chan)
 
-    await _type(league, "Lewis")
+    await _type(league, "Lewis", by=tier_member("admin", member_id=ADMIN_ID))
     await run_queue(league.bot)
 
     wizard = await _wizard(league)

@@ -44,6 +44,7 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import channel
 from tests.support.season_league import (
+    LEWIS,
     SEASON_ID,
     SIGNING_UP,
     SIGNUP_CHANNEL_BASE,
@@ -51,6 +52,7 @@ from tests.support.season_league import (
     setup_league,
     signing_up,
 )
+from tests.support.teammate_picker import PICKER, base_role_held, kimi_picks
 
 #: The changes a driver's answers ask, and those the league runs and asks back for the last.
 ANSWER_KIND = "signup.answer"
@@ -476,6 +478,197 @@ async def test_a_button_answer_s_line_records_the_answer(tmp_path):
     await run_queue(league.bot)
 
     assert "Platform: Steam" in league.log()
+
+
+# ---------------------------------------------------------------------------
+# A picked teammate (#864)
+# ---------------------------------------------------------------------------
+
+_TEAMMATE_STEP = "COLLECTING_PREFERRED_TEAMMATE"
+#: Why a member without the league's base role is refused, as the log line gives it.
+_NO_BASE_ROLE = "does not hold the league's base role"
+
+
+async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refused(tmp_path):
+    """Kimi, at the teammate question, picks Lewis, who holds the league's base role; the pick is
+    taken in hand. Lewis loses the role before its turn comes. When the queue runs Kimi is told
+    that Lewis does not hold the base role, one ⛔ line names the "Pick a member" menu, Kimi as who
+    picked and the reason, no teammate is kept, his wizard still asks the question, and the turns
+    in his channel are not stopped."""
+    league = await _league(tmp_path, state=_TEAMMATE_STEP)
+    await base_role_held(league, LEWIS)
+
+    press = await kimi_picks(league, LEWIS)
+    assert acknowledgement(press).startswith("⏳")
+    await base_role_held(league)
+    await run_queue(league.bot)
+
+    assert _NO_BASE_ROLE in updated_reply(press)
+    [line] = [line for line in league.log().splitlines() if line.startswith("⛔")]
+    assert f"the “{PICKER}” menu of Kimi's signup wizard" in line and _NO_BASE_ROLE in line, line
+    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in line, line
+    assert "preferred_teammate" not in await _draft(league)
+    assert (await _wizard(league))["wizard_state"] == _TEAMMATE_STEP
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+
+
+async def test_a_pick_refused_by_its_own_job_names_the_preferred_teammate_step(tmp_path):
+    """Kimi's pick of Lewis passed its check as its turn came up, and Lewis no longer holds the
+    base role as the answer change's judge job then runs. The job refuses the pick, planning no
+    save, and its one log line names the Preferred Teammate step of Kimi's signup wizard and the
+    reason."""
+    from leaguebot.framework.services.queue.change_types import StepContext
+    from leaguebot.signup.services.wizard_answers import ANSWER, JUDGE, answer_change
+
+    league = await _league(tmp_path, state=_TEAMMATE_STEP)
+    await base_role_held(league)
+    bot = league.bot
+    change = answer_change(
+        signup=lambda: bot.signup_module_service, queue_of=lambda: bot.change_queue,
+        config=bot.config_service, drivers=lambda: bot.driver_service,
+        now=lambda: league.clock.now, arm_once=MagicMock(),
+    )
+    payload = {"user_id": str(SIGNING_UP), "channel_id": KIMI_CHANNEL, "button": "teammate",
+               "value": str(LEWIS)}
+
+    result = await change.steps[JUDGE].run(StepContext(
+        bot=bot, db_path=league.db_path, change_id=1, kind=ANSWER, payload=dict(payload),
+        what="an answer", actor_id=SIGNING_UP, actor_name="Kimi",
+        named=f"Kimi (<@{SIGNING_UP}>)", steps=(), now=league.clock.now, step_name=JUDGE,
+        step_payload=dict(payload),
+    ))
+
+    [line] = result.lines
+    assert "the Preferred Teammate step of" in line and _NO_BASE_ROLE in line, line
+    assert result.then == ()
+
+
+@pytest.mark.parametrize("holds", [
+    pytest.param(True, id="holding the base role"),
+    pytest.param(False, id="without the base role"),
+])
+async def test_a_member_the_bot_has_not_cached_is_looked_up_before_a_pick_is_judged(
+    tmp_path, holds
+):
+    """Lewis is in the server, but the bot's own list of members lacks him, so Discord is asked.
+    Kimi picks him at the teammate question and the queue runs. Where Lewis holds the league's
+    base role he is kept as "Lewis (lewis)"; where he does not, Kimi is told so, and nothing is
+    kept. Kimi is never told that Lewis has left the server."""
+    league = await _league(tmp_path, state=_TEAMMATE_STEP)
+    await base_role_held(league, *((LEWIS,) if holds else ()))
+    league.guild.get_member = MagicMock(
+        side_effect=lambda uid: None if uid == LEWIS else league._member_or_none(uid)
+    )
+
+    press = await kimi_picks(league, LEWIS)
+    await run_queue(league.bot)
+
+    told = f"{acknowledgement(press)}\n{updated_reply(press)}"
+    assert "no longer in the server" not in told
+    assert (_NO_BASE_ROLE in told) is not holds
+    assert (await _draft(league)).get("preferred_teammate") == ("Lewis (lewis)" if holds else None)
+
+
+@pytest.mark.parametrize("server_missing", [
+    pytest.param(False, id="Discord fails the lookup"),
+    pytest.param(True, id="the league's server is not to be found"),
+])
+async def test_a_member_who_cannot_be_looked_up_stops_the_pick_rather_than_refusing_it(
+    tmp_path, server_missing
+):
+    """Kimi, at the teammate question, picks Lewis, who holds the league's base role. Before the
+    pick's turn comes Discord begins to fail the lookup of Lewis (503), or the bot loses sight of
+    the league's server. When the queue runs, the turns in Kimi's channel stop on the pick:
+    neither Kimi nor the log channel is told that Lewis has left the server or that the pick is
+    refused, and nothing is kept. Once Lewis can be found again a Retry keeps him as
+    "Lewis (lewis)"."""
+    league = await _league(tmp_path, state=_TEAMMATE_STEP)
+    await base_role_held(league, LEWIS)
+
+    press = await kimi_picks(league, LEWIS)
+    if server_missing:
+        league.bot.get_guild = MagicMock(return_value=None)
+    else:
+        league.fetch_fails[LEWIS] = http_error(
+            discord.HTTPException, status=503, text="Service Unavailable"
+        )
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path, KIMI_LANE) is not None
+    for told in (updated_reply(press), league.log()):
+        assert "no longer in the server" not in told
+        assert "refused for" not in told
+    assert "preferred_teammate" not in await _draft(league)
+
+    league.bot.get_guild = MagicMock(return_value=league.guild)
+    league.fetch_fails.clear()
+    await retry_job(league.bot, lane=KIMI_LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _draft(league))["preferred_teammate"] == "Lewis (lewis)"
+
+
+@pytest.mark.parametrize("fake", [
+    pytest.param(False, id="a real driver"),
+    pytest.param(True, id="a fake driver"),
+])
+async def test_a_real_driver_picks_their_teammate_and_a_fake_driver_s_is_typed(tmp_path, fake):
+    """Kimi, a real driver, or Mock Alpha, a fake driver under test mode answered for by the
+    league admin Admin (77), is at the driver type question. Reserve Driver is pressed and the
+    queue runs, so the teammate question is posted; then "Lewis" is typed in the channel and the
+    queue runs again.
+
+    Kimi is asked to pick from the server's members, with the member picker above No Preference
+    and Cancel Signup. What he types is refused in his channel with a message pointing to the
+    menu, nothing is kept, and his wizard still asks the question.
+
+    Mock Alpha's question asks for a username, with No Preference and Cancel Signup alone, and
+    "Lewis" is kept as its preferred teammate, its wizard moving on to the notes."""
+    from leaguebot.signup.services.signup_views import DriverTypeButtonView
+    from tests.signup.test_wizard_changes import MOCK
+    from tests.support.change_queue import button_rows, tier_member
+    from tests.support.season_league import ADMIN_ID
+
+    draft = {"nationality": "British", "platform": "Steam", "platform_id": "kimi7"}
+    league = await _league(tmp_path, state="COLLECTING_DRIVER_TYPE", draft=draft)
+    await _mock_alpha_at(league, "COLLECTING_DRIVER_TYPE", draft=draft)
+    await league.set_test_mode(True)
+    driver, channel_id = (MOCK, MOCK_CHANNEL) if fake else (SIGNING_UP, KIMI_CHANNEL)
+    actor = tier_member("admin", member_id=ADMIN_ID) if fake else _kimi(league)
+    press = member_interaction(league.bot, user=actor)
+    press.guild = league.guild
+    press.channel_id = channel_id
+    press.channel = chan = league.channel(channel_id)
+    view = DriverTypeButtonView(
+        str(driver), league.bot.change_queue, signup=league.bot.signup_module_service,
+        config=league.bot.config_service, drivers=league.bot.driver_service,
+    )
+    [button] = [child for child in view.children
+                if getattr(child, "label", None) == "Reserve Driver"]
+    await button.callback(press)
+    await run_queue(league.bot)
+
+    [asked] = chan.texts
+    rows = [[item.custom_id for item in row.children]
+            for row in button_rows(chan.send.call_args.kwargs["view"])]
+    assert asked.endswith(
+        "Enter your preferred teammate's username, or press **No Preference**." if fake else
+        "Pick your preferred teammate from the server's members, or press **No Preference**."
+    ), asked
+    buttons = ["tmmate_nopref", "tmmate_cancel"]
+    assert rows == ([buttons] if fake else [["tmmate_pick"], buttons])
+
+    await _typed_by(league, actor, channel_id, "Lewis")
+    await run_queue(league.bot)
+
+    wizard = await _wizard_of(league, driver)
+    if fake:
+        assert wizard["draft"]["preferred_teammate"] == "Lewis"
+        assert wizard["wizard_state"] == "COLLECTING_NOTES"
+    else:
+        assert "preferred_teammate" not in wizard["draft"]
+        assert wizard["wizard_state"] == _TEAMMATE_STEP
+        assert chan.texts[1:] == [_PICK_FROM_THE_MENU]
 
 
 #: The platform question Kimi answers, posted earlier in his signup channel.
@@ -1002,6 +1195,11 @@ async def test_a_league_admin_s_last_answer_submits_the_fake_driver_s_signup_for
     assert f"<@{MOCK}>" not in league.log().replace("`", ""), league.log()
 
 
+#: What a real driver who types at the teammate question is told.
+_PICK_FROM_THE_MENU = (
+    "❌ Please pick your preferred teammate from the menu, or press **No Preference**."
+)
+
 #: For each step, what Kimi types, and the refusal and step name the wizard gives him today.
 _REFUSED = [
     pytest.param("COLLECTING_NATIONALITY", "Atlantis", "Nationality",
@@ -1019,6 +1217,10 @@ _REFUSED = [
                  "❌ Please choose one of: Full-Time Driver / Reserve Driver", id="driver type"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "Alpha, Beta, Gamma, Delta", "Preferred Teams",
                  "❌ Please select up to 3 teams.", id="preferred teams"),
+    pytest.param("COLLECTING_PREFERRED_TEAMMATE", "Lewis", "Preferred Teammate",
+                 _PICK_FROM_THE_MENU, id="preferred teammate"),
+    pytest.param("COLLECTING_PREFERRED_TEAMMATE", "No preference", "Preferred Teammate",
+                 _PICK_FROM_THE_MENU, id="preferred teammate, no preference"),
     pytest.param("COLLECTING_LAP_TIME", "quick", "Lap Times",
                  "❌ Invalid Time Trial time. Use format `M:ss.mmm` (e.g. `1:23.456`).",
                  id="lap time"),

@@ -42,12 +42,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: Who the review panel may notify: the people it mentions, and never a group (#362). It
-#: quotes a driver's free-text answers, which refuse a group mention where they are typed;
-#: this withholds the notification as well, the bot holding the permission to mention
-#: everybody where the driver does not.
-_REVIEW_PANEL_MENTIONS = discord.AllowedMentions(everyone=False, roles=False, users=True)
-
 # The ids a wizard's two timers had as APScheduler jobs, before they became the scheduler
 # service's `signup_inactivity` and `signup_channel_delete` timers. Nothing arms a job under
 # them; the closing of a window and the switching off of signup still cancel by them.
@@ -132,16 +126,19 @@ def build_step_view(
     signup: "SignupModuleService",
     config: "ConfigService",
     drivers: "DriverService",
+    fake: bool = False,
 ) -> discord.ui.View:
     """The view that answers the wizard's question at *state*, for the driver *discord_user_id*,
     handed the change queue, *signup*, the signup service it finds the wizard through, and
-    *config* and *drivers*, with which it judges who may answer (`may_answer`)."""
+    *config* and *drivers*, with which it judges who may answer (`may_answer`). *fake* says the
+    driver is a fake driver, whose teammate is typed rather than picked."""
     from leaguebot.signup.services.signup_views import (  # lazy import — avoid circular
         WithdrawButtonView,
         PlatformButtonView,
         DriverTypeButtonView,
         PreferredTeamsButtonView,
         NoPreferenceTeammateView,
+        PickTeammateView,
         NoNotesButtonView,
     )
     handed: dict[str, Any] = {"signup": signup, "config": config, "drivers": drivers}
@@ -152,7 +149,8 @@ def build_step_view(
     if state == WizardState.COLLECTING_PREFERRED_TEAMS:
         return PreferredTeamsButtonView(discord_user_id, queue, team_names or [], **handed)
     if state == WizardState.COLLECTING_PREFERRED_TEAMMATE:
-        return NoPreferenceTeammateView(discord_user_id, queue, signup=signup, config=config, drivers=drivers)
+        teammate = NoPreferenceTeammateView if fake else PickTeammateView
+        return teammate(discord_user_id, queue, **handed)
     if state == WizardState.COLLECTING_NOTES:
         return NoNotesButtonView(discord_user_id, queue, signup=signup, config=config, drivers=drivers)
     return WithdrawButtonView(discord_user_id, queue, signup=signup, config=config, drivers=drivers)
@@ -355,11 +353,14 @@ class WizardService:
         """Accept nationality adjective, country name, or 'other'; return canonical Title-Case string."""
         return parse_nationality(raw)
 
-    #: The wizard steps answered by pressing a button, where typing is not an answer.
+    #: The wizard steps answered by pressing a button or picking from a menu, where typing is not
+    #: an answer. A fake driver types its teammate all the same: the set only moves a member's
+    #: typing, and a fake driver is no member.
     _BUTTON_ONLY_STATES = frozenset({
         WizardState.COLLECTING_PLATFORM,
         WizardState.COLLECTING_DRIVER_TYPE,
         WizardState.COLLECTING_PREFERRED_TEAMS,
+        WizardState.COLLECTING_PREFERRED_TEAMMATE,
     })
 
 
@@ -370,11 +371,13 @@ class WizardService:
         state: WizardState,
         discord_user_id: str,
         team_names: list[str] | None = None,
+        *,
+        fake: bool = False,
     ) -> discord.ui.View:
         """Return the appropriate view for the given wizard state."""
         return build_step_view(
             self._change_queue, state, discord_user_id, team_names, signup=self._signup,
-            config=self._config, drivers=self._drivers,
+            config=self._config, drivers=self._drivers, fake=fake,
         )
 
 
@@ -407,6 +410,8 @@ class WizardService:
         snapshot,  # ConfigSnapshot
         wizard: SignupWizardRecord | None = None,
         track_name_map: dict[str, str] | None = None,
+        *,
+        fake: bool = False,
     ) -> str:
         draft = wizard.draft_answers if wizard else {}
 
@@ -440,10 +445,11 @@ class WizardService:
                 "Select your 1st preferred team, or press **No Preference** to skip."
             )
         if state == WizardState.COLLECTING_PREFERRED_TEAMMATE:
-            return (
-                heading("Preferred Teammate") +
-                "Enter your preferred teammate's username, or press **No Preference**."
+            how = (
+                "Enter your preferred teammate's username" if fake
+                else "Pick your preferred teammate from the server's members"
             )
+            return heading("Preferred Teammate") + f"{how}, or press **No Preference**."
         if state == WizardState.COLLECTING_LAP_TIME:
             idx = wizard.current_lap_track_index if wizard else 0
             if snapshot.selected_track_ids and idx < len(snapshot.selected_track_ids):

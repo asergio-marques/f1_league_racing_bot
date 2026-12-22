@@ -1018,11 +1018,11 @@ def recollect_change(
             f"{mention} Please re-submit your **{str(pl['parameter']).replace('_', ' ')}**:"
             f"{reason_line}\n"
             + WizardService._prompt_for_state(
-                state, snapshot, wizard, track_name_map=track_map
+                state, snapshot, wizard, track_name_map=track_map, fake=fake_name is not None
             ),
             view=build_step_view(
                 queue_of(), state, user_id, snapshot.team_names if snapshot else [],
-                signup=signup(), config=config, drivers=drivers(),
+                signup=signup(), config=config, drivers=drivers(), fake=fake_name is not None,
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,

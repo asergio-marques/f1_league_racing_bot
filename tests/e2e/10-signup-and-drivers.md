@@ -81,6 +81,10 @@ names you as the one who acted, and the driver by its test name beneath.
   A typed answer that is taken writes no line and gets no reply. One the wizard turns away is
   answered in the channel with the reason, and writes one line,
   ``⛔ the <step> step of <driver>'s signup wizard refused for <you> — <reason>``.
+- **A fake driver's preferred teammate is typed.** A real driver picks theirs from a member menu
+  above **No Preference** and cannot type there; a fake driver is no member of the server, so its
+  wizard asks for the name to be typed (`wizard_service.build_step_view`). This spec covers the
+  typed form only.
 - **A wizard button** is acknowledged to you alone, **Ack:** `Taking a signup answer`, and
   **Then:** `✅ Your answer has been taken.` The platform, driver type, team and teammate buttons
   write a line, `<you> | Signup | <answer>` with `  driver: <driver>` beneath; No Notes writes

@@ -331,7 +331,7 @@ async def test_the_inactivity_timeout_is_cancelled(tmp_path):
 async def test_the_review_panel_notifies_no_group(tmp_path):
     """Once the queue runs one review panel, with its buttons, is posted in Kimi's channel. It
     quotes the driver's own answers, and the bot's permission to mention everybody must not
-    carry a group mention in one of them (#362). The panel posted allows users alone."""
+    carry a group mention in one of them (#362). The panel posted allows Kimi alone."""
     league = await _league(tmp_path)
 
     await _type(league, "See you there")
@@ -340,7 +340,27 @@ async def test_the_review_panel_notifies_no_group(tmp_path):
     assert len(_panels(league)) == 1
     [panel] = _panels(league)
     allowed = panel.kwargs["allowed_mentions"]
-    assert (allowed.everyone, allowed.roles, allowed.users) == (False, False, True)
+    assert (allowed.everyone, allowed.roles) == (False, False)
+    assert [user.id for user in allowed.users] == [SIGNING_UP]
+
+
+async def test_a_fake_driver_s_review_panel_notifies_nobody(tmp_path):
+    """Kimi is a fake driver, and the teammate typed for them reads as a member's mention. Once
+    the queue runs the panel quotes it, and allows nobody to be notified."""
+    league = await _league(tmp_path, draft=dict(FULL_DRAFT, preferred_teammate="<@222>"))
+    await league.write(
+        "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Kimi' "
+        "WHERE discord_user_id = ?", str(SIGNING_UP),
+    )
+
+    await _type(league, "See you there")
+    await run_queue(league.bot)
+
+    [panel] = _panels(league)
+    [quoting] = [text for text in league.channel(KIMI_CHANNEL).texts if "<@222>" in text]
+    assert "Signup Review" in quoting
+    allowed = panel.kwargs["allowed_mentions"]
+    assert (allowed.everyone, allowed.roles, allowed.users) == (False, False, [])
 
 
 async def test_the_review_panel_s_post_cannot_be_discarded(tmp_path):
@@ -706,7 +726,7 @@ async def test_a_correction_amends_the_signup_it_was_asked_of(tmp_path):
     """Issue #220: signups are kept, never overwritten, so a correction must amend the record it
     was asked of, not be stored as a second signup. Kimi was asked to correct his platform and
     presses EA; once the queue runs his one signup record holds EA, and the fresh review panel
-    posted allows users alone."""
+    posted allows Kimi alone."""
     league = await _correcting(tmp_path, "COLLECTING_PLATFORM", FULL_DRAFT)
     before = await _records(league)
 
@@ -718,7 +738,8 @@ async def test_a_correction_amends_the_signup_it_was_asked_of(tmp_path):
     assert record is not None and record.platform == "EA"
     [panel] = _panels(league)
     allowed = panel.kwargs["allowed_mentions"]
-    assert (allowed.everyone, allowed.roles, allowed.users) == (False, False, True)
+    assert (allowed.everyone, allowed.roles) == (False, False)
+    assert [user.id for user in allowed.users] == [SIGNING_UP]
 
 
 async def test_a_correction_changes_only_the_corrected_answer_and_hands_the_signup_back(tmp_path):

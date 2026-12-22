@@ -1,29 +1,36 @@
 """A driver's answers in their signup channel on the change queue (#439, slice 6b, C81-C83).
 
 A typed answer is a turn on the lane of the driver's signup channel (``channel:<id>``). The signup
-cog marks the message ⏳ at once and asks `signup.answer`; a wizard button asks the same change
-with the press, acknowledged privately and updated. A message typed while an earlier answer still
-waits is turned away (`typed_turns`). Nothing waits in memory for the next answer: the wizard's
-row, the 24 hours' timer and the queue's records are the state.
+cog marks the message ⏳ at once and asks `signup.answer`; a wizard button, or the teammate menu,
+asks the same change with the press, acknowledged privately and updated. A message typed while an
+earlier answer still waits is turned away (`typed_turns`). Nothing waits in memory for the next
+answer: the wizard's row, the 24 hours' timer and the queue's records are the state.
 
 **The judging is pure.** `judge_answer` and `judge_button` read the wizard and what was typed or
 pressed and give the answers to keep (`Accepted`) or the refusal and the step its log line names
-(`Refused`); they save and post nothing. The jobs do: `judge` reads the wizard as it stands when
-the turn comes and plans, `save_answer` keeps the answer and moves the wizard on (a save of the
-wizard's row alone, R3), `arm_inactivity` sets the 24 hours again from that moment, `show_next`
-posts the next question (taking typing away or giving it back in the same job) and `clear_mark`
-takes the ⏳ off. An answer to a question the wizard has moved past is refused when its turn
-comes, naming the step it was typed at. A button is judged by the change's check, so a refusal is
-the queue's: the press's acknowledgement is updated and one line records it.
+(`Refused`); they save and post nothing. A picked teammate is judged against the server too:
+`_picked_member` reads what the picked member is as the pick is judged, for the check and for the
+`judge` job alike, and hands it to `judge_button`. A member the cache lacks is fetched, and only
+Discord's not-found says they have left: a league server missing from the cache, or a lookup
+Discord refuses otherwise, is a fault, never a refusal of the pick.
 
-**An answered question keeps only Cancel Signup.** A button answer the wizard took sends the id of
-the question its button sat on, and `take_answer_buttons`, right after the save, edits that
-question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
-press of an answer button on a question the wizard has moved past is not offered. The edit is
-decoration: where Discord refuses it, or finds the question gone, the answer stands, the next
-question is posted and one line in the log channel says which. A question answered by typing
-(the teammate, the notes) is not known by its message: once its answer is taken, the job reads
-the channel back for the message carrying that question's answer button and edits it the same.
+The jobs do: `judge` reads the wizard as it stands when the turn comes and plans, `save_answer`
+keeps the answer and moves the wizard on (a save of the wizard's row alone, R3), `arm_inactivity`
+sets the 24 hours again from that moment, `show_next` posts the next question (taking typing away
+or giving it back in the same job) and `clear_mark` takes the ⏳ off. An answer to a question the
+wizard has moved past is refused when its turn comes, naming the step it was typed at. A button or
+a pick is judged by the change's check, so a refusal is the queue's: the press's acknowledgement is
+updated and one line records it.
+
+**An answered question keeps only Cancel Signup.** A button answer or a pick the wizard took sends
+the id of the question its button or menu sat on, and `take_answer_buttons`, right after the save,
+edits that question (addressed by its id, so the channel is not read) to carry Cancel Signup alone,
+so that a press of an answer button on a question the wizard has moved past is not offered. The
+edit is decoration: where Discord refuses it, or finds the question gone, the answer stands, the
+next question is posted and one line in the log channel says which. A question answered by typing
+(a fake driver's teammate, the notes) is not known by its message: once its answer is taken, the
+job reads the channel back for the message carrying that question's answer button and edits it the
+same.
 
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
@@ -108,7 +115,6 @@ from leaguebot.signup.services.signup_views import (
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
-    _REVIEW_PANEL_MENTIONS,
     _TEAM_PICKED,
     QUESTION_ORDER,
     WizardService,
@@ -157,12 +163,13 @@ STEP_NAMES: dict[WizardState, str] = {
 }
 
 #: The questions answered by typing that also carry a button of their own, and the `custom_id` of
-#: that button (the teammate's No Preference, the notes' No Notes): a typed answer takes it off.
+#: that button (a fake driver's teammate and its No Preference, the notes and No Notes): a typed
+#: answer takes it off.
 _TYPED_WITH_BUTTONS = {
     WizardState.COLLECTING_PREFERRED_TEAMMATE: TEAMMATE_NO_PREFERENCE_ID,
     WizardState.COLLECTING_NOTES: NO_NOTES_ID,
 }
-#: The states a button answers alone, so that typing is taken away while they stand.
+#: The states a button or menu answers alone, so that typing is taken away while they stand.
 _BUTTON_ONLY = WizardService._BUTTON_ONLY_STATES
 #: The platforms and driver types a typed or pressed answer may name.
 _PLATFORMS = ["Steam", "EA", "Xbox", "PlayStation"]
@@ -207,6 +214,19 @@ class Accepted:
 
 
 @dataclass(frozen=True)
+class PickedMember:
+    """What `judge_button` is told of the member a driver picked as their preferred teammate, as
+    they stand when the pick is judged. *display_name* and *username* are what is kept of them,
+    "Lewis (lewis44)"; *holds_base_role* says they hold the league's base role, which decides who
+    may be picked, and *is_driver* that they are the driver picking."""
+
+    display_name: str
+    username: str
+    holds_base_role: bool
+    is_driver: bool
+
+
+@dataclass(frozen=True)
 class Refused:
     """An answer the wizard turns away: *reply* is said in the driver's channel (or to the
     presser), and *step* is the step the log line names."""
@@ -244,11 +264,15 @@ def _teams_of(snapshot: Any) -> tuple[list[str], dict[str, str]]:
     return names, typed
 
 
-def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused:
+def judge_answer(
+    wizard: SignupWizardRecord, message: Any, *, fake: bool = False
+) -> Accepted | Refused:
     """Judge what the driver typed at the question their wizard asks.
 
-    *message* gives ``content`` and ``attachments``. Pure: the wizard is read and nothing is
-    saved or posted, so that the check and the job that saves it share one set of rules.
+    *message* gives ``content`` and ``attachments``; *fake* says the driver is a fake driver, the
+    one whose teammate is typed (a real driver picks theirs, `judge_button`). Pure: the wizard is
+    read and nothing is saved or posted, so that the check and the job that saves it share one set
+    of rules.
     """
     state = wizard.wizard_state
     snapshot = wizard.config_snapshot
@@ -320,6 +344,11 @@ def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused
         return Accepted({"preferred_teams": [typed[part.casefold()] for part in parts]})
 
     if state is WizardState.COLLECTING_PREFERRED_TEAMMATE:
+        if not fake:
+            return _refused(step, (
+                "❌ Please pick your preferred teammate from the menu, or press "
+                "**No Preference**."
+            ))
         refusal = SIGNUP_ANSWER.check("preferred teammate", raw).refusal
         if refusal is not None:
             return _refused(step, f"❌ {refusal}")
@@ -355,10 +384,13 @@ def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused
 
 
 def judge_button(
-    wizard: SignupWizardRecord | None, button: str, value: str | None
+    wizard: SignupWizardRecord | None, button: str, value: str | None,
+    picked: PickedMember | None = None,
 ) -> Accepted | Refused:
-    """Judge a press of a wizard button: *button* is its kind (`BUTTON_STATES`) and *value* what
-    it names (the platform, the driver type, a team; None for No Preference and No Notes).
+    """Judge a press of a wizard button, or a pick on its member menu: *button* is its kind
+    (`BUTTON_STATES`) and *value* what it names (the platform, the driver type, a team, the
+    picked teammate's account id; None for No Preference and No Notes). *picked* is what that
+    member is (`_picked_member`), None where they are not in the server.
 
     A press on a step the wizard has moved past, or with no wizard, is refused; so is a team the
     driver has already picked (a button on an earlier sub-step's message still offers it). Pure.
@@ -372,7 +404,11 @@ def judge_button(
     if button == "driver_type":
         return Accepted({"driver_type": value}, line=f"Driver type: {value}")
     if button == "teammate":
-        return Accepted({"preferred_teammate": None}, line="Preferred teammate: no preference")
+        if value is None:
+            return Accepted(
+                {"preferred_teammate": None}, line="Preferred teammate: no preference"
+            )
+        return _judge_pick(picked)
     if button == "notes":
         return Accepted({"notes": None})
     draft = wizard.draft_answers
@@ -398,6 +434,66 @@ def judge_button(
     return Accepted(
         {"preferred_teams": picks, "_pref_teams_step": step + 1}, sub_step=True,
         line=f"Preferred team: {value}", ends_step=False,
+    )
+
+
+def _judge_pick(picked: PickedMember | None) -> Accepted | Refused:
+    """Judge the member a driver picked as their preferred teammate: only a member of the server
+    who holds the league's base role, and is not the driver, is taken, and is kept by name."""
+    step = STEP_NAMES[WizardState.COLLECTING_PREFERRED_TEAMMATE]
+    if picked is None:
+        return _refused(step, (
+            "That member is no longer in the server. Pick another, or press **No Preference**."
+        ))
+    if picked.is_driver:
+        return _refused(step, (
+            "You cannot pick yourself as your preferred teammate. Pick another member, or press "
+            "**No Preference**."
+        ))
+    if not picked.holds_base_role:
+        return _refused(step, (
+            f"**{picked.display_name}** does not hold the league's base role, so they cannot be "
+            "your preferred teammate. Pick another member, or press **No Preference**."
+        ))
+    name = f"{picked.display_name} ({picked.username})"
+    return Accepted({"preferred_teammate": name}, line=f"Preferred teammate: {name}")
+
+
+async def _picked_member(
+    bot: "LeagueBot", wizard: SignupWizardRecord | None, button: str, value: str | None,
+    *, config: "ConfigService",
+) -> PickedMember | None:
+    """What the member picked as a preferred teammate is, for `judge_button`: None where they are
+    no longer in the server, and for any press that is not a pick on a wizard still standing at
+    the teammate question, which is judged without them.
+
+    Raises `StepFailedOnDiscord` where it cannot be told: the league's server is not to be found,
+    or Discord refuses the lookup other than by saying there is no such member.
+    """
+    if (
+        button != "teammate" or value is None or wizard is None
+        or wizard.wizard_state is not WizardState.COLLECTING_PREFERRED_TEAMMATE
+    ):
+        return None
+    guild = await league_guild(bot)
+    if guild is None:
+        raise StepFailedOnDiscord("the league's server could not be found")
+    member_id = int(value)
+    member = guild.get_member(member_id)
+    if member is None:
+        try:
+            member = await guild.fetch_member(member_id)
+        except discord.NotFound:
+            return None
+        except discord.HTTPException as error:
+            raise StepFailedOnDiscord(f"member {member_id} could not be looked for") from error
+    server_cfg = await config.get_server_config()
+    base_role_id = None if server_cfg is None else server_cfg.base_role_id
+    return PickedMember(
+        display_name=member.display_name,
+        username=member.name,
+        holds_base_role=any(role.id == base_role_id for role in member.roles),
+        is_driver=str(member_id) == wizard.discord_user_id,
     )
 
 
@@ -613,7 +709,9 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         if payload.get("button") is None:
             return Verdict.go()
         wizard = await signup().get_wizard(str(payload["user_id"]))
-        judged = judge_button(wizard, str(payload["button"]), payload.get("value"))
+        button, value = str(payload["button"]), payload.get("value")
+        picked = await _picked_member(ctx.bot, wizard, button, value, config=config)
+        judged = judge_button(wizard, button, value, picked)
         if isinstance(judged, Refused):
             return Verdict.refuse(f"⛔ {judged.reply}")
         return Verdict.go()
@@ -632,7 +730,9 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             return StepResult(result={"judged": False}, then=clear)
         button = payload.get("button")
         if button is not None:
-            judged: Accepted | Refused = judge_button(wizard, str(button), payload.get("value"))
+            value = payload.get("value")
+            picked = await _picked_member(ctx.bot, wizard, str(button), value, config=config)
+            judged: Accepted | Refused = judge_button(wizard, str(button), value, picked)
         else:
             asked = WizardState(payload["state"])
             if wizard.wizard_state is not asked:
@@ -640,7 +740,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             else:
                 judged = judge_answer(wizard, SimpleNamespace(
                     content=payload["content"], attachments=list(payload.get("attachments") or []),
-                ))
+                ), fake=await drivers().fake_driver_name(user_id) is not None)
         if isinstance(judged, Refused):
             reason = judged.reply.splitlines()[0].removeprefix("❌").removeprefix("⛔").strip()
             # A button's payload names no owner: a fake driver's wizard is named by its test name.
@@ -790,6 +890,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 await _set_typing(channel, member, allowed=False, reason="Signup wizard channel hold")
         queue = queue_of()
         state = wizard.wizard_state
+        fake = await drivers().fake_driver_name(user_id) is not None
         if not moved and state is WizardState.COLLECTING_PREFERRED_TEAMS:
             from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
 
@@ -805,10 +906,12 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         else:
             async with get_connection(ctx.db_path) as db:
                 track_map = await track_service.get_track_name_map(db)
-            text = WizardService._prompt_for_state(state, snapshot, wizard, track_name_map=track_map)
+            text = WizardService._prompt_for_state(
+                state, snapshot, wizard, track_name_map=track_map, fake=fake
+            )
             view = build_step_view(
                 queue, state, user_id, snapshot.team_names, signup=signup(),
-                config=config, drivers=drivers(),
+                config=config, drivers=drivers(), fake=fake,
             )
         await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),
@@ -1045,7 +1148,12 @@ async def post_review_panel(
     Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
     the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
     the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
-    next try removes them before it posts the panel again (`standing_posts.remove_kept`)."""
+    next try removes them before it posts the panel again (`standing_posts.remove_kept`).
+
+    The panel notifies the driver whose signup it is and nobody else, a fake driver's panel
+    nobody at all. It quotes the driver's free-text answers and a picked teammate's name, any of
+    which may read as a mention of another member, a role or everybody (#362); the bot holds the
+    permission to mention everybody where the driver does not."""
     record = await signup.get_record(user_id)
     if record is None:
         return None
@@ -1056,18 +1164,21 @@ async def post_review_panel(
     }
     async with get_connection(db_path) as db:
         track_map = await track_service.get_track_name_map(db)
+    fake = await drivers.fake_driver_name(user_id) is not None
     parts = chunk_message(
         WizardService._format_review_panel(
-            record, slot_labels, track_name_map=track_map,
-            fake=await drivers.fake_driver_name(user_id) is not None,
+            record, slot_labels, track_name_map=track_map, fake=fake,
         )
+    )
+    mentions = discord.AllowedMentions(
+        everyone=False, roles=False, users=[] if fake else [discord.Object(id=int(user_id))],
     )
     sent: list[int] = []
     for number, part in enumerate(parts, start=1):
         try:
             sent.append(await post(
                 channel, part, view=view() if number == len(parts) else None,
-                mentions=_REVIEW_PANEL_MENTIONS,
+                mentions=mentions,
                 refused=f"the review panel could not be posted in channel {channel.id}",
             ))
         except StepFailedOnDiscord as refusal:

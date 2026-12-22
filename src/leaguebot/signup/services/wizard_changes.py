@@ -497,11 +497,12 @@ def start_change(
             found,
             f"Welcome to the signup wizard, {greeted}!\n"
             + WizardService._prompt_for_state(
-                record.wizard_state, record.config_snapshot, track_name_map=track_map
+                record.wizard_state, record.config_snapshot, track_name_map=track_map,
+                fake=fake is not None,
             ),
             view=build_step_view(
                 queue_of(), record.wizard_state, user_id, record.config_snapshot.team_names,
-                signup=signup(), config=config, drivers=drivers(),
+                signup=signup(), config=config, drivers=drivers(), fake=fake is not None,
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,
