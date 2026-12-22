@@ -65,9 +65,6 @@ CHANNEL_ID = 99
 #: The reason a step handler gives for a press on a step already answered (commit point 19).
 _ALREADY_ANSWERED = "That step has already been answered."
 
-#: Why the tests of the availability menu fail until it is built.
-_NO_SLOT_MENU = "#863: the availability question has no menu yet"
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -647,7 +644,6 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
     assert _button_ids(question) == ["withdraw_button"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)
 @pytest.mark.parametrize("registered", [
     pytest.param(False, id="as posted"),
     pytest.param(True, id="posted before a restart"),
@@ -688,7 +684,6 @@ async def test_the_time_slots_picked_are_kept_in_chronological_order(tmp_path, r
     assert _button_ids(question) == ["withdraw_button"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)
 async def test_the_same_slots_picked_again_in_another_order_are_refused_as_a_repeat(tmp_path):
     """Kimi, at the availability question, picks Monday and Friday, and before the queue reaches
     it opens the menu again and picks Friday and Monday. The second pick is the same answer: he is
@@ -849,7 +844,6 @@ async def test_a_pick_on_a_teammate_question_already_answered_is_refused_and_rec
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)
 async def test_a_pick_on_an_availability_question_already_answered_is_refused_and_recorded(
     tmp_path,
 ):

@@ -49,7 +49,8 @@ if TYPE_CHECKING:
 
 KIND_PREFIX = "signup.setting."
 
-#: The most availability slots a league may hold.
+#: The most availability slots a league may hold. 25 is also the most options a Discord menu
+#: holds, and the wizard's availability question offers every slot on one.
 MAX_SLOTS = 25
 
 NOT_ENABLED = "⛔ Signup module is not enabled. Use `/module enable signup` first."

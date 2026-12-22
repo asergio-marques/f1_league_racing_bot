@@ -174,9 +174,10 @@ _BUTTON_ONLY = WizardService._BUTTON_ONLY_STATES
 #: The platforms and driver types a typed or pressed answer may name.
 _PLATFORMS = ["Steam", "EA", "Xbox", "PlayStation"]
 _DRIVER_TYPES = ["Full-Time Driver", "Reserve Driver"]
-#: The button of each step, by the state it answers.
+#: The button or menu of each step, by the state it answers.
 BUTTON_STATES: dict[str, WizardState] = {
     "platform": WizardState.COLLECTING_PLATFORM,
+    "availability": WizardState.COLLECTING_AVAILABILITY,
     "driver_type": WizardState.COLLECTING_DRIVER_TYPE,
     "team": WizardState.COLLECTING_PREFERRED_TEAMS,
     "teammate": WizardState.COLLECTING_PREFERRED_TEAMMATE,
@@ -270,9 +271,10 @@ def judge_answer(
     """Judge what the driver typed at the question their wizard asks.
 
     *message* gives ``content`` and ``attachments``; *fake* says the driver is a fake driver, the
-    one whose teammate is typed (a real driver picks theirs, `judge_button`). Pure: the wizard is
-    read and nothing is saved or posted, so that the check and the job that saves it share one set
-    of rules.
+    one whose teammate is typed (a real driver picks theirs, `judge_button`). An availability is
+    never typed, a fake driver's too: it is picked from the menu. Pure: the wizard is read and
+    nothing is saved or posted, so that the check and the job that saves it share one set of
+    rules.
     """
     state = wizard.wizard_state
     snapshot = wizard.config_snapshot
@@ -306,22 +308,7 @@ def judge_answer(
         return Accepted({"platform_id": raw})
 
     if state is WizardState.COLLECTING_AVAILABILITY:
-        # The driver types the display numbers they were shown; the durable slot ids are kept
-        # (issue #126), and every reply quotes the numbers typed.
-        try:
-            selected = [int(part) for part in re.split(r"[,\s]+", raw) if part]
-        except ValueError:
-            return _refused(step, "❌ Please enter slot IDs as numbers (e.g. `1 3`).")
-        by_number = {slot.slot_sequence_id: slot for slot in snapshot.slots}
-        bad = [str(number) for number in selected if number not in by_number]
-        if bad:
-            return _refused(step, (
-                f"❌ Unknown slot ID(s): {', '.join(_quoted(bad))}. "
-                f"Valid IDs: {', '.join(str(number) for number in sorted(by_number))}"
-            ))
-        if not selected:
-            return _refused(step, "❌ Please select at least one time slot.")
-        return Accepted({"availability_slot_ids": [by_number[number].slot_id for number in selected]})
+        return _refused(step, "❌ Please pick the time slots you can attend from the menu.")
 
     if state is WizardState.COLLECTING_DRIVER_TYPE:
         match = next((t for t in _DRIVER_TYPES if t.lower() == raw.lower()), None)
@@ -384,16 +371,18 @@ def judge_answer(
 
 
 def judge_button(
-    wizard: SignupWizardRecord | None, button: str, value: str | None,
+    wizard: SignupWizardRecord | None, button: str, value: str | list[str] | None,
     picked: PickedMember | None = None,
 ) -> Accepted | Refused:
-    """Judge a press of a wizard button, or a pick on its member menu: *button* is its kind
+    """Judge a press of a wizard button, or a pick on one of its menus: *button* is its kind
     (`BUTTON_STATES`) and *value* what it names (the platform, the driver type, a team, the
-    picked teammate's account id; None for No Preference and No Notes). *picked* is what that
-    member is (`_picked_member`), None where they are not in the server.
+    picked teammate's account id, the ids of the slots ticked; None for No Preference and No
+    Notes). *picked* is what a picked teammate is (`_picked_member`), None where they are not in
+    the server.
 
     A press on a step the wizard has moved past, or with no wizard, is refused; so is a team the
-    driver has already picked (a button on an earlier sub-step's message still offers it). Pure.
+    driver has already picked (a button on an earlier sub-step's message still offers it), and a
+    slot the wizard's frozen list lacks. Pure.
     """
     if wizard is None or wizard.config_snapshot is None:
         return _refused("", _wizard_gone_or_answered(None))
@@ -403,6 +392,9 @@ def judge_button(
         return Accepted({"platform": value}, line=f"Platform: {value}")
     if button == "driver_type":
         return Accepted({"driver_type": value}, line=f"Driver type: {value}")
+    if button == "availability":
+        # The menu's pick is always a list of ids; anything else is no pick at all.
+        return _judge_slots(wizard.config_snapshot, value if isinstance(value, list) else [])
     if button == "teammate":
         if value is None:
             return Accepted(
@@ -437,6 +429,20 @@ def judge_button(
     )
 
 
+def _judge_slots(snapshot: ConfigSnapshot, ticked: list[str]) -> Accepted | Refused:
+    """Judge the slots a driver ticked on the availability menu: kept by their durable ids, in
+    the chronological order of the wizard's frozen list whatever order they were ticked in."""
+    kept = [slot for slot in snapshot.slots if slot.slot_id in ticked]
+    if not kept or len(kept) != len(set(ticked)):
+        return _refused(
+            STEP_NAMES[WizardState.COLLECTING_AVAILABILITY], "That option is no longer available."
+        )
+    return Accepted(
+        {"availability_slot_ids": [slot.slot_id for slot in kept]},
+        line=f"Availability: {', '.join(slot.display_label for slot in kept)}",
+    )
+
+
 def _judge_pick(picked: PickedMember | None) -> Accepted | Refused:
     """Judge the member a driver picked as their preferred teammate: only a member of the server
     who holds the league's base role, and is not the driver, is taken, and is kept by name."""
@@ -460,8 +466,8 @@ def _judge_pick(picked: PickedMember | None) -> Accepted | Refused:
 
 
 async def _picked_member(
-    bot: "LeagueBot", wizard: SignupWizardRecord | None, button: str, value: str | None,
-    *, config: "ConfigService",
+    bot: "LeagueBot", wizard: SignupWizardRecord | None, button: str,
+    value: str | list[str] | None, *, config: "ConfigService",
 ) -> PickedMember | None:
     """What the member picked as a preferred teammate is, for `judge_button`: None where they are
     no longer in the server, and for any press that is not a pick on a wizard still standing at
@@ -471,7 +477,7 @@ async def _picked_member(
     or Discord refuses the lookup other than by saying there is no such member.
     """
     if (
-        button != "teammate" or value is None or wizard is None
+        button != "teammate" or not isinstance(value, str) or wizard is None
         or wizard.wizard_state is not WizardState.COLLECTING_PREFERRED_TEAMMATE
     ):
         return None
@@ -677,6 +683,19 @@ async def channel_gone_ending(
             {"user_id": user_id, "reason": CHANNEL_GONE, "channel_id": channel_id, "named": named},
             f"ending {named if fake else f'<@{user_id}>'}'s signup, their signup channel being gone",
         ),),
+    )
+
+
+def _answer_key(payload: dict[str, Any]) -> str:
+    """One answer once: the driver, the question, and the message typed or what was pressed or
+    picked. The slots ticked are taken sorted, so the same ones ticked in another order are the
+    same pick."""
+    value = payload.get("value")
+    if isinstance(value, list):
+        value = sorted(value)
+    return (
+        f"{ANSWER}:{payload['user_id']}:{payload.get('state') or payload.get('button')}:"
+        f"{payload.get('message_id') or value}"
     )
 
 
@@ -973,8 +992,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         opening=(PlannedStep(JUDGE),),
         steps=steps,
         check=check,
-        key=lambda p: f"{ANSWER}:{p['user_id']}:{p.get('state') or p.get('button')}:"
-                      f"{p.get('message_id') or p.get('value')}",
+        key=_answer_key,
         doing=lambda _p: "Taking a signup answer",
         outcome=outcome,
         lane=lambda p: f"channel:{_channel_of(p)}",

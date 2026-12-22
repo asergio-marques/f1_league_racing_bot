@@ -242,10 +242,7 @@ def _typing(league: SeasonLeague) -> list[bool]:
     [
         ("COLLECTING_PLATFORM", "COLLECTING_PLATFORM_ID"),
         ("COLLECTING_PLATFORM_ID", "COLLECTING_AVAILABILITY"),
-        pytest.param(
-            "COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE",
-            marks=pytest.mark.xfail(strict=True, reason="#863: a picked availability is not taken yet"),
-        ),
+        pytest.param("COLLECTING_AVAILABILITY", "COLLECTING_DRIVER_TYPE"),
         ("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE"),
     ],
 )

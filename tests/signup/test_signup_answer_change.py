@@ -1259,9 +1259,7 @@ _REFUSED = [
     pytest.param("COLLECTING_PLATFORM_ID", "   ", "Platform ID",
                  "❌ Platform ID cannot be empty.", id="platform id"),
     pytest.param("COLLECTING_AVAILABILITY", "evenings", "Availability",
-                 "❌ Please pick the time slots you can attend from the menu.", id="availability",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#863: a typed availability is still read as numbers")),
+                 "❌ Please pick the time slots you can attend from the menu.", id="availability"),
     pytest.param("COLLECTING_DRIVER_TYPE", "Part-Time", "Driver Type",
                  "❌ Please choose one of: Full-Time Driver / Reserve Driver", id="driver type"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "Alpha, Beta, Gamma, Delta", "Preferred Teams",

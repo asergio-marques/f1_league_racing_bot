@@ -68,17 +68,12 @@ def _judge(wizard, *slot_ids: str):
     return judge_button(wizard, "availability", list(slot_ids))
 
 
-#: Why the tests of a pick fail until one is judged.
-_NOT_JUDGED = "#863: a picked availability is not judged yet"
-
-
 # ---------------------------------------------------------------------------
 # Judging the pick
 # ---------------------------------------------------------------------------
 
 
 class TestAvailabilityConversion:
-    @pytest.mark.xfail(strict=True, reason=_NOT_JUDGED)
     def test_no_display_ordinal_is_ever_stored(self, wizard):
         """The stored answer must not be the position — that is the whole defect. The driver picks
         Friday alone, the third slot of the list: its lasting id is what is kept."""
@@ -89,7 +84,6 @@ class TestAvailabilityConversion:
         assert judged.answers["availability_slot_ids"] == ["Fri_21_00"]
         assert wizard.draft_answers == {}, "judging saves nothing: its job does"
 
-    @pytest.mark.xfail(strict=True, reason=_NOT_JUDGED)
     def test_the_slots_are_kept_chronologically_whatever_order_they_were_picked_in(self, wizard):
         """The driver ticks Friday, then Monday, then Wednesday: they are kept Monday, Wednesday,
         Friday, as the review panel shows them."""
@@ -98,7 +92,6 @@ class TestAvailabilityConversion:
 
 
 class TestAvailabilityRejection:
-    @pytest.mark.xfail(strict=True, reason=_NOT_JUDGED)
     def test_a_slot_the_question_did_not_offer_is_refused(self, wizard):
         """The pick names Monday, which the wizard offers, and Saturday, which it does not: the
         whole pick is refused, nothing is kept, and the refusal names the Availability step."""
@@ -110,7 +103,6 @@ class TestAvailabilityRejection:
         assert judged.step == "Availability"
         assert wizard.draft_answers == {}
 
-    @pytest.mark.xfail(strict=True, reason="#863: a typed slot number is still taken")
     @pytest.mark.parametrize("fake", [False, True], ids=["a real driver", "a fake driver"])
     def test_a_slot_s_number_typed_is_refused(self, wizard, fake):
         """The number 1, Monday's in the league's list, is typed by a real driver, or by a league
