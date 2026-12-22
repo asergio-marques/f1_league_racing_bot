@@ -476,7 +476,8 @@ async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(t
     presses Driver Type, and an hour later Kimi presses Full-Time Driver. Once the queue runs he
     is asked for his first preferred team, with the teams' buttons and no step number, and has 24
     hours from then to answer. He is still Pending Driver Correction, and the log channel records
-    his new driver type and no correction submitted yet."""
+    his new driver type and no correction submitted yet. His signup still says Reserve Driver
+    with no preferred teams: a new driver type whose teams are never answered is not kept."""
     league = await _awaiting(tmp_path)
     await _signed_up_as(league, "Reserve Driver")
     await _choose(league, "driver_type")
@@ -492,6 +493,9 @@ async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(t
     assert _armed(league, INACTIVITY_TIMER)[-1][2] == league.clock.now + timedelta(hours=24)
     assert "| Signup | Driver type: Full-Time Driver" in league.log()
     assert _submitted(league) == []
+    record = await _record(league)
+    assert record["driver_type"] == "Reserve Driver"
+    assert json.loads(record["preferred_teams"]) == []
 
 
 @pytest.mark.parametrize(("presses", "teams", "shown"), [
