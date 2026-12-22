@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING
 
 from leaguebot.image.models.image_constants import ASSET_CLASS_TO_COLUMN, PREVIEW_KINDS
 from leaguebot.core.models.round import Round, RoundStatus
+from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.image.services.preview.preview_sources import PreviewSources
 
@@ -419,7 +421,9 @@ async def _load_teams_and_drivers(
 
     The team shape mirrors what ``image_lineup_post.build_drawing`` passes to the lineup's
     ``resolve_drawing``, so the preview and the posting path hand the same thing to the
-    same function.
+    same function. A league that runs without reserves (core's
+    `TeamRoleService.runs_reserves_on`) is given no Reserve team, so none is drawn and no
+    reserve is invented for it.
     """
     from leaguebot.core.services.drivers.driver_names import (
         read_nationality_collected,
@@ -430,6 +434,9 @@ async def _load_teams_and_drivers(
     from leaguebot.image.services.aspects.image_lineup_post import seated_teams
 
     teams = await seated_teams(services.db_path, driver_names_read, context.division_id, season_id)
+    async with get_connection(services.db_path) as db:
+        if not await TeamRoleService.runs_reserves_on(db):
+            teams = [team for team in teams if not team.is_reserve]
 
     context.teams = teams
     context.nationality_collected = await read_nationality_collected(

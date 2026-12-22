@@ -340,8 +340,6 @@ class TestTeamsAndDrivers:
         assert all(d.fabricated for d in context.drivers)
         assert len({d.display_name for d in context.drivers}) == 4
 
-    @pytest.mark.xfail(
-        strict=True, reason="#746: a preview still invents reserves with no Reserve role")
     async def test_a_league_without_reserves_is_drawn_no_reserve(self, bot, db_path):
         """The Reserve team has no role, so the league runs without reserves. A division seats
         nobody: Redline has two empty seats and its Reserve team two more. Its preview draws
