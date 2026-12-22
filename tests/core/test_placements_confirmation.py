@@ -318,7 +318,11 @@ async def test_the_review_is_refused_outside_placements(db_path, stage):
     interaction.response.defer.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason="#901: the refusal to confirm does not yet give names in code")
 async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(db_path):
+    """Alice is approved and not yet placed. A manager presses ✅ Approve on the placements
+    review: the season is not started, and the refusal, seen by the manager alone, and its line in
+    the log channel name Alice in code."""
     await _driver(db_path, "1", "UNASSIGNED", "Alice")
     cog = _cog(db_path)
     pending = SimpleNamespace(season_id=SEASON_ID, season_number=1)
@@ -333,10 +337,14 @@ async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(
     interaction.user.id = USER_ID
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
+    cog.bot.output_router.post_log = AsyncMock()
+    interaction.client = cog.bot
 
     await _approve(cog, interaction)
 
-    assert "Alice" in interaction.followup.send.await_args.args[0]
+    assert "**`Alice`** — not yet placed" in interaction.followup.send.await_args.args[0]
+    [line] = [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
+    assert "**`Alice`** — not yet placed" in line
     cog.bot.season_service.transition_to_active.assert_not_awaited()
 
 

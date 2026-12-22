@@ -222,15 +222,29 @@ async def test_every_division_is_listed_in_tier_order(tmp_path):
     assert sent.index("Division 1") < sent.index("Division 2")
 
 
-async def test_a_seated_driver_is_named(tmp_path):
+@pytest.mark.parametrize(
+    "public, named",
+    [
+        pytest.param(
+            False, "Seat 1: `_lewis_`", id="private",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: a private lineup does not yet give names in code"),
+        ),
+        pytest.param(True, "Seat 1: _lewis_", id="public"),
+    ],
+)
+async def test_a_seated_driver_is_named(tmp_path, public, named):
+    """The driver whose server name is `_lewis_` holds Alpha's first seat. A manager asks for the
+    lineup privately, and the name is given in code, as it is written; asked for publicly, where
+    the league's members read it, the name is plain."""
     member = MagicMock()
-    member.display_name = "Lewis"
+    member.display_name = "_lewis_"
     cog = _make_cog(teams=[_team("Alpha", 2, [(1, 55, "4242"), (2, None, None)])])
     interaction = _interaction(members={4242: member})
 
-    await _lineup(cog, interaction)
+    await _lineup(cog, interaction, public=public)
 
-    assert "Lewis" in _sent(interaction)
+    assert named in _sent(interaction)
 
 
 async def test_an_empty_seat_is_listed_as_empty(tmp_path):

@@ -240,9 +240,16 @@ async def test_confirming_returns_the_season_to_ongoing(db_path):
     assert await _uncommitted(db_path) == ["1002"]
 
 
+@pytest.mark.xfail(strict=True, reason="#901: the refusal to confirm does not yet give names in code")
 async def test_confirming_refuses_while_a_signup_is_unsettled(db_path):
+    """Racer (1003) signed up and is not yet placed. A manager presses ✅ Confirm placements:
+    nothing is confirmed, and the refusal, seen by the manager alone, names Racer in code."""
     async with get_connection(db_path) as db:
         await db.execute("UPDATE driver_profiles SET current_state = 'UNASSIGNED' WHERE id = 3")
+        await db.execute(
+            "INSERT INTO signup_records (created_at, season_id, discord_user_id, "
+            "server_display_name) VALUES ('2026-01-01T00:00:00+00:00', 1, '1003', 'Racer')"
+        )
         await db.commit()
     cog = _cog(db_path, SeasonStage.ONGOING_PLACEMENTS)
     interaction = _pressing()
@@ -252,6 +259,7 @@ async def test_confirming_refuses_while_a_signup_is_unsettled(db_path):
     assert _asked(cog) == []
     assert await _uncommitted(db_path) == ["1002"]
     assert "Nothing has been confirmed" in acknowledgement(interaction)
+    assert "Unsettled signup: **`Racer`** — not yet placed" in acknowledgement(interaction)
 
 
 async def test_confirming_refuses_a_deleted_channel_and_commits_nothing(db_path):

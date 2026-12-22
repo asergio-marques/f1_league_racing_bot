@@ -421,8 +421,10 @@ async def test_a_locked_backup_refuses_the_save(live):
 # ── Lock ──────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason="#901: the lock does not yet keep its owner's name in code")
 async def test_lock_toggles_and_says_which_way(live):
-    """The lock is stamped with the change queue's clock, the bot's clock, not the host's."""
+    """The lock is stamped with the change queue's clock, the bot's clock, not the host's, and
+    names who set it in code."""
     cog = _cog(live)
     cog.bot.change_queue.now = MagicMock(return_value=NOW)
     await _body(Cog.backup_save)(cog, _interaction())
@@ -430,7 +432,7 @@ async def test_lock_toggles_and_says_which_way(live):
     first = _interaction()
     await _body(Cog.backup_lock)(cog, first)
     assert "Locked" in _reply(first)
-    assert bs.locked_by(live.db) == f"locked by Manager at {NOW.isoformat(timespec='seconds')}"
+    assert bs.locked_by(live.db) == f"locked by `Manager` at {NOW.isoformat(timespec='seconds')}"
 
     second = _interaction()
     await _body(Cog.backup_lock)(cog, second)
