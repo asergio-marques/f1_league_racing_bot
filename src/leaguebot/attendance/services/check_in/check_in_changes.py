@@ -93,6 +93,12 @@ async def call_row(db: aiosqlite.Connection, round_id: int) -> CallRow | None:
     }
 
 
+def season_over(row: CallRow) -> bool:
+    """Whether the round's season is completed or cancelled: an archive, which no restyle and
+    no notice touches."""
+    return row["season_status"] in ("COMPLETED", "CANCELLED")
+
+
 async def standing_call_row(db: aiosqlite.Connection, round_id: int) -> aiosqlite.Row | None:
     cursor = await db.execute(
         "SELECT message_id FROM rsvp_embed_messages WHERE round_id = ?", (round_id,)
@@ -129,7 +135,7 @@ def called_off_notice_owed(row: CallRow | None) -> bool:
         and row["round_status"] == "CANCELLED"
         and not row["not_held"]
         and row["division_status"] != "CANCELLED"
-        and row["season_status"] not in ("COMPLETED", "CANCELLED")
+        and not season_over(row)
         and bool(row["attendance_on"])
         and not row["checkin_cleared"]
     )

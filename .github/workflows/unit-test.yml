@@ -119,10 +119,11 @@ jobs:
     # Without a bound this job runs to GitHub's six-hour default, and Windows minutes bill
     # at twice Linux's. Windows runs the tests some 1.6 times slower than Linux, summed test by
     # test (`tools/compare_test_timings.py`), and its runners vary widely in speed. With the
-    # suite on every core the job takes six to seven minutes (#540; it took twenty-one to thirty
-    # in one process). Fifteen leaves room for a slow runner and for the suite to grow; a run
-    # that nears it is slower than it should be, not a bound to raise again.
-    timeout-minutes: 15
+    # suite on every core the job took six to seven minutes at first (#540; it took twenty-one to
+    # thirty in one process), and ten to fifteen by 2026-12-22, when a slow runner passed every
+    # test and was stopped at a bound of fifteen. Twenty leaves room for such a runner; a run that
+    # nears it is slower than it should be, and the reason is worth finding before raising it again.
+    timeout-minutes: 20
 
     defaults:
       run:

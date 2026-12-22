@@ -17,6 +17,12 @@ the message itself, and only while the check-in picture output is on (`check_in_
 posted as text has no picture to be stale, and one posted while the output was on is left alone
 once it is off, as every static graphic is left standing.
 
+**A call whose season is completed or cancelled is left alone** (#886). A call stays on record until
+its clean-up, a day after its round, which can be later than its season's end, and no restyle
+touches an archive. The plan leaves such a call out, and the job judges it again as it runs: a
+season's completion already waiting in the queue when the restyle is asked runs before the swap
+does.
+
 **A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
 as the image notices do (the call's round, season and division). Where Discord
 refuses to hand over the message or to take the edit is no such failure: it is a post like any
@@ -37,7 +43,11 @@ import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.check_in import rsvp_service
-from leaguebot.attendance.services.check_in.check_in_changes import call_row, scheduled_at_of
+from leaguebot.attendance.services.check_in.check_in_changes import (
+    call_row,
+    scheduled_at_of,
+    season_over,
+)
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.services.modules.dated_pictures import RESTYLED
 from leaguebot.framework.db.database import get_connection
@@ -67,8 +77,9 @@ def check_in_restyled(
     modules: "ModuleService", drawing: "ImageDrawing"
 ) -> Callable[[str, str], Awaitable[list[PlannedStep]]]:
     """The subscriber of `picture_dates_restyled`, handed the module service and the image module's
-    drawing: one `swap_check_in_picture` job for each check-in call standing, none where the
-    cause is not a restyle, attendance is off or the league draws no check-in picture."""
+    drawing: one `swap_check_in_picture` job for each check-in call standing in a season
+    neither completed nor cancelled, none where the cause is not a restyle, attendance is off or
+    the league draws no check-in picture."""
 
     async def plan(db_path: str, cause: str) -> list[PlannedStep]:
         if cause != RESTYLED or not await modules.is_enabled(SWITCH_KEY):
@@ -84,7 +95,7 @@ def check_in_restyled(
             )
             for row in await cursor.fetchall():
                 call = await call_row(db, row["round_id"])
-                if call is None:
+                if call is None or season_over(call):
                     continue
                 planned.append(PlannedStep(SWAP_CHECK_IN_PICTURE, {
                     "round_id": row["round_id"], "division_id": row["division_id"],
@@ -110,6 +121,8 @@ def check_in_restyled_steps(
         channel = as_text_channel(ctx.bot.get_channel(int(payload["channel_id"])))
         if row is None or channel is None:
             return StepResult(result={"gone": True})
+        if season_over(row):
+            return StepResult(result={"season_over": True})
         message = await channel.fetch_message(int(payload["message_id"]))
         if not message.attachments:
             return StepResult(result={"no_picture": True})
