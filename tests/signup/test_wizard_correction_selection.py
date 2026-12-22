@@ -536,7 +536,7 @@ async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_tea
     Driver Type and Kimi presses Reserve Driver. Once the queue runs he is asked nothing more:
     his signup is a reserve's with no preferred teams, as any reserve's is, he is Pending Admin
     Approval, and the log channel says the driver type was corrected. The last message in his
-    channel is the fresh review panel, showing Reserve Driver and "No Preference" for his
+    channel is the fresh review panel, showing Reserve Driver and "Not collected" for his
     teams."""
     league = await _awaiting(tmp_path)
     await _signed_up_as(league, "Full-Time Driver", "Alpha", "Beta")
@@ -552,7 +552,7 @@ async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_tea
     assert json.loads(record["preferred_teams"]) == []
     panel = _texts(league)[-1].splitlines()
     assert "**Driver type:** Reserve Driver" in panel
-    assert "**Preferred teams:** No Preference" in panel
+    assert "**Preferred teams:** Not collected" in panel
 
 
 @pytest.mark.parametrize(("driver_type", "teams"), [

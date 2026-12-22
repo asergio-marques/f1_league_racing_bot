@@ -172,6 +172,28 @@ class TestReviewPanel:
         panel = WizardService._format_review_panel(_record([]), {})
         assert "**Availability:** None" in panel
 
+    @pytest.mark.parametrize(("driver_type", "teams", "shown"), [
+        pytest.param(
+            "Reserve Driver", [], "Not collected", id="reserve",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#884: a reserve's panel reads No Preference"
+            ),
+        ),
+        pytest.param("Full-Time Driver", [], "No Preference", id="full-time, no picks"),
+        pytest.param("Full-Time Driver", ["Alpha", "Beta"], "Alpha, Beta", id="full-time, picks"),
+    ])
+    def test_the_teams_line_tells_never_asked_from_no_preference(self, driver_type, teams, shown):
+        """The panel of a reserve, never asked for preferred teams, reads "Not collected"; a
+        full-time driver's who picked none reads "No Preference", and one's who picked Alpha and
+        Beta names them in that order."""
+        import dataclasses
+
+        from leaguebot.signup.services.wizard_service import WizardService
+
+        record = dataclasses.replace(_record([]), driver_type=driver_type, preferred_teams=teams)
+        panel = WizardService._format_review_panel(record, {}).splitlines()
+        assert f"**Preferred teams:** {shown}" in panel
+
     def test_the_names_a_driver_gave_are_shown_as_written(self):
         """A driver known on the server as "*Max*", username "_max_", signs up with the platform
         ID "__max__" and picks "_lewis_ (lewis_44_)" as teammate. The panel shows each of the four

@@ -543,7 +543,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Platform ID:** `XaviX`
     **Availability:** Monday 20:00 UTC
     **Driver type:** Reserve Driver
-    **Preferred teams:** No Preference
+    **Preferred teams:** Not collected
     **Preferred teammate:** `Wade Walsh`
     **Lap times:**
       - Silverstone Circuit: `1:28.000`
