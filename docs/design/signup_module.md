@@ -785,8 +785,10 @@ to a new channel shows what an opened one does. It reads the close time through 
 on the queue's clock, so a time already passed is shown as none.
 
 **A driver's channel is a bot-owned channel**, handled as `architecture.md`'s table of the kinds of
-post ("Posting to Discord") has one. The review panel notifies users, never a group
-(`test_the_review_panel_notifies_no_group`).
+post ("Posting to Discord") has one. The review panel notifies the driver whose signup it is and
+nobody else, a fake driver's panel nobody, since what it quotes may read as a mention
+(`test_the_review_panel_notifies_no_group`,
+`test_a_fake_driver_s_review_panel_notifies_nobody`).
 
 **A departure is a line, not a post:** `signup.member_left` writes it in its `leave` save, naming a
 placed driver from their signup for the live season, as the specification's "Signup data" asks.
