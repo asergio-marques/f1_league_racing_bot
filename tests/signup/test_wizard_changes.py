@@ -2353,7 +2353,8 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
     """Admin (77) runs `/signup cancel` of a member with no signup under way: Kimi Not Signed Up,
     or with no driver profile at all; a driver approved and not yet placed (Unassigned); or Lewis,
     placed in a seat (Assigned). No form opens: Admin is told why, the approved-and-unplaced
-    driver's refusal pointing to `/driver reject` and the placed driver's not, and one refusal line
+    driver's refusal pointing to `/driver reject` and the placed driver's not, and naming the driver
+    by their mention, which is not in code, so that it shows as the driver; and one refusal line
     names the command and gives the same reason. Nothing is asked of the queue and the member's
     status is unchanged."""
     league = await _league(tmp_path)
@@ -2365,6 +2366,7 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
     asked.response.send_modal.assert_not_awaited()
     reply = _told_admin(asked)
     assert "⛔" in reply
+    assert f"<@{user_id}>" in reply and f"`<@{user_id}>" not in reply
     [line] = _refusal_lines(league)
     assert line.startswith("⛔ `/signup cancel` refused for `Admin` (")
     assert ("/driver reject" in reply) is names_driver_reject
