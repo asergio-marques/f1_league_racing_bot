@@ -129,7 +129,7 @@ would otherwise collide with.
 **Which questions a driver is asked is judged in one place.** `wizard_service.is_asked` judges it
 from the frozen configuration (below) and the answers so far, over the order `QUESTION_ORDER` holds.
 The first question is chosen by it, the wizard moves on by it, a correction's choices are offered by
-it (with no answers, so a reserve is still offered Preferred Teams) and each question is numbered by
+it (with an empty draft, so the frozen configuration alone decides) and each question is numbered by
 it, as the specification's "Wizard flow" has the numbering. No number is stored: `step_number`
 counts it from the earlier answers as the question is posted. A correction is told by its draft's
 `_is_correction` mark, set as the choice is made, and `question_heading` then gives the question's
