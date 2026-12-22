@@ -208,7 +208,7 @@ Stefan Sommer for `CHL` in Division 2.
        track: Silverstone Circuit
        round: 1
      ```
-     then the calculation, a message of its own:
+     and the calculation, a message of its own, the two in either order:
      ````
      📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit
      ```json
@@ -322,7 +322,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
      holds it, else the packaged fallback flag, reported as an image notice. Nothing new in
      `#d1-weather`, where Division 1's Phase 1 still stands.
    - **Log:** the success line with `phase: 1`, `division: Division 2`,
-     `track: Autodromo Nazionale Monza`, `round: 1`; then
+     `track: Autodromo Nazionale Monza`, `round: 1`; and, in either order,
      `📋 **Phase 1 Calculation Log** | Round 1 in **Division 2** | Autodromo Nazionale Monza` with
      `"mu": 0.15, "sigma": 0.03`; and any notice block headed
      `Image render notices — round 1 in **Division 2**, phase 1:`.
@@ -400,7 +400,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 
      An accurate forecast will follow later.
      ```
-   - **Log:** as step 4, with `phase: 2`; then
+   - **Log:** as step 4, with `phase: 2`; and, in either order,
      `📋 **Phase 2 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit` with its
      JSON; and any notice block headed `Image render notices — round 1 in **Division 1**, phase 2:`.
 
@@ -503,7 +503,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
         🏎️ **Qualifying**: <slots: one weather, or *a* → *b*>
         🏎️ **Race**: <slots>
       ```
-    - **Log:** as step 4, with `phase: 3`; then
+    - **Log:** as step 4, with `phase: 3`; and, in either order,
       `📋 **Phase 3 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit` with its
       JSON; and any notice block headed `… phase 3:`.
 
@@ -1486,13 +1486,14 @@ ahead of the two teams with an empty seat.
         with no heading of its own: its session line `Round`, its stage `Attendance Sanction`,
         its footer `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then
         `Moved to Reserve`, `Moved to Reserve due to accumulation of attendance points.`, and
-        `<@9000000000000000016> (Pim Prasert) has reached the 5 attendance point limit in order to be removed from their full-time seat. Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time seat will be offered to another driver.`
-        > UNVERIFIED: the text of the card's own message, if any.
+        `Pim Prasert has reached the 5 attendance point limit in order to be removed from their full-time seat. Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time seat will be offered to another driver.`
+        The card's message is the mention alone, `<@9000000000000000016>`; the picture names the
+        driver without one.
       - `#d1-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Olivier
         Orsini and a blank seat, and Pim Prasert in the reserve block beside Willem Wouters and
         Xavier Xu. No role changes: a fake driver has no account;
-      - `#d1-attendance`: the sheet posted again, the first deleted, Pim Prasert marked `Moved to
-        Reserve` beneath his total;
+      - `#d1-attendance`: the sheet posted again, the first deleted within seconds of going up, Pim
+        Prasert marked `Moved to Reserve` beneath his total;
       - `#d1-results`: the four pictures again, `Post-Race Penalty Results`, after the sanction,
         so that they show the seats as it leaves them. In the Sprint Race, Bruno Bianchi drops
         from fifth to sixth (`+16.000` against Samuel Shaw's `+14.250`); the other three sessions
@@ -1761,14 +1762,14 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       `✅ **Feature Qualifying** results received.` and `✅ **Feature Race** results received.` in
       turn — "received", not "saved" — each followed by the next prompt; each paste's
       `RESULT_SUBMISSION_ACCEPTED` line in the log.
-      > UNVERIFIED: the outcome of each configuration press during a resubmission (the
-      > `results.resubmission.config` change). Record it.
+      Each press answers you alone with `✅ The <session> of round 2 is held, scored by **Standard**.`,
+      "held" where a first submission says "saved".
     - Once the fourth is in, the round's results are replaced: the four results pictures and the
       standings posted again, labelled `Provisional Results`, as any first submission is, the
       Feature Race won by Yuki Yamada. Drivers, after two rounds: Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61,
       Lucas Lambert 44, …, Kevin Keller, Rory Reid and Stefan Sommer still on 0; teams: Alpha Racing 86,
       Foxtrot Motorsport 76, Charlie GP 61, …, **Bravo Motorsport 0** last.
-      > UNVERIFIED: whether the Provisional pictures of step 53 are deleted or left.
+      The pictures of step 53 are deleted, these standing in their place.
     - A fresh penalty review, `🏁 **Penalty Review — Round 2 | Division 2**`,
       `**Preliminary Attendees (20):**`, nothing staged, and the warning of step 53.
 
@@ -1836,17 +1837,16 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
         card, a picture: its session line `Round`, its stage `Attendance Sanction`, its footer
         `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then `Sacked`,
         `Sacked due to accumulation of attendance points.`, and
-        `<@9000000000000000037> (Kai Kimura) has reached the 3 attendance point limit in order to be removed from their full-time seat. Therefore, they have been removed from all driving seats effective immediately, and their current full-time seat will be offered to another driver.`
+        `Kai Kimura has reached the 3 attendance point limit in order to be removed from their full-time seat. Therefore, they have been removed from all driving seats effective immediately, and their current full-time seat will be offered to another driver.`
         The heading is the round's banner picture, its message carrying no text.
-        > UNVERIFIED: the text of the card's own message, if any.
+        The card's message is the mention alone, `<@9000000000000000037>`; the picture names the
+        driver without one.
       - `#d2-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Jonas
         Janssen and a blank seat; Kai Kimura nowhere, a sacked driver holding no seat in any
         division. No role changes: a fake driver has no account;
-      - `#d2-attendance`: the sheet posted again, the first deleted, Kai Kimura marked `Sacked`
+      - `#d2-attendance`: the sheet posted again, the first deleted within seconds, Kai Kimura marked `Sacked`
         beneath his total. He keeps his row at his total, his team column reading `Unseated`
         beside the team folder's fallback badge, and no notice is logged for it;
-        > UNVERIFIED: whether the picture draws a sacked driver's row, which the sheet's rows
-        > keep (`attendance_sheet._sheet_rows`) but the drawing's notes say never reaches it.
       - `#d2-results` and `#d2-standings`: the four results and the standings again,
         `Post-Race Penalty Results`, unchanged, after the sanction, so that they show the seats as
         it leaves them;
@@ -2194,9 +2194,10 @@ sacks.
         line `Round`, its stage `Attendance Sanction`, its footer
         `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then `Sacked`,
         `Sacked due to accumulation of attendance points.`, and
-        `<@9000000000000000016> (Pim Prasert) has reached the 5 attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately.`
+        `Pim Prasert has reached the 5 attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately.`
         It names no full-time seat, Pim Prasert holding a Reserve seat alone.
-        > UNVERIFIED: the text of the card's own message, if any.
+        The card's message is the mention alone, `<@9000000000000000016>`; the picture names the
+        driver without one.
       - `#d1-lineup`: the lineup posted again, the earlier one deleted: Pim Prasert gone from
         the reserve block, a sacked driver holding no seat in any division. No role changes: a
         fake driver has no account;
@@ -2727,6 +2728,9 @@ backup is gone.
     sqlite3 bot.db "SELECT COUNT(*) FROM driver_profiles WHERE is_test_driver = 1;"
     sqlite3 bot.db "SELECT COUNT(*), COUNT(driver_profile_id) FROM driver_history_entries WHERE season_number = 1;"
     sqlite3 bot.db "SELECT test_mode_active FROM server_configs;"
+    sqlite3 bot.db "SELECT COUNT(*) FROM driver_profiles WHERE former_driver = 1;"
+    sqlite3 bot.db "SELECT COUNT(*) FROM team_seats WHERE driver_profile_id IS NOT NULL;"
+    sqlite3 bot.db "SELECT COUNT(*) FROM driver_season_assignments;"
     ```
 
     **Expect:**
@@ -2738,6 +2742,10 @@ backup is gone.
       division a driver was ever placed in, whatever became of the placement
       (`write_driver_history_entries_on`).
     - `0`: test mode is off.
+    - `45`: every fake driver raced a round now final, so each carries the former-driver flag.
+    - `44`, twice: the seats and the placements the season ended with, kept in its archive (core
+      specification, "The archive"): the base's 45 and Kevin Keller's second, less those of Pim
+      Prasert and Kai Kimura, sacked.
 
     No command shows a driver's history on Discord; this is where to read it.
 
