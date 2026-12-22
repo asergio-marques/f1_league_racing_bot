@@ -2065,6 +2065,26 @@ async def test_the_reserve_role_cannot_be_cleared_while_drivers_sit_in_reserve(t
     assert await change_rows(league.db_path) == []
 
 
+async def test_the_refusal_to_clear_the_reserve_role_names_a_fake_driver(tmp_path):
+    """The season is in Placements and the Reserve team is mapped to 815. Tester, a driver test
+    mode created, sits in Am's Reserve team. Admin submits the Reserve team's `/team modify` form
+    with the role field emptied. The refusal puts the test name beside the mention of an account no
+    member holds."""
+    from tests.support.season_league import TEST_DRIVER
+
+    league = await _reserve_seated_league(tmp_path)
+    await league.write(
+        "UPDATE driver_profiles SET test_display_name = 'Tester' WHERE discord_user_id = ?",
+        str(TEST_DRIVER),
+    )
+    await _into_reserve(league, TEST_DRIVER, 34)
+    await _in_placements(league)
+    asked = await _ask_reserve_role(league, None)
+
+    reply = await _assert_clearing_refused(league, asked)
+    assert f"<@{TEST_DRIVER}> (Tester)" in reply
+
+
 async def _lewis_into_reserve(league):
     from tests.support.season_league import LEWIS
 

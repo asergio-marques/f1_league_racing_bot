@@ -62,6 +62,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, role_move_step
 from leaguebot.core.services.seasons.season_service import live_season, live_season_on
@@ -179,7 +180,13 @@ async def _judge_clearing_on(db: aiosqlite.Connection) -> None:
         )
     seated = await TeamService.reserve_user_ids_on(db)
     if seated:
-        named = ", ".join(f"<@{user_id}>" for user_id in seated)
+        # A driver test mode created holds an account no member does, so the mention alone shows
+        # no name.
+        names = await driver_test_names_on(db, [int(user_id) for user_id in seated])
+        named = ", ".join(
+            f"<@{user_id}> ({name})" if (name := names.get(int(user_id))) else f"<@{user_id}>"
+            for user_id in seated
+        )
         raise Refused(
             f"The Reserve team's role cannot be cleared while drivers sit in Reserve: {named}. "
             "Move them out first. Nothing was written."
