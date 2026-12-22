@@ -47,7 +47,7 @@ from leaguebot.signup.services.window_changes import (
 )
 from leaguebot.signup.services.window_close import RETURNED_BY_CLOSE
 from leaguebot.signup.services.wizard_changes import CANCELLED, END, cancellation_refusal
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import as_written, chunk_message
 from leaguebot.utils.time_parsing import parse_time_of_day
 
 
@@ -683,7 +683,8 @@ async def signup_unassigned_list(bot: LeagueBot, interaction: discord.Interactio
         preferred = ", ".join(d["preferred_teams"]) if d["preferred_teams"] else "—"
         # What a driver types (the teammate and the notes) may hold a blank line, which would
         # read as the gap between two drivers, where the records are divided.
-        teammate = _without_blank_lines(d["preferred_teammate"]) or "—"
+        picked = _without_blank_lines(d["preferred_teammate"])
+        teammate = as_written(picked) if picked else "—"
         chosen = set(d["availability_slot_ids"])
         # An answer naming a slot the league has since removed is reported as unknown
         # rather than printed raw: the durable ID is a storage form no league should see.
@@ -693,7 +694,7 @@ async def signup_unassigned_list(bot: LeagueBot, interaction: discord.Interactio
             d["state"], "In review"
         )
         lines.append(
-            f"**{marker}** **{d['server_display_name']}** (`{d['discord_user_id']}`)\n"
+            f"**{marker}** **{as_written(d['server_display_name'])}** (`{d['discord_user_id']}`)\n"
             f"  Platform: {d['platform']} | Type: {d['driver_type']} | Lap total: {d['total_lap_fmt']}\n"
             f"  Available: {', '.join(availability) if availability else '—'}\n"
             f"  Teams: {preferred} | Teammate: {teammate}"

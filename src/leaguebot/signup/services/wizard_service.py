@@ -31,6 +31,7 @@ from leaguebot.signup.models.signup_module import (
     time_type_label,
 )
 from leaguebot.core.utils.input_validator import parse_nationality, parse_time, render_lap_time
+from leaguebot.utils.messages import as_written
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -421,21 +422,29 @@ class WizardService:
             )
             if record.lap_times else "  (none required)"
         )
-        driver = (
-            record.discord_username if fake
-            else f"<@{record.discord_user_id}> ({record.discord_username})"
+
+        # The channel is the driver's and the league managers', so each name the driver gave is
+        # shown as written (core, "The record of what changed").
+        def written(name: str | None) -> str:
+            return as_written(name) if name else "None"
+
+        username = written(record.discord_username)
+        driver = username if fake else f"<@{record.discord_user_id}> ({username})"
+        teammate = (
+            as_written(record.preferred_teammate)
+            if record.preferred_teammate else "No Preference"
         )
         return (
             "**📋 Signup Review**\n"
             f"**Driver:** {driver}\n"
-            f"**Display name:** {record.server_display_name}\n"
+            f"**Display name:** {written(record.server_display_name)}\n"
             f"**Nationality:** {record.nationality or 'Not collected'}\n"
             f"**Platform:** {record.platform}\n"
-            f"**Platform ID:** {record.platform_id}\n"
+            f"**Platform ID:** {written(record.platform_id)}\n"
             f"**Availability:** {availability_str}\n"
             f"**Driver type:** {record.driver_type}\n"
             f"**Preferred teams:** {teams_str}\n"
-            f"**Preferred teammate:** {record.preferred_teammate or 'No Preference'}\n"
+            f"**Preferred teammate:** {teammate}\n"
             f"**Lap times:**\n{lap_lines}\n"
             f"**Notes:** {record.notes or 'None'}\n"
             "\nPlease wait for an admin to validate your signup.\n"

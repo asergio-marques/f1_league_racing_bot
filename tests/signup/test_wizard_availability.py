@@ -172,7 +172,6 @@ class TestReviewPanel:
         panel = WizardService._format_review_panel(_record([]), {})
         assert "**Availability:** None" in panel
 
-    @pytest.mark.xfail(strict=True, reason="#901: the review panel's names are not yet in code")
     def test_the_names_a_driver_gave_are_shown_as_written(self):
         """A driver known on the server as "*Max*", username "_max_", signs up with the platform
         ID "__max__" and picks "_lewis_ (lewis_44_)" as teammate. The panel shows each of the four

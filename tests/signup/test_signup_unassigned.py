@@ -547,7 +547,6 @@ async def test_the_csv_carries_a_byte_order_mark(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#901: the unassigned list's names are not yet in code")
 async def test_a_signup_in_review_is_listed_by_its_state_rather_than_a_seed(tmp_path):
     """Lewis Hamilton is approved and seeded first, having named "_george_ (george_63_)" as
     teammate; Max Verstappen's signup still awaits approval. The list opens Lewis's entry with his
