@@ -114,7 +114,6 @@ from leaguebot.signup.services.signup_views import (
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
-    _REVIEW_PANEL_MENTIONS,
     _TEAM_PICKED,
     QUESTION_ORDER,
     WizardService,
@@ -1147,7 +1146,12 @@ async def post_review_panel(
     Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
     the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
     the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
-    next try removes them before it posts the panel again (`standing_posts.remove_kept`)."""
+    next try removes them before it posts the panel again (`standing_posts.remove_kept`).
+
+    The panel notifies the driver whose signup it is and nobody else, a fake driver's panel
+    nobody at all. It quotes the driver's free-text answers and a picked teammate's name, any of
+    which may read as a mention of another member, a role or everybody (#362); the bot holds the
+    permission to mention everybody where the driver does not."""
     record = await signup.get_record(user_id)
     if record is None:
         return None
@@ -1158,18 +1162,21 @@ async def post_review_panel(
     }
     async with get_connection(db_path) as db:
         track_map = await track_service.get_track_name_map(db)
+    fake = await drivers.fake_driver_name(user_id) is not None
     parts = chunk_message(
         WizardService._format_review_panel(
-            record, slot_labels, track_name_map=track_map,
-            fake=await drivers.fake_driver_name(user_id) is not None,
+            record, slot_labels, track_name_map=track_map, fake=fake,
         )
+    )
+    mentions = discord.AllowedMentions(
+        everyone=False, roles=False, users=[] if fake else [discord.Object(id=int(user_id))],
     )
     sent: list[int] = []
     for number, part in enumerate(parts, start=1):
         try:
             sent.append(await post(
                 channel, part, view=view() if number == len(parts) else None,
-                mentions=_REVIEW_PANEL_MENTIONS,
+                mentions=mentions,
                 refused=f"the review panel could not be posted in channel {channel.id}",
             ))
         except StepFailedOnDiscord as refusal:

@@ -42,12 +42,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: Who the review panel may notify: the people it mentions, and never a group (#362). It
-#: quotes a driver's free-text answers, which refuse a group mention where they are typed;
-#: this withholds the notification as well, the bot holding the permission to mention
-#: everybody where the driver does not.
-_REVIEW_PANEL_MENTIONS = discord.AllowedMentions(everyone=False, roles=False, users=True)
-
 # The ids a wizard's two timers had as APScheduler jobs, before they became the scheduler
 # service's `signup_inactivity` and `signup_channel_delete` timers. Nothing arms a job under
 # them; the closing of a window and the switching off of signup still cancel by them.
