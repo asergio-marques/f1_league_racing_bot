@@ -1459,6 +1459,7 @@ async def build(settings: Settings) -> LeagueBot:
         DriverTypeButtonView,
         PreferredTeamsButtonView,
         PickTeammateView,
+        PickAvailabilityView,
     )
     from leaguebot.signup.services.signup_views import AdminReviewView, CorrectionParameterView
     from leaguebot.attendance.cogs.check_in_buttons import RsvpView
@@ -1480,6 +1481,11 @@ async def build(settings: Settings) -> LeagueBot:
             config=bot.config_service, drivers=bot.driver_service,
         ),
         DriverTypeButtonView(
+            None, bot.change_queue, signup=bot.signup_module_service,
+            config=bot.config_service, drivers=bot.driver_service,
+        ),
+        # registers the menu of time slots, its options coming with each posted question
+        PickAvailabilityView(
             None, bot.change_queue, signup=bot.signup_module_service,
             config=bot.config_service, drivers=bot.driver_service,
         ),

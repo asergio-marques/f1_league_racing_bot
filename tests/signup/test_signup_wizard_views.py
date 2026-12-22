@@ -241,7 +241,6 @@ async def test_another_member_cannot_cancel_from_the_driver_type_step():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)
 async def test_another_member_cannot_pick_a_driver_s_time_slots():
     """The driver's availability question stands with its menu of time slots. Another member who
     can see the channel picks Monday on it: they are told it is not for them, nothing is asked of
@@ -260,7 +259,6 @@ async def test_another_member_cannot_pick_a_driver_s_time_slots():
     queue.ask.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)
 async def test_another_member_cannot_cancel_from_the_availability_step():
     """Another member who can see the driver's channel presses Cancel Signup under the menu of
     time slots: they are told it is not for them, nothing is asked of the queue, and one ⛔ line
@@ -443,8 +441,7 @@ CANCELS = [
     ("PreferredTeamsButtonView", "_cancel_callback"),
     ("NoPreferenceTeammateView", "cancel"),
     pytest.param("PickTeammateView", "cancel"),
-    pytest.param("PickAvailabilityView", "cancel",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_SLOT_MENU)),
+    pytest.param("PickAvailabilityView", "cancel"),
 ]
 
 #: The reason a press of Cancel Signup is refused where the signup has already ended (S5-A6).

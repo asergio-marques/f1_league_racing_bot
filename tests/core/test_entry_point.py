@@ -89,7 +89,6 @@ async def test_the_builder_registers_the_teammate_picker_s_view(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
 async def test_the_builder_registers_the_availability_menu_s_view(tmp_path):
     """Straight after `build` the bot answers the availability question's controls on a message
     posted before it started: one registered view carries its menu of time slots and its Cancel

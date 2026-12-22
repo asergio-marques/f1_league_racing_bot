@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING
 
 import discord
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from leaguebot.core.services.drivers.driver_service import DriverService
     from leaguebot.framework.services.posting.output_router import OutputRouter
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
-    from leaguebot.signup.models.signup_module import ReviewPanelRecord
+    from leaguebot.signup.models.signup_module import AvailabilitySlot, ReviewPanelRecord
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
 log = logging.getLogger(__name__)
@@ -51,14 +51,15 @@ log = logging.getLogger(__name__)
 #: The `custom_id` of the Cancel Signup button the first question carries.
 WITHDRAW_ID = "withdraw_button"
 #: What the `custom_id` of every other button or menu of a question begins with, one prefix a
-#: question: the platform's, the driver type's, the teams', the teammate's and the notes'. Each
-#: question's buttons and menu, its Cancel Signup among them, build their ids from its prefix, so
+#: question: the platform's, the availability's, the driver type's, the teams', the teammate's and
+#: the notes'. Each question's buttons and menu, its Cancel Signup among them, build their ids from its prefix, so
 #: none can leave the set a closing takes down. The ids are what a restart re-registers the views by
 #: and are never changed.
 PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
-TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
+AVAILABILITY_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX = "avail_", "tmmate_", "no_notes_"
 QUESTION_PREFIXES = (
-    PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX,
+    PLATFORM_PREFIX, AVAILABILITY_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX, TEAMMATE_PREFIX,
+    NOTES_PREFIX,
 )
 #: The `custom_id` of the one answer button the teammate question and the notes question carry,
 #: No Preference and No Notes.
@@ -68,6 +69,10 @@ NO_NOTES_ID = f"{NOTES_PREFIX}button"
 #: the log channel names it.
 TEAMMATE_PICK_ID = f"{TEAMMATE_PREFIX}pick"
 _PICK_PLACEHOLDER = "Pick a member"
+#: The `custom_id` of the availability question's menu of time slots, and the placeholder it
+#: shows, by which the log channel names it.
+AVAILABILITY_PICK_ID = f"{AVAILABILITY_PREFIX}pick"
+_SLOTS_PLACEHOLDER = "Pick your time slots"
 #: The `custom_id` of the review panel's three buttons.
 APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
 REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
@@ -818,7 +823,7 @@ async def _answer(
     owner_id: str,
     label: str,
     button: str,
-    value: str | None,
+    value: str | list[str] | None,
     drivers: "DriverService | None",
     *,
     control: str = "button",
@@ -829,8 +834,8 @@ async def _answer(
     step already answered, a team already picked, and a wizard gone are refused then, the line
     naming the button and the driver's signup wizard. *queue* is the change queue the view was
     handed when it was built; *button* is the kind `wizard_answers.judge_button` knows, *value*
-    what the button names (or the picked member's account id) and *drivers* names a fake driver
-    whose wizard it is. The payload carries the id of the question the button sits on
+    what the button names (or the picked member's account id, or the picked slots' ids) and
+    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question the button sits on
     (``answered_message_id``), for the answer's job to take its answer buttons off, leaving Cancel
     Signup."""
     if queue is None:
@@ -1016,6 +1021,63 @@ class PlatformButtonView(WizardStepView):
         label="Cancel Signup",
         style=discord.ButtonStyle.danger,
         custom_id=f"{PLATFORM_PREFIX}cancel",
+    )
+    async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
+        _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
+        if _user_id is None or not await self._may_answer(interaction, _user_id):
+            await _not_for_you(interaction, _user_id, "Cancel Signup", self._drivers)
+            return
+        await _withdraw(interaction, self._queue, _user_id, self._drivers)
+
+
+class PickAvailabilityView(WizardStepView):
+    """The availability question's view: one menu of the league's time slots, each by its day and
+    time, over Cancel Signup. A driver picks from one to all of them, and the pick is taken when
+    the menu closes. A fake driver is answered for on the same menu.
+
+    *slots* are those frozen into the driver's wizard, in chronological order; a league holds no
+    more than a menu has options (`signup_settings.MAX_SLOTS`). Built with none, it is the
+    registration at start-up, which answers a menu posted before a restart: the pick carries its
+    own slot ids."""
+
+    def __init__(
+        self,
+        discord_user_id: str | None = None,
+        queue: ChangeQueue | None = None,
+        signup: "SignupModuleService | None" = None,
+        *,
+        config: "ConfigService | None" = None,
+        drivers: "DriverService | None" = None,
+        slots: "Sequence[AvailabilitySlot]" = (),
+    ) -> None:
+        super().__init__(discord_user_id, queue, signup, config=config, drivers=drivers)
+        if slots:
+            self.pick_slots.options = [
+                discord.SelectOption(label=slot.display_label, value=slot.slot_id)
+                for slot in slots
+            ]
+            self.pick_slots.max_values = len(slots)
+
+    @discord.ui.select(
+        cls=discord.ui.Select, placeholder=_SLOTS_PLACEHOLDER, min_values=1, row=0,
+        custom_id=AVAILABILITY_PICK_ID,
+    )
+    async def pick_slots(self, interaction: discord.Interaction, menu: discord.ui.Select) -> None:
+        _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
+        if _user_id is None or not await self._may_answer(interaction, _user_id):
+            await _not_for_you(
+                interaction, _user_id, _SLOTS_PLACEHOLDER, self._drivers, control="menu"
+            )
+            return
+        await _answer(
+            interaction, self._queue, _user_id, _SLOTS_PLACEHOLDER, "availability",
+            list(menu.values), self._drivers, control="menu",
+        )
+
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{AVAILABILITY_PREFIX}cancel",
     )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
