@@ -568,7 +568,7 @@ granted at the approval with the signup module off is held by the unit tests
 25. **A review the season has outrun.** Leave step 24's review standing. **Do**, within its five
     minutes, one after another:
     - `/division calendar-channel name:Division 2 channel:#signup`, a channel this league uses for
-      nothing else;
+      nothing else, first giving the bot Attach Files there in Discord if it lacks it;
     - `/driver unassign user:<@9000000000000000003> division:Division 1`, then
       `/driver assign user:<@9000000000000000003> division:Division 1 team:DLT`;
     - press **✅ Approve** on the review.
