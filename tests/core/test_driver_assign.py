@@ -246,6 +246,32 @@ async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#901: driver replies do not yet give names in code")
+async def test_an_assignment_stopped_at_its_closing_job_names_the_driver_in_code(tmp_path):
+    """The core specification's Channels: a member's name is in code in the log channel. The season
+    is in Placements; Valtteri was approved and never placed. The league admin runs `/driver
+    assign` of Valtteri to McLaren in Am, and as the queue runs it the placement is saved but the
+    database fails saving the job after it, the last, which records the command in the log
+    channel. The queue stops at that job, and the notice in the log channel names it "recording
+    `/driver assign` of **`Valtteri`**". Valtteri sits at McLaren in Am, not confirmed."""
+    from tests.support.change_queue import refuse_the_job, run_queue, stopped_job
+    from tests.support.settings_league import log_lines
+
+    league = await _placing(tmp_path)
+    await _ask_assign(league, 106)
+    await refuse_the_job(league.db_path, "core.driver_assign", "close", True)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "close"
+    [notice] = [line for line in await log_lines(league) if "is stopped at job" in line]
+    assert notice.startswith(
+        f"❌ The queue is stopped at job #{job['id']}: recording `/driver assign` of "
+        "**`Valtteri`** for "
+    )
+    assert await _valtteri(league) == ([("Am", "McLaren", False)], "ASSIGNED")
+
+
 async def _placements_and_profiles(league):
     """Every placement and every profile, as they stand."""
     return (
