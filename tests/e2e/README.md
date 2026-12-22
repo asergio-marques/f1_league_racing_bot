@@ -76,8 +76,8 @@ skip these steps.
 Steps are numbered and grouped under headings. Each gives:
 
 - **Do:** the exact command with the exact option values, or the exact text to paste, or the
-  button to press. It is ready to paste: no value is left for the tester to work out, and where a
-  step has many commands they stand together in one block, to copy in order. A long paste sent
+  button to press. It is ready to paste: no value is left for the tester to work out, and a long
+  run of commands stands together in one block, to copy in order. A long paste sent
   again unchanged is named by the step that gives it.
 - **Expect:** what the bot answers, quoted **verbatim** from the string in `src/`:
   - **Reply** — the answer only you see;
