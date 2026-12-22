@@ -131,7 +131,12 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      amendment channels in the category of `#bot-commands`, sets their permissions, and deletes
      them when done.
 
-   On the bot host: Inkscape is installed and found (see `CLAUDE.md`, "Working conventions").
+   On the bot host: Inkscape is installed and found (see `CLAUDE.md`, "Working conventions"), and so
+   is Inter, the font the default templates name: `sudo apt install fonts-inter` on Debian and
+   Raspberry Pi OS, restarting the bot after installing it. Without it every text of every picture
+   raises a `Font substituted` notice.
+   For team badges to draw, `resources/league/teams/` holds each under the team's shorthand in lower
+   case (`alp.svg`). On Linux an upper-case name (`ALP.svg`) is not found, and the badge falls back.
    For flags to draw, `resources/league/flags/` holds the league's flag artwork; without it each
    driver draws the packaged fallback flag, and the image steps report it as an image notice.
 
@@ -273,7 +278,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 ### The teams
 
 14. **Do**, once for each of the eleven teams below, in this order: `/team add`, then fill the
-    form **Add a team** with the row's **Shorthand**, **Full name** and **Role**, and submit.
+    form **Add a team** with the row's **Shorthand**, **Full name** and **Role**, and submit. Type the
+    role's name in the **Role** field to find it: scrolling its list may not reach it.
 
     | Shorthand | Full name | Role |
     |---|---|---|
@@ -410,7 +416,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 21. **Do:** within five minutes, press **✅ Confirm configuration** on the question.
 
-    **Expect:**
+    **Expect:** Discord first shows you "… is thinking…", which the reply replaces.
     - **Reply:** ``✅ Season #1's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
     - **Posts:** every message step 20 posted in `#bot-commands` is deleted.
     - **Log:**
@@ -820,7 +826,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 32. **Do:** within five minutes, press **✅ Approve** on the question.
 
-    **Expect:**
+    **Expect:** Discord first shows you "… is thinking…", which the reply replaces.
     - **Reply**, with three buttons, **💾 Save, then approve**, **Approve without saving** and
       **❌ Cancel**:
       ```
@@ -852,7 +858,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       - `#d1-lineup`, `#d2-lineup`: the division's lineup, as a picture, as in step 31:
         Division 2's `Bravo Motorsport` with both seats blank and `Charlie GP` with one.
       - `#d1-calendar`, `#d2-calendar`: the division's calendar, as a picture.
-      - `#d1-standings`, `#d2-standings`: the opening classification, as pictures, every driver
+      - `#d1-standings`, `#d2-standings`: the opening classification, two messages of one picture
+        each, drivers then constructors, every driver
         and team on zero with the season's rounds drawn empty. Drivers: the racing drivers
         alone, reserves left out, ordered by team then driver — 22 in Division 1, 19 in Division 2.
         Teams: every racing team of the division, the Reserve team left out, alphabetically —
@@ -863,8 +870,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         by team, then by driver. 22 rows
         in Division 1, 19 in Division 2.
       - Nothing in the weather, results, verdicts or RSVP channels.
-      > UNVERIFIED: the caption, if any, posted with each of these pictures, and how many
-      > messages the opening classification takes (drivers and teams).
+      Each of these pictures is posted alone, with no message text.
     - **Roles:** none granted. Fake drivers have no Discord account, and the approval grants
       roles to real drivers only.
     - **Log:**
