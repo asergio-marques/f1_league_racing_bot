@@ -589,19 +589,26 @@ async def _driver_in_state(db: aiosqlite.Connection, channel_id: int, state: Dri
 async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str] | None:
     """The fields a correction of *user_id*'s signup offers, by stored key: the questions the
     configuration frozen on their wizard asked, so Nationality only where it asked nationality
-    (under test mode, the switch as it stood when the signup channel was made), and Lap Times
-    only where the window had signup tracks, without which no time is collected. None, which
+    (under test mode, the switch as it stood when the signup channel was made), Lap Times
+    only where the window had signup tracks, without which no time is collected, and Preferred
+    Teams only where the signup under review is not a reserve's, who is never asked for them
+    (#884). Where no signup is on record, its driver type is not judged. None, which
     offers all nine, where the driver has no wizard or it holds no frozen configuration; every
-    wizard a signup channel makes holds one. Read in the act step, never inside a save. The copy
-    is fixed for the wizard's life, so a press needs no check that the panel still agrees with
-    it."""
+    wizard a signup channel makes holds one. Read in the act step, never inside a save. The
+    configuration is fixed for the wizard's life, and the signup's driver type changes only by a
+    correction, which ends the request, so a press needs no check that the panel still agrees
+    with them."""
     wizard = await signup.get_wizard(user_id)
     snapshot = None if wizard is None else wizard.config_snapshot
     if snapshot is None:
         return None
     offered = {key for _, key in CorrectionParameterView._PARAMETERS}
-    # Judged with no answers, so that a reserve is still offered Preferred Teams.
-    return {key for key in offered if is_asked(_CORRECTION_PARAMETER_STATES[key], snapshot, {})}
+    record = await signup.get_record(user_id)
+    answers = {} if record is None else {"driver_type": record.driver_type}
+    return {
+        key for key in offered
+        if is_asked(_CORRECTION_PARAMETER_STATES[key], snapshot, answers)
+    }
 
 
 def choices_change(

@@ -551,9 +551,10 @@ class CorrectionParameterView(LeagueView):
 
     *offered* names the fields to offer, by stored key: a correction offers only the questions
     the driver's signup asked, so Nationality is left out where the configuration it started
-    under did not ask it, and Lap Times where its window had no signup tracks (signup spec,
-    "Wizard flow", #861). Left out, it offers all nine: the instance registered at start-up to
-    answer presses on panels already posted must reach a handler for every one.
+    under did not ask it, Lap Times where its window had no signup tracks (signup spec,
+    "Wizard flow", #861), and Preferred Teams where the signup is a reserve's (#884). Left out,
+    it offers all nine: the instance registered at start-up to answer presses on panels already
+    posted must reach a handler for every one.
     """
 
     _PARAMETERS = [

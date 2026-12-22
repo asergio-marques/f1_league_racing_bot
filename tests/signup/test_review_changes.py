@@ -586,12 +586,7 @@ CORRECTION_FIELDS = [
     pytest.param("Full-Time Driver", True, ["1", "2"], set(), id="asked"),
     pytest.param("Full-Time Driver", False, ["1", "2"], {"nationality"}, id="no_nationality"),
     pytest.param("Full-Time Driver", True, [], {"lap_times"}, id="no_lap_times"),
-    pytest.param(
-        "Reserve Driver", True, ["1", "2"], {"preferred_teams"}, id="reserve",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#884: a reserve is still offered Preferred Teams"
-        ),
-    ),
+    pytest.param("Reserve Driver", True, ["1", "2"], {"preferred_teams"}, id="reserve"),
     pytest.param(None, True, ["1", "2"], set(), id="no_signup_on_record"),
 ])
 async def test_the_choices_offer_only_the_fields_the_signup_asked(
