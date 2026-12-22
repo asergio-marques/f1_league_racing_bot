@@ -1,6 +1,6 @@
 """The views a signup's jobs post and the buttons they carry, beside the jobs that post them.
 
-The sign-up button, the wizard's question buttons and teammate menu, the withdrawal button, and
+The sign-up button, the wizard's question buttons and menus, the withdrawal button, and
 the admin review's Approve / Request Changes / Reject and correction buttons live here, with the
 helpers and the state they use, so a signup job imports no cog (docs/design/architecture.md, "How
 modules and core fit together"). The cogs register them and the wizard posts them.
@@ -52,9 +52,9 @@ log = logging.getLogger(__name__)
 WITHDRAW_ID = "withdraw_button"
 #: What the `custom_id` of every other button or menu of a question begins with, one prefix a
 #: question: the platform's, the availability's, the driver type's, the teams', the teammate's and
-#: the notes'. Each question's buttons and menu, its Cancel Signup among them, build their ids from its prefix, so
-#: none can leave the set a closing takes down. The ids are what a restart re-registers the views by
-#: and are never changed.
+#: the notes'. Each question's buttons and menu, its Cancel Signup among them, build their ids from
+#: its prefix, so none can leave the set a closing takes down. The ids are what a restart
+#: re-registers the views by and are never changed.
 PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
 AVAILABILITY_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX = "avail_", "tmmate_", "no_notes_"
 QUESTION_PREFIXES = (
@@ -835,9 +835,9 @@ async def _answer(
     naming the button and the driver's signup wizard. *queue* is the change queue the view was
     handed when it was built; *button* is the kind `wizard_answers.judge_button` knows, *value*
     what the button names (or the picked member's account id, or the picked slots' ids) and
-    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question the button sits on
-    (``answered_message_id``), for the answer's job to take its answer buttons off, leaving Cancel
-    Signup."""
+    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question the
+    button sits on (``answered_message_id``), for the answer's job to take its answer buttons off,
+    leaving Cancel Signup."""
     if queue is None:
         raise RuntimeError("a signup view was built with no change queue to ask")
     owner = await _wizard_owner(interaction, owner_id, drivers)

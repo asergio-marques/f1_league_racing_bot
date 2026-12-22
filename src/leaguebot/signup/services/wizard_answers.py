@@ -1,10 +1,11 @@
 """A driver's answers in their signup channel on the change queue (#439, slice 6b, C81-C83).
 
 A typed answer is a turn on the lane of the driver's signup channel (``channel:<id>``). The signup
-cog marks the message ⏳ at once and asks `signup.answer`; a wizard button, or the teammate menu,
-asks the same change with the press, acknowledged privately and updated. A message typed while an
-earlier answer still waits is turned away (`typed_turns`). Nothing waits in memory for the next
-answer: the wizard's row, the 24 hours' timer and the queue's records are the state.
+cog marks the message ⏳ at once and asks `signup.answer`; a wizard button, or a pick on the
+availability or teammate menu, asks the same change with the press, acknowledged privately and
+updated. A message typed while an earlier answer still waits is turned away (`typed_turns`).
+Nothing waits in memory for the next answer: the wizard's row, the 24 hours' timer and the queue's
+records are the state.
 
 **The judging is pure.** `judge_answer` and `judge_button` read the wizard and what was typed or
 pressed and give the answers to keep (`Accepted`) or the refusal and the step its log line names
