@@ -1399,7 +1399,20 @@ ahead of the two teams with an empty seat.
         posted the approval question: no penalties staged
       ```
 
-42. **A penalty in the sprint.** **Do:** press **➕ Add Penalty**.
+42. **A penalty remembered late, in the sprint.** **Do:** press **✏️ Make Changes** on the approval
+    question.
+
+    **Expect:**
+    - **Reply:** `↩️ Returned to penalty staging. The staged list is intact.`
+    - **Posts** (submission channel): the approval question deleted; the review stands, nothing
+      staged.
+    - **Log:**
+      ```
+      <you> | the “✏️ Make Changes” button of the penalty review of round 2 (Division 1) | Success
+        withdrew the approval question; the staged list is intact
+      ```
+
+    **Then do:** press **➕ Add Penalty** on the review.
 
     **Expect:** the form **Add Penalty** opens at once, its **Session** list holding **four**
     sessions, a Sprint round offering every one: `Sprint Qualifying`, `Sprint Race`,
