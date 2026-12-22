@@ -1,8 +1,8 @@
 """The team-preference buttons, and why they resolve a name at the moment they are pressed.
 
-Issue #208. `PreferredTeamsButtonView` and its three callbacks were uncovered. It is step 6 of
-the signup wizard — one button per team the driver has not already picked, plus No Preference
-and Cancel.
+Issue #208. `PreferredTeamsButtonView` and its three callbacks were uncovered. It is the
+preferred teams question of the signup wizard — one button per team the driver has not already
+picked, plus No Preference and Cancel.
 
 **A button records the team its label names** (#482, D3). A persistent view survives a restart
 and is re-registered with no arguments at all, so the callback knows only its button's

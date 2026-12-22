@@ -678,7 +678,12 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
     ("nationality", "first"),
     [
         pytest.param(True, "Step 1 — Nationality", id="nationality required"),
-        pytest.param(False, "Platform", id="nationality not required"),
+        pytest.param(
+            False, "Step 1 — Platform", id="nationality not required",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#860: a question that is not asked still takes a number"
+            ),
+        ),
     ],
 )
 async def test_the_first_question_is_nationality_only_where_required_and_a_button_step_locks_typing(
@@ -689,7 +694,7 @@ async def test_the_first_question_is_nationality_only_where_required_and_a_butto
     nationality first where the switch is on, his wizard at Collecting Nationality and his typing
     left open; otherwise it asks his platform first, his wizard at Collecting Platform, and his
     typing in the channel is taken away, so a stray message cannot be read as an answer to a
-    button-only step."""
+    button-only step. Whichever is asked first is headed Step 1."""
     league = await _league(tmp_path)
     await _set_image_switch(league, nationality)
 

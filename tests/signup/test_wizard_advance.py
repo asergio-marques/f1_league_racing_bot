@@ -169,6 +169,25 @@ async def _press(league: SeasonLeague, view_class: str, label: str, **built: Any
     await button.callback(press)
 
 
+async def _press_team(league: SeasonLeague, team: str) -> None:
+    """Kimi presses *team* on the first preferred-team question, which offers Alpha and Beta. The
+    press carries the message it was made on, where the view reads the team's name."""
+    from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
+    from tests.support.change_queue import button_rows
+
+    view = PreferredTeamsButtonView(str(SIGNING_UP), league.bot.change_queue,
+                                    team_names=["Alpha", "Beta"],
+                                    signup=league.bot.signup_module_service)
+    [button] = [child for child in view.children if getattr(child, "label", None) == team]
+    press = member_interaction(league.bot, user=league._member(SIGNING_UP))
+    press.guild = league.guild
+    press.channel_id = KIMI_CHANNEL
+    press.channel = league.channel(KIMI_CHANNEL)
+    press.message = MagicMock(components=button_rows(view))
+    press.data = {"custom_id": button.custom_id, "component_type": 2}
+    await button.callback(press)
+
+
 async def _answer(league: SeasonLeague, state: str) -> None:
     """Kimi gives an answer the step *state* accepts, as a driver gives it there."""
     if state == "COLLECTING_NATIONALITY":
@@ -276,16 +295,19 @@ async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
 async def test_a_reserve_driver_is_not_asked_which_team_they_prefer(tmp_path):
-    """A reserve is not placed in a team, so the answer could not be honoured. Kimi presses
-    Reserve Driver; once the queue runs his wizard asks for a preferred teammate, never his
-    preferred teams."""
+    """A reserve is not placed in a team, so the answer could not be honoured. Kimi, asked no
+    nationality, presses Reserve Driver as his fourth answer; once the queue runs his wizard asks
+    for a preferred teammate, never his preferred teams, and the question is headed Step 5."""
     league = await _league(tmp_path, "COLLECTING_DRIVER_TYPE")
 
     await _press(league, "DriverTypeButtonView", "Reserve Driver")
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 5 — Preferred Teammate**")
 
 
 async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
@@ -296,6 +318,21 @@ async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMS"
+
+
+@pytest.mark.xfail(strict=True, reason="#860: the second team question is always headed Step 6")
+async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
+    """The picks of preferred teams are one step. Kimi, a full-time driver asked no nationality,
+    is asked his first preferred team as Step 5 and presses Alpha; once the queue runs the
+    question for his second is posted, headed Step 5 too."""
+    league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMS",
+                           draft={"driver_type": "Full-Time Driver"})
+
+    await _press_team(league, "Alpha")
+    await run_queue(league.bot)
+
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith("**Step 5 — 2nd Preferred Team**")
 
 
 # ---------------------------------------------------------------------------
@@ -577,7 +614,34 @@ async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
         "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP)
     )
     assert state["current_state"] == "PENDING_ADMIN_APPROVAL"
-    assert not any("Step 3 — Platform ID" in text for text in league.channel(KIMI_CHANNEL).texts)
+    assert not any("Enter your platform username" in text
+                   for text in league.channel(KIMI_CHANNEL).texts)
+
+
+@pytest.mark.xfail(strict=True, reason="#860: a correction's questions still carry a step number")
+@pytest.mark.parametrize(("state", "heading"), [
+    pytest.param("COLLECTING_LAP_TIME", "**Time Trial (2/2: 02)**", id="the second track's time"),
+    pytest.param("COLLECTING_PREFERRED_TEAMS", "**2nd Preferred Team**",
+                 id="the second preferred team"),
+])
+async def test_the_later_messages_of_a_correction_carry_no_step_number(tmp_path, state, heading):
+    """Kimi, a full-time driver, is correcting his lap times (two tracks, 01 and 02) or his
+    preferred teams. He types his time for the first track, or presses Alpha as his first team.
+    Once the queue runs the next question of the same correction, the second track's time or his
+    second team, is posted headed with its name alone and no "Step"."""
+    league = await _league(tmp_path, state, tracks=("01", "02"),
+                           draft=dict(ANSWERED_TO_NOTES, _is_correction=True),
+                           driver_state="PENDING_DRIVER_CORRECTION")
+
+    if state == "COLLECTING_LAP_TIME":
+        await _answer(league, state)
+    else:
+        await _press_team(league, "Alpha")
+    await run_queue(league.bot)
+
+    [question] = league.channel(KIMI_CHANNEL).texts
+    assert question.startswith(heading)
+    assert "Step" not in question
 
 
 async def test_the_correction_flag_is_consumed_rather_than_left_behind(tmp_path):

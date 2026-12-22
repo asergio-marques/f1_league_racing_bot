@@ -232,6 +232,26 @@ async def test_the_driver_is_prompted_in_their_channel_and_named(tmp_path):
     assert "platform id" in prompt.lower()
 
 
+@pytest.mark.xfail(strict=True, reason="#860: a correction's question still carries a step number")
+@pytest.mark.parametrize(("parameter", "heading"), [
+    pytest.param("platform_id", "**Platform ID**", id="Platform ID"),
+    pytest.param("preferred_teammate", "**Preferred Teammate**", id="Preferred Teammate"),
+    pytest.param("lap_times", "**Time Trial (1/2: Albert Park Circuit)**", id="Lap Times"),
+])
+async def test_a_question_asked_again_carries_no_step_number(tmp_path, parameter, heading):
+    """Only one question is being asked, so a step number would say nothing. Manager 77 presses
+    Platform ID, Preferred Teammate or Lap Times; once the queue runs the prompt in Kimi's
+    channel is headed with the question's name alone, for lap times the first of his two tracks,
+    and holds no "Step"."""
+    league = await _awaiting(tmp_path)
+
+    await _choose(league, parameter)
+
+    [prompt] = _texts(league)
+    assert heading in prompt.splitlines()
+    assert "Step" not in prompt
+
+
 async def test_the_reason_the_manager_gave_reaches_the_driver(tmp_path):
     """It is the whole point of asking rather than rejecting: the reason 77 gave, "Your platform
     ID does not match your account", is in Kimi's prompt."""

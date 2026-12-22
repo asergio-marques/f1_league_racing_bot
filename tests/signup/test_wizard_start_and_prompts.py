@@ -8,6 +8,9 @@ reads, so each state is tested for its step number and its instruction; a lap-ti
 names the track by name rather than id, counts through the tracks, and asks for a screenshot
 where the league wants one.
 
+**The steps are numbered as the driver is asked them.** A question a driver is not asked takes no
+number, so the steps they are shown run without a gap (#860).
+
 Pressing Sign Up is `signup.start` on the change queue (#439 slice 6b), pinned in
 `tests/signup/test_wizard_changes.py`: the channel and who sees it, the configuration frozen
 with no reserve team, the first question and the typing lock, the welcome, the started line,
@@ -17,6 +20,7 @@ a day on in `tests/signup/test_closing_steps.py`: each is a job on the change qu
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -140,17 +144,71 @@ def _service(
         (WizardState.COLLECTING_NATIONALITY, "Step 1 — Nationality", "type `other`"),
         (WizardState.COLLECTING_PLATFORM, "Step 2 — Platform", "buttons below"),
         (WizardState.COLLECTING_PLATFORM_ID, "Step 3 — Platform ID", "gamertag"),
+        (WizardState.COLLECTING_AVAILABILITY, "Step 4 — Availability", "slots you can attend"),
         (WizardState.COLLECTING_DRIVER_TYPE, "Step 5 — Driver Type", "buttons below"),
         (WizardState.COLLECTING_PREFERRED_TEAMS, "Step 6 — 1st Preferred Team", "No Preference"),
         (WizardState.COLLECTING_PREFERRED_TEAMMATE, "Step 7 — Preferred Teammate", "No Preference"),
+        (WizardState.COLLECTING_LAP_TIME, "Step 8 — Time Trial", "`M:ss.mmm`"),
         (WizardState.COLLECTING_NOTES, "Step 9 — Additional Notes", "max 50 chars"),
     ],
 )
 def test_each_question_names_its_step_and_how_to_answer(state, step, instruction):
-    prompt = _service()._prompt_for_state(state, _snapshot())
+    """The league requires a nationality and set one track, and the driver is full-time, so every
+    question is asked: they are numbered 1 to 9, and each says how to answer it."""
+    snapshot = _snapshot(nationality=True, tracks=["27"])
+    wizard = _wizard(state, draft={"driver_type": "Full-Time Driver"}, snapshot=snapshot)
+
+    prompt = _service()._prompt_for_state(state, snapshot, wizard)
 
     assert step in prompt
     assert instruction in prompt
+
+
+@pytest.mark.xfail(strict=True, reason="#860: a question that is not asked still takes a number")
+@pytest.mark.parametrize(
+    "nationality,driver_type,tracks",
+    [
+        pytest.param(True, "Full-Time Driver", (), id="no tracks"),
+        pytest.param(True, "Reserve Driver", ("27",), id="reserve"),
+        pytest.param(True, "Reserve Driver", (), id="reserve, no tracks"),
+        pytest.param(False, "Full-Time Driver", ("27",), id="no nationality"),
+        pytest.param(False, "Full-Time Driver", (), id="no nationality, no tracks"),
+        pytest.param(False, "Reserve Driver", ("27",), id="no nationality, reserve"),
+        pytest.param(False, "Reserve Driver", (), id="no nationality, reserve, no tracks"),
+    ],
+)
+def test_the_steps_a_driver_is_shown_run_without_a_gap(nationality, driver_type, tracks):
+    """A driver is not asked their nationality where the league does not require it, their
+    preferred teams as a reserve, or a lap time where the window has no tracks. The questions
+    they are asked are headed Step 1, 2, 3 and on, with no number missing. Which questions those
+    are is written out here, not read from the wizard."""
+    before_driver_type = [
+        *([WizardState.COLLECTING_NATIONALITY] if nationality else []),
+        WizardState.COLLECTING_PLATFORM,
+        WizardState.COLLECTING_PLATFORM_ID,
+        WizardState.COLLECTING_AVAILABILITY,
+        WizardState.COLLECTING_DRIVER_TYPE,
+    ]
+    after_driver_type = [
+        *([WizardState.COLLECTING_PREFERRED_TEAMS] if driver_type == "Full-Time Driver" else []),
+        WizardState.COLLECTING_PREFERRED_TEAMMATE,
+        *([WizardState.COLLECTING_LAP_TIME] if tracks else []),
+        WizardState.COLLECTING_NOTES,
+    ]
+    snapshot = _snapshot(nationality=nationality, tracks=tracks)
+    asked = [(state, {}) for state in before_driver_type] + [
+        (state, {"driver_type": driver_type}) for state in after_driver_type
+    ]
+
+    prompts = [
+        _service()._prompt_for_state(
+            state, snapshot, _wizard(state, draft=draft, snapshot=snapshot)
+        )
+        for state, draft in asked
+    ]
+
+    numbers = [int(n) for prompt in prompts for n in re.findall(r"\*\*Step (\d+) — ", prompt)]
+    assert numbers == list(range(1, len(asked) + 1))
 
 
 def test_the_availability_question_lists_the_slots_by_their_numbers():
