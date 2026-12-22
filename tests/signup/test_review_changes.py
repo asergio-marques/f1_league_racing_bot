@@ -292,9 +292,9 @@ async def test_approve_saves_grants_the_role_and_tells_the_driver_as_jobs(tmp_pa
     his signup record is marked approved (an approved signup outranks a later one of the
     driver's that was not, #243), and he is given the driver role (820), once. It asks back
     `signup.closing` on Kimi's lane, whose `signup_notice` tells his channel he was approved,
-    once; his typing there is revoked and the channel's deletion armed a day on, the channel
-    itself still standing, since deleting it at once would take the message with it. The
-    manager's reply is updated to say the signup was approved."""
+    once, naming the manager in code; his typing there is revoked and the channel's deletion armed
+    a day on, the channel itself still standing, since deleting it at once would take the message
+    with it. The manager's reply is updated to say the signup was approved."""
     league = await _league(tmp_path)
 
     press = await _press_approve(league)
@@ -314,7 +314,8 @@ async def test_approve_saves_grants_the_role_and_tells_the_driver_as_jobs(tmp_pa
     [closing] = await _changes_of(league, CLOSING_KIND)
     assert _lane(closing) == KIMI_LANE
     assert "signup_notice" in await _job_names(league, CLOSING_KIND)
-    assert len([text for text in _texts(league) if "approved" in text.lower()]) == 1
+    [told] = [text for text in _texts(league) if "approved" in text.lower()]
+    assert "approved by **`Admin`**!" in told, told
     assert _locked(league)
     assert _armed(league, DELETE_TIMER) == [
         (DELETE_TIMER, str(SIGNING_UP), league.clock.now + timedelta(hours=24))
@@ -541,7 +542,8 @@ async def test_request_changes_deletes_the_reason_and_posts_the_choices_as_jobs(
     mistyped" in his channel. The reason is not deleted at once, and a `signup.request_changes`
     change is asked on the league lane through the stored press. When the queue runs Kimi awaits
     a correction parameter, and `signup.choices` runs on his lane, `delete_reason` before
-    `post_choices`: the reason is deleted and the correction choices posted in his channel."""
+    `post_choices`: the reason is deleted and the correction choices posted in his channel, naming
+    the manager who asked in code."""
     league = await _league(tmp_path)
 
     _press_made, reason = await _type_reason(league)
@@ -558,6 +560,8 @@ async def test_request_changes_deletes_the_reason_and_posts_the_choices_as_jobs(
     assert _in_order(await _job_names(league, CHOICES_KIND), ["delete_reason", "post_choices"])
     assert reason.gone
     assert len(_sent_with(league, "CorrectionParameterView")) == 1
+    [asked] = [text for text in _texts(league) if "has requested a correction" in text]
+    assert "**`Admin`** has requested a correction." in asked, asked
 
 
 #: Every field a correction can offer, by stored key, in the order the choices offer them.

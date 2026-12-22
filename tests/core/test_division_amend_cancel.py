@@ -860,7 +860,7 @@ async def test_every_division_rename_and_amend_refusal_is_recorded(
     another case, am or AM; or, for amend, nothing given at all, which would leave the save nothing
     to write. The manager gets today's reply word for word and nothing else, nothing is asked of
     the change queue, Pro and Am stand as they were, no audit entry is written, and the log channel
-    gets exactly one line, "⛔ `/division …` refused for Admin (`<@4242>`) — " and the reply's
+    gets exactly one line, "⛔ `/division …` refused for `Admin` (`<@4242>`) — " and the reply's
     words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import audit_rows, log_lines, said
@@ -897,7 +897,7 @@ async def test_amending_to_a_tier_the_rule_refuses_is_refused_in_adds_words(tmp_
     league manager Admin (4242) amends Pro's tier to 0, -1 or 2. The refusal is `/division add`'s,
     word for word, and nothing else is said; nothing is asked of the change queue; Pro keeps its
     tier and nothing is audited; and the log channel gets exactly one line, "⛔ `/division amend`
-    refused for Admin (`<@4242>`) — " and the reply's words."""
+    refused for `Admin` (`<@4242>`) — " and the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import audit_rows, log_lines, said
 
@@ -1458,7 +1458,7 @@ async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
 async def test_the_cancellation_is_never_deferred(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro twice. The first time they press
     "Keep it" on the panel: it closes reading "↩️ Kept. **Pro** still stands.", the log channel
-    records "↩️ `/division cancel` cancelled by Manager (<@77>)", and nothing is asked of the
+    records "↩️ `/division cancel` cancelled by `Manager` (<@77>)", and nothing is asked of the
     change queue. The second time they press "🗑️ Cancel the division", and the cancellation is
     asked of the queue, once. Nothing is deferred, neither command nor press: the panel answers
     the command, closes in place on the press, and the queue's acknowledgement, naming the
@@ -1480,7 +1480,7 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     assert _changes_asked(cog) == []
     logged = _logged(cog)
     assert len(logged) == 1
-    assert logged[0].startswith(f"↩️ `/division cancel` cancelled by Manager (<@{ACTOR_ID}>)")
+    assert logged[0].startswith(f"↩️ `/division cancel` cancelled by `Manager` (<@{ACTOR_ID}>)")
 
     allowed = _as_discord(_run_by_the_manager(cog, "division cancel"))
     press = await _cancel_pressed(cog, allowed)
@@ -1493,7 +1493,7 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
 async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro, is offered its panel, and leaves
     it to lapse. The panel closes reading "⏱️ This confirmation lapsed.", the log channel records
-    "⌛ `/division cancel` lapsed unconfirmed (started by Manager (<@77>))", and nothing is asked
+    "⌛ `/division cancel` lapsed unconfirmed (started by `Manager` (<@77>))", and nothing is asked
     of the change queue: the division's rounds keep their timed work and the division is not
     recorded cancelled."""
     db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_lapse")
@@ -1514,7 +1514,7 @@ async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     logged = _logged(cog)
     assert len(logged) == 1, logged
     assert logged[0].startswith(
-        f"⌛ `/division cancel` lapsed unconfirmed (started by Manager (<@{ACTOR_ID}>))"), logged
+        f"⌛ `/division cancel` lapsed unconfirmed (started by `Manager` (<@{ACTOR_ID}>))"), logged
     cog.bot.round_jobs.cancel_round.assert_not_called()
     cog.bot.round_jobs.cancel_rounds.assert_not_called()
     cog.bot.season_service.cancel_division.assert_not_awaited()
@@ -1590,7 +1590,7 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
     season whose divisions are all done (pending completion); on a season archived as completed;
     and naming division Elite, which does not exist. The member gets today's reply word for word
     and nothing else; nothing is deferred and nothing asked of the queue. The log channel gets
-    exactly one line, "⛔ `/division cancel` refused for Manager (<@77>) — " and the reply's
+    exactly one line, "⛔ `/division cancel` refused for `Manager` (<@77>) — " and the reply's
     words. A division already cancelled is refused by the change's check, and is tested in
     `test_division_cancel_change.py`."""
     db_path = await _make_db(tmp_path, status="ACTIVE")
@@ -1604,7 +1604,7 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
     interaction.response.defer.assert_not_awaited()
     cog.bot.change_queue.ask.assert_not_awaited()
     assert _logged(cog) == [
-        f"⛔ `/division cancel` refused for Manager (<@{ACTOR_ID}>) — {reply[2:]}"
+        f"⛔ `/division cancel` refused for `Manager` (<@{ACTOR_ID}>) — {reply[2:]}"
     ]
 
 

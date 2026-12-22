@@ -214,7 +214,7 @@ async def test_every_config_refusal_is_recorded(tmp_path, command, run, reply, s
         assert said(asked)[-1] == reply
     reason = reply.removeprefix("❌ ")
     assert await log_lines(league) == [
-        f"⛔ `/{command}` refused for Admin (`<@{MEMBER_ID}>`) — {reason}"
+        f"⛔ `/{command}` refused for `Admin` (`<@{MEMBER_ID}>`) — {reason}"
     ]
 
 
@@ -245,7 +245,7 @@ async def test_a_confirmation_pressed_by_another_admin_is_recorded(tmp_path, but
     assert not view.is_finished()
     [line] = await log_lines(league)
     assert line == (
-        f"⛔ `/results config remove` refused for Sam (`<@{OTHER_ADMIN}>`) — Not your action."
+        f"⛔ `/results config remove` refused for `Sam` (`<@{OTHER_ADMIN}>`) — Not your action."
     )
     assert await change_rows(league.db_path) == []
     async with get_connection(league.db_path) as db:

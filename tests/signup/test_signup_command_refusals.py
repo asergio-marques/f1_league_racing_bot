@@ -137,7 +137,7 @@ async def test_a_command_refused_while_the_module_is_off_is_answered_once_and_re
     assert NOT_ENABLED in last_said(asked)
     assert not any(NOT_ENABLED in word for word in said(asked)[:-1])
     [line] = await log_lines(league)
-    assert line.startswith(f"⛔ `/{name}` refused for {NAMED} (")
+    assert line.startswith(f"⛔ `/{name}` refused for `{NAMED}` (")
     assert NOT_ENABLED in line
 
 
@@ -312,5 +312,5 @@ async def test_a_signup_command_refusal_is_answered_as_before_and_recorded(
     for call in asked.response.send_message.await_args_list + asked.followup.send.await_args_list:
         assert call.kwargs.get("ephemeral") is True
     [line] = await log_lines(league)
-    assert line.startswith(f"⛔ `/{name}` refused for {NAMED} (")
+    assert line.startswith(f"⛔ `/{name}` refused for `{NAMED}` (")
     assert said in line

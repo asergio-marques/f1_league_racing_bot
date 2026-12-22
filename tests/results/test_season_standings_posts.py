@@ -629,14 +629,14 @@ def test_a_standings_picture_line_says_what_puts_it_right_by_where_the_fault_lie
 
         words = FaultWords(fault, FaultSource[source.upper()])
     ctx = SimpleNamespace(
-        named="Admin (`<@4242>`)", what="the season's completion",
+        named="`Admin` (`<@4242>`)", what="the season's completion",
         step_payload={"division_name": "Pro"},
     )
 
     line = _refused_picture_line(ctx, "drivers", words, subject="final classification")
 
     assert line == (
-        "Admin (`<@4242>`) | the season's completion | Standings posted as text\n"
+        "`Admin` (`<@4242>`) | the season's completion | Standings posted as text\n"
         "  division: Pro\n"
         f"  problem: the drivers picture of the final classification could not be posted: {fault}\n"
         f"  to put it right: {put_right}"

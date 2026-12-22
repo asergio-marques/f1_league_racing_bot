@@ -33,7 +33,7 @@ from tests.support.settings_league import audit_rows, last_said, said, unruled
 from tests.support.settings_league import interaction as member_asks
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 _COMMAND = "test-mode roster sign-up-bulk"
 
 ALPHA, BETA = "9000000000000000001", "9000000000000000002"

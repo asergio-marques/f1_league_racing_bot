@@ -35,8 +35,8 @@ from tests.support.season_league import (
 from tests.support.undecorate import undecorate
 
 MANAGER_ID = 78
-MANAGER_NAMED = "Manager (`<@78>`)"
-ADMIN_NAMED = "Admin (`<@77>`)"
+MANAGER_NAMED = "`Manager` (`<@78>`)"
+ADMIN_NAMED = "`Admin` (`<@77>`)"
 
 
 def _interaction(league: Any, command: str) -> Any:

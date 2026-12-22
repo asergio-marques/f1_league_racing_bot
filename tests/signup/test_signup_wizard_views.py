@@ -129,7 +129,7 @@ def _assert_refusal_recorded(interaction, label: str, *, control: str = "button"
     line = lines[0]
     assert line.startswith(f"⛔ the “{label}” {control}"), line
     assert "signup wizard" in line
-    assert f"refused for {interaction.user.display_name} (<@{interaction.user.id}>)" in line
+    assert f"refused for `{interaction.user.display_name}` (<@{interaction.user.id}>)" in line
     assert f"This {control} is not for you." in line
 
 
@@ -505,7 +505,7 @@ def _one_refusal(league: SeasonLeague, label: str, reason: str, *,
     assert len(lines) == 1, league.log()
     assert lines[0].startswith(f"⛔ the “{label}” {control}"), lines[0]
     assert "signup wizard" in lines[0]
-    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
+    assert f"refused for `Kimi` (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
     assert reason in lines[0], lines[0]
 
 
@@ -741,13 +741,13 @@ async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, register
     assert _typing(league)[-1] is True
     lines = [line for line in league.log().splitlines() if "Preferred teammate" in line]
     assert len(lines) == 1, league.log()
-    assert lines[0].endswith("| Signup | Preferred teammate: Lewis (lewis)"), lines[0]
+    assert lines[0].endswith("| Signup | Preferred teammate: `Lewis (lewis)`"), lines[0]
     assert f"<@{LEWIS}>" not in league.log()
     assert _button_ids(question) == ["withdraw_button"]
 
 
 @pytest.mark.parametrize("picked, reason", [
-    pytest.param(LEWIS, "**Lewis** does not hold the league's base role, so they cannot be your "
+    pytest.param(LEWIS, "**`Lewis`** does not hold the league's base role, so they cannot be your "
                  "preferred teammate. Pick another member, or press **No Preference**.",
                  id="without the base role"),
     pytest.param(MAX, "That member is no longer in the server. Pick another, or press "

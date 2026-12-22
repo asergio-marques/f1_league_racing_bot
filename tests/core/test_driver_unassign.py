@@ -68,7 +68,7 @@ _SEATED = ([("Am", "McLaren", False)], "ASSIGNED")
 
 def _unassigning(name: str = "Charles") -> str:
     """How the queue words `/driver unassign` of *name* from Am."""
-    return f"Unassigning **{name}** from **Am**"
+    return f"Unassigning **`{name}`** from **Am**"
 
 
 def _unassign_line(name: str = "Charles", user_id: int = 103) -> str:
@@ -76,7 +76,7 @@ def _unassign_line(name: str = "Charles", user_id: int = 103) -> str:
     named as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver unassign | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         f"  division: Am"
     )
 
@@ -138,14 +138,14 @@ async def test_a_driver_unassignment_and_its_audit_entry_and_line_are_one_save(t
     is in Placements, or placing drivers mid-season, the signup module on; Charles sits alone at
     McLaren in Am, his
     placement not confirmed. The league admin Admin (77) runs `/driver unassign` of Charles from
-    Am. They are answered at once with the queue's acknowledgement, "Unassigning **Charles** from
+    Am. They are answered at once with the queue's acknowledgement, "Unassigning **`Charles`** from
     **Am**", naming its first job, and nothing is removed until the queue runs the change, of kind
     `core.driver_unassign`. Once it has, Charles sits nowhere and is Unassigned, his seat free;
     one audit entry, `DRIVER_UNASSIGN`, by Admin, on Am, stamped with the queue's clock, records
     McLaren before and Charles Unassigned with no seat left after; the log channel holds today's
     success line once; no role is taken on Discord and no lineup is posted, the placement having
     been unconfirmed; and the acknowledgement is updated to today's reply, "✅ Removed
-    **Charles** from **McLaren F1 Team** in **Am**."."""
+    **`Charles`** from **McLaren F1 Team** in **Am**."."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import AM, DIVISIONS, PRO
     from tests.support.settings_league import last_said, log_lines, said
@@ -174,7 +174,7 @@ async def test_a_driver_unassignment_and_its_audit_entry_and_line_are_one_save(t
     assert league.revoked == {} and league.granted == {}
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     assert league.texts(DIVISIONS[PRO][3].lineup) == []
-    assert last_said(asked) == "✅ Removed **Charles** from **McLaren F1 Team** in **Am**."
+    assert last_said(asked) == "✅ Removed **`Charles`** from **McLaren F1 Team** in **Am**."
 
 
 async def test_a_failed_driver_unassignment_removes_nothing(tmp_path):
@@ -183,7 +183,7 @@ async def test_a_failed_driver_unassignment_removes_nothing(tmp_path):
     entry. Nothing of the removal is saved, the removal, its audit entry and its line being one
     save: Charles still sits at McLaren in Am, Assigned, no audit entry is written and the log
     channel holds no success line. The league's lane stops at the job. Once a league admin
-    discards the stopped job, the reply says "Nothing was unassigned: **Charles** keeps their seat
+    discards the stopped job, the reply says "Nothing was unassigned: **`Charles`** keeps their seat
     in **Am**. Run `/driver unassign` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.settings_league import fault_in, last_said, log_lines
@@ -201,7 +201,7 @@ async def test_a_failed_driver_unassignment_removes_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was unassigned: **Charles** keeps their seat in **Am**. "
+        "Nothing was unassigned: **`Charles`** keeps their seat in **Am**. "
         "Run `/driver unassign` again."
     )
     assert await stopped_job(league.db_path) is None
@@ -302,7 +302,7 @@ async def test_a_driver_unassignment_is_refused_at_the_ask(tmp_path, setup, user
 async def test_unassigning_a_driver_who_holds_no_seat_names_no_team(tmp_path):
     """The season is in Placements; Charles is of Am but holds no seat in it, his seat at McLaren
     freed. The league admin runs `/driver unassign` of Charles from Am, and the queue runs it. The
-    reply names the division alone, "✅ Removed **Charles** in **Am**.", rather than an empty
+    reply names the division alone, "✅ Removed **`Charles`** in **Am**.", rather than an empty
     team. Takes the place of `test_driver_cog.py`'s
     `test_unassigning_a_driver_who_held_no_seat_omits_the_team`, which mocked the service."""
     from tests.support.change_queue import run_queue
@@ -316,7 +316,7 @@ async def test_unassigning_a_driver_who_holds_no_seat_names_no_team(tmp_path):
     asked = await _ask_unassign(league, 103)
     await run_queue(league.bot)
 
-    assert last_said(asked) == "✅ Removed **Charles** in **Am**."
+    assert last_said(asked) == "✅ Removed **`Charles`** in **Am**."
     assert await league.rows(
         "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = 43"
     ) == []
@@ -391,7 +391,7 @@ async def test_with_signup_off_an_unassignment_leaves_the_driver_as_the_placemen
     his profile; with his Pro placement left he stays Assigned there. One audit entry,
     `DRIVER_UNASSIGN`, by Admin, on Am, records McLaren before and his state after; the log
     channel holds the usual success line; no role is touched; and the reply is the usual "✅
-    Removed **Charles** from **McLaren F1 Team** in **Am**."."""
+    Removed **`Charles`** from **McLaren F1 Team** in **Am**."."""
     from tests.support.change_queue import run_queue
     from tests.support.season_league import AM
     from tests.support.settings_league import last_said, log_lines
@@ -408,4 +408,4 @@ async def test_with_signup_off_an_unassignment_leaves_the_driver_as_the_placemen
     assert entry["new_value"] == {"new_state": state, "has_remaining": bool(left)}
     assert _unassign_lines(await log_lines(league)) == [_unassign_line()]
     assert league.revoked == {} and league.granted == {}
-    assert last_said(asked) == "✅ Removed **Charles** from **McLaren F1 Team** in **Am**."
+    assert last_said(asked) == "✅ Removed **`Charles`** from **McLaren F1 Team** in **Am**."

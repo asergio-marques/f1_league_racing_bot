@@ -240,7 +240,7 @@ async def test_a_refused_render_posts_nothing_and_says_the_old_calendar_stands(t
     assert "was not posted — the template has no rows" in replied
     assert "previous calendar still stands" in replied
     assert _logged(cog) == [
-        "⛔ `/division calendar-sync` refused for Manager (<@77>) — The calendar for **Pro** "
+        "⛔ `/division calendar-sync` refused for `Manager` (<@77>) — The calendar for **Pro** "
         "was not posted — the template has no rows"
     ]
 
@@ -414,7 +414,7 @@ async def test_every_other_calendar_sync_refusal_is_recorded(
     Pro while the season stands at Configuration, Waiting, Signups or Placements, its placements
     not yet confirmed (#754). The manager gets the reply word for word and nothing else — the
     last four naming the stage — no calendar is posted, and the log channel gets exactly one
-    line, "⛔ `/division calendar-sync` refused for Manager (<@77>) — " and the reply's words."""
+    line, "⛔ `/division calendar-sync` refused for `Manager` (<@77>) — " and the reply's words."""
     cog = await _make_cog(season=season, divisions=divisions)
     interaction = _run_by_the_manager(cog)
 
@@ -423,5 +423,5 @@ async def test_every_other_calendar_sync_refusal_is_recorded(
     assert [c.args[0] for c in interaction.followup.send.await_args_list] == [reply]
     post.assert_not_awaited()
     assert _logged(cog) == [
-        f"⛔ `/division calendar-sync` refused for Manager (<@77>) — {reply[2:]}"
+        f"⛔ `/division calendar-sync` refused for `Manager` (<@77>) — {reply[2:]}"
     ]

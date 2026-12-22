@@ -24,6 +24,7 @@ def _make_interaction(guild_id: int = 1) -> MagicMock:
     interaction = MagicMock()
     interaction.guild_id = guild_id
     interaction.user.id = 42
+    interaction.user.display_name = "Admin"
     interaction.user.__str__ = lambda self: "admin#0001"
     interaction.response.is_done = MagicMock(side_effect=lambda: state["done"])
     interaction.response.send_message = AsyncMock(side_effect=_answer)

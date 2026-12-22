@@ -11,8 +11,8 @@ the order *survives* the formatting rather than to re-derive it.
 
 **Every optional answer needs a printed form for "not given".** A driver may have named no
 preferred teams, no teammate and no notes, and a blank in the middle of a line reads as a bug
-rather than as an answer. The list prints an em dash; the export leaves the CSV cell empty,
-which is the CSV convention and is different on purpose.
+rather than as an answer. The list prints an em dash, or "N/A" for no preferred teammate; the
+export leaves the CSV cell empty, which is the CSV convention and is different on purpose.
 
 **The list chunks at Discord's message limit.** A league of forty unassigned drivers produces
 well over 2,000 characters, and a single send would be rejected outright — the manager would
@@ -214,13 +214,15 @@ async def test_a_driver_s_details_are_all_shown(tmp_path):
 
 
 async def test_a_driver_with_no_preferences_shows_a_dash_rather_than_a_blank(tmp_path):
-    """A blank mid-line reads as a bug rather than as an answer."""
+    """A blank mid-line reads as a bug rather than as an answer: no preferred team is a dash, and
+    no preferred teammate "N/A", as the signup specification has it. Neither is a name, so neither
+    is in code."""
     interaction = _interaction()
     cog = _make_cog(listed=[_seeded(1, preferred_teams=(), teammate=None)])
 
     await _list(cog, interaction)
 
-    assert "—" in _sent(interaction)
+    assert "Teams: — | Teammate: N/A" in _sent(interaction)
 
 
 async def test_notes_are_shown_when_given(tmp_path):
@@ -340,7 +342,7 @@ async def test_two_removed_slots_read_as_two_unknowns(tmp_path):
 
 
 async def test_a_driver_with_no_availability_shows_a_dash(tmp_path):
-    """Consistent with how the same line renders an absent team or teammate: a blank
+    """Consistent with how the same line renders an absent team: a blank
     mid-line reads as a bug rather than as an answer."""
     interaction = _interaction()
     cog = _make_cog(listed=[_seeded(1, availability=())])
@@ -396,7 +398,7 @@ async def test_a_long_list_is_split_across_several_messages(tmp_path):
 
     messages = _messages(interaction)
     assert len(messages) > 1
-    assert all(len(m) <= 1900 for m in messages)
+    assert all(len(m) <= 2000 for m in messages)
 
 
 async def test_no_driver_is_lost_in_the_chunking(tmp_path):
@@ -543,15 +545,20 @@ async def test_the_csv_carries_a_byte_order_mark(tmp_path):
 
 
 async def test_a_signup_in_review_is_listed_by_its_state_rather_than_a_seed(tmp_path):
+    """Lewis Hamilton is approved and seeded first, having named "_george_ (george_63_)" as
+    teammate; Max Verstappen's signup still awaits approval. The list opens Lewis's entry with his
+    seed and Max's with his state, and gives each driver's name, and Lewis's teammate, in code, so
+    that Discord formats none of them."""
     in_review = dict(_seeded(2, "Max Verstappen"), seed=None, state="PENDING_ADMIN_APPROVAL")
-    cog = _make_cog(listed=[_seeded(1), in_review])
+    cog = _make_cog(listed=[_seeded(1, teammate="_george_ (george_63_)"), in_review])
     interaction = _interaction()
 
     await undecorate(SignupCog.signup_unassigned_list)(cog, interaction)
 
     sent = _sent(interaction)
-    assert "**#1** **Lewis Hamilton**" in sent
-    assert "**Awaiting approval** **Max Verstappen**" in sent
+    assert "**#1** **`Lewis Hamilton`**" in sent
+    assert "| Teammate: `_george_ (george_63_)`" in sent
+    assert "**Awaiting approval** **`Max Verstappen`**" in sent
 
 
 async def test_a_signup_in_review_exports_with_no_seed(tmp_path):

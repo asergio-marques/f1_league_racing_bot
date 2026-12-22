@@ -1,6 +1,6 @@
 """How the log channel names a member: their display name and their mention.
 
-A leaf module, importing nothing of the bot's. `report_failure` in
+A leaf module, importing nothing of the bot's but `utils.messages`. `report_failure` in
 `framework/utils/interaction_errors.py` and the standard lines in `framework/utils/log_lines.py` both name
 the member who used an interaction, and `log_lines` cannot be imported from `interaction_errors`
 without a cycle: it reaches the guild through `league_server`, which imports
@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import discord
 
+from leaguebot.utils.messages import as_written
 
-def member_named(display_name: str | None, member_id: int) -> str:
-    """"Alex (<@4242>)", or the mention alone where the member has no name to give."""
-    return f"{display_name} (<@{member_id}>)" if display_name else f"<@{member_id}>"
+
+def member_named(display_name: str | None, member_id: int | str) -> str:
+    """"`Alex` (<@4242>)", the name in code so that it shows as written, or the mention
+    alone where the member has no name to give."""
+    return f"{as_written(display_name)} (<@{member_id}>)" if display_name else f"<@{member_id}>"
 
 
 def interaction_member(interaction: discord.Interaction) -> str:

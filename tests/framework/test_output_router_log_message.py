@@ -97,14 +97,51 @@ async def test_post_log_returns_none_when_the_channel_cannot_be_reached():
 @pytest.mark.parametrize("mention", ["<@123>", "<@!123>", "<@&123>"])
 async def test_every_mention_in_a_log_line_is_written_as_code(mention):
     """Named without notifying: the log channel mentions nobody (#362 builds the forms from the
-    shared ones, which also wraps `<@!123>`)."""
+    shared ones, which also wraps `<@!123>`). The line is also sent allowing no mention, so that
+    one the wrapping missed would notify nobody (#901)."""
     sent = []
-    bot = _bot(_channel(sent))
+    channel = _channel(sent)
+    bot = _bot(channel)
     router = OutputRouter(bot, bot.config_service, now=lambda: NOW)
 
     await router.post_log(f"{mention} did something")
 
     assert f"`{mention}`" in sent[0]
+    allowed = channel.send.await_args.kwargs["allowed_mentions"]
+    assert allowed.to_dict() == discord.AllowedMentions.none().to_dict()
+
+
+@pytest.mark.parametrize(
+    ("line", "written"),
+    [
+        pytest.param(
+            "`a<@123>b` (<@4242>) | /x | Success", "`a<@123>b` (`<@4242>`) | /x | Success",
+            id="a name holding a mention",
+        ),
+        pytest.param(
+            "``a`<@123>b`` (<@4242>) | /x | Success", "``a`<@123>b`` (`<@4242>`) | /x | Success",
+            id="a name holding a backtick and a mention",
+        ),
+        pytest.param(
+            "`<@123>` is out", "`<@123>` is out",
+            id="a mention already in code",
+        ),
+        pytest.param(
+            "`/x` of <@4242> by `Alex`", "`/x` of `<@4242>` by `Alex`",
+            id="a mention between two spans",
+        ),
+    ],
+)
+async def test_a_mention_already_in_code_is_left_as_it_stands_in_a_log_line(line, written):
+    """A member nicknamed `a<@123>b` is named in code beside their own mention. The nickname is
+    left whole, a second pair of code marks inside it being what would break it up, while the
+    mention outside it is put in code as any other is."""
+    sent = []
+    bot = _bot(_channel(sent))
+
+    await OutputRouter(bot, bot.config_service, now=lambda: NOW).post_log(line)
+
+    assert sent[0].splitlines()[0] == written
 
 
 # ── The factory reset's closing line (#482) ───────────────────────────────
@@ -248,7 +285,7 @@ async def test_a_line_queued_in_a_save_is_written_for_the_log_channel_and_not_co
     db_path, bot = await _league(tmp_path)
 
     async with get_connection(db_path) as db:
-        row_id = await bot.output_router.queue_log_on(db, "Admin (<@4242>) | /x | Success")
+        row_id = await bot.output_router.queue_log_on(db, "`Admin` (<@4242>) | /x | Success")
         assert isinstance(row_id, int)
         assert await _pending(db_path) == [], "the line was committed before the caller's save"
         await db.commit()
@@ -256,7 +293,7 @@ async def test_a_line_queued_in_a_save_is_written_for_the_log_channel_and_not_co
     [row] = await _pending(db_path)
     assert row["id"] == row_id
     assert row["channel_id"] == LOG_CHANNEL_ID
-    assert row["content"].startswith("Admin (`<@4242>`) | /x | Success")
+    assert row["content"].startswith("`Admin` (`<@4242>`) | /x | Success")
     assert row["content"].endswith("\n" + "―" * 36)
     assert (row["failure_reason"], row["retry_count"]) == ("", 0)
     assert row["enqueued_at"] == NOW.isoformat(), "stamped by the router's clock"
@@ -325,7 +362,7 @@ async def test_a_line_the_log_channel_refuses_is_told_to_the_member_alone(tmp_pa
     async def command():
         await _admitted(bot, interaction)
         await interaction.response.defer(ephemeral=True)
-        await bot.output_router.post_log("Admin (<@4242>) | /x | Success")
+        await bot.output_router.post_log("`Admin` (<@4242>) | /x | Success")
 
     await asyncio.create_task(command())
     await _settle()
@@ -344,7 +381,7 @@ async def test_a_warning_for_an_interaction_not_yet_answered_follows_its_reply(t
 
     async def command():
         await _admitted(bot, interaction)
-        await bot.output_router.post_log("Admin (<@4242>) | /x | Success")
+        await bot.output_router.post_log("`Admin` (<@4242>) | /x | Success")
         await asyncio.sleep(0)
         assert _warnings(interaction) == [], "warned before the command had answered"
         await interaction.response.send_message("✅ Done.", ephemeral=True)
@@ -369,7 +406,7 @@ async def test_a_member_is_warned_once_however_many_of_their_lines_fail(tmp_path
         await _admitted(bot, interaction)
         await interaction.response.defer(ephemeral=True)
         for n in range(3):
-            await bot.output_router.post_log(f"Admin (<@4242>) | /x | line {n}")
+            await bot.output_router.post_log(f"`Admin` (<@4242>) | /x | line {n}")
 
     await asyncio.create_task(command())
     await _settle()
@@ -406,7 +443,7 @@ async def test_an_interaction_over_fourteen_minutes_old_is_not_answered(tmp_path
     async def command():
         await _admitted(bot, interaction)
         await interaction.response.defer(ephemeral=True)
-        await bot.output_router.post_log("Admin (<@4242>) | /x | Success")
+        await bot.output_router.post_log("`Admin` (<@4242>) | /x | Success")
 
     await asyncio.create_task(command())
     await _settle()
@@ -435,7 +472,7 @@ async def test_an_interaction_the_league_s_check_admits_is_the_one_its_lines_ans
         await first.response.defer(ephemeral=True)
         first_admitted.set()
         await second_done.wait()
-        await bot.output_router.post_log("Admin (<@4242>) | /first | Success")
+        await bot.output_router.post_log("`Admin` (<@4242>) | /first | Success")
 
     async def second_command():
         await first_admitted.wait()
@@ -447,7 +484,7 @@ async def test_an_interaction_the_league_s_check_admits_is_the_one_its_lines_ans
         # Both commands are under way and neither has written a line: any warning yet is the job's.
         warned_by_the_job["first"] = len(_warnings(first))
         warned_by_the_job["second"] = len(_warnings(second))
-        await bot.output_router.post_log("Steward (<@5151>) | /second | Success")
+        await bot.output_router.post_log("`Steward` (<@5151>) | /second | Success")
         second_done.set()
 
     async def timed_job():

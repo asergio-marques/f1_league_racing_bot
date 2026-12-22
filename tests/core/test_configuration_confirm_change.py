@@ -317,7 +317,7 @@ async def test_a_refusal_found_as_the_confirmation_starts_confirms_nothing(
     assert _confirmed_lines(league) == []
     assert refusal in reply(press)
     [line] = _refusal_lines(league)
-    assert "refused for Admin (" in line and str(ADMIN_ID) in line
+    assert "refused for `Admin` (" in line and str(ADMIN_ID) in line
     assert why in line
     assert await stopped_job(league.db_path) is None
 
@@ -401,7 +401,7 @@ async def test_a_role_asked_ahead_of_the_confirmation_is_saved_before_the_season
     [role_line] = [unruled(line) for line in league.bot.log_channel.sent
                    if "| /bot driver-role | Success" in line]
     assert role_line == (
-        "Admin (`<@77>`) | /bot driver-role | Success\n"
+        "`Admin` (`<@77>`) | /bot driver-role | Success\n"
         "  role: Stewards (`<@&821>`) (was `<@&820>`)"
     )
     assert league.granted == {}

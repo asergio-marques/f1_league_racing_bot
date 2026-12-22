@@ -797,7 +797,7 @@ async def test_the_approval_s_reply_names_each_picture_drawn_with_notices(tmp_pa
     told = updated_reply(press)
     assert told.startswith(SUCCESS), told
     assert told.count("⚠️ **Image notices**") == 1, told
-    opening = f"Admin (`<@{ADMIN_ID}>`) | `/results amend review` | Image render notices — "
+    opening = f"`Admin` (`<@{ADMIN_ID}>`) | `/results amend review` | Image render notices — "
     for n, line in held:
         assert line.startswith(opening), line
         assert line.count(SESSION_NOTICE) == 1, line
@@ -902,7 +902,7 @@ async def test_one_success_line_names_the_admin_and_the_values_set_after_the_las
     lines = _success_lines(league)
     assert len(lines) == 1
     line = lines[0]
-    assert line.startswith(f"Admin (`<@{ADMIN_ID}>`) | /results amend review | Success")
+    assert line.startswith(f"`Admin` (`<@{ADMIN_ID}>`) | /results amend review | Success")
     assert "  season: 1" in line
     assert "  points changed: Standard, Feature Race, P1: 25 → 26" in line
     assert "  rounds rescored and reposted: 6 across 2 division(s)" in line

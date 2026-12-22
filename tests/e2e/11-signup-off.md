@@ -153,12 +153,12 @@ shorthand, as in `02-roster-changes.md` step 77.
 14. **A fake driver is placed from Not Signed Up.** **Do:** `/driver assign user:<@9000000000000000001> division:Division 1 team:ALP`
 
     **Expect:**
-    - **Ack:** `Assigning **Adam Archer** to **Alpha Racing** in **Division 1**`
-    - **Then:** `✅ Assigned **Adam Archer** to **Alpha Racing** in **Division 1**.`
+    - **Ack:** ``Assigning **`Adam Archer`** to **Alpha Racing** in **Division 1**``
+    - **Then:** ``✅ Assigned **`Adam Archer`** to **Alpha Racing** in **Division 1**.``
     - **Log:**
       ```
       <you> | /driver assign | Success
-        user: Adam Archer (<@9000000000000000001>)
+        user: `Adam Archer` (<@9000000000000000001>)
         team: Alpha Racing
         division: Division 1
       ```
@@ -178,12 +178,12 @@ shorthand, as in `02-roster-changes.md` step 77.
     **Do:** `/driver unassign user:<@9000000000000000003> division:Division 1`
 
     **Expect:**
-    - **Ack:** `Unassigning **Carlos Cortes** from **Division 1**`
-    - **Then:** `✅ Removed **Carlos Cortes** from **Bravo Motorsport** in **Division 1**.`
+    - **Ack:** ``Unassigning **`Carlos Cortes`** from **Division 1**``
+    - **Then:** ``✅ Removed **`Carlos Cortes`** from **Bravo Motorsport** in **Division 1**.``
     - **Log:**
       ```
       <you> | /driver unassign | Success
-        user: Carlos Cortes (<@9000000000000000003>)
+        user: `Carlos Cortes` (<@9000000000000000003>)
         division: Division 1
       ```
     The seat is free again, and with the signup module off Carlos has no signup to fall back to:
@@ -207,18 +207,18 @@ shorthand, as in `02-roster-changes.md` step 77.
 20. **A driver with none is not turned down.** **Do:** `/driver reject user:<@9000000000000000003>`
 
     **Expect:**
-    - **Reply:** `⛔ **Carlos Cortes** holds no unconfirmed placement to turn down.`
-    - **Log:** ``⛔ `/driver reject` refused for <you> — **Carlos Cortes** holds no unconfirmed placement to turn down.``
+    - **Reply:** ``⛔ **`Carlos Cortes`** holds no unconfirmed placement to turn down.``
+    - **Log:** ``⛔ `/driver reject` refused for <you> — **`Carlos Cortes`** holds no unconfirmed placement to turn down.``
 
 21. **Reject takes the driver's every placement.** **Do:** `/driver reject user:<@9000000000000000004>`
 
     **Expect:**
-    - **Ack:** `Turning down **Dirk Dekker**`
-    - **Then:** `✅ Turned down **Dirk Dekker**. They are no longer signed up.`
+    - **Ack:** ``Turning down **`Dirk Dekker`**``
+    - **Then:** ``✅ Turned down **`Dirk Dekker`**. They are no longer signed up.``
     - **Log:**
       ```
       <you> | /driver reject | Success
-        user: Dirk Dekker (<@9000000000000000004>)
+        user: `Dirk Dekker` (<@9000000000000000004>)
       ```
     - Both of Dirk's placements are gone and their seats free, and he is at Not Signed Up. No
       role is taken: none was given for an unconfirmed placement.
@@ -283,13 +283,13 @@ draws it.
 27. **A nationality is set.** **Do:** `/driver nationality user:<@9000000000000000001> nationality:British`
 
     **Expect:**
-    - **Ack:** `Setting **Adam Archer**'s nationality to **British**`
-    - **Then:** `✅ **Adam Archer**'s nationality is now **British** (was **not set**).`
+    - **Ack:** ``Setting **`Adam Archer`**'s nationality to **British**``
+    - **Then:** ``✅ **`Adam Archer`**'s nationality is now **British** (was **not set**).``
     - **Posts:** none.
     - **Log:**
       ```
       <you> | /driver nationality | Success
-        driver: Adam Archer (<@9000000000000000001>)
+        driver: `Adam Archer` (<@9000000000000000001>)
         nationality: British (was not set)
       ```
 
@@ -304,25 +304,25 @@ draws it.
 29. **The nationality already held changes nothing.** **Do:** `/driver nationality user:<@9000000000000000001> nationality:British`
 
     **Expect:**
-    - **Ack:** `Setting **Adam Archer**'s nationality to **British**`
-    - **Then:** `Nothing changed: **Adam Archer**'s nationality is already **British**.`
+    - **Ack:** ``Setting **`Adam Archer`**'s nationality to **British**``
+    - **Then:** ``Nothing changed: **`Adam Archer`**'s nationality is already **British**.``
     - **Log:**
       ```
       <you> | /driver nationality | Nothing changed
-        driver: Adam Archer (<@9000000000000000001>)
+        driver: `Adam Archer` (<@9000000000000000001>)
         nationality: British
       ```
 
 30. **A nationality left out clears it.** **Do:** `/driver nationality user:<@9000000000000000001>`
 
     **Expect:**
-    - **Ack:** `Clearing **Adam Archer**'s nationality`
-    - **Then:** `✅ **Adam Archer**'s nationality is now **not set** (was **British**).`
+    - **Ack:** ``Clearing **`Adam Archer`**'s nationality``
+    - **Then:** ``✅ **`Adam Archer`**'s nationality is now **not set** (was **British**).``
     - **Posts:** none.
     - **Log:**
       ```
       <you> | /driver nationality | Success
-        driver: Adam Archer (<@9000000000000000001>)
+        driver: `Adam Archer` (<@9000000000000000001>)
         nationality: not set (was British)
       ```
 

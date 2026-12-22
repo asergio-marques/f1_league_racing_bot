@@ -757,7 +757,7 @@ async def test_a_failed_round_amend_confirmation_goes_to_report_failure(tmp_path
     assert "database is locked" not in reply
     assert "The amendment failed" not in reply
     [line] = _lines(cog)
-    assert "`/round amend` of round 1 failed for Manager (<@88>)" in line
+    assert "`/round amend` of round 1 failed for `Manager` (<@88>)" in line
     assert "— the bot could not read or write its database." in line
     assert "OperationalError" not in line
     assert view.is_finished()
@@ -862,7 +862,7 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
     assert "/round amend" in line
-    assert f"refused for Manager (<@{refused}>)" in line
+    assert f"refused for `Manager` (<@{refused}>)" in line
     if case == "confirm round gone":
         # The panel refused the press itself, so it says in place what became of it, with no
         # buttons left, and stops.
@@ -904,11 +904,11 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
     if how == "cancelled":
         assert head.startswith("↩️ ")
         assert "/round amend" in head
-        assert f"cancelled by Manager (<@{USER_ID}>)" in head
+        assert f"cancelled by `Manager` (<@{USER_ID}>)" in head
     else:
         assert head.startswith("⌛ ")
         assert "/round amend" in head
-        assert f"lapsed unconfirmed (started by Manager (<@{USER_ID}>))" in head
+        assert f"lapsed unconfirmed (started by `Manager` (<@{USER_ID}>))" in head
 
 
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
@@ -958,7 +958,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
         cursor = await db.execute("SELECT track_name FROM rounds WHERE id = 1")
         assert (await cursor.fetchone())["track_name"] == NEW_TRACK
     [success] = _lines(cog)
-    assert success.startswith(f"Manager (<@{USER_ID}>) | /round amend | Success\n")
+    assert success.startswith(f"`Manager` (<@{USER_ID}>) | /round amend | Success\n")
     assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in success.splitlines()
 
 
@@ -1014,7 +1014,7 @@ async def test_a_round_amend_confirmation_that_fails_elsewhere_stops_its_view(
     assert await _amendments(path) == []
     [line] = _lines(cog)
     assert line.startswith("❌ ")
-    assert f"failed for Manager (<@{USER_ID}>)" in line
+    assert f"failed for `Manager` (<@{USER_ID}>)" in line
     assert f"— {kind}." in line
     assert error not in line
     assert message not in line
@@ -1078,7 +1078,7 @@ async def test_an_active_round_amended_to_what_stands_changes_nothing(tmp_path, 
     assert _says_nothing_changed(_reply(interaction))
     assert await _audit_rows(path) == []
     [line] = _lines(cog)
-    assert line.startswith(f"Manager (<@{USER_ID}>) | /round amend")
+    assert line.startswith(f"`Manager` (<@{USER_ID}>) | /round amend")
     assert not line.startswith("⛔")
     assert _says_nothing_changed(line)
 

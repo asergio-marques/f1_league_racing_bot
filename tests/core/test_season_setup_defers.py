@@ -249,7 +249,7 @@ REPEATED = (
 SETUP_DISCARDED = "Nothing was set up: no season was begun. Run `/season setup` again."
 
 #: The log channel's name for the member asking: `member()`'s Admin (4242).
-NAMED = "Admin (`<@4242>`)"
+NAMED = "`Admin` (`<@4242>`)"
 
 
 def _started(number: int, edition: int) -> str:
@@ -396,7 +396,7 @@ async def test_every_season_setup_refusal_is_recorded(tmp_path, standing, stage,
     what was refused and why. The manager Admin (4242) runs `/season setup` for F1 25 while season
     #3 is being set up, in Placements, or while season #3 is being raced: they get today's reply
     word for word and nothing else, nothing is asked of the change queue, no season is begun, and
-    the log channel gets exactly one line, "⛔ `/season setup` refused for Admin (<@4242>) — " and
+    the log channel gets exactly one line, "⛔ `/season setup` refused for `Admin` (<@4242>) — " and
     the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said

@@ -32,6 +32,7 @@ from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import is_foreign_guild
 from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.member_names import interaction_member
 
 
 class ResultsCog(
@@ -116,14 +117,14 @@ class ResultsCog(
         """Answer a request that could have been carried out but changes nothing, and record it.
 
         The reply is *reply* under an information mark, and the log gets one line in the success
-        form, ``Name (<@id>) | /<command> | Nothing changed``, with *details* beneath it, as
+        form, "`Name` (<@id>) | /<command> | Nothing changed", with *details* beneath it, as
         "The record of what changed" asks of a no-op (#482). No audit entry is written: the
         caller has changed nothing to audit. A request that could not be carried out is a
         refusal and never comes here.
         """
         await interaction.followup.send(f"\u2139\ufe0f {reply}", ephemeral=True)
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /{command} | "
+            f"{interaction_member(interaction)} | /{command} | "
             "Nothing changed" + "".join(f"\n  {detail}" for detail in details),
         )
 

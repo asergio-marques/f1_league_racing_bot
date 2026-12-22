@@ -842,7 +842,7 @@ async def test_a_timed_amendment_revert_names_the_member_who_started_it(tmp_path
     their mention."""
     line = await _lapse(tmp_path, "sweep_names_starter", member_name="Alex")
 
-    assert line.splitlines()[0].endswith("lapsed unconfirmed (started by Alex (<@77>))")
+    assert line.splitlines()[0].endswith("lapsed unconfirmed (started by `Alex` (<@77>))")
 
 
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path):

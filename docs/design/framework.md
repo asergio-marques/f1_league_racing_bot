@@ -491,10 +491,24 @@ in `OutputRouter._read_config`, `_try_send` and `_enqueue_if_configured`
 being a query rather than a line posted (its docstring). A line the log channel failed to take
 waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 
+**Whoever writes a member's name into a text the members at large cannot read puts it in code**
+(`as_written`, in `utils/messages.py`; `member_named` forms a name before its mention, and
+`test_no_name_in_the_bot_stands_bare_before_its_mention` refuses an f-string that writes the name
+there without `as_written`). The core specification's "Channels" asks it, and only the writer knows
+where a name begins and who reads the text: the log writer is handed a finished string, so it cannot
+tell a name from the words around it. A text formed for a log line keeps its code marks wherever it
+is kept or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts
+backslashes into a name a manager copies to search for, and into the host's log, which renders none;
+it is kept only for a name no code fence fits.
+
 **A log line's mentions are wrapped by the log writer**
-(`test_every_mention_in_a_log_line_is_written_as_code`), so a reason is handed to it with its
-mentions bare: `reply_reason` leaves bare a code span of a reply that holds a mention (`bare_mentions`). The stop
-notice's mention is decided by `ChangeQueue._admins_to_notify`.
+(`test_every_mention_in_a_log_line_is_written_as_code`), save one already inside a code span, so
+that a nickname holding a mention is shown whole
+(`test_a_mention_already_in_code_is_left_as_it_stands_in_a_log_line`). A reason is handed to it
+with its mentions bare: `reply_reason` leaves bare a code span of a reply that is nothing but a
+mention (`bare_mentions`). The writer and `bare_mentions` read spans with the one pattern
+(`CODE_SPAN`, in `utils/messages.py`). The stop notice's mention is decided by
+`ChangeQueue._admins_to_notify`.
 
 **A private panel that offers one decision is a `OneShotView`**
 (`framework/services/posting/one_shot_view.py`), the base of a private panel offering one decision.

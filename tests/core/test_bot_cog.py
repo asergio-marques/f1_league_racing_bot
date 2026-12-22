@@ -935,7 +935,7 @@ _WORDS = {
 
 #: The member `_interaction` gives, as a saved log line names them, the mention wrapped so it
 #: notifies nobody.
-_NAMED = "admin (`<@7>`)"
+_NAMED = "`admin` (`<@7>`)"
 
 
 async def _queued_bot(db_path: str) -> Any:
@@ -1894,7 +1894,7 @@ async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
     assert reply == f"⛔ {reason}"
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     bot.scheduler_service.cancel_all.assert_not_called()
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {reason}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for `admin` (<@7>) — {reason}"]
 
 
 async def _seed_pending_job(db_path: str, *, stopped: bool) -> int:
@@ -1965,7 +1965,7 @@ async def test_bot_pack_is_refused_while_a_job_waits_in_the_queue_and_names_it(t
     assert await _queue_rows(db_path) == before
     bot.scheduler_service.cancel_all.assert_not_called()
     assert await _audit_rows(db_path) == []
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for `admin` (<@7>) — {_reason(reply)}"]
 
 
 async def test_bot_pack_is_refused_while_the_queue_is_stopped_and_names_the_stopped_job(tmp_path):
@@ -1990,7 +1990,7 @@ async def test_bot_pack_is_refused_while_the_queue_is_stopped_and_names_the_stop
     assert await _queue_rows(db_path) == before
     bot.scheduler_service.cancel_all.assert_not_called()
     assert await _audit_rows(db_path) == []
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for `admin` (<@7>) — {_reason(reply)}"]
 
 
 async def _seed_job_on_lane(db_path: str, lane: str, *, stopped: bool) -> int:
@@ -2055,7 +2055,7 @@ async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_chan
     assert await _queue_rows(db_path) == before
     bot.scheduler_service.cancel_all.assert_not_called()
     assert await _audit_rows(db_path) == []
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for `admin` (<@7>) — {_reason(reply)}"]
 
 
 @pytest.mark.parametrize("when", ["command", "press"])
@@ -2113,7 +2113,7 @@ async def test_bot_pack_with_a_season_and_a_job_both_in_hand_names_the_job(tmp_p
     assert await _queue_rows(db_path) == before
     bot.scheduler_service.cancel_all.assert_not_called()
     assert await _audit_rows(db_path) == []
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {reason}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for `admin` (<@7>) — {reason}"]
 
 
 async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
@@ -2141,7 +2141,7 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
 
     assert claimed_when_logged == [SERVER_ID]
     [line] = lines
-    assert line.startswith("admin (<@7>) | /bot pack | ")
+    assert line.startswith("`admin` (<@7>) | /bot pack | ")
     assert "Success" not in line, "the line is written before the pack has succeeded"
     assert re.search(r"under ?way", line), line
     assert "settings" in line and "roles" in line, "the line says what the pack will clear"
@@ -2180,7 +2180,7 @@ async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypa
     # The line the pack wrote as it began, then the standard refusal (#482).
     lines = _log_lines(bot)
     assert len(lines) == 2
-    assert lines[1] == f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"
+    assert lines[1] == f"⛔ `/bot pack` refused for `admin` (<@7>) — {_reason(reply)}"
 
 
 async def test_bot_pack_losing_a_race_to_a_queued_job_names_the_job_not_a_season(
@@ -2219,7 +2219,7 @@ async def test_bot_pack_losing_a_race_to_a_queued_job_names_the_job_not_a_season
     bot.scheduler_service.cancel_all.assert_not_called()
     lines = _log_lines(bot)
     assert len(lines) == 2
-    assert lines[1] == f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"
+    assert lines[1] == f"⛔ `/bot pack` refused for `admin` (<@7>) — {_reason(reply)}"
 
 
 async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
@@ -2288,7 +2288,7 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     bot.scheduler_service.cancel_all.assert_not_called()
     lines = _log_lines(bot)
     assert len(lines) == 2 and all(
-        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        line.startswith("⛔ ") and "refused for `other` (<@8>) — Not your action." in line
         for line in lines
     ), lines
 
@@ -2306,9 +2306,9 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
 async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The admin (admin, id 7) runs /bot pack and is offered its panel, then presses "Keep it" or
     leaves it to lapse. Kept, the panel closes reading "↩️ Kept. The bot still serves this
-    server." and the log channel records "↩️ `/bot pack` cancelled by admin (<@7>)"; lapsed, it
+    server." and the log channel records "↩️ `/bot pack` cancelled by `admin` (<@7>)"; lapsed, it
     closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot pack` lapsed
-    unconfirmed (started by admin (<@7>))". Either way the server is still the league's, no
+    unconfirmed (started by `admin` (<@7>))". Either way the server is still the league's, no
     scheduled job is cancelled and nothing is audited."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
@@ -2327,12 +2327,12 @@ async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
         expected = "↩️ Kept. The bot still serves this server."
-        line = "↩️ `/bot pack` cancelled by admin (<@7>)"
+        line = "↩️ `/bot pack` cancelled by `admin` (<@7>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
         expected = "⏱️ This confirmation lapsed."
-        line = "⌛ `/bot pack` lapsed unconfirmed (started by admin (<@7>))"
+        line = "⌛ `/bot pack` lapsed unconfirmed (started by `admin` (<@7>))"
     await _settle()
 
     assert closed.kwargs["content"].startswith(expected), closed
@@ -2588,7 +2588,7 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     assert "the disk is full" not in reply
     [line] = _log_lines(bot)
     assert line.startswith(
-        f"❌ `/bot factory-reset` failed for admin (<@{OWNER_ID}>) — the bot hit an internal fault."
+        f"❌ `/bot factory-reset` failed for `admin` (<@{OWNER_ID}>) — the bot hit an internal fault."
     )
     assert "the disk is full" not in line
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
@@ -2969,7 +2969,7 @@ async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path, whe
     assert _backups(tmp_path) == []
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
     assert _log_lines(bot) == [
-        f"⛔ `/bot factory-reset` refused for admin (<@{OWNER_ID}>) — {_reason(reply)}"
+        f"⛔ `/bot factory-reset` refused for `admin` (<@{OWNER_ID}>) — {_reason(reply)}"
     ]
 
 
@@ -3027,7 +3027,7 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
     lines = _log_lines(bot)
     assert len(lines) == 2 and all(
-        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        line.startswith("⛔ ") and "refused for `other` (<@8>) — Not your action." in line
         for line in lines
     ), lines
 
@@ -3048,9 +3048,9 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
 async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
     "Keep it" or leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was
-    erased." and the log channel records "↩️ `/bot factory-reset` cancelled by admin (<@77>)";
+    erased." and the log channel records "↩️ `/bot factory-reset` cancelled by `admin` (<@77>)";
     lapsed, it closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot
-    factory-reset` lapsed unconfirmed (started by admin (<@77>))". Either way no backup is
+    factory-reset` lapsed unconfirmed (started by `admin` (<@77>))". Either way no backup is
     taken, the league is still configured and no scheduled job is cancelled."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
@@ -3065,12 +3065,12 @@ async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, endi
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
         expected = "↩️ Kept. Nothing was erased."
-        line = f"↩️ `/bot factory-reset` cancelled by admin (<@{OWNER_ID}>)"
+        line = f"↩️ `/bot factory-reset` cancelled by `admin` (<@{OWNER_ID}>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
         expected = "⏱️ This confirmation lapsed."
-        line = f"⌛ `/bot factory-reset` lapsed unconfirmed (started by admin (<@{OWNER_ID}>))"
+        line = f"⌛ `/bot factory-reset` lapsed unconfirmed (started by `admin` (<@{OWNER_ID}>))"
     await _settle()
 
     assert closed.kwargs["content"].startswith(expected), closed
@@ -3351,7 +3351,7 @@ async def test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_
     assert call.kwargs["channel"] == CONFIGURED_LOG
     line = str(call.args[0])
     first, *beneath = line.splitlines()
-    assert f"admin (<@{OWNER_ID}>)" in first and "/bot factory-reset" in first
+    assert f"`admin` (<@{OWNER_ID}>)" in first and "/bot factory-reset" in first
     assert beneath, "what was erased goes beneath the line"
     if ending == "finished":
         assert "stopped" not in line.lower() and "could not" not in line
@@ -3403,7 +3403,7 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     assert any(
         record.name == "leaguebot.core.cogs.bot_cog"
         and record.levelno >= logging.INFO
-        and f"admin (<@{OWNER_ID}>)" in record.getMessage()
+        and f"`admin` (<@{OWNER_ID}>)" in record.getMessage()
         and "/bot factory-reset" in record.getMessage()
         for record in caplog.records
     ), [record.getMessage() for record in caplog.records]
@@ -3677,7 +3677,7 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
     )
     assert sent and all(call.kwargs.get("ephemeral") is True for call in sent)
     assert _log_lines(bot) == [
-        f"⛔ `/{command}` refused for admin (<@{OWNER_ID}>) — {_reason(reply)}"
+        f"⛔ `/{command}` refused for `admin` (<@{OWNER_ID}>) — {_reason(reply)}"
     ]
 
 

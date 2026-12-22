@@ -68,9 +68,9 @@ AWAITING = "AWAITING_CORRECTION_PARAMETER"
 #: The lapse the correction window records, naming the manager who asked (owner, 2026-09-30,
 #: "Log both as lapses").
 CORRECTION_LAPSE = (
-    "⌛ the correction request for Kimi's signup lapsed unconfirmed "
-    f"(started by Admin (`<@{REVIEWER}>`))\n"
-    "  Kimi is back in the approval queue; a fresh review panel is in their channel."
+    "⌛ the correction request for `Kimi`'s signup lapsed unconfirmed "
+    f"(started by `Admin` (`<@{REVIEWER}>`))\n"
+    "  `Kimi` is back in the approval queue; a fresh review panel is in their channel."
 )
 
 #: Kimi's earlier review panel, the correction's field choices, and a question carrying only
@@ -279,14 +279,15 @@ async def test_a_restart_mentions_the_admin_who_requested_the_correction(tmp_pat
 
 async def test_a_restart_says_that_the_bot_restarted(tmp_path):
     """The two lapse reasons read differently, so a manager knows which happened: the notice a
-    restart's lapse posts in Kimi's channel says the bot restarted, and the log records it as
-    the five minutes' lapse is recorded (owner, 2026-09-30)."""
+    restart's lapse posts in Kimi's channel says the bot restarted and gives his name in code, and
+    the log records it as the five minutes' lapse is recorded (owner, 2026-09-30)."""
     league = await _league(tmp_path)
 
     await _restart(league)
     await run_queue(league.bot)
 
     assert "restart" in _posted(league).lower()
+    assert "**`Kimi`** is back in the approval queue." in _posted(league)
     assert CORRECTION_LAPSE in league.log()
 
 
@@ -454,7 +455,7 @@ async def test_the_close_confirmation_counts_a_driver_awaiting_a_correction_para
 
     reply = asked.response.send_message.await_args.args[0]
     assert "1 driver(s) awaiting approval or a correction will keep their place" in reply
-    assert f"Kimi — <#{KIMI_CHANNEL}>" in reply
+    assert f"- `Kimi` — <#{KIMI_CHANNEL}>" in reply
 
 
 async def test_a_close_leaves_a_driver_awaiting_a_correction_parameter_alone(tmp_path):
@@ -552,13 +553,13 @@ async def test_the_lapse_itself_cannot_be_discarded(tmp_path):
 
 #: The line the ending writes in the log channel, naming Kimi and his gone channel.
 CHANNEL_GONE_LINE = (
-    f"Kimi (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
+    f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
     "channel was gone when their review panel was due, so their signup ended. They may press "
     "Sign Up again while signups are open."
 )
 #: What the lapse's own record says of a gone channel.
 LAPSE_CHANNEL_GONE = (
-    "Kimi's signup channel was gone, so no fresh review panel could be posted and their signup "
+    "`Kimi`'s signup channel was gone, so no fresh review panel could be posted and their signup "
     "is ended."
 )
 
@@ -652,7 +653,7 @@ async def test_a_lapse_whose_wizard_names_no_channel_ends_the_signup(tmp_path):
     assert "back in the approval queue" not in log, log
     assert log.count("| Signup | Ended") == 1, log
     assert log.count(
-        f"Kimi (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
+        f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
         "review panel was due, so their signup ended. They may press Sign Up again while signups "
         "are open."
     ) == 1, log

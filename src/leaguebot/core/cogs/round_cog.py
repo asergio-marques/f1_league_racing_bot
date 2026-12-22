@@ -69,6 +69,7 @@ from leaguebot.framework.services.posting.one_shot_view import (
 )
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.utils.messages import discord_ts
 from leaguebot.core.utils.round_import import (
     ParsedDivisionRounds,
@@ -321,7 +322,7 @@ class RoundCog(commands.Cog):
             ephemeral=True,
         )
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | {command} | "
+            f"{interaction_member(interaction)} | {command} | "
             "Nothing changed\n"
             f"  division: {division_name}\n"
             f"  round: {round_number}\n"

@@ -64,7 +64,7 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 #: The manager running the command, as a log line names them, the mention wrapped so it
 #: notifies nobody.
-NAMED = "Manager (`<@77>`)"
+NAMED = "`Manager` (`<@77>`)"
 
 #: What the manager is told once the hub is set, before any fault after the save is added.
 SET = f"✅ **Hub channel** set to <#{HUB}>. Its panel follows on the change queue."

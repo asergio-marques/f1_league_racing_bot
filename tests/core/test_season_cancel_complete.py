@@ -146,7 +146,7 @@ async def test_every_season_cancel_and_complete_refusal_is_recorded(command, bui
     """The core specification's record of what changed: a refusal is one line naming the member,
     what was refused and why. The admin runs either command with no season being raced: they get
     today's reply word for word and nothing else, no panel, nothing is asked of the change queue,
-    and the log channel gets exactly one line, "⛔ `/season …` refused for Admin (<@77>) — " and
+    and the log channel gets exactly one line, "⛔ `/season …` refused for `Admin` (<@77>) — " and
     the reason. The refusals found once the season is read are the change's, and are held by its
     own tests."""
     cog = _make_cog(**built)
@@ -160,7 +160,7 @@ async def test_every_season_cancel_and_complete_refusal_is_recorded(command, bui
     assert _replied(interaction) == reply
     cog.bot.change_queue.ask.assert_not_awaited()
     [line] = _logged(cog)
-    head = f"⛔ `/{command}` refused for Admin (<@{ACTOR_ID}>) — "
+    head = f"⛔ `/{command}` refused for `Admin` (<@{ACTOR_ID}>) — "
     assert line == head + reply[2:]
 
 
@@ -271,8 +271,8 @@ async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 3 is being raced. The admin (Admin, id 77) runs /season cancel and is offered its
     panel, then either presses "Keep it" or leaves it to lapse. Kept, the panel closes reading
     "↩️ Kept. Season 3 still stands." and the log channel records "↩️ `/season cancel` cancelled
-    by Admin (<@77>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the log records
-    "⌛ `/season cancel` lapsed unconfirmed (started by Admin (<@77>))". Either way nothing is
+    by `Admin` (<@77>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the log records
+    "⌛ `/season cancel` lapsed unconfirmed (started by `Admin` (<@77>))". Either way nothing is
     asked of the change queue."""
     cog, interaction, _text, view = await _offered_by_a_season(tmp_path, SeasonStage.ONGOING)
 
@@ -281,12 +281,12 @@ async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
         expected = "↩️ Kept. Season 3 still stands."
-        line = f"↩️ `/season cancel` cancelled by Admin (<@{ACTOR_ID}>)"
+        line = f"↩️ `/season cancel` cancelled by `Admin` (<@{ACTOR_ID}>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
         expected = "⏱️ This confirmation lapsed."
-        line = f"⌛ `/season cancel` lapsed unconfirmed (started by Admin (<@{ACTOR_ID}>))"
+        line = f"⌛ `/season cancel` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))"
     await _settle()
 
     assert closed.kwargs["content"].startswith(expected), closed

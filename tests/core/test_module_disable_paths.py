@@ -183,7 +183,7 @@ async def test_disabling_images_keeps_the_configuration(tmp_path):
         "Your configuration is kept — re-enabling restores it exactly."
     )
     assert await log_lines(league) == [
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable images | Success"
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable images | Success"
     ]
 
 
@@ -226,7 +226,7 @@ async def test_an_image_disable_that_cannot_be_written_leaves_the_module_on(tmp_
         "fault is recorded in the log channel."
     )
     assert await log_lines(league) == [
-        f"❌ `/module disable` failed for Admin (`<@{MEMBER_ID}>`) — "
+        f"❌ `/module disable` failed for `Admin` (`<@{MEMBER_ID}>`) — "
         "the bot could not read or write its database. "
         "The details are in the host's log."
     ]
@@ -252,7 +252,7 @@ async def test_disabling_images_is_audited(tmp_path):
 # with the real queue and "now" pinned, and runs the queue.
 
 #: Admin as the league's log lines name them.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 
 
 async def _attendance_league(tmp_path, *, on: bool = True, divisions: int = 0):

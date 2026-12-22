@@ -606,7 +606,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     **Expect:**
     - **Reply:** `⛔ Only this server's owner may factory-reset the bot, whatever roles or permissions anyone else holds.`
     - **Log:** ``⛔ `/bot factory-reset` refused for <helper> — Only this server's owner may factory-reset the bot, whatever roles or permissions anyone else holds.``,
-      `<helper>` being the helper's display name and mention.
+      `<helper>` being the helper's display name and mention, written as `<you>` is.
     - Nothing erased, no backup taken: no `*.factory-*.db` file in the bot host folder.
 
     **Then:** take the roles back off the helper.

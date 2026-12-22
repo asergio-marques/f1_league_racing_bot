@@ -22,6 +22,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
+import pytest
 
 from leaguebot.framework.db.database import get_connection
 from tests.support.change_queue import (
@@ -116,8 +117,8 @@ def _lane(change: dict[str, Any]) -> str:
 async def test_a_message_in_a_locked_channel_is_deleted_and_warned_as_jobs(tmp_path):
     """Alex types in round 3's submission channel while its penalty review is open. Nothing is
     deleted or posted at once; a lock change is asked on round 3's lane. When it runs, his
-    message is deleted and the warning posted, mentioning him alone and not set to delete itself,
-    and the warning's row is saved."""
+    message is deleted and the warning posted, opening with his name in code, mentioning him alone
+    and not set to delete itself, and the warning's row is saved."""
     league = await review_league(tmp_path)
     message = _typed(league)
 
@@ -135,6 +136,8 @@ async def test_a_message_in_a_locked_channel_is_deleted_and_warned_as_jobs(tmp_p
     [warning] = _warnings(league)
     [sent] = [call for call in league.channel(SUBMISSION_CHANNEL).send.await_args_list
               if WARNING in (call.args[0] if call.args else call.kwargs.get("content", ""))]
+    text = sent.args[0] if sent.args else sent.kwargs["content"]
+    assert text.startswith("❌ **`Alex`** this channel is locked during penalty review.")
     assert "delete_after" not in sent.kwargs
     mentions = sent.kwargs["allowed_mentions"]
     assert [user.id for user in mentions.users] == [ALEX]

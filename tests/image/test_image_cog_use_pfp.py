@@ -564,7 +564,7 @@ async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button,
     assert "⛔ Not your action." in said(press)
     lines = logged(league.bot)
     assert len(lines) == 1, lines
-    assert lines[0].startswith(f"⛔ {DAILY} refused for Sam (`<@43>`)"), lines[0]
+    assert lines[0].startswith(f"⛔ {DAILY} refused for `Sam` (`<@43>`)"), lines[0]
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
     assert await audit_rows(league.db_path) == []
     assert portrait_refresh_times(league.scheduler) == []

@@ -35,6 +35,7 @@ from leaguebot.image.utils.asset_resolver import normalise
 from leaguebot.image.utils.country_data import country_for_nationality
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
+from leaguebot.utils.messages import as_written
 
 log = logging.getLogger(__name__)
 
@@ -360,7 +361,7 @@ def build_fill_spec(
         # vacancy being worth showing. Only a *driver* who would be dropped is fatal.
         occupied = team.occupied_seats
         if len(occupied) > slots:
-            dropped = ", ".join(f"`{seat.driver_name}`" for seat in occupied[slots:][:8])
+            dropped = ", ".join(as_written(seat.driver_name) for seat in occupied[slots:][:8])
             raise LineupDataError(
                 f"`{team.display_name}` seats {len(occupied)} drivers but the template "
                 f"declares {slots} seat {'slot' if slots == 1 else 'slots'} at block "
@@ -415,7 +416,7 @@ def build_fill_spec(
         occupied = [seat for seat in drawing.reserve.seats if seat.occupied]
         if len(occupied) > reserve_slots:
             dropped = ", ".join(
-                f"`{seat.driver_name}`" for seat in occupied[reserve_slots:][:8]
+                as_written(seat.driver_name) for seat in occupied[reserve_slots:][:8]
             )
             raise LineupDataError(
                 f"the division fields {len(occupied)} reserve drivers but the template "

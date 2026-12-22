@@ -79,7 +79,7 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 #: The manager running the command, as a log line names them, the mention wrapped so it
 #: notifies nobody.
-NAMED = f"Manager (`<@{ACTOR_ID}>`)"
+NAMED = f"`Manager` (`<@{ACTOR_ID}>`)"
 
 
 #: Each command: its method on the cog, the kind of change it asks of the queue, the column of

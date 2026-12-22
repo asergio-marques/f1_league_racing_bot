@@ -56,7 +56,7 @@ from tests.support.season_league import SIGNING_UP, SeasonLeague, signing_up
 CORRECTION_TIMER = "correction_lapse"
 LAPSE_KIND = "signup.correction.lapse"
 #: Kimi as the log channel names him.
-KIMI_NAMED = f"Kimi (`<@{SIGNING_UP}>`)"
+KIMI_NAMED = f"`Kimi` (`<@{SIGNING_UP}>`)"
 _HEAD = f"{KIMI_NAMED} | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  "
 #: The line the ending writes where the bot saw the channel go, and where the restart found it.
 DELETED_LINE = (

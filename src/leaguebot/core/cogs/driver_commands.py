@@ -65,6 +65,7 @@ from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.utils.messages import as_written
 
 #: The stages `/driver unassign` and `/driver reject` are available in: while the season is built,
 #: and mid-season for the drivers of the window just closed. `/driver assign` and
@@ -195,7 +196,7 @@ async def assign(
     if profile is None and await bot.module_service.is_enabled("signup"):
         await refuse(
             interaction,
-            f"⛓ No driver profile found for **{driver.name}**.",
+            f"⛓ No driver profile found for **{as_written(driver.name)}**.",
             what=describe(interaction),
         )
         return
@@ -311,7 +312,7 @@ async def assign_bulk(
             continue
         profile = await bot.driver_service.get_profile(found.account)
         if profile is None and signup_on:
-            faults.append(f"Line {each.line}: No driver profile found for **{found.name}**.")
+            faults.append(f"Line {each.line}: No driver profile found for **{as_written(found.name)}**.")
             continue
         lines.append(
             {
@@ -382,7 +383,7 @@ async def unassign(
     if profile is None:
         await refuse(
             interaction,
-            f"⛓ No driver profile found for **{driver.name}**.",
+            f"⛓ No driver profile found for **{as_written(driver.name)}**.",
             what=describe(interaction),
         )
         return
@@ -457,7 +458,7 @@ async def move(
     if profile is None:
         await refuse(
             interaction,
-            f"⛓ No driver profile found for **{driver.name}**.",
+            f"⛓ No driver profile found for **{as_written(driver.name)}**.",
             what=describe(interaction),
         )
         return
@@ -511,7 +512,7 @@ async def release(
     if profile is None:
         await refuse(
             interaction,
-            f"⛓ No driver profile found for **{driver.name}**.",
+            f"⛓ No driver profile found for **{as_written(driver.name)}**.",
             what=describe(interaction),
         )
         return
@@ -571,7 +572,7 @@ async def reject(
     if profile is None or not turned_down:
         await refuse(
             interaction,
-            refusal.format(driver_name=driver.name),
+            refusal.format(driver_name=as_written(driver.name)),
             what=describe(interaction),
         )
         return
@@ -614,7 +615,7 @@ async def sack(
     if profile is None:
         await refuse(
             interaction,
-            f"⛓ No driver profile found for **{driver.name}**.",
+            f"⛓ No driver profile found for **{as_written(driver.name)}**.",
             what=describe(interaction),
         )
         return

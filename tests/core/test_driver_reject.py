@@ -32,7 +32,7 @@ _PAST_ACCOUNT = (
 
 def _not_unassigned(name: str = "Valtteri") -> str:
     return (
-        f"⛔ **{name}** is not an Unassigned driver. A placed driver is unassigned first; a signup "
+        f"⛔ **`{name}`** is not an Unassigned driver. A placed driver is unassigned first; a signup "
         "still in review is rejected from its panel."
     )
 
@@ -84,18 +84,18 @@ async def _ask_reject(league, user_id):
 
 def _rejecting(name: str = "Valtteri") -> str:
     """How the queue words `/driver reject` of *name*."""
-    return f"Turning down **{name}**"
+    return f"Turning down **`{name}`**"
 
 
 def _turned_down(name: str = "Valtteri") -> str:
     """`/driver reject`'s reply once done: today's."""
-    return f"✅ Turned down **{name}**. They are no longer signed up."
+    return f"✅ Turned down **`{name}`**. They are no longer signed up."
 
 
 def _reject_line(name: str = "Valtteri", user_id: int = 106) -> str:
     """`/driver reject`'s line in the log channel, word for word: today's, the member asking
     named as every change on the queue names them."""
-    return f"{_ADMIN} | /driver reject | Success\n  user: {name} (`<@{user_id}>`)"
+    return f"{_ADMIN} | /driver reject | Success\n  user: `{name}` (`<@{user_id}>`)"
 
 
 def _reject_refusal(reply: str) -> str:
@@ -206,7 +206,7 @@ async def _signup_off(league):
 def _no_unconfirmed(name: str) -> str:
     """`/driver reject`'s refusal, with the signup module off, of a driver holding a confirmed
     placement."""
-    return f"⛔ **{name}** holds no unconfirmed placement to turn down."
+    return f"⛔ **`{name}`** holds no unconfirmed placement to turn down."
 
 
 async def _valtteri_on_an_account_gone_from_the_server(league):
@@ -235,14 +235,14 @@ async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_sa
     The season is in Placements, or placing drivers mid-season; Valtteri is Unassigned, his signup
     approved, holding the driver role. The league admin Admin (77) runs `/driver reject` of
     Valtteri. They are answered at once with the queue's acknowledgement, "Turning down
-    **Valtteri**", naming its first job, and nothing is changed and no role taken until the queue
+    **`Valtteri`**", naming its first job, and nothing is changed and no role taken until the queue
     runs the change, of kind `core.driver_reject`. Once it has, Valtteri is Not Signed Up; his
     signup stays with the season but is no longer approved, withdrawn through the
     driver-turned-down hook in the same save; one audit entry, `DRIVER_REJECT`, by Admin, on no
     division, stamped with the queue's clock, records him, Unassigned before and Not Signed Up
     after;
     the log channel holds today's success line once; the driver role is taken from him; and the
-    acknowledgement is updated to today's reply, "✅ Turned down **Valtteri**. They are no longer
+    acknowledgement is updated to today's reply, "✅ Turned down **`Valtteri`**. They are no longer
     signed up."."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import DRIVER_ROLE, UNASSIGNED
@@ -314,7 +314,7 @@ async def test_a_driver_rejection_is_refused_at_the_ask(tmp_path, build, setup, 
     stages" and "only an Unassigned driver" tests.
 
     #624: mid-season, while the drivers of a closed window are placed, with the signup module off,
-    Lewis (101), whose placement at Ferrari in Pro is confirmed, is refused: "**Lewis** holds no
+    Lewis (101), whose placement at Ferrari in Pro is confirmed, is refused: "**`Lewis`** holds no
     unconfirmed placement to turn down."."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import audit_rows, last_said, log_lines
@@ -340,7 +340,7 @@ async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
     entry and its line being one save: Valtteri is Unassigned with his signup approved, no audit
     entry is written, the log channel holds no success line and no role is touched on Discord.
     The league's lane stops at the job. Once a league admin discards the stopped job, the reply
-    says "Nothing was turned down: **Valtteri** is still an Unassigned driver. Run `/driver
+    says "Nothing was turned down: **`Valtteri`** is still an Unassigned driver. Run `/driver
     reject` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.season_league import UNASSIGNED
@@ -360,7 +360,7 @@ async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was turned down: **Valtteri** is still an Unassigned driver. Run `/driver reject` "
+        "Nothing was turned down: **`Valtteri`** is still an Unassigned driver. Run `/driver reject` "
         "again."
     )
     assert await stopped_job(league.db_path) is None
@@ -568,7 +568,7 @@ async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(t
     `DRIVER_REJECT`, by Admin, on no division, records him Assigned before and Not Signed Up
     after; the log channel holds the usual success line once; no role is taken from or given to
     anyone, none having been granted for an unconfirmed placement; and the reply is the usual "✅
-    Turned down **Charles**. They are no longer signed up."."""
+    Turned down **`Charles`**. They are no longer signed up."."""
     from tests.support.change_queue import run_queue
     from tests.support.season_league import CHARLES
     from tests.support.settings_league import last_said, log_lines
@@ -593,7 +593,7 @@ async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path
     as the queue runs it the database fails writing the audit entry. Nothing is saved: Charles
     keeps both placements and seats and is Assigned, no audit entry is written and the log channel
     holds no success line. The lane stops at the job; once a league admin discards it, the reply
-    says "Nothing was turned down: **Charles** keeps their placements. Run `/driver reject`
+    says "Nothing was turned down: **`Charles`** keeps their placements. Run `/driver reject`
     again."."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.season_league import AM, CHARLES, FERRARI, MCLAREN, PRO
@@ -614,5 +614,5 @@ async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was turned down: **Charles** keeps their placements. Run `/driver reject` again."
+        "Nothing was turned down: **`Charles`** keeps their placements. Run `/driver reject` again."
     )

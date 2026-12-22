@@ -44,7 +44,7 @@ WHAT = "`/dummy set`"
 #: The command as the setting's line names it.
 COMMAND = "/dummy set"
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 NOTHING_SAVED_HERE = "Nothing was saved. Run `/dummy set` again to retry."
 PASTE_NOT_SAVED = "Nothing from the paste was saved. Paste it again to retry."
 FAILED_LINE = f"❌ {WHAT} failed for {NAMED} — {{fault}}. The details are in the host's log."

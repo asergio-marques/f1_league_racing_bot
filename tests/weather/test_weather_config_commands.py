@@ -69,7 +69,7 @@ SERVER_ID = 7161
 DB_PATH = "/nonexistent/weather.db"  # the view tests' doubles never open it
 
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 MODULE_OFF = "❌ The Weather module is not enabled."
 CONFIRMED = (
     "❌ The weather phase deadlines cannot be changed once a season's placements are confirmed."

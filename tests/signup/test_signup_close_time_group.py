@@ -578,7 +578,7 @@ class TestModify:
         assert _disarmed(league) == [] and _armed(league) == []
         lines = list(league.bot.log_channel.sent) + await queued_log_lines(league.db_path)
         [line] = [line for line in lines if "/signup close-time modify" in line]
-        assert line.startswith("Admin (`<@77>`) | /signup close-time modify | Nothing changed")
+        assert line.startswith("`Admin` (`<@77>`) | /signup close-time modify | Nothing changed")
         # The line as sent ends with the log's separator, which is not a detail.
         assert line.splitlines()[1:3] == [
             f"  close time: {_stamp(ARMED)}", "  reason: it is already the armed time"

@@ -55,7 +55,7 @@ ACTOR_ID = 77
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 #: The manager asking, as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Manager (`<@{ACTOR_ID}>`)"
+NAMED = f"`Manager` (`<@{ACTOR_ID}>`)"
 
 #: Each setting's command, by the kind of change it asks of the queue. Each change carries its
 #: value as `{"value": ...}`, a threshold's 0 carried as None, as the command stores it.

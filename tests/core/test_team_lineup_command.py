@@ -222,15 +222,27 @@ async def test_every_division_is_listed_in_tier_order(tmp_path):
     assert sent.index("Division 1") < sent.index("Division 2")
 
 
-async def test_a_seated_driver_is_named(tmp_path):
+@pytest.mark.parametrize(
+    "public, named",
+    [
+        pytest.param(
+            False, "Seat 1: `_lewis_`", id="private",
+        ),
+        pytest.param(True, "Seat 1: _lewis_", id="public"),
+    ],
+)
+async def test_a_seated_driver_is_named(tmp_path, public, named):
+    """The driver whose server name is `_lewis_` holds Alpha's first seat. A manager asks for the
+    lineup privately, and the name is given in code, as it is written; asked for publicly, where
+    the league's members read it, the name is plain."""
     member = MagicMock()
-    member.display_name = "Lewis"
+    member.display_name = "_lewis_"
     cog = _make_cog(teams=[_team("Alpha", 2, [(1, 55, "4242"), (2, None, None)])])
     interaction = _interaction(members={4242: member})
 
-    await _lineup(cog, interaction)
+    await _lineup(cog, interaction, public=public)
 
-    assert "Lewis" in _sent(interaction)
+    assert named in _sent(interaction)
 
 
 async def test_an_empty_seat_is_listed_as_empty(tmp_path):
@@ -533,7 +545,7 @@ async def test_a_notices_section_over_the_message_limit_is_sent_in_parts(tmp_pat
 async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):
     """The league draws its lineup, and Manager (member 77) runs `/team lineup` for Division 1.
     The drawing is handed, with the division, the member named as the log channel names them
-    ("Manager (<@77>)") and the command (`/team lineup`), so that the log entry holding the
+    ("`Manager` (<@77>)") and the command (`/team lineup`), so that the log entry holding the
     picture's notices opens with both, as every other entry does (owner decision 2026-11-24;
     Constitution V)."""
     png = tmp_path / "lineup.png"
@@ -546,7 +558,7 @@ async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):
     await _lineup(cog, interaction)
 
     assert drawing.drawn_for_command == [11]
-    assert drawing.commanded == [("Manager (<@77>)", "`/team lineup`")]
+    assert drawing.commanded == [("`Manager` (<@77>)", "`/team lineup`")]
 
 
 async def test_a_drawing_that_fails_fails_the_command(tmp_path):

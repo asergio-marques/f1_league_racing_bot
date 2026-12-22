@@ -301,7 +301,7 @@ def _reassign_line(replaced: int, new: int, accounts: str) -> str:
 
     return f"{_ADMIN} | /driver reassign | Success\n" + _as_logged(
         f"  replaced: <@{replaced}>\n"
-        f"  current: {new} (<@{new}>)\n"
+        f"  current: `{new}` (<@{new}>)\n"
         f"  accounts: {accounts}"
     )
 

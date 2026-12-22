@@ -13,7 +13,7 @@ lines, so that each standard line is formed in one place:
 - **`record_abandoned`** writes the line for a confirmation cancelled or left to lapse:
   "↩️ {what} cancelled by {member}", or "⌛ {what} lapsed unconfirmed (started by {member})".
 
-**A member is named by their server display name and their mention**, "Alex (<@4242>)": the
+**A member is named by their server display name and their mention**, "`Alex` (<@4242>)": the
 name for the person reading the channel, the mention for the account it was. A member no longer
 on the server is named by mention alone, and a line with nobody recorded as "a member".
 
@@ -57,7 +57,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import CODE_SPAN, chunk_message
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ async def name_mentions(bot: Any, text: str) -> str:
     """*text* with every user mention in it named as the log channel names a member.
 
     For a line a module wrote inside a save, which holds no guild to ask: it writes the mention and
-    the change's closing step, which has the bot, names it, "Alex (<@4242>)" (`name_of_member`). A
+    the change's closing step, which has the bot, names it, "`Alex` (<@4242>)" (`name_of_member`). A
     member no longer on the server stays a mention alone. Never raises, as `name_of_member` does not.
     """
     ids = sorted({int(found) for found in _USER_MENTION.findall(text)})
@@ -99,18 +99,18 @@ async def name_mentions(bot: Any, text: str) -> str:
     return _USER_MENTION.sub(lambda found: names[str(int(found[1]))], text)
 
 
-_CODE_SPAN = re.compile(r"`([^`]*)`")
 _MENTION = re.compile(r"<@[!&]?\d+>")
 
 
 def bare_mentions(text: str) -> str:
-    """*text* with every code span that holds a user or role mention left bare.
+    """*text* with every code span that is nothing but a user or role mention left bare.
 
-    A reply quotes a mention in code, as typed; the log writer puts every mention in code itself,
-    so a reason handed to it with the mention already quoted would be wrapped twice. The spans are
-    paired left to right, so a mention standing bare between two spans is never taken for one.
+    A reply quotes a mention in code, as typed; a log line carries it bare, for the log writer to
+    put in code. A span that holds more than a mention is kept, a name in code among them: a
+    member may be nicknamed `a<@123>b`. The spans are paired left to right, so a mention standing
+    bare between two spans is never taken for one.
     """
-    return _CODE_SPAN.sub(lambda span: span[1] if _MENTION.search(span[1]) else span[0], text)
+    return CODE_SPAN.sub(lambda span: span[2] if _MENTION.fullmatch(span[2]) else span[0], text)
 
 
 def reply_reason(reply: str) -> str:

@@ -21,10 +21,10 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 #: The member every interaction here belongs to, as the log channel names them.
-MEMBER = "Race Control (<@42>)"
+MEMBER = "`Race Control` (<@42>)"
 #: The same member as a line saved by the queue names them, the mention wrapped so it notifies
 #: nobody.
-QUEUED_MEMBER = "Race Control (`<@42>`)"
+QUEUED_MEMBER = "`Race Control` (`<@42>`)"
 #: Where the real-queue form keeps its database path on the bot.
 _QUEUED_DB = "_image_doubles_queued_db"
 
@@ -139,7 +139,7 @@ def assert_one_refusal(bot: MagicMock, what: str) -> str:
 
 
 def assert_one_line(bot: MagicMock, command: str, outcome: str = "Success") -> list[str]:
-    """One line was recorded, "Race Control (<@42>) | /<command> | <outcome>"; returns the
+    """One line was recorded, "`Race Control` (<@42>) | /<command> | <outcome>"; returns the
     detail lines beneath it, without their indent."""
     lines = logged(bot)
     assert len(lines) == 1, lines

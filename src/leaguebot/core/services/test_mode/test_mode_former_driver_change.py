@@ -50,6 +50,8 @@ from leaguebot.core.services.drivers.driver_service import current_account_of
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.test_mode.test_mode_service import NOT_IN_TEST_MODE
 from leaguebot.framework.utils.log_lines import refusal_line, replaced, reply_reason
+from leaguebot.framework.utils.member_names import member_named
+from leaguebot.utils.messages import as_written
 
 TEST_MODE_FORMER_DRIVER = "core.test_mode_former_driver"
 
@@ -129,7 +131,7 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
     shown = _words(value)
     line = (
         f"{ctx.named} | {COMMAND} | Success\n"
-        f"  user: {name} (<@{user_id}>)\n"
+        f"  user: {member_named(name, user_id)}\n"
         f"  former driver: {shown if old_value == value else replaced(shown, _words(old_value))}"
     )
     return StepResult(
@@ -146,7 +148,10 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
 
 
 def _doing(payload: dict[str, Any]) -> str:
-    return f"Setting **{payload['name']}**'s former-driver flag to **{_words(bool(payload['value']))}**"
+    return (
+        f"Setting **{as_written(payload['name'])}**'s former-driver flag to "
+        f"**{_words(bool(payload['value']))}**"
+    )
 
 
 def _outcome(ctx: OutcomeContext) -> str:
@@ -154,10 +159,12 @@ def _outcome(ctx: OutcomeContext) -> str:
     if saved.get("refused"):
         return str(saved["refused"])
     if not saved.get("saved"):
-        return NOT_CHANGED.format(name=ctx.payload["name"], was=_words(bool(ctx.payload.get("was"))))
+        return NOT_CHANGED.format(
+            name=as_written(ctx.payload["name"]), was=_words(bool(ctx.payload.get("was")))
+        )
     return (
         f"✅ former-driver flag updated.\n"
-        f"   User     : {ctx.payload['name']}\n"
+        f"   User     : {as_written(ctx.payload['name'])}\n"
         f"   Old value: {_words(bool(saved['old']))}\n"
         f"   New value: {_words(bool(saved['new']))}"
     )

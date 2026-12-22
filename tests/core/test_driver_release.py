@@ -65,7 +65,7 @@ _BOTH = [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
 
 def _releasing(name: str, division: str = "Am") -> str:
     """How the queue words `/driver release` of *name* from *division*."""
-    return f"Releasing **{name}** from **{division}**"
+    return f"Releasing **`{name}`** from **{division}**"
 
 
 def _release_line(name: str, user_id: int, division: str = "Am") -> str:
@@ -73,7 +73,7 @@ def _release_line(name: str, user_id: int, division: str = "Am") -> str:
     named as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver release | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         f"  division: {division}"
     )
 
@@ -124,14 +124,14 @@ async def test_a_driver_release_and_its_audit_entry_and_line_are_one_save_then_r
     """The core specification's release and its record of what changed. The season is ongoing;
     Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed, holding the four roles.
     The league admin Admin (77) runs `/driver release` of Lewis from Am. They are answered at
-    once with the queue's acknowledgement, "Releasing **Lewis** from **Am**", naming its first
+    once with the queue's acknowledgement, "Releasing **`Lewis`** from **Am**", naming its first
     job, and nothing is released, no role touched and no lineup posted until the queue runs the
     change, of kind `core.driver_release`. Once it has, Lewis sits at Ferrari in Pro alone, still
     Assigned; one audit entry, `DRIVER_UNASSIGN`, by Admin, on Am, stamped with the queue's clock,
     records McLaren before and Lewis still Assigned with a seat left after; the log channel holds
     today's success line once; Lewis has Am's role and McLaren's taken and keeps Pro's and
     Ferrari's; Am's lineup is posted once in its lineup channel and Pro's not at all; and the
-    acknowledgement is updated to today's reply, "✅ Released **Lewis** from **Am**."."""
+    acknowledgement is updated to today's reply, "✅ Released **`Lewis`** from **Am**."."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
@@ -165,7 +165,7 @@ async def test_a_driver_release_and_its_audit_entry_and_line_are_one_save_then_r
     assert LEWIS not in league.granted
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
     assert league.texts(DIVISIONS[PRO][3].lineup) == []
-    assert last_said(asked) == "✅ Released **Lewis** from **Am**."
+    assert last_said(asked) == "✅ Released **`Lewis`** from **Am**."
 
 
 @pytest.mark.parametrize(
@@ -220,7 +220,7 @@ async def test_a_failed_driver_release_releases_nothing(tmp_path):
     being one save: Lewis sits in both, no audit entry is written, the log channel holds no
     success line, no role is touched on Discord and no lineup posted. The league's lane stops at
     the job. Once a league admin discards the stopped job, the reply says "Nothing was released:
-    **Lewis** keeps their seat in **Am**. Run `/driver release` again."; and the lane is clear."""
+    **`Lewis`** keeps their seat in **Am**. Run `/driver release` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, LEWIS
     from tests.support.settings_league import audit_rows, fault_in, last_said, log_lines
@@ -240,7 +240,7 @@ async def test_a_failed_driver_release_releases_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was released: **Lewis** keeps their seat in **Am**. Run `/driver release` again."
+        "Nothing was released: **`Lewis`** keeps their seat in **Am**. Run `/driver release` again."
     )
     assert await stopped_job(league.db_path) is None
 

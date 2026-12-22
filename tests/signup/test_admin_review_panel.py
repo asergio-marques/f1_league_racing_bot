@@ -589,8 +589,9 @@ REJECT_LAPSED = (
 async def test_the_negative_buttons_write_their_press_line_and_park_the_press(
     tmp_path, button, label
 ):
-    """The press is logged (owner, 2026-09-30, "Five minutes, logged"), and the entry keeps the
-    press's own interaction, through which the reason step later answers and records."""
+    """The press is logged (owner, 2026-09-30, "Five minutes, logged"), naming Kimi in code as the
+    driver whose review it is, and the entry keeps the press's own interaction, through which the
+    reason step later answers and records."""
     league = await _league(tmp_path)
 
     press = await _press(league, button)
@@ -598,8 +599,7 @@ async def test_the_negative_buttons_write_their_press_line_and_park_the_press(
     lines = [line for line in _lines(league) if "Asked for a reason" in line]
     assert len(lines) == 1, _lines(league)
     assert f"<@{REVIEWER}>" in lines[0], lines[0]
-    assert f"| the “{label}” button of" in lines[0], lines[0]
-    assert "signup review" in lines[0]
+    assert f"| the “{label}” button of `Kimi`'s signup review" in lines[0], lines[0]
     assert lines[0].endswith("| Asked for a reason"), lines[0]
     assert _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["interaction"] is press
 

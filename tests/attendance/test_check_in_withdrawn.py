@@ -168,8 +168,8 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     switch_lines = [line for line in await log_lines(league)
                     if "/module disable attendance" in line]
     assert [line.splitlines()[0] for line in switch_lines] == [
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Success",
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Check-in calls withdrawn",
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable attendance | Success",
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable attendance | Check-in calls withdrawn",
     ]
     beneath = "\n".join(switch_lines[1].splitlines()[1:])
     assert CHECKIN_HEAD in beneath
@@ -207,7 +207,7 @@ async def test_a_results_switch_off_withdraws_the_standing_calls_under_its_own_c
     assert [_text(send) for send in _sends(league, PRO_CHECKIN)] == [PRO_NOTE]
     assert not set(CALL_MESSAGES) & set(league.channel(PRO_CHECKIN).messages)
     assert await _calls(league) == []
-    head = f"Admin (`<@{MEMBER_ID}>`) | /module disable results | Check-in calls withdrawn"
+    head = f"`Admin` (`<@{MEMBER_ID}>`) | /module disable results | Check-in calls withdrawn"
     [withdrawn] = [entry for entry in league.bot.log_channel.sent if entry.startswith(head)]
     assert withdrawn.splitlines()[0] == head
     assert CHECKIN_HEAD in withdrawn
@@ -228,7 +228,7 @@ async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_
 
     assert last_said(asked) == DISABLED
     assert await log_lines(league) == [
-        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Success"]
+        f"`Admin` (`<@{MEMBER_ID}>`) | /module disable attendance | Success"]
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_CHECKIN) == []
     assert _sends(league, AM_CHECKIN) == []

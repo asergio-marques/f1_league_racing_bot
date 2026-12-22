@@ -345,7 +345,7 @@ async def test_a_choice_writes_one_line_naming_the_parameter(tmp_path):
              if "Correction requested: Platform" in line]
     assert len(lines) == 1, league.log()
     assert f"<@{REVIEWER}>" in lines[0]
-    assert "the “Platform” button of" in lines[0] and "signup review" in lines[0]
+    assert "the “Platform” button of `Kimi`'s signup review" in lines[0], lines[0]
 
 
 # ---------------------------------------------------------------------------

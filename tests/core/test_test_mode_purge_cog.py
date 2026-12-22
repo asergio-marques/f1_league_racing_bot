@@ -270,7 +270,7 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
     blake.response.send_message.assert_awaited_once_with("⛔ Not your action.", ephemeral=True)
     assert _purges_asked(league) == []
     [line] = _log_lines(league)
-    assert line == f"⛔ `/test-mode purge` refused for Blake (<@{BLAKE_ID}>) — Not your action."
+    assert line == f"⛔ `/test-mode purge` refused for `Blake` (<@{BLAKE_ID}>) — Not your action."
 
     await _press(league, view, "confirm")
     assert len(_purges_asked(league)) == 1
@@ -298,7 +298,7 @@ async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_delete
     assert _purges_asked(league) == []
     [line] = _log_lines(league)
     first, *beneath = line.splitlines()
-    named = f"Alex (<@{ALEX_ID}>)"
+    named = f"`Alex` (<@{ALEX_ID}>)"
     if ending == "cancel":
         assert first == f"↩️ `/test-mode purge` cancelled by {named}"
     else:
@@ -384,7 +384,7 @@ async def test_purge_naming_a_channel_it_may_not_clear_is_refused_to_alex_alone_
     assert sent[0].kwargs.get("view") is None
     assert phrase in _text(sent[0])
     [line] = _log_lines(league)
-    assert line.startswith(f"⛔ `/test-mode purge` refused for Alex (<@{ALEX_ID}>)")
+    assert line.startswith(f"⛔ `/test-mode purge` refused for `Alex` (<@{ALEX_ID}>)")
     assert phrase in line
     league.cog.bot.change_queue.ask.assert_not_awaited()
 

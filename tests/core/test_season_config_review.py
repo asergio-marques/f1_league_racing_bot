@@ -1183,7 +1183,7 @@ async def test_every_config_review_refusal_is_recorded(stage, set_up):
     )
     interaction.response.defer.assert_not_awaited()
     assert _logged(bot) == [
-        f"⛔ `/season config-review` refused for Manager (<@{REVIEWER}>) — "
+        f"⛔ `/season config-review` refused for `Manager` (<@{REVIEWER}>) — "
         f"{_NOT_IN_CONFIGURATION[2:]}"
     ]
 
@@ -1230,7 +1230,7 @@ async def test_confirming_with_no_season_in_configuration_is_refused_and_recorde
     assert logged[0].startswith("⛔ ")
     assert "Confirm configuration" in logged[0] and "/season config-review" in logged[0]
     assert logged[0].endswith(
-        " refused for Manager (<@4242>) — There is no season in configuration."
+        " refused for `Manager` (<@4242>) — There is no season in configuration."
     )
 
 
@@ -1259,6 +1259,6 @@ async def test_confirming_a_configuration_with_faults_is_refused_with_every_faul
     head = logged[0].splitlines()[0]
     assert head.startswith("⛔ ")
     assert "Confirm configuration" in head and "/season config-review" in head
-    assert " refused for Manager (<@4242>) — " in head
+    assert " refused for `Manager` (<@4242>) — " in head
     for fault in faults:
         assert fault in logged[0], (fault, logged[0])

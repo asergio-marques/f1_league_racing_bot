@@ -330,8 +330,8 @@ async def test_a_typed_answer_while_its_turn_waits_is_turned_away_with_a_note_an
 async def test_a_typed_answer_refused_is_answered_by_its_job_and_recorded(tmp_path):
     """Kimi types "Klingon" at the nationality question. Nothing is posted at once. When the
     queue runs, the job answers in his channel that the nationality is invalid, the refusal is
-    recorded in the log channel at the nationality step, nothing is saved, his wizard still asks
-    his nationality, and the ⏳ is taken off his message."""
+    recorded in the log channel at the nationality step of his wizard, his name in code, nothing is
+    saved, his wizard still asks his nationality, and the ⏳ is taken off his message."""
     league = await _league(tmp_path)
 
     message = await _type(league, "Klingon")
@@ -341,7 +341,7 @@ async def test_a_typed_answer_refused_is_answered_by_its_job_and_recorded(tmp_pa
     await run_queue(league.bot)
 
     assert any(text.startswith("❌ Invalid nationality") for text in _texts(league))
-    assert "nationality" in league.log().lower()
+    assert "the Nationality step of `Kimi`'s signup wizard" in league.log(), league.log()
     assert "nationality" not in await _draft(league)
     assert (await _wizard(league))["wizard_state"] == "COLLECTING_NATIONALITY"
     assert MARK not in message.marks
@@ -506,8 +506,8 @@ async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refuse
 
     assert _NO_BASE_ROLE in updated_reply(press)
     [line] = [line for line in league.log().splitlines() if line.startswith("⛔")]
-    assert f"the “{PICKER}” menu of Kimi's signup wizard" in line and _NO_BASE_ROLE in line, line
-    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in line, line
+    assert f"the “{PICKER}” menu of `Kimi`'s signup wizard" in line and _NO_BASE_ROLE in line, line
+    assert f"refused for `Kimi` (`<@{SIGNING_UP}>`)" in line, line
     assert "preferred_teammate" not in await _draft(league)
     assert (await _wizard(league))["wizard_state"] == _TEAMMATE_STEP
     assert await stopped_job(league.db_path, KIMI_LANE) is None
@@ -535,7 +535,7 @@ async def test_a_pick_refused_by_its_own_job_names_the_preferred_teammate_step(t
     result = await change.steps[JUDGE].run(StepContext(
         bot=bot, db_path=league.db_path, change_id=1, kind=ANSWER, payload=dict(payload),
         what="an answer", actor_id=SIGNING_UP, actor_name="Kimi",
-        named=f"Kimi (<@{SIGNING_UP}>)", steps=(), now=league.clock.now, step_name=JUDGE,
+        named=f"`Kimi` (<@{SIGNING_UP}>)", steps=(), now=league.clock.now, step_name=JUDGE,
         step_payload=dict(payload),
     ))
 
@@ -1184,12 +1184,12 @@ async def test_a_stale_press_on_a_fake_driver_s_wizard_refused_as_it_runs_names_
 
     result = await change.steps[JUDGE].run(StepContext(
         bot=bot, db_path=league.db_path, change_id=1, kind=ANSWER, payload=dict(payload),
-        what="an answer", actor_id=ADMIN_ID, actor_name="Admin", named=f"Admin (<@{ADMIN_ID}>)",
+        what="an answer", actor_id=ADMIN_ID, actor_name="Admin", named=f"`Admin` (<@{ADMIN_ID}>)",
         steps=(), now=league.clock.now, step_name=JUDGE, step_payload=dict(payload),
     ))
 
     [line] = result.lines
-    assert f"step of {MOCK_NAME}'s signup wizard" in line, line
+    assert f"step of `{MOCK_NAME}`'s signup wizard" in line, line
     assert f"<@{MOCK}>" not in line, line
 
 
@@ -1433,8 +1433,8 @@ async def _leave(league: SeasonLeague) -> None:
 
 #: The head of the log channel's record of Kimi's correction lapsing, whatever follows it.
 LAPSE_RECORDED = (
-    "⌛ the correction request for Kimi's signup lapsed unconfirmed "
-    f"(started by Admin (`<@{REVIEWER}>`))"
+    "⌛ the correction request for `Kimi`'s signup lapsed unconfirmed "
+    f"(started by `Admin` (`<@{REVIEWER}>`))"
 )
 
 

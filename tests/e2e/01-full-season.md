@@ -91,7 +91,7 @@ session is in.
        Taken: <timestamp: the moment of 00-base.md step 38>
        Size: <size: as in 00-base.md step 38> KB
        Readable: yes
-       Locked: locked by <your display name> at <the moment of 00-base.md step 39, ISO 8601>
+       Locked: locked by `<your display name>` at <the moment of 00-base.md step 39, ISO 8601>
      ```
      A `Readable:` other than `yes`, or the reply
      ``📭 There is no saved backup. Take one with `/test-mode backup save`.``, means the base must

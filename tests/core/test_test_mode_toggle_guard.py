@@ -55,7 +55,7 @@ from tests.support.undecorate import undecorate
 
 #: The league admin who runs the command, as a log line names them; and the queue's "now".
 ACTOR_ID = 77
-NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 #: The audit entry's change type.

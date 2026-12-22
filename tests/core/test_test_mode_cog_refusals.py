@@ -334,7 +334,7 @@ async def test_a_refusal_of_the_test_mode_cog_is_recorded_in_the_log_channel(cas
     assert phrase in reply
     what = _IMPORT_FORM if command is None else f"`/{command}`"
     lines = [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
-    assert lines == [f"⛔ {what} refused for Alex (<@{ADMIN_ID}>) — {_reason(reply)}"]
+    assert lines == [f"⛔ {what} refused for `Alex` (<@{ADMIN_ID}>) — {_reason(reply)}"]
 
 
 async def test_backup_status_outside_test_mode_records_nothing():

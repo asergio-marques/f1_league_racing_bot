@@ -470,7 +470,7 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     18:00; division Am, which does not exist; the moment Pro's round 1 already holds; or a round the calendar template has
     no room for, the image module's drawing saying it draws one. The manager gets today's reply
     word for word and nothing else, nothing is asked of the change queue, Pro holds its one round
-    where it was set up and there is no round where it was not, and the log channel gets exactly one line, "⛔ `/round add` refused for Admin (`<@4242>`) — "
+    where it was set up and there is no round where it was not, and the log channel gets exactly one line, "⛔ `/round add` refused for `Admin` (`<@4242>`) — "
     and the reply's first line."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said

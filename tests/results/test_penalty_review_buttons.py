@@ -490,7 +490,7 @@ async def test_cancelling_the_clear_keeps_every_penalty():
     assert panel_closings(press.response.edit_message) == [CLEAR_KEPT]
     assert _replied(press) == "", "a separate message was sent"
     (line,) = [call.args[0] for call in asking.client.output_router.post_log.await_args_list]
-    _assert_clear_abandoned(line, "cancelled by Alex (<@77>)")
+    _assert_clear_abandoned(line, "cancelled by `Alex` (<@77>)")
 
 
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
@@ -979,7 +979,7 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
     assert replied.startswith(reply)
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    assert line == f"⛔ the “{label}” button {_OF_THE_REVIEW} refused for Alex (<@77>) — {reason}"
+    assert line == f"⛔ the “{label}” button {_OF_THE_REVIEW} refused for `Alex` (<@77>) — {reason}"
 
 
 # ---------------------------------------------------------------------------
@@ -1064,7 +1064,7 @@ async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, st
         channel.send.assert_awaited_once()
     (line,) = _lines(interaction)
     assert not line.startswith(("⛔", "↩️", "⌛")), line
-    for fragment in ("Alex (<@77>)", label, "penalty review of round 3 (Division 1)", *named):
+    for fragment in ("`Alex` (<@77>)", label, "penalty review of round 3 (Division 1)", *named):
         assert fragment in line, (fragment, line)
 
 
@@ -1088,7 +1088,7 @@ async def test_no_penalties_with_the_channel_unreachable_is_answered_and_recorde
     assert "could not be posted" in _answered(interaction)
     (line,) = _lines(interaction)
     assert line.startswith(
-        f"⛔ the “No Penalties / Confirm” button {_OF_THE_REVIEW} refused for Alex (<@77>) — "
+        f"⛔ the “No Penalties / Confirm” button {_OF_THE_REVIEW} refused for `Alex` (<@77>) — "
     ), line
     assert "4455" in line, line
 
@@ -1208,5 +1208,5 @@ async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     assert panel_closings(interaction.edit_original_response) == [CLEAR_LAPSED]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line.startswith("⌛ "), line
-    _assert_clear_abandoned(line, "lapsed unconfirmed (started by Alex (<@77>))")
+    _assert_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
     assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]

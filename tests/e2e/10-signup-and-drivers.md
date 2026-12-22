@@ -81,7 +81,7 @@ beneath.
 - **A typed answer** is marked ⏳ at once; the mark comes off as the next question is posted.
   A typed answer that is taken writes no line and gets no reply. One the wizard turns away is
   answered in the channel with the reason, and writes one line,
-  ``⛔ the <step> step of <driver>'s signup wizard refused for <you> — <reason>``.
+  ``⛔ the <step> step of `<driver>`'s signup wizard refused for <you> — <reason>``.
 - **A fake driver's preferred teammate is typed.** A real driver picks theirs from a member menu
   above **No Preference** and cannot type there; a fake driver is no member of the server, so its
   wizard asks for the name to be typed (`wizard_service.build_step_view`). This spec covers the
@@ -115,7 +115,7 @@ beneath.
        Taken: <timestamp: when 00-base.md saved the backup>
        Size: <size: as 00-base.md gave it> KB
        Readable: yes
-       Locked: locked by <your display name> at <when 00-base.md locked it, ISO 8601>
+       Locked: locked by `<your display name>` at <when 00-base.md locked it, ISO 8601>
      ```
      A `Readable:` other than `yes`, or the reply
      ``📭 There is no saved backup. Take one with `/test-mode backup save`.``, means the base must
@@ -325,7 +325,7 @@ beneath.
        - **Log:** ``⛔ `/signup start` refused for <you> — No driver found for `<@<your own Discord ID>>`. Give a mention of any account the driver has held.``
 
     A real member is never signed up this way. `/signup start` refuses a real driver by name
-    (`⛔ **<name>** is a real driver: only a fake driver is signed up this way. …`), but a server
+    (``⛔ **`<name>`** is a real driver: only a fake driver is signed up this way. …``), but a server
     in test mode holds no real driver to name, so a real member's mention finds no driver at all.
 
 ---
@@ -340,7 +340,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Posts** (`#wade-walsh-signup`):
       ``❌ Invalid nationality. Please enter your full nationality (e.g. `British`) or country name (e.g. `United Kingdom`), or type `other`.``
       The question stands; `Martian` keeps its message, its ⏳ taken off.
-    - **Log:** ``⛔ the Nationality step of Wade Walsh's signup wizard refused for <you> — Invalid nationality. Please enter your full nationality (e.g. `British`) or country name (e.g. `United Kingdom`), or type `other`.``
+    - **Log:** ``⛔ the Nationality step of `Wade Walsh`'s signup wizard refused for <you> — Invalid nationality. Please enter your full nationality (e.g. `British`) or country name (e.g. `United Kingdom`), or type `other`.``
 
 16. **Do:** type `British`
 
@@ -466,7 +466,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:**
     - **Posts:** `❌ A screenshot of your lap time is required. Please attach an image along with your time.`
-    - **Log:** `⛔ the Lap Times step of Wade Walsh's signup wizard refused for <you> — A screenshot of your lap time is required. Please attach an image along with your time.`
+    - **Log:** ``⛔ the Lap Times step of `Wade Walsh`'s signup wizard refused for <you> — A screenshot of your lap time is required. Please attach an image along with your time.``
 
 25. **Do:** type `1:27.456`, attaching any image.
 
@@ -486,11 +486,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Reject**, mentioning nobody:
       ```
       **📋 Signup Review**
-      **Driver:** Wade Walsh
-      **Display name:** Wade Walsh
+      **Driver:** `Wade Walsh`
+      **Display name:** `Wade Walsh`
       **Nationality:** British
       **Platform:** Steam
-      **Platform ID:** WadeW
+      **Platform ID:** `WadeW`
       **Availability:** Monday 20:00 UTC
       **Driver type:** Full-Time Driver
       **Preferred teams:** Bravo Motorsport
@@ -536,15 +536,15 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     `<you> | Signup | Submitted`; No Notes writes none. Then the panel, in `#xavi-ximenez-signup`:
     ```
     **📋 Signup Review**
-    **Driver:** Xavi Ximenez
-    **Display name:** Xavi Ximenez
+    **Driver:** `Xavi Ximenez`
+    **Display name:** `Xavi Ximenez`
     **Nationality:** Spanish
     **Platform:** EA
-    **Platform ID:** XaviX
+    **Platform ID:** `XaviX`
     **Availability:** Monday 20:00 UTC
     **Driver type:** Reserve Driver
     **Preferred teams:** No Preference
-    **Preferred teammate:** Wade Walsh
+    **Preferred teammate:** `Wade Walsh`
     **Lap times:**
       - Silverstone Circuit: `1:28.000`
     **Notes:** None
@@ -575,11 +575,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     then `<you> | Signup | Submitted`. The panel, in `#yuri-yashin-signup`:
     ```
     **📋 Signup Review**
-    **Driver:** Yuri Yashin
-    **Display name:** Yuri Yashin
+    **Driver:** `Yuri Yashin`
+    **Display name:** `Yuri Yashin`
     **Nationality:** Japanese
     **Platform:** PlayStation
-    **Platform ID:** YuriY
+    **Platform ID:** `YuriY`
     **Availability:** Monday 20:00 UTC
     **Driver type:** Full-Time Driver
     **Preferred teams:** No Preference
@@ -604,7 +604,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Then:** `✅ Signup approved.` and nothing beneath it: a fake driver is granted no role, and
       no note is made of it (`review_changes.approve_change`, `grant_role`).
     - **Posts** (`#wade-walsh-signup`):
-      `✅ Your signup has been approved by **<your name>**! You are now an Unassigned driver. This channel will be automatically deleted in 24 hours.`
+      ``✅ Your signup has been approved by **`<your name>`**! You are now an Unassigned driver. This channel will be automatically deleted in 24 hours.``
     - **Roles:** none granted.
     - **Edits** (`#wade-walsh-signup`): every button the bot left in the channel is taken off, the
       panel's **Approve**, **Request Changes** and **Reject** and the **Cancel Signup** on the
@@ -634,7 +634,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:**
     - **Reply:** `Please type the reason for rejecting this signup in this channel. Your message will be automatically deleted.`
-    - **Log:** `<you> | the “Reject” button of Xavi Ximenez's signup review | Asked for a reason`
+    - **Log:** ``<you> | the “Reject” button of `Xavi Ximenez`'s signup review | Asked for a reason``
 
 32. **Do:** within five minutes, type in `#xavi-ximenez-signup`: `No free seat for a reserve this season`
 
@@ -643,7 +643,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Then:** `✅ Signup rejected.`
     - **Posts** (`#xavi-ximenez-signup`): your message is deleted, and then:
       ```
-      **Xavi Ximenez** ❌ Your signup has been rejected by **<your name>**.
+      **Xavi Ximenez** ❌ Your signup has been rejected by **`<your name>`**.
       **Reason:** No free seat for a reserve this season
       This channel will be automatically deleted in 24 hours.
       ```
@@ -663,7 +663,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:**
     - **Reply:** `Please type the reason for requesting changes in this channel. Your message will be automatically deleted.`
-    - **Log:** `<you> | the “Request Changes” button of Yuri Yashin's signup review | Asked for a reason`
+    - **Log:** ``<you> | the “Request Changes” button of `Yuri Yashin`'s signup review | Asked for a reason``
 
 34. **Do:** within five minutes, type in `#yuri-yashin-signup`: `Give your in-game name`
 
@@ -675,7 +675,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Preferred Teams**, **Preferred Teammate**, **Lap Times** and **Notes**, since Yuri's
       signup was asked a nationality (step 12: the switch stayed on, its flip refused at step 11):
       ```
-      **Yuri Yashin** **<your name>** has requested a correction.
+      **Yuri Yashin** **`<your name>`** has requested a correction.
       Please select the parameter to correct (5-minute window):
       ```
     - **Log:**
@@ -699,14 +699,14 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
     - **Edits** step 34's message: its nine buttons are taken off, as the **Then** is written
       (`review_changes.take_choices_down`); no line.
-    - **Log:** `<you> | the “Platform ID” button of Yuri Yashin's signup review | Correction requested: Platform ID`
+    - **Log:** ``<you> | the “Platform ID” button of `Yuri Yashin`'s signup review | Correction requested: Platform ID``
 
 36. **Do:** type `YuriY77`
 
     **Expect:** the correction is the last answer: the signup is submitted again and a fresh panel
     posted.
     - **Posts** (`#yuri-yashin-signup`): the panel of step 28 again, with
-      `**Platform ID:** YuriY77` and every other answer as before, and its three buttons.
+      ``**Platform ID:** `YuriY77` `` and every other answer as before, and its three buttons.
     - **Edits** step 28's panel: it loses its three buttons, as the fresh one is posted
       (`wizard_answers.post_panel`). No line, nothing being refused.
     - **Log:**
@@ -810,13 +810,13 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect**, for each, `<name>`, `<ID>` and `<team>` being the driver's and the team's full
     name (`Bravo Motorsport`, `Bravo Motorsport`, `Charlie GP`):
-    - **Ack:** `Assigning **<name>** to **<team>** in **Division 2**`
-    - **Then:** `✅ Assigned **<name>** to **<team>** in **Division 2**.`
+    - **Ack:** ``Assigning **`<name>`** to **<team>** in **Division 2**``
+    - **Then:** ``✅ Assigned **`<name>`** to **<team>** in **Division 2**.``
     - **Posts:** nothing: an unconfirmed placement posts no lineup and grants no role.
     - **Log:**
       ```
       <you> | /driver assign | Success
-        user: <name> (<@<ID>>)
+        user: `<name>` (<@<ID>>)
         team: <team>
         division: Division 2
       ```
@@ -850,12 +850,12 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 44. **Do:** `/driver reject user:<@9000000000000000050>`
 
     **Expect:**
-    - **Ack:** `Turning down **Vito Vargas**`
-    - **Then:** `✅ Turned down **Vito Vargas**. They are no longer signed up.`
+    - **Ack:** ``Turning down **`Vito Vargas`**``
+    - **Then:** ``✅ Turned down **`Vito Vargas`**. They are no longer signed up.``
     - **Log:**
       ```
       <you> | /driver reject | Success
-        user: Vito Vargas (<@9000000000000000050>)
+        user: `Vito Vargas` (<@9000000000000000050>)
       ```
     Every signup is now settled: three placed, two turned down.
 
@@ -928,28 +928,28 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 48. **Do:** `/driver sack user:<@9000000000000000049>`
 
     **Expect:**
-    - **Ack:** `Sacking **Zeno Zappa**`
-    - **Then:** `✅ **Zeno Zappa** has been sacked. All roles and season assignments removed.`
+    - **Ack:** ``Sacking **`Zeno Zappa`**``
+    - **Then:** ``✅ **`Zeno Zappa`** has been sacked. All roles and season assignments removed.``
     - **Posts** (`#d2-lineup`): Division 2's lineup again, `Charlie GP` with Aaron Abbott alone,
       and step 46's deleted.
     - **Log:**
       ```
       <you> | /driver sack | Success
-        user: Zeno Zappa (<@9000000000000000049>)
+        user: `Zeno Zappa` (<@9000000000000000049>)
       ```
     Zeno Zappa is back at Not Signed Up.
 
 49. **Do:** `/driver move user:<@9000000000000000046> from_division:Division 2 team:CHL`
 
     **Expect:**
-    - **Ack:** `Moving **Wade Walsh** to **Charlie GP** in **Division 2**`
-    - **Then:** `✅ Moved **Wade Walsh** from **Bravo Motorsport** in **Division 2** to **Charlie GP** in **Division 2**.`
+    - **Ack:** ``Moving **`Wade Walsh`** to **Charlie GP** in **Division 2**``
+    - **Then:** ``✅ Moved **`Wade Walsh`** from **Bravo Motorsport** in **Division 2** to **Charlie GP** in **Division 2**.``
     - **Posts** (`#d2-lineup`): Division 2's lineup once, `Bravo Motorsport` with Yuri Yashin
       alone and `Charlie GP` with Aaron Abbott and Wade Walsh, and step 48's deleted.
     - **Log:**
       ```
       <you> | /driver move | Success
-        user: Wade Walsh (<@9000000000000000046>)
+        user: `Wade Walsh` (<@9000000000000000046>)
         from: Bravo Motorsport, Division 2
         to: Charlie GP, Division 2
       ```
@@ -962,8 +962,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Do:** `/driver assign user:<@9000000000000000046> division:Division 1 team:Reserve`
 
     **Expect:**
-    - **Ack:** `Assigning **Wade Walsh** to **Reserve** in **Division 1**`
-    - **Then:** `✅ Assigned **Wade Walsh** to **Reserve** in **Division 1**, confirmed at once.`
+    - **Ack:** ``Assigning **`Wade Walsh`** to **Reserve** in **Division 1**``
+    - **Then:** ``✅ Assigned **`Wade Walsh`** to **Reserve** in **Division 1**, confirmed at once.``
     - **Posts** (`#d1-lineup`): Division 1's lineup, as a picture, Wade Walsh among the reserves
       with Willem Wouters and Xavier Xu, and the lineup the base posted there deleted. Nothing in
       `#d2-lineup`: Wade Walsh keeps his seat at `Charlie GP` in Division 2.
@@ -971,7 +971,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Log:**
       ```
       <you> | /driver assign | Success
-        user: Wade Walsh (<@9000000000000000046>)
+        user: `Wade Walsh` (<@9000000000000000046>)
         team: Reserve
         division: Division 1
         confirmed at once
@@ -996,7 +996,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
       <you> | /driver assign-bulk | Success
         placed: 1
-        Yuri Yashin (<@9000000000000000048>) → Reserve in Division 1 (confirmed at once)
+        `Yuri Yashin` (<@9000000000000000048>) → Reserve in Division 1 (confirmed at once)
       ```
 
 52. **A nationality while the signup module is on.** With the signup module on, a driver's

@@ -84,6 +84,7 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, name_of_member
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.models.signup_module import WizardState
+from leaguebot.utils.messages import as_written
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
     CHANNEL_GONE,
@@ -866,7 +867,7 @@ def end_change(
                         "fake_name": named if fake else None,
                         "notice": (
                             f"{who} ❌ Your signup has been rejected by "
-                            f"**{payload['actor_name']}**.\n**Reason:** {payload['text']}\n"
+                            f"**{as_written(payload['actor_name'])}**.\n**Reason:** {payload['text']}\n"
                             "This channel will be automatically deleted in 24 hours."
                         ),
                         "reason_message_id": int(payload["reason_message_id"]),
@@ -890,7 +891,9 @@ def end_change(
             manager = member_named(payload["actor_name"], int(payload["actor_id"]))
             text = payload.get("text")
             if wizard_row is not None and wizard_row["signup_channel_id"] is not None:
-                notice = CANCELLED_BY_MANAGER.format(who=who, manager=payload["actor_name"])
+                notice = CANCELLED_BY_MANAGER.format(
+                    who=who, manager=as_written(payload["actor_name"])
+                )
                 if text:
                     notice += f"\n**Reason:** {text}"
                 follow_ons = (FollowOn(
@@ -1272,7 +1275,7 @@ def member_left_change(
             if ctx.step_payload.get("channel_id") is None:
                 await signup().delete_wizard_on(db, user_id)
         return StepResult(result={}, lines=(
-            f"Driver left server: **{named.get('name') or user_id}** (<@{user_id}>) | "
+            f"Driver left server: **{as_written(str(named.get('name') or user_id))}** (<@{user_id}>) | "
             f"state: {named.get('state') or 'unknown'}",
         ))
 

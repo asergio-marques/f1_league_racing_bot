@@ -16,7 +16,7 @@ from leaguebot.framework.db.database import get_connection
 NOW = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
 
 #: The log channel's name for the member asking: `member()`'s Admin (4242).
-NAMED = "Admin (`<@4242>`)"
+NAMED = "`Admin` (`<@4242>`)"
 
 #: A division as (name, tier, role id, its rounds), each round as (format, track, moment in UTC).
 Division = tuple[str, int, int, tuple[tuple[str, str | None, datetime], ...]]

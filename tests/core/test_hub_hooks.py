@@ -258,7 +258,7 @@ def _role(role_id: int = 5150):
 
 #: The member the role and channel settings below are run by, as a saved log line names them,
 #: the mention wrapped so it notifies nobody.
-NAMED = "Admin (`<@77>`)"
+NAMED = "`Admin` (`<@77>`)"
 #: The role a setting below is set to: a role of the league's server, which holds no setting yet.
 NEW_ROLE = 5150
 #: What a role setting whose hub permissions raise adds to its success.

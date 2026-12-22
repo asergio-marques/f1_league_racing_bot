@@ -197,7 +197,7 @@ _CASES = {
         "driver assign",
         lambda cog, i: undecorate(DriverCog.assign)(cog, i, _driver(), "Pro", "Reserve"),
         _no_profile,
-        "No driver profile found for **Racer**",
+        "No driver profile found for **`Racer`**",
     ),
     "unassign not placing": (
         "driver unassign",
@@ -221,7 +221,7 @@ _CASES = {
         "driver unassign",
         lambda cog, i: undecorate(DriverCog.unassign)(cog, i, _driver(), "Pro"),
         _no_profile,
-        "No driver profile found for **Racer**",
+        "No driver profile found for **`Racer`**",
     ),
     "move not ongoing": (
         "driver move",
@@ -251,7 +251,7 @@ _CASES = {
         "driver move",
         lambda cog, i: undecorate(DriverCog.move)(cog, i, _driver(), "Pro", "Reserve", None),
         _no_profile,
-        "No driver profile found for **Racer**",
+        "No driver profile found for **`Racer`**",
     ),
     "release not ongoing": (
         "driver release",
@@ -269,7 +269,7 @@ _CASES = {
         "driver release",
         lambda cog, i: undecorate(DriverCog.release)(cog, i, _driver(), "Pro"),
         _no_profile,
-        "No driver profile found for **Racer**",
+        "No driver profile found for **`Racer`**",
     ),
     "reject not placing": (
         "driver reject",
@@ -281,7 +281,7 @@ _CASES = {
         "driver reject",
         lambda cog, i: undecorate(DriverCog.reject)(cog, i, _driver()),
         _placed,
-        "**Racer** is not an Unassigned driver",
+        "**`Racer`** is not an Unassigned driver",
     ),
     "sack not ongoing": (
         "driver sack",
@@ -293,12 +293,22 @@ _CASES = {
         "driver sack",
         lambda cog, i: undecorate(DriverCog.sack)(cog, i, _driver()),
         _no_profile,
-        "No driver profile found for **Racer**",
+        "No driver profile found for **`Racer`**",
     ),
 }
 
 
-@pytest.mark.parametrize("case", sorted(_CASES))
+#: The refusals that name the driver, Racer, who is given in code.
+_NAMING_THE_DRIVER = (
+    "assign no profile", "move no profile", "reject not an unassigned driver",
+    "release no profile", "sack no profile", "unassign no profile",
+)
+
+
+@pytest.mark.parametrize("case", [
+    *sorted(set(_CASES).difference(_NAMING_THE_DRIVER)),
+    *(pytest.param(case) for case in _NAMING_THE_DRIVER),
+])
 async def test_a_refusal_of_the_driver_cog_is_recorded_in_the_log_channel(case):
     """A manager the driver cog's own checks turn away is answered as today, seen by them
     alone, and one standard line records the refusal (#482)."""
@@ -318,4 +328,4 @@ async def test_a_refusal_of_the_driver_cog_is_recorded_in_the_log_channel(case):
     reply = sent[0].args[0]
     assert phrase in reply
     lines = [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
-    assert lines == [f"⛔ `/{command}` refused for Alex (<@{MANAGER_ID}>) — {_reason(reply)}"]
+    assert lines == [f"⛔ `/{command}` refused for `Alex` (<@{MANAGER_ID}>) — {_reason(reply)}"]

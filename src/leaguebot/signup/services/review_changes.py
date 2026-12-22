@@ -156,6 +156,7 @@ from leaguebot.signup.services.wizard_service import (
     build_step_view,
     is_asked,
 )
+from leaguebot.utils.messages import as_written
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -310,7 +311,9 @@ def approve_change(
                 {
                     "user_id": user_id, "channel_id": int(wizard.signup_channel_id),
                     "fake_name": fake,
-                    "notice": APPROVED_NOTICE.format(manager=ctx.step_payload["actor_name"]),
+                    "notice": APPROVED_NOTICE.format(
+                        manager=as_written(ctx.step_payload["actor_name"])
+                    ),
                 },
                 "Closing an approved signup",
             ),)
@@ -655,7 +658,8 @@ def choices_change(
         fields = await _fields_asked(signup(), user_id)
         message_id = await post(
             found,
-            f"{mention} **{ctx.step_payload['actor_name']}** has requested a correction.\n"
+            f"{mention} **{as_written(ctx.step_payload['actor_name'])}** has requested a "
+            "correction.\n"
             "Please select the parameter to correct (5-minute window):",
             view=CorrectionParameterView(
                 user_id, change_queue=queue_of(), signup=signup(), config=config, offered=fields
@@ -732,11 +736,11 @@ def choices_change(
 
 
 def _owner_of(guild: discord.Guild | None, user_id: str) -> str:
-    """Whose signup review a button sits on, as the log channel names it: "Alex's", by the display
+    """Whose signup review a button sits on, as the log channel names it: "`Alex`'s", by the display
     name the league's server gives them, or their mention where the name is not to be had."""
     member = None if guild is None else guild.get_member(int(user_id))
     name = getattr(member, "display_name", None)
-    return f"{name if isinstance(name, str) else f'<@{user_id}>'}'s"
+    return f"{as_written(name) if isinstance(name, str) else f'<@{user_id}>'}'s"
 
 
 def choose_change(
@@ -789,7 +793,9 @@ def choose_change(
         user_id = str(ctx.step_payload["user_id"])
         fake_name = await drivers().fake_driver_name(user_id)
         if fake_name is not None:
-            return StepResult(result={"owner": f"{fake_name}'s", "fake_name": fake_name})
+            return StepResult(
+                result={"owner": f"{as_written(fake_name)}'s", "fake_name": fake_name}
+            )
         guild = await league_guild(ctx.bot)
         return StepResult(result={"owner": _owner_of(guild, user_id)})
 
@@ -1135,7 +1141,7 @@ def lapse_change(
         driver = await drivers().fake_driver_name(user_id) or getattr(member, "display_name", None)
         return StepResult(result={
             "manager": await name_of_member(ctx.bot, int(asked) if asked else None),
-            "driver": driver if isinstance(driver, str) else f"<@{user_id}>",
+            "driver": as_written(driver) if isinstance(driver, str) else f"<@{user_id}>",
         })
 
     async def lapse(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:

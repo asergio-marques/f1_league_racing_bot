@@ -41,7 +41,7 @@ _WILLIAMS_ROLE = 813
 def _unseated_mid_season(name: str) -> str:
     """Why a pasted line for *name*, holding no confirmed seat, is refused mid-season."""
     return (
-        f"**{name}** holds no confirmed seat, and is placed only while the season is in "
+        f"**`{name}`** holds no confirmed seat, and is placed only while the season is in "
         "placements, or mid-season while the drivers of a closed signup window are being placed."
     )
 
@@ -309,7 +309,7 @@ async def _as_built(_league):
         ),
         pytest.param(
             _signup_on, "<@108>, Am, Williams",
-            "No driver profile found for **Oscar**.", id="signup-on-no-profile",
+            "No driver profile found for **`Oscar`**.", id="signup-on-no-profile",
         ),
         pytest.param(
             _as_built, "<@108>, Masters, Williams",
@@ -470,7 +470,7 @@ async def test_a_paste_is_placed_while_placements_are_open_mid_season(tmp_path):
         name: value.endswith(" (confirmed at once)")
         for name, value in _placement_lines(line).items()
     }
-    assert marked == {"Valtteri": False, "Max": False, "Lewis": True}
+    assert marked == {"`Valtteri`": False, "`Max`": False, "`Lewis`": True}
     assert last_said(asked) == "✅ Assigned **3** driver(s), **1** confirmed at once."
 
 
@@ -539,7 +539,7 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     assert all(
         value.endswith(" (confirmed at once)") for value in _placement_lines(line).values()
     )
-    assert set(_placement_lines(line)) == {"Lewis", "Charles"}
+    assert set(_placement_lines(line)) == {"`Lewis`", "`Charles`"}
     reply = "✅ Assigned **2** driver(s), **2** confirmed at once."
     if lewis_refused:
         reply += (
@@ -553,7 +553,7 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
 async def test_mid_season_a_line_without_a_confirmed_seat_is_refused_and_nobody_placed(tmp_path):
     """#724. The season is ongoing: Lewis confirmed at Ferrari in Pro, Valtteri approved and never
     placed. The league admin pastes Lewis into Williams in Am, then Valtteri into McLaren in Am.
-    The reply names line 2, "**Valtteri** holds no confirmed seat, and is placed only while the
+    The reply names line 2, "**`Valtteri`** holds no confirmed seat, and is placed only while the
     season is in placements, or mid-season while the drivers of a closed signup window are being
     placed.", and not line 1. Nobody is placed, Lewis included; no role is given or taken, no
     lineup posted, no audit entry written and no change left on the queue."""
@@ -851,15 +851,20 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
             [(1, _unseated_mid_season("Valtteri")), (2, _unseated_mid_season("Oscar"))],
             id="the-placements-approved",
         ),
+        pytest.param(
+            _signup_on, [(2, "No driver profile found for **`Oscar`**.")],
+            id="the-signup-module-switched-on",
+        ),
     ],
 )
 async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, refused):
     """The season is in Placements. The league admin pastes Valtteri into McLaren in Am and Oscar
     (a member holding no profile, the signup module off) into Williams in Am and is acknowledged;
-    before the queue runs it, Max takes McLaren's last free seat, or the season's placements are
-    approved. The queue runs. The paste is refused as it starts, its reply updated to name each
-    refused line by its number and say why: line 1, McLaren has no seat free; or line 1, Valtteri,
-    and line 2, Oscar, each "holds no confirmed seat, and is placed only while the season is in
+    before the queue runs it, Max takes McLaren's last free seat, the season's placements are
+    approved, or the signup module is switched on. The queue runs. The paste is refused as it
+    starts, its reply updated to name each refused line by its number and say why: line 1, McLaren
+    has no seat free; line 2, "No driver profile found for **`Oscar`**."; or line 1, Valtteri, and
+    line 2, Oscar, each "holds no confirmed seat, and is placed only while the season is in
     placements, or mid-season while the drivers of a closed signup window are being placed.";
     nobody is placed, Oscar is given no profile, no audit entry is written, and the queue is not
     stopped."""

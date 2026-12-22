@@ -37,6 +37,7 @@ from leaguebot.framework.utils.league_server import (
 )
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.framework.utils.member_names import interaction_member
+from leaguebot.utils.messages import as_written
 
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -238,7 +239,7 @@ async def _lapse_pending_reason(key: tuple[int, int], entry: dict, drivers: "Dri
 
 
 async def _review_owner(interaction: discord.Interaction, owner_id: str | None) -> str:
-    """Whose signup review a button sits on, as the log channel names it: "Alex's", by the display
+    """Whose signup review a button sits on, as the log channel names it: "`Alex`'s", by the display
     name the league's server gives them, or their mention where the name is not to be had; a fake
     driver's test name, whose account is no member's. Nobody (a panel whose driver cannot be
     found) is "a"."""
@@ -246,15 +247,15 @@ async def _review_owner(interaction: discord.Interaction, owner_id: str | None) 
         return "a"
     fake = await fake_name_of(bot_of(interaction).db_path, owner_id)
     if fake is not None:
-        return f"{fake}'s"
+        return f"{as_written(fake)}'s"
     guild = interaction.guild
     member = guild.get_member(int(owner_id)) if guild is not None else None
     name = getattr(member, "display_name", None)
-    return f"{name if isinstance(name, str) else f'<@{owner_id}>'}'s"
+    return f"{as_written(name) if isinstance(name, str) else f'<@{owner_id}>'}'s"
 
 
 async def _review_button(interaction: discord.Interaction, owner_id: str | None, label: str) -> str:
-    """A button of a signup review, as the log channel names it: "the “Approve” button of Alex's
+    """A button of a signup review, as the log channel names it: "the “Approve” button of `Alex`'s
     signup review"."""
     return f"the “{label}” button of {await _review_owner(interaction, owner_id)} signup review"
 
@@ -338,7 +339,7 @@ async def _refuse_review_button(
 ) -> None:
     """Turn a press on a signup review's button away with *reply*, and record it.
 
-    The line names the button and whose review it sits on, "the “Approve” button of Alex's signup
+    The line names the button and whose review it sits on, "the “Approve” button of `Alex`'s signup
     review", and the member who pressed it (`refuse`). *owner_id* is the signup's driver, None
     where it is not known.
     """
@@ -482,7 +483,7 @@ class AdminReviewView(LeagueView):
 
         The entry keeps the press's own interaction, through which the reason step answers the
         manager and records what became of it, and the press is written to the log channel
-        ("Manager (<@id>) | the “Reject” button of Alex's signup review | Asked for a reason").
+        ("`Manager` (<@id>) | the “Reject” button of `Alex`'s signup review | Asked for a reason").
         The reason lapses after five minutes (`_PENDING_REASONS`).
         """
         await interaction.response.defer(ephemeral=True)
@@ -721,7 +722,7 @@ def _signup_of(signup: "SignupModuleService | None") -> "SignupModuleService":
 async def _wizard_owner(
     interaction: discord.Interaction, owner_id: str | None, drivers: "DriverService | None"
 ) -> str:
-    """Whose signup wizard a button sits on, as the log channel names it: "Alex's", by the display
+    """Whose signup wizard a button sits on, as the log channel names it: "`Alex`'s", by the display
     name the league's server gives them, or their mention where the name is not to be had; a fake
     driver's test name, whose account is no member's and a mention of it reaches nobody, even
     where a league admin pressed. Nobody (a channel whose wizard is gone) is "a"."""
@@ -729,7 +730,7 @@ async def _wizard_owner(
         return "a"
     fake = None if drivers is None else await drivers.fake_driver_name(owner_id)
     if fake is not None:
-        return f"{fake}'s"
+        return f"{as_written(fake)}'s"
     name = None
     if str(interaction.user.id) == owner_id:
         name = getattr(interaction.user, "display_name", None)
@@ -737,7 +738,7 @@ async def _wizard_owner(
         guild = interaction.guild
         member = guild.get_member(int(owner_id)) if guild is not None else None
         name = getattr(member, "display_name", None)
-    return f"{name if isinstance(name, str) else f'<@{owner_id}>'}'s"
+    return f"{as_written(name) if isinstance(name, str) else f'<@{owner_id}>'}'s"
 
 
 def _pressed_label(interaction: discord.Interaction, fallback: str) -> str:
@@ -765,7 +766,7 @@ async def _refuse_wizard_button(
     """Turn a press on a signup wizard's button (or *control*, "menu") away with *reply*, and
     record it.
 
-    The line names the button and whose wizard it sits on, "the “Steam” button of Alex's signup
+    The line names the button and whose wizard it sits on, "the “Steam” button of `Alex`'s signup
     wizard", and the member who pressed it (`refuse`). *owner_id* is the wizard's driver, None
     where the channel holds no wizard.
     """

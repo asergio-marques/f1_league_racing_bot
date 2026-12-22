@@ -257,7 +257,9 @@ def mid_season_confirm_change(
                 f"the season has changed since this review:\n{bullets}",
             )
 
-        unsettled = await approval_checks.unsettled_signups(ctx.db_path, driver_names_read)
+        unsettled = await approval_checks.unsettled_signups(
+            ctx.db_path, driver_names_read, in_code=True
+        )
         guild = await league_guild(ctx.bot)
         channels = await approval_checks.division_channel_faults(
             ctx.db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read

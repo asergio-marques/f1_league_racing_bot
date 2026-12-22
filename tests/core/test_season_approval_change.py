@@ -1969,7 +1969,7 @@ async def test_one_line_records_the_approval_after_the_last_job(tmp_path, monkey
 
     # As the log channel carries every line: its mentions in backticks, the separator beneath.
     assert _confirmed_lines(league) == [
-        f"Admin (`<@{ADMIN_ID}>`) | /season placements-review | Placements confirmed\n"
+        f"`Admin` (`<@{ADMIN_ID}>`) | /season placements-review | Placements confirmed\n"
         "  season: 3\n" + "―" * 36
     ]
 

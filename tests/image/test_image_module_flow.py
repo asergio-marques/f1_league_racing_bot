@@ -210,7 +210,7 @@ async def test_a_disable_that_cannot_remove_the_daily_refresh_leaves_the_module_
     from tests.support.change_queue import MEMBER_ID, run_queue, stopped_job
     from tests.support.settings_league import interaction, last_said, log_lines
 
-    named = f"Admin (`<@{MEMBER_ID}>`)"
+    named = f"`Admin` (`<@{MEMBER_ID}>`)"
     league, cog, _config_service = await _switched(tmp_path)
     await _switch(league, cog, on=True)
     async with get_connection(league.db_path) as db:

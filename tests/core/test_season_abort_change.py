@@ -78,10 +78,10 @@ CANCELLED = (
     "✅ The season has been cancelled. Nothing of it remains, and a new season may be set up with "
     "`/season setup`."
 )
-ABORT_SUCCESS = "Admin (`<@77>`) | /season abort | Success"
-CANCEL_SUCCESS = "Admin (`<@77>`) | /season cancel | Success"
-ABORT_REFUSAL = "⛔ `/season abort` refused for Admin (`<@77>`) — "
-CANCEL_REFUSAL = "⛔ `/season cancel` refused for Admin (`<@77>`) — "
+ABORT_SUCCESS = "`Admin` (`<@77>`) | /season abort | Success"
+CANCEL_SUCCESS = "`Admin` (`<@77>`) | /season cancel | Success"
+ABORT_REFUSAL = "⛔ `/season abort` refused for `Admin` (`<@77>`) — "
+CANCEL_REFUSAL = "⛔ `/season cancel` refused for `Admin` (`<@77>`) — "
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
 ABORT_ACK = (
     "⏳ Aborting the season being set up. This message will be updated when it is done; if it "

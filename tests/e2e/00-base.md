@@ -775,9 +775,9 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         placed: 45
       ```
       then one line for each driver, in the order of the list, of the form
-      `<driver> (<@ID>) → <team's full name> in <division>`: the first
-      `Adam Archer (<@9000000000000000001>) → Alpha Racing in Division 1`, the last
-      `Stefan Sommer (<@9000000000000000045>) → Reserve in Division 2`. A long record may arrive as
+      `` `<driver>` (<@ID>) → <team's full name> in <division>``: the first
+      `` `Adam Archer` (<@9000000000000000001>) → Alpha Racing in Division 1``, the last
+      `` `Stefan Sommer` (<@9000000000000000045>) → Reserve in Division 2``. A long record may arrive as
       several messages.
     - No role is granted and no lineup is posted: the placement is unconfirmed until the season
       is approved.
@@ -952,7 +952,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         Taken: <timestamp: the moment of step 38, not step 40>
         Size: <size: as in step 38> KB
         Readable: yes
-        Locked: locked by <your display name> at <the moment of step 39, ISO 8601>
+        Locked: locked by `<your display name>` at <the moment of step 39, ISO 8601>
       ```
     - **Log:** nothing; it is a view.
 

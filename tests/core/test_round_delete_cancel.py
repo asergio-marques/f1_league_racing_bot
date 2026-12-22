@@ -280,9 +280,9 @@ async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """A season being raced holds round 5 of Division 1, not yet run. The admin (Admin, id 77)
     runs /round cancel on it and is offered its panel, then either presses "Keep it" or leaves
     the panel to lapse. Kept, the panel closes reading "↩️ Kept. Round 5 still stands." and the
-    log channel records "↩️ `/round cancel` cancelled by Admin (<@77>)"; lapsed, it closes with
+    log channel records "↩️ `/round cancel` cancelled by `Admin` (<@77>)"; lapsed, it closes with
     "⏱️ This confirmation lapsed." and the log records "⌛ `/round cancel` lapsed unconfirmed
-    (started by Admin (<@77>))". Either way the queue is asked for no cancellation, and the
+    (started by `Admin` (<@77>))". Either way the queue is asked for no cancellation, and the
     round's timed work and status are left alone."""
     cog = _make_cog()
     cog.bot.db_path = await _migrated(tmp_path)
@@ -298,12 +298,12 @@ async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
         expected, line = "↩️ Kept. Round 5 still stands.", (
-            f"↩️ `/round cancel` cancelled by Admin (<@{ACTOR_ID}>)")
+            f"↩️ `/round cancel` cancelled by `Admin` (<@{ACTOR_ID}>)")
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
         expected, line = "⏱️ This confirmation lapsed.", (
-            f"⌛ `/round cancel` lapsed unconfirmed (started by Admin (<@{ACTOR_ID}>))")
+            f"⌛ `/round cancel` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))")
     await _settle()
 
     assert closed.kwargs["content"].startswith(expected), closed
@@ -383,7 +383,7 @@ async def test_every_round_cancel_refusal_is_recorded(tmp_path, arranged, asked,
     interaction.response.defer.assert_not_awaited()
     cog.bot.change_queue.ask.assert_not_awaited()
     assert _logged(cog) == [
-        f"⛔ `/round cancel` refused for Admin (<@{ACTOR_ID}>) — {reply[2:]}"
+        f"⛔ `/round cancel` refused for `Admin` (<@{ACTOR_ID}>) — {reply[2:]}"
     ]
 
 
@@ -778,7 +778,7 @@ async def test_every_round_delete_refusal_is_recorded(tmp_path, arranged, asked,
     naming division Division 9, which does not exist; or round 9, which Pro does not hold. The
     member gets today's reply word for word and nothing else, nothing is asked of the change
     queue, every round stands, no audit entry is written, and the log channel gets exactly one
-    line, "⛔ `/round delete` refused for Admin (`<@4242>`) — " and the reply's words."""
+    line, "⛔ `/round delete` refused for `Admin` (`<@4242>`) — " and the reply's words."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import audit_rows, log_lines, said
 

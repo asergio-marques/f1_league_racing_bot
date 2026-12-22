@@ -1099,7 +1099,7 @@ NOTICE_DETAIL = "no `flag` image for “Lewis”"
 _POSTED_BY = {"verdicts": "announce_verdict", "verdict_banner": "announce_heading"}
 
 #: What every line of the review's jobs opens with: Alex, then the button he pressed.
-_JOB_OPENING = "Admin (`<@4242>`) | ✅ Approve on round 3's penalty review | "
+_JOB_OPENING = "`Admin` (`<@4242>`) | ✅ Approve on round 3's penalty review | "
 
 #: What a verdict picture's notice block opens with: the job's opening, then the block's heading.
 _NOTICE_OPENING = f"{_JOB_OPENING}Image render notices — "

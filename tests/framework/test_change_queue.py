@@ -55,7 +55,7 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/dummy`"
 DOING = "Doing the dummy thing"
 #: The member as a log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 #: The stop line's opening, the job and the request it names filled in.
 STOPPED_AT = "❌ The queue is stopped at job #{id}: {job} for {request} ({asker}) failed ({fault})."
 #: The lines of a stopped job, its number and what it was filled in.
@@ -648,7 +648,7 @@ async def test_a_member_s_change_whose_outcome_is_empty_is_refused_as_discord_re
 
 async def test_an_outcome_after_fourteen_minutes_is_left_to_the_log_channel(env):
     """No update is attempted: the outcome stands in the log channel alone."""
-    line = "Admin (<@4242>) | /dummy | Success"
+    line = "`Admin` (<@4242>) | /dummy | Success"
     _queue(env, _type(steps=[_act("a", [], lines=[line])]))
     interaction = member_interaction(env.bot)
 
@@ -658,7 +658,7 @@ async def test_an_outcome_after_fourteen_minutes_is_left_to_the_log_channel(env)
 
     assert interaction.edit_original_response.await_count == 0
     assert interaction.followup.send.await_count == 0
-    assert "Admin (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
+    assert "`Admin` (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
     assert await _states(env) == ["DONE"]
 
 
@@ -865,7 +865,7 @@ async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
     refused line still waits on the retry queue, or the queue stands stopped at the second job."""
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
 
-    line = "Admin (<@4242>) | /dummy | Success"
+    line = "`Admin` (<@4242>) | /dummy | Success"
     second = (
         _act("close", [], lines=[line]) if refused == "a line delivered"
         else _fails_while({"fail": RuntimeError("boom")}, "close")
@@ -881,7 +881,7 @@ async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
         await run_queue(env.bot)
 
     if refused == "a line delivered":
-        assert any("Admin (`<@4242>`) | /dummy | Success" in queued
+        assert any("`Admin` (`<@4242>`) | /dummy | Success" in queued
                    for queued in await queued_log_lines(env.db_path))
     else:
         assert (await stopped_job(env.db_path))["name"] == "close"
@@ -901,7 +901,7 @@ async def test_the_audit_record_and_the_log_line_are_saved_with_the_step(env):
         _save(
             "a", "written",
             audits=(api.AuditRecord("DUMMY_CHANGED", {"value": 1}, {"value": 2}),),
-            lines=("Admin (<@4242>) | /dummy | Success",),
+            lines=("`Admin` (<@4242>) | /dummy | Success",),
         ),
     ]))
 
@@ -923,7 +923,7 @@ async def test_the_audit_record_and_the_log_line_are_saved_with_the_step(env):
         "timestamp": NOW.isoformat(),
     }
     assert await _scratch(env) == ["written"]
-    assert "Admin (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
+    assert "`Admin` (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
 
 
 async def test_a_log_line_is_delivered_after_its_save_and_leaves_the_retry_queue(env):
@@ -938,7 +938,7 @@ async def test_a_log_line_is_delivered_after_its_save_and_leaves_the_retry_queue
         return await send(content, **kwargs)
 
     channel.send.side_effect = _observe
-    _queue(env, _type(steps=[_act("a", [], lines=["Admin (<@4242>) | /dummy | Success"])]))
+    _queue(env, _type(steps=[_act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"])]))
 
     await _ask(env)
     await run_queue(env.bot)
@@ -953,7 +953,7 @@ async def test_a_log_line_that_cannot_be_delivered_is_left_for_the_retry_loop(en
     """The line is kept with Discord's reason, stamped as saved and as tried at the queue's
     clock, never the host's."""
     env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
-    _queue(env, _type(steps=[_act("a", [], lines=["Admin (<@4242>) | /dummy | Success"])]))
+    _queue(env, _type(steps=[_act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"])]))
 
     await _ask(env)
     await run_queue(env.bot)
@@ -976,7 +976,7 @@ async def test_a_log_line_too_long_for_one_message_is_delivered_in_parts(env):
     `chunk_message` divides it, and nothing is left waiting on a retry. Named by its job, it is
     linked to by the first of its parts (#550)."""
     links = [f"https://discord.com/channels/12408/300/{n:019d}" for n in range(100)]
-    line = "Admin (<@4242>) | /dummy | Messages removed\n" + "\n".join(f"  {link}" for link in links)
+    line = "`Admin` (<@4242>) | /dummy | Messages removed\n" + "\n".join(f"  {link}" for link in links)
     seen: dict[str, Any] = {}
 
     def _outcome(ctx):
@@ -992,7 +992,7 @@ async def test_a_log_line_too_long_for_one_message_is_delivered_in_parts(env):
              or "https://discord.com/channels/12408/300/" in sent]
     assert len(parts) > 1
     assert all(len(part) <= 2000 for part in parts)
-    assert parts[0].startswith("Admin (`<@4242>`) | /dummy | Messages removed")
+    assert parts[0].startswith("`Admin` (`<@4242>`) | /dummy | Messages removed")
     assert [word for part in parts for word in part.split() if word.startswith("https://")] == links
     assert await queued_log_lines(env.db_path) == []
     first = env.bot.log_channel.sent.index(parts[0]) + 1
@@ -1007,8 +1007,8 @@ async def test_an_outcome_links_to_the_line_its_job_named(env, case):
 
     The link is held in memory alone, beside the reply it feeds, and is never saved: a restart
     loses it with the acknowledgement it would have gone into, so no schema carries it."""
-    first = "Admin (<@4242>) | /dummy | first"
-    second = "Admin (<@4242>) | /dummy | second"
+    first = "`Admin` (<@4242>) | /dummy | first"
+    second = "`Admin` (<@4242>) | /dummy | second"
     if case == "refused":
         env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
     seen: dict[str, Any] = {}
@@ -1056,14 +1056,14 @@ async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kep
     async def _calendar(_ctx):
         return api.StepResult(
             result={RESULT_NOTICES: list(calendar.notices), RESULT_DRAWN: calendar.label},
-            lines=("Admin (<@4242>) | /dummy | the calendar's notices",), linked=0,
+            lines=("`Admin` (<@4242>) | /dummy | the calendar's notices",), linked=0,
         )
 
     async def _standings(ctx):
         tries.append(ctx.kept)
         if len(tries) == 1:
             raise api.StepFailedOnDiscord("Discord refused").carrying(
-                ("Admin (<@4242>) | /dummy | the standings' notices",),
+                ("`Admin` (<@4242>) | /dummy | the standings' notices",),
                 pictures=(drivers, teams), linked=0,
             )
         kept = drawn_kept(ctx.kept)
@@ -1106,7 +1106,7 @@ async def test_a_queued_line_the_log_channel_refuses_is_told_to_the_member_alone
     """Through the held interaction, seen by the member alone; the interaction channel is sent
     nothing, and the line still waits on the retry queue."""
     env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
-    _queue(env, _type(steps=[_act("a", [], lines=["Admin (<@4242>) | /dummy | Success"])]))
+    _queue(env, _type(steps=[_act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"])]))
     interaction = member_interaction(env.bot)
 
     await _ask(env, interaction=interaction)
@@ -1125,7 +1125,7 @@ async def test_a_queued_line_the_log_channel_refuses_is_told_to_the_member_alone
 async def test_a_queued_line_refused_once_the_reply_has_lapsed_goes_to_the_host_log_alone(env, caplog):
     caplog.set_level(logging.INFO)
     env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
-    _queue(env, _type(steps=[_act("a", [], lines=["Admin (<@4242>) | /dummy | Success"])]))
+    _queue(env, _type(steps=[_act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"])]))
     interaction = member_interaction(env.bot)
 
     await _ask(env, interaction=interaction)
@@ -1159,7 +1159,7 @@ async def test_a_queued_log_line_is_delivered_once_with_the_retry_loop_beside_th
         return await send(content, **kwargs)
 
     channel.send.side_effect = _with_the_loop_beside
-    _queue(env, _type(steps=[_act("a", [], lines=["Admin (<@4242>) | /dummy | Success"])]))
+    _queue(env, _type(steps=[_act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"])]))
 
     await _ask(env)
     await run_queue(env.bot)
@@ -1322,7 +1322,7 @@ async def test_a_step_whose_change_was_removed_under_it_saves_nothing(env, caplo
             await db.commit()
         return api.StepResult(
             audits=(api.AuditRecord("DUMMY_CHANGED", {"value": 1}, {"value": 2}),),
-            lines=("Admin (<@4242>) | /dummy | Success",),
+            lines=("`Admin` (<@4242>) | /dummy | Success",),
         )
 
     _queue(env, _type(steps=[api.Step("a", api.StepKind.ACT, _removed_meanwhile)]))
@@ -1377,7 +1377,7 @@ async def test_the_queue_writes_its_lines_through_the_router_it_was_handed(env):
     del env.bot.output_router
     attach_queue(env.bot, env.db_path, now=env.clock, router=router, types=())
     register(env.bot, _type(steps=[
-        _act("a", [], lines=["Admin (<@4242>) | /dummy | Success"]),
+        _act("a", [], lines=["`Admin` (<@4242>) | /dummy | Success"]),
         _act("b", [], fails=RuntimeError("boom")),
     ]))
 
@@ -1385,7 +1385,7 @@ async def test_the_queue_writes_its_lines_through_the_router_it_was_handed(env):
     await run_queue(env.bot)
 
     sent = "\n".join(env.bot.log_channel.sent)
-    assert "Admin (`<@4242>`) | /dummy | Success" in sent
+    assert "`Admin` (`<@4242>`) | /dummy | Success" in sent
     job = await stopped_job(env.db_path)
     assert STOPPED_AT.format(
         id=job["id"], job=WHAT, request=WHAT, asker=NAMED, fault="the bot hit an internal fault",
@@ -1409,7 +1409,7 @@ async def _eventually(predicate, *, within: float = 5.0) -> None:
 async def test_a_change_whose_acknowledgement_fails_still_runs_and_holds_nothing(env):
     """The change is saved before the member is answered, so an answer Discord refuses does not
     undo it: it runs, and with no acknowledgement to update its outcome stands in the log channel."""
-    line = "Admin (<@4242>) | /dummy | Success"
+    line = "`Admin` (<@4242>) | /dummy | Success"
     queue = _queue(env, _type(steps=[_act("a", [], lines=[line])]))
     interaction = member_interaction(env.bot)
     interaction.response.send_message.side_effect = http_error(
@@ -1431,7 +1431,7 @@ async def test_a_change_whose_acknowledgement_fails_still_runs_and_holds_nothing
     assert row["acknowledged_at"] is None
     assert interaction.edit_original_response.await_count == 0
     assert interaction.followup.send.await_count == 0
-    assert "Admin (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
+    assert "`Admin` (`<@4242>`) | /dummy | Success" in "\n".join(await _lines(env))
 
 
 async def test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_runs_it(

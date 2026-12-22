@@ -44,7 +44,7 @@ from leaguebot.core.services.drivers.team_service import (
     TeamService, full_name_key, validate_full_name, validate_team_name,
 )
 from leaguebot.core.utils.asset_slug import normalise
-from leaguebot.utils.messages import discord_ts
+from leaguebot.utils.messages import as_written, discord_ts
 from leaguebot.framework.utils.hooks import AwaitedHook
 
 log = logging.getLogger(__name__)
@@ -364,12 +364,17 @@ def _named(row: Any, signup_names: Mapping[int, str]) -> str:
     )
 
 
-async def unsettled_signups(db_path: str, driver_names_read: AwaitedHook) -> list[str]:
+async def unsettled_signups(
+    db_path: str, driver_names_read: AwaitedHook, *, in_code: bool = False
+) -> list[str]:
     """The signups not yet settled, named: what the review and the confirmation both list.
 
     Each driver is named by what *driver_names_read* hands back for them, the name signup holds from
     their latest signup, as held and never cleaned as a name drawn in an image is, else, for a fake
     driver, which holds no signup, its test name, else their account.
+
+    The name is plain, for the placements review, which the league's members read. *in_code* gives
+    it in code, as written, for a private refusal to confirm.
     """
     from leaguebot.core.services.seasons.season_lifecycle_service import UNSETTLED_STATES
 
@@ -396,8 +401,9 @@ async def unsettled_signups(db_path: str, driver_names_read: AwaitedHook) -> lis
         "AWAITING_CORRECTION_PARAMETER": "awaiting approval",
         "PENDING_DRIVER_CORRECTION": "correcting their signup",
     }
+    shown = as_written if in_code else str
     return [
-        f"**{_named(row, names)}** — "
+        f"**{shown(_named(row, names))}** — "
         f"{state_labels.get(row['current_state'], row['current_state'])}"
         for row in unsettled_rows
     ]
@@ -671,6 +677,7 @@ async def placement_confirmation_faults(
     *,
     driver_names_read: AwaitedHook,
     division_channel_faults_read: AwaitedHook,
+    in_code: bool = False,
 ) -> tuple[list[str], list[str]]:
     """What stops placements being confirmed that no older gate checks.
 
@@ -679,9 +686,9 @@ async def placement_confirmation_faults(
     withholds its button on either, and the confirmation refuses on either, from this one
     reading — mid-season as at the first confirmation. The unsettled are named through
     *driver_names_read*, and each module names its own channels through
-    *division_channel_faults_read*.
+    *division_channel_faults_read*. *in_code* is `unsettled_signups`'.
     """
-    unsettled = await unsettled_signups(db_path, driver_names_read)
+    unsettled = await unsettled_signups(db_path, driver_names_read, in_code=in_code)
     return unsettled, await division_channel_faults(
         db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
     )

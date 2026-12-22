@@ -68,5 +68,5 @@ async def test_disabling_a_module_already_disabled_is_recorded(tmp_path, module,
     interaction.response.send_message.assert_awaited_once_with(f"⚠️ {reason}", ephemeral=True)
     interaction.followup.send.assert_not_awaited()
     cog.bot.output_router.post_log.assert_awaited_once_with(
-        f"⛔ `/module disable` refused for Alex (<@{ADMIN_ID}>) — {reason}"
+        f"⛔ `/module disable` refused for `Alex` (<@{ADMIN_ID}>) — {reason}"
     )

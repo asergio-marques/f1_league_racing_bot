@@ -684,7 +684,7 @@ class TestTheNoticeBlock:
         assert "a flag fell back" in cog.bot.posted[0]
         heading = cog.bot.posted[0].splitlines()[0]
         assert heading.startswith(
-            "Tester (<@1>) | `/images test standings` | Image render notices — "
+            "`Tester` (<@1>) | `/images test standings` | Image render notices — "
         ), heading
         assert "Standings" in heading and "Division 1" in heading, heading
 
@@ -774,7 +774,7 @@ class TestTheNoticeBlock:
         )
 
         [entry] = cog.bot.posted
-        assert entry.startswith("Tester (<@1>) | `/images test standings` | "), entry
+        assert entry.startswith("`Tester` (<@1>) | `/images test standings` | "), entry
         reply = interaction.followup.messages[0]
         assert reply.count("⚠️ **Image notices**") == 1, reply
         listed = reply[reply.index("⚠️ **Image notices**"):]

@@ -620,6 +620,6 @@ async def test_every_refusal_of_a_hand_posted_call_is_recorded(tmp_path, case, r
     logged = [str(c.args[0]) for c in cog.bot.output_router.post_log.await_args_list]
     assert len(logged) == 1
     assert logged[0].startswith(
-        "\u26d4 `/attendance post-check-in` refused for Manager (<@77>) \u2014 "
+        "\u26d4 `/attendance post-check-in` refused for `Manager` (<@77>) \u2014 "
     )
     assert reason in logged[0]

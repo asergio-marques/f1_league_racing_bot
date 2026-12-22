@@ -1083,10 +1083,10 @@ async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
 # ---------------------------------------------------------------------------
 
 #: Kimi as the log channel shows him.
-KIMI_NAMED = f"Kimi (`<@{SIGNING_UP}>`)"
+KIMI_NAMED = f"`Kimi` (`<@{SIGNING_UP}>`)"
 #: Kimi as the panel's job names him, carried in the ending's payload; the log channel wraps the
 #: mention when it writes the line.
-KIMI_NAMED_IN_PAYLOAD = f"Kimi (<@{SIGNING_UP}>)"
+KIMI_NAMED_IN_PAYLOAD = f"`Kimi` (<@{SIGNING_UP}>)"
 #: The line the ending writes in the log channel.
 CHANNEL_GONE_LINE = (
     f"{KIMI_NAMED} | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup channel was "
@@ -1795,7 +1795,7 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
     [change] = await _changes_of(league, MEMBER_LEFT_KIND)
     assert (_lane(change), change["state"]) == ("league", "DONE")
     [line] = [line for line in league.bot.log_channel.sent if "Driver left server" in line]
-    assert f"Driver left server: **{named}** (`<@{LEWIS}>`) | state: {state}" in line
+    assert f"Driver left server: **`{named}`** (`<@{LEWIS}>`) | state: {state}" in line
     assert await _driver_state(league, LEWIS) == state
     assert [call.args for call in league.bot.scheduler_service.disarm.call_args_list
             if str(LEWIS) in call.args] == []
@@ -2180,7 +2180,7 @@ async def test_a_manager_s_cancellation_ends_the_signup_tells_the_driver_and_hol
     assert (_lane(end), _lane(closing)) == ("league", KIMI_LANE)
     assert end["id"] < closing["id"]
     [told] = _cancelled(league)
-    assert f"<@{SIGNING_UP}>" in told and "cancelled by **Admin**" in told
+    assert f"<@{SIGNING_UP}>" in told and "cancelled by **`Admin`**." in told
     assert (reason in told) if reason else ("Reason" not in told)
     assert _locked(league)
     assert _armed(league, DELETE_TIMER) == [
@@ -2352,7 +2352,8 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
     """Admin (77) runs `/signup cancel` of a member with no signup under way: Kimi Not Signed Up,
     or with no driver profile at all; a driver approved and not yet placed (Unassigned); or Lewis,
     placed in a seat (Assigned). No form opens: Admin is told why, the approved-and-unplaced
-    driver's refusal pointing to `/driver reject` and the placed driver's not, and one refusal line
+    driver's refusal pointing to `/driver reject` and the placed driver's not, and naming the driver
+    by their mention, which is not in code, so that it shows as the driver; and one refusal line
     names the command and gives the same reason. Nothing is asked of the queue and the member's
     status is unchanged."""
     league = await _league(tmp_path)
@@ -2364,8 +2365,9 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
     asked.response.send_modal.assert_not_awaited()
     reply = _told_admin(asked)
     assert "⛔" in reply
+    assert f"<@{user_id}>" in reply and f"`<@{user_id}>" not in reply
     [line] = _refusal_lines(league)
-    assert line.startswith("⛔ `/signup cancel` refused for Admin (")
+    assert line.startswith("⛔ `/signup cancel` refused for `Admin` (")
     assert ("/driver reject" in reply) is names_driver_reject
     assert ("/driver reject" in line) is names_driver_reject
     assert await change_rows(league.db_path) == []

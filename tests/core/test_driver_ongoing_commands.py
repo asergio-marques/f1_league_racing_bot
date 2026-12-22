@@ -135,7 +135,7 @@ async def test_a_move_of_a_member_with_no_profile_is_refused():
 
     await _move(cog, interaction)
 
-    assert "No driver profile found for **Racer**" in _reply(interaction)
+    assert "No driver profile found for **`Racer`**" in _reply(interaction)
     assert cog.bot.change_queue.method_calls == []
 
 
@@ -238,7 +238,7 @@ async def test_a_release_of_a_member_with_no_profile_is_refused():
 
     await _release(cog, interaction)
 
-    assert "No driver profile found for **Racer**" in _reply(interaction)
+    assert "No driver profile found for **`Racer`**" in _reply(interaction)
     assert cog.bot.change_queue.method_calls == []
 
 

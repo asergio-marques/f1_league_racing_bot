@@ -366,11 +366,13 @@ RACE_PASTE_MAX_NO_LAP = (
     ("paste", "told"),
     [
         pytest.param(
-            f"FL: <@103>\n{RACE_PASTE}", "is not in the submitted results",
+            f"FL: <@103>\n{RACE_PASTE}",
+            ("**`Charles`** is not in the submitted results", "`Charles` not in submitted results"),
             id="not-in-the-paste",
         ),
         pytest.param(
-            f"FL: <@{MAX}>\n{RACE_PASTE_MAX_NO_LAP}", "has no recorded fastest lap",
+            f"FL: <@{MAX}>\n{RACE_PASTE_MAX_NO_LAP}",
+            ("**`Max`** has no recorded fastest lap", "`Max` has no recorded fastest lap"),
             id="no-recorded-lap",
         ),
     ],
@@ -380,23 +382,30 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     tmp_path, monkeypatch, paste, told, round_format, named,
 ):
     """It would award a bonus to somebody who did not set the lap. Alex's amended Feature Race,
-    Max ahead, opens with "FL: <@103>", a driver not in it, or "FL: <@102>", Max, whose Fastest
+    Max ahead, opens with "FL: <@103>", Charles, a member not in it, or "FL: <@102>", Max, whose Fastest
     Lap is N/A. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel
     is told the reason, and the log channel carries one refusal line in the standard form,
     refused for Alex, giving the override as the reason (results :358, :478; #769). The reason
     names the session as round 3 names it, "session Race: FL override …" on a normal round and
-    "session Feature Race: FL override …" on a sprint round, never the stored code (#720)."""
+    "session Feature Race: FL override …" on a sprint round, never the stored code (#720). Both
+    the channel and the log line give the driver's name in code."""
     league = await _league(tmp_path, monkeypatch, round_format=round_format)
+    known = league.guild.get_member.side_effect
+    league.guild.get_member.side_effect = lambda user_id: (
+        MagicMock(spec=discord.Member, id=103, display_name="Charles")
+        if user_id == 103 else known(user_id)
+    )
+    in_channel, in_log = told
     await _ask_open(league)
 
     await _type(league, paste)
 
     assert await _winner(league) == LEWIS
-    assert any(told in text for text in _texts(league))
+    assert any(f"FL override {in_channel}" in text for text in _texts(league))
     refusals = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert len(refusals) == 1
-    assert "refused for Alex" in refusals[0]
-    assert f"session {named}: FL override" in refusals[0]
+    assert "refused for `Alex`" in refusals[0]
+    assert f"session {named}: FL override {in_log}" in refusals[0]
     assert "FEATURE_RACE" not in refusals[0]
     assert "AMEND_REJECTED" not in league.log()
 
@@ -816,7 +825,7 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
     assert await _amendment_rows(league) == []
     [line] = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert "/results rounds amend" in line
-    assert "refused for Alex" in line
+    assert "refused for `Alex`" in line
     assert "AMEND_REJECTED" not in line and "AMEND_REFUSED" not in line
 
 
@@ -977,7 +986,7 @@ async def test_cancelling_the_session_picker_is_recorded(tmp_path):
 
     head, below = _one_line(cog.bot, "↩️ ")
     assert "/results rounds amend" in head
-    assert "cancelled by Manager (`<@77>`)" in head
+    assert "cancelled by `Manager` (`<@77>`)" in head
     assert "nothing" in below.lower()
     assert "/results rounds amend" in below, "the line gives no next step"
     assert not any(text.startswith("⌛ ") for text in _log_lines(cog.bot))
@@ -998,7 +1007,7 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
 
     head, below = _one_line(cog.bot, "⌛ ")
     assert "/results rounds amend" in head
-    assert "lapsed unconfirmed (started by Manager (`<@77>`))" in head
+    assert "lapsed unconfirmed (started by `Manager` (`<@77>`))" in head
     assert "nothing" in below.lower()
     assert "/results rounds amend" in below, "the line gives no next step"
     message = interaction.followup.send.return_value
@@ -1072,11 +1081,11 @@ async def _cancel_by_a_non_manager(tmp_path: Any, monkeypatch: Any) -> tuple[Any
     [
         pytest.param(
             "continue-with-no-session-chosen", "Choose at least one session first.",
-            "Manager (`<@77>`)", id="continue-with-no-session-chosen",
+            "`Manager` (`<@77>`)", id="continue-with-no-session-chosen",
         ),
         pytest.param(
             "cancel-by-a-non-manager", "⛔ Only league managers can cancel.",
-            "Driver (`<@88>`)", id="cancel-by-a-non-manager",
+            "`Driver` (`<@88>`)", id="cancel-by-a-non-manager",
         ),
     ],
 )

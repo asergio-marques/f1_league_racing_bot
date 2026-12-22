@@ -261,7 +261,7 @@ async def test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse(
     head, *detail = line.splitlines()
     assert head == (
         f"⌛ `/results rounds amend` of round 3 (Pro) lapsed unconfirmed "
-        f"(started by Alex (<@{STARTER_ID}>))"
+        f"(started by `Alex` (<@{STARTER_ID}>))"
     )
     assert (
         "  Amendment channel being deleted, and the round put back as it was. Please re-run "
@@ -313,7 +313,7 @@ async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_p
     [line] = _amend_lines(league)
     head = line.splitlines()[0]
     assert (
-        f"`/results rounds amend` of round 3 (Pro), started by Alex (<@{STARTER_ID}>), "
+        f"`/results rounds amend` of round 3 (Pro), started by `Alex` (<@{STARTER_ID}>), "
         "was ended by a restart"
     ) in head
     assert "lapsed" not in line

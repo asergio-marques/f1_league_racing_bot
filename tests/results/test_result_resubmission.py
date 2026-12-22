@@ -352,7 +352,7 @@ async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monke
     lines = _lines(league)
     assert len(lines) == 1, lines
     assert lines == [
-        f"Alex (<@{MEMBER_ID}>) | {BUTTON} | Started\n"
+        f"`Alex` (<@{MEMBER_ID}>) | {BUTTON} | Started\n"
         "  round: 3 (Pro)\n"
         "  penalties discarded: 1\n"
         f"    <@{DRIVER_A}> — Feature Race: 5 seconds added\n"
@@ -508,4 +508,4 @@ async def test_every_refused_press_of_the_resubmission_is_recorded(
     assert line.startswith("⛔ "), line
     if press == "cancel":
         assert line.startswith("⛔ the “Cancel” button"), line
-    assert line.endswith(f" refused for Alex (<@{actor}>) — {reason}"), line
+    assert line.endswith(f" refused for `Alex` (<@{actor}>) — {reason}"), line

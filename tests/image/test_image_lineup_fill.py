@@ -176,13 +176,15 @@ def test_reserve_slots_beyond_the_drivers_are_treated_as_unoccupied_seats():
 
 
 def test_reserve_drivers_beyond_the_slots_are_fatal_and_name_them():
-    reserve = [_seat(n, f"r{n}") for n in range(1, 4)]
+    """Three reserves, the third named "R`3", on a template drawing two: the refusal names R`3 as
+    he writes it, in code his own backtick does not break."""
+    reserve = [_seat(1, "r1"), _seat(2, "r2"), _seat(3, "r3", server_display_name="R`3")]
     with pytest.raises(LineupDataError) as exc:
         build_fill_spec(_drawing(reserve_seats=reserve), _template(TWO_TEAMS, reserve_slots=2))
     message = str(exc.value)
     assert "3 reserve drivers" in message
     assert "2 reserve slots" in message
-    assert "Driver r3" in message
+    assert "``R`3`` would be dropped" in message
 
 
 def test_a_template_declaring_no_reserve_slots_draws_no_reserves():

@@ -153,7 +153,7 @@ def _team_save(factory: str, payload: dict) -> Callable[..., Awaitable[None]]:
             await change.steps[SAVE].run(db, StepContext(
                 bot=_team_bot(), db_path=db_path, change_id=1, kind=change.kind,
                 payload=dict(payload), what="the change", actor_id=77, actor_name="Admin",
-                named="Admin (<@77>)", steps=(),
+                named="`Admin` (<@77>)", steps=(),
                 now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=SAVE,
             ))
 
@@ -229,7 +229,7 @@ async def _reassign_merge_hook_faulted(tmp_path, monkeypatch) -> None:
         await change.steps[SAVE].run(db, StepContext(
             bot=MagicMock(), db_path=db_path, change_id=1, kind=change.kind,
             payload={"old_user_id": A, "new_user_id": B, "new_name": "Lewis"},
-            what="the change", actor_id=77, actor_name="Admin", named="Admin (<@77>)",
+            what="the change", actor_id=77, actor_name="Admin", named="`Admin` (<@77>)",
             steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=SAVE,
         ))
 

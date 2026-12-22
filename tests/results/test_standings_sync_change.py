@@ -167,7 +167,7 @@ async def test_a_standings_sync_is_acknowledged_and_updated_with_synced(tmp_path
     )
     [line] = [line for line in league.bot.log_channel.sent
               if "| /results standings sync |" in line]
-    assert line.startswith("Admin (`<@4242>`) | /results standings sync | Success\n")
+    assert line.startswith("`Admin` (`<@4242>`) | /results standings sync | Success\n")
     assert "division: Pro" in line
     [new] = league.sent_to(STANDINGS_CHANNEL)
     assert OLD_STANDINGS not in league.channel(STANDINGS_CHANNEL).messages
@@ -340,7 +340,7 @@ async def test_a_refused_standings_post_stops_the_queue_and_a_discard_says_what_
     assert OLD_STANDINGS in league.channel(STANDINGS_CHANNEL).messages
     [line] = [line for line in league.bot.log_channel.sent
               if "| /results standings sync |" in line]
-    assert line.startswith("Admin (`<@4242>`) | /results standings sync | Incomplete")
+    assert line.startswith("`Admin` (`<@4242>`) | /results standings sync | Incomplete")
 
 
 @pytest.mark.parametrize("refused", [
@@ -407,7 +407,7 @@ async def test_a_standings_sync_s_reply_names_the_standings_pictures_drawn_with_
     assert told.startswith("✅ Standings for **Pro** synced to the standings channel."), told
     assert told.count("⚠️ **Image notices**") == 1, told
     assert "\n\n⚠️ **Image notices**\n" in told, told
-    opening = "Admin (`<@4242>`) | `/results standings sync` | Image render notices — "
+    opening = "`Admin` (`<@4242>`) | `/results standings sync` | Image render notices — "
     held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)
             if line.startswith(opening)]
     assert held, league.bot.log_channel.sent

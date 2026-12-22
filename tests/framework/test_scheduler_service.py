@@ -65,7 +65,7 @@ async def test_a_job_scheduled_from_an_admitted_interaction_finds_no_member_to_w
 
     async def _close_signups(_key: int) -> None:
         found.append(answering_now())
-        await bot.output_router.post_log("Admin (<@4242>) | signups closed | Success")
+        await bot.output_router.post_log("`Admin` (<@4242>) | signups closed | Success")
         ran.set()
 
     service.register_timer("signup.close_timer", _close_signups)

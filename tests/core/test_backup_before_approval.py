@@ -45,6 +45,7 @@ async def _offer(cog, interaction, deadline):
 
 def _cog(*, test_mode: bool = True, db_path: str = ":memory:"):
     cog = SimpleNamespace(bot=MagicMock())
+    cog.bot.member.display_name = "Alex"
     cog.bot.db_path = db_path
     cog.bot.config_service.get_server_config = AsyncMock(
         return_value=SimpleNamespace(test_mode_active=test_mode)
@@ -65,6 +66,7 @@ def _interaction():
     the message its buttons are on answers it, as Discord's does."""
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
+    interaction.user.display_name = "Alex"
     answered = {"done": False}
 
     async def _answer(*_args, **_kwargs):

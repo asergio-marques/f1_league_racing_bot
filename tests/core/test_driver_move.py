@@ -364,18 +364,18 @@ async def _lewis_seats(league):
 _STANDING = {101: ("Pro", "Ferrari", True), 102: ("Pro", "Ferrari", True),
              103: ("Am", "McLaren", True)}
 
-_ADMIN = "Admin (`<@77>`)"
+_ADMIN = "`Admin` (`<@77>`)"
 
 
 def _moving(name: str, team: str = "McLaren F1 Team", division: str = "Am") -> str:
     """How the queue words `/driver move` of *name* into *team* of *division*."""
-    return f"Moving **{name}** to **{team}** in **{division}**"
+    return f"Moving **`{name}`** to **{team}** in **{division}**"
 
 
 def _moved(name: str) -> str:
     """`/driver move`'s reply once saved, word for word, as today."""
     return (
-        f"✅ Moved **{name}** from **Scuderia Ferrari** in **Pro** to **McLaren F1 Team** in "
+        f"✅ Moved **`{name}`** from **Scuderia Ferrari** in **Pro** to **McLaren F1 Team** in "
         "**Am**."
     )
 
@@ -385,7 +385,7 @@ def _move_line(name: str, user_id: int) -> str:
     as every change on the queue names them."""
     return (
         f"{_ADMIN} | /driver move | Success\n"
-        f"  user: {name} (`<@{user_id}>`)\n"
+        f"  user: `{name}` (`<@{user_id}>`)\n"
         "  from: Scuderia Ferrari, Pro\n"
         "  to: McLaren F1 Team, Am"
     )
@@ -414,7 +414,7 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
     """The core specification's placements and its record of what changed. The season is
     ongoing; Lewis sits at Ferrari in Pro, holding Pro's role and Ferrari's. The league admin
     Admin (77) runs `/driver move` of Lewis from Pro into McLaren in Am. They are answered at once
-    with the queue's acknowledgement, "Moving **Lewis** to **McLaren F1 Team** in **Am**", naming
+    with the queue's acknowledgement, "Moving **`Lewis`** to **McLaren F1 Team** in **Am**", naming
     its first job, and nothing is moved, no role touched and no lineup posted until the queue runs
     the change, of kind `core.driver_move`. Once it has, Lewis sits at McLaren in Am, still
     confirmed, and every other driver where they sat; one audit entry, `DRIVER_MOVE`, by Admin, on
@@ -512,7 +512,7 @@ async def test_a_failed_driver_move_moves_nothing(tmp_path):
     entry. Nothing of the move is saved, the move, its audit entry and its line being one save:
     every driver sits where they sat, no audit entry is written, the log channel holds no success
     line, no role is touched on Discord and no lineup posted. The league's lane stops at the job.
-    Once a league admin discards the stopped job, the reply says "Nothing was moved: **Lewis**
+    Once a league admin discards the stopped job, the reply says "Nothing was moved: **`Lewis`**
     stays where they were. Run `/driver move` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, LEWIS, PRO
@@ -534,7 +534,7 @@ async def test_a_failed_driver_move_moves_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was moved: **Lewis** stays where they were. Run `/driver move` again."
+        "Nothing was moved: **`Lewis`** stays where they were. Run `/driver move` again."
     )
     assert await stopped_job(league.db_path) is None
 

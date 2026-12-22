@@ -190,7 +190,7 @@ async def test_a_rounds_sync_is_acknowledged_and_updated_with_synced(tmp_path):
     )
     [line] = [line for line in league.bot.log_channel.sent
               if "| /results rounds sync |" in line]
-    assert line.startswith("Admin (`<@4242>`) | /results rounds sync | Success\n")
+    assert line.startswith("`Admin` (`<@4242>`) | /results rounds sync | Success\n")
     assert "division: Pro" in line
     [new] = league.sent_to(RESULTS_CHANNEL)
     assert set(league.channel(RESULTS_CHANNEL).messages) == {new}
@@ -332,7 +332,7 @@ async def test_a_rounds_sync_s_reply_names_the_session_picture_drawn_with_notice
             if SESSION_NOTICE in line]
     assert len(held) == 1, league.bot.log_channel.sent
     n, line = held[0]
-    opening = "Admin (`<@4242>`) | `/results rounds sync` | Image render notices — "
+    opening = "`Admin` (`<@4242>`) | `/results rounds sync` | Image render notices — "
     assert line.startswith(opening), line
     label, grouped = line.removeprefix(opening).split(":\n", 1)
     assert grouped.splitlines()[:2] == [
@@ -413,7 +413,7 @@ async def test_a_rounds_sync_with_a_discarded_table_says_what_was_not_synced(tmp
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
     [line] = [line for line in league.bot.log_channel.sent
               if "| /results rounds sync |" in line]
-    assert line.startswith("Admin (`<@4242>`) | /results rounds sync | Incomplete")
+    assert line.startswith("`Admin` (`<@4242>`) | /results rounds sync | Incomplete")
 
 
 OLD_CANCELLED_LINE = 8820

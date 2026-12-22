@@ -45,7 +45,7 @@ from tests.support.setup_rounds import acknowledged
 from tests.support.undecorate import undecorate
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 RACER = "4242"
@@ -157,7 +157,7 @@ _YES_NO = {True: "yes", False: "no"}
 def _doing(value: bool, name: str = "Racer") -> str:
     """The queue's acknowledgement of the change, naming the driver and the flag asked for as
     "yes" or "no", never True or False (#803)."""
-    return f"Setting **{name}**'s former-driver flag to **{_YES_NO[value]}**"
+    return f"Setting **`{name}`**'s former-driver flag to **{_YES_NO[value]}**"
 
 
 @pytest.mark.parametrize(
@@ -181,14 +181,14 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     always has; in the fifth the driver is instead Ghost, a fake driver at Not Signed Up with no
     member behind it, named by its mention. Admin (77) runs
     `/test-mode set-former-driver` for the driver with *value*. They are answered at once with the
-    queue's acknowledgement, "Setting **<name>**'s former-driver flag to **<value>**", the value
+    queue's acknowledgement, "Setting **`<name>`**'s former-driver flag to **<value>**", the value
     as "yes" or "no", never True or False (#803), naming its first job, and nothing is written until the queue runs the change, of kind
     `core.test_mode_former_driver`. Once it has, the driver's flag reads *value*; one audit entry,
     `TEST_FORMER_DRIVER_FLAG_SET`, by Admin, on no division, stamped with the queue's clock, names
     the driver (Ghost by its test name) and the account the driver holds now (the one moved to, in
     the third case) and records the flag before and after; the reply reads
     "✅ former-driver flag updated.", in words, never the column's name "former_driver", naming the
-    driver and both values as "yes" or "no", never True or False; and the log channel holds the success line once, naming
+    driver in code and both values as "yes" or "no", never True or False; and the log channel holds the success line once, naming
     the driver and mentioning the account the driver holds now, and giving the flag in words,
     "yes" or "no", with the value it replaced, or alone where it already read *value* (#803)."""
     fake = named_by == "fake driver"
@@ -229,14 +229,14 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     )]
     assert last_said(interaction) == (
         "✅ former-driver flag updated.\n"
-        f"   User     : {name}\n"
+        f"   User     : `{name}`\n"
         f"   Old value: {_YES_NO[former]}\n"
         f"   New value: {_YES_NO[value]}"
     )
     was = "" if former == value else f" (was {_YES_NO[former]})"
     assert _lines(league) == [
         f"{_NAMED} | /test-mode set-former-driver | Success\n"
-        f"  user: {name} (`<@{held}>`)\n"
+        f"  user: `{name}` (`<@{held}>`)\n"
         f"  former driver: {_YES_NO[value]}{was}"
     ]
 
@@ -384,7 +384,7 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     runs the change. The flag is not saved either, the flag and its audit entry being one save: it
     is still false, no audit entry stands and the log channel holds no success line. The league's
     lane stops at the job. Once a league admin discards the stopped job, Admin's reply says
-    "Nothing was changed: **Racer**'s former-driver flag is still **no**. Run
+    "Nothing was changed: **`Racer`**'s former-driver flag is still **no**. Run
     `/test-mode set-former-driver` again.", the flag in words, never True or False; and the lane
     is clear."""
     from tests.support.change_queue import discard_job
@@ -405,7 +405,7 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     await discard_job(league.bot)
 
     assert last_said(interaction) == (
-        "Nothing was changed: **Racer**'s former-driver flag is still **no**. "
+        "Nothing was changed: **`Racer`**'s former-driver flag is still **no**. "
         "Run `/test-mode set-former-driver` again."
     )
     assert await _flags(league.db_path) == [False]

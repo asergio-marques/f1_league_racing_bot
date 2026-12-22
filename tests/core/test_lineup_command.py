@@ -19,7 +19,7 @@ GUILD = object()
 
 #: The member who ran `/team lineup` and the command, handed on to each division's drawing so
 #: that the log entry holding a picture's notices opens with both.
-COMMANDED = {"named": "Alex (<@4242>)", "what": "`/team lineup`"}
+COMMANDED = {"named": "`Alex` (<@4242>)", "what": "`/team lineup`"}
 
 
 def _divisions(*ids: int) -> list:
@@ -60,7 +60,7 @@ async def test_every_division_is_drawn_in_order_and_released_once_done(tmp_path)
         assert drawing.discarded == []
 
     assert drawing.drawn_for_command == [1, 2, 3]
-    assert drawing.commanded == [("Alex (<@4242>)", "`/team lineup`")] * 3
+    assert drawing.commanded == [("`Alex` (<@4242>)", "`/team lineup`")] * 3
     assert drawing.drawn == []
     assert drawing.discarded == list(pictures.values())
 

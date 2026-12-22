@@ -77,10 +77,11 @@ from leaguebot.core.utils.channel_guard import league_admin_only, changes_nothin
 from leaguebot.core.utils.input_validator import parse_user_mention
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.utils.messages import chunk_message, paginate_fenced
+from leaguebot.utils.messages import as_written, chunk_message, paginate_fenced
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
 from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView, ConfirmOrKeepView
 from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.core.utils.roster_import import format_roster_errors as _format_roster_errors
 from leaguebot.core.utils.roster_import import (
     format_sign_up_errors as _format_sign_up_errors,
@@ -252,7 +253,7 @@ class TestModeCog(commands.Cog):
         await interaction.followup.send(outcome.reply, ephemeral=True)
         if outcome.status is AdvanceStatus.ASKED:
             await self.bot.output_router.post_log(
-                f"{interaction.user.display_name} (<@{interaction.user.id}>) | /test-mode advance | Success\n"
+                f"{interaction_member(interaction)} | /test-mode advance | Success\n"
                 f"{outcome.log}",
             )
 
@@ -525,7 +526,7 @@ class TestModeCog(commands.Cog):
             ephemeral=True,
         )
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /test-mode backup save | Success\n"
+            f"{interaction_member(interaction)} | /test-mode backup save | Success\n"
             f"  size: {state.size_bytes // 1024} KB",
         )
         log.info(
@@ -556,7 +557,8 @@ class TestModeCog(commands.Cog):
             return
 
         locked = backup_service.set_lock(
-            db_path, who=interaction.user.display_name, now=self.bot.change_queue.now()
+            db_path, who=as_written(interaction.user.display_name),
+            now=self.bot.change_queue.now()
         )
         await interaction.followup.send(
             "🔒 Locked. `/test-mode backup save` will refuse to overwrite it until you "
@@ -566,7 +568,7 @@ class TestModeCog(commands.Cog):
             ephemeral=True,
         )
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /test-mode backup lock | Success\n"
+            f"{interaction_member(interaction)} | /test-mode backup lock | Success\n"
             f"  backup: {'locked' if locked else 'unlocked'}",
         )
 
@@ -1089,7 +1091,7 @@ class _ConfirmRestoreView(ConfirmOrKeepView):
             ephemeral=True,
         )
         await bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | "
+            f"{interaction_member(interaction)} | "
             "/test-mode backup restore | Success\n"
             "  restore: staged; the bot must be restarted to come back on it",
         )

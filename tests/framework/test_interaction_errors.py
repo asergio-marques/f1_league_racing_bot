@@ -29,6 +29,7 @@ USER = 4242
 def _interaction(*, done: bool = False, command_name: str | None = "season approve"):
     interaction = MagicMock()
     interaction.user.id = USER
+    interaction.user.display_name = "Alex"
     interaction.response.is_done = MagicMock(return_value=done)
     interaction.response.send_message = AsyncMock()
     interaction.followup.send = AsyncMock()
@@ -111,7 +112,7 @@ async def test_a_failure_names_the_member_by_display_name_and_mention():
     await report_failure(interaction, KeyError("x"), what="`/season approve`")
 
     interaction.client.output_router.post_log.assert_awaited_once_with(
-        f"❌ `/season approve` failed for Alex (<@{USER}>) — the bot hit an internal fault. "
+        f"❌ `/season approve` failed for `Alex` (<@{USER}>) — the bot hit an internal fault. "
         "The details are in the host's log."
     )
 

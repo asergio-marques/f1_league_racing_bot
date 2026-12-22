@@ -89,9 +89,9 @@ from tests.support.season_league import (
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 COMPLETED = "✅ Season marked as complete."
-SUCCESS = "Admin (`<@77>`) | /season complete | Success\n  season: Season #3"
-INCOMPLETE = "Admin (`<@77>`) | /season complete | Incomplete"
-REFUSAL = "⛔ `/season complete` refused for Admin (`<@77>`) — "
+SUCCESS = "`Admin` (`<@77>`) | /season complete | Success\n  season: Season #3"
+INCOMPLETE = "`Admin` (`<@77>`) | /season complete | Incomplete"
+REFUSAL = "⛔ `/season complete` refused for `Admin` (`<@77>`) — "
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
 ACK = (
     "⏳ Completing season 3. This message will be updated when it is done; if it takes longer, "
@@ -2228,7 +2228,7 @@ async def test_the_season_s_close_returns_every_driver_signing_up_in_one_save_or
         assert _not_done(reply(interaction)) == [WINDOW_OPEN]
         command, status = CLOSING_LINE[end]
         [line] = [each for each in _log_lines(league) if f"| {command} | " in each]
-        assert line.startswith(f"Admin (`<@77>`) | {command} | {status}"), line
+        assert line.startswith(f"`Admin` (`<@77>`) | {command} | {status}"), line
         assert [each.split("  not done: ", 1)[1] for each in line.splitlines()
                 if each.startswith("  not done: ")] == [WINDOW_OPEN]
         return

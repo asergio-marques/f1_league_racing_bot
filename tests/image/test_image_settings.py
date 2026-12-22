@@ -61,7 +61,7 @@ from tests.support.settings_league import (
 from tests.support.undecorate import undecorate
 
 #: The member as a saved log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 #: What a daily job that cannot be armed says became of the change (image :132): stored, and
 #: scheduled at the next start with the module on or at the module's next switch-on.
 DAILY_JOB_NOT_SCHEDULED = (

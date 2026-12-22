@@ -96,6 +96,8 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
+from leaguebot.framework.utils.member_names import member_named
+from leaguebot.utils.messages import as_written
 
 DRIVER_ASSIGN_BULK = "core.driver_assign_bulk"
 
@@ -152,7 +154,8 @@ async def _judged(
             )
         if profile_id is None and not signup_off:
             faults[line["line"]] = (
-                f"Line {line['line']}: No driver profile found for **{line['driver_name']}**."
+                f"Line {line['line']}: No driver profile found for "
+                f"**{as_written(line['driver_name'])}**."
             )
             continue
         seated = profile_id is not None and await holds_confirmed_seat_on(
@@ -166,8 +169,8 @@ async def _judged(
             continue
         if not seated and stage not in PLACEMENT_STAGES:
             faults[line["line"]] = (
-                f"Line {line['line']}: **{line['driver_name']}** holds no confirmed seat, and is "
-                "placed only while the season is in placements, or mid-season while the drivers "
+                f"Line {line['line']}: **{as_written(line['driver_name'])}** holds no confirmed "
+                "seat, and is placed only while the season is in placements, or mid-season while the drivers "
                 "of a closed signup window are being placed."
             )
             continue
@@ -303,7 +306,7 @@ def driver_assign_bulk_change(
         line = (
             f"{ctx.named} | {ASSIGN_BULK_COMMAND} | Success\n  placed: {len(placed)}"
             + "".join(
-                f"\n  {each['driver_name']} (<@{each['discord_user_id']}>) → "
+                f"\n  {member_named(each['driver_name'], each['discord_user_id'])} → "
                 f"{each['team_full_name']} in {each['division_name']}"
                 + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed

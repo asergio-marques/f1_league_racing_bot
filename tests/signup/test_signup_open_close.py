@@ -554,7 +554,7 @@ async def test_opening_with_a_close_time_states_it_in_the_line_and_the_audit_row
     armed = (await SignupModuleService(db_path).get_config()).close_at
     assert armed is not None
     [line] = _lines(cog)
-    assert line.startswith("Manager (`<@42>`) | /signup open | Success")
+    assert line.startswith("`Manager` (`<@42>`) | /signup open | Success")
     stamp = f"<t:{int(datetime.fromisoformat(armed).timestamp())}:F>"
     assert f"\n  tracks: {track['name']}" in line, line
     assert f"\n  close time: {stamp}" in line, line
@@ -660,7 +660,7 @@ async def test_every_signup_open_refusal_reaches_the_log_channel(
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
     assert "/signup open" in line
-    assert "refused for Manager (`<@42>`)" in line
+    assert "refused for `Manager` (`<@42>`)" in line
 
 
 # ---------------------------------------------------------------------------
@@ -1069,7 +1069,7 @@ async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     first, *beneath = line.splitlines()
     assert first.startswith("↩️ ")
     assert "/signup close" in first
-    assert first.endswith("cancelled by Manager (`<@42>`)")
+    assert first.endswith("cancelled by `Manager` (`<@42>`)")
     assert any("Signups remain open." in text for text in beneath)
     assert any("/signup close" in text and "again" in text for text in beneath)
 
@@ -1096,7 +1096,7 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     first, *beneath = line.splitlines()
     assert first.startswith("⌛ ")
     assert "/signup close" in first
-    assert first.endswith("lapsed unconfirmed (started by Manager (`<@42>`))")
+    assert first.endswith("lapsed unconfirmed (started by `Manager` (`<@42>`))")
     assert any("Signups remain open." in text for text in beneath)
     assert panel_closings(asked.edit_original_response) == [CLOSE_LAPSED]
     lapse = line.removesuffix("\n" + chr(0x2015) * 36).replace("`<@42>`", "<@42>")
@@ -1120,7 +1120,7 @@ async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_
     assert "⛔ Not your action." in _replied(press)
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
-    assert line.startswith("⛔ `/signup close` refused for Sam (`<@43>`)")
+    assert line.startswith("⛔ `/signup close` refused for `Sam` (`<@43>`)")
     assert await _close_changes(db_path) == []
     assert await _is_open(db_path)
     assert panel_closings(press.response.edit_message) == []
@@ -1141,7 +1141,7 @@ async def test_a_close_confirmation_answers_one_press_only(tmp_path):
     assert "ℹ️ This confirmation has already been answered." in _replied(second)
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
-    assert "refused for Manager (`<@42>`)" in line
+    assert "refused for `Manager` (`<@42>`)" in line
     assert len(await _close_changes(db_path)) == 1
 
 
@@ -1188,7 +1188,7 @@ async def test_confirming_a_close_whose_window_has_changed_is_refused(tmp_path, 
         assert text in replied
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
-    assert line.startswith("⛔ `/signup close` refused for Manager (`<@42>`)")
+    assert line.startswith("⛔ `/signup close` refused for `Manager` (`<@42>`)")
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT current_state FROM driver_profiles")
         assert [row[0] for row in await cursor.fetchall()] == ["PENDING_SIGNUP_COMPLETION"]

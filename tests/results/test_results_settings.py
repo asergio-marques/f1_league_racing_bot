@@ -43,7 +43,7 @@ from tests.support.settings_league import (
 from tests.support.undecorate import undecorate
 
 #: The member as a saved log line names them, the mention wrapped so it notifies nobody.
-NAMED = f"Admin (`<@{MEMBER_ID}>`)"
+NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
 CONFIG = "Standard"
 SEASON_ID = 1
 PRO = 11

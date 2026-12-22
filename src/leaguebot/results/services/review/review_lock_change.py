@@ -48,6 +48,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.results.services.review.review_prompts import channel_in_penalty_review_on
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, delete_message_step
 from leaguebot.results.services.submission.submission_steps import post_step
+from leaguebot.utils.messages import as_written
 
 KIND = "results.review.lock"
 CLEAR_KIND = "results.review.lock.clear"
@@ -67,7 +68,7 @@ _WRITES = ("review_lock_warnings",)
 
 def _warning_text(display_name: str) -> str:
     return (
-        f"❌ **{display_name}** this channel is locked during penalty review."
+        f"❌ **{as_written(display_name)}** this channel is locked during penalty review."
         " Please use the buttons above."
     )
 

@@ -35,7 +35,7 @@ from tests.support.undecorate import undecorate
 
 
 ACTOR_ID = 77
-_NAMED = f"Admin (`<@{ACTOR_ID}>`)"
+_NAMED = f"`Admin` (`<@{ACTOR_ID}>`)"
 
 ALPHA, BETA, GAMMA = "9000000000000000001", "9000000000000000002", "9000000000000000003"
 

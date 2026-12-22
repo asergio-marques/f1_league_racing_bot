@@ -58,7 +58,7 @@ async def test_every_season_abort_refusal_is_recorded(stage, reply):
     what was refused and why. The admin Admin (id 42) runs /season abort with no season: they
     get today's reply word for word and nothing else, no panel, nothing is asked of the change
     queue, and the log channel gets exactly one line,
-    "⛔ `/season abort` refused for Admin (<@42>) — " and the reply's words."""
+    "⛔ `/season abort` refused for `Admin` (<@42>) — " and the reply's words."""
     cog = _cog(stage)
     interaction = _interaction()
     interaction.user.display_name = "Admin"
@@ -73,7 +73,7 @@ async def test_every_season_abort_refusal_is_recorded(stage, reply):
     assert replies == [reply]
     cog.bot.change_queue.ask.assert_not_awaited()
     logged = [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
-    assert logged == [f"\u26d4 `/season abort` refused for Admin (<@42>) \u2014 {reply[2:]}"]
+    assert logged == [f"\u26d4 `/season abort` refused for `Admin` (<@42>) \u2014 {reply[2:]}"]
 
 
 # ---------------------------------------------------------------------------
@@ -187,8 +187,8 @@ async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort, is offered its
     panel, and either presses "Keep it" or leaves the panel to lapse. Kept, the panel closes
     reading "↩️ Kept. Season 2 still stands." and the log channel records "↩️ `/season abort`
-    cancelled by Admin (<@42>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the
-    log records "⌛ `/season abort` lapsed unconfirmed (started by Admin (<@42>))". Either way
+    cancelled by `Admin` (<@42>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the
+    log records "⌛ `/season abort` lapsed unconfirmed (started by `Admin` (<@42>))". Either way
     nothing is asked of the change queue."""
     cog, interaction, _text, view = await _offered(tmp_path)
 
@@ -197,12 +197,12 @@ async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
         expected, line = "↩️ Kept. Season 2 still stands.", (
-            "↩️ `/season abort` cancelled by Admin (<@42>)")
+            "↩️ `/season abort` cancelled by `Admin` (<@42>)")
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
         expected, line = "⏱️ This confirmation lapsed.", (
-            "⌛ `/season abort` lapsed unconfirmed (started by Admin (<@42>))")
+            "⌛ `/season abort` lapsed unconfirmed (started by `Admin` (<@42>))")
     await _settle()
 
     assert closed.kwargs["content"].startswith(expected), closed

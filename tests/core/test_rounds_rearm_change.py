@@ -47,8 +47,8 @@ AM_ROUNDS = tuple(round_id(AM, number) for number in range(1, 5))
 ROUNDS_KIND = "season.rounds.rearm"
 REARM_KIND = "season.round.rearm"
 MANAGER_ID = 78
-MANAGER_NAMED = "Manager (`<@78>`)"
-ADMIN_NAMED = "Admin (`<@77>`)"
+MANAGER_NAMED = "`Manager` (`<@78>`)"
+ADMIN_NAMED = "`Admin` (`<@77>`)"
 #: Each form's command, as the log channel names it, and who asks it.
 COMMANDS = {"division": ("/round rearm", MANAGER_NAMED), "season": ("/season rearm", ADMIN_NAMED)}
 #: What the reply says of a request whose reading of the rounds a league admin discarded.

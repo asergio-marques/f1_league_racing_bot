@@ -393,7 +393,7 @@ async def test_a_round_nobody_was_called_to_opens_no_pardon_form(tmp_path):
     (line,) = _logged(state)
     assert line.startswith("⛔ the “🏳️ Attendance Pardon” button"), line
     assert line.endswith(
-        f" refused for Alex (<@{STEWARD_ID}>) — {replied.removeprefix('❌ ')}"
+        f" refused for `Alex` (<@{STEWARD_ID}>) — {replied.removeprefix('❌ ')}"
     ), line
     assert state.staged_pardons == []
 
@@ -512,7 +512,7 @@ async def test_the_pardon_line_names_the_steward(tmp_path):
 
     lines = _logged(state)
     assert len(lines) == 1, lines
-    assert lines[0].startswith(f"Alex (<@{STEWARD_ID}>) | ATTENDANCE_PARDON_STAGED"), lines[0]
+    assert lines[0].startswith(f"`Alex` (<@{STEWARD_ID}>) | ATTENDANCE_PARDON_STAGED"), lines[0]
     assert "pardon: No-RSVP" in lines[0]
     assert "NO_RSVP" not in lines[0]
     assert f"<@{DRIVER_USER_ID}>" in lines[0]
@@ -958,4 +958,4 @@ async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed
     reason = replied.splitlines()[0].removeprefix("❌ ")
     (line,) = _logged(state)
     assert line.startswith("⛔ the “Attendance Pardon” form"), line
-    assert line.endswith(f" refused for Alex (<@{STEWARD_ID}>) — {reason}"), line
+    assert line.endswith(f" refused for `Alex` (<@{STEWARD_ID}>) — {reason}"), line
