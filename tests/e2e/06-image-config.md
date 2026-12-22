@@ -263,65 +263,65 @@ command checks the file it names. A filename is always a file **inside** the con
 
     **Expect:**
     - **Reply**, seen by you alone, in several messages where it passes 2000 characters:
-    ```
-    **Image module configuration**
+      ```
+      **Image module configuration**
 
-    Rasteriser: ✅ Inkscape found
+      Rasteriser: ✅ Inkscape found
 
-    **Templates**
-      Directory: `resources/league/e2e/templates`
-      ✅ Calendar: `e2e_calendar_template.svg`
-      ✅ Lineup: `e2e_lineup_template.svg`
-      ✅ Results — qualifying: `e2e_results_qualifying_template.svg`
-      ✅ Results — race: `e2e_results_race_template.svg`
-      ✅ Standings — drivers: `e2e_standings_drivers_template.svg`
-      ✅ Standings — constructors: `e2e_standings_constructors_template.svg`
-      ✅ Attendance sheet: `e2e_attendance_template.svg`
-      ✅ Check-in call: `e2e_rsvp_template.svg`
-      ✅ Weather — phase 1: `e2e_weather_p1_template.svg`
-      ✅ Weather — phase 2 (non-sprint): `e2e_weather_p2_template.svg`
-      ✅ Weather — phase 3 (non-sprint): `e2e_weather_p3_template.svg`
-      ✅ Weather — phase 2 (sprint): `e2e_weather_p2_sprint_template.svg`
-      ✅ Weather — phase 3 (sprint): `e2e_weather_p3_sprint_template.svg`
-      ✅ Weather — mystery notice: `e2e_weather_mystery_template.svg`
-      ✅ Verdicts: `e2e_verdicts_template.svg`
-      ✅ Verdict banner: `e2e_verdict_banner_template.svg`
+      **Templates**
+        Directory: `resources/league/e2e/templates`
+        ✅ Calendar: `e2e_calendar_template.svg`
+        ✅ Lineup: `e2e_lineup_template.svg`
+        ✅ Results — qualifying: `e2e_results_qualifying_template.svg`
+        ✅ Results — race: `e2e_results_race_template.svg`
+        ✅ Standings — drivers: `e2e_standings_drivers_template.svg`
+        ✅ Standings — constructors: `e2e_standings_constructors_template.svg`
+        ✅ Attendance sheet: `e2e_attendance_template.svg`
+        ✅ Check-in call: `e2e_rsvp_template.svg`
+        ✅ Weather — phase 1: `e2e_weather_p1_template.svg`
+        ✅ Weather — phase 2 (non-sprint): `e2e_weather_p2_template.svg`
+        ✅ Weather — phase 3 (non-sprint): `e2e_weather_p3_template.svg`
+        ✅ Weather — phase 2 (sprint): `e2e_weather_p2_sprint_template.svg`
+        ✅ Weather — phase 3 (sprint): `e2e_weather_p3_sprint_template.svg`
+        ✅ Weather — mystery notice: `e2e_weather_mystery_template.svg`
+        ✅ Verdicts: `e2e_verdicts_template.svg`
+        ✅ Verdict banner: `e2e_verdict_banner_template.svg`
 
-      _Checked to layer 3 (Resolution, Catalogue conformance, Bounds declaration). Not yet checked: 4 Trial render._
+        _Checked to layer 3 (Resolution, Catalogue conformance, Bounds declaration). Not yet checked: 4 Trial render._
 
-    **Asset directories**
-      ✅ Circuit images: `resources/league/tracks`
-      ✅ Team badges: `resources/league/teams`
-      ✅ Nationality flags: `resources/league/flags`
-      ✅ Driver portraits: `resources/league/drivers`
-      ✅ Markers and result marks: `resources/league/markers`
-      ✅ Weather icons: `resources/league/weather`
-      ✅ Tyre compounds: `resources/league/tyres`
-      ✅ Division logos: `resources/league/division-logos`
+      **Asset directories**
+        ✅ Circuit images: `resources/league/tracks`
+        ✅ Team badges: `resources/league/teams`
+        ✅ Nationality flags: `resources/league/flags`
+        ✅ Driver portraits: `resources/league/drivers`
+        ✅ Markers and result marks: `resources/league/markers`
+        ✅ Weather icons: `resources/league/weather`
+        ✅ Tyre compounds: `resources/league/tyres`
+        ✅ Division logos: `resources/league/division-logos`
 
-    **Presentation**
-      Time zone: `UTC`
-      Clock: 24-hour (14:30)
-      Date format: Sun 14 Jun 2026
-      Fastest-lap colour: `#A020F0`
-      Nationality switch: `on`
+      **Presentation**
+        Time zone: `UTC`
+        Clock: 24-hour (14:30)
+        Date format: Sun 14 Jun 2026
+        Fastest-lap colour: `#A020F0`
+        Nationality switch: `on`
 
-    **Per-tier colours**
-      Enabled: `off`
-      No tier has a colour set.
+      **Per-tier colours**
+        Enabled: `off`
+        No tier has a colour set.
 
-    **Output aspects**
-      ✅ Calendar
-      ✅ Lineup
-      ✅ Session results
-      ✅ Standings
-      ✅ Attendance sheet
-      ✅ Check-in call
-      ✅ Weather forecasts
-      ✅ Verdicts
-      ✅ Verdict banner
-    ```
-    The view does not show the driver portrait settings.
+      **Output aspects**
+        ✅ Calendar
+        ✅ Lineup
+        ✅ Session results
+        ✅ Standings
+        ✅ Attendance sheet
+        ✅ Check-in call
+        ✅ Weather forecasts
+        ✅ Verdicts
+        ✅ Verdict banner
+      ```
+      The view does not show the driver portrait settings.
     - **Log:** nothing; it is a view.
 
 ---
@@ -348,20 +348,20 @@ a warning, because whatever it lacks falls back to what the bot ships.
 **Setting one** — `/images config <command> directory:<value>` — answers, unless a step says
 otherwise:
 - **Reply:**
-    ```
-    ✅ **<Label>** set to `<value>`.
-    <what the folder is>
-    Searched: `<checkout>/<value>`
-    ```
-    where `<what the folder is>` is `✅ Resolves.` for a folder that is there,
-    `⚠️ Nothing is there yet — files placed there later will be picked up.` for one that is not,
-    and `⚠️ That path exists but is not a directory.` for a file.
+  ```
+  ✅ **<Label>** set to `<value>`.
+  <what the folder is>
+  Searched: `<checkout>/<value>`
+  ```
+  where `<what the folder is>` is `✅ Resolves.` for a folder that is there,
+  `⚠️ Nothing is there yet — files placed there later will be picked up.` for one that is not,
+  and `⚠️ That path exists but is not a directory.` for a file.
 - **Log:**
-    ```
-    <you> | /images config <command> | Success
+  ```
+  <you> | /images config <command> | Success
     <Label>: <value> (was <the folder it held>)
-    ```
-    where `<the folder it held>` is the row's shipped default until a step sets another.
+  ```
+  where `<the folder it held>` is the row's shipped default until a step sets another.
 
 **A notice of a fallback** in a preview sits under `  Artwork not supplied by the league ×<n>`; no
 line names the template by its key (`lineup_template`, `calendar_template`, …). A notice met once
@@ -731,7 +731,7 @@ per-tier colours are off. The next restore clears it.
       ```
       Each tier's palette is painted onto the background before it is measured; nothing on the
       race template takes the `accent` slot, so both tiers read alike.
-    - **Log:** the success line with `Fastest-lap colour: #00E676 (was #00FF00)` beneath it.
+    - **Log:** the success line with `Fastest-lap colour: #00E676 (was #202020)` beneath it.
 
     **Then do:** `/images test results division:Division 1 round:1`
 
