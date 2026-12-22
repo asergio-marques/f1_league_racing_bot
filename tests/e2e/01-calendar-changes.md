@@ -276,15 +276,15 @@ channel. This part needs one channel the Fixture does not hold.
 Division 1's round 1 is given its first forecast and its check-in call, three drivers answer, and
 then its circuit is changed: the forecast is withdrawn and the call taken down, its answers
 kept. The call is posted again only when it is advanced: under test mode its new moment is still
-a year off.
+years off.
 
 **What test mode cannot show here.** A track change is refused while the first forecast, drawn
 for the present circuit, still stands, and a format change while the second does — "stands"
 meaning that the phase would have run already were the round always at its new moment
-(`forecast_amendment.judge_forecasts`). That is judged by the real clock, and every round is a
-year ahead, so under test mode an advanced forecast never stands: the amendment withdraws it
+(`forecast_amendment.judge_forecasts`). That is judged by the real clock, and every round is
+years ahead, so under test mode an advanced forecast never stands: the amendment withdraws it
 instead. The same holds for a round's start: the refusal of a track or format change once the
-round has started cannot be reached with a round dated a year ahead.
+round has started cannot be reached with a round dated years ahead.
 
 14. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: Division 1's
     Phase 1 forecast in `#d1-weather`, then its check-in call in `#d1-rsvp`, both for Silverstone
@@ -378,9 +378,9 @@ round has started cannot be reached with a round dated a year ahead.
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
       Japan where `resources/league/flags/` holds it, else the packaged fallback flag. The
       notice of step 17 stays.
-    - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; then
+    - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; and
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Suzuka International Racing Course`
-      with its JSON, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
+      with its JSON, the two in either order, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
       the new circuit's parameters, not Silverstone's.
 
 19. **Do:** `/test-mode advance`
@@ -423,8 +423,8 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Reply:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
       calendar.
     - **Posts:**
-      - `#d2-calendar`: a new calendar, a picture with no text, round 3 covered by its
-        cancellation overlay; then the calendar posted at approval is deleted.
+      - `#d2-calendar`: a new calendar, a picture with no text, round 3 drawn dimmed
+        under its cancellation overlay, `CANCELLED` across it in red; then the calendar posted at approval is deleted.
       - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results`, `#d2-standings` or
         `#d2-attendance`: no call, forecast or result was out for the round, and its start is
         years away. No round of Division 2 has been raced, so neither its standings nor its

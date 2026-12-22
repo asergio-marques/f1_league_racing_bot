@@ -395,7 +395,7 @@ The team list is fixed, but a team's role is not.
     with `@Alpha Racing`. The **Shorthand** and **Full name** fields are not offered: the team
     list is fixed.
 
-    **Then do:** choose `@Lima Racing` in **Role**, and submit.
+    **Then do:** choose `@Lima Racing` in **Role**, typing its name to find it, and submit.
 
     **Expect:**
     - **Reply:**

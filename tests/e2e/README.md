@@ -51,6 +51,10 @@ Any of 01 to 07 may also be run alone, or in another order. The last two come la
 
 ## Restoring the base
 
+Where the last run ended by restoring the base, its closing start of the bot having logged
+`Started on a restored database.`, and nothing has been run since, the base is already in place:
+skip these steps.
+
 1. **Check that test mode is on:** `/test-mode backup status` answers. Every spec but the full season
    ends with it on, but a run broken off after its season was cancelled leaves it off, and the backup
    commands refuse. Only then, run `/season setup game_edition:25`, unless a season is already set
@@ -72,7 +76,9 @@ Any of 01 to 07 may also be run alone, or in another order. The last two come la
 Steps are numbered and grouped under headings. Each gives:
 
 - **Do:** the exact command with the exact option values, or the exact text to paste, or the
-  button to press.
+  button to press. It is ready to paste: no value is left for the tester to work out, and where a
+  step has many commands they stand together in one block, to copy in order. A long paste sent
+  again unchanged is named by the step that gives it.
 - **Expect:** what the bot answers, quoted **verbatim** from the string in `src/`:
   - **Reply** — the answer only you see;
   - **Posts** — what appears in each channel, by channel;

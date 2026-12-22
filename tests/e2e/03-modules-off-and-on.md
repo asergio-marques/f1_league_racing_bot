@@ -467,8 +467,8 @@ The nationality switch is not the image module's to govern by its own switch: wi
 the review still states it, under its image heading and alone. Season #2 has no points
 configuration attached, so the review withholds its question.
 
-24. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, then
-    `/module disable module_name:images`.
+24. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, and **reload Discord** once you
+    have read its reply, then `/module disable module_name:images`.
 
 25. **Do:** `/season config-review`
 
