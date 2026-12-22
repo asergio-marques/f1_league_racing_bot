@@ -75,7 +75,7 @@ magenta (`#FF00FF`).
    `e2e_<name>` whose heading rule is drawn green, and two files that are not usable templates:
 
    ```
-   CHECKOUT=$(pwd)
+   CHECKOUT=${CHECKOUT:-$(pwd)}
    mkdir -p "$CHECKOUT/resources/league/e2e/templates" && cd "$CHECKOUT/resources/league/e2e/templates"
    for f in ../../../defaults/templates/*_template.svg; do
      name=$(basename "$f")
@@ -417,7 +417,8 @@ nothing and raises no notice.
     box e2e/teams/fallback.svg 120 120 '#FF00FF'
     ```
 
-    (`box` and `CHECKOUT` as steps 3 and 4 set them; in a new shell, set them again.) Run no command.
+    (`box` and `CHECKOUT` as steps 3 and 4 set them; in a new shell, opened in the
+    checkout, set them again.) Run no command.
 
     **Do:** `/images test lineup division:Division 1`
 
