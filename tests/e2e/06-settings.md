@@ -101,7 +101,7 @@ them.
        Taken: <timestamp: the moment of 00-base.md step 38>
        Size: <size: as in 00-base.md step 38> KB
        Readable: yes
-       Locked: locked by <your display name> at <the moment of 00-base.md step 39, ISO 8601>
+       Locked: locked by `<your display name>` at <the moment of 00-base.md step 39, ISO 8601>
      ```
      A `Readable:` other than `yes`, or the reply
      ``📭 There is no saved backup. Take one with `/test-mode backup save`.``, means the base must
@@ -546,7 +546,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Reply:** ``⛔ You need **League Admin**, or Discord's **Administrator** permission, to change the bot's settings.``
     - **Log:** ``⛔ `/bot admin-role` refused for <helper> — You need **League Admin**, or Discord's **Administrator** permission, to change the bot's settings.``,
       and the same for `` `/bot manager-role` ``, `<helper>` being the helper's display name
-      and mention.
+      and mention, written as `<you>` is.
     - Nothing changed: the manager role is the league manager tier, and is no way into the
       settings that govern it.
 

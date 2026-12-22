@@ -86,9 +86,10 @@ Where a string carries a value — a size, a time, a mention, an id, a job numbe
 `<placeholder: what it should be>`. Where a reply is long or a picture, the spec quotes the parts
 that identify it (a title, a key line) and says so.
 
-`<you>` in a log line stands for your server display name followed by your mention:
-`Alex (<@4242>)`. In the log channel every mention is shown in code, so it names without
-notifying, and every line ends with a rule of `―` characters.
+`<you>` in a log line stands for your server display name, in code, followed by your mention:
+`` `Alex` (<@4242>) ``. In the log channel every mention is shown in code too, so it names without
+notifying, and every line ends with a rule of `―` characters. Backticks round a name inside a
+quoted string are the bot's own: Discord shows what they hold as code, and not the backticks.
 
 A step marked `> UNVERIFIED:` quotes something the author could not settle from `src/` alone.
 Settle it on the run and correct the step.

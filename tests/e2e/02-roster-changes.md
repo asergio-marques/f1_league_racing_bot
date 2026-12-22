@@ -104,7 +104,7 @@ server: delete it by hand at the end if you wish.
        Taken: <timestamp: the moment 00-base.md saved the backup>
        Size: <size: as 00-base.md saved it> KB
        Readable: yes
-       Locked: locked by <your display name> at <the moment 00-base.md locked the backup, ISO 8601>
+       Locked: locked by `<your display name>` at <the moment 00-base.md locked the backup, ISO 8601>
      ```
      A `Readable:` other than `yes`, or the reply
      ``📭 There is no saved backup. Take one with `/test-mode backup save`.``, means the base must
@@ -226,18 +226,18 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 10. **Do:** `/test-mode set-former-driver user:<@9000000000000000101> value:True`
 
     **Expect:**
-    - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **yes**`
+    - **Ack:** ``Setting **`Zoe Zimmer`**'s former-driver flag to **yes**``
     - **Then:**
       ```
       ✅ former-driver flag updated.
-         User     : Zoe Zimmer
+         User     : `Zoe Zimmer`
          Old value: no
          New value: yes
       ```
     - **Log:**
       ```
       <you> | /test-mode set-former-driver | Success
-        user: Zoe Zimmer (<@9000000000000000101>)
+        user: `Zoe Zimmer` (<@9000000000000000101>)
         former driver: yes (was no)
       ```
 
@@ -258,7 +258,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Log:**
       ```
       <you> | /test-mode roster remove | Success
-        driver: Yann Young (<@9000000000000000046>)
+        driver: `Yann Young` (<@9000000000000000046>)
       ```
 
 13. **Signing up, with the window closed.** **Do:** `/test-mode roster sign-up-bulk`, paste the
@@ -1078,7 +1078,7 @@ would show the old one's answers.
     - **Then:** `✅ Signup cancelled.`
     - **Posts** (Emil Engel's signup channel):
       ```
-      **Emil Engel** ❌ Your signup has been cancelled by **<your display name>**.
+      **Emil Engel** ❌ Your signup has been cancelled by **`<your display name>`**.
       This channel will be automatically deleted in 24 hours.
       ```
     - **Edits** (Emil Engel's signup channel): the welcome question loses its **Cancel Signup**
@@ -1172,12 +1172,12 @@ Each division holds the Fixture's eleven teams of two seats and a Reserve team, 
     | `9000000000000000069` | Xavier Xu | `Reserve` | Reserve |
 
     **Expect**, for each row:
-    - **Ack:** `Assigning **<Driver>** to **<Full name>** in **Division 1**`
-    - **Then:** `✅ Assigned **<Driver>** to **<Full name>** in **Division 1**.`
+    - **Ack:** ``Assigning **`<Driver>`** to **<Full name>** in **Division 1**``
+    - **Then:** ``✅ Assigned **`<Driver>`** to **<Full name>** in **Division 1**.``
     - **Log:**
       ```
       <you> | /driver assign | Success
-        user: <Driver> (<@<ID>>)
+        user: `<Driver>` (<@<ID>>)
         team: <Full name>
         division: Division 1
       ```
@@ -1237,7 +1237,7 @@ by `roster add` or `add-bulk`, is removed.
     - **Log:**
       ```
       <you> | /test-mode roster remove | Success
-        driver: Dirk Dekker (<@9000000000000000049>)
+        driver: `Dirk Dekker` (<@9000000000000000049>)
       ```
 
 ### Clearing a division
