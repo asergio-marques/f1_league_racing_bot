@@ -97,14 +97,57 @@ async def test_post_log_returns_none_when_the_channel_cannot_be_reached():
 @pytest.mark.parametrize("mention", ["<@123>", "<@!123>", "<@&123>"])
 async def test_every_mention_in_a_log_line_is_written_as_code(mention):
     """Named without notifying: the log channel mentions nobody (#362 builds the forms from the
-    shared ones, which also wraps `<@!123>`)."""
+    shared ones, which also wraps `<@!123>`). The line is also sent allowing no mention, so that
+    one the wrapping missed would notify nobody (#901)."""
     sent = []
-    bot = _bot(_channel(sent))
+    channel = _channel(sent)
+    bot = _bot(channel)
     router = OutputRouter(bot, bot.config_service, now=lambda: NOW)
 
     await router.post_log(f"{mention} did something")
 
     assert f"`{mention}`" in sent[0]
+    allowed = channel.send.await_args.kwargs["allowed_mentions"]
+    assert allowed.to_dict() == discord.AllowedMentions.none().to_dict()
+
+
+_WRAPPED_AGAIN = "#901: the log writer still wraps a mention that already stands in code"
+
+
+@pytest.mark.parametrize(
+    ("line", "written"),
+    [
+        pytest.param(
+            "`a<@123>b` (<@4242>) | /x | Success", "`a<@123>b` (`<@4242>`) | /x | Success",
+            id="a name holding a mention",
+            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
+        ),
+        pytest.param(
+            "``a`<@123>b`` (<@4242>) | /x | Success", "``a`<@123>b`` (`<@4242>`) | /x | Success",
+            id="a name holding a backtick and a mention",
+            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
+        ),
+        pytest.param(
+            "`<@123>` is out", "`<@123>` is out",
+            id="a mention already in code",
+            marks=pytest.mark.xfail(strict=True, reason=_WRAPPED_AGAIN),
+        ),
+        pytest.param(
+            "`/x` of <@4242> by `Alex`", "`/x` of `<@4242>` by `Alex`",
+            id="a mention between two spans",
+        ),
+    ],
+)
+async def test_a_mention_already_in_code_is_left_as_it_stands_in_a_log_line(line, written):
+    """A member nicknamed `a<@123>b` is named in code beside their own mention. The nickname is
+    left whole, a second pair of code marks inside it being what would break it up, while the
+    mention outside it is put in code as any other is."""
+    sent = []
+    bot = _bot(_channel(sent))
+
+    await OutputRouter(bot, bot.config_service, now=lambda: NOW).post_log(line)
+
+    assert sent[0].splitlines()[0] == written
 
 
 # ── The factory reset's closing line (#482) ───────────────────────────────

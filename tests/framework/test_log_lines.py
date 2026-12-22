@@ -195,6 +195,12 @@ async def test_record_abandoned_writes_each_standard_form_and_never_raises(case)
             "1: `` is unknown\n2: <@5> is out\n3: `` is unknown",
             id="between empty quotes on other lines",
         ),
+        pytest.param(
+            "`a<@5>b` (`<@5>`)", "`a<@5>b` (<@5>)", id="a name that holds a mention",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#901: a name in code that holds a mention still loses its code"
+            ),
+        ),
     ],
 )
 def test_a_quoted_mention_is_left_bare_and_a_name_in_code_is_kept(text, bared):
