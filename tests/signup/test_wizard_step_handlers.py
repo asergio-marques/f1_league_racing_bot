@@ -31,9 +31,6 @@ from types import SimpleNamespace
 
 import pytest
 
-#: Why a fake driver's typed teammate cannot be judged apart from a real driver's yet.
-_FAKE_NOT_TOLD = "#864: the judging is not told whether the driver is fake"
-
 # The league's teams as the wizard froze them at Sign Up: the full names a driver is offered,
 # and each team's shorthand, which a league manager types and a driver may type too (#381).
 FULL_NAMES = ["Alpha Racing", "Beta Racing", "Gamma Racing", "Delta Racing"]
@@ -247,7 +244,6 @@ def test_a_preferred_team_is_recorded_by_its_full_name_however_it_was_typed(wiza
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)
 def test_a_preferred_teammate_is_stored_as_typed(wizard):
     """A fake driver's teammate is typed, and kept as typed: it is free text, since a fake driver
     is no member of the server and may name another who is none. A real driver picks theirs."""
@@ -255,7 +251,6 @@ def test_a_preferred_teammate_is_stored_as_typed(wizard):
     assert answers["preferred_teammate"] == "Lewis"
 
 
-@pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)
 def test_no_preference_for_a_teammate_stores_nothing(wizard):
     """"No Preference" typed for a fake driver keeps no teammate."""
     answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "No Preference", fake=True))
@@ -392,8 +387,7 @@ _REFUSED_ANSWERS = [
     "state,step,typed,screenshot_required",
     [
         *_REFUSED_ANSWERS,
-        pytest.param("PREFERRED_TEAMMATE", "Preferred Teammate", "<@&987654321098765432>", False,
-                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
+        pytest.param("PREFERRED_TEAMMATE", "Preferred Teammate", "<@&987654321098765432>", False),
     ],
     ids=[f"{row[1]}: {row[2].strip() or 'blank'}"[:40] for row in _REFUSED_ANSWERS]
         + ["Preferred Teammate: a role mention"],
@@ -437,10 +431,8 @@ _ACCEPTED_ANSWERS = [
     "state,typed",
     [
         *_ACCEPTED_ANSWERS,
-        pytest.param("PREFERRED_TEAMMATE", "Max",
-                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
-        pytest.param("PREFERRED_TEAMMATE", "No preference",
-                     marks=pytest.mark.xfail(strict=True, reason=_FAKE_NOT_TOLD)),
+        pytest.param("PREFERRED_TEAMMATE", "Max"),
+        pytest.param("PREFERRED_TEAMMATE", "No preference"),
     ],
     ids=[f"{row[0].lower()}: {row[1]}" for row in _ACCEPTED_ANSWERS]
         + ["preferred_teammate: Max", "preferred_teammate: No preference"],

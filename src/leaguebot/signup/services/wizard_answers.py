@@ -1,10 +1,10 @@
 """A driver's answers in their signup channel on the change queue (#439, slice 6b, C81-C83).
 
 A typed answer is a turn on the lane of the driver's signup channel (``channel:<id>``). The signup
-cog marks the message ⏳ at once and asks `signup.answer`; a wizard button asks the same change
-with the press, acknowledged privately and updated. A message typed while an earlier answer still
-waits is turned away (`typed_turns`). Nothing waits in memory for the next answer: the wizard's
-row, the 24 hours' timer and the queue's records are the state.
+cog marks the message ⏳ at once and asks `signup.answer`; a wizard button, or the teammate menu,
+asks the same change with the press, acknowledged privately and updated. A message typed while an
+earlier answer still waits is turned away (`typed_turns`). Nothing waits in memory for the next
+answer: the wizard's row, the 24 hours' timer and the queue's records are the state.
 
 **The judging is pure.** `judge_answer` and `judge_button` read the wizard and what was typed or
 pressed and give the answers to keep (`Accepted`) or the refusal and the step its log line names
@@ -18,9 +18,9 @@ The jobs do: `judge` reads the wizard as it stands when the turn comes and plans
 keeps the answer and moves the wizard on (a save of the wizard's row alone, R3), `arm_inactivity`
 sets the 24 hours again from that moment, `show_next` posts the next question (taking typing away
 or giving it back in the same job) and `clear_mark` takes the ⏳ off. An answer to a question the
-wizard has moved past is refused when its turn comes, naming the step it was typed at. A button is
-judged by the change's check, so a refusal is the queue's: the press's acknowledgement is updated
-and one line records it.
+wizard has moved past is refused when its turn comes, naming the step it was typed at. A button or
+a pick is judged by the change's check, so a refusal is the queue's: the press's acknowledgement is
+updated and one line records it.
 
 **An answered question keeps only Cancel Signup.** A button answer the wizard took sends the id of
 the question its button sat on, and `take_answer_buttons`, right after the save, edits that
@@ -163,12 +163,13 @@ STEP_NAMES: dict[WizardState, str] = {
 }
 
 #: The questions answered by typing that also carry a button of their own, and the `custom_id` of
-#: that button (the teammate's No Preference, the notes' No Notes): a typed answer takes it off.
+#: that button (a fake driver's teammate and its No Preference, the notes and No Notes): a typed
+#: answer takes it off.
 _TYPED_WITH_BUTTONS = {
     WizardState.COLLECTING_PREFERRED_TEAMMATE: TEAMMATE_NO_PREFERENCE_ID,
     WizardState.COLLECTING_NOTES: NO_NOTES_ID,
 }
-#: The states a button answers alone, so that typing is taken away while they stand.
+#: The states a button or menu answers alone, so that typing is taken away while they stand.
 _BUTTON_ONLY = WizardService._BUTTON_ONLY_STATES
 #: The platforms and driver types a typed or pressed answer may name.
 _PLATFORMS = ["Steam", "EA", "Xbox", "PlayStation"]
@@ -263,10 +264,13 @@ def _teams_of(snapshot: Any) -> tuple[list[str], dict[str, str]]:
     return names, typed
 
 
-def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused:
+def judge_answer(
+    wizard: SignupWizardRecord, message: Any, *, fake: bool = False
+) -> Accepted | Refused:
     """Judge what the driver typed at the question their wizard asks.
 
-    *message* gives ``content`` and ``attachments``. Pure: the wizard is read and nothing is
+    *message* gives ``content`` and ``attachments``; *fake* says the driver is a fake driver, the
+    one whose teammate is typed (a real driver picks theirs, `judge_button`). Pure: the wizard is read and nothing is
     saved or posted, so that the check and the job that saves it share one set of rules.
     """
     state = wizard.wizard_state
@@ -339,6 +343,11 @@ def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused
         return Accepted({"preferred_teams": [typed[part.casefold()] for part in parts]})
 
     if state is WizardState.COLLECTING_PREFERRED_TEAMMATE:
+        if not fake:
+            return _refused(step, (
+                "❌ Please pick your preferred teammate from the menu, or press "
+                "**No Preference**."
+            ))
         refusal = SIGNUP_ANSWER.check("preferred teammate", raw).refusal
         if refusal is not None:
             return _refused(step, f"❌ {refusal}")
@@ -730,7 +739,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             else:
                 judged = judge_answer(wizard, SimpleNamespace(
                     content=payload["content"], attachments=list(payload.get("attachments") or []),
-                ))
+                ), fake=await drivers().fake_driver_name(user_id) is not None)
         if isinstance(judged, Refused):
             reason = judged.reply.splitlines()[0].removeprefix("❌").removeprefix("⛔").strip()
             # A button's payload names no owner: a fake driver's wizard is named by its test name.
@@ -880,6 +889,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 await _set_typing(channel, member, allowed=False, reason="Signup wizard channel hold")
         queue = queue_of()
         state = wizard.wizard_state
+        fake = await drivers().fake_driver_name(user_id) is not None
         if not moved and state is WizardState.COLLECTING_PREFERRED_TEAMS:
             from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
 
@@ -895,10 +905,12 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         else:
             async with get_connection(ctx.db_path) as db:
                 track_map = await track_service.get_track_name_map(db)
-            text = WizardService._prompt_for_state(state, snapshot, wizard, track_name_map=track_map)
+            text = WizardService._prompt_for_state(
+                state, snapshot, wizard, track_name_map=track_map, fake=fake
+            )
             view = build_step_view(
                 queue, state, user_id, snapshot.team_names, signup=signup(),
-                config=config, drivers=drivers(),
+                config=config, drivers=drivers(), fake=fake,
             )
         await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),

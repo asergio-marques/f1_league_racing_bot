@@ -304,7 +304,6 @@ async def test_returning_to_a_typed_step_restores_typing(tmp_path):
     assert _typing(league) == [True]
 
 
-@pytest.mark.xfail(strict=True, reason="#864: a correction of the teammate has no member picker")
 async def test_a_corrected_teammate_is_picked_and_the_pick_submits_the_correction(tmp_path):
     """Manager 77 presses Preferred Teammate and the queue runs: Kimi, a real driver, is asked to
     pick from the server's members, the prompt carrying the member picker above No Preference and

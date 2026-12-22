@@ -484,9 +484,6 @@ async def test_a_button_answer_s_line_records_the_answer(tmp_path):
 # A picked teammate (#864)
 # ---------------------------------------------------------------------------
 
-#: Why the picker's tests fail until it is built.
-_NO_PICKER = "#864: the teammate question has no member picker"
-_TYPED_TEAMMATE_TAKEN = "#864: a real driver's typed teammate is still taken"
 _TEAMMATE_STEP = "COLLECTING_PREFERRED_TEAMMATE"
 #: Why a member without the league's base role is refused, as the log line gives it.
 _NO_BASE_ROLE = "does not hold the league's base role"
@@ -612,8 +609,7 @@ async def test_a_member_who_cannot_be_looked_up_stops_the_pick_rather_than_refus
 
 
 @pytest.mark.parametrize("fake", [
-    pytest.param(False, id="a real driver",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_PICKER)),
+    pytest.param(False, id="a real driver"),
     pytest.param(True, id="a fake driver"),
 ])
 async def test_a_real_driver_picks_their_teammate_and_a_fake_driver_s_is_typed(tmp_path, fake):
@@ -1222,11 +1218,9 @@ _REFUSED = [
     pytest.param("COLLECTING_PREFERRED_TEAMS", "Alpha, Beta, Gamma, Delta", "Preferred Teams",
                  "❌ Please select up to 3 teams.", id="preferred teams"),
     pytest.param("COLLECTING_PREFERRED_TEAMMATE", "Lewis", "Preferred Teammate",
-                 _PICK_FROM_THE_MENU, id="preferred teammate",
-                 marks=pytest.mark.xfail(strict=True, reason=_TYPED_TEAMMATE_TAKEN)),
+                 _PICK_FROM_THE_MENU, id="preferred teammate"),
     pytest.param("COLLECTING_PREFERRED_TEAMMATE", "No preference", "Preferred Teammate",
-                 _PICK_FROM_THE_MENU, id="preferred teammate, no preference",
-                 marks=pytest.mark.xfail(strict=True, reason=_TYPED_TEAMMATE_TAKEN)),
+                 _PICK_FROM_THE_MENU, id="preferred teammate, no preference"),
     pytest.param("COLLECTING_LAP_TIME", "quick", "Lap Times",
                  "❌ Invalid Time Trial time. Use format `M:ss.mmm` (e.g. `1:23.456`).",
                  id="lap time"),

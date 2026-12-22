@@ -407,9 +407,7 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
 @pytest.mark.parametrize("answered, asks, typing", [
     pytest.param("COLLECTING_NATIONALITY", "COLLECTING_PLATFORM", [False], id="platform"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "COLLECTING_PREFERRED_TEAMMATE", [True, False],
-                 id="preferred teammate",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#864: typing stays given at the teammate question")),
+                 id="preferred teammate"),
 ])
 async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answered, asks, typing):
     """Platform is answered by a button and the preferred teammate by a menu or a button, so

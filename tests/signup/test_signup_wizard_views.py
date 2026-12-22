@@ -63,9 +63,6 @@ CHANNEL_ID = 99
 #: The reason a step handler gives for a press on a step already answered (commit point 19).
 _ALREADY_ANSWERED = "That step has already been answered."
 
-#: Why the picker's tests fail until it is built.
-_NO_PICKER = "#864: the teammate question has no member picker"
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -608,7 +605,6 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
 _PICKER_STANDING = ["tmmate_pick", "tmmate_nopref", "tmmate_cancel"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_PICKER)
 @pytest.mark.parametrize("registered", [
     pytest.param(False, id="as posted"),
     pytest.param(True, id="posted before a restart"),

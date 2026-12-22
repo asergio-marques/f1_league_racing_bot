@@ -1,8 +1,8 @@
 """The views a signup's jobs post and the buttons they carry, beside the jobs that post them.
 
-The sign-up button, the wizard's question buttons and teammate menu, the withdrawal button, and the admin review's
-Approve / Request Changes / Reject and correction buttons live here, with the helpers and the
-state they use, so a signup job imports no cog (docs/design/architecture.md, "How modules and
+The sign-up button, the wizard's question buttons and teammate menu, the withdrawal button, and
+the admin review's Approve / Request Changes / Reject and correction buttons live here, with the
+helpers and the state they use, so a signup job imports no cog (docs/design/architecture.md, "How modules and
 core fit together"). The cogs register them and the wizard posts them.
 
 The heavy state-machine logic is delegated to WizardService.
@@ -60,8 +60,8 @@ TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
 QUESTION_PREFIXES = (
     PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX,
 )
-#: The `custom_id` of the one answer button each question answered by typing carries, the
-#: teammate's No Preference and the notes' No Notes.
+#: The `custom_id` of the one answer button the teammate question and the notes question carry,
+#: No Preference and No Notes.
 TEAMMATE_NO_PREFERENCE_ID = f"{TEAMMATE_PREFIX}nopref"
 NO_NOTES_ID = f"{NOTES_PREFIX}button"
 #: The `custom_id` of the teammate question's member menu, and the placeholder it shows, by which
@@ -1163,7 +1163,8 @@ class PreferredTeamsButtonView(WizardStepView):
 
 
 class NoPreferenceTeammateView(WizardStepView):
-    """The teammate question's view — No Preference shortcut plus Cancel Signup."""
+    """The teammate question's view for a fake driver, whose teammate is typed — No Preference
+    shortcut plus Cancel Signup."""
 
     @discord.ui.button(
         label="No Preference",
