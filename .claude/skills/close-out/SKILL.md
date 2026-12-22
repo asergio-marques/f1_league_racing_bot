@@ -140,8 +140,12 @@ league-facing guide changed.
    guide can be wrong about the order while every sentence in it is individually true.
 5. **Does a live end-to-end spec quote what changed?** Grep `tests/e2e/*.md` for every command,
    option, reply and post the change altered or removed. A spec step quotes them word for word,
-   so a step that no longer matches `src/` is corrected in the same change; a new command or flow
-   a live run should cover is added as steps where the spec already walks that part of the season.
+   so a step that no longer matches `src/` is corrected in the same change, and a step the change
+   made redundant is removed. For a new command or flow a live run should cover, first look for a
+   step in **any** spec that already tests the principle, and extend it; add a step only where none
+   does. A step checks a useful outcome or an error a league would act on, never a refusal's
+   wording, and never quotes the change queue's acknowledgement (`tests/e2e/README.md`, "Writing or
+   changing one").
 6. **Did a decision get made in this session that is written down nowhere?** Re-read the
    session for the user's answers, not just your own edits.
 7. **Is the test suite green?** Run `pytest tests/ -q` from the root of the checkout the work is

@@ -1,7 +1,7 @@
 ---
 name: "e2e-assist"
 description: "Assist the maintainer through a manual end-to-end spec in tests/e2e/, run live on the test server in test mode: set up the run's log and report, start, restart and stop the bot on the maintainer's word, and check what the bot posted and logged at each step against the spec. The maintainer types every command and judges the run. Invoke when the user names an e2e spec to run, or asks to resume a paused run."
-argument-hint: "The spec, e.g. 01-full-season, or 'resume <spec>'"
+argument-hint: "The spec, e.g. 08-full-season, or 'resume <spec>'"
 user-invocable: true
 ---
 
@@ -13,7 +13,7 @@ say when a step is done, and have the last word on every finding. You assist. Yo
 log and report, start and restart the bot when they ask, and check at each step what the bot did
 against what the spec says it should do.
 
-The argument names the spec (`01-full-season`, or its file name). `resume <spec>` continues a
+The argument names the spec (`08-full-season`, or its file name). `resume <spec>` continues a
 paused run (see "Resuming").
 
 Read `tests/e2e/README.md` first, then the spec.
@@ -29,7 +29,7 @@ Read `tests/e2e/README.md` first, then the spec.
   - `reports/<run>.md`, the run's report;
   - `downloads/<channel>/`, the attachments the reader saves.
 
-  `<run>` is `<spec>-<date>-<time>`, such as `01-full-season-2026-11-24-1948`, fixed once at the
+  `<run>` is `<spec>-<date>-<time>`, such as `08-full-season-2026-11-24-1948`, fixed once at the
   start of a run. Every restart appends to the same log, so the start-up lines show where each
   restart begins.
 
@@ -138,7 +138,7 @@ clears every ephemeral reply on the maintainer's screen, so collect them before 
 
 ## What is checked, and what is skipped
 
-These hold for every spec (decided by the maintainer, 2026-12-12, during `06-settings`):
+These hold for every spec (decided by the maintainer, 2026-12-12):
 
 - **The acknowledgement is never checked.** The change queue's first answer
   (`⏳ <doing>. This message will be updated …`) is replaced by the outcome within a second, and
@@ -156,8 +156,9 @@ At set-up, before step 1, go through the spec and list the steps to skip, whole 
 the reason for each, and confirm the list with the maintainer. A refusal changes nothing, so no
 later step depends on a skipped one; a step that changes state, or puts it back for Discord's
 sake, is never skipped, even where it repeats another. Record the list and the maintainer's word
-in the report, and give each skipped step a row: `skipped`, and why. #827 reworks the specs to
-these rules; until it lands, the specs still carry such steps.
+in the report, and give each skipped step a row: `skipped`, and why. The specs are written to these
+rules (`tests/e2e/README.md`, "Writing or changing one"), so expect few such steps, and tell the
+maintainer of any you find, so that the spec can be corrected.
 
 ## Each step
 
