@@ -460,6 +460,28 @@ granted at the approval with the signup module off is held by the unit tests
 17. **Do** `00-base.md` step 25 to step 29: the two divisions, the calendar with `/round add-xml`,
     and each division's channels. All are accepted at once: the season is already in placements.
 
+    **A calendar pasted wrong.** Once the divisions are made, and before the calendar's XML, **do:**
+    `/round add-bulk division_name:Division 1`. In the form **Add rounds in bulk**, paste into
+    **datetime UTC, format, track — one per line**, and submit:
+
+    ```
+    <YEAR+1>-03-29T20:00, Rally, 12
+    <YEAR+1>-04-05T20:00, Mystery, 12
+    ```
+
+    **Expect:** both faults named at once, the second because a mystery round names no track.
+    - **Reply:**
+      ```
+      ❌ Import rejected — 2 problem(s). **No rounds were added.**
+        - Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+        - Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
+      ```
+    - **Log:**
+      ```
+      ⛔ the “Add rounds in bulk” form refused for <you> — Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+      Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
+      ```
+
 ---
 
 ## Part G — Placing drivers straight from Not Signed Up
