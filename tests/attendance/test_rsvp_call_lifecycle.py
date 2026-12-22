@@ -315,8 +315,7 @@ async def test_a_repost_keeps_every_answer_already_given(tmp_path, earlier_stand
     "reserve_role",
     [
         pytest.param(True, id="with-reserves"),
-        pytest.param(False, id="without-reserves", marks=pytest.mark.xfail(
-            strict=True, reason="#746: the call still heads a Reserve team with no role")),
+        pytest.param(False, id="without-reserves"),
     ],
 )
 async def test_the_call_heads_the_reserve_team_only_while_it_has_a_role(tmp_path, reserve_role):
