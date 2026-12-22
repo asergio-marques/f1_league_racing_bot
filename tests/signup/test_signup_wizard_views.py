@@ -462,11 +462,12 @@ async def _draft(league: SeasonLeague) -> dict[str, Any]:
 def _one_refusal(league: SeasonLeague, label: str, reason: str, *,
                  control: str = "button") -> None:
     """One ⛔ line in the log channel, naming *label*'s button (or *control*) on Kimi's signup
-    wizard and giving *reason*."""
+    wizard, Kimi as the member who used it, and *reason*."""
     lines = [line for line in league.log().splitlines() if line.startswith("⛔")]
     assert len(lines) == 1, league.log()
     assert lines[0].startswith(f"⛔ the “{label}” {control}"), lines[0]
     assert "signup wizard" in lines[0]
+    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
     assert reason in lines[0], lines[0]
 
 
@@ -668,9 +669,9 @@ async def test_a_refused_pick_leaves_the_question_and_its_picker_standing(
     """The picker offers every member and cannot be limited to a role. Kimi, at the teammate
     question and holding the base role himself, picks Lewis, who does not hold it; Max, who has
     left the server; or himself (one league each). He is told privately why the pick is refused,
-    one ⛔ line names the "Pick a member" menu, his signup wizard and the reason, nothing is kept,
-    nothing is posted in his channel, and the question stands with its picker, No Preference and
-    Cancel Signup."""
+    one ⛔ line names the "Pick a member" menu, his signup wizard, Kimi as who picked and the
+    reason, nothing is kept, nothing is posted in his channel, and the question stands with its
+    picker, No Preference and Cancel Signup."""
     league = await _kimi_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
     await base_role_held(league, SIGNING_UP, MAX)
     league.absent.add(MAX)

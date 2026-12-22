@@ -496,9 +496,9 @@ _NO_BASE_ROLE = "does not hold the league's base role"
 async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refused(tmp_path):
     """Kimi, at the teammate question, picks Lewis, who holds the league's base role; the pick is
     taken in hand. Lewis loses the role before its turn comes. When the queue runs Kimi is told
-    that Lewis does not hold the base role, one ⛔ line names the "Pick a member" menu and the
-    reason, no teammate is kept, his wizard still asks the question, and the turns in his channel
-    are not stopped."""
+    that Lewis does not hold the base role, one ⛔ line names the "Pick a member" menu, Kimi as who
+    picked and the reason, no teammate is kept, his wizard still asks the question, and the turns
+    in his channel are not stopped."""
     league = await _league(tmp_path, state=_TEAMMATE_STEP)
     await base_role_held(league, LEWIS)
 
@@ -510,6 +510,7 @@ async def test_a_member_who_loses_the_base_role_before_the_pick_s_turn_is_refuse
     assert _NO_BASE_ROLE in updated_reply(press)
     [line] = [line for line in league.log().splitlines() if line.startswith("⛔")]
     assert f"the “{PICKER}” menu of Kimi's signup wizard" in line and _NO_BASE_ROLE in line, line
+    assert f"refused for Kimi (`<@{SIGNING_UP}>`)" in line, line
     assert "preferred_teammate" not in await _draft(league)
     assert (await _wizard(league))["wizard_state"] == _TEAMMATE_STEP
     assert await stopped_job(league.db_path, KIMI_LANE) is None
