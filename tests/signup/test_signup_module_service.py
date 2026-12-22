@@ -219,9 +219,9 @@ class TestDurableSlotIdentity:
 class TestSnapshotStoresTheDurableIdentity:
     """A frozen wizard snapshot stores each slot by identity, not by position.
 
-    The display ordinal is rebuilt from the snapshot's own chronological order, so the
-    driver mid-wizard still sees the numbers they were shown, and no ordinal is persisted
-    anywhere — which is what issue #126 was.
+    The order is rebuilt from the frozen copy's own chronological order, so the menu lists
+    the slots as the league's list does, and no number is stored anywhere — which is what
+    issue #126 was.
     """
 
     async def _saved_snapshot(self, db_path, slots):
