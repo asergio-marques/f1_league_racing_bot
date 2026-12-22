@@ -627,6 +627,8 @@ The base's slot outlived Season #1: the cancellation keeps the signup module's s
       ```
 
     Then put it back: `/signup channel channel:#signup`. The notice moves back with it.
+    Once the spec is done, delete it from `#signup` by hand: the restored base does not know this
+    copy of it, and would leave it standing.
 
 ### The driver role
 
