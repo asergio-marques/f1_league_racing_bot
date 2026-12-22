@@ -183,6 +183,21 @@ async def test_record_abandoned_writes_each_standard_form_and_never_raises(case)
         assert line.splitlines()[1].strip() == detail
 
 
+@pytest.mark.parametrize(
+    ("text", "bared"),
+    [
+        pytest.param("`<@5>` is out", "<@5> is out", id="a quoted mention"),
+        pytest.param("``a`b`` and `<@5>`", "``a`b`` and <@5>", id="beside a two-backtick name"),
+        pytest.param("a\\`b\\`\\`c and `<@5>`", "a\\`b\\`\\`c and <@5>", id="beside an escaped name"),
+        pytest.param("`Alex` left `<@5>`", "`Alex` left <@5>", id="beside a name in code"),
+    ],
+)
+def test_a_quoted_mention_is_left_bare_and_a_name_in_code_is_kept(text, bared):
+    from leaguebot.framework.utils.log_lines import bare_mentions
+
+    assert bare_mentions(text) == bared
+
+
 def test_the_member_naming_helpers_import_from_member_names_and_log_lines_alike():
     """`interaction_errors` names the member too, and cannot import `log_lines` without a
     cycle, so the two helpers live in a leaf module of their own; `log_lines` keeps offering

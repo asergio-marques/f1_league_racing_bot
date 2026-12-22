@@ -5,11 +5,13 @@ that, and a reply to a member is split the same way, so a long list — the bad 
 a season's refusals — reaches its reader whole and in order rather than cut off or refused. A
 fenced listing is split on whole lines, its header on every page, and a moment is written as
 Discord's own timestamp, which each reader sees in their own time zone. Discord's mention syntax
-sits here too, as pattern text for code that finds a mention inside a longer text.
+sits here too, as pattern text for code that finds a mention inside a longer text, and so does the
+code span that shows a text as it was written (`as_written`).
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 #: A user mention, ``<@123>`` or ``<@!123>``, and a role mention, ``<@&123>``, as pattern text
@@ -127,6 +129,30 @@ def _pack(groups: list[list[str]], limit: int, current: str) -> list[str]:
     if current:
         parts.append(current)
     return parts
+
+
+_BACKTICKS = re.compile(r"`+")
+_FORMATTING = re.compile(r"([\\`*_~|])")
+
+
+def as_written(text: str) -> str:
+    """*text*, a member's name or another text a person chose, in a code span, so that Discord
+    shows it as it is written: ``_lewis_`` keeps its underscores.
+
+    A text holding a backtick takes a fence of two, with a space inside it where the text begins or
+    ends on a backtick, which Discord does not show. A text neither fence fits, since it holds a
+    run of one and a run of two, has its formatting escaped instead: three backticks would open a
+    code block.
+    """
+    runs = {len(run) for run in _BACKTICKS.findall(text)}
+    if not runs:
+        return f"`{text}`"
+    fence = next((fence for fence in ("``", "`") if len(fence) not in runs), None)
+    if fence is None:
+        return _FORMATTING.sub(r"\\\1", text)
+    before = " " if text.startswith("`") else ""
+    after = " " if text.endswith("`") else ""
+    return f"{fence}{before}{text}{after}{fence}"
 
 
 def discord_ts(dt: datetime, fmt: str = "F") -> str:

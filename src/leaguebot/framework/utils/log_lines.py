@@ -99,7 +99,9 @@ async def name_mentions(bot: Any, text: str) -> str:
     return _USER_MENTION.sub(lambda found: names[str(int(found[1]))], text)
 
 
-_CODE_SPAN = re.compile(r"`([^`]*)`")
+#: A code span in one backtick or, round a name that holds one (`as_written`), in two; an escaped
+#: backtick opens none.
+_CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
 _MENTION = re.compile(r"<@[!&]?\d+>")
 
 
@@ -110,7 +112,7 @@ def bare_mentions(text: str) -> str:
     so a reason handed to it with the mention already quoted would be wrapped twice. The spans are
     paired left to right, so a mention standing bare between two spans is never taken for one.
     """
-    return _CODE_SPAN.sub(lambda span: span[1] if _MENTION.search(span[1]) else span[0], text)
+    return _CODE_SPAN.sub(lambda span: span[2] if _MENTION.search(span[2]) else span[0], text)
 
 
 def reply_reason(reply: str) -> str:
