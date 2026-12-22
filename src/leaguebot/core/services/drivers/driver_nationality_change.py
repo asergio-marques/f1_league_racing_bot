@@ -57,6 +57,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.framework.utils.log_lines import NOT_SET, refusal_line, replaced, reply_reason
+from leaguebot.framework.utils.member_names import member_named
 
 DRIVER_NATIONALITY = "core.driver_nationality"
 
@@ -147,7 +148,7 @@ def driver_nationality_change(*, modules: ModuleService, drawing: ImageDrawing) 
                 lines=(refusal_line(ctx.named, ctx.what, reply_reason(profile)),),
             )
         old = profile["nationality"]
-        head = f"  driver: {name} (<@{account}>)\n  nationality: "
+        head = f"  driver: {member_named(name, account)}\n  nationality: "
         if old == new:
             return StepResult(
                 result={"saved": True, "changed": False, "old": old, "new": new},

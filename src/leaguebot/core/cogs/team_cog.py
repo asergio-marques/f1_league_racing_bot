@@ -268,7 +268,7 @@ class TeamCog(commands.Cog):
             f'Nothing changed: "{current["full_name"]}" stands as it was.', ephemeral=True
         )
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /team modify | "
+            f"{interaction_member(interaction)} | /team modify | "
             "Nothing changed\n"
             f"  team: {current['full_name']}\n"
             "  the form was submitted as it stood"

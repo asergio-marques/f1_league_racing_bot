@@ -96,6 +96,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
+from leaguebot.framework.utils.member_names import member_named
 
 DRIVER_ASSIGN_BULK = "core.driver_assign_bulk"
 
@@ -303,7 +304,7 @@ def driver_assign_bulk_change(
         line = (
             f"{ctx.named} | {ASSIGN_BULK_COMMAND} | Success\n  placed: {len(placed)}"
             + "".join(
-                f"\n  {each['driver_name']} (<@{each['discord_user_id']}>) → "
+                f"\n  {member_named(each['driver_name'], each['discord_user_id'])} → "
                 f"{each['team_full_name']} in {each['division_name']}"
                 + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed

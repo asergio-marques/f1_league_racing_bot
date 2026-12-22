@@ -50,6 +50,7 @@ from leaguebot.core.services.drivers.driver_service import current_account_of
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.test_mode.test_mode_service import NOT_IN_TEST_MODE
 from leaguebot.framework.utils.log_lines import refusal_line, replaced, reply_reason
+from leaguebot.framework.utils.member_names import member_named
 
 TEST_MODE_FORMER_DRIVER = "core.test_mode_former_driver"
 
@@ -129,7 +130,7 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
     shown = _words(value)
     line = (
         f"{ctx.named} | {COMMAND} | Success\n"
-        f"  user: {name} (<@{user_id}>)\n"
+        f"  user: {member_named(name, user_id)}\n"
         f"  former driver: {shown if old_value == value else replaced(shown, _words(old_value))}"
     )
     return StepResult(

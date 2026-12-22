@@ -13,7 +13,7 @@ from __future__ import annotations
 import discord
 
 
-def member_named(display_name: str | None, member_id: int) -> str:
+def member_named(display_name: str | None, member_id: int | str) -> str:
     """"Alex (<@4242>)", or the mention alone where the member has no name to give."""
     return f"{display_name} (<@{member_id}>)" if display_name else f"<@{member_id}>"
 

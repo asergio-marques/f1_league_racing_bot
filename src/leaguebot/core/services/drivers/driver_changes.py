@@ -124,6 +124,7 @@ from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
+from leaguebot.framework.utils.member_names import member_named
 from leaguebot.core.utils.season_gate import PLACEMENT_STAGES
 
 if TYPE_CHECKING:
@@ -582,7 +583,7 @@ def driver_move_change(
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
-            f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+            f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
             f"\n  from: {saved['from_team']}, {saved['from_division']}"
             f"\n  to: {saved['to_team']}, {saved['to_division']}"
         )
@@ -652,7 +653,7 @@ def driver_sack_change(
         return f"✅ **{payload['driver_name']}** has been sacked. {removed} removed."
 
     def details(payload: dict[str, Any], _saved: dict[str, Any]) -> str:
-        return f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+        return f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
 
     return _change(
         _Kind(
@@ -727,7 +728,7 @@ def driver_release_change(
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
-            f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+            f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
             f"\n  division: {saved['division_name']}"
         )
 
@@ -877,7 +878,7 @@ def driver_assign_change(
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
-            f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+            f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
             f"\n  team: {saved['team_name']}"
             f"\n  division: {saved['division_name']}"
             + ("\n  confirmed at once" if saved.get("confirmed") else "")
@@ -958,7 +959,7 @@ def driver_unassign_change(
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
         return (
-            f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+            f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
             f"\n  division: {saved['division_name']}"
         )
 
@@ -1097,7 +1098,7 @@ def driver_reject_change(
         return f"✅ Turned down **{payload['driver_name']}**. They are no longer signed up."
 
     def details(payload: dict[str, Any], _saved: dict[str, Any]) -> str:
-        return f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
+        return f"\n  user: {member_named(payload['driver_name'], payload['discord_user_id'])}"
 
     return _change(
         _Kind(
@@ -1242,7 +1243,7 @@ def driver_reassign_change(
         line = (
             f"{ctx.named} | {REASSIGN_COMMAND} | Success\n"
             f"  replaced: <@{saved['replaced']}>\n"
-            f"  current: {ctx.payload['new_name']} (<@{ctx.payload['new_user_id']}>)\n"
+            f"  current: {member_named(ctx.payload['new_name'], ctx.payload['new_user_id'])}\n"
             f"  accounts: {', '.join(saved['accounts'])}"
             + "".join(f"\n  not done: {each}" for each in _problems(ctx))
         )

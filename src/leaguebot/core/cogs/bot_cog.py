@@ -75,6 +75,7 @@ from leaguebot.framework.utils.log_lines import (
     refuse,
     reply_reasons,
 )
+from leaguebot.framework.utils.member_names import member_named
 
 #: Waits for the catch-up after a restart before a command answered off the change queue acts.
 _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
@@ -643,7 +644,7 @@ class BotCog(commands.Cog):
         if not press.response.is_done():
             await press.response.defer(ephemeral=True)
         await self.bot.output_router.post_log(
-            f"{press.user.display_name} (<@{press.user.id}>) | /bot pack | Pack under way\n"
+            f"{member_named(press.user.display_name, press.user.id)} | /bot pack | Pack under way\n"
             f"  Clearing the four bot settings, the base and driver roles, the team roles, "
             f"the hub and signup channels, the signup wizards, undelivered messages and "
             f"scheduled jobs. The bot will no longer serve this server; `/bot init` on "
@@ -830,7 +831,7 @@ class BotCog(commands.Cog):
         # A command runs on a bot that has logged in, which is when it has a user.
         assert self.bot.user is not None
         bot_user_id = self.bot.user.id
-        who = f"{press.user.display_name} (<@{press.user.id}>)"
+        who = member_named(press.user.display_name, press.user.id)
 
         async def conclude(text: str) -> None:
             await _close_progress(press.user, progress, text)
