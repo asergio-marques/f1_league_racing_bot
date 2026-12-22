@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import os
 from datetime import timedelta
+from collections.abc import Sequence
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -920,11 +921,12 @@ MOCK_CHANNEL = 6499
 
 
 async def _mock_alpha_at(league: SeasonLeague, state: str,
-                         draft: dict[str, Any] | None = None) -> None:
+                         draft: dict[str, Any] | None = None,
+                         slots: Sequence[Any] = ()) -> None:
     """Mock Alpha, a fake driver (`test_wizard_changes.MOCK`), part-way through signing up beside
     Kimi: Pending Signup Completion, no member of the server behind it, its wizard at *state*
-    holding *draft* and asking its nationality, in its own signup channel (`MOCK_CHANNEL`),
-    standing and recording what it is sent."""
+    holding *draft*, asking its nationality and offering the time slots *slots*, in its own signup
+    channel (`MOCK_CHANNEL`), standing and recording what it is sent."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.signup.models.signup_module import (
         ConfigSnapshot,
@@ -951,7 +953,7 @@ async def _mock_alpha_at(league: SeasonLeague, state: str,
                 time_type="TIME_TRIAL",
                 time_image_required=False,
                 selected_track_ids=[],
-                slots=[],
+                slots=list(slots),
                 team_names=["Alpha", "Beta"],
             ),
             draft_answers=dict(draft or {}),
@@ -1109,6 +1111,51 @@ async def test_a_league_admin_s_press_on_a_fake_driver_s_wizard_is_saved_as_its_
     assert f"<@{MOCK}>" not in league.log().replace("`", ""), league.log()
 
 
+@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
+async def test_a_league_admin_picks_a_fake_driver_s_availability_on_its_menu(tmp_path):
+    """The server is in test mode. Mock Alpha, a fake driver, is at the platform ID question, the
+    league offering Monday 19:00, Wednesday 20:00 and Friday 21:00. The league admin Admin (77)
+    types "mock1" in its channel and the queue runs: its availability question is posted with the
+    menu of the three slots above Cancel Signup, as a real driver's is. Admin picks Wednesday on
+    it and the queue runs: Wednesday is kept as Mock Alpha's availability and its wizard asks the
+    driver type. The answer's one log line, "Availability: Wednesday 20:00 UTC", names Admin, who
+    answered, and Mock Alpha by its test name."""
+    from tests.signup.test_wizard_availability import _slots
+    from tests.signup.test_wizard_changes import MOCK, MOCK_NAME
+    from tests.support.change_queue import button_rows, tier_member
+    from tests.support.season_league import ADMIN_ID
+    from tests.support.slot_picker import pick_slots
+
+    league = await _league(tmp_path)
+    await _mock_alpha_at(league, "COLLECTING_PLATFORM_ID",
+                         draft={"nationality": "British", "platform": "Steam"}, slots=_slots())
+    await league.set_test_mode(True)
+    admin = tier_member("admin", member_id=ADMIN_ID)
+
+    await _typed_by(league, admin, MOCK_CHANNEL, "mock1")
+    await run_queue(league.bot)
+
+    chan = league.channel(MOCK_CHANNEL)
+    view = chan.send.call_args.kwargs["view"]
+    assert [[item.custom_id for item in row.children] for row in button_rows(view)] == [
+        ["avail_pick"], ["avail_cancel"]
+    ]
+
+    press = member_interaction(league.bot, user=admin)
+    press.guild = league.guild
+    press.channel_id = MOCK_CHANNEL
+    press.channel = chan
+    await pick_slots(view, press, "Wed_20_00")
+    await run_queue(league.bot)
+
+    mock = await _wizard_of(league, MOCK)
+    assert mock["draft"]["availability_slot_ids"] == ["Wed_20_00"]
+    assert mock["wizard_state"] == "COLLECTING_DRIVER_TYPE"
+    [answered] = _signup_entries(league)
+    assert "Availability: Wednesday 20:00 UTC" in answered, answered
+    assert f"<@{ADMIN_ID}>" in answered and MOCK_NAME in answered, answered
+
+
 async def test_a_stale_press_on_a_fake_driver_s_wizard_refused_as_it_runs_names_it_by_its_test_name(
     tmp_path,
 ):
@@ -1212,7 +1259,9 @@ _REFUSED = [
     pytest.param("COLLECTING_PLATFORM_ID", "   ", "Platform ID",
                  "❌ Platform ID cannot be empty.", id="platform id"),
     pytest.param("COLLECTING_AVAILABILITY", "evenings", "Availability",
-                 "❌ Please enter slot IDs as numbers (e.g. `1 3`).", id="availability"),
+                 "❌ Please pick the time slots you can attend from the menu.", id="availability",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#863: a typed availability is still read as numbers")),
     pytest.param("COLLECTING_DRIVER_TYPE", "Part-Time", "Driver Type",
                  "❌ Please choose one of: Full-Time Driver / Reserve Driver", id="driver type"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "Alpha, Beta, Gamma, Delta", "Preferred Teams",

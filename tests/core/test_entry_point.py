@@ -89,6 +89,18 @@ async def test_the_builder_registers_the_teammate_picker_s_view(tmp_path):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
+async def test_the_builder_registers_the_availability_menu_s_view(tmp_path):
+    """Straight after `build` the bot answers the availability question's controls on a message
+    posted before it started: one registered view carries its menu of time slots and its Cancel
+    Signup."""
+    bot = await built_bot(tmp_path, now=_NOW)
+
+    registered = [sorted(str(getattr(item, "custom_id", "")) for item in view.children)
+                  for view in bot.persistent_views]
+    assert [ids for ids in registered if "avail_pick" in ids] == [["avail_cancel", "avail_pick"]]
+
+
 async def test_the_builder_hands_the_capacity_guards_and_the_lineups_the_image_module_s_drawing(
     tmp_path,
 ):

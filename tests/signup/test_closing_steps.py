@@ -311,10 +311,11 @@ async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refus
 
 
 
+@pytest.mark.xfail(strict=True, reason="#863: the availability question has no menu yet")
 async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down():
     """Every button and menu the bot posts in a driver's signup channel: each question's, whatever
-    state the wizard is in (two teams offered where it asks for teams, and the member picker where
-    it asks for a teammate), the review panel's Approve, Request Changes and Reject, and each of
+    state the wizard is in (three time slots offered where it asks for availability, two teams
+    where it asks for teams, and the member picker where it asks for a teammate), the review panel's Approve, Request Changes and Reject, and each of
     the nine fields a correction offers. Each one is a button or menu a signup's closing takes
     down, so that none stays live once the signup has ended."""
     from leaguebot.signup.models.signup_module import WizardState
@@ -324,12 +325,13 @@ async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_do
         is_signup_channel_button,
     )
     from leaguebot.signup.services.wizard_service import build_step_view
+    from tests.signup.test_wizard_availability import _slots
 
     driver = str(SIGNING_UP)
     signup, config, drivers = MagicMock(), MagicMock(), MagicMock()
     views = [
         build_step_view(MagicMock(), state, driver, ["Red Bull", "Ferrari"],
-                        signup=signup, config=config, drivers=drivers)
+                        slots=_slots(), signup=signup, config=config, drivers=drivers)
         for state in WizardState
     ]
     views.append(AdminReviewView(driver, signup=signup, drivers=drivers, config=config,
@@ -337,10 +339,10 @@ async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_do
     views.append(CorrectionParameterView(driver, signup=signup, config=config))
 
     ids = sorted({item.custom_id for view in views for item in view.children
-                  if isinstance(item, (discord.ui.Button, discord.ui.UserSelect))
+                  if isinstance(item, (discord.ui.Button, discord.ui.Select, discord.ui.UserSelect))
                   and item.custom_id is not None})
-    assert {"withdraw_button", "plat_cancel", "tmmate_pick", "admin_reject",
-            "correct_notes"} <= set(ids)
+    assert {"withdraw_button", "plat_cancel", "avail_pick", "avail_cancel", "tmmate_pick",
+            "admin_reject", "correct_notes"} <= set(ids)
     assert [each for each in ids if not is_signup_channel_button(each)] == []
 
 

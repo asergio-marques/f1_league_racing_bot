@@ -47,8 +47,10 @@ from tests.signup.test_review_changes import (
     _texts,
     _wizard,
 )
+from tests.signup.test_wizard_availability import _slots
 from tests.support.change_queue import run_queue, updated_reply
 from tests.support.season_league import LEWIS, SIGNING_UP, SeasonLeague
+from tests.support.slot_picker import kimi_picks_slots
 from tests.support.teammate_picker import base_role_held, kimi_picks
 
 _ENDED = "This correction request has ended. Nothing was changed."
@@ -338,6 +340,49 @@ async def test_a_corrected_teammate_is_picked_and_the_pick_submits_the_correctio
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
     assert "Correction submitted: Preferred Teammate" in league.log()
     assert "Preferred teammate:" not in league.log()
+
+
+@pytest.mark.xfail(strict=True, reason="#863: a corrected availability is still typed")
+async def test_a_corrected_availability_is_picked_and_the_pick_submits_the_correction(tmp_path):
+    """The league offers Monday 19:00, Wednesday 20:00 and Friday 21:00. Manager 77 presses
+    Availability and the queue runs: Kimi is asked with the same menu as when he signed up, above
+    Cancel Signup, under the question's name alone, with no step number, and his typing in his
+    channel is revoked. He picks Friday and Monday on that prompt, and the queue runs. His signup
+    now holds Monday and Friday and he is Pending Admin Approval again; the log channel has the
+    "Correction submitted" line for Availability and no line of the pick's own."""
+    from tests.support.change_queue import button_rows
+
+    league = await _awaiting(tmp_path)
+    slots = [{"id": slot.id, "slot_id": slot.slot_id, "day_of_week": slot.day_of_week,
+              "time_hhmm": slot.time_hhmm} for slot in _slots()]
+    await league.write(
+        "UPDATE signup_wizard_records SET config_snapshot_json = ? WHERE discord_user_id = ?",
+        json.dumps({**SNAPSHOT, "slots": slots}), str(SIGNING_UP),
+    )
+
+    await _choose(league, "availability")
+
+    [prompt] = _texts(league)
+    assert prompt.endswith(
+        "**Availability**\nPick every time slot you can attend from the menu below."
+    ), prompt
+    view = league.channel(KIMI_CHANNEL).send.call_args.kwargs["view"]
+    assert [[item.custom_id for item in row.children] for row in button_rows(view)] == [
+        ["avail_pick"], ["avail_cancel"]
+    ]
+    assert _typing(league) == [False]
+
+    await kimi_picks_slots(league, "Fri_21_00", "Mon_19_00", view=view)
+    await run_queue(league.bot)
+
+    [record] = await league.rows(
+        "SELECT availability_slot_ids FROM signup_records WHERE discord_user_id = ?",
+        str(SIGNING_UP),
+    )
+    assert json.loads(record["availability_slot_ids"]) == ["Mon_19_00", "Fri_21_00"]
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert "Correction submitted: Availability" in league.log()
+    assert "Availability:" not in league.log()
 
 
 async def test_a_fake_driver_s_corrected_teammate_is_still_typed(tmp_path):
