@@ -571,20 +571,35 @@ CORRECTION_FIELDS = [
 ]
 
 
-@pytest.mark.parametrize(("nationality_asked", "tracks", "left_out"), [
-    pytest.param(True, ["1", "2"], set(), id="asked"),
-    pytest.param(False, ["1", "2"], {"nationality"}, id="no_nationality"),
-    pytest.param(True, [], {"lap_times"}, id="no_lap_times"),
+@pytest.mark.parametrize(("driver_type", "nationality_asked", "tracks", "left_out"), [
+    pytest.param("Full-Time Driver", True, ["1", "2"], set(), id="asked"),
+    pytest.param("Full-Time Driver", False, ["1", "2"], {"nationality"}, id="no_nationality"),
+    pytest.param("Full-Time Driver", True, [], {"lap_times"}, id="no_lap_times"),
+    pytest.param(
+        "Reserve Driver", True, ["1", "2"], {"preferred_teams"}, id="reserve",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#884: a reserve is still offered Preferred Teams"
+        ),
+    ),
+    pytest.param(None, True, ["1", "2"], set(), id="no_signup_on_record"),
 ])
 async def test_the_choices_offer_only_the_fields_the_signup_asked(
-    tmp_path, nationality_asked, tracks, left_out
+    tmp_path, driver_type, nationality_asked, tracks, left_out
 ):
-    """Kimi's signup was started under a configuration that asked nationality or did not, in a
-    window with signup tracks or none, frozen on his wizard. Manager 77 types the reason after
-    Request Changes and the queue runs: the one set of choices posted in his channel offers every
-    field that configuration asked and no other, so a manager is never offered a question the
-    signup never put, whatever the league's setting says now (#861)."""
+    """Kimi's signup is a full-time driver's or a reserve's, or none of his is on record. It was
+    started under a configuration that asked nationality or did not, in a window with signup
+    tracks or none, frozen on his wizard. Manager 77 types the reason after Request Changes and
+    the queue runs: the one set of choices posted in his channel offers every field the signup
+    asked and no other, so a manager is never offered a question the signup never put, whatever
+    the league's setting says now (#861), and a reserve, never asked for preferred teams, is not
+    offered them (#884). With no signup on record all nine are offered."""
     league = await _league(tmp_path)
+    if driver_type is None:
+        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?",
+                           str(SIGNING_UP))
+    else:
+        await league.write("UPDATE signup_records SET driver_type = ? WHERE discord_user_id = ?",
+                           driver_type, str(SIGNING_UP))
     await league.write(
         "UPDATE signup_wizard_records SET config_snapshot_json = ? WHERE discord_user_id = ?",
         json.dumps({

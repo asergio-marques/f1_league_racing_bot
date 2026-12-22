@@ -11,11 +11,14 @@ permission and the prompt.
 **It re-opens exactly one question, and the wizard must not run on from there.** The
 `_is_correction` flag is what the last answer's turn reads to commit instead of continuing, so
 without it a driver asked to fix their platform would be walked through every subsequent question
-again. `test_the_wizard_is_marked_as_a_correction` holds it.
+again. `test_the_wizard_is_marked_as_a_correction` holds it. **The one exception is a reserve
+corrected to full-time** (#884): a reserve is never asked for preferred teams, so the correction
+goes on to ask them, and is submitted once they are answered.
 
-**Two of the nine parameters need state reset beyond the wizard's step**, and both are the kind of
-thing a reader trims: *lap times* go back to the first track, and *preferred teams* clears its
-sub-step counter and accumulated picks.
+**Three of the nine parameters need the wizard set up beyond its step**, and each is the kind of
+thing a reader trims: *lap times* go back to the first track, *preferred teams* clears its
+sub-step counter and accumulated picks, and *driver type* takes the signup's present one into the
+wizard, for the answer to be compared with.
 
 **The write permission is set for the step being returned to, not merely restored.** A driver
 returned to a typed question with typing revoked cannot answer at all.
@@ -33,6 +36,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -44,11 +48,12 @@ from tests.signup.test_review_changes import (
     _driver_state,
     _league,
     _press_choice,
+    _record,
     _texts,
     _wizard,
 )
 from tests.signup.test_wizard_availability import _slots
-from tests.support.change_queue import run_queue, updated_reply
+from tests.support.change_queue import member_interaction, run_queue, updated_reply
 from tests.support.season_league import LEWIS, SIGNING_UP, SeasonLeague
 from tests.support.slot_picker import kimi_picks_slots
 from tests.support.teammate_picker import base_role_held, kimi_picks
@@ -180,7 +185,7 @@ async def test_a_fresh_inactivity_deadline_is_armed(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# The two parameters needing more than a step change
+# The parameters needing more than a step change
 # ---------------------------------------------------------------------------
 
 
@@ -420,3 +425,170 @@ async def test_a_missing_channel_still_records_the_correction(tmp_path):
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
+
+
+# ---------------------------------------------------------------------------
+# A corrected driver type, and the preferred teams (#884)
+# ---------------------------------------------------------------------------
+
+
+async def _signed_up_as(league: SeasonLeague, driver_type: str, *teams: str) -> None:
+    """Kimi's signup on record is a *driver_type*'s, holding *teams* as his preferred teams."""
+    await league.write(
+        "UPDATE signup_records SET driver_type = ?, preferred_teams = ? WHERE discord_user_id = ?",
+        driver_type, json.dumps(list(teams)), str(SIGNING_UP),
+    )
+
+
+def _last_labels(league: SeasonLeague) -> list[str]:
+    """The labels of the buttons on the last message posted in Kimi's channel, in order."""
+    view = league.channel(KIMI_CHANNEL).send.call_args.kwargs["view"]
+    return [item.label for item in view.children]
+
+
+async def _kimi_presses(league: SeasonLeague, label: str) -> None:
+    """Kimi presses *label* on the last message posted in his channel; the queue then runs."""
+    from tests.support.change_queue import button_rows
+
+    assert label in _last_labels(league)
+    view = league.channel(KIMI_CHANNEL).send.call_args.kwargs["view"]
+    [button] = [item for item in view.children if item.label == label]
+    press = member_interaction(league.bot, user=league._member(SIGNING_UP),
+                               created_at=league.clock.now)
+    press.guild = league.guild
+    press.channel_id = KIMI_CHANNEL
+    press.channel = league.channel(KIMI_CHANNEL)
+    press.message = MagicMock(components=button_rows(view))
+    press.data = {"custom_id": button.custom_id, "component_type": 2}
+    await button.callback(press)
+    await run_queue(league.bot)
+
+
+def _submitted(league: SeasonLeague) -> list[str]:
+    """What each "Correction submitted" line in the log channel says of the correction."""
+    return [line.partition("| Signup | ")[2] for line in league.log().splitlines()
+            if "Correction submitted" in line]
+
+
+@pytest.mark.xfail(strict=True, reason="#884: the correction ends at the new driver type")
+async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(tmp_path):
+    """Kimi's signup is a reserve's, so he was never asked for preferred teams. Manager 77
+    presses Driver Type, and an hour later Kimi presses Full-Time Driver. Once the queue runs he
+    is asked for his first preferred team, with the teams' buttons and no step number, and has 24
+    hours from then to answer. He is still Pending Driver Correction, and the log channel records
+    his new driver type and no correction submitted yet."""
+    league = await _awaiting(tmp_path)
+    await _signed_up_as(league, "Reserve Driver")
+    await _choose(league, "driver_type")
+    league.clock.advance(hours=1)
+
+    await _kimi_presses(league, "Full-Time Driver")
+
+    assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
+    [_, question] = _texts(league)
+    assert question.startswith("**1st Preferred Team**\n")
+    assert "Step" not in question
+    assert _last_labels(league) == ["Alpha", "Beta", "No Preference", "Cancel Signup"]
+    assert _armed(league, INACTIVITY_TIMER)[-1][2] == league.clock.now + timedelta(hours=24)
+    assert "| Signup | Driver type: Full-Time Driver" in league.log()
+    assert _submitted(league) == []
+
+
+@pytest.mark.parametrize(("presses", "teams"), [
+    pytest.param(["Alpha", "Beta"], ["Alpha", "Beta"], id="both teams"),
+    pytest.param(["No Preference"], [], id="no preference"),
+])
+@pytest.mark.xfail(strict=True, reason="#884: the correction ends at the new driver type")
+async def test_the_teams_picked_after_the_new_driver_type_submit_the_correction(
+    tmp_path, presses, teams
+):
+    """Kimi, a reserve corrected to full-time, is asked for his preferred teams. He presses Alpha
+    then Beta, which are all the teams there are, or No Preference. Once the queue runs his one
+    signup is a full-time driver's holding those teams in that order, or none, he is Pending
+    Admin Approval, and the log channel has one "Correction submitted" line, naming both
+    answers."""
+    league = await _awaiting(tmp_path)
+    await _signed_up_as(league, "Reserve Driver")
+    await _choose(league, "driver_type")
+    await _kimi_presses(league, "Full-Time Driver")
+
+    for label in presses:
+        await _kimi_presses(league, label)
+
+    record = await _record(league)
+    assert record["driver_type"] == "Full-Time Driver"
+    assert json.loads(record["preferred_teams"]) == teams
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert _submitted(league) == ["Correction submitted: Driver Type, Preferred Teams"]
+
+
+@pytest.mark.xfail(strict=True, reason="#884: a driver corrected to reserve keeps their teams")
+async def test_a_full_time_driver_corrected_to_reserve_loses_their_preferred_teams(tmp_path):
+    """Kimi's signup is a full-time driver's, preferring Alpha and Beta. Manager 77 presses
+    Driver Type and Kimi presses Reserve Driver. Once the queue runs he is asked nothing more:
+    his signup is a reserve's with no preferred teams, as any reserve's is, he is Pending Admin
+    Approval, and the log channel says the driver type was corrected."""
+    league = await _awaiting(tmp_path)
+    await _signed_up_as(league, "Full-Time Driver", "Alpha", "Beta")
+    await _choose(league, "driver_type")
+
+    await _kimi_presses(league, "Reserve Driver")
+
+    assert "1st Preferred Team" not in "\n".join(_texts(league))
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert _submitted(league) == ["Correction submitted: Driver Type"]
+    record = await _record(league)
+    assert record["driver_type"] == "Reserve Driver"
+    assert json.loads(record["preferred_teams"]) == []
+
+
+@pytest.mark.parametrize(("driver_type", "teams"), [
+    pytest.param("Full-Time Driver", ["Alpha"], id="full-time"),
+    pytest.param("Reserve Driver", [], id="reserve"),
+])
+async def test_a_driver_type_answered_as_it_stood_ends_the_correction(
+    tmp_path, driver_type, teams
+):
+    """Kimi's signup is a full-time driver's preferring Alpha, or a reserve's with no preferred
+    teams. Manager 77 presses Driver Type and Kimi gives the same driver type again. Nothing has
+    changed, so once the queue runs he is not asked for preferred teams, he is Pending Admin
+    Approval, and his signup's driver type and teams are as they were."""
+    league = await _awaiting(tmp_path)
+    await _signed_up_as(league, driver_type, *teams)
+    await _choose(league, "driver_type")
+
+    await _kimi_presses(league, driver_type)
+
+    assert "1st Preferred Team" not in "\n".join(_texts(league))
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    record = await _record(league)
+    assert record["driver_type"] == driver_type
+    assert json.loads(record["preferred_teams"]) == teams
+
+
+async def test_a_full_time_driver_s_corrected_teams_are_logged_as_the_teams_alone(tmp_path):
+    """Kimi's signup is a full-time driver's. Manager 77 presses Preferred Teams and Kimi presses
+    Alpha then Beta. Once the queue runs the log channel has one "Correction submitted" line,
+    naming Preferred Teams and not a driver type he was never asked again."""
+    league = await _awaiting(tmp_path)
+    await _signed_up_as(league, "Full-Time Driver")
+    await _choose(league, "preferred_teams")
+
+    await _kimi_presses(league, "Alpha")
+    await _kimi_presses(league, "Beta")
+
+    assert _submitted(league) == ["Correction submitted: Preferred Teams"]
+
+
+async def test_a_driver_type_chosen_with_no_signup_on_record_is_still_asked_again(tmp_path):
+    """Kimi awaits a correction, but no signup of his is on record. Manager 77 presses Driver
+    Type; once the queue runs he is Pending Driver Correction and asked his driver type. The
+    choice cannot be discarded, so failing on the missing signup would hold the league's queue
+    for good."""
+    league = await _awaiting(tmp_path)
+    await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(SIGNING_UP))
+
+    await _choose(league, "driver_type")
+
+    assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
+    assert _last_labels(league) == ["Full-Time Driver", "Reserve Driver", "Cancel Signup"]
