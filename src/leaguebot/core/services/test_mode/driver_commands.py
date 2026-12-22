@@ -156,7 +156,7 @@ def swap_not_done_line(views: Sequence[StepView]) -> str:
 def swap_not_done_reply(views: Sequence[StepView]) -> str:
     """The part of a change's reply naming a swap Discord refused, none where it did not."""
     problem = swap_problem(views)
-    return f"\n⚠️ Done, but on Discord:\n• {problem}" if problem else ""
+    return f"\n⚠️ Done, but on Discord:\n- {problem}" if problem else ""
 
 
 def reload_reply(views: Sequence[StepView]) -> str:

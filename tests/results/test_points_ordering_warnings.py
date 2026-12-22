@@ -641,7 +641,7 @@ ROUND_IDS = {1: 611, 2: 612, 3: 613}
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
     "**Attendance limits reached on approval (1):**",
-    "• <@4001> — 7 points, limit 6: approving moves them to Reserve.",
+    "- <@4001> — 7 points, limit 6: approving moves them to Reserve.",
 ]
 
 
@@ -725,7 +725,7 @@ async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_e
     private and within Discord's limit, every line whole and in order, and its buttons and the
     question on the last part alone. The question names the panel's own buttons (#830)."""
     lines = ["**Attendance limits reached on approval (60):**"] + [
-        f"• <@{5000 + n}> — {7 + n % 3} points, limit 6: approving moves them to Reserve."
+        f"- <@{5000 + n}> — {7 + n % 3} points, limit 6: approving moves them to Reserve."
         for n in range(60)
     ]
     interaction, _hook = await _warned_panel(db_path, season, lines)

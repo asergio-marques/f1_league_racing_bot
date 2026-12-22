@@ -143,7 +143,7 @@ def _close_confirmation(returned: list[str], kept: list[str]) -> str:
     """
 
     def _listed(lines: list[str]) -> str:
-        shown = "\n".join(f"• {line}" for line in lines[:_CLOSE_LIST_LIMIT])
+        shown = "\n".join(f"- {line}" for line in lines[:_CLOSE_LIST_LIMIT])
         if len(lines) > _CLOSE_LIST_LIMIT:
             shown += f"\n…and {len(lines) - _CLOSE_LIST_LIMIT} more"
         return shown

@@ -286,7 +286,7 @@ def _not_done(text: str) -> list[str]:
     """The bullets of the reply's "Not everything could be done" section, in order."""
     assert NOT_EVERYTHING in text, text
     section = text.split(NOT_EVERYTHING, 1)[1]
-    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("• ")]
+    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("- ")]
 
 
 def _logged(text: str) -> str:

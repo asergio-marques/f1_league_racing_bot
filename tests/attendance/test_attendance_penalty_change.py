@@ -448,7 +448,7 @@ async def test_a_driver_the_new_penalty_takes_over_the_limit_is_sanctioned_at_th
     assert len(league.sheets()) == 1
     reply = last_said(interaction)
     assert "Sanctions applied:" in reply
-    assert "• <@5101> (Full Timer) — autosack" in reply
+    assert "- <@5101> (Full Timer) — autosack" in reply
 
 
 async def test_a_penalty_change_s_card_raises_a_heading_where_another_round_s_banner_stands_last(
@@ -497,7 +497,7 @@ async def test_a_penalty_change_after_a_division_s_last_round_is_judged_at_the_r
         assert await _seated(league.db_path) == []
         _heading, card = league.verdicts()
         assert "<@5101>" in card
-        assert "• <@5101> (Full Timer) — autosack" in reply
+        assert "- <@5101> (Full Timer) — autosack" in reply
     else:
         assert await _seated(league.db_path) == [DRIVER_PROFILE]
         assert league.verdicts() == []
@@ -586,7 +586,7 @@ async def test_a_sanction_the_penalty_change_cannot_apply_is_logged_incomplete_w
         f"Repair the cause, then run {command}." for command in commands
     ]
     _, _, not_applied = last_said(interaction).partition("Still not applied")
-    assert f"• <@5101> {failure}" in not_applied
+    assert f"- <@5101> {failure}" in not_applied
     assert all(command in not_applied for command in commands)
 
 

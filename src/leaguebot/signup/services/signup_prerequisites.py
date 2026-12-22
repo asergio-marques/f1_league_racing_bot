@@ -82,7 +82,7 @@ async def confirmation_refusals(
             )]
         return [Refusal(
             "❌ Season cannot be approved — signup module is enabled but "
-            f"missing required configuration:\n• {_NO_SIGNUP_CHANNEL}",
+            f"missing required configuration:\n- {_NO_SIGNUP_CHANNEL}",
             "signup module is enabled but missing required configuration:\n" + _NO_SIGNUP_CHANNEL,
         )]
     if guild is None:
@@ -117,7 +117,7 @@ def _channel_refusal(item: str) -> Refusal:
     """The approval's refusal of a signup channel that is set but gone from the server or unusable
     there, laid out as the unset channel's is: a head and the item beneath it, which the log line
     carries."""
-    reason = f"the signup channel cannot be used:\n• {item}"
+    reason = f"the signup channel cannot be used:\n- {item}"
     return Refusal(f"❌ Season cannot be approved — {reason}", reason)
 
 

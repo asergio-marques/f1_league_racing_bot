@@ -249,7 +249,7 @@ def mid_season_confirm_change(
         )
         changed = SeasonFingerprint(areas=dict(ctx.payload["fingerprint"])).differs_from(current)
         if changed:
-            bullets = "\n".join(f"• {area}" for area in changed)
+            bullets = "\n".join(f"- {area}" for area in changed)
             return Verdict.refuse(
                 f"⛔ The season has changed since this review:\n{bullets}\n"
                 f"Run `/season placements-review` again and confirm from the fresh report. "
@@ -268,7 +268,7 @@ def mid_season_confirm_change(
             if fault:
                 faults.append(fault)
         if faults:
-            bullets = "\n".join(f"• {line}" for line in faults)
+            bullets = "\n".join(f"- {line}" for line in faults)
             return Verdict.refuse(
                 f"⛔ Placements cannot be confirmed:\n{bullets}\n**Nothing has been confirmed.**",
                 "placements cannot be confirmed:\n" + "\n".join(faults),

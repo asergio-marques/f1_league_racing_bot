@@ -399,7 +399,7 @@ class TestModeCog(commands.Cog):
 
         passed = (
             "\nPassed over, which the bot cannot clear:\n"
-            + "\n".join(f"• {reason}" for reason in shown.passed_over.values())
+            + "\n".join(f"- {reason}" for reason in shown.passed_over.values())
             if shown.passed_over else ""
         )
         if not any(shown.counts.values()):
@@ -420,7 +420,7 @@ class TestModeCog(commands.Cog):
             channel=_PURGE_ALL if channel is None else channel.id,
         )
         counted = "\n".join(
-            f"• <#{each}> — {count} message(s)" for each, count in shown.counts.items() if count
+            f"- <#{each}> — {count} message(s)" for each, count in shown.counts.items() if count
         )
         offer = await interaction.followup.send(
             f"⚠️ **Delete the bot's old messages?**\n{counted}\n"

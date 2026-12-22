@@ -277,7 +277,7 @@ async def _attendance(db_path: str, round_id: int) -> dict[str, Any]:
 
 @pytest.mark.parametrize(
     "no_show_penalty,applied,told",
-    [(5, 1, ["Sanctions applied:", "• <@5101> (Full Timer) — autosack"]),
+    [(5, 1, ["Sanctions applied:", "- <@5101> (Full Timer) — autosack"]),
      (0, 0, ["No sanction was owed."])],
     ids=["a-sanction-owed", "nothing-owed"],
 )
@@ -536,7 +536,7 @@ async def test_a_sanction_the_sync_cannot_apply_is_named_and_the_sync_still_fini
     failure = "(Full Timer) — autoreserve: the division has no Reserve team"
     reply = updated_reply(interaction)
     assert "Still not applied" in reply
-    assert f"• <@5101> {failure}" in reply
+    assert f"- <@5101> {failure}" in reply
     [line] = league.sync_lines()
     assert "| /attendance sync | Incomplete" in line
     # The log channel names the driver without notifying them.
@@ -597,7 +597,7 @@ async def test_a_sync_passes_over_a_driver_whose_placement_is_not_yet_confirmed(
     assert "<@5102>" not in card
     reply = updated_reply(interaction)
     assert "Sanctions applied:" in reply
-    assert "• <@5101> (Full Timer) — autosack" in reply
+    assert "- <@5101> (Full Timer) — autosack" in reply
     assert "Still not applied" not in reply
     assert "<@5102>" not in reply
     [line] = league.sync_lines()

@@ -53,7 +53,7 @@ PLACEMENTS = (
 NO_LONGER = "⛔ The season is no longer in configuration. **Nothing has been confirmed.**"
 DRIVER_ROLE_GONE = (
     "⛔ The configuration cannot be confirmed:\n"
-    "• The league's **driver role** is no longer on the server — replace it with "
+    "- The league's **driver role** is no longer on the server — replace it with "
     "`/bot driver-role`.\n"
     "**Nothing has been confirmed.**"
 )
@@ -411,7 +411,7 @@ async def test_a_role_asked_ahead_of_the_confirmation_is_saved_before_the_season
     assert await _audits(league) == []
     assert _confirmed_lines(league) == []
     assert (
-        "⛔ The season has changed since this review:\n• the league's base role and driver role\n"
+        "⛔ The season has changed since this review:\n- the league's base role and driver role\n"
         "Run `/season config-review` again and confirm from the fresh report. "
         "**Nothing has been confirmed.**"
     ) in reply(press)

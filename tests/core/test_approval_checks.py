@@ -339,7 +339,7 @@ def test_a_division_holding_two_rounds_at_one_moment_is_named_once():
 #: words the manager reads, and the reason the log line carries, as core gave them until #286.
 _NO_SIGNUP_CHANNEL = (
     "\u274c Season cannot be approved \u2014 signup module is enabled but missing required "
-    "configuration:\n\u2022 **Signup channel** (use `/signup channel`)",
+    "configuration:\n- **Signup channel** (use `/signup channel`)",
     "signup module is enabled but missing required configuration:\n"
     "**Signup channel** (use `/signup channel`)",
 )

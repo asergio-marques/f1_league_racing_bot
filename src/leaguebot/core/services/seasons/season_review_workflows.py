@@ -139,7 +139,7 @@ async def confirm_configuration(
         image_drawing=image_drawing,
     )
     if faults:
-        body = "\n".join(f"• {fault}" for fault in faults)
+        body = "\n".join(f"- {fault}" for fault in faults)
         await refuse(
             interaction,
             f"⛔ The configuration cannot be confirmed:\n{body}\n"
@@ -238,7 +238,7 @@ async def confirm_mid_season_placements(
         *await approval_checks.mid_season_configuration_faults(module_service, image_drawing),
     ]
     if faults:
-        bullets = "\n".join(f"\u2022 {line}" for line in faults)
+        bullets = "\n".join(f"- {line}" for line in faults)
         await refuse(
             interaction,
             f"\u26d4 Placements cannot be confirmed:\n{bullets}\n"
@@ -618,7 +618,7 @@ async def approve_season(
         division_channel_faults_read=division_channel_faults_read,
     )
     if unsettled or channel_faults:
-        bullets = "\n".join(f"\u2022 {line}" for line in [*unsettled, *channel_faults])
+        bullets = "\n".join(f"- {line}" for line in [*unsettled, *channel_faults])
         await refuse(
             interaction,
             f"\u26d4 Season cannot be approved:\n{bullets}",
@@ -654,10 +654,10 @@ async def approve_season(
     # ── Gate 0b: no two rounds in the same division may share a datetime ──
     duplicate_errors = approval_checks.duplicate_round_times(divisions, div_rounds)
     if duplicate_errors:
-        bullet_list = "\n\u2022 ".join(duplicate_errors)
+        bullet_list = "\n- ".join(duplicate_errors)
         await refuse(
             interaction,
-            f"\u274c Season cannot be approved \u2014 duplicate round times detected:\n\u2022 {bullet_list}\n"
+            f"\u274c Season cannot be approved \u2014 duplicate round times detected:\n- {bullet_list}\n"
             f"Reschedule rounds so each has a unique datetime within its division.",
             what=what,
             reason="duplicate round times detected:\n" + "\n".join(duplicate_errors),
@@ -735,11 +735,11 @@ async def approve_season(
     # enabling the module later is not left with names it cannot correct.
     name_problems = await approval_checks.team_name_problems(team_service, season.id)
     if name_problems:
-        bullet_list = "\n• ".join(name_problems)
+        bullet_list = "\n- ".join(name_problems)
         await refuse(
             interaction,
             f"❌ Season cannot be approved — these team names break the naming rules:"
-            f"\n• {bullet_list}",
+            f"\n- {bullet_list}",
             what=what,
             reason="these team names break the naming rules:\n"
             + "\n".join(name_problems),
@@ -758,11 +758,11 @@ async def approve_season(
         image_drawing=image_drawing,
     )
     if lineup_problems:
-        bullet_list = "\n• ".join(lineup_problems)
+        bullet_list = "\n- ".join(lineup_problems)
         await refuse(
             interaction,
             f"❌ Season cannot be approved — the `lineup` image aspect is on but "
-            f"the template cannot draw this season:\n• {bullet_list}",
+            f"the template cannot draw this season:\n- {bullet_list}",
             what=what,
             reason="the `lineup` image aspect is on but the template cannot draw this "
             "season:\n" + "\n".join(lineup_problems),
@@ -784,11 +784,11 @@ async def approve_season(
     if await module_service.is_enabled("images"):
         image_faults = await approval_checks.image_configuration_faults(image_drawing)
         if image_faults:
-            bullet_list = "\n• ".join(image_faults)
+            bullet_list = "\n- ".join(image_faults)
             await refuse(
                 interaction,
                 f"❌ Season cannot be approved — the image module is not correctly "
-                f"configured:\n• {bullet_list}",
+                f"configured:\n- {bullet_list}",
                 what=what,
                 reason="the image module is not correctly configured:\n"
                 + "\n".join(image_faults),

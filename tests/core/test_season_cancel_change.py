@@ -308,7 +308,7 @@ def _bullets(text: str, heading: str) -> list[str]:
     """The bullets of the reply's section under *heading*, in order, up to the next heading."""
     assert heading in text, text
     section = text.split(heading, 1)[1].split("\n⚠️ ", 1)[0]
-    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("• ")]
+    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("- ")]
 
 
 def _not_notified(text: str) -> list[str]:

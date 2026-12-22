@@ -970,7 +970,7 @@ async def test_mid_season_placements_changed_since_the_review_are_not_confirmed(
 
     getattr(workflows, CONFIRM).assert_not_awaited()
     reply = acknowledgement(interaction)
-    assert f"• {AREA}" in reply
+    assert f"- {AREA}" in reply
     assert "`/season placements-review`" in reply
     assert env.channel.deleted == []
     [payload] = await _take_downs(env)

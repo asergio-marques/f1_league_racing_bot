@@ -230,7 +230,7 @@ async def colour_shortfall_lines(validity: "ImageValidityService", enable: bool)
             lines.append("⚠️ These are wanted before your graphics will draw:")
             for template_key in sorted(shortfall):
                 for line in shortfall[template_key]:
-                    lines.append(f"  • `{template_key}` — {line}")
+                    lines.append(f"  - `{template_key}` — {line}")
         else:
             lines.append("Every colour slot your templates mark is set for every tier.")
     else:

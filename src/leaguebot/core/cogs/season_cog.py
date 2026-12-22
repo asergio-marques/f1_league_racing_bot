@@ -528,7 +528,7 @@ class SeasonCog(commands.Cog):
                 image_lines.append(
                     "❌ **Lineup template** — these block approval:"
                 )
-                image_lines += [f"  • {problem}" for problem in lineup_problems]
+                image_lines += [f"  - {problem}" for problem in lineup_problems]
                 image_lines.append("")
                 # And they do: the confirmation refuses on the same helper.
                 approval_blockers += [
@@ -543,7 +543,7 @@ class SeasonCog(commands.Cog):
             header_lines.append(
                 "❌ **Team names** — these break the naming rules, and block approval:"
             )
-            header_lines += [f"  • {problem}" for problem in name_problems]
+            header_lines += [f"  - {problem}" for problem in name_problems]
             header_lines.append("")
 
         # ── What the modules refuse the confirmation on ──────────
@@ -740,7 +740,7 @@ class SeasonCog(commands.Cog):
             report.extend(chunk_message(
                 "\u26a0\ufe0f **Unsettled signups** — each is to be placed with "
                 "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
-                + "\n".join(f"\u2022 {line}" for line in unsettled)
+                + "\n".join(f"- {line}" for line in unsettled)
             ))
         # No season-wide report of rounds already inside a configured window: naming every
         # round against every window it had missed runs to sixty lines where two would do,
@@ -764,7 +764,7 @@ class SeasonCog(commands.Cog):
             # saying it five times buries anything else in the list. Chunked, because
             # sixteen templates each with its reason can pass Discord's limit.
             reasons = list(dict.fromkeys(approval_blockers))
-            body = "\n".join(f"• {reason}" for reason in reasons)
+            body = "\n".join(f"- {reason}" for reason in reasons)
             for chunk in chunk_message(
                 "\u26d4 **The image module is not correctly configured.**\n"
                 f"{body}\n"
@@ -827,7 +827,7 @@ class SeasonCog(commands.Cog):
 
         One message for both reviews, each fault naming the command that puts it right.
         """
-        body = "\n".join(f"• {line}" for line in channel_faults)
+        body = "\n".join(f"- {line}" for line in channel_faults)
         for chunk in chunk_message(
             "⛔ **Every division needs every channel it posts to.**\n"
             f"{body}\n"
@@ -930,7 +930,7 @@ class SeasonCog(commands.Cog):
             report.extend(chunk_message(
                 "⚠️ **Unsettled signups** — each is to be placed with "
                 "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
-                + "\n".join(f"• {line}" for line in unsettled)
+                + "\n".join(f"- {line}" for line in unsettled)
             ))
             await poster.reply(
                 "⛔ **Every signup must be settled before placements are confirmed.** "
@@ -941,7 +941,7 @@ class SeasonCog(commands.Cog):
         if channel_faults:
             await self._send_channel_faults(poster, channel_faults)
         if configuration_faults:
-            body = "\n".join(f"• {fault}" for fault in configuration_faults)
+            body = "\n".join(f"- {fault}" for fault in configuration_faults)
             for chunk in chunk_message(
                 "⛔ **The image module is not correctly configured.**\n"
                 f"{body}\n"
@@ -1061,7 +1061,7 @@ class SeasonCog(commands.Cog):
 
         faults = await self.bot.configuration_faults(season.id, interaction.guild)
         if faults:
-            body = "\n".join(f"• {fault}" for fault in faults)
+            body = "\n".join(f"- {fault}" for fault in faults)
             report.extend(chunk_message(
                 "⛔ **The configuration cannot be confirmed yet.**\n"
                 f"{body}\n"

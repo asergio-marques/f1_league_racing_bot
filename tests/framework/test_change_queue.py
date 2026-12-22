@@ -1047,9 +1047,9 @@ async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kep
     from leaguebot.framework.services.queue.change_types import drawn_notices_in
 
     api = _api()
-    calendar = DrawnNotices("calendar — Pro", ("  Text set smaller", "    • `round_12_track` — x"))
+    calendar = DrawnNotices("calendar — Pro", ("  Text set smaller", "    - `round_12_track` — x"))
     drivers = DrawnNotices("standings — Pro drivers", ("  Font substituted ×25",))
-    teams = DrawnNotices("standings — Pro teams", ("  Field left empty", "    • `team_name_3` — y"))
+    teams = DrawnNotices("standings — Pro teams", ("  Field left empty", "    - `team_name_3` — y"))
     tries: list[Any] = []
     seen: dict[str, Any] = {}
 

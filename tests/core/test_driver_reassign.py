@@ -996,7 +996,7 @@ async def test_a_reassign_gives_what_roles_remain_and_names_the_one_gone_from_th
     assert _NEW not in league.granted
     assert last_said(valtteri) == (
         f"{_reassigned('given a new account', _NEW, '<@106>')}\n⚠️ Done, but on Discord:\n"
-        f"• {problem}"
+        f"- {problem}"
     )
     assert _reassign_lines(await log_lines(league))[0] == (
         f"{_reassign_line(UNASSIGNED, _NEW, f'106, {_NEW}')}\n  not done: {_as_logged(problem)}"
@@ -1045,7 +1045,7 @@ async def test_a_role_discord_refuses_in_a_reassign_is_reported_and_the_queue_go
     assert league.granted[_NEW] == [DRIVER_ROLE]
     assert last_said(valtteri) == (
         f"{_reassigned('given a new account', _NEW, '<@106>')}\n⚠️ Done, but on Discord:\n"
-        f"• {problem}"
+        f"- {problem}"
     )
     assert _reassign_lines(await log_lines(league)) == [
         f"{_reassign_line(UNASSIGNED, _NEW, f'106, {_NEW}')}\n  not done: {_as_logged(problem)}",

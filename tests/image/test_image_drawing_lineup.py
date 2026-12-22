@@ -339,7 +339,7 @@ async def test_a_review_lineup_hands_back_identical_notices_counted_and_a_lone_o
 
     picture = await drawing.draw_review_lineup(guild, DIVISION_ID, include_uncommitted=True)
 
-    culprits = [line for line in picture.notices if "•" in line]
+    culprits = [line for line in picture.notices if "-" in line]
     assert len(culprits) == 2, picture.notices
     assert "(×25)" in culprits[0] and "Formula1 Display" in culprits[0]
     assert "`team_badge_1`" in culprits[1] and "Williams" in culprits[1]

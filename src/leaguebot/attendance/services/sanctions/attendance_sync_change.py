@@ -148,10 +148,10 @@ def faults_verdict(faults: Sequence[str]) -> Verdict | None:
     if not faults:
         return None
     return Verdict.refuse(
-        "⛔ Nothing was changed — the attendance could not be posted:\n• "
-        + "\n• ".join(faults),
+        "⛔ Nothing was changed — the attendance could not be posted:\n- "
+        + "\n- ".join(faults),
         reason="the attendance could not be posted:\n"
-        + "\n".join(f"• {fault}" for fault in faults),
+        + "\n".join(f"- {fault}" for fault in faults),
     )
 
 
@@ -402,13 +402,13 @@ def sanction_reply_lines(applied: list[dict[str, Any]], failed: list[dict[str, A
     reply: list[str] = []
     if applied:
         reply.append("Sanctions applied:")
-        reply += [f"• {_driver(entry)} — {entry['sanction']}" for entry in applied]
+        reply += [f"- {_driver(entry)} — {entry['sanction']}" for entry in applied]
         reply.append("Their announcements follow on the change queue.")
     elif not failed:
         reply.append("No sanction was owed.")
     if failed:
         reply.append("⚠️ Still not applied:")
-        reply += [f"• {_failure(entry)}" for entry in failed]
+        reply += [f"- {_failure(entry)}" for entry in failed]
     return reply
 
 

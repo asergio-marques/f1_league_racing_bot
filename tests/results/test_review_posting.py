@@ -2733,7 +2733,7 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     heading, *grouped = unruled(block).splitlines()
     assert "Pro" in heading and "round 3" in heading.lower(), block
     assert grouped == [
-        "  Artwork not supplied by the league", f"    • `flag` — {NOTICE_DETAIL}",
+        "  Artwork not supplied by the league", f"    - `flag` — {NOTICE_DETAIL}",
     ], block
     assert "ASSET_FALLBACK_USED" not in block and "_template" not in block, block
     from leaguebot.framework.models.change import RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES

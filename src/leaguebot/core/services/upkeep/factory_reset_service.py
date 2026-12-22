@@ -345,7 +345,7 @@ def finished_report(outcome: CleanOutcome) -> str:
     if outcome.faults:
         # Held under Discord's 2,000 characters for one message; the host log has them all.
         lines.append("These could not be cleaned:")
-        lines.extend(f"• {fault[:150]}" for fault in outcome.faults[:_FAULTS_SHOWN])
+        lines.extend(f"- {fault[:150]}" for fault in outcome.faults[:_FAULTS_SHOWN])
         if len(outcome.faults) > _FAULTS_SHOWN:
             lines.append(f"…and {len(outcome.faults) - _FAULTS_SHOWN} more, in the host log.")
     return "\n".join(lines)

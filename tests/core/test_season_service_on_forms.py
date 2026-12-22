@@ -516,7 +516,7 @@ async def test_a_season_no_longer_active_is_left_and_gives_false(tmp_path, statu
 
 ROUNDS_OUTSTANDING = (
     "❌ Cannot complete season — the following rounds are not yet finalised:\n"
-    "• Div A — Round 2 (Bahrain)"
+    "- Div A — Round 2 (Bahrain)"
 )
 DIVISION_IN_SETUP = (
     "❌ Cannot complete season — no round is outstanding, but these divisions have not "

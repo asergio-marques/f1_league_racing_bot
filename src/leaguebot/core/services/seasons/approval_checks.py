@@ -55,7 +55,7 @@ def not_done_section(not_done: list[str]) -> str:
     if not not_done:
         return ""
     return "\n\n⚠️ **Not everything could be done**\n" + "\n".join(
-        f"• {line}" for line in not_done
+        f"- {line}" for line in not_done
     )
 
 
@@ -110,7 +110,7 @@ def date_refusal(
                 f"{_stamp(fault.latest_window.fire_at)} "
                 f"({fault.latest_window.lead})"
             )
-        problems.append(f"• **{division.name}** — " + "; ".join(bits) + ".")
+        problems.append(f"- **{division.name}** — " + "; ".join(bits) + ".")
     if not problems:
         return None
     body = "\n".join(problems)

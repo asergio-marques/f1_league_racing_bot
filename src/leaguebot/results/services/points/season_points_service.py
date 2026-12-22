@@ -356,7 +356,7 @@ async def confirmation_refusals(
             "`/results config append`, then run `/season placements-review` again."
         ))
     if phantoms:
-        body = "\n".join(f"\u2022 **{name}**" for name in phantoms)
+        body = "\n".join(f"- **{name}**" for name in phantoms)
         refusals.append(Refusal(
             "\u26d4 **This season is attached to a points configuration that "
             "does not exist.**\n"
@@ -368,7 +368,7 @@ async def confirmation_refusals(
             "again."
         ))
     if ordering:
-        body = "\n".join(f"\u2022 {fault}" for fault in ordering)
+        body = "\n".join(f"- {fault}" for fault in ordering)
         refusals.append(Refusal(
             "\u26d4 **This season's points tables are out of order.**\n"
             f"{body}\n"
@@ -396,17 +396,17 @@ async def _approval_refusals(db_path: str, season_id: int) -> list[Refusal]:
             f"with `/results config detach {phantom}`"
         )
     if errors:
-        bullet_list = "\n\u2022 ".join(errors)
+        bullet_list = "\n- ".join(errors)
         return [Refusal(
-            f"\u274c Season cannot be approved \u2014 R&S prerequisites not met:\n\u2022 {bullet_list}",
+            f"\u274c Season cannot be approved \u2014 R&S prerequisites not met:\n- {bullet_list}",
             reason="R&S prerequisites not met:\n" + "\n".join(errors),
         )]
     ordering = await points_ordering_problems(db_path, season_id)
     if ordering:
-        bullet_list = "\n\u2022 ".join(ordering)
+        bullet_list = "\n- ".join(ordering)
         return [Refusal(
             f"\u274c Season cannot be approved \u2014 points configuration "
-            f"violates monotonic ordering:\n\u2022 {bullet_list}",
+            f"violates monotonic ordering:\n- {bullet_list}",
             reason="points configuration violates monotonic ordering:\n" + "\n".join(ordering),
         )]
     return []
@@ -457,7 +457,7 @@ async def review_section(
         if phantom_configs:
             lines.append("")
             lines.append("❌ **Attached but never created** — these block approval:")
-            lines += [f"  • **{name}**" for name in phantom_configs]
+            lines += [f"  - **{name}**" for name in phantom_configs]
             lines.append(
                 "  The name above is attached to this season and no such "
                 "configuration exists on the server. Build it with "
@@ -467,7 +467,7 @@ async def review_section(
         if ordering_faults:
             lines.append("")
             lines.append("❌ **Points tables out of order** — these block approval:")
-            lines += [f"  • {fault}" for fault in ordering_faults]
+            lines += [f"  - {fault}" for fault in ordering_faults]
             lines.append(
                 "  A lower position cannot be worth as much as the one above it. "
                 "Repair them with `/results config session`, then review again."
@@ -631,10 +631,10 @@ async def install_staged_points_on(db: aiosqlite.Connection, season_id: int) -> 
         for violation in ordering_violations(sorted(positions.items()))
     ]
     if errors:
-        bullets = "\n• ".join(errors)
+        bullets = "\n- ".join(errors)
         raise StagedPointsNotApprovable(
             "❌ Amendment not approved — the points would be out of order:\n"
-            f"• {bullets}\n"
+            f"- {bullets}\n"
             "Nothing has been changed. The staged changes are still there to repair.",
             "the points would be out of order:\n" + "\n".join(errors),
         )

@@ -482,7 +482,7 @@ def _bulk_outcome(ctx: OutcomeContext, saved: dict[str, Any]) -> str:
         else:
             lines.append("ℹ️ The check-in call could not be redrawn: it is no longer there.")
     if errors:
-        lines.append("⚠️ Errors:\n" + "\n".join(f"  • {e}" for e in errors))
+        lines.append("⚠️ Errors:\n" + "\n".join(f"  - {e}" for e in errors))
     return "\n".join(lines)
 
 

@@ -172,7 +172,7 @@ def _notice_is_framed(league: SeasonLeague) -> None:
         f"the bot | posting the check-in call of round 4 in **{pro}** | Image render notices — "
         f"check-in call of round 4 in Season 3 **{pro}**:",
         "  Artwork not supplied by the league",
-        f"    • `flag` — {NOTICE_DETAIL}",
+        f"    - `flag` — {NOTICE_DETAIL}",
     ], block
     assert "ASSET_FALLBACK_USED" not in block and "rsvp_template" not in block, block
 

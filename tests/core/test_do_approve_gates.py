@@ -659,7 +659,7 @@ async def test_a_wrongly_ordered_points_table_refuses_a_first_approval(db_path):
     # In full: the refusal moves into results with no word changed (#283).
     assert _replies(interaction) == (
         "\u274c Season cannot be approved \u2014 points configuration violates monotonic "
-        "ordering:\n\u2022 Config 'BROKEN', Feature Race: position 1 (10 pts) < "
+        "ordering:\n- Config 'BROKEN', Feature Race: position 1 (10 pts) < "
         "position 2 (25 pts)"
     )
     cog.bot.change_queue.ask.assert_not_awaited()
@@ -796,7 +796,7 @@ async def test_approve_refuses_and_names_a_phantom_points_config(db_path):
 #: does not exist, word for word.
 _PHANTOM_REFUSAL = (
     "\u274c Season cannot be approved \u2014 R&S prerequisites not met:\n"
-    "\u2022 points configuration **Standrad** is attached to this season but does not exist "
+    "- points configuration **Standrad** is attached to this season but does not exist "
     "\u2014 create it with `/results config add`, or drop it with "
     "`/results config detach Standrad`"
 )
@@ -1006,7 +1006,7 @@ def _what_the_line_carries(reply: str) -> list[str]:
     """What the refusal line must hold of *reply*: each item of a listed reply, or else the
     reply's first line without its mark."""
     lines = [line.strip() for line in reply.splitlines() if line.strip()]
-    items = [line.removeprefix("•").strip() for line in lines if line.startswith("•")]
+    items = [line.removeprefix("-").strip() for line in lines if line.startswith("-")]
     if items:
         return items
     first = lines[0]

@@ -1189,7 +1189,7 @@ async def test_a_switch_on_names_each_kept_channel_no_longer_on_the_server(tmp_p
 
     assert await _module_on(league, module)
     assert last_said(asked) == "\n".join(
-        [enabled, SET_AGAIN, f"• {_whose(setting)} — `{command}`"]
+        [enabled, SET_AGAIN, f"- {_whose(setting)} — `{command}`"]
     )
     assert await _kept(league.db_path, setting, pro) == PRO_CHANNEL
     lines = "\n".join(await log_lines(league))
@@ -1234,7 +1234,7 @@ async def test_a_switch_on_clears_and_names_a_kept_channel_another_setting_took(
 
     assert await _module_on(league, module)
     assert last_said(asked) == "\n".join(
-        [enabled, SET_AGAIN, f"• {_whose(setting)} — `{command}`"]
+        [enabled, SET_AGAIN, f"- {_whose(setting)} — `{command}`"]
     )
     assert await _kept(league.db_path, setting, pro) is None
     assert any(
@@ -1329,7 +1329,7 @@ async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_
     assert replied.startswith(
         "⛔ The module is still off: kept channels are missing permissions the bot needs there:"
     )
-    assert f"• {_whose(setting)} <#{PRO_CHANNEL}>: {missing}" in replied
+    assert f"- {_whose(setting)} <#{PRO_CHANNEL}>: {missing}" in replied
     assert (
         "Give the bot them, delete the channel, or give it to another setting (the module's own "
         f"channel command is refused while it is off), then run `/module enable {module}` again."
@@ -1378,7 +1378,7 @@ async def test_the_first_of_two_switched_off_modules_back_on_keeps_their_channel
     weather = await _switch_on(league, cog, "weather")
     assert await _module_on(league, "weather")
     assert last_said(weather) == "\n".join(
-        ["✅ Weather module enabled.", SET_AGAIN, "• **Pro**'s weather channel — `/weather channel`"]
+        ["✅ Weather module enabled.", SET_AGAIN, "- **Pro**'s weather channel — `/weather channel`"]
     )
     assert await _kept(league.db_path, "weather", pro) is None
     assert await _kept(league.db_path, "rsvp", pro) == PRO_CHANNEL

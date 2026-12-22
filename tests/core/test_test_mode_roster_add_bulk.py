@@ -47,20 +47,20 @@ _ADDED = (
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _ALPHA_TAKEN = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
-    f"• Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **Mock Alpha**."
+    f"- Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **Mock Alpha**."
 )
 _ALPHA_A_REAL_DRIVER = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
-    f"• Line 2: a driver with ID {ALPHA} is already on this server."
+    f"- Line 2: a driver with ID {ALPHA} is already on this server."
 )
 _ALPHA_SIGNED_UP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
-    "• Line 2: **Mock Alpha** has already signed up."
+    "- Line 2: **Mock Alpha** has already signed up."
 )
 
 _ALPHA_HOLDS_A_SIGNUP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
-    f"• Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
+    f"- Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
 
 
@@ -300,7 +300,7 @@ async def _alpha_holds_a_signup(league) -> None:
             None,
             f"not-an-id,Mock Alpha\n{BETA},Mock Beta",
             "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
-            "• Line 1: `not-an-id` is not a driver ID.",
+            "- Line 1: `not-an-id` is not a driver ID.",
             id="a fault the file shows on its own",
         ),
         pytest.param(

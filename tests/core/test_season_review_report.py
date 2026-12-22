@@ -957,7 +957,7 @@ async def test_the_review_judges_the_channels_upon_its_own_server(db_path):
 #: for word.
 _IMAGE_REPLY = (
     "\u26d4 **The image module is not correctly configured.**\n"
-    "\u2022 Inkscape is not installed on this host.\n"
+    "- Inkscape is not installed on this host.\n"
     "The season is **not** offered for approval while that stands. "
     "Put it right, then run `/season placements-review` again."
 )
@@ -971,7 +971,7 @@ _NOTHING_ATTACHED_REPLY = (
 #: The review's private reply on a season attached to "Standrad", which does not exist.
 _PHANTOM_REPLY = (
     "\u26d4 **This season is attached to a points configuration that does not exist.**\n"
-    "\u2022 **Standrad**\n"
+    "- **Standrad**\n"
     "Nothing of that name is in the server's points store, so there is "
     "nothing for the approval to copy. The season is **not** offered for "
     "approval while that stands \u2014 build it with `/results config add`, or "
@@ -981,7 +981,7 @@ _PHANTOM_REPLY = (
 #: The review's private reply on the points fault "Feature Race: P2 beats P1".
 _ORDERING_REPLY = (
     "\u26d4 **This season's points tables are out of order.**\n"
-    "\u2022 Feature Race: P2 beats P1\n"
+    "- Feature Race: P2 beats P1\n"
     "A lower position cannot be worth as much as the one above it. The "
     "season is **not** offered for approval while that stands \u2014 repair "
     "the tables with `/results config session`, then run `/season placements-review` "
@@ -1516,9 +1516,9 @@ async def test_the_review_reaches_each_module_through_its_section_alone(db_path)
         " | Channel: <#900>"
     ) in public
     assert "**Signup Config**" in public
-    assert "  • Available slots: Sunday 20:00" in public
+    assert "  - Available slots: Sunday 20:00" in public
     assert "**Attendance Config**" in public
-    assert "  • Auto-sack threshold: 10 pts" in public
+    assert "  - Auto-sack threshold: 10 pts" in public
     assert (
         "  Verdicts channel: <#705>\n  RSVP channel: <#801>\n  Attendance channel: *(not set)*\n"
         "  Weather channel:"

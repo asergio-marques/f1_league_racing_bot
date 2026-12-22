@@ -117,9 +117,9 @@ def describe_deadlines(config: WeatherPipelineConfig) -> list[str]:
     deadlines in the same words wherever it looks (issue #118).
     """
     return [
-        f"  • Phase 1 deadline: {config.phase_1_days} day(s) before race",
-        f"  • Phase 2 deadline: {config.phase_2_days} day(s) before race",
-        f"  • Phase 3 deadline: {config.phase_3_hours}h before race",
+        f"  - Phase 1 deadline: {config.phase_1_days} day(s) before race",
+        f"  - Phase 2 deadline: {config.phase_2_days} day(s) before race",
+        f"  - Phase 3 deadline: {config.phase_3_hours}h before race",
     ]
 
 

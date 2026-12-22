@@ -510,9 +510,9 @@ async def test_enabling_is_refused_where_an_output_left_on_posts_to_a_channel_th
         return
     assert await _images_flag(league.db_path) == 0
     reply = last_said(asked)
-    assert reply.startswith(f"{STILL_OFF}\n• ")
+    assert reply.startswith(f"{STILL_OFF}\n- ")
     assert reply.endswith(f"\n{WAY_OUT}")
-    bullets = [line for line in reply.split("\n") if line.startswith("• ")]
+    bullets = [line for line in reply.split("\n") if line.startswith("- ")]
     assert len(bullets) == 1
     assert all(words in bullets[0] for words in named), bullets[0]
     assert await _audit_types(league.db_path) == []

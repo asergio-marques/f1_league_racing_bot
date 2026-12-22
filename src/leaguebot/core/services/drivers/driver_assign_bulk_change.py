@@ -336,7 +336,7 @@ def driver_assign_bulk_change(
             reply = f"✅ Assigned **{len(placed)}** driver(s), **{at_once}** confirmed at once."
         problems = not_done(ctx)
         if problems:
-            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
+            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
         return reply
 
     return ChangeType(

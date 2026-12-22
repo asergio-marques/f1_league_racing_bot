@@ -621,7 +621,7 @@ async def test_installing_refuses_writing_nothing_where_amendment_mode_is_off_or
         error = "Config 'Standard', Feature Race: position 1 (10 pts) < position 2 (18 pts)"
         assert refused.value.reply == (
             "❌ Amendment not approved — the points would be out of order:\n"
-            f"• {error}\n"
+            f"- {error}\n"
             "Nothing has been changed. The staged changes are still there to repair."
         )
         assert error in refused.value.reason

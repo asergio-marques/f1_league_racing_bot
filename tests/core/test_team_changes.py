@@ -1471,7 +1471,7 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     assert last_said(ferrari) == (
         _modified("Scuderia Ferrari", f"Role: {_FERRARI_TO_ALPINE}",
                   "1 seated driver(s) moved to the new role.")
-        + f"\n⚠️ Done, but on Discord:\n• {problem}"
+        + f"\n⚠️ Done, but on Discord:\n- {problem}"
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
         _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1)
@@ -2161,7 +2161,7 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     }
     assert league.revoked == {LEWIS: [RESERVE_ROLE], MAX: [RESERVE_ROLE], CHARLES: [812]}
     assert league.granted == {MAX: [RESERVES_ROLE], CHARLES: [HAAS_ROLE]}
-    assert last_said(reserve) == f"{_reserve_set(moved=1)}\n⚠️ Done, but on Discord:\n• {problem}"
+    assert last_said(reserve) == f"{_reserve_set(moved=1)}\n⚠️ Done, but on Discord:\n- {problem}"
     assert [
         line for line in _team_lines(await log_lines(league), "/team modify")
         if "team: McLaren" not in line

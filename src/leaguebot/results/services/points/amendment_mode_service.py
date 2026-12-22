@@ -240,10 +240,10 @@ async def review_panel(
     # decision, and this is part of what the diff means.
     ordering_errors = await validate_modification_ordering(db_path, season.id)
     if ordering_errors:
-        bullet_list = "\n\u2022 ".join(ordering_errors)
+        bullet_list = "\n- ".join(ordering_errors)
         diff += (
             f"\n\n\u26a0\ufe0f **These changes cannot be approved \u2014 the points would be "
-            f"out of order:**\n\u2022 {bullet_list}\n"
+            f"out of order:**\n- {bullet_list}\n"
             f"A lower position cannot be worth as much as the one above it. Repair the "
             f"staged table, or `/results amend revert` to start again from the season's own."
         )
@@ -262,10 +262,10 @@ async def review_panel(
             "Nothing would be changed."
         )
     elif faults.lines:
-        bullet_list = "\n• ".join(faults.lines)
+        bullet_list = "\n- ".join(faults.lines)
         diff += (
             f"\n\n⛔ **These changes cannot be approved — the result could not "
-            f"be published:**\n• {bullet_list}\n"
+            f"be published:**\n- {bullet_list}\n"
             f"Approving rescores every round of every division and reposts each one, so "
             f"it is refused entire while any of that cannot be done — nothing would "
             f"be changed."

@@ -96,7 +96,7 @@ CANNOT_DISCARD = (
     "⛔ This job can't be discarded: without it round 3 in **Pro** would never run. Fix what "
     "stopped it and press **Retry**."
 )
-NO_LONGER = "⛔ This round can no longer be amended:\n• "
+NO_LONGER = "⛔ This round can no longer be amended:\n- "
 NOTHING_CHANGED = "\n\n**Nothing has been changed.** Run `/round amend` again to start over."
 NOT_DONE = "⚠️ **Not done**"
 #: The message of a check-in call recorded as posted late at a restart.
@@ -810,7 +810,7 @@ async def test_a_judgement_that_stopped_and_is_retried_after_the_window_passed_i
     refused = (
         NO_LONGER
         + "A round cannot be moved into the past. Its result submission would open late, at "
-        "once, and not at the round's moment. Give it a moment still to come.\n• "
+        "once, and not at the round's moment. Give it a moment still to come.\n- "
         "The check-in deadline for that moment has already passed, so the round would have no "
         "check-in at all. Move it further out, or shorten the deadline."
         + NOTHING_CHANGED
@@ -3282,7 +3282,7 @@ async def test_each_module_job_left_undone_is_named_in_today_s_words(tmp_path, s
     )
 
     assert amend.outcome(ctx) == "✅ Round amended successfully.\n⚠️ **Not done**\n" + "\n".join(
-        f"  • **Pro** — {target}: {reason}" for target, reason in named
+        f"  - **Pro** — {target}: {reason}" for target, reason in named
     )
 
 

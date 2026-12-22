@@ -454,7 +454,7 @@ def _with_problems(reply: str, ctx: OutcomeContext) -> str:
     problems = _problems(ctx)
     if not problems:
         return reply
-    return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
+    return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
 
 
 def _role_was_to(

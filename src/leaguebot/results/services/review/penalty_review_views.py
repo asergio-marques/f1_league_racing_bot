@@ -207,7 +207,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Attendance Pardons ({len(state.staged_pardons)}):**")
         for i, pardon in enumerate(state.staged_pardons, 1):
             lines.append(
-                f"  • {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
+                f"  - {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
@@ -837,7 +837,7 @@ async def _show_approval_step(
         + [p.driver_user_id for p in state.staged_pardons],
     )
     pardons = [
-        f"  • {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
+        f"  - {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"

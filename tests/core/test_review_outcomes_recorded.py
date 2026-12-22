@@ -346,7 +346,7 @@ async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     reply = acknowledgement(interaction)
     assert "has changed since this review" in reply
     assert f"**Nothing has been {verb}.**" in reply
-    assert f"• {AREA}" in reply
+    assert f"- {AREA}" in reply
     assert f"`{review}`" in reply
     assert channel.deleted == [] and channel.sent == []
     [payload] = await _take_downs(env)

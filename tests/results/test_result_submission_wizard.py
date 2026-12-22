@@ -689,7 +689,7 @@ async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeyp
 
     said = _sub_said(league)
     assert "Validation failed" in said
-    assert "• Only one `FL:` line may be given — the first line or the last, not both." in said
+    assert "- Only one `FL:` line may be given — the first line or the last, not both." in said
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
     rows = await league.rows(
         "SELECT fl_driver_override FROM session_results WHERE round_id = ? "
@@ -710,7 +710,7 @@ async def test_a_qualifying_paste_with_an_fl_line_is_refused(tmp_path, monkeypat
     said = _sub_said(league)
     assert "Validation failed" in said
     assert (
-        "• An `FL:` line is only for race sessions; remove it from the qualifying paste."
+        "- An `FL:` line is only for race sessions; remove it from the qualifying paste."
     ) in said
     assert "Expected 6 comma-separated fields" not in said
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
@@ -734,8 +734,8 @@ async def test_a_refused_qualifying_paste_lists_its_row_errors_after_the_fl_reas
 
     assert (
         "❌ Validation failed:\n"
-        "• An `FL:` line is only for race sessions; remove it from the qualifying paste.\n"
-        f"• Row 1: Expected 6 comma-separated fields, got 5: `{short}`\n"
+        "- An `FL:` line is only for race sessions; remove it from the qualifying paste.\n"
+        f"- Row 1: Expected 6 comma-separated fields, got 5: `{short}`\n"
         "Please correct and resubmit."
     ) in _sub_said(league)
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]

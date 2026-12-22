@@ -229,7 +229,7 @@ def _not_notified(text: str) -> list[str]:
     """The bullets of the reply's "Not notified" section, in order."""
     assert "⚠️ **Not notified**" in text, text
     section = text.split("⚠️ **Not notified**", 1)[1]
-    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("• ")]
+    return [line.strip()[2:] for line in section.splitlines() if line.strip().startswith("- ")]
 
 
 def _everywhere(name: str, new: Any) -> ExitStack:

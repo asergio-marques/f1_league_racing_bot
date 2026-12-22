@@ -56,7 +56,7 @@ PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
     "**Attendance limits reached on approval (1):**",
-    "• <@4001> — 7 points, limit 6: approving moves them to Reserve.",
+    "- <@4001> — 7 points, limit 6: approving moves them to Reserve.",
 ]
 
 
@@ -255,8 +255,8 @@ async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_p
 
     (message,) = channel.sent
     lines = [line.strip() for line in message.split("\n")]
-    assert "• <@4001> (Test Lewis) — **Absence**" in lines
-    assert "• <@4002> — **No-RSVP**" in lines
+    assert "- <@4001> (Test Lewis) — **Absence**" in lines
+    assert "- <@4002> — **No-RSVP**" in lines
     assert ("1. <@4003> (Test Max) | Race | **+5s**" in lines) is penalty
 
 async def test_the_approval_message_withholds_a_pardons_justification(tmp_path):
@@ -371,7 +371,7 @@ async def test_an_approval_question_too_long_for_one_message_is_split_posting_ev
     warning = [
         "**Attendance limits reached on approval (40):**",
         *(
-            f"• <@{5000 + n}> — 7 points, limit 6: approving moves them to Reserve."
+            f"- <@{5000 + n}> — 7 points, limit 6: approving moves them to Reserve."
             for n in range(1, 41)
         ),
     ]

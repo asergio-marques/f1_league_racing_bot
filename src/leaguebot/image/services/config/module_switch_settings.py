@@ -136,7 +136,7 @@ def _enable_refusal(
     reply = (
         "⛔ The image module is still off: outputs switched on post to channels that cannot take "
         "them:\n"
-        + "".join(f"• {bullet}\n" for bullet in bullets)
+        + "".join(f"- {bullet}\n" for bullet in bullets)
         + "Give the bot those permissions, set those channels again, or switch those outputs back "
         f"to text with `/images config toggle`, then run `{_ENABLE_COMMAND}` again."
     )

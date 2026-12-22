@@ -163,7 +163,7 @@ async def test_the_round_goes_back_to_penalty_review_as_a_resubmission(tmp_path,
     pytest.param("garbage", "Validation failed", id="garbage"),
     pytest.param(
         "FL: <@102>\n" + QUALI_PASTE,
-        "• An `FL:` line is only for race sessions; remove it from the qualifying paste.",
+        "- An `FL:` line is only for race sessions; remove it from the qualifying paste.",
         id="fl-line-in-qualifying",
     ),
 ])

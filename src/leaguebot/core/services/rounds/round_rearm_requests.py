@@ -225,7 +225,7 @@ def rounds_rearm_change(*, seasons: "SeasonService") -> ChangeType:
         where = _where(ctx.payload)
         result = kept(ctx)
         if result is None:
-            return "⚠️ **Not done**\n  • " + not_armed_many(where, _command_of(ctx.payload))
+            return "⚠️ **Not done**\n  - " + not_armed_many(where, _command_of(ctx.payload))
         if not result["armed"]:
             return _NONE_LEFT.format(where=where)
         count = len(result["armed"])

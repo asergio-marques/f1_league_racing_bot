@@ -769,7 +769,7 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await _lewis_seats(league) == [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
     assert LEWIS not in league.granted and league.revoked == {}
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
-    assert last_said(asked) == f"{_confirmed_reply()}\n⚠️ Done, but on Discord:\n• {problem}"
+    assert last_said(asked) == f"{_confirmed_reply()}\n⚠️ Done, but on Discord:\n- {problem}"
     assert _assign_lines(await log_lines(league)) == [
         f"{_confirmed_line()}\n  not done: {_as_logged(problem)}"
     ]
@@ -844,7 +844,7 @@ async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_
         "the next change to its drivers."
     )
     assert await _lewis_seats(league) == [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
-    assert last_said(asked) == f"{_confirmed_reply()}\n⚠️ Done, but on Discord:\n• {unposted}"
+    assert last_said(asked) == f"{_confirmed_reply()}\n⚠️ Done, but on Discord:\n- {unposted}"
     assert [line for line in await log_lines(league) if "| /driver assign | Success" in line] == [
         f"{_confirmed_line()}\n  not done: {unposted}"
     ]

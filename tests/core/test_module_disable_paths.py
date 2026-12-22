@@ -554,9 +554,9 @@ async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, ke
     assert last_said(asked) == "\n".join([
         "✅ Signup module enabled.",
         "Next steps — configure with:",
-        *(() if kept else ("  • `/signup channel <channel>`",)),
-        "  • `/bot base-role <role>`",
-        "  • `/bot driver-role <role>`",
+        *(() if kept else ("  - `/signup channel <channel>`",)),
+        "  - `/bot base-role <role>`",
+        "  - `/bot driver-role <role>`",
     ])
 
 
@@ -576,7 +576,7 @@ async def test_enabling_signup_does_not_ask_for_roles_the_league_already_set(tmp
     assert last_said(asked) == (
         "✅ Signup module enabled.\n"
         "Next steps — configure with:\n"
-        "  • `/signup channel <channel>`"
+        "  - `/signup channel <channel>`"
     )
 
 

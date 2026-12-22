@@ -1858,7 +1858,7 @@ async def completion_refusal_on(db: aiosqlite.Connection, season_id: int) -> str
     pending = await outstanding_rounds_on(db, season_id)
     if pending:
         lines = "\n".join(
-            f"• {r['division']} — Round {r['round_number']}"
+            f"- {r['division']} — Round {r['round_number']}"
             + (f" ({r['track_name']})" if r.get("track_name") else "")
             for r in pending[:20]
         )

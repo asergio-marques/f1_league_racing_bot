@@ -472,8 +472,8 @@ CASES: dict[str, Case] = {
         _palette("Division 1", "accent #A78BFA\nink #F7F6F8"),
         "Setting 2 colour(s) for **Division 1**",
         _starts(
-            "✅ **Division 1** — 2 colour(s) set.\n  • `accent` = `#A78BFA`\n"
-            "  • `ink` = `#F7F6F8`"
+            "✅ **Division 1** — 2 colour(s) set.\n  - `accent` = `#A78BFA`\n"
+            "  - `ink` = `#F7F6F8`"
         ),
         "/images config per-tier-bulk-colour | Success\n  Tier colours: Division 1\n"
         "  accent = #A78BFA (was not set)\n  ink = #F7F6F8 (was not set)",
@@ -487,8 +487,8 @@ CASES: dict[str, Case] = {
         "tier_import",
         _import_file(TWO_TIERS),
         "Importing colours for 2 tier(s)",
-        "✅ Imported 2 colour(s) across 2 tier(s).\n  • **Division 1** — 1 colour(s)\n"
-        "  • **Division 2** — 1 colour(s)",
+        "✅ Imported 2 colour(s) across 2 tier(s).\n  - **Division 1** — 1 colour(s)\n"
+        "  - **Division 2** — 1 colour(s)",
         "/images config colour-xml-import | Success\n"
         "  Division 1:\n    accent = #3DD6F5 (was not set)\n"
         "  Division 2:\n    accent = #F5A623 (was not set)",
@@ -503,7 +503,7 @@ CASES: dict[str, Case] = {
         _import_file(TWO_TIERS),
         "Importing colours for 2 tier(s)",
         "✅ Imported 2 colour(s) across 2 tier(s) (1 changed, 1 already held).\n"
-        "  • **Division 1** — 1 colour(s)\n  • **Division 2** — 1 colour(s)",
+        "  - **Division 1** — 1 colour(s)\n  - **Division 2** — 1 colour(s)",
         "/images config colour-xml-import | Success\n"
         "  Division 1:\n    accent = #3DD6F5 (was #0D2B4F)\n"
         "  Division 2:\n    accent = #F5A623",
@@ -880,7 +880,7 @@ async def test_an_output_whose_drawings_broke_meanwhile_is_refused_when_it_runs_
     reply = last_said(asked)
     assert reply.startswith(
         "⛔ **Calendar** image output was **not** switched on — it cannot be drawn as things "
-        "stand:\n  • Calendar: the drawing file can't be found"
+        "stand:\n  - Calendar: the drawing file can't be found"
     )
     assert reply.endswith(
         "Put that right and run this command again. The output is still posted as text in the "
@@ -1235,7 +1235,7 @@ def _no_channel(label: str, *bullets: str) -> str:
     return (
         f"⛔ **{label}** image output was **not** switched on — channels it posts to cannot "
         "take it:\n"
-        + "".join(f"• {bullet}\n" for bullet in bullets)
+        + "".join(f"- {bullet}\n" for bullet in bullets)
         + "Give the bot those permissions there, or set those channels again, then run "
         "`/images config toggle` again. The output is still posted as text in the meantime."
     )

@@ -919,7 +919,7 @@ async def test_a_picture_that_will_not_draw_withholds_the_button_and_is_told_in_
     reply = updated_reply(interaction)
     assert "season is **not** offered for approval" in reply
     for name, words in said.items():
-        assert f"\u2022 **{name}**: {words}" in reply
+        assert f"- **{name}**: {words}" in reply
         assert f"Picture not drawn\n  picture: {name}\n  fault: {words}" in _log(posting)
     assert [sentence in reply for sentence in sentences] == [True] * len(sentences)
     assert [reply.index(sentence) for sentence in sentences] == sorted(

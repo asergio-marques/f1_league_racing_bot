@@ -104,7 +104,7 @@ async def test_the_placements_review_names_a_configuration_attached_and_never_cr
     lines = (await _section(db_path, on=True, review="PLACEMENTS")).lines
 
     assert "❌ **Attached but never created** — these block approval:" in lines
-    assert "  • **Sprnt**" in lines
+    assert "  - **Sprnt**" in lines
     assert (
         "  The name above is attached to this season and no such configuration exists on the "
         "server. Build it with `/results config add`, or drop it with `/results config detach`."

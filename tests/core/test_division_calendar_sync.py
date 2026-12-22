@@ -266,7 +266,7 @@ async def test_render_notices_are_shown_in_the_reply_and_not_repeated_in_the_clo
     await _sync(cog, interaction, posting=_posting(problem=problem, notices=GROUPED_NOTICE))
 
     replied = _replied(interaction)
-    assert replied.count("•") == 1, replied
+    assert replied.count("-") == 1, replied
     if case == "refuses":
         assert told_section("calendar — Season 7 Pro", None) in replied
         assert "see them in the log" not in replied
