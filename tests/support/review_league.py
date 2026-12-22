@@ -67,7 +67,9 @@ APPROVAL = 8901
 LEWIS, MAX = 101, 102
 LEWIS_PROFILE, MAX_PROFILE = 31, 32
 
-_ids = itertools.count(9000)
+#: The ids of the messages sent, far above every id a test plants: a message sent under a planted id
+#: would read as the very post it replaces.
+_ids = itertools.count(1_000_000)
 
 
 # ---------------------------------------------------------------------------
