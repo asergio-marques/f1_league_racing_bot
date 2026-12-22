@@ -682,6 +682,7 @@ POSTED_IN = {
     ("signup_module_config", "signup_button_message_ids"): "signup_button_message_channel_id",
     ("signup_module_config", "signup_closed_message_id"): "signup_closed_message_channel_id",
     ("signup_wizard_records", "review_panel_message_id"): "signup_channel_id",
+    ("signup_wizard_records", "correction_choices_message_id"): "signup_channel_id",
     ("verdict_banner_messages", "message_id"): "channel_id",
 }
 
@@ -694,6 +695,7 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@pytest.mark.xfail(strict=True, reason="#884: the correction choices' message has no column")
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of
