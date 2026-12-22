@@ -470,7 +470,6 @@ def _submitted(league: SeasonLeague) -> list[str]:
             if "Correction submitted" in line]
 
 
-@pytest.mark.xfail(strict=True, reason="#884: the correction ends at the new driver type")
 async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(tmp_path):
     """Kimi's signup is a reserve's, so he was never asked for preferred teams. Manager 77
     presses Driver Type, and an hour later Kimi presses Full-Time Driver. Once the queue runs he
@@ -502,7 +501,6 @@ async def test_a_reserve_corrected_to_full_time_is_asked_their_preferred_teams(t
     pytest.param(["Alpha", "Beta"], ["Alpha", "Beta"], "Alpha, Beta", id="both teams"),
     pytest.param(["No Preference"], [], "No Preference", id="no preference"),
 ])
-@pytest.mark.xfail(strict=True, reason="#884: the correction ends at the new driver type")
 async def test_the_teams_picked_after_the_new_driver_type_submit_the_correction(
     tmp_path, presses, teams, shown
 ):

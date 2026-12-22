@@ -112,7 +112,8 @@ def question_heading(
     state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, Any], title: str
 ) -> str:
     """The heading of the question *state*: its step number and *title*, or *title* alone where
-    the draft is a correction's, which asks one question again."""
+    the draft is a correction's, which asks one question again, and a second only where the
+    answer to that one calls for it (a reserve corrected to full-time)."""
     if draft.get("_is_correction"):
         return f"**{title}**"
     return f"**Step {step_number(state, snapshot, draft)} — {title}**"
@@ -168,8 +169,8 @@ def build_step_view(
 
 
 #: The answer a manager may ask a driver to correct, by the key the review's buttons carry, and
-#: the wizard step that re-collects it. `_commit_correction` reads it backwards to name what was
-#: corrected.
+#: the wizard step that re-collects it. `wizard_answers.submit_change`'s `commit` reads it
+#: backwards to name what was corrected.
 _CORRECTION_PARAMETER_STATES: dict[str, WizardState] = {
     "nationality":          WizardState.COLLECTING_NATIONALITY,
     "platform":             WizardState.COLLECTING_PLATFORM,

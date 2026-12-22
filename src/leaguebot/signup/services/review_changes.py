@@ -49,7 +49,9 @@ time counts though the queue reaches it later, and a choice pressed late is refu
 lapse has not yet run. Its jobs are `name_driver`, `choose` (a save: Pending Driver Correction, the
 wizard moved to the step that re-collects the answer, the line written) and `arm_inactivity`, a
 job of its own after it, which takes the five minutes away and arms the driver's 24 hours from
-when it ran. `choose` and `arm_inactivity` cannot be discarded
+when it ran. A correction asks the one question chosen, save that a reserve corrected to
+full-time goes on to the preferred teams before it is submitted (#884). `choose` and
+`arm_inactivity` cannot be discarded
 (#439, slice 8): dropped, the driver would be left awaiting a choice nobody can make, or a
 correction that never times out, either an unsettled signup that refuses the season's placements;
 a Discard on either is refused and only a Retry moves it. The choice asks back `signup.recollect` on the driver's own lane for the permission
@@ -766,6 +768,11 @@ def choose_change(
     ``choices_message_id`` (the message of the choices pressed, which the follow-on carries to take
     its buttons down). *now*, *arm_once* and
     *disarm* are the queue's clock and the scheduler service's one-off timer and its removal.
+
+    Where Driver Type is chosen, `choose` takes the signup's present driver type into the
+    wizard's draft, so that the driver's answer can be compared with it and a reserve corrected
+    to full-time goes on to the preferred teams (#884). With no signup on record nothing is
+    taken and nothing is raised, since the job cannot be discarded.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -828,6 +835,10 @@ def choose_change(
         if target == WizardState.COLLECTING_PREFERRED_TEAMS:
             wizard.draft_answers.pop("_pref_teams_step", None)
             wizard.draft_answers["preferred_teams"] = []
+        if target == WizardState.COLLECTING_DRIVER_TYPE:
+            record = await signup().get_record_on(db, user_id)
+            if record is not None:
+                wizard.draft_answers["driver_type"] = record.driver_type
         wizard.last_activity_at = now().isoformat()
         await signup().save_wizard_on(db, wizard)
         await signup().set_correction_offered_at_on(db, user_id, None)
