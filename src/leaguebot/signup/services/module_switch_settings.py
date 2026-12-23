@@ -413,11 +413,11 @@ def module_on_signup(
     def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         saved = results["save"]
         named = saved["named"]
-        steps = [] if named or saved["channel_kept"] else ["  - `/signup channel <channel>`"]
+        steps = [] if named or saved["channel_kept"] else ["- `/signup channel <channel>`"]
         if not saved["base_role_set"]:
-            steps.append("  - `/bot base-role <role>`")
+            steps.append("- `/bot base-role <role>`")
         if not saved["driver_role_set"]:
-            steps.append("  - `/bot driver-role <role>`")
+            steps.append("- `/bot driver-role <role>`")
         text = named_reply("✅ Signup module enabled.", named)
         if not steps:
             return text

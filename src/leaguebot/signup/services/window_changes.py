@@ -233,7 +233,7 @@ def window_open_change(
         if missing:
             return Verdict.refuse(
                 "❌ Signups cannot be opened until the signup module's configuration is "
-                "put right:\n" + "\n".join(f"  - {m}" for m in missing),
+                "put right:\n" + "\n".join(f"- {m}" for m in missing),
                 reason="the signup module's configuration is not put right: " + "; ".join(missing),
             )
         if not await signup.get_slots():
