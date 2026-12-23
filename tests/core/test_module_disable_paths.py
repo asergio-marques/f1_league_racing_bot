@@ -516,25 +516,49 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
     assert config is not None and str(config["signup_channel_id"]) == "620"
 
 
-@pytest.mark.parametrize("kept, lacking", [
-    pytest.param(False, (), id="no channel kept"),
-    pytest.param(True, (), id="a channel kept"),
+@pytest.mark.parametrize("kept, lacking, roles_set", [
     pytest.param(
-        True, ("embed_links",), id="a channel kept lacking only embed links",
+        False, (), False, id="no channel kept",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#912: the reply still lists what is left to configure"
+        ),
     ),
+    pytest.param(
+        True, (), False, id="a channel kept",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#912: the reply still lists what is left to configure"
+        ),
+    ),
+    pytest.param(
+        True, ("embed_links",), False, id="a channel kept lacking only embed links",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#912: the reply still lists what is left to configure"
+        ),
+    ),
+    pytest.param(
+        False, (), True, id="no channel kept, both roles set",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#912: the reply still lists what is left to configure"
+        ),
+    ),
+    pytest.param(True, (), True, id="a channel kept, both roles set"),
 ])
-@pytest.mark.xfail(strict=True, reason="#912: the reply still lists what is left to configure")
-async def test_enabling_signup_answers_only_that_it_is_enabled(tmp_path, kept, lacking):
-    """Neither league role is set. The reply is the one line, as it is for weather, results and
-    attendance, and lists nothing still to be configured (#912): where no signup channel is kept,
-    where the configuration kept from before the switch-off names channel 620, on the server and
-    usable, and where the bot lacks only Embed Links in 620, which the plain signups-open post does
-    not need (#825)."""
+async def test_enabling_signup_answers_only_that_it_is_enabled(tmp_path, kept, lacking, roles_set):
+    """The reply is the one line, as it is for weather, results and attendance, and lists nothing
+    still to be configured (#912), whether the league's base and driver roles are both set or
+    neither is: where no signup channel is kept, and where the configuration kept from before the
+    switch-off names channel 620, on the server and usable. So too, with neither role set, where
+    the bot lacks only Embed Links in 620, which the plain signups-open post does not need
+    (#825)."""
     import discord
 
     from tests.support.settings_league import last_said
 
     league, cog, asked = await _signup_league(tmp_path)
+    if roles_set:
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE server_configs SET base_role_id = 1, driver_role_id = 2")
+            await db.commit()
     if kept:
         async with get_connection(league.db_path) as db:
             await db.execute(
