@@ -567,7 +567,7 @@ class ConfigCommands(ImageSubgroup):
 
         colours, problems = parse_palette_lines(text)
         if problems:
-            listed = "\n".join(f"  - {problem}" for problem in problems)
+            listed = "\n".join(f"- {problem}" for problem in problems)
             header = f"❌ Nothing was stored — {len(problems)} line(s) could not be read:"
             await refuse(
                 interaction,
@@ -645,7 +645,7 @@ class ConfigCommands(ImageSubgroup):
         try:
             blocks, problems = parse_palette_xml(text)
         except PaletteXmlError as exc:
-            listed = "\n".join(f"  - {error}" for error in exc.errors)
+            listed = "\n".join(f"- {error}" for error in exc.errors)
             await refuse(
                 interaction,
                 f"❌ Nothing was stored:\n{listed}",
@@ -665,7 +665,7 @@ class ConfigCommands(ImageSubgroup):
         blocks = storable
 
         if problems and not blocks:
-            listed = "\n".join(f"  - {problem}" for problem in problems)
+            listed = "\n".join(f"- {problem}" for problem in problems)
             await refuse(
                 interaction,
                 f"⚠️ {len(problems)} block(s) were not imported:\n{listed}",
