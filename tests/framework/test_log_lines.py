@@ -76,7 +76,7 @@ async def test_refuse_replies_to_the_member_and_logs_one_line(case):
     if case == "post fails":
         interaction.client.output_router.post_log.side_effect = RuntimeError("database is locked")
     if case == "over long":
-        reply = "\n".join(f"  - Line {n}: position must be a positive integer" for n in range(90))
+        reply = "\n".join(f"- Line {n}: position must be a positive integer" for n in range(90))
     if case == "info mark":
         reply = "ℹ️ Signups are already open.\nClose them with `/signup close` first."
     if case == "hourglass mark":

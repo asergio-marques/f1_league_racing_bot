@@ -54,7 +54,7 @@ def ordering_notice(
     """
     if not violations:
         return ""
-    bullets = "\n".join(f"  - {v}" for v in violations)
+    bullets = "\n".join(f"- {v}" for v in violations)
     return (
         f"\n\u26a0\ufe0f **{config_name}**'s {session_label} table is now out of order:\n"
         f"{bullets}\n"

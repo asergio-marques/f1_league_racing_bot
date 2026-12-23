@@ -65,7 +65,7 @@ def parse_bulk_lines(
 
 def bulk_refusal(errors: list[str]) -> tuple[str, str]:
     """The reply refusing a paste with bad lines, listing every one, and the line's reason."""
-    listed = "\n".join(f"  - {e}" for e in errors)
+    listed = "\n".join(f"- {e}" for e in errors)
     reply = (
         f"\u274c Nothing was applied: {len(errors)} line(s) of the paste could not be read. "
         f"Correct them and paste the whole table again.\n{listed}"

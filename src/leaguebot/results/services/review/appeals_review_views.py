@@ -79,7 +79,7 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(
-                f"  {i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
+                f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
             )
     else:
         lines.append(

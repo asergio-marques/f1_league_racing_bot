@@ -197,7 +197,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(
-                f"  {i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
+                f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
             )
     else:
         lines.append("**Staged Penalties:** *(none — click Add Penalty to stage one)*")
@@ -207,7 +207,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Attendance Pardons ({len(state.staged_pardons)}):**")
         for i, pardon in enumerate(state.staged_pardons, 1):
             lines.append(
-                f"  - {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
+                f"- {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
@@ -837,7 +837,7 @@ async def _show_approval_step(
         + [p.driver_user_id for p in state.staged_pardons],
     )
     pardons = [
-        f"  - {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
+        f"- {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"

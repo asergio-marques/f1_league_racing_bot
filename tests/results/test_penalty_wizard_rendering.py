@@ -330,20 +330,20 @@ def _pardon_of(driver: int) -> StagedPardon:
 @pytest.mark.parametrize("staged_as, render, fake_line, real_line", [
     pytest.param(
         "staged", _render_prompt_content,
-        f"  1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
-        f"  2. <@{DRIVER_B}> | Race | **+5s**",
+        f"1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"2. <@{DRIVER_B}> | Race | **+5s**",
         id="penalty-prompt-penalty",
     ),
     pytest.param(
         "staged_pardons", _render_prompt_content,
-        f"  - <@{DRIVER_A}> (Test Lewis) — **Absence**",
-        f"  - <@{DRIVER_B}> — **Absence**",
+        f"- <@{DRIVER_A}> (Test Lewis) — **Absence**",
+        f"- <@{DRIVER_B}> — **Absence**",
         id="penalty-prompt-pardon",
     ),
     pytest.param(
         "staged_appeals", _render_appeals_prompt_content,
-        f"  1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
-        f"  2. <@{DRIVER_B}> | Race | **+5s**",
+        f"1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"2. <@{DRIVER_B}> | Race | **+5s**",
         id="appeals-prompt-correction",
     ),
 ])
