@@ -400,6 +400,20 @@ _NOTHING_PUTS_IT_RIGHT = (
 )
 
 
+def calendar_left_undone(view: StepView) -> str | None:
+    """What a league admin's discard of one of a calendar's two jobs leaves undone, with what puts
+    it right, for the outcome of the change that planned them: the post (`post_calendar`), or the
+    deletion of the calendar it replaced, a `delete_replaced` told from a module's own replaced
+    post by the job's `what`. None for any other job. The caller asks it of a discarded job alone,
+    and words for itself a season cancelled for good, where no command posts the calendar again."""
+    if view.name == POST_CALENDAR:
+        return f"the calendar could not be posted, and a league admin discarded it; {_RUN_THE_SYNC}"
+    if view.name != standing_posts.DELETE_REPLACED or view.payload.get("what") != "calendar":
+        return None
+    link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
+    return f"the earlier calendar could not be deleted ({link}); delete it by hand"
+
+
 def _fallen_back_to_text_line(
     ctx: StepContext, division_name: str, problem: str, source: FaultSource
 ) -> str:

@@ -152,7 +152,11 @@ from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.models.season_end import CANCELLATION
 from leaguebot.core.services.cancellations import cancellation_notice_service as notices
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
+from leaguebot.core.services.rounds.calendar_post_service import (
+    POST_CALENDAR,
+    calendar_left_undone,
+    calendar_steps,
+)
 from leaguebot.framework.services.queue.queue_records import (
     in_hand,
 )
@@ -450,11 +454,8 @@ _EARLIER_POST_STANDS = "the earlier post stands"
 _DISCARDED_CHANNEL = (
     "it could not be deleted, and a league admin discarded it; delete <#{channel_id}> by hand"
 )
-_DISCARDED_CALENDAR = (
-    "the calendar could not be posted, and a league admin discarded it; run "
-    "`/division calendar-sync` while the season is still being raced"
-)
-#: The same once the season is cancelled, which `/division calendar-sync` refuses.
+#: A calendar's discarded post once the season is cancelled, which `/division calendar-sync`
+#: refuses; every other discarded job of a calendar is worded by `calendar_left_undone`.
 _DISCARDED_CALENDAR_CANCELLED = (
     "the calendar could not be posted, and a league admin discarded it; no command posts it "
     "again now the season is cancelled; the earlier calendar stands, to delete by hand if it "
@@ -676,7 +677,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     core reads the flag, never the words of `redo`, and a payload with no `redo` counts as
     standing. A discarded
     deletion of an old post is named by what it was, to delete by hand: a replaced post by the
-    `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
+    `what` its payload carries ("attendance sheet"; the calendar's own jobs are worded by
+    `calendar_left_undone`), an old
     message by its own `deletion_target` (results' old standings), each with the link the job's
     result kept, or every link where the job left several (`links`), when the line reads "they
     ... them". A channel's, a call's, a repost's and a deletion's discard are all named from the
@@ -692,6 +694,7 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         deletion_target = view.payload.get("deletion_target")
         picture_target = view.payload.get("picture_target")
         name = str(view.payload.get("division_name", ""))
+        calendar = calendar_left_undone(view) if _discarded(view) else None
         if target is not None:
             if _discarded(view):
                 failures.append(notices.NoticeFailure(name, target, _DISCARDED_NOTICE))
@@ -758,6 +761,13 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                         + ("" if earlier_stands else " first")
                     )
                 failures.append(notices.NoticeFailure(name, picture_target, reason))
+        elif calendar is not None:
+            # A season cancelled for good is refused by `/division calendar-sync`; one whose
+            # end was discarded is not cancelled, and the command still works. A calendar posted
+            # as text is not discarded: nothing to name for it.
+            if view.name == POST_CALENDAR and ctx.kind == SEASON_CANCEL and _season_ended(ctx):
+                calendar = _DISCARDED_CALENDAR_CANCELLED
+            failures.append(notices.NoticeFailure(name, "calendar", calendar))
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
                 links = [str(each) for each in result.get("links") or ()]
@@ -769,31 +779,14 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                     ]
                 link = ", ".join(links) or result.get("link") or f"in <#{view.payload['channel_id']}>"
                 several = len(links) > 1
-                what = deletion_target or view.payload.get("what", "calendar")
-                if what == "calendar":
-                    failures.append(notices.NoticeFailure(
-                        name, "calendar",
-                        f"the earlier calendar could not be deleted ({link}); delete it by hand",
-                    ))
-                else:
-                    # An old post of a module's, named in the words its own job carries: a
-                    # replaced post by its `what`, a message by its `deletion_target`.
-                    old = deletion_target or f"the old {what}"
-                    failures.append(notices.NoticeFailure(
-                        name, old,
-                        f"{'they' if several else 'it'} could not be deleted ({link}), and a "
-                        f"league admin discarded it; delete {'them' if several else 'it'} by hand",
-                    ))
-        elif view.name == POST_CALENDAR:
-            if _discarded(view):
-                # A season cancelled for good is refused by `/division calendar-sync`; one whose
-                # end was discarded is not cancelled, and the command still works.
-                cancelled = ctx.kind == SEASON_CANCEL and _season_ended(ctx)
+                # An old post of a module's, named in the words its own job carries: a
+                # replaced post by its `what`, a message by its `deletion_target`.
+                old = deletion_target or f"the old {view.payload.get('what', 'message')}"
                 failures.append(notices.NoticeFailure(
-                    name, "calendar",
-                    _DISCARDED_CALENDAR_CANCELLED if cancelled else _DISCARDED_CALENDAR,
+                    name, old,
+                    f"{'they' if several else 'it'} could not be deleted ({link}), and a "
+                    f"league admin discarded it; delete {'them' if several else 'it'} by hand",
                 ))
-            # A calendar posted as text is not discarded: nothing further to name here.
     return failures
 
 
