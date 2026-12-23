@@ -1,12 +1,12 @@
 """A calendar's post and the deletion of the calendar it replaces, as two jobs (#439, slice 6).
 
-Wherever the bot posts a division's calendar on the change queue (a round's, a division's or a
-season's cancellation, a season's approval, `/division calendar-sync`), the `post_calendar` job
-posts the new calendar and saves its id in the save that marks it done, and plans after itself a
-`delete_replaced` job for the calendar it replaces, read from the division as the post runs. A
-refused post leaves the old calendar standing and plans no deletion; a refused deletion stops the
-queue, and once a league admin discards it the reply names the old calendar, with its link, for
-deletion by hand.
+Wherever the bot posts a division's calendar on the change queue (a round's amendment, a round's,
+a division's or a season's cancellation, a season's approval, `/division calendar-sync`), the
+`post_calendar` job posts the new calendar and saves its id in the save that marks it done, and
+plans after itself a `delete_replaced` job for the calendar it replaces, read from the division as
+the post runs. A refused post leaves the old calendar standing and plans no deletion; a refused
+deletion stops the queue, and once a league admin discards it the reply names the old calendar,
+with its link, for deletion by hand.
 
 The league is `ongoing_league`'s (season 3 being raced, Pro's calendar standing as message 6001 in
 its calendar channel, 601), or `season_league`'s for an approval (no calendar posted yet). Each test
@@ -44,6 +44,7 @@ from tests.support.season_league import (
     ROUND_CANCEL_KIND,
     SUBMISSION_CHANNEL,
     accept_session,
+    amend_round,
     cancel_division,
     cancel_round,
     cancel_season,
@@ -348,6 +349,14 @@ async def _round_cancelled(tmp_path: Any, monkeypatch: Any) -> tuple[Any, Any]:
     return league, await _cancel(league)
 
 
+async def _round_amended(tmp_path: Any, monkeypatch: Any) -> tuple[Any, Any]:
+    """Pro's round 3 given the Hungaroring with `/round amend`: Pro's calendar is posted again.
+    Returns the league and the press on its confirmation."""
+    league = await ongoing_league(tmp_path, images=True)
+    _drawing_fails(league, monkeypatch)
+    return league, await amend_round(league, "Pro", 3, track="Hungaroring")
+
+
 async def _season_cancelled(tmp_path: Any, monkeypatch: Any) -> tuple[Any, Any]:
     """Season 3 cancelled with `/season cancel`: Pro's calendar is posted again. Returns the
     league and the command's interaction."""
@@ -384,6 +393,8 @@ async def _round_not_held(tmp_path: Any, monkeypatch: Any) -> tuple[Any, None]:
                  ("Pro", "Am"), POSTED_AS_TEXT, id="the approval"),
     pytest.param(_round_cancelled, "`/round cancel`", ("Pro",), POSTED_AS_TEXT,
                  id="a round's cancellation"),
+    pytest.param(_round_amended, "`/round amend` of round 3", ("Pro",), POSTED_AS_TEXT,
+                 id="a round's amendment"),
     pytest.param(_round_not_held, "posting round 3's cancelled sessions", ("Pro",),
                  POSTED_AS_TEXT, id="results' round not held"),
     pytest.param(_season_cancelled, "`/season cancel`", ("Pro",),

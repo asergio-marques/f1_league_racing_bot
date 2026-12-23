@@ -1,8 +1,8 @@
 # 01 — Calendar changes mid-season
 
 Restores the base and changes the calendar of the running Season #1: `/round amend` of a round's date, track and format before and after its timed
-work has begun, the division channels moved and the calendar reposted, `/round cancel`, and
-last `/division cancel`. After each change, `/season status` and `/test-mode advance` show
+work has begun, each posting its division's calendar again by itself, `/division calendar-sync`, a
+division's calendar channel moved, `/round cancel`, and last `/division cancel`. After each change, `/season status` and `/test-mode advance` show
 what it did to the round's scheduled work. Read [the README](README.md) first for the step
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout, every name, value and driver, and its conventions.
@@ -131,16 +131,19 @@ round anything it has already been given.
        Round 3: Sprint @ Hungaroring — <t:<unix time: 2035-03-22 20:00 UTC>:F>
      ```
      Moving the date renumbered the division: Hungaroring is round 3 now, and the mystery round
-     round 2.
+     round 2. Any notices section for the calendar ends the reply.
    - **Log:**
      ```
      <you> | /round amend | Success
        round 2 in **Division 1**
        time: <t:<unix time: 2035-03-22 20:00 UTC>:F> (was <t:<unix time: 2035-03-08 20:00 UTC>:F>)
      ```
-     The line names the round by the number it bore when the amendment was asked.
-   - **Posts:** none. No forecast was drawn and no call posted, so nothing is withdrawn or
-     reposted, and the calendar in `#d1-calendar` does not update itself (step 8 reposts it).
+     The line names the round by the number it bore when the amendment was asked. Any notice
+     block for the calendar.
+   - **Posts** (`#d1-calendar`): a new calendar, a picture with no text, in the new order: round 1
+     Silverstone Circuit on 1 March, round 2 the mystery round on 15 March, round 3 Hungaroring on
+     22 March. Then the calendar posted at approval is deleted. Nothing else: no forecast was
+     drawn and no call posted, so nothing is withdrawn or posted again.
 
 6. **A moment another round holds.** **Do:**
    `/round amend division_name:Division 1 round_number:3 scheduled_at:2035-03-15T20:00:00`,
@@ -182,13 +185,16 @@ round anything it has already been given.
        Round 2: Sprint @ Circuit de Spa-Francorchamps — <t:<…>:F>
        Round 3: Normal @ Circuit Zandvoort — <t:<…>:F>
      ```
+     and any notices section for the calendar.
    - **Log:**
      ```
      <you> | /round amend | Success
        round 1 in **Division 2**
        format: Sprint (was Normal)
      ```
-   - **Posts:** none.
+     and any notice block for the calendar.
+   - **Posts** (`#d2-calendar`): a new calendar, a picture with no text, round 1 now a Sprint; then
+     the calendar posted at approval is deleted. Nothing else.
 
 ### What it did to the scheduled work
 
@@ -222,9 +228,8 @@ round anything it has already been given.
 
    **Expect:**
    - **Reply:** `✅ Calendar for **Division 1** reposted as image.`, and any notices section.
-   - **Posts** (`#d1-calendar`): the new calendar, a picture with no text: round 1 Silverstone
-     Circuit on 1 March, round 2 the mystery round on 15 March, round 3 Hungaroring on 22 March.
-     Then the calendar posted at approval is deleted.
+   - **Posts** (`#d1-calendar`): the calendar posted again as step 5 left it, a picture with no
+     text; then step 5's calendar is deleted.
    - **Log:**
      ```
      <you> | /division calendar-sync | Success
@@ -275,8 +280,8 @@ channel. This part needs one channel the Fixture does not hold.
 
 Division 1's round 1 is given its first forecast and its check-in call, three drivers answer, and
 then its circuit is changed: the forecast is withdrawn and the call taken down, its answers
-kept. The call is posted again only when it is advanced: under test mode its new moment is still
-years off.
+kept, and the calendar is posted again with the new circuit. The call is posted again only when it
+is advanced: under test mode its new moment is still years off.
 
 **What test mode cannot show here.** A track change is refused while the first forecast, drawn
 for the present circuit, still stands, and a format change while the second does — "stands"
@@ -346,8 +351,9 @@ round has started cannot be reached with a round dated years ahead.
         Round 2: Mystery @ TBD — <t:<…>:F>
         Round 3: Sprint @ Hungaroring — <t:<…>:F>
       ```
+      and any notices section for the calendar.
     - **Posts**, each a job of the amendment's, the check-in's before the forecasts'
-      (`round_amend_change`, `plan_posts`):
+      (`round_amend_change`, `plan_posts`) and the calendar's last (`close`):
       - `#d1-rsvp`: the call of step 14 deleted, with its picture, and **nothing posted in its
         place**. The amendment plans the call's repost, but the repost is posted only where the
         call has fallen due by the real clock (`check_in_amendment.call_still_due`,
@@ -362,13 +368,16 @@ round has started cannot be reached with a round dated years ahead.
         ```
         No forecast is drawn at once: Phase 1's horizon is still five days before a race years
         away.
+      - `#d1-calendar`, last of all: a new calendar, a picture with no text, round 1 at Suzuka
+        International Racing Course; then step 9's calendar deleted.
     - **Log:**
       ```
       <you> | /round amend | Success
         round 1 in **Division 1**
         track: Suzuka International Racing Course (was Silverstone Circuit)
       ```
-      and no further line: the call's take-down, the forecast's deletion and the notice write none.
+      and any notice block for the calendar, and no further line: the call's take-down, the
+      forecast's deletion and the notice write none.
 
 18. **Do:** `/test-mode advance`
 
@@ -424,7 +433,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       calendar.
     - **Posts:**
       - `#d2-calendar`: a new calendar, a picture with no text, round 3 drawn dimmed
-        under its cancellation overlay, `CANCELLED` across it in red; then the calendar posted at approval is deleted.
+        under its cancellation overlay, `CANCELLED` across it in red; then step 7's calendar deleted.
       - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results`, `#d2-standings` or
         `#d2-attendance`: no call, forecast or result was out for the round, and its start is
         years away. No round of Division 2 has been raced, so neither its standings nor its
@@ -477,7 +486,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         of Division 1 has been raced, so the opening classification and the opening sheet
         stand.
       - `#d1-calendar`: a new calendar, round 1 covered by its cancellation overlay; then step
-        9's calendar deleted.
+        17's calendar deleted.
     - **Log:** the round's line, with the check-in it held beneath, read before the call came
       down:
       ```
