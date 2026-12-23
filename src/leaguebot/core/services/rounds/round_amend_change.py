@@ -95,6 +95,7 @@ from leaguebot.core.services.rounds.round_rearm_requests import (
     not_armed_again,
     rearm_season_refusal,
 )
+from leaguebot.core.services.rounds.round_context import division_context
 from leaguebot.core.services.rounds.round_moments import read_round_leads, results_left_to_advance
 from leaguebot.core.services.rounds.round_steps import (
     JUDGE,
@@ -891,20 +892,14 @@ def _round_change(
         rounds = [] if rnd is None else await seasons.get_division_rounds(rnd.division_id)
         planned: tuple[PlannedStep, ...] = ()
         if rnd is not None and saved(ctx):
-            async with get_connection(ctx.db_path) as db:
-                cursor = await db.execute(
-                    "SELECT s.id, s.season_number FROM divisions d "
-                    "JOIN seasons s ON s.id = d.season_id WHERE d.id = ?",
-                    (rnd.division_id,),
-                )
-                season = await cursor.fetchone()
-            if season is None:
+            division = await division_context(ctx.db_path, rnd.division_id)
+            if division is None:
                 raise LookupError(f"division {rnd.division_id} is no longer there")
             planned = (PlannedStep(POST_CALENDAR, {
                 "division_id": rnd.division_id,
                 "division_name": ctx.payload["division_name"],
-                "season_id": int(season["id"]),
-                "season_number": int(season["season_number"]),
+                "season_id": division.season_id,
+                "season_number": division.season_number,
                 "only_if_posted": True,
             }),)
         return StepResult(
