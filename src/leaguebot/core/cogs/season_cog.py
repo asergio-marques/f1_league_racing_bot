@@ -528,7 +528,7 @@ class SeasonCog(commands.Cog):
                 image_lines.append(
                     "❌ **Lineup template** — these block approval:"
                 )
-                image_lines += [f"  - {problem}" for problem in lineup_problems]
+                image_lines += [f"  ↳ {problem}" for problem in lineup_problems]
                 image_lines.append("")
                 # And they do: the confirmation refuses on the same helper.
                 approval_blockers += [
@@ -543,7 +543,7 @@ class SeasonCog(commands.Cog):
             header_lines.append(
                 "❌ **Team names** — these break the naming rules, and block approval:"
             )
-            header_lines += [f"  - {problem}" for problem in name_problems]
+            header_lines += [f"- {problem}" for problem in name_problems]
             header_lines.append("")
 
         # ── What the modules refuse the confirmation on ──────────

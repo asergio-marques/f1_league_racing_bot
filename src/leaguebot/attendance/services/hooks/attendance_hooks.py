@@ -198,14 +198,14 @@ async def review_section(
         )
         lines = [
             "**Attendance Config**",
-            f"  - RSVP notice: {config.rsvp_notice_days} day(s) before race",
-            f"  - Last notice: {last_notice}",
-            f"  - Deadline: {config.rsvp_deadline_hours}h before race",
-            f"  - No-RSVP penalty: {config.no_rsvp_penalty} pt(s)",
-            f"  - Absent penalty: {config.absent_penalty} pt(s)",
-            f"  - No-show penalty: {config.no_show_penalty} pt(s)",
-            f"  - Auto-reserve threshold: {autoreserve_text}",
-            f"  - Auto-sack threshold: {autosack_text}",
+            f"- RSVP notice: {config.rsvp_notice_days} day(s) before race",
+            f"- Last notice: {last_notice}",
+            f"- Deadline: {config.rsvp_deadline_hours}h before race",
+            f"- No-RSVP penalty: {config.no_rsvp_penalty} pt(s)",
+            f"- Absent penalty: {config.absent_penalty} pt(s)",
+            f"- No-show penalty: {config.no_show_penalty} pt(s)",
+            f"- Auto-reserve threshold: {autoreserve_text}",
+            f"- Auto-sack threshold: {autosack_text}",
             "",
         ]
     return ReviewSection(module="attendance", lines=lines)

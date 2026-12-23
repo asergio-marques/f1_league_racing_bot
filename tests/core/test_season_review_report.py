@@ -1059,6 +1059,7 @@ async def test_an_out_of_order_points_table_withholds_approval(db_path):
     # Shown in the report as well, and refused on its own words, whole, never folded into the
     # image module's refusal, which would send a manager to its templates over a points table.
     assert "Points tables out of order" in _public(messages)
+    assert "\nA lower position cannot be worth as much" in _public(messages)
     assert _private_replies(messages) == [_ORDERING_REPLY]
 
 
@@ -1174,7 +1175,8 @@ async def test_a_lineup_the_template_cannot_draw_withholds_approval(db_path):
     messages = await _review(cog, _interaction())
 
     assert not _offered(cog)
-    assert problem in _public(messages)
+    # Indented, as the section is divided by its indent, and so no "- " bullet (#913).
+    assert f"\n  ↳ {problem}" in _public(messages)
     assert f"Lineup template: {problem}" in _private(messages)
 
 
@@ -1516,9 +1518,9 @@ async def test_the_review_reaches_each_module_through_its_section_alone(db_path)
         " | Channel: <#900>"
     ) in public
     assert "**Signup Config**" in public
-    assert "  - Available slots: Sunday 20:00" in public
+    assert "- Available slots: Sunday 20:00" in public
     assert "**Attendance Config**" in public
-    assert "  - Auto-sack threshold: 10 pts" in public
+    assert "- Auto-sack threshold: 10 pts" in public
     assert (
         "  Verdicts channel: <#705>\n  RSVP channel: <#801>\n  Attendance channel: *(not set)*\n"
         "  Weather channel:"
