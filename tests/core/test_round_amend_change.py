@@ -4256,14 +4256,21 @@ async def test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_ro
     pytest.param("delete_replaced", CALENDAR_NOT_DELETED, id="the old calendar's deletion"),
 ])
 async def test_a_discarded_calendar_job_of_an_amendment_is_named_in_its_reply(
-    tmp_path, discarded, named,
+    tmp_path, monkeypatch, discarded, named,
 ):
     """Pro's round 3 is moved past round 4. Discord refuses the new calendar, or takes it and
     refuses to delete the old one (6001). The queue stops there, and a league admin discards the
     job. The reply keeps the amendment's success and its round list, and names the one thing left
     under "Not done", with what puts it right: `/division calendar-sync` for the calendar not
-    posted; for the old one, its link, to delete it by hand. The old calendar stands."""
-    league = await ongoing_league(tmp_path)
+    posted; for the old one, its link, to delete it by hand. The old calendar stands.
+
+    Where it is the old one that is left, the league draws its calendar and the new one's picture
+    came back with a notice: the reply ends, after "Not done", in the "Image notices" section
+    naming the calendar with it."""
+    drawn = discarded == "delete_replaced"
+    league = await ongoing_league(tmp_path, images=drawn)
+    if drawn:
+        _calendar_drawn(league, tmp_path, monkeypatch, *GROUPED_NOTICE)
     calendar = league.channel(PRO_CH.calendar)
     if discarded == "post_calendar":
         calendar.send_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
@@ -4277,7 +4284,10 @@ async def test_a_discarded_calendar_job_of_an_amendment_is_named_in_its_reply(
     await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert _outcome(press) == f"{await _rounds_told(league)}\n{NOT_DONE}\n{named}"
+    told = f"{await _rounds_told(league)}\n{NOT_DONE}\n{named}"
+    if drawn:
+        told += "\n\n" + _notices_section(league, ("calendar — Season 3 Pro", GROUPED_NOTICE))
+    assert _outcome(press) == told
     assert CALENDAR_MESSAGE in calendar.messages
 
 
