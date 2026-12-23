@@ -1047,8 +1047,8 @@ _KEPT = {
                "/signup channel", "✅ Signup module enabled.", "SIGNUP_CHANNEL_SET"),
 }
 KEPT_SETTINGS = list(_KEPT)
-#: The server's own roles, set where the kept channel is the server's (signup's), so that its
-#: switch-on asks for neither.
+#: The server's own roles, set where the kept channel is the server's (signup's): the switch-on
+#: puts the base role's permissions back on the channel, and checks that the bot may mention it.
 SERVER_BASE_ROLE, SERVER_DRIVER_ROLE = 819, 820
 
 
