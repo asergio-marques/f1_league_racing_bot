@@ -1694,11 +1694,16 @@ def _fit_lines(
 def _reduced_notice(
     image_type: str, field_id: str, size: float, declared_size: float
 ) -> RenderNotice:
+    """The notice that a field was set below half its declared size.
+
+    The sentence never names the field: ``grouped_notice_lines`` puts the name in front of a
+    notice standing alone, and counts notices whose sentences are the same.
+    """
     return RenderNotice(
         image_type=image_type,
         notice_kind=NOTICE_FIELD_REDUCED,
         detail=(
-            f"`{field_id}` was set to {size:g}px to hold its value, below the "
+            f"set to {size:g}px to hold its value, below the "
             f"{declared_size / 2.0:g}px floor of the {declared_size:g}px it declares."
         ),
         field_id=field_id,
