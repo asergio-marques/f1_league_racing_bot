@@ -66,20 +66,23 @@ def test_a_lone_notice_still_names_its_field():
 
 
 def test_different_kinds_get_their_own_heading():
-    """Each kind is headed in plain words, never by its code."""
+    """Each kind is headed in plain words, never by its code. Headings and bullets alike open with
+    no space: Discord reads one as nesting, and would draw each bullet deeper than the last and
+    the second heading inside the first one's list."""
     notices = [
         _notice(kind="ASSET_FALLBACK_USED", detail="a flag fell back"),
         _notice(kind="FONT_SUBSTITUTED", detail="Formula1 was unavailable"),
     ]
 
     lines = grouped_notice_lines(notices)
-    headings = [line.strip() for line in lines if not line.strip().startswith("-")]
+    headings = [line for line in lines if not line.startswith("- ")]
 
     assert len(headings) == 2, lines
     assert any(h.startswith("Artwork not supplied by the league") for h in headings)
     assert any(h.startswith("Font substituted") for h in headings)
     assert not any("ASSET_FALLBACK_USED" in line or "FONT_SUBSTITUTED" in line for line in lines)
     assert not any("[" in h for h in headings)
+    assert not [line for line in lines if line.startswith(" ")], lines
 
 
 #: Every notice kind and the words its heading reads (owner, 2026-11-24). A true fallback and the

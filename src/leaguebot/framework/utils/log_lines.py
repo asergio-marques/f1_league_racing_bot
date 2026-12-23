@@ -397,7 +397,7 @@ def buttons_not_removed_line(named: str, what: str) -> str:
 def notices_block(drawn: str | None, body: Iterable[str]) -> str:
     """The block a picture's render notices are reported in, wherever they are: "Image render
     notices — *drawn*:" ("Image render notices:" where nothing names what was drawn), then *body*,
-    the notices as image hands them back, already grouped by kind and indented beneath it."""
+    the notices as image hands them back, already grouped by kind."""
     heading = f"Image render notices — {drawn}:" if drawn else "Image render notices:"
     return "\n".join([heading, *body])
 
@@ -523,12 +523,13 @@ def drawn_notices_section(groups: Iterable[DrawnNotices]) -> str:
     whole label, and a bold inside one would end it early and leave stray asterisks, so the label
     is flattened first and the log line is left as it was. "" where *groups* is empty, so a caller
     adds it and its separating blank line only when there is something to say (Constitution XIV.4:
-    a command's output carries the notices of what it drew)."""
+    a command's output carries the notices of what it drew). No line is indented: Discord would
+    draw an indented label inside the list of the picture before it."""
     lines: list[str] = []
     for group in groups:
         label = group.label.replace("**", "")
-        lines.append(f"  **{label}**" + (f" {log_link(group.link)}" if group.link else ""))
-        lines.extend(f"  {each}" for each in group.notices)
+        lines.append(f"**{label}**" + (f" {log_link(group.link)}" if group.link else ""))
+        lines.extend(group.notices)
     return "\n".join(["⚠️ **Image notices**", *lines]) if lines else ""
 
 

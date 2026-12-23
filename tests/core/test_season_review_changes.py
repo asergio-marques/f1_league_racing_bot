@@ -1350,7 +1350,7 @@ async def test_a_review_picture_s_repeated_notice_is_counted_once_in_the_log_and
     assert "Font substituted" in line and "lineup_template" not in line, line
     told = updated_reply(interaction)
     assert told.count("Formula1 Display") == 1 and "(×25)" in told, told
-    assert "  **Pro lineup** ([see them in the log](" in told, told
+    assert "**Pro lineup** ([see them in the log](" in told, told
 
 
 async def test_a_drawn_picture_s_render_directory_is_gone_once_its_job_completes(

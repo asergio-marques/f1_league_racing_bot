@@ -1125,7 +1125,7 @@ async def _notice_is_framed_and_kept(
     heading, *grouped = unruled(block).splitlines()
     assert "Pro" in heading and "round 3" in heading.lower(), block
     assert grouped == [
-        "  Artwork not supplied by the league", f"    - `flag` — {NOTICE_DETAIL}",
+        "Artwork not supplied by the league", f"- `flag` — {NOTICE_DETAIL}",
     ], block
     assert "ASSET_FALLBACK_USED" not in block and "_template" not in block, block
     from leaguebot.framework.models.change import RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES
@@ -1269,7 +1269,7 @@ async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_wh
 #: The notice the review's attendance sheet and its refreshed lineup are each drawn with, grouped
 #: as the drawing hands it back: its kind in plain words, then the notice naming its field.
 _GROUPED_NOTICE = (
-    "  Artwork not supplied by the league", f"    - `flag` — {NOTICE_DETAIL}",
+    "Artwork not supplied by the league", f"- `flag` — {NOTICE_DETAIL}",
 )
 
 #: Pro's sheet after round 3, as the sheet's notice block names it.

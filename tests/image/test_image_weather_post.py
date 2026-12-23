@@ -395,8 +395,8 @@ async def test_a_substituted_asset_still_draws_and_reports_its_notice(monkeypatc
     [block] = [line for line in lines if "fallback used" in line]
     assert block.splitlines() == [
         "Image render notices — round 4 in **Division 1**, phase 2:",
-        "  Artwork not supplied by the league",
-        "    - `weather_icon` — fallback used",
+        "Artwork not supplied by the league",
+        "- `weather_icon` — fallback used",
     ], block
     from leaguebot.framework.models.change import NoticeBlock
 

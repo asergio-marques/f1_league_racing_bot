@@ -615,6 +615,9 @@ def grouped_notice_lines(notices: list[RenderNotice]) -> list[str]:
     Returned without a heading so the log block and a command's own reply can each supply
     their own, and still be grouped identically. The notices themselves are untouched: this is
     presentation, and only presentation.
+
+    No line opens with a space, heading or bullet: Discord reads one as nesting, and draws each
+    indented bullet a level deeper than the last and an indented heading inside the list above it.
     """
     by_kind: dict[str, dict[str, list[str]]] = {}
     order: list[str] = []
@@ -634,16 +637,16 @@ def grouped_notice_lines(notices: list[RenderNotice]) -> list[str]:
         culprits = by_kind[kind]
         total = sum(len(ids) for ids in culprits.values())
         words = KIND_WORDS.get(kind, kind)
-        lines.append(f"  {words} ×{total}" if total > 1 else f"  {words}")
+        lines.append(f"{words} ×{total}" if total > 1 else words)
         for detail, field_ids in culprits.items():
             # One occurrence names where it happened; many name how many times, because
             # a list of twenty ids is not something a manager reads or acts on. The
             # template's own key is named by neither: a league never reads it.
             if len(field_ids) == 1:
                 where = f"`{field_ids[0]}` — " if field_ids[0] else ""
-                lines.append(f"    - {where}{detail}")
+                lines.append(f"- {where}{detail}")
             else:
-                lines.append(f"    - {detail} (×{len(field_ids)})")
+                lines.append(f"- {detail} (×{len(field_ids)})")
     return lines
 
 

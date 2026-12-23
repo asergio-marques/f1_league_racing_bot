@@ -786,9 +786,9 @@ class TestTheNoticeBlock:
             assert label in subject and "Division 1" in subject, entry
             own = entry.split(f"Image render notices — {subject}:\n", 1)[1]
             assert other.detail not in own.split("Image render notices — ", 1)[0], entry
-            shown = f"  **{subject}** ([see them in the log](http://discord/x/1))"
+            shown = f"**{subject}** ([see them in the log](http://discord/x/1))"
             assert shown in listed, listed
-            beneath = listed.split(shown, 1)[1].split("  **", 1)[0]
+            beneath = listed.split(shown, 1)[1].split("\n**", 1)[0]
             assert notice.detail in beneath and other.detail not in beneath, listed
 
     async def test_a_clean_render_says_nothing_about_notices(self, cog):

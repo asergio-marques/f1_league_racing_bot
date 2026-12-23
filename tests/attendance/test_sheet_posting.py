@@ -514,7 +514,7 @@ async def _sheet_notice_is_framed_and_kept(league: Any, interaction: Any) -> Non
     assert drawn.startswith("Image render notices — "), block
     assert "Pro" in drawn and "round 1" in drawn.lower(), block
     assert grouped == [
-        "  Artwork not supplied by the league", f"    - `flag` — {SHEET_NOTICE}",
+        "Artwork not supplied by the league", f"- `flag` — {SHEET_NOTICE}",
     ], block
     assert "ASSET_FALLBACK_USED" not in block and "_template" not in block, block
     from leaguebot.attendance.services.sheet.sheet_posting import POST_SHEET
@@ -533,7 +533,7 @@ async def _sheet_notice_is_framed_and_kept(league: Any, interaction: Any) -> Non
     assert "\n\n⚠️ **Image notices**\n" in told, told
     n = league.bot.log_channel.sent.index(block) + 1
     label = drawn.removeprefix("Image render notices — ").removesuffix(":")
-    assert f"  **{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
+    assert f"**{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert told.count(SHEET_NOTICE) == 1, told
 
 
@@ -712,8 +712,8 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
         label = drawn.removeprefix("Image render notices — ").removesuffix(":")
         assert drawn == f"Image render notices — {label}:", message
         assert grouped == [
-            "  Font substituted",
-            f"    - `driver_name_1` — {font} was unavailable, so a substitute was drawn",
+            "Font substituted",
+            f"- `driver_name_1` — {font} was unavailable, so a substitute was drawn",
         ], message
         told.append((label, grouped))
     from leaguebot.framework.models.change import RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES

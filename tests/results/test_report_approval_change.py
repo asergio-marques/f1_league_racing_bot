@@ -578,10 +578,10 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
     assert line.startswith(opening), line
     label, grouped = line.removeprefix(opening).split(":\n", 1)
     assert grouped.splitlines()[:2] == [
-        "  Font substituted",
-        f"    - `driver_name_1` — {SESSION_NOTICE}",
+        "Font substituted",
+        f"- `driver_name_1` — {SESSION_NOTICE}",
     ], line
-    assert f"  **{label}** ([see them in the log](https://discord.test/{n}))" in told, told
+    assert f"**{label}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert told.count(SESSION_NOTICE) == 1, told
 
 
