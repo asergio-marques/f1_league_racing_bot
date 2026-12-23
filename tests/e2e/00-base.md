@@ -225,13 +225,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 10. **Do:** `/module enable module_name:signup`
 
     **Expect:**
-    - **Reply:**
-      ```
-      ✅ Signup module enabled.
-      Next steps — configure with:
-      - `/signup channel <channel>`
-      ```
-      (The base and driver roles are not listed: steps 5 and 6 set them.)
+    - **Reply:** `✅ Signup module enabled.`
     - **Log:** `<you> | /module enable signup | Success`
 
 11. **Do:** `/module enable module_name:images`

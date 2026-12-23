@@ -25,10 +25,10 @@ attendance's own change on the change queue (#283), saved with its audit, and th
 of turning Results & Standings off, saved with the switch-off on the change queue (#439), where it
 has no interaction of its own to answer.
 
-**Enabling signup writes a bare configuration row where none stands and then names the commands
-that fill it in:** `/signup channel`, and whichever of `/bot base-role` and `/bot driver-role` the
-league has not yet set. A module enabled with nothing configured does nothing at all, and the next
-steps are the difference between a league proceeding and a league wondering what happened.
+**Enabling signup writes a bare configuration row where none stands, and answers that the module is
+on,** as weather, results and attendance do (#912): it does not list what is still to be configured.
+A kept channel to be set again is still named beneath that line, which
+`tests/core/test_module_enable_disable.py` covers.
 """
 from __future__ import annotations
 
@@ -516,25 +516,29 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
     assert config is not None and str(config["signup_channel_id"]) == "620"
 
 
-@pytest.mark.parametrize("kept, lacking", [
-    pytest.param(False, (), id="no channel kept"),
-    pytest.param(True, (), id="a channel kept"),
-    pytest.param(
-        True, ("embed_links",), id="a channel kept lacking only embed links",
-    ),
+@pytest.mark.parametrize("kept, lacking, roles_set", [
+    pytest.param(False, (), False, id="no channel kept"),
+    pytest.param(True, (), False, id="a channel kept"),
+    pytest.param(True, ("embed_links",), False, id="a channel kept lacking only embed links"),
+    pytest.param(False, (), True, id="no channel kept, both roles set"),
+    pytest.param(True, (), True, id="a channel kept, both roles set"),
 ])
-async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, kept, lacking):
-    """A module enabled with nothing configured does nothing at all, and these are the
-    difference between a league proceeding and a league wondering what happened. With neither
-    role set and no signup channel kept, the reply names all three, word for word. Where the
-    configuration kept from before the switch-off names channel 620, on the server and usable,
-    `/signup channel` is not asked for, and only the two roles are. So too where the bot lacks
-    only Embed Links in 620, which the plain signups-open post does not need (#825)."""
+async def test_enabling_signup_answers_only_that_it_is_enabled(tmp_path, kept, lacking, roles_set):
+    """The reply is the one line, as it is for weather, results and attendance, and lists nothing
+    still to be configured (#912), whether the league's base and driver roles are both set or
+    neither is: where no signup channel is kept, and where the configuration kept from before the
+    switch-off names channel 620, on the server and usable. So too, with neither role set, where
+    the bot lacks only Embed Links in 620, which the plain signups-open post does not need
+    (#825)."""
     import discord
 
     from tests.support.settings_league import last_said
 
     league, cog, asked = await _signup_league(tmp_path)
+    if roles_set:
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE server_configs SET base_role_id = 1, driver_role_id = 2")
+            await db.commit()
     if kept:
         async with get_connection(league.db_path) as db:
             await db.execute(
@@ -551,33 +555,7 @@ async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, ke
     await cog._enable_signup(asked)
     await run_queue(league.bot)
 
-    assert last_said(asked) == "\n".join([
-        "✅ Signup module enabled.",
-        "Next steps — configure with:",
-        *(() if kept else ("- `/signup channel <channel>`",)),
-        "- `/bot base-role <role>`",
-        "- `/bot driver-role <role>`",
-    ])
-
-
-async def test_enabling_signup_does_not_ask_for_roles_the_league_already_set(tmp_path):
-    """The two roles are the league's (issue #276) and outlive the module, so a league
-    re-enabling signup has them already; naming them would send it to redo work."""
-    from tests.support.settings_league import last_said
-
-    league, cog, asked = await _signup_league(tmp_path)
-    async with get_connection(league.db_path) as db:
-        await db.execute("UPDATE server_configs SET base_role_id = 1, driver_role_id = 2")
-        await db.commit()
-
-    await cog._enable_signup(asked)
-    await run_queue(league.bot)
-
-    assert last_said(asked) == (
-        "✅ Signup module enabled.\n"
-        "Next steps — configure with:\n"
-        "- `/signup channel <channel>`"
-    )
+    assert last_said(asked) == "✅ Signup module enabled."
 
 
 async def test_enabling_signup_twice_does_no_work(tmp_path):
