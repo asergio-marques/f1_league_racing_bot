@@ -116,10 +116,6 @@ NOTHING_LEFT = ("no call stands, and no attendance rows are open for this round 
 MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it again on its "
                    "next try, and any second copy is to be deleted by hand")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
-#: What the tests marked as failing wait for (#916).
-NOT_IN_THE_REPLY = (
-    "#916: an amendment's reply names no discarded calendar and lists no image notices"
-)
 
 
 def _held(number: int, moment: datetime) -> str:
@@ -4245,7 +4241,6 @@ async def test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_ro
     assert CALENDAR_MESSAGE not in calendar.messages
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
 @pytest.mark.parametrize("discarded, named", [
     pytest.param("post_calendar", CALENDAR_NOT_POSTED, id="the new calendar's post"),
     pytest.param("delete_replaced", CALENDAR_NOT_DELETED, id="the old calendar's deletion"),
@@ -4286,7 +4281,6 @@ async def test_a_discarded_calendar_job_of_an_amendment_is_named_in_its_reply(
     assert CALENDAR_MESSAGE in calendar.messages
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
 @pytest.mark.parametrize("others", [
     pytest.param(False, id="the calendar alone"),
     pytest.param(True, id="a check-in call and a forecast too"),
@@ -4327,7 +4321,6 @@ async def test_an_amendment_lists_the_notices_its_calendar_was_drawn_with(
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
 @pytest.mark.parametrize("ending", ["discarded", "refused"])
 async def test_an_amendment_not_saved_lists_the_notices_of_the_call_it_posted(
     tmp_path, monkeypatch, ending,

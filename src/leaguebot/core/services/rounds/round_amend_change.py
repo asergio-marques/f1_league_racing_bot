@@ -13,6 +13,8 @@ service it is handed.
 **The division's calendar is posted again once the amendment is saved**, the last of its posts:
 `close` plans the calendar's `post_calendar` job, and with it the deletion of the one it replaces,
 for a calendar already posted alone. A re-arming posts none, changing nothing the calendar shows.
+The reply names a discarded calendar post or deletion under "Not done", and ends with the "Image
+notices" of every picture the amendment drew with notices.
 
 **The refusal because a cancellation is in hand is made only as the change is asked for**
 (`CheckContext.change_id` is None), through `cancellation_changes.cancellation_holding_amendment`.
@@ -101,7 +103,11 @@ from leaguebot.core.services.rounds.round_steps import (
 )
 from leaguebot.core.services.cancellations import cancellation_notice_service as notices
 from leaguebot.core.services.cancellations.cancellation_changes import ROUND_REARM, cancellation_holding_amendment
-from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
+from leaguebot.core.services.rounds.calendar_post_service import (
+    POST_CALENDAR,
+    calendar_left_undone,
+    calendar_steps,
+)
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.queue_records import (
     in_hand,
@@ -113,11 +119,18 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    drawn_notices_in,
 )
 from leaguebot.core.services.seasons.season_service import renumber_rounds_on
 from leaguebot.core.utils.formatting import format_round_list
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
-from leaguebot.framework.utils.log_lines import NOT_SET, refusal_line, replaced, reply_reason
+from leaguebot.framework.utils.log_lines import (
+    NOT_SET,
+    drawn_notices_section,
+    refusal_line,
+    replaced,
+    reply_reason,
+)
 from leaguebot.utils.messages import discord_ts
 
 if TYPE_CHECKING:
@@ -884,6 +897,15 @@ def _round_change(
             then=planned,
         )
 
+    def image_notices(ctx: OutcomeContext) -> str:
+        """The "Image notices" section a reply ends in for every picture the amendment drew with
+        notices, a check-in call, a forecast or the calendar, in the order of the jobs, with the
+        blank line that parts it from the reply; "" where none was. The notices are a line of the
+        drawing job's own in the log channel, so the reply carries them without logging them
+        again."""
+        section = drawn_notices_section(drawn_notices_in(ctx.steps))
+        return "\n\n" + section if section else ""
+
     def outcome(ctx: OutcomeContext) -> str:
         number = (view(ctx, CLOSE).result or {}).get("round_number", ctx.payload["round_number"])
         words = {"number": number, "division": ctx.payload["division_name"]}
@@ -891,13 +913,16 @@ def _round_change(
             return NOTHING_AMENDED.format(**words)
         # The arming runs whatever became of the save, and what it catches up can be discarded
         # too: it is named beneath the refusal or the discarded save as beneath a success.
+        # So can what it draws, whose notices end each of these replies.
         refused = (view(ctx, APPLY).result or {}).get("refused")
         if refused:
-            return str(refused) + not_done(ctx)
+            return str(refused) + not_done(ctx) + image_notices(ctx)
         if discarded(view(ctx, APPLY)):
-            return SAVE_DISCARDED.format(**words) + not_done(ctx)
+            return SAVE_DISCARDED.format(**words) + not_done(ctx) + image_notices(ctx)
         listed = (view(ctx, CLOSE).result or {}).get("round_list")
-        return AMENDED + (f"\n\n{listed}" if listed else "") + not_done(ctx)
+        return (
+            AMENDED + (f"\n\n{listed}" if listed else "") + not_done(ctx) + image_notices(ctx)
+        )
 
     def not_done(ctx: OutcomeContext) -> str:
         """What the amendment could not do, one entry for each post a league admin discarded, in
@@ -906,6 +931,11 @@ def _round_change(
         failures: list[notices.NoticeFailure] = []
         for each in ctx.steps:
             if not discarded(each):
+                continue
+            # The calendar's two jobs are core's own, worded as the cancellations word them.
+            calendar = calendar_left_undone(each)
+            if calendar is not None:
+                failures.append(notices.NoticeFailure(division, "calendar", calendar))
                 continue
             # Each module words the jobs it defines: the first to know the job answers, `()`
             # where the job leaves nothing of its own to name.
