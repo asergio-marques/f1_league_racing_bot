@@ -377,7 +377,7 @@ otherwise:
   ```
   where `<the folder it held>` is the row's shipped default until a step sets another.
 
-**A notice of a fallback** in a preview sits under `  Artwork not supplied by the league ×<n>`; no
+**A notice of a fallback** in a preview sits under `Artwork not supplied by the league ×<n>`; no
 line names the template by its key (`lineup_template`, `calendar_template`, …). A notice met once
 names its field, one met several times is counted. For a class the league supplies:
 ``- [`<field id>` — ]no `<class>` image is supplied for “<datum>”; the directory's fallback was drawn instead.[ (×<n>)]``

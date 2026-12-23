@@ -930,9 +930,9 @@ picture **reports** what it fell back on, as image notices:
   where nobody did) and the change it ran for, in one message for the whole job:
   ```
   <you or the bot> | <the change> | Image render notices — <what was drawn>:
-    Artwork not supplied by the league ×<n: how many>
-      - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
-      - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
+  Artwork not supplied by the league ×<n: how many>
+  - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
+  - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
   ```
   Each kind of notice is headed in plain words and never by a code, and no line names a template
   by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
@@ -986,9 +986,9 @@ there is one. Its reply, in every step below:
 …
 
 ⚠️ **Image notices**
-  **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
-    Artwork not supplied by the league ×<n>
-      - <detail> (×<n>)
+**<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
+Artwork not supplied by the league ×<n>
+- <detail> (×<n>)
 ```
 
 with `, round <R>` left out for the calendar and the lineup. No line saying the season's
@@ -1000,10 +1000,10 @@ each picture that has notices, each headed by the picture's label:
 
 ```
 <you> | `/images test <kind>` | Image render notices — <label> — <division>, round <R>:
-  Artwork not supplied by the league ×<n>
-    - <detail> (×<n>)
+Artwork not supplied by the league ×<n>
+- <detail> (×<n>)
 Image render notices — <label of the next picture> — <division>, round <R>:
-  …
+…
 ```
 
 36. **Do:** `/images test calendar division:Division 2`
