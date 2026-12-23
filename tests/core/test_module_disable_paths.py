@@ -517,30 +517,10 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
 
 
 @pytest.mark.parametrize("kept, lacking, roles_set", [
-    pytest.param(
-        False, (), False, id="no channel kept",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#912: the reply still lists what is left to configure"
-        ),
-    ),
-    pytest.param(
-        True, (), False, id="a channel kept",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#912: the reply still lists what is left to configure"
-        ),
-    ),
-    pytest.param(
-        True, ("embed_links",), False, id="a channel kept lacking only embed links",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#912: the reply still lists what is left to configure"
-        ),
-    ),
-    pytest.param(
-        False, (), True, id="no channel kept, both roles set",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#912: the reply still lists what is left to configure"
-        ),
-    ),
+    pytest.param(False, (), False, id="no channel kept"),
+    pytest.param(True, (), False, id="a channel kept"),
+    pytest.param(True, ("embed_links",), False, id="a channel kept lacking only embed links"),
+    pytest.param(False, (), True, id="no channel kept, both roles set"),
     pytest.param(True, (), True, id="a channel kept, both roles set"),
 ])
 async def test_enabling_signup_answers_only_that_it_is_enabled(tmp_path, kept, lacking, roles_set):
