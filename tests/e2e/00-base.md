@@ -1026,10 +1026,12 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     **Expect:** title `Standings`, two pictures, `✅ Standings — drivers` and
     `✅ Standings — constructors`, each with the season's three rounds as a grid and an invented
     classification up to round 2. The drivers list Division 2's 19 racing drivers and one
-    reserve driver, the first of the reserve block, who stood in for a race; one racing
+    reserve driver, `Rory Reid`, the first of the reserve block, who stood in in round 2: his
+    row holds results in round 2 alone, its round 1 and round 3 cells empty. One racing
     driver is drawn holding no seat, `Unseated` beside the team folder's fallback badge,
     which raises no notice. The constructors list all eleven racing teams,
-    `Bravo Motorsport` among them. **Log:** one block per picture, headed
+    `Bravo Motorsport` among them, and one car of `Juliett GP` shows in round 2 the same
+    results as `Rory Reid`'s row. **Log:** one block per picture, headed
     `Image render notices — Standings — drivers — Division 2, round 2:` and
     `Image render notices — Standings — constructors — Division 2, round 2:`.
 

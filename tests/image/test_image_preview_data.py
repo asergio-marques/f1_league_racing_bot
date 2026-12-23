@@ -636,8 +636,11 @@ class TestStandingsSubstitution:
         absent_team_id = self.TEAM_KEYS[absent.team_key or absent.team_name]
         assert substitute_team_ids == {absent_team_id}
 
+    @pytest.mark.xfail(strict=True, reason="#911: the reserve stands in in the first round run")
     def test_a_round_before_or_after_the_substitution_is_untouched(self):
-        """Confined to one round — both dropped drivers are back in every other one."""
+        """Rounds 1 and 2 are run: the reserve stands in in round 2, the latest, credited to the
+        absent driver's team, and in round 1 both dropped drivers race and the reserve has no
+        row, in any session."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
 
         drivers = self._drivers(
@@ -652,15 +655,13 @@ class TestStandingsSubstitution:
             self.TEAM_KEYS, reserve_driver=reserve, sources=_SOURCES)
 
         rows_in_round_2 = [row for rows in results[2].values() for row in rows]
-        keys_in_round_2 = {row.driver_user_id for row in rows_in_round_2}
-        assert absent.key in keys_in_round_2
-        assert undriven.key in keys_in_round_2
+        assert {
+            row.team_instance_id for row in rows_in_round_2 if row.driver_user_id == reserve.key
+        } == {self.TEAM_KEYS[absent.team_key]}
+        assert not {absent.key, undriven.key} & {row.driver_user_id for row in rows_in_round_2}
 
-        # The reserve still races the second round too, under their own reserve team —
-        # only the substitution round credits them to somebody else's.
-        reserve_team_id = self.TEAM_KEYS[reserve.team_key or reserve.team_name]
-        reserve_rows = [row for row in rows_in_round_2 if row.driver_user_id == reserve.key]
-        assert {row.team_instance_id for row in reserve_rows} == {reserve_team_id}
+        for session, rows in results[1].items():
+            assert {row.driver_user_id for row in rows} == {d.key for d in regulars}, session
 
     def test_no_reserve_leaves_every_driver_in_place(self):
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
@@ -675,8 +676,12 @@ class TestStandingsSubstitution:
         }
         assert keys_in_round == {d.key for d in drivers}
 
+    @pytest.mark.xfail(
+        strict=True, reason="#911: a reserve who stands in for nobody races for the Reserve team"
+    )
     def test_a_field_too_small_carries_no_substitution(self):
-        """The spec's own qualifier: nothing is fabricated into existence to reach a case."""
+        """The spec's own qualifier: nothing is fabricated into existence to reach a case. The
+        regular races, and the reserve, who can stand in for nobody, has no row."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
 
         drivers = self._drivers([("Redline", 1), ("Reserve", 1)])
@@ -689,7 +694,7 @@ class TestStandingsSubstitution:
         keys_in_round = {
             row.driver_user_id for rows in results[1].values() for row in rows
         }
-        assert keys_in_round == {d.key for d in drivers}
+        assert keys_in_round == {d.key for d in drivers[:-1]}
 
     def test_a_field_of_two_seat_teams_carries_the_substitution(self):
         """The commonest division there is. Its two last regulars are teammates, and taking
@@ -747,8 +752,10 @@ class TestStandingsSubstitution:
                     f"{team_count} teams, {round_format}: the short team was drawn scoring"
                 )
 
+    @pytest.mark.xfail(strict=True, reason="#911: the reserve stands in in the first round run")
     def test_the_team_short_of_a_car_scores_as_usual_in_every_other_round(self):
-        """Confined to the one round, like the rest of the substitution."""
+        """Confined to the one round, like the rest of the substitution: round 1, run before it,
+        finishes as it does over the regulars alone."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
 
         drivers = self._drivers(
@@ -756,7 +763,7 @@ class TestStandingsSubstitution:
         )
         reserve = drivers[-1]
         plain = fabricate_standings_round_results(
-            [2], {2: "NORMAL"}, drivers, self.TEAM_KEYS, sources=_SOURCES)
+            [1], {1: "NORMAL"}, drivers[:-1], self.TEAM_KEYS, sources=_SOURCES)
         substituted = fabricate_standings_round_results(
             [1, 2], {1: "NORMAL", 2: "NORMAL"}, drivers, self.TEAM_KEYS,
             reserve_driver=reserve, sources=_SOURCES)
@@ -764,13 +771,17 @@ class TestStandingsSubstitution:
         def order(results):
             return {
                 session: [row.driver_user_id for row in rows]
-                for session, rows in results[2].items()
+                for session, rows in results[1].items()
             }
 
         assert order(substituted) == order(plain)
 
+    @pytest.mark.xfail(
+        strict=True, reason="#911: a reserve who stands in for nobody races for the Reserve team"
+    )
     def test_only_one_regular_team_carries_no_substitution(self):
-        """Both roles would fall on the same team, which the "different team" guard refuses."""
+        """Both roles would fall on the same team, which the "different team" guard refuses: both
+        regulars race, and the reserve has no row."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
 
         drivers = self._drivers([("Redline", 2), ("Reserve", 1)])
@@ -783,7 +794,7 @@ class TestStandingsSubstitution:
         keys_in_round = {
             row.driver_user_id for rows in results[1].values() for row in rows
         }
-        assert keys_in_round == {d.key for d in drivers}
+        assert keys_in_round == {d.key for d in drivers[:-1]}
 
 
 # ---------------------------------------------------------------------------
