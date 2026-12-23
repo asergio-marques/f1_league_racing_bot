@@ -3,7 +3,10 @@
 Discord reads the spaces before a bullet or a number as nesting: it draws each such line a level
 deeper than the one before, and draws an indented line after the list inside it. A list is
 therefore sent flush left. Where a line has to keep its indent, because `chunk_message` with
-*records* divides a long section by it, the line carries no bullet Discord reads as one ("↳")."""
+*records* divides a long section by it, the line carries no bullet Discord reads as one ("↳").
+
+The check reads each string alone: an indent added by joining two strings, and an indented line
+with no bullet sent after a list, are for the tests of the reply itself."""
 
 from __future__ import annotations
 
