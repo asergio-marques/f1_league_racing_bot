@@ -481,7 +481,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.round_add`, `core.round_import` | `/round add`, `add-bulk`, `add-xml` | the round or the whole import, renumbered | — |
 | `core.round_amend` | `/round amend` while the season is set up | the round, renumbered | — |
 | `core.round_delete` | `/round delete` | the round and its sessions, renumbered | — |
-| `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups |
+| `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups; last, planned by `close`, the division's calendar and the deletion of the one it replaces |
 | `season.round.rearm` | a cancellation refused in its save, `/round rearm`, or a `season.rounds.rearm` | none | the round's timed work, or its next-day clean-ups alone, armed again |
 | `season.rounds.rearm` | `/round rearm` with no round, `/season rearm` | none: one `season.round.rearm` asked for each round owing work (`round_rearm_requests`, which holds the stages and words every re-arming request shares) | the rounds' timed work armed again, each logging its own line |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices and reposts, the calendar, the closing line; for a division, the kept timers of a round called off earlier, removed after the save (`unarm_called_off`) |
@@ -734,6 +734,11 @@ framework's `standing_posts`;
 `test_the_text_lineup_is_posted_before_the_old_one_is_deleted` and
 `test_moving_the_hub_posts_the_new_panel_before_deleting_the_old` pin it.
 
+**The calendar's two jobs are core's own** (`calendar_steps`, registered by each change that posts it),
+and so are the words for a discarded one (`calendar_left_undone`), which an amendment and the
+cancellations share. A season cancelled for good words its own, no command posting its calendar
+again.
+
 **Where a picture falls back to text** (Constitution XIV, rules 7 and 8): the lineup's in
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,
 and the calendar's in `post_division_calendar`, whose `commanded` parameter tells a posting a member
@@ -949,6 +954,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A clearing of the Reserve team's role is judged again in its save, before anything is deleted | `team_reserve_role_change`'s `save` docstring | `test_clearing_the_reserve_role_is_judged_again` |
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
 | A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
+| An amendment's calendar is planned by its `close`, where the save was made, and after the arming: a calendar Discord refuses holds up none of the round's timed work, and the calendar still follows the save where the arming is dropped | `round_amend_change`'s `close` docstring | `test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_round_already_armed`, `test_an_amendment_s_calendar_is_posted_though_its_round_s_results_came_in_before_the_arming`, `test_an_amendment_not_saved_posts_no_calendar` |
 | `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `config_service`'s docstring, `ConfigService.claim_on` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
 | One live season, held by the schema rather than each reader | `idx_seasons_one_live`; `tests/core/test_one_live_season_per_server.py`'s docstring | `test_a_second_live_season_is_refused` |
 | A placed driver's seat stops a division's delete | `delete_division_on` | `test_a_division_with_a_driver_placed_in_it_is_not_deleted` |
