@@ -884,8 +884,8 @@ def _round_change(
         The calendar is planned here and not by the arming, which is dropped where the round's
         results are entered between the save and it, while the calendar must still follow the
         save. It so runs after the arming and every module's post, and a calendar Discord refuses
-        cannot hold up the round's timed work. It is not a posting the command asked for, so a
-        picture that cannot be drawn falls back to the text. The season is named on the job's own
+        cannot stop the round's timed work being armed. It is not a posting the command asked for,
+        so a picture that cannot be drawn falls back to the text. The season is named on the job's own
         payload, the change's naming none (see `round_amend_change`)."""
         rnd = await seasons.get_round(int(ctx.payload["round_id"]))
         rounds = [] if rnd is None else await seasons.get_division_rounds(rnd.division_id)
