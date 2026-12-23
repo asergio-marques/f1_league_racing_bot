@@ -1432,7 +1432,7 @@ ahead of the two teams with an empty seat.
     **Expect:**
     - **Reply:** `✅ Staged Penalty: <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**`
     - **Posts:** the review listing
-      `  1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**  ← Remove #1 below`.
+      `1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**  ← Remove #1 below`.
     - **Log:**
       ```
       <you> | the “Add Penalty” form | Success
