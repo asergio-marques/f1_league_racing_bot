@@ -668,9 +668,11 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the image
   specification, "The fallback image"). The attendance sheet alone can be handed a row seated under
   no name, its seating having not been read, and removes that row's badge instead. Each preview
-  deals one such row, save the attendance preview where it has none to deal: the standings preview
-  the driver `fabricate_unseated_driver` picks, handed through `PreviewSources.standings_drawings`,
-  and the attendance preview each driver attendance's rule sanctions
+  deals a row holding no seat where it has one to deal: the standings preview the driver
+  `fabricate_unseated_driver` picks among the racing drivers, handed through
+  `PreviewSources.standings_drawings`, so that a division seating only reserves deals none (the
+  image specification's "Standings image generation", "Test data"), and the attendance preview
+  each driver attendance's rule sanctions
   (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one named, or at
   the round run before it where that is the division's last (`build_attendance_preview`); the image
   specification's "Attendance image generation", "Test data" says when a sanction is drawn.

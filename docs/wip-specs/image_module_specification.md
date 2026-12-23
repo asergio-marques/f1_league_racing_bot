@@ -1084,6 +1084,8 @@ These hold for every image type of the module and are stated here rather than re
     - two drivers level on points, separated by the countback;
     - a driver conferred no points at all;
     - a driver of the reserve team;
+        - The reserve shall have results in one round only, the round in which they stand in for a driver, which is the latest round run. Where they can stand in for nobody, fewer than two teams other than the reserve team seating a driver, or where no round has been run, they shall not be drawn. Decided 2026-12-23 (#911).
+        - Where the only drivers seated in the division are reserves, every one of them shall be listed, with points and no result in any round. Decided 2026-12-23 (#911).
     - a driver who took no part in one of the rounds run;
     - a driver who did not finish a session, one who did not start one, and one disqualified from one;
     - a driver who gained positions since the preceding round, one who lost them, and one holding the position they held, so that each of the three marker images may be evaluated;

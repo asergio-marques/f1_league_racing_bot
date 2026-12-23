@@ -792,6 +792,10 @@ class TestStandingsPreview:
 
         Every team seats two, the commonest division there is — and the one a first cut
         of the substitution skipped altogether, its two last regulars being teammates.
+
+        Previewed after round 2, all of it falls in round 2, the latest round run. The reserve's
+        row on the drivers' picture holds results in that round alone, the ones the constructors'
+        picture shows on the car they drove (#911).
         """
         from pathlib import Path
 
@@ -848,27 +852,189 @@ class TestStandingsPreview:
         constructors_root = load_svg(root_dir / "standings_constructors_template.svg")
         spec = constructors_spec_builder(constructors_root)
 
-        # Rows follow the teams: Redline 1, Bluewave 2, Greenfield 3. Greenfield's second
-        # driver sits round 1 out and Bluewave's second is replaced by the reserve. Rows
-        # past the field have their cars removed too, so every assertion names its row.
+        # Greenfield's second driver sits round 2 out and Bluewave's second is replaced by the
+        # reserve. The two teams are level on points, so each row is found by its team's name.
+        # Rows past the field have their cars removed too, so every assertion names its row.
+        row_of = {
+            spec.text[f"row_{n}_team_name"]: f"row_{n}" for n in range(1, spec.row_count + 1)
+        }
+        greenfield, bluewave = row_of["Greenfield"], row_of["Bluewave"]
         removed = set(spec.remove)
 
-        # A car nobody drove: Greenfield's second, for round 1 alone.
-        assert "row_3_round_1_driver_2_group" in removed
-        assert "row_3_round_1_driver_1_group" not in removed
-        assert "row_3_round_2_driver_2_group" not in removed
+        # A car nobody drove: Greenfield's second, for round 2 alone.
+        assert f"{greenfield}_round_2_driver_2_group" in removed
+        assert f"{greenfield}_round_2_driver_1_group" not in removed
+        assert f"{greenfield}_round_1_driver_2_group" not in removed
 
         # The stand-in fills the car Bluewave's absent driver left, so both still stand.
-        assert "row_2_round_1_driver_1_group" not in removed
-        assert "row_2_round_1_driver_2_group" not in removed
+        assert f"{bluewave}_round_2_driver_1_group" not in removed
+        assert f"{bluewave}_round_2_driver_2_group" not in removed
 
         # A team conferred no points in one of the rounds run: Greenfield's remaining car
-        # finished at the back, so no cell of theirs in round 1 carries a highlight.
+        # finished at the back, so no cell of theirs in round 2 carries a highlight.
         assert not [
             key
             for key in spec.image_data
-            if key.startswith("row_3_round_1_") and key.endswith("_background")
+            if key.startswith(f"{greenfield}_round_2_") and key.endswith("_background")
         ]
+
+        drivers_spec_builder = next(
+            spec for label, key, spec in requests if key == "standings_drivers_template"
+        )
+        drivers_spec = drivers_spec_builder(load_svg(root_dir / "standings_drivers_template.svg"))
+        [reserve_row] = [
+            n for n in range(1, drivers_spec.row_count + 1)
+            if drivers_spec.text[f"row_{n}_driver_name"] == "Reserve 1"
+        ]
+        assert _drawn_results(drivers_spec, f"row_{reserve_row}_round_1_") == {}
+        stood_in = _drawn_results(drivers_spec, f"row_{reserve_row}_round_2_")
+        assert set(stood_in) == {
+            "sprint_qualifying_result", "sprint_race_result",
+            "feature_qualifying_result", "feature_race_result",
+        }
+        assert stood_in == _drawn_results(spec, f"{bluewave}_round_2_driver_2_")
+
+    @pytest.mark.parametrize(
+        ("unseated", "cancelled", "round_number", "regulars"),
+        [
+            pytest.param(
+                (9_100_002, 9_100_003), False, 2, ["Redline 1", "Redline 2"],
+                id="one-regular-team-with-drivers",
+            ),
+            pytest.param(
+                (9_100_001, 9_100_003), True, 1, ["Redline 1", "Bluewave 1"],
+                id="no-round-run",
+            ),
+        ],
+    )
+    async def test_a_reserve_who_stands_in_for_nobody_is_not_drawn(
+        self, bot, league, db_path, unseated, cancelled, round_number, regulars
+    ):
+        """A reserve is seated beside two regular drivers. Either both drive for Redline, Bluewave
+        seating nobody, and the preview is drawn after round 2; or each of the two teams seats one,
+        and it is drawn after round 1, which is cancelled. The drivers' picture lists the two
+        regulars alone, the last of them on no points."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        await _unseat(db_path, unseated)
+        await _seat_reserves(db_path, league, 1)
+        if cancelled:
+            async with get_connection(db_path) as db:
+                await db.execute(
+                    "UPDATE rounds SET status = 'CANCELLED' "
+                    "WHERE division_id = ? AND round_number = ?",
+                    (league, round_number),
+                )
+                await db.commit()
+
+        context = await _context(bot, round_number=round_number, require_teams=True)
+        builders = {key: spec for _label, key, spec in await build_standings_preview(bot, context)}
+        spec = builders["standings_drivers_template"](
+            load_svg(_TEMPLATES / "standings_drivers_template.svg")
+        )
+
+        assert [
+            spec.text[f"row_{n}_driver_name"] for n in range(1, spec.row_count + 1)
+        ] == regulars
+        assert spec.text[f"row_{spec.row_count}_points"] == "0"
+
+    async def test_a_division_seating_only_reserves_lists_them_with_no_results(
+        self, bot, league, db_path
+    ):
+        """Redline and Bluewave seat nobody and five reserves are seated, the smallest field with
+        both a driver on no points and one a field of regulars would draw as Unseated. Previewed
+        after round 2, the drivers' picture lists each of the five once under the Reserve team,
+        only the last on no points and none with a result in any round, and the constructors'
+        picture lists the two racing teams with no result for any car."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        await _unseat(db_path, (9_100_000, 9_100_001, 9_100_002, 9_100_003))
+        await _seat_reserves(db_path, league, 5)
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        builders = {key: spec for _label, key, spec in await build_standings_preview(bot, context)}
+        drivers = builders["standings_drivers_template"](
+            load_svg(_TEMPLATES / "standings_drivers_template.svg")
+        )
+        constructors = builders["standings_constructors_template"](
+            load_svg(_TEMPLATES / "standings_constructors_template.svg")
+        )
+
+        rows = range(1, drivers.row_count + 1)
+        assert sorted(drivers.text[f"row_{n}_driver_name"] for n in rows) == [
+            f"Reserve {n}" for n in range(1, 6)
+        ]
+        assert [drivers.text[f"row_{n}_team_name"] for n in rows] == ["Reserve"] * 5
+        assert [int(drivers.text[f"row_{n}_points"]) > 0 for n in rows] == [True] * 4 + [False]
+        assert _drawn_results(drivers, "row_") == {}
+
+        assert sorted(
+            constructors.text[f"row_{n}_team_name"]
+            for n in range(1, constructors.row_count + 1)
+        ) == ["Bluewave", "Redline"]
+        assert _drawn_results(constructors, "row_") == {}
+
+
+def _drawn_results(spec, stem: str) -> dict[str, str]:
+    """Every result drawn in a cell whose id starts with *stem*, keyed by the rest of the id."""
+    return {
+        key.removeprefix(stem): value
+        for key, value in spec.text.items()
+        if key.startswith(stem) and key.endswith("_result") and value
+    }
+
+
+async def _unseat(db_path, user_ids) -> None:
+    """Take each of *user_ids* out of the seat they hold, leaving the seat empty."""
+    async with get_connection(db_path) as db:
+        for user_id in user_ids:
+            await db.execute(
+                "DELETE FROM driver_season_assignments WHERE driver_profile_id = "
+                "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
+                (user_id,),
+            )
+        await db.commit()
+
+
+async def _seat_reserves(db_path, division_id, count: int) -> None:
+    """Give the division a Reserve team seating *count* drivers, "Reserve 1" and on."""
+    async with get_connection(db_path) as db:
+        season_id = (
+            await (
+                await db.execute("SELECT season_id FROM divisions WHERE id = ?", (division_id,))
+            ).fetchone()
+        )["season_id"]
+        cursor = await db.execute(
+            "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (?, 'Reserve', 'Reserve', ?, 1)",
+            (division_id, count),
+        )
+        team_id = cursor.lastrowid
+        for seat_number in range(1, count + 1):
+            user_id = 9_500_000 + seat_number
+            cursor = await db.execute(
+                "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                (team_id, seat_number),
+            )
+            seat_id = cursor.lastrowid
+            cursor = await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                "VALUES (?, 'ACTIVE')",
+                (user_id,),
+            )
+            profile_id = cursor.lastrowid
+            await db.execute(
+                "INSERT INTO signup_records (created_at, discord_user_id, server_display_name, "
+                "discord_username, nationality) "
+                "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                (str(user_id), f"Reserve {seat_number}"),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                (profile_id, season_id, division_id, seat_id),
+            )
+        await db.commit()
 
 
 async def _seed_full_grid(db_path, division_id) -> None:
