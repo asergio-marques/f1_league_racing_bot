@@ -172,6 +172,7 @@ def test_index_must_be_rebuilt_after_a_removal():
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.models.image_catalogues import FieldCatalogue, RowSpec  # noqa: E402
+from leaguebot.image.services.render.image_render_service import grouped_notice_lines  # noqa: E402
 from leaguebot.image.utils.svg_fill import FillSpec, fill  # noqa: E402
 from leaguebot.image.utils.svg_document import parse_svg_bytes as _parse  # noqa: E402
 
@@ -219,6 +220,23 @@ def test_emptying_raises_a_notice_naming_the_field():
     assert len(result.notices) == 1
     assert result.notices[0].notice_kind == "OPTIONAL_FIELD_EMPTIED"
     assert result.notices[0].field_id == "sanctions"
+
+
+def test_an_optional_field_on_a_layer_without_one_text_is_named_once():
+    """The value has nowhere to go, which is a notice and not a failure. Its line names the field
+    once: the list puts it in front, so the sentence does not say it again."""
+    result, _ = render(
+        layer("sanctions", "g71", '<rect width="1" height="1"/>'),
+        text={"sanctions": "5s"},
+        catalogue=FieldCatalogue(mandatory=frozenset(), optional=frozenset({"sanctions"})),
+    )
+
+    assert result.unresolved == []
+    assert grouped_notice_lines(result.notices) == [
+        "Field left empty",
+        "- `sanctions` — resolves to a layer holding no single <text> element, so nothing was "
+        "placed on it",
+    ]
 
 
 def test_a_group_addressed_by_layer_label_is_removed_too():

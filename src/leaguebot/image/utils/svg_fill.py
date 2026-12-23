@@ -600,8 +600,8 @@ def fill(spec: FillSpec) -> FillResult:
                             notice_kind=NOTICE_OPTIONAL_FIELD_EMPTIED,
                             field_id=field_id,
                             detail=(
-                                f"`{field_id}` resolves to a layer holding no single "
-                                f"<text> element, so nothing was placed on it"
+                                "resolves to a layer holding no single "
+                                "<text> element, so nothing was placed on it"
                             ),
                         )
                     )
