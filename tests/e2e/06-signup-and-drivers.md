@@ -380,7 +380,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Preferred teams:** Bravo Motorsport
       **Preferred teammate:** No Preference
       **Lap times:**
-        - Silverstone Circuit: `1:27.456`
+      - Silverstone Circuit: `1:27.456`
       **Notes:** Prefers evening races
 
       Please wait for an admin to validate your signup.
@@ -430,7 +430,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Preferred teams:** Not collected
     **Preferred teammate:** `Wade Walsh`
     **Lap times:**
-      - Silverstone Circuit: `1:28.000`
+    - Silverstone Circuit: `1:28.000`
     **Notes:** None
 
     Please wait for an admin to validate your signup.
@@ -469,7 +469,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Preferred teams:** No Preference
     **Preferred teammate:** No Preference
     **Lap times:**
-      - Silverstone Circuit: `1:29.000`
+    - Silverstone Circuit: `1:29.000`
     **Notes:** None
 
     Please wait for an admin to validate your signup.

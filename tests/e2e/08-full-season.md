@@ -759,7 +759,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Posts:** the review is edited: its last line becomes
       ```
       **Staged Penalties (1):**
-        1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
+      1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
       ```
       a **Remove #1** button is added, and **✅ Approve** is live.
     - **Log:**
@@ -1029,7 +1029,7 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     - **Posts:** the review edited, its last lines
       ```
       **Staged Penalties (1):**
-        1. <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**  ← Remove #1 below
+      1. <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**  ← Remove #1 below
       ```
       a **Remove #1** button added, and **✅ Approve** live.
     - **Log:**
@@ -1055,11 +1055,11 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     **Expect**, for each, as step 27, the review ending
     ```
     **Staged Penalties (5):**
-      1. <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**  ← Remove #1 below
-      2. <@9000000000000000028> (Bastien Blanc) | Race | **+5s**  ← Remove #2 below
-      3. <@9000000000000000030> (Diego Duarte) | Race | **-3s**  ← Remove #3 below
-      4. <@9000000000000000040> (Noah Novak) | Race | **NFA**  ← Remove #4 below
-      5. <@9000000000000000011> (Kevin Keller) | Race | **+5s**  ← Remove #5 below
+    1. <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**  ← Remove #1 below
+    2. <@9000000000000000028> (Bastien Blanc) | Race | **+5s**  ← Remove #2 below
+    3. <@9000000000000000030> (Diego Duarte) | Race | **-3s**  ← Remove #3 below
+    4. <@9000000000000000040> (Noah Novak) | Race | **NFA**  ← Remove #4 below
+    5. <@9000000000000000011> (Kevin Keller) | Race | **+5s**  ← Remove #5 below
     ```
     Kevin Keller's penalty is Division 2's alone: his win in Division 1 is not touched.
 
@@ -1458,7 +1458,7 @@ ahead of the two teams with an empty seat.
     - **Posts:** the review gains, beneath the staged penalties and a blank line,
       ```
       **Staged Attendance Pardons (1):**
-        - <@9000000000000000023> (Willem Wouters) — **No-show** *(justification logged)*  ← Remove Pardon #1 below
+      - <@9000000000000000023> (Willem Wouters) — **No-show** *(justification logged)*  ← Remove Pardon #1 below
       ```
       and a button to remove it, the warning of step 40 still beneath: a reserve's pardon moves
       no full-time driver's total.
@@ -1524,7 +1524,7 @@ ahead of the two teams with an empty seat.
     - **Posts:** the appeals review edited:
       ```
       **Staged Corrections (1):**
-        1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **-5s**  ← Remove #1 below
+      1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **-5s**  ← Remove #1 below
       ```
     - **Log:**
       ```
@@ -1782,7 +1782,7 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
     - **Posts:** the review gains
       ```
       **Staged Attendance Pardons (1):**
-        - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
+      - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
       ```
     - **Log:** as step 43, with `pardon: No-RSVP`,
       `driver: <@9000000000000000037> | round: 2 (Division 2)` and the justification.
@@ -1799,8 +1799,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
     - **Posts:** the review's pardons now
       ```
       **Staged Attendance Pardons (2):**
-        - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
-        - <@9000000000000000039> (Marco Moretti) — **Absence** *(justification logged)*  ← Remove Pardon #2 below
+      - <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
+      - <@9000000000000000039> (Marco Moretti) — **Absence** *(justification logged)*  ← Remove Pardon #2 below
 
       **Attendance limits reached on approval (1):**
       - <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
@@ -1816,8 +1816,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
     ✅ **No penalties staged.**
 
     **Staged Attendance Pardons (2):**
-      - <@9000000000000000037> (Kai Kimura) — **No-RSVP**
-      - <@9000000000000000039> (Marco Moretti) — **Absence**
+    - <@9000000000000000037> (Kai Kimura) — **No-RSVP**
+    - <@9000000000000000039> (Marco Moretti) — **Absence**
 
     **Attendance limits reached on approval (1):**
     - <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
@@ -2557,7 +2557,7 @@ paste of step 81 ready before step 80.
     …
 
     **Staged Penalties (1):**
-      1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
+    1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
     ```
 
     **Do:** press **✅ Approve** on the report stage, keeping the penalty.

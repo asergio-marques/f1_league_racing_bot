@@ -229,7 +229,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
       ✅ Signup module enabled.
       Next steps — configure with:
-        - `/signup channel <channel>`
+      - `/signup channel <channel>`
       ```
       (The base and driver roles are not listed: steps 5 and 6 set them.)
     - **Log:** `<you> | /module enable signup | Success`
