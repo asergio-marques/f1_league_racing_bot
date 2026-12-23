@@ -14,6 +14,7 @@ from leaguebot.image.models.image_constants import (
     NOTICE_FIELD_REDUCED,
     NOTICE_FONT_SUBSTITUTED,
 )
+from leaguebot.image.services.render.image_render_service import grouped_notice_lines
 from leaguebot.image.utils.font_metrics import resolve_family
 from leaguebot.image.utils.svg_document import (
     computed_style,
@@ -242,6 +243,9 @@ def test_invariant_7_the_floor_raises_a_notice_but_stops_nothing():
 
     The pre-v7 engine stopped here and ellipsised. It now carries on down, because a cut value
     is a wrong value drawn confidently while a reduced one is merely small.
+
+    The notice's line names the field once: the list puts it in front, so the sentence does not
+    say it again.
     """
     root = _doc(WRAP_DOC)
     body = "The stewards reviewed the incident at turn four in considerable detail. " * 60
@@ -252,6 +256,26 @@ def test_invariant_7_the_floor_raises_a_notice_but_stops_nothing():
     style = FieldIndex(root).resolve("justification").get("style")
     size = float(style.split("font-size:")[1].split("px")[0])
     assert size < 10.0, "the reduction must continue past the 10px floor of a 20px field"
+
+    assert grouped_notice_lines(_non_font_notices(result)) == [
+        "Text set smaller",
+        f"- `justification` — set to {size:g}px to hold its value, below the 10px floor of the "
+        "20px it declares.",
+    ]
+
+
+def test_fields_set_smaller_alike_are_counted():
+    """Two fields reduced from one size to another are one line and a count: a sentence naming
+    its own field would never match another's, and each would take a line."""
+    root = _doc(WRAP_DOC + WRAP_DOC.replace("box", "box_2").replace("justification", "description"))
+    body = "The stewards reviewed the incident at turn four in considerable detail. " * 60
+    result = fill(FillSpec(root=root, text={"description": body, "justification": body}))
+
+    heading, *lines = grouped_notice_lines(_non_font_notices(result))
+
+    assert heading == "Text set smaller ×2"
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("- set to ") and lines[0].endswith("(×2)"), lines
 
 
 def test_invariant_7_text_is_never_cut_however_long():
