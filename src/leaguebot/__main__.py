@@ -1112,6 +1112,7 @@ def register_change_types(bot: LeagueBot) -> None:
             modules=bot.module_service,
             seasons=bot.season_service,
             round_jobs=bot.round_jobs,
+            drawing=bot.image_drawing,
             amendment_steps=bot.amendment_steps,
             amendment_step_failure=bot.amendment_step_failure,
             amendment_judged=bot.amendment_judged,

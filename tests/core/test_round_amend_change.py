@@ -117,7 +117,6 @@ MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it
                    "next try, and any second copy is to be deleted by hand")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
 #: What the tests marked as failing wait for (#916).
-NO_CALENDAR = "#916: an amendment does not post its division's calendar again"
 NOT_IN_THE_REPLY = (
     "#916: an amendment's reply names no discarded calendar and lists no image notices"
 )
@@ -974,7 +973,6 @@ async def test_a_round_gone_when_the_amendment_runs_is_refused(tmp_path):
 # ── What it does ────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 @pytest.mark.parametrize("weather, attendance", [
     pytest.param(True, True),
     pytest.param(True, False),
@@ -1062,7 +1060,6 @@ async def test_a_discarded_save_amends_nothing_and_arms_the_round_again_as_it_wa
     assert _calendar_events(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 async def test_a_module_s_part_of_the_save_runs_on_its_connection_before_the_renumbering(
     tmp_path, reposts,
 ):
@@ -4161,7 +4158,6 @@ def _notices_section(league: Any, *pictures: tuple[str, tuple[str, ...]]) -> str
     return drawn_notices_section(groups)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 @pytest.mark.parametrize("changed, last_two", [
     pytest.param({}, [(3, "Silverstone", 120), (4, "Silverstone", 150)], id="date"),
     pytest.param({"track": "Hungaroring"}, [(3, "Hungaroring", 90), (4, "Silverstone", 120)],
@@ -4216,7 +4212,6 @@ async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
     assert "calendar" not in _outcome(press)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 async def test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_round_already_armed(
     tmp_path, monkeypatch,
 ):
@@ -4371,7 +4366,6 @@ async def test_an_amendment_not_saved_lists_the_notices_of_the_call_it_posted(
     assert _calendar_events(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 async def test_an_amendment_s_calendar_is_posted_though_its_round_s_results_came_in_before_the_arming(
     tmp_path,
 ):

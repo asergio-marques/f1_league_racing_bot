@@ -394,9 +394,7 @@ async def _round_not_held(tmp_path: Any, monkeypatch: Any) -> tuple[Any, None]:
     pytest.param(_round_cancelled, "`/round cancel`", ("Pro",), POSTED_AS_TEXT,
                  id="a round's cancellation"),
     pytest.param(_round_amended, "`/round amend` of round 3", ("Pro",), POSTED_AS_TEXT,
-                 id="a round's amendment",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#916: an amendment does not post the calendar again")),
+                 id="a round's amendment"),
     pytest.param(_round_not_held, "posting round 3's cancelled sessions", ("Pro",),
                  POSTED_AS_TEXT, id="results' round not held"),
     pytest.param(_season_cancelled, "`/season cancel`", ("Pro",),

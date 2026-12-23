@@ -133,9 +133,6 @@ async def test_the_builder_hands_the_capacity_guards_and_the_lineups_the_image_m
         assert not hasattr(service, "_bot")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#916: a round's amendment carries no job that posts the calendar",
-)
 async def test_the_builder_hands_every_change_that_posts_a_calendar_the_image_module_s_drawing(
     tmp_path,
 ):
