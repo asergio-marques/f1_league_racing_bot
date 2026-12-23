@@ -394,6 +394,10 @@ _COMMAND = f"`/{SYNC_COMMAND}`"
 #: season being cancelled as the posting ran has none, the command being no longer there.
 _RUN_THE_SYNC = "run `/division calendar-sync` while the season is still being raced"
 _FIX_IT = f"fix the calendar template, then {_RUN_THE_SYNC}"
+#: What a discard that leaves a calendar unposted is named as, with what puts it right.
+CALENDAR_NOT_POSTED = (
+    f"the calendar could not be posted, and a league admin discarded it; {_RUN_THE_SYNC}"
+)
 _NOTHING_PUTS_IT_RIGHT = (
     "nothing does; no command posts the picture again now the season is cancelled, and the "
     "text calendar stands"
@@ -407,7 +411,7 @@ def calendar_left_undone(view: StepView) -> str | None:
     post by the job's `what`. None for any other job. The caller asks it of a discarded job alone,
     and words for itself a season cancelled for good, where no command posts the calendar again."""
     if view.name == POST_CALENDAR:
-        return f"the calendar could not be posted, and a league admin discarded it; {_RUN_THE_SYNC}"
+        return CALENDAR_NOT_POSTED
     if view.name != standing_posts.DELETE_REPLACED or view.payload.get("what") != "calendar":
         return None
     link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"

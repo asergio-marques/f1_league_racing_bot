@@ -4281,6 +4281,42 @@ async def test_a_discarded_calendar_job_of_an_amendment_is_named_in_its_reply(
     assert CALENDAR_MESSAGE in calendar.messages
 
 
+@pytest.mark.parametrize("posted", [
+    pytest.param(True, id="a calendar posted"),
+    pytest.param(False, id="a calendar never posted"),
+])
+async def test_a_discarded_close_of_an_amendment_names_the_calendar_it_did_not_post(
+    tmp_path, monkeypatch, posted,
+):
+    """Pro's round 3 is moved past round 4. The amendment is saved, and listing the rounds for the
+    reply fails and stops the queue; a league admin discards that job, which is the one that asks
+    for the calendar. Where Pro's calendar was posted, the stop notice says the job posts it again,
+    nothing is posted, and the reply names it under "Not done" with `/division calendar-sync`.
+    Where it never was, neither says anything of a calendar."""
+    league = await ongoing_league(tmp_path)
+    if not posted:
+        await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    monkeypatch.setattr(
+        "leaguebot.core.services.rounds.round_amend_change.format_round_list",
+        MagicMock(side_effect=RuntimeError("database is locked")),
+    )
+    press = await _amended(league, scheduled_at=_at(league, days=150))
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "close"
+    job = "listing the rounds of **Pro** for the reply"
+    if posted:
+        job += " and posting its calendar again"
+    assert f": {job} for " in _stop_notices(league)[-1]
+
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _outcome(press) == (
+        f"{AMENDED}\n{NOT_DONE}\n{CALENDAR_NOT_POSTED}" if posted else AMENDED
+    )
+    assert _calendar_events(league) == []
+
+
 @pytest.mark.parametrize("others", [
     pytest.param(False, id="the calendar alone"),
     pytest.param(True, id="a check-in call and a forecast too"),

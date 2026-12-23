@@ -13,8 +13,9 @@ service it is handed.
 **The division's calendar is posted again once the amendment is saved**, the last of its posts:
 `close` plans the calendar's `post_calendar` job, and with it the deletion of the one it replaces,
 for a calendar already posted alone. A re-arming posts none, changing nothing the calendar shows.
-The reply names a discarded calendar post or deletion under "Not done", and ends with the "Image
-notices" of every picture the amendment drew with notices.
+The reply names a discarded calendar post or deletion under "Not done", and a discarded `close`
+as a calendar not posted where the division's was posted, the save keeping whether it was. It ends
+with the "Image notices" of every picture the amendment drew with notices.
 
 **The refusal because a cancellation is in hand is made only as the change is asked for**
 (`CheckContext.change_id` is None), through `cancellation_changes.cancellation_holding_amendment`.
@@ -59,7 +60,7 @@ from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     PlannedStep,
@@ -104,6 +105,7 @@ from leaguebot.core.services.rounds.round_steps import (
 from leaguebot.core.services.cancellations import cancellation_notice_service as notices
 from leaguebot.core.services.cancellations.cancellation_changes import ROUND_REARM, cancellation_holding_amendment
 from leaguebot.core.services.rounds.calendar_post_service import (
+    CALENDAR_NOT_POSTED,
     POST_CALENDAR,
     calendar_left_undone,
     calendar_steps,
@@ -480,6 +482,12 @@ def _round_change(
         result = view(ctx, APPLY).result
         return bool(result and result.get("saved"))
 
+    def calendar_posted(ctx: OutcomeContext) -> bool:
+        """Whether the amendment was saved for a division whose calendar was posted, as the save
+        read it: the close then has that calendar posted again."""
+        result = view(ctx, APPLY).result
+        return bool(result and result.get("calendar_posted"))
+
     async def round_number_now(ctx: OutcomeContext) -> Any:
         """The number the round bears now, the press's where it cannot be read."""
         return await number_now(seasons, ctx)
@@ -619,12 +627,16 @@ def _round_change(
             kept.update(part or {})
         if any(field == "scheduled_at" for field, _ in ctx.payload["changes"]):
             await renumber_rounds_on(db, division_id)
+        division = await sole_row(await db.execute(
+            "SELECT calendar_message_id FROM divisions WHERE id = ?", (division_id,)
+        ))
         values = as_saved(_round_read(row), asked)
         return StepResult(
             result={
                 **verdict.kept,
                 **kept,
                 "saved": True,
+                "calendar_posted": bool(division["calendar_message_id"]),
                 "round_number": row["round_number"],
                 "track": (
                     "Mystery"
@@ -857,6 +869,12 @@ def _round_change(
             discarded(view(ctx, name)) for name in (JUDGE, UNARM, APPLY)
         )
 
+    async def close_named(ctx: StepContext) -> str:
+        """The close's name, which says it has the calendar posted where it does: a league admin
+        reads it before pressing Discard."""
+        calendar = " and posting its calendar again" if calendar_posted(ctx) else ""
+        return await named("listing the rounds of **{division}** for the reply" + calendar)(ctx)
+
     async def close(ctx: StepContext) -> StepResult:
         """Read the division's rounds for the reply, and the number the round bears now: an
         amendment ahead of this one can have renumbered the division since Confirm. Where the
@@ -926,11 +944,18 @@ def _round_change(
 
     def not_done(ctx: OutcomeContext) -> str:
         """What the amendment could not do, one entry for each post a league admin discarded, in
-        the order of the jobs, each with what puts it right."""
+        the order of the jobs, each with what puts it right. A discarded `close` planned no
+        calendar, so it is named as the calendar not posted, where the division's was posted."""
         division = str(ctx.payload["division_name"])
         failures: list[notices.NoticeFailure] = []
         for each in ctx.steps:
             if not discarded(each):
+                continue
+            if each.name == CLOSE:
+                if calendar_posted(ctx):
+                    failures.append(
+                        notices.NoticeFailure(division, "calendar", CALENDAR_NOT_POSTED)
+                    )
                 continue
             # The calendar's two jobs are core's own, worded as the cancellations word them.
             calendar = calendar_left_undone(each)
@@ -974,7 +999,7 @@ def _round_change(
         **calendar,
         CLOSE: Step(
             CLOSE, StepKind.ACT, close, still_due=close_due,
-            describe=named("listing the rounds of **{division}** for the reply"),
+            describe=close_named,
         ),
     }
     if rearm:
