@@ -7,7 +7,9 @@ one save writing the round's fields, its record, the weather and check-in state 
 the division's renumbering together (`apply`), the round's timed work armed again against the
 round as it then stands (`arm`, which a league admin cannot discard), then the check-in call taken
 down and posted again, each withdrawn forecast deleted, the invalidation notice and each phase due
-at once, each a job of its own, and `close`, which reads the round list for the reply.
+at once, each a job of its own, `close`, which reads the round list for the reply, and last the
+division's calendar posted again (`post_calendar`) and the one it replaces deleted
+(`delete_replaced`), where one was posted before (#916).
 
 Every test drives the real cog and the real queue through `tests/support/season_league.py`'s
 `ongoing_league`, with "now" pinned. Pro's round 3 (id 213) is NOT_RUN 90 days out, its check-in
@@ -37,6 +39,7 @@ import discord
 import pytest
 
 from leaguebot.utils.messages import discord_ts
+from tests.support.calendar_drawing import CalendarDrawingStub, draw_calendars_with
 from tests.support.change_queue import (
     discard_job,
     http_error,
@@ -46,9 +49,11 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
 )
+from tests.support.drawn_notices import GROUPED_NOTICE, logged_block
 from tests.support.season_league import (
     call_posted,
     AM,
+    CALENDAR_MESSAGE,
     CALL_MESSAGES,
     CHARLES,
     DIVISIONS,
@@ -111,6 +116,11 @@ NOTHING_LEFT = ("no call stands, and no attendance rows are open for this round 
 MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it again on its "
                    "next try, and any second copy is to be deleted by hand")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
+#: What the tests marked as failing wait for (#916).
+NO_CALENDAR = "#916: an amendment does not post its division's calendar again"
+NOT_IN_THE_REPLY = (
+    "#916: an amendment's reply names no discarded calendar and lists no image notices"
+)
 
 
 def _held(number: int, moment: datetime) -> str:
@@ -964,6 +974,7 @@ async def test_a_round_gone_when_the_amendment_runs_is_refused(tmp_path):
 # ── What it does ────────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 @pytest.mark.parametrize("weather, attendance", [
     pytest.param(True, True),
     pytest.param(True, False),
@@ -976,7 +987,8 @@ async def test_the_jobs_run_in_today_s_order(tmp_path, phases, reposts, weather,
     drawn, phase 2 is ahead again and withdrawn, and the call's window has passed, so the call is
     posted again. The jobs run in today's order, phase 1 drawn and its forecast posted by jobs of
     the amendment's own after its `rerun_phase`; a module off drops its own (the forecast's
-    deletion runs whatever weather's state)."""
+    deletion runs whatever weather's state). Whatever the modules, the round list is read after
+    them, then Pro's calendar is posted again and the old one deleted, the last jobs of all."""
     league = await ongoing_league(tmp_path, weather=weather, attendance=attendance,
                                   horizons=HORIZONS)
     await _no_last_notice(league)
@@ -992,7 +1004,7 @@ async def test_the_jobs_run_in_today_s_order(tmp_path, phases, reposts, weather,
     expected += ["delete_forecast"]
     if weather:
         expected += ["notify_invalidation", "rerun_phase", "draw_forecast", "post_forecast"]
-    expected += ["close"]
+    expected += ["close", "post_calendar", "delete_replaced"]
     assert await _ran(league) == expected
     assert league.armed == [("weather" if weather else "results", [R3])] + (
         [("attendance", [R3])] if attendance else []
@@ -1030,7 +1042,8 @@ async def test_a_discarded_judgement_or_removal_amends_nothing_and_leaves_the_ti
 
 async def test_a_discarded_save_amends_nothing_and_arms_the_round_again_as_it_was(tmp_path):
     """The save fails and a league admin discards it: the round stands as it was, its numbers
-    unchanged, and its timed work is armed again against its old moment."""
+    unchanged, and its timed work is armed again against its old moment. Nothing it shows having
+    changed, Pro's calendar, standing, is not posted again."""
     league = await ongoing_league(tmp_path)
     before = await _moment(league)
     press = await _amended(league, scheduled_at=_at(league, days=150))
@@ -1046,8 +1059,10 @@ async def test_a_discarded_save_amends_nothing_and_arms_the_round_again_as_it_wa
     assert league.unarmed == [R3]
     assert league.armed == [("results", [R3])]
     assert _success_lines(league) == []
+    assert _calendar_events(league) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
 async def test_a_module_s_part_of_the_save_runs_on_its_connection_before_the_renumbering(
     tmp_path, reposts,
 ):
@@ -1066,7 +1081,8 @@ async def test_a_module_s_part_of_the_save_runs_on_its_connection_before_the_ren
     answering the round armed again with that step and no timed work of its own.
     The steps run in order: attendance's take-down of the call, weather's deletion of the
     withdrawn forecast and its notice, then the further module's step, carrying what the save
-    handed back, then the reply's round list. Once the queue has run, round 3 is round 4."""
+    handed back, then the reply's round list, then Pro's calendar posted again and the old one
+    deleted. Once the queue has run, round 3 is round 4."""
     from collections.abc import Mapping
 
     from leaguebot.framework.db.database import get_connection
@@ -1121,7 +1137,7 @@ async def test_a_module_s_part_of_the_save_runs_on_its_connection_before_the_ren
     assert seen == [(R3, 3, True, 1, True)]
     assert await _ran(league) == [
         "judge", "unarm", "apply", "arm", "take_down_call", "delete_forecast",
-        "notify_invalidation", further, "close",
+        "notify_invalidation", further, "close", "post_calendar", "delete_replaced",
     ]
     assert carried == [[R3, 3]]
     assert (await _numbers(league))[R3] == 4
@@ -4071,3 +4087,299 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
     assert (row["assigned_team_id"], row["is_standby"]) == (
         (None, 0) if forgotten else (MCLAREN, 0)
     )
+
+
+# ── The division's calendar, posted again by the amendment (#916) ─────────────────────────
+#
+# The calendar drivers read is posted again once the amendment is saved, the last of its posts: a
+# `post_calendar` job the amendment's close plans, and the `delete_replaced` that takes the old one
+# down. Pro's calendar stands as message 6001 (`CALENDAR_MESSAGE`).
+
+#: How a reply names a calendar's post, and the deletion of the one it replaced, once discarded:
+#: in the words a cancellation's reply uses.
+CALENDAR_NOT_POSTED = (
+    "- **Pro** — calendar: the calendar could not be posted, and a league admin discarded it; run "
+    "`/division calendar-sync` while the season is still being raced"
+)
+CALENDAR_NOT_DELETED = (
+    "- **Pro** — calendar: the earlier calendar could not be deleted "
+    f"(https://discord.test/{PRO_CH.calendar}/{CALENDAR_MESSAGE}); delete it by hand"
+)
+#: The notices the pictures of a check-in call and of a forecast are drawn with below.
+CALL_NOTICE = ("Text set smaller", "- `race_name` — the race's name did not fit")
+FORECAST_NOTICE = ("Text set smaller", "- `track_name` — the track's name did not fit")
+
+
+def _calendar_events(league: Any, channel_id: int = PRO_CH.calendar) -> list[tuple[str, int]]:
+    """What a calendar channel saw, in order: each send and delete, with its message."""
+    return [(kind, mid) for kind, cid, mid in league.events if cid == channel_id]
+
+
+async def _calendar_id(league: Any, division: int = PRO) -> str | None:
+    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", division)
+    return row["calendar_message_id"]
+
+
+async def _rounds_told(league: Any) -> str:
+    """The reply of an amendment that went through, down to its round list."""
+    from leaguebot.core.utils.formatting import format_round_list
+
+    rounds = await league.bot.season_service.get_division_rounds(PRO)
+    return AMENDED + "\n\n" + format_round_list(rounds)
+
+
+def _calendar_drawn(league: Any, tmp_path: Any, monkeypatch: Any, *notices: str) -> None:
+    """The league draws its calendar, and every drawing of one gives a PNG with *notices*."""
+    png = tmp_path / "calendar.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(picture=png, notices=notices))
+
+
+def _call_drawn_with_a_notice(league: Any, monkeypatch: Any) -> str:
+    """Every check-in call's picture comes back with `CALL_NOTICE`, headed as the image module
+    heads it; gives the picture's name for Pro's round 3."""
+    from leaguebot.framework.models.change import NoticeBlock
+
+    picture = "check-in call of round 3 in Season 3 **Pro**"
+    monkeypatch.setattr(league.bot.image_drawing, "attach_check_in_call", AsyncMock(
+        return_value=(None, (NoticeBlock(logged_block(picture, CALL_NOTICE)),))
+    ))
+    return picture
+
+
+def _notices_section(league: Any, *pictures: tuple[str, tuple[str, ...]]) -> str:
+    """The "Image notices" section listing each of *pictures* (its name, its notices), in order,
+    each linked to the log channel's one message holding its notices."""
+    from leaguebot.framework.models.change import DrawnNotices
+    from leaguebot.framework.utils.log_lines import drawn_notices_section
+
+    groups = []
+    for label, notices in pictures:
+        [held] = [n for n, line in enumerate(league.bot.log_channel.sent, 1)
+                  if notices[-1] in line]
+        groups.append(DrawnNotices(label, notices, f"https://discord.test/{held}"))
+    return drawn_notices_section(groups)
+
+
+@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
+@pytest.mark.parametrize("changed, last_two", [
+    pytest.param({}, [(3, "Silverstone", 120), (4, "Silverstone", 150)], id="date"),
+    pytest.param({"track": "Hungaroring"}, [(3, "Hungaroring", 90), (4, "Silverstone", 120)],
+                 id="track"),
+    pytest.param({"format": "MYSTERY"}, [(3, "Mystery", 90), (4, "Silverstone", 120)],
+                 id="format"),
+])
+async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
+    tmp_path, changed, last_two,
+):
+    """Season 3 being raced, every round at Silverstone, Pro's calendar (6001) and Am's (6101)
+    standing, the league's calendars posted as text. Pro's round 3, 90 days out, is moved past round 4 to 150 days out; or given the Hungaroring; or made
+    a mystery round. Pro's calendar is posted again in its calendar channel, its last two rounds
+    reading as amended: renumbered, the old round 4 now round 3 and the moved one round 4; at the
+    Hungaroring; or "Mystery". Then the old one is deleted, and the new one's id recorded. Am's
+    calendar channel sees nothing, its calendar standing and recorded as it was."""
+    league = await ongoing_league(tmp_path)
+    league.channel(AM_CH.calendar).seed(6101, "Am's calendar")
+    await league.write("UPDATE divisions SET calendar_message_id = '6101' WHERE id = ?", AM)
+    await _amended(league, **(changed or {"scheduled_at": _at(league, days=150)}))
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [posted] = league.texts(PRO_CH.calendar)
+    assert posted.splitlines()[-2:] == [
+        f"Round {number}: {track} — {discord_ts(_when(league, days=days))}"
+        for number, track, days in last_two
+    ]
+    [(sent, new), (deleted, old)] = _calendar_events(league)
+    assert (sent, deleted, old) == ("send", "delete", CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == str(new)
+    assert _calendar_events(league, AM_CH.calendar) == []
+    assert await _calendar_id(league, AM) == "6101"
+
+
+async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
+    """Pro has a calendar channel and no calendar recorded as posted. Its round 3 is moved past
+    round 4, and the amendment goes through: nothing is posted in Pro's calendar channel, none is
+    recorded, and the reply says nothing of a calendar."""
+    league = await ongoing_league(tmp_path)
+    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    press = await _amended(league, scheduled_at=_at(league, days=150))
+
+    await run_queue(league.bot)
+
+    assert (await _change(league))["state"] == "DONE"
+    assert _calendar_events(league) == []
+    assert await _calendar_id(league) is None
+    assert _outcome(press).startswith(AMENDED)
+    assert "calendar" not in _outcome(press)
+
+
+@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
+async def test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_round_already_armed(
+    tmp_path, monkeypatch,
+):
+    """The league draws its calendar as a picture. Pro's round 3 is moved past round 4, and
+    Discord refuses every post in Pro's calendar channel. The queue stops at the calendar's post,
+    the round's timed work armed again already and the old calendar (6001) standing. Once Discord
+    accepts, a Retry posts the calendar as text, with no picture, deletes the old one and the
+    amendment finishes."""
+    from leaguebot.core.services.rounds.calendar_post_service import calendar_heading
+
+    league = await ongoing_league(tmp_path, images=True)
+    _calendar_drawn(league, tmp_path, monkeypatch)
+    calendar = league.channel(PRO_CH.calendar)
+    calendar.send_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+    await _amended(league, scheduled_at=_at(league, days=150))
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "post_calendar"
+    assert league.armed == [("results", [R3])]
+    assert CALENDAR_MESSAGE in calendar.messages
+
+    calendar.send_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _change(league))["state"] == "DONE"
+    [posted] = league.texts(PRO_CH.calendar)
+    assert posted.startswith(calendar_heading("Pro"))
+    assert calendar.files == [None]
+    assert CALENDAR_MESSAGE not in calendar.messages
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
+@pytest.mark.parametrize("discarded, named", [
+    pytest.param("post_calendar", CALENDAR_NOT_POSTED, id="the new calendar's post"),
+    pytest.param("delete_replaced", CALENDAR_NOT_DELETED, id="the old calendar's deletion"),
+])
+async def test_a_discarded_calendar_job_of_an_amendment_is_named_in_its_reply(
+    tmp_path, discarded, named,
+):
+    """Pro's round 3 is moved past round 4. Discord refuses the new calendar, or takes it and
+    refuses to delete the old one (6001). The queue stops there, and a league admin discards the
+    job. The reply keeps the amendment's success and its round list, and names the one thing left
+    under "Not done", with what puts it right: `/division calendar-sync` for the calendar not
+    posted; for the old one, its link, to delete it by hand. The old calendar stands."""
+    league = await ongoing_league(tmp_path)
+    calendar = league.channel(PRO_CH.calendar)
+    if discarded == "post_calendar":
+        calendar.send_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+    else:
+        _refusing_delete(league, calendar.messages[CALENDAR_MESSAGE])
+        league.undeletable.add(CALENDAR_MESSAGE)
+    press = await _amended(league, scheduled_at=_at(league, days=150))
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == discarded
+
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _outcome(press) == f"{await _rounds_told(league)}\n{NOT_DONE}\n{named}"
+    assert CALENDAR_MESSAGE in calendar.messages
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
+@pytest.mark.parametrize("others", [
+    pytest.param(False, id="the calendar alone"),
+    pytest.param(True, id="a check-in call and a forecast too"),
+])
+async def test_an_amendment_lists_the_notices_its_calendar_was_drawn_with(
+    tmp_path, monkeypatch, phases, others,
+):
+    """The league draws its calendar, and Pro's comes back a picture with one notice, round 12 not
+    fitting. Pro's round 3 is moved to 60 days out: the reply ends, after the round list, in an
+    "Image notices" section naming the calendar of season 3 and Pro with its notice, linked to the
+    log channel's message holding it. With weather and attendance on and the round brought forward
+    to three days out instead, its check-in call is posted again and its Phase 1 forecast drawn at
+    once, each picture drawn with a notice of its own: the one section lists all three, in the
+    order they were posted, the calendar last."""
+    league = await ongoing_league(tmp_path, images=True, weather=others, attendance=others,
+                                  horizons=HORIZONS)
+    _calendar_drawn(league, tmp_path, monkeypatch, *GROUPED_NOTICE)
+    pictures = [("calendar — Season 3 Pro", GROUPED_NOTICE)]
+    if others:
+        from leaguebot.framework.models.change import NoticeBlock
+
+        await _no_last_notice(league)
+        _attendance_as_it_is(league, monkeypatch)
+        call_picture = _call_drawn_with_a_notice(league, monkeypatch)
+        forecast_picture = "round 3 in **Pro**, phase 1"
+        monkeypatch.setattr(league.bot.image_drawing, "attach_forecast", AsyncMock(
+            return_value=(None, (NoticeBlock(logged_block(forecast_picture, FORECAST_NOTICE)),))
+        ))
+        await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", R3)
+        pictures = [(call_picture, CALL_NOTICE), (forecast_picture, FORECAST_NOTICE), *pictures]
+    press = await _amended(league, scheduled_at=_at(league, days=3 if others else 60))
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _outcome(press) == (
+        await _rounds_told(league) + "\n\n" + _notices_section(league, *pictures)
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_IN_THE_REPLY)
+@pytest.mark.parametrize("ending", ["discarded", "refused"])
+async def test_an_amendment_not_saved_lists_the_notices_of_the_call_it_posted(
+    tmp_path, monkeypatch, ending,
+):
+    """Attendance on, its call five days before a round and its deadline two hours before. Pro's
+    round 3 is five days and five minutes out with no call standing. It is brought forward to two
+    hours and ten minutes out, and the save stops. Twelve minutes on, the call's own moment past,
+    a league admin discards the save; or Retry is pressed and the save refuses it, its new check-in
+    deadline having passed. The round stands as it was and its call, fallen due meanwhile, is
+    posted, its picture drawn with a notice. The reply says what became of the amendment, then ends
+    in the "Image notices" section naming the call, and no calendar is posted."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    _attendance_as_it_is(league, monkeypatch)
+    picture = _call_drawn_with_a_notice(league, monkeypatch)
+    await league.write("DELETE FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    await _place_r3(league, days=5, minutes=5)
+    press = await _amended(league, scheduled_at=_at(league, hours=2, minutes=10))
+    with _renumbering_fails():
+        await run_queue(league.bot)
+        assert await _stopped_at(league) == "apply"
+        league.clock.advance(minutes=12)
+        if ending == "discarded":
+            await discard_job(league.bot)
+    if ending == "refused":
+        await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    head = SAVE_DISCARDED if ending == "discarded" else (
+        NO_LONGER
+        + "The check-in deadline for that moment has already passed, so the round would have no "
+        "check-in at all. Move it further out, or shorten the deadline."
+        + NOTHING_CHANGED
+    )
+    assert _outcome(press) == f"{head}\n\n{_notices_section(league, (picture, CALL_NOTICE))}"
+    assert _calendar_events(league) == []
+
+
+@pytest.mark.xfail(strict=True, reason=NO_CALENDAR)
+async def test_an_amendment_s_calendar_is_posted_though_its_round_s_results_came_in_before_the_arming(
+    tmp_path,
+):
+    """Pro's round 3 is moved from 90 to 91 days out; the amendment is saved, and arming the
+    round's timed work fails and stops the queue. Meanwhile the round's results are entered. On
+    Retry the arming is dropped as no longer due, and nothing is armed; the amendment stands saved,
+    so Pro's calendar is posted again all the same, round 3 at its new moment."""
+    league = await ongoing_league(tmp_path)
+    await _amended(league, scheduled_at=_at(league, days=91))
+    league.arming_fails = RuntimeError("job store unavailable")
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "arm"
+    await _set_status(league, "AWAITING_REPORT_VERDICTS")
+    league.arming_fails = None
+
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _job(league, "arm"))["result"] == {"dropped": True}
+    assert league.armed == []
+    [posted] = league.texts(PRO_CH.calendar)
+    assert f"Round 3: Silverstone — {discord_ts(_when(league, days=91))}" in posted.splitlines()

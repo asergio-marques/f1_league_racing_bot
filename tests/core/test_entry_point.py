@@ -133,14 +133,18 @@ async def test_the_builder_hands_the_capacity_guards_and_the_lineups_the_image_m
         assert not hasattr(service, "_bot")
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#916: a round's amendment carries no job that posts the calendar",
+)
 async def test_the_builder_hands_every_change_that_posts_a_calendar_the_image_module_s_drawing(
     tmp_path,
 ):
-    """Every change that posts a division's calendar (a season's approval, the three
-    cancellations, results' round ended not held, and `/division calendar-sync`) carries a
-    `post_calendar` job that draws through the image module's drawing the builder made, the one on
-    the bot, and no other change carries one. The change that posts the standing calendars again
-    after a restyle (#829) is one of them."""
+    """Every change that posts a division's calendar (a season's approval, a round's
+    amendment, the three cancellations, results' round ended not held, and
+    `/division calendar-sync`) carries a `post_calendar` job that draws through the image module's
+    drawing the builder made, the one on the bot, and no other change carries one, a round's
+    re-arming (`/round rearm`) among those that do not. The change that posts the standing
+    calendars again after a restyle (#829) is one of them."""
     bot = await built_bot(tmp_path, now=_NOW)
 
     handed = {}
@@ -152,6 +156,7 @@ async def test_the_builder_hands_every_change_that_posts_a_calendar_the_image_mo
 
     assert handed == {
         "season.approve": True,
+        "season.round.amend": True,
         "season.round.cancel": True,
         "season.division.cancel": True,
         "season.cancel": True,
