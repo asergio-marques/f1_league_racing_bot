@@ -315,8 +315,8 @@ def test_reply_reasons(reply, reasons):
 
 # ── A picture's render notices (#635) ─────────────────────────────────────
 
-#: A picture's notices as image hands them back: grouped by kind, repeats counted, already
-#: indented beneath the block's heading.
+#: A picture's notices as image hands them back: grouped by kind, repeats counted, no
+#: line indented.
 GROUPED = (
     "Font substituted ×25",
     "- Formula1 Display was unavailable, so a substitute was drawn (×25)",
