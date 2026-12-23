@@ -377,7 +377,7 @@ otherwise:
   ```
   where `<the folder it held>` is the row's shipped default until a step sets another.
 
-**A notice of a fallback** in a preview sits under `  Artwork not supplied by the league ×<n>`; no
+**A notice of a fallback** in a preview sits under `Artwork not supplied by the league ×<n>`; no
 line names the template by its key (`lineup_template`, `calendar_template`, …). A notice met once
 names its field, one met several times is counted. For a class the league supplies:
 ``- [`<field id>` — ]no `<class>` image is supplied for “<datum>”; the directory's fallback was drawn instead.[ (×<n>)]``
@@ -654,8 +654,8 @@ per-tier colours are off. The next restore clears it.
       ✅ Per-tier colours are now **on**.
 
       ⚠️ These are wanted before your graphics will draw:
-        - `calendar_template` — `accent` is not set for **Division 1**
-        - `calendar_template` — `accent` is not set for **Division 2**
+      - `calendar_template` — `accent` is not set for **Division 1**
+      - `calendar_template` — `accent` is not set for **Division 2**
       ```
     - **Log:**
       ```
@@ -689,7 +689,7 @@ per-tier colours are off. The next restore clears it.
     - **Reply:**
       ```
       ✅ **Division 2** — 1 colour(s) set.
-        - `accent` = `#3B0D4F`
+      - `accent` = `#3B0D4F`
       ```
     - **Log:**
       ```
@@ -721,10 +721,10 @@ per-tier colours are off. The next restore clears it.
     - **Reply:**
       ```
       ✅ Imported 1 colour(s) across 1 tier(s).
-        - **Division 1** — 1 colour(s)
+      - **Division 1** — 1 colour(s)
       ⚠️ 2 block(s) were not imported:
-        - `Division 2`: `accent` is given twice, as #4E342E and #000000.
-        - `---` is not a division name the bot can store colours under.
+      - `Division 2`: `accent` is given twice, as #4E342E and #000000.
+      - `---` is not a division name the bot can store colours under.
       ```
     - **Log:**
       ```
@@ -757,8 +757,8 @@ per-tier colours are off. The next restore clears it.
     - **Reply:**
       ```
       ✅ Imported 2 colour(s) across 2 tier(s) (1 changed, 1 already held).
-        - **Division 1** — 1 colour(s)
-        - **Division 2** — 1 colour(s)
+      - **Division 1** — 1 colour(s)
+      - **Division 2** — 1 colour(s)
       ```
     - **Log:**
       ```

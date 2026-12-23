@@ -457,9 +457,9 @@ async def review_section(
         if phantom_configs:
             lines.append("")
             lines.append("❌ **Attached but never created** — these block approval:")
-            lines += [f"  - **{name}**" for name in phantom_configs]
+            lines += [f"- **{name}**" for name in phantom_configs]
             lines.append(
-                "  The name above is attached to this season and no such "
+                "The name above is attached to this season and no such "
                 "configuration exists on the server. Build it with "
                 "`/results config add`, or drop it with `/results config detach`."
             )
@@ -467,9 +467,9 @@ async def review_section(
         if ordering_faults:
             lines.append("")
             lines.append("❌ **Points tables out of order** — these block approval:")
-            lines += [f"  - {fault}" for fault in ordering_faults]
+            lines += [f"- {fault}" for fault in ordering_faults]
             lines.append(
-                "  A lower position cannot be worth as much as the one above it. "
+                "A lower position cannot be worth as much as the one above it. "
                 "Repair them with `/results config session`, then review again."
             )
     lines.append("")

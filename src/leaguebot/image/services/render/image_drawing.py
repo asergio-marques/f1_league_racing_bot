@@ -1329,7 +1329,9 @@ class ImageDrawing:
         Keeps no blank line among its lines and indents each reason beneath its output (outputs
         and the other entries at two spaces, a reason at six), because the two reviews divide a
         long section between its entries (records mode of `chunk_message`), which keeps an
-        output with its reasons only while every reason is indented deeper than its output.
+        output with its reasons only while every reason is indented deeper than its output. For the
+        same indent, no line is a "- " bullet: Discord nests an indented one, and draws the entries
+        after it inside its list.
         `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins
         the section's lines; no test divides the real section, the reviews' tests standing in a
         section of their own.
@@ -1389,7 +1391,7 @@ class ImageDrawing:
             def _detail(report) -> str:
                 label = TEMPLATE_LABELS.get(report.template_key, report.template_key)
                 return (
-                    f"      - **{label}**: {plain_reason(report)}. "
+                    f"      **{label}**: {plain_reason(report)}. "
                     f"{plain_remedy(report)}"
                 )
 
@@ -1427,7 +1429,7 @@ class ImageDrawing:
                 # `test_season_review_and_config_view_agree`. Borrowing it here would make
                 # the two surfaces look divergent when they are not.
                 lines.append(
-                    f"      - {unresolved} of these cannot be read — "
+                    f"      ⚠️ {unresolved} of these cannot be read — "
                     f"`/images config view` names the fault."
                 )
 

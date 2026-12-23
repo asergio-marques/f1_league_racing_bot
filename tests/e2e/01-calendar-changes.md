@@ -84,7 +84,7 @@ round anything it has already been given.
    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
      ```
      **Amend Round 1** in division **Division 1**:
-       - `time` → <t:<unix time: the moment given>:F>
+     - `time` → <t:<unix time: the moment given>:F>
      ⚠️ The check-in call for that moment is already due, so it will be posted at once.
      ```
      No call has been posted for this round, so confirmed, the amendment would post one at
@@ -97,7 +97,7 @@ round anything it has already been given.
    - **Reply**, with **✏️ Amend round 2** and **Keep it**:
      ```
      **Amend Round 2** in division **Division 1**:
-       - `time` → <t:<unix time: 2035-03-22 20:00 UTC>:F>
+     - `time` → <t:<unix time: 2035-03-22 20:00 UTC>:F>
      ```
      Nothing beneath it: no forecast is drawn, so weather notes nothing, and every check-in
      window falls in the future, so attendance warns of nothing.
@@ -166,7 +166,7 @@ round anything it has already been given.
    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
      ```
      **Amend Round 1** in division **Division 2**:
-       - `format` → `Sprint`
+     - `format` → `Sprint`
      ```
 
    Then, within two minutes, press **✏️ Amend round 1**.
@@ -325,7 +325,7 @@ round has started cannot be reached with a round dated years ahead.
     - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
-        - `track` → `Suzuka International Racing Course`
+      - `track` → `Suzuka International Racing Course`
 
       ⚠️ This will withdraw and redraw Phase 1 for this round.
       ```

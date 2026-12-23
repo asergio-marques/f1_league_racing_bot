@@ -317,7 +317,7 @@ def _amend_points(modules: "ModuleService", seasons: "SeasonService") -> Setting
             ]
             if payload.get("notes"):
                 lines.append(
-                    "⚠️ Notes:\n" + "\n".join(f"  - {n}" for n in payload["notes"])
+                    "⚠️ Notes:\n" + "\n".join(f"- {n}" for n in payload["notes"])
                 )
             notice = ordering_notice(name, label, saved["warnings"], BLOCKS_AMENDMENT)
             if notice:

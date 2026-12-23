@@ -76,7 +76,7 @@ async def test_refuse_replies_to_the_member_and_logs_one_line(case):
     if case == "post fails":
         interaction.client.output_router.post_log.side_effect = RuntimeError("database is locked")
     if case == "over long":
-        reply = "\n".join(f"  - Line {n}: position must be a positive integer" for n in range(90))
+        reply = "\n".join(f"- Line {n}: position must be a positive integer" for n in range(90))
     if case == "info mark":
         reply = "ℹ️ Signups are already open.\nClose them with `/signup close` first."
     if case == "hourglass mark":
@@ -315,13 +315,13 @@ def test_reply_reasons(reply, reasons):
 
 # ── A picture's render notices (#635) ─────────────────────────────────────
 
-#: A picture's notices as image hands them back: grouped by kind, repeats counted, already
-#: indented beneath the block's heading.
+#: A picture's notices as image hands them back: grouped by kind, repeats counted, no
+#: line indented.
 GROUPED = (
-    "  Font substituted ×25",
-    "    - Formula1 Display was unavailable, so a substitute was drawn (×25)",
-    "  Artwork not supplied by the league",
-    "    - `team_badge_1` — the directory's fallback was drawn for “Williams”",
+    "Font substituted ×25",
+    "- Formula1 Display was unavailable, so a substitute was drawn (×25)",
+    "Artwork not supplied by the league",
+    "- `team_badge_1` — the directory's fallback was drawn for “Williams”",
 )
 
 
@@ -361,7 +361,8 @@ def test_a_job_opens_each_line_of_its_own_once_with_member_and_change():
 def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its_label():
     """Each picture is listed under its label, bolded whole: a label that holds bold of its own
     (the log line bolds the division in "check-in call of round 4 in Season 3 **Pro**") is
-    flattened first, never left with stray asterisks."""
+    flattened first, never left with stray asterisks. No line opens with a space: Discord reads one
+    as nesting, and draws the bullets as a staircase and the next label inside the list above."""
     from leaguebot.framework.models.change import DrawnNotices
     from leaguebot.framework.utils.log_lines import drawn_notices_section
 
@@ -371,14 +372,11 @@ def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its
                      link="https://log/2"),
     ]).splitlines()
 
-    assert section[0] == "⚠️ **Image notices**"
-    assert section[1] == "  **lineup — Pro** ([see them in the log](https://log/1))"
-    width = len(GROUPED)
-    assert section[2 + width] == (
-        "  **check-in call of round 4 in Season 3 Pro** ([see them in the log](https://log/2))"
-    )
-    body = section[2:2 + width] + section[3 + width:]
-    assert len(body) == 2 * width
-    for shown, grouped in zip(body, GROUPED * 2):
-        assert shown.endswith(grouped) and len(shown) > len(grouped), (shown, grouped)
-    assert sum(line.count("- ") for line in body) == 4, body
+    assert section == [
+        "⚠️ **Image notices**",
+        "**lineup — Pro** ([see them in the log](https://log/1))",
+        *GROUPED,
+        "**check-in call of round 4 in Season 3 Pro** ([see them in the log](https://log/2))",
+        *GROUPED,
+    ]
+    assert not [line for line in section if line.startswith(" ")], section

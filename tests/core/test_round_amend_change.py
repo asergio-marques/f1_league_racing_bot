@@ -3282,7 +3282,7 @@ async def test_each_module_job_left_undone_is_named_in_today_s_words(tmp_path, s
     )
 
     assert amend.outcome(ctx) == "✅ Round amended successfully.\n⚠️ **Not done**\n" + "\n".join(
-        f"  - **Pro** — {target}: {reason}" for target, reason in named
+        f"- **Pro** — {target}: {reason}" for target, reason in named
     )
 
 

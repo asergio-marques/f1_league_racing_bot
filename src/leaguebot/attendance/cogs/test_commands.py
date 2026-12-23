@@ -237,7 +237,7 @@ class _RsvpBulkSetModal(LeagueModal, title="Bulk Set RSVP Statuses"):
 
         if not entries:
             if errors:
-                lines = "⚠️ Errors:\n" + "\n".join(f"  - {e}" for e in errors)
+                lines = "⚠️ Errors:\n" + "\n".join(f"- {e}" for e in errors)
                 await refuse(interaction, lines, what=form, reason=bare_mentions("\n".join(errors)))
                 return
             await interaction.response.send_message("No valid entries.", ephemeral=True)

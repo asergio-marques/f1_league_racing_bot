@@ -776,7 +776,7 @@ def _round_change(
         if not asked_by_manager(ctx):
             return ""
         if rearm_discarded(ctx):
-            return "⚠️ **Not done**\n  - " + not_armed_again(
+            return "⚠️ **Not done**\n- " + not_armed_again(
                 ctx.payload["round_number"], str(ctx.payload["division_name"])
             )
         result = view(ctx, ARM).result
@@ -880,7 +880,7 @@ def _round_change(
                 failures.append(notices.NoticeFailure(division, *undone))
         if not failures:
             return ""
-        return "\n⚠️ **Not done**\n" + "\n".join(f"  - {each.describe()}" for each in failures)
+        return "\n⚠️ **Not done**\n" + "\n".join(f"- {each.describe()}" for each in failures)
 
     steps: dict[str, Step] = {
         JUDGE: Step(

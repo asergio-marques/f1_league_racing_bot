@@ -564,7 +564,7 @@ def _aspect(
         )
         if not blocking:
             return Verdict.go()
-        body = "\n".join(f"  - {reason}" for reason in blocking)
+        body = "\n".join(f"- {reason}" for reason in blocking)
         return Verdict.refuse(
             f"⛔ **{label(ctx.payload)}** image output was **not** switched on — "
             f"it cannot be drawn as things stand:\n{body}\n"
@@ -934,7 +934,7 @@ def _tier_colours(
         return "\n".join(
             [
                 f"✅ **{division}** — {len(named)} colour(s) set{held}.",
-                *(f"  - `{slot}` = `{colour}`" for slot, colour in named.items()),
+                *(f"- `{slot}` = `{colour}`" for slot, colour in named.items()),
                 *_advice(results),
             ]
         )
@@ -1004,12 +1004,12 @@ def _tier_import(modules: "ModuleService") -> Setting:
             held = f" ({written} changed, {named - written} already held)" if written < named else ""
             lines.append(f"✅ Imported {named} colour(s) across {len(blocks)} tier(s){held}.")
             lines += [
-                f"  - **{block['division']}** — {len(block['colours'])} colour(s)"
+                f"- **{block['division']}** — {len(block['colours'])} colour(s)"
                 for block in blocks
             ]
         if passed_over:
             lines.append(f"⚠️ {len(passed_over)} block(s) were not imported:")
-            lines += [f"  - {problem}" for problem in passed_over]
+            lines += [f"- {problem}" for problem in passed_over]
         return "\n".join(lines)
 
     return Setting(

@@ -171,8 +171,8 @@ def _notice_is_framed(league: SeasonLeague) -> None:
     assert unruled(block).splitlines() == [
         f"the bot | posting the check-in call of round 4 in **{pro}** | Image render notices — "
         f"check-in call of round 4 in Season 3 **{pro}**:",
-        "  Artwork not supplied by the league",
-        f"    - `flag` — {NOTICE_DETAIL}",
+        "Artwork not supplied by the league",
+        f"- `flag` — {NOTICE_DETAIL}",
     ], block
     assert "ASSET_FALLBACK_USED" not in block and "rsvp_template" not in block, block
 
@@ -309,7 +309,7 @@ async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_
         f"`Admin` (`<@4242>`) | posting the check-in call of round 4 in **{pro}** | "
         "Image render notices — "
     ), line
-    assert (f"  **check-in call of round 4 in Season 3 {pro}** "
+    assert (f"**check-in call of round 4 in Season 3 {pro}** "
             f"([see them in the log](https://discord.test/{n}))") in told, told
     assert told.count(NOTICE_DETAIL) == 1, told
 

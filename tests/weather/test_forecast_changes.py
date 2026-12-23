@@ -410,8 +410,8 @@ async def test_a_refused_forecast_s_picture_line_reaches_the_log_once_when_it_is
         assert unruled(block).splitlines() == [
             "the bot | drawing the Phase 1 forecast of round 3 in **Pro** | Image render "
             "notices — round 3 in **Pro**, phase 1:",
-            "  Artwork not supplied by the league",
-            f"    - `weather_icon` — {FORECAST_NOTICE}",
+            "Artwork not supplied by the league",
+            f"- `weather_icon` — {FORECAST_NOTICE}",
         ], block
         assert "ASSET_FALLBACK_USED" not in block and "weather_p1_template" not in block, block
 

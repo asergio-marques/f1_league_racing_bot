@@ -362,7 +362,7 @@ async def test_notices_are_reported_alongside_a_graphic_that_did_draw(tmp_path):
     assert len(drawn.lines) == 1
     assert "a flag fell back" in drawn.lines[0]
     assert "Main round 5 — drivers standings" in drawn.lines[0]
-    assert "  Artwork not supplied by the league" in drawn.lines[0].splitlines()
+    assert "Artwork not supplied by the league" in drawn.lines[0].splitlines()
     assert "ASSET_FALLBACK_USED" not in drawn.lines[0]
     from leaguebot.framework.models.change import NoticeBlock
 

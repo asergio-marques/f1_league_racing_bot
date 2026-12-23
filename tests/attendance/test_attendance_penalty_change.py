@@ -407,7 +407,7 @@ async def test_a_penalty_change_s_reply_names_the_sheet_drawn_with_notices(tmp_p
     opening = f"{NAMED} | `/attendance config no-show-penalty` | Image render notices — "
     assert line.startswith(opening), line
     label = line.removeprefix(opening).split(":\n", 1)[0]
-    assert f"  **{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
+    assert f"**{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert told.count(SHEET_NOTICE) == 1, told
 
 

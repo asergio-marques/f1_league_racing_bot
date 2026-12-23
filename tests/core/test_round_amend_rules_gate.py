@@ -304,23 +304,23 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
 @pytest.mark.parametrize(("kwargs", "line"), [
     pytest.param(
         {"scheduled_at": "2099-06-21T18:00:00"},
-        f"  - `time` → {_stamp(datetime(2099, 6, 21, 18))}",
+        f"- `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-no-zone",
     ),
     pytest.param(
         {"scheduled_at": "2099-06-21T20:00:00+02:00"},
-        f"  - `time` → {_stamp(datetime(2099, 6, 21, 18))}",
+        f"- `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-a-zone",
     ),
-    pytest.param({"format": "sprint"}, "  - `format` → `Sprint`", id="a-new-format"),
+    pytest.param({"format": "sprint"}, "- `format` → `Sprint`", id="a-new-format"),
     pytest.param(
         {"track": NEW_TRACK, "format": "NORMAL"},
-        "  - `format` → `Normal`",
+        "- `format` → `Normal`",
         id="a-format-given-with-the-value-it-holds",
     ),
     pytest.param(
         {"format": "MYSTERY"},
-        "  - `track` \u2192 none \u2014 a Mystery round names no track",
+        "- `track` \u2192 none \u2014 a Mystery round names no track",
         id="a-round-made-a-mystery-round-loses-its-track",
     ),
 ])
@@ -357,7 +357,7 @@ async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
+        f"- `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1, Phase 2 for this round."
     )
 
@@ -373,7 +373,7 @@ async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_pa
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  - `track` \u2192 `Silverstone Circuit`"
+        "- `track` \u2192 `Silverstone Circuit`"
     )
     assert _offered_a_confirmation(interaction)
 
@@ -393,7 +393,7 @@ async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
+        f"- `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw Phase 1, Phase 2 for this round."
     )
 
@@ -419,7 +419,7 @@ async def test_the_summary_does_not_claim_to_withdraw_a_forecast_that_stands(tmp
     # Word for word, the round's new time given as a Discord timestamp.
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  - `time` \u2192 {_stamp(nearer)}\n"
+        f"- `time` \u2192 {_stamp(nearer)}\n"
         "\n\u26a0\ufe0f The forecasts already posted for this round will stand."
     )
 
@@ -473,7 +473,7 @@ async def test_the_check_in_warnings_follow_the_forecasts_line(tmp_path, called,
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  - `time` \u2192 {_stamp(datetime(2031, 3, 7, 5, 6))}\n"
+        f"- `time` \u2192 {_stamp(datetime(2031, 3, 7, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 2 for this round.\n"
         + warning
     )
@@ -566,9 +566,9 @@ async def test_every_refusal_is_given_in_today_s_order(
     pytest.param(
         {"scheduled_at": "2031-04-03T05:06:00"},
         "**Amend Round 1** in division **Div A**:\n"
-        f"  - `time` \u2192 {_stamp(datetime(2031, 4, 3, 5, 6))}\n"
-        "  - `format` \u2192 `Mystery`\n"
-        "  - `track` \u2192 none \u2014 a Mystery round names no track\n"
+        f"- `time` \u2192 {_stamp(datetime(2031, 4, 3, 5, 6))}\n"
+        "- `format` \u2192 `Mystery`\n"
+        "- `track` \u2192 none \u2014 a Mystery round names no track\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
         id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
     ),

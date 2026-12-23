@@ -1402,7 +1402,7 @@ async def test_the_completion_s_reply_names_the_final_standings_and_sheets_drawn
         n, line = held[0]
         block = line[line.rindex(opening, 0, line.index(font + " ")):]
         label = block.removeprefix(opening).split(":\n", 1)[0]
-        assert f"  **{label}** ([see them in the log](https://discord.test/{n}))" in told, told
+        assert f"**{label}** ([see them in the log](https://discord.test/{n}))" in told, told
         assert told.count(font + " ") == 1, told
 
 

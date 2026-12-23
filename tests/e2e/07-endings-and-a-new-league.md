@@ -473,8 +473,8 @@ granted at the approval with the signup module off is held by the unit tests
     - **Reply:**
       ```
       ❌ Import rejected — 2 problem(s). **No rounds were added.**
-        - Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
-        - Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
+      - Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+      - Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
       ```
     - **Log:**
       ```

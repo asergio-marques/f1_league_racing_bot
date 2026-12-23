@@ -482,12 +482,12 @@ class RoundCog(commands.Cog):
             # Discord timestamp and a format by its label.
             name = field_name(f_name)
             if isinstance(f_val, datetime):
-                summary_lines.append(f"  - `{name}` \u2192 {discord_ts(f_val)}")
+                summary_lines.append(f"- `{name}` \u2192 {discord_ts(f_val)}")
                 continue
             shown: object = f_val
             if isinstance(f_val, RoundFormat):
                 shown = f_val.label
-            summary_lines.append(f"  - `{name}` \u2192 `{shown}`")
+            summary_lines.append(f"- `{name}` \u2192 `{shown}`")
 
         # What the save adds to what was asked (`as_saved`): a round made a mystery round loses
         # its track, and the confirmation says so rather than leave it silent.
@@ -495,7 +495,7 @@ class RoundCog(commands.Cog):
         for f_name in as_saved(rnd, asked):
             if f_name not in asked and f_name == "track_name":
                 summary_lines.append(
-                    "  - `track` \u2192 none \u2014 a Mystery round names no track"
+                    "- `track` \u2192 none \u2014 a Mystery round names no track"
                 )
 
         # What the amendment costs, as the modules give it: the notes first (weather names the

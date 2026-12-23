@@ -1218,9 +1218,9 @@ async def test_the_approval_s_reply_names_a_calendar_s_notices_and_not_its_fallb
     league = await _league_for(tmp_path, monkeypatch, images=True)
     notice = "a fallback flag stood in for Monaco's"
     lineup_notice = "a fallback portrait stood in for Charles's"
-    grouped = ("  Artwork not supplied by the league", f"    - `round_1_flag` — {notice}")
+    grouped = ("Artwork not supplied by the league", f"- `round_1_flag` — {notice}")
     lineup_grouped = (
-        "  Artwork not supplied by the league", f"    - `driver_portrait_1` — {lineup_notice}"
+        "Artwork not supplied by the league", f"- `driver_portrait_1` — {lineup_notice}"
     )
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -1328,7 +1328,7 @@ async def test_the_approval_s_reply_names_the_opening_standings_and_sheet_drawn_
         n, line = held[0]
         block = line[line.rindex(opening, 0, line.index(font + " ")):]
         label = block.removeprefix(opening).split(":\n", 1)[0]
-        assert f"  **{label}** ([see them in the log](https://discord.test/{n}))" in told, told
+        assert f"**{label}** ([see them in the log](https://discord.test/{n}))" in told, told
         assert told.count(font + " ") == 1, told
 
 
