@@ -17,7 +17,8 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from typing import NamedTuple
+from types import SimpleNamespace
+from typing import Any, NamedTuple
 
 #: A display name of the sort no league controls the length of. Any template field carrying
 #: a driver name should be bounded, and this is what proves it. Used for a fabricated driver
@@ -386,6 +387,47 @@ def fabricate_standings_previous_positions(
     return previous
 
 
+def _team_of(driver) -> str:
+    return driver.team_key or driver.team_name
+
+
+def choose_stand_in(run_ordinals, drivers, reserve_driver) -> tuple[int, Any, Any, Any] | None:
+    """The standings preview's substitution, or None where the reserve can stand in for nobody.
+
+    Returned as the round it falls in (the latest of *run_ordinals*, which holds no cancelled
+    round), the regular whose car nobody drove, the absent regular and the stand-in: the reserve
+    under the absent regular's team and seat.
+
+    The car nobody drove is the **last** regular's, and the absent regular is the last of **any
+    other** team. The second is sought by team and not simply taken as the regular before the
+    first: on the commonest field of all, every team seating two, the two last regulars are
+    teammates, and taking them both would have skipped the substitution on exactly the division a
+    league most often runs. None where there is no reserve, no round has been run, or fewer than
+    two regular teams have a driver: the spec has none of its cases fabricated into existence
+    beyond what the field allows (#144).
+    """
+    if reserve_driver is None or not run_ordinals:
+        return None
+    regulars = [d for d in drivers if _team_of(d) != _team_of(reserve_driver)]
+    if not regulars:
+        return None
+    undriven_driver = regulars[-1]
+    absent_driver = next(
+        (d for d in reversed(regulars) if _team_of(d) != _team_of(undriven_driver)), None
+    )
+    if absent_driver is None:
+        return None
+    standin = SimpleNamespace(
+        key=reserve_driver.key,
+        display_name=reserve_driver.display_name,
+        team_name=absent_driver.team_name,
+        team_key=_team_of(absent_driver),
+        seat_number=absent_driver.seat_number,
+        nationality=reserve_driver.nationality,
+    )
+    return max(run_ordinals), undriven_driver, absent_driver, standin
+
+
 def fabricate_standings_round_results(
     run_ordinals, round_formats, drivers, team_keys, *, sources: PreviewSources, reserve_driver=None
 ):
@@ -402,56 +444,28 @@ def fabricate_standings_round_results(
     schedule's Short/Long/Full vocabulary ``sessions_for`` reads for the weather previews,
     which answers a different question (how many weather slots a session carries).
 
-    *reserve_driver*, where given, draws three of the spec's cases for one run round, over
-    two *different* regular teams, so that a stand-in filling the very seat it vacates does
-    not paper over the empty-car case with it:
+    *reserve_driver*, where given, draws three of the spec's cases for one run round, the one
+    ``choose_stand_in`` names, over two *different* regular teams, so that a stand-in filling the
+    very seat it vacates does not paper over the empty-car case with it:
 
-    - the **last** regular is dropped from the round's field entirely, so its own team's
-      last car goes undriven for it (FR-026's "a car nobody drove") — with no reserve to
-      fill the seat, unlike the case below;
-    - the last regular of **any other** team is dropped and the reserve credited to that
-      team instead (a reserve standing in) — which is also what makes that regular's own
-      absence visible (a driver absent from one round);
+    - one regular is dropped from the round's field entirely, so their team's car goes undriven
+      for it (FR-026's "a car nobody drove") — with no reserve to fill the seat, unlike the case
+      below;
+    - a regular of another team is dropped and the reserve credited to that team instead (a
+      reserve standing in) — which is also what makes that regular's own absence visible (a
+      driver absent from one round);
     - whatever remains of the first team is classified at the back of every session of
       that round, so it is a team conferred no points in one of the rounds run. Placed and
       not left to the scatter, which on a small field puts every finisher in the points.
 
-    The second is sought by team and not simply taken as the regular before the first:
-    on the commonest field of all, every team seating two, the two last regulars are
-    teammates, and taking them both would have skipped the substitution on exactly the
-    division a league most often runs. Skipped only where no second regular team exists,
-    per the spec's own qualifier that none of its cases is fabricated into existence beyond
-    what the field allows (#144).
+    The reserve races that round alone. Every other round, and every round where there is no
+    stand-in to make, is run over the regulars: a reserve's result belongs to the team they stood
+    in for, and the reserve team fields no car of its own (#911).
     """
-    from types import SimpleNamespace
-    from typing import Any
-
-
-    def team_of(driver) -> str:
-        return driver.team_key or driver.team_name
-
-    # Bundled as one Optional rather than several separate ones, so that a check of the one
-    # narrows the rest together — the round substituted and who it touches all exist for
-    # the same reason and never independently of it.
-    substitution: tuple[int, Any, Any, Any] | None = None
-    if reserve_driver is not None and run_ordinals:
-        regulars = [d for d in drivers if team_of(d) != team_of(reserve_driver)]
-        if regulars:
-            undriven_driver = regulars[-1]
-            absent_driver = next(
-                (d for d in reversed(regulars) if team_of(d) != team_of(undriven_driver)),
-                None,
-            )
-            if absent_driver is not None:
-                standin = SimpleNamespace(
-                    key=reserve_driver.key,
-                    display_name=reserve_driver.display_name,
-                    team_name=absent_driver.team_name,
-                    team_key=absent_driver.team_key or absent_driver.team_name,
-                    seat_number=absent_driver.seat_number,
-                    nationality=reserve_driver.nationality,
-                )
-                substitution = (min(run_ordinals), undriven_driver, absent_driver, standin)
+    substitution = choose_stand_in(run_ordinals, drivers, reserve_driver)
+    regulars = drivers
+    if reserve_driver is not None:
+        regulars = [d for d in drivers if _team_of(d) != _team_of(reserve_driver)]
 
     out: dict[int, dict[str, list]] = {}
     for ordinal in run_ordinals:
@@ -469,7 +483,7 @@ def fabricate_standings_round_results(
                 if substitution is not None and ordinal == substitution[0]
                 else None
             )
-            round_drivers = drivers
+            round_drivers = regulars
             if active is not None:
                 _, undriven_driver, absent_driver, standin = active
                 dropped = {undriven_driver.key, absent_driver.key}
@@ -483,9 +497,9 @@ def fabricate_standings_round_results(
                 # scores nothing in is placed rather than left to the scatter — which on a
                 # field of five teams or fewer, every finisher in the points, never
                 # produced one. Last is the DNF of a race and the DNS of a qualifying.
-                short_team = team_of(active[1])
-                field = [d for d in field if team_of(d) != short_team] + [
-                    d for d in field if team_of(d) == short_team
+                short_team = _team_of(active[1])
+                field = [d for d in field if _team_of(d) != short_team] + [
+                    d for d in field if _team_of(d) == short_team
                 ]
             rows = (
                 fabricate_qualifying_rows(field, team_keys, points_map, sources=sources)

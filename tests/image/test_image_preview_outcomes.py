@@ -783,7 +783,6 @@ class TestStandingsPreview:
         assert "row_5_position_change_marker" not in spec.image_data
         assert "row_4_position_change_marker" in spec.image_data
 
-    @pytest.mark.xfail(strict=True, reason="#911: the reserve stands in in the first round run")
     async def test_a_driver_is_absent_and_a_reserve_stands_in_for_one_round(
         self, bot, league, db_path
     ):

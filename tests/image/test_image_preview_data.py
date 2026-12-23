@@ -636,7 +636,6 @@ class TestStandingsSubstitution:
         absent_team_id = self.TEAM_KEYS[absent.team_key or absent.team_name]
         assert substitute_team_ids == {absent_team_id}
 
-    @pytest.mark.xfail(strict=True, reason="#911: the reserve stands in in the first round run")
     def test_a_round_before_or_after_the_substitution_is_untouched(self):
         """Rounds 1 and 2 are run: the reserve stands in in round 2, the latest, credited to the
         absent driver's team, and in round 1 both dropped drivers race and the reserve has no
@@ -676,9 +675,6 @@ class TestStandingsSubstitution:
         }
         assert keys_in_round == {d.key for d in drivers}
 
-    @pytest.mark.xfail(
-        strict=True, reason="#911: a reserve who stands in for nobody races for the Reserve team"
-    )
     def test_a_field_too_small_carries_no_substitution(self):
         """The spec's own qualifier: nothing is fabricated into existence to reach a case. The
         regular races, and the reserve, who can stand in for nobody, has no row."""
@@ -752,7 +748,6 @@ class TestStandingsSubstitution:
                     f"{team_count} teams, {round_format}: the short team was drawn scoring"
                 )
 
-    @pytest.mark.xfail(strict=True, reason="#911: the reserve stands in in the first round run")
     def test_the_team_short_of_a_car_scores_as_usual_in_every_other_round(self):
         """Confined to the one round, like the rest of the substitution: round 1, run before it,
         finishes as it does over the regulars alone."""
@@ -776,9 +771,6 @@ class TestStandingsSubstitution:
 
         assert order(substituted) == order(plain)
 
-    @pytest.mark.xfail(
-        strict=True, reason="#911: a reserve who stands in for nobody races for the Reserve team"
-    )
     def test_only_one_regular_team_carries_no_substitution(self):
         """Both roles would fall on the same team, which the "different team" guard refuses: both
         regulars race, and the reserve has no row."""
