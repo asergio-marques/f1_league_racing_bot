@@ -733,7 +733,7 @@ def _racing_drivers(context: PreviewContext) -> list[PreviewDriver]:
 
 
 def _standings_reserve_driver(context: PreviewContext) -> PreviewDriver | None:
-    """One reserve driver for the standings preview to draw, or None where it has none.
+    """The first seated reserve driver, or None where the division seats no reserve.
 
     ``_racing_drivers`` excludes the reserve team wholesale, which is right for a single
     round's classification — a reserve did not drive it unless standing in (see
@@ -743,6 +743,11 @@ def _standings_reserve_driver(context: PreviewContext) -> PreviewDriver | None:
     that branch at all (#144). The first seated reserve driver is kept back for exactly
     this; the rest of the reserve team is still not a classification entry, for the reason
     ``_racing_drivers`` already gives.
+
+    ``build_standings_preview`` draws them only where they can stand in for a driver in a
+    round run (``choose_stand_in``), so that they are never drawn with results no team holds.
+    Where reserves alone are seated, ``_racing_drivers`` has already listed every one of them,
+    and none is kept back (#911).
     """
     reserve_teams = {
         team.name for team in context.teams if getattr(team, "is_reserve", False)
@@ -966,9 +971,14 @@ async def build_standings_preview(
     **One racing driver is drawn holding no seat** (#713), as the qualifying preview deals a row
     with no tyre: a posting draws "Unseated" beside the team folder's fallback badge for a driver
     with points and no seat, and a template judged without one would never show it.
+
+    **The reserve is drawn only where they stand in for a driver** (#911), in the one round
+    ``choose_stand_in`` names; where they can stand in for nobody they are left out. A division
+    seating reserves alone has every one of them listed, with points and no result.
     """
     sources = services.preview_sources
     from leaguebot.image.services.preview.image_preview_data import (
+        choose_stand_in,
         fabricate_standings_previous_positions,
         fabricate_standings_round_results,
         fabricate_standings_totals,
@@ -981,11 +991,6 @@ async def build_standings_preview(
         build_fill_spec,
     )
 
-    # One reserve driver is kept back so the preview exercises `driver_is_drawn`'s reserve
-    # branch at all (#144) — `_racing_drivers` itself stays as the results preview needs it.
-    reserve_driver = _standings_reserve_driver(context)
-    drivers = _racing_drivers(context) + ([reserve_driver] if reserve_driver else [])
-    names, teams, flags, team_key_of = _driver_maps(context, drivers)
     round_obj = context.required_round()
     racing_teams = _racing_teams(context)
 
@@ -1019,8 +1024,24 @@ async def build_standings_preview(
         for heading in headings
         if int(heading.number) <= int(round_obj.round_number) and not heading.cancelled
     ]
+    # One reserve driver is kept back so the preview exercises `driver_is_drawn`'s reserve
+    # branch at all (#144) — `_racing_drivers` itself stays as the results preview needs it.
+    drivers = _racing_drivers(context)
+    reserve_driver = _standings_reserve_driver(context)
+    fielded = drivers  # those with a car to race, whom the rounds are fabricated over
+    if reserve_driver in drivers:
+        # Reserves alone are seated, `_racing_drivers` falling back to them: each is listed
+        # once, and none has a car to race.
+        fielded, reserve_driver = [], None
+    elif reserve_driver is not None:
+        with_reserve = drivers + [reserve_driver]
+        if choose_stand_in(run_ordinals, with_reserve, reserve_driver) is None:
+            reserve_driver = None
+        else:
+            drivers = fielded = with_reserve
+    names, teams, flags, team_key_of = _driver_maps(context, drivers)
     round_session_results = fabricate_standings_round_results(
-        run_ordinals, round_formats, drivers, team_key_of, reserve_driver=reserve_driver,
+        run_ordinals, round_formats, fielded, team_key_of, reserve_driver=reserve_driver,
         sources=sources,
     )
 
@@ -1042,7 +1063,7 @@ async def build_standings_preview(
     # One racing driver is drawn holding no seat, as a posting draws a driver who has points and no
     # seat in the division (`fabricate_unseated_driver`); the reserve driver is never the one.
     unseated = fabricate_unseated_driver(
-        {d.key: driver_points[d.key] for d in drivers if d is not reserve_driver}
+        {d.key: driver_points[d.key] for d in fielded if d is not reserve_driver}
     )
     # A preview stands against no real reference round, so a fabricated one stands in — no
     # different from the current round it already invents. See `fabricate_standings_previous_

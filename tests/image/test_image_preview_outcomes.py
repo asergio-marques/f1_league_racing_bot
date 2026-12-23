@@ -894,9 +894,6 @@ class TestStandingsPreview:
         }
         assert stood_in == _drawn_results(spec, f"{bluewave}_round_2_driver_2_")
 
-    @pytest.mark.xfail(
-        strict=True, reason="#911: a reserve who stands in for nobody is drawn all the same"
-    )
     @pytest.mark.parametrize(
         ("unseated", "cancelled", "round_number", "regulars"),
         [
@@ -941,9 +938,6 @@ class TestStandingsPreview:
         ] == regulars
         assert spec.text[f"row_{spec.row_count}_points"] == "0"
 
-    @pytest.mark.xfail(
-        strict=True, reason="#911: a division of reserves alone is drawn racing for the Reserve team"
-    )
     async def test_a_division_seating_only_reserves_lists_them_with_no_results(
         self, bot, league, db_path
     ):
