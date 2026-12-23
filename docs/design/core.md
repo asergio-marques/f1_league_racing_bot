@@ -734,11 +734,11 @@ framework's `standing_posts`;
 `test_the_text_lineup_is_posted_before_the_old_one_is_deleted` and
 `test_moving_the_hub_posts_the_new_panel_before_deleting_the_old` pin it.
 
-**The calendar's two jobs are core's own** (`calendar_steps`, registered by each change that posts it),
-and so are the words for a discarded one (`calendar_left_undone`), which an amendment and the
+**The calendar's two jobs are core's own** (`calendar_steps`, registered by each change that posts
+it), and so are the words for a discarded one (`calendar_left_undone`), which an amendment and the
 cancellations share. An amendment's `close` plans its post, so a discard of the `close` is named in
-the same words, where the save read the division's calendar as posted. A season cancelled for good words its own, no command posting its calendar
-again.
+the same words, where the save read the division's calendar as posted. A season cancelled for good
+words its own, no command posting its calendar again.
 
 **Where a picture falls back to text** (Constitution XIV, rules 7 and 8): the lineup's in
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,
