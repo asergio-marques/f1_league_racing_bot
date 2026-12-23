@@ -447,8 +447,7 @@ is still on the server and no other setting took it, so it is not named either.
 22. **Do:** `/module enable module_name:signup`
 
     **Expect:**
-    - **Reply:** `✅ Signup module enabled.` alone. No `Next steps` list, unlike `00-base.md`
-      step 10: the channel was kept, and the base and driver roles are set.
+    - **Reply:** `✅ Signup module enabled.`
     - **Log:** `<you> | /module enable signup | Success`
     - **`#signup`:** the overwrites are back as `/signup channel` set them, `@League Manager` and
       `@League Admin` allowed to send again, but for one thing: those two roles keep the Use
