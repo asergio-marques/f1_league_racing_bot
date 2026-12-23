@@ -4173,11 +4173,12 @@ async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
     tmp_path, changed, last_two,
 ):
     """Season 3 being raced, every round at Silverstone, Pro's calendar (6001) and Am's (6101)
-    standing, the league's calendars posted as text. Pro's round 3, 90 days out, is moved past round 4 to 150 days out; or given the Hungaroring; or made
-    a mystery round. Pro's calendar is posted again in its calendar channel, its last two rounds
-    reading as amended: renumbered, the old round 4 now round 3 and the moved one round 4; at the
-    Hungaroring; or "Mystery". Then the old one is deleted, and the new one's id recorded. Am's
-    calendar channel sees nothing, its calendar standing and recorded as it was."""
+    standing, the league's calendars posted as text. Pro's round 3, 90 days out, is moved past
+    round 4 to 150 days out; or given the Hungaroring; or made a mystery round. Pro's calendar is
+    posted again in its calendar channel, its last two rounds reading as amended: renumbered, the
+    old round 4 now round 3 and the moved one round 4; at the Hungaroring; or "Mystery". Then the
+    old one is deleted, and the new one's id recorded. Am's calendar channel sees nothing, its
+    calendar standing and recorded as it was."""
     league = await ongoing_league(tmp_path)
     league.channel(AM_CH.calendar).seed(6101, "Am's calendar")
     await league.write("UPDATE divisions SET calendar_message_id = '6101' WHERE id = ?", AM)
