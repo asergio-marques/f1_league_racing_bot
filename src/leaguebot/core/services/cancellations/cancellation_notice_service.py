@@ -132,9 +132,9 @@ def failure_lines(failures: list[NoticeFailure]) -> str:
         text = failure.describe()
         if len(text) > MAX_LINE:
             text = text[: MAX_LINE - 1] + "…"
-        lines.append(f"  - {text}")
+        lines.append(f"- {text}")
     if len(failures) > MAX_LINES:
-        lines.append(f"  - and {len(failures) - MAX_LINES} more; the log channel names them all")
+        lines.append(f"- and {len(failures) - MAX_LINES} more; the log channel names them all")
     return "\n⚠️ **Not notified**\n" + "\n".join(lines)
 
 
