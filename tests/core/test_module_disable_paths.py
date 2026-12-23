@@ -25,8 +25,10 @@ attendance's own change on the change queue (#283), saved with its audit, and th
 of turning Results & Standings off, saved with the switch-off on the change queue (#439), where it
 has no interaction of its own to answer.
 
-**Enabling signup writes a bare configuration row where none stands, and answers only that the
-module is on,** as every other module does (#912): it does not list what is still to be configured.
+**Enabling signup writes a bare configuration row where none stands, and answers that the module is
+on,** as weather, results and attendance do (#912): it does not list what is still to be configured.
+A kept channel to be set again is still named beneath that line, which
+`tests/core/test_module_enable_disable.py` covers.
 """
 from __future__ import annotations
 
@@ -523,11 +525,11 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
 ])
 @pytest.mark.xfail(strict=True, reason="#912: the reply still lists what is left to configure")
 async def test_enabling_signup_answers_only_that_it_is_enabled(tmp_path, kept, lacking):
-    """Neither league role is set. The reply is the one line, as every other module's is, and
-    lists nothing still to be configured (#912): where no signup channel is kept, where the
-    configuration kept from before the switch-off names channel 620, on the server and usable, and
-    where the bot lacks only Embed Links in 620, which the plain signups-open post does not need
-    (#825)."""
+    """Neither league role is set. The reply is the one line, as it is for weather, results and
+    attendance, and lists nothing still to be configured (#912): where no signup channel is kept,
+    where the configuration kept from before the switch-off names channel 620, on the server and
+    usable, and where the bot lacks only Embed Links in 620, which the plain signups-open post does
+    not need (#825)."""
     import discord
 
     from tests.support.settings_league import last_said
