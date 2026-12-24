@@ -116,7 +116,7 @@ again, which the confirmation's faults and the check both use.
 | `phase_results` | `phase1_service`, `phase2_service`, `phase3_service` | a phase's draw, with its flag, in the draw's save |
 | | `phase_withdrawal` | a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save |
 | | `forecast_cleanup_service` (`rounds_deleted_on`) | a deleted round's rows |
-| `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`) |
+| `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`) |
 | | `forecasts_withdrawn` | a row dropped as the withdrawal's `delete_forecast` job deletes its message, through `forget_forecast_on`, so a notice's row lowers `mystery_notice_given` with it |
 | `weather_pipeline_config` | `weather_config_service` (`set_deadline_on`) | one horizon, in a setting's save |
 | `rounds.phaseN_done` | the draws | raised with the draw |
