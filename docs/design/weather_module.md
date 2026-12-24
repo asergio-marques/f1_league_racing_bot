@@ -640,10 +640,10 @@ Answers to `architecture.md`, "Errors and failures".
 **What a Discard leaves** of an amendment's weather jobs is worded by weather's `forecast_failure`,
 handed to core's `amendment_step_failure` so that core names none of them; a season's end words its
 deletions with `forecast_kept`, as does the withdrawal's, and a forecast part's with
-`standing_posts.not_deleted`. A cancellation's deletions carry `call_target`, by which core names
-them, and weather words none of them ("The cancellation notice"). What each
-leaves is in `forecast_failure`'s docstring, and the notice's name is the weather specification's
-"Mystery rounds".
+`standing_posts.not_deleted`. The deletions a cancellation's notices plan carry `call_target`, by
+which core names them, and weather words none of those; one the test-mode flush plans is worded by
+`forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
+and the notice's name is the weather specification's "Mystery rounds".
 
 ---
 
