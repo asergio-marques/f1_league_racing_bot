@@ -402,17 +402,19 @@ check-in and posts nothing. Where the kept timer, or advance, finds the notice o
 set or a job discarded is named by the change's closing line in the log channel, the change having
 no command to reply to (`notice_not_given_lines`).
 
-**A division's or a season's cancellation takes down every call standing in the division.** Core
-hands `rounds_called_off` every round of the division, each marked called off or not, and
-`take_down_called_off_on` plans a `take_down_call` for each with a call standing, a raced round's
-and a not-held round's included, their clean-up timer being removed with the division's other timed
-work. The job of a round not called off is marked `raced`: it reads no record of the check-in and
-its result carries no `audit` key, core writing any it finds, and its save marks the round's
-check-in over (`rounds.checkin_cleared`), as the clean-up a day after the round would. A round
-called off earlier also arrives as not called off; attendance asks core (`round_facts_on`, on the
-save's connection) and passes it over, so that a take-down discarded at its own cancellation is not
-planned again. *Rejected:* attendance finding the division's rounds itself, which would give the
-hook two meanings of the rounds it is handed.
+**A division's or a season's cancellation takes down the calls standing in each division told.**
+Core hands `rounds_called_off` every round of the division, or for a season of each division not
+already cancelled, each marked called off or not, and `take_down_called_off_on` plans a
+`take_down_call` for each with a call standing, a raced round's and a not-held round's included,
+their clean-up timer being removed with the division's other timed work. A season's cancellation
+tells the divisions still running, core planning `with_division` steps for those alone. The job of a
+round not called off is marked `raced`: it reads no record of the check-in and its result carries no
+`audit` key, core writing any it finds, and its save marks the round's check-in over
+(`rounds.checkin_cleared`), as the clean-up a day after the round would. A round called off earlier
+also arrives as not called off; attendance asks core (`round_facts_on`, on the save's connection)
+and passes it over, leaving any call of it standing, so that a take-down discarded at its own
+cancellation is not planned again. *Rejected:* attendance finding the division's rounds itself,
+which would give the hook two meanings of the rounds it is handed.
 
 ### Settings are `Setting` changes
 
@@ -805,7 +807,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps as `architecture.md`, "Timed work and restarts", has it and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
 | `round_amended`, `round_armed`, `round_clean_ups_due` | `check_in_amendment.round_amended_on`, `amendment_posts`, `amendment_clean_ups` | reopens the check-in inside the amendment's save; answers the check-in leads the round is armed with (at the lead times its part kept, and only while attendance is on) and posts the call again, or posts it where none stands and it has fallen due; hands the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs the hook up, weather then attendance |
-| `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, those of rounds not called off too), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`) |
+| `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, in each division told, those of rounds not called off too, but not of one called off earlier), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`) |
 | `rounds_deleted`, `divisions_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | `attendance_hooks` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `attendance_hooks`, `division_channels` | its channels, read for the reviews, the channel registry (answering nothing while attendance is off) and the factory reset and the test-mode purge |
 | `held_messages_read` | `attendance_hooks.held_messages` | the ids of the check-in posts and sheets it holds, in any season and whatever the switch, which the test-mode purge leaves |

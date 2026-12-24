@@ -263,8 +263,8 @@ the job clears nothing where test mode is already off as it comes up. Weather de
 season's end (`season_end_steps`), with its own words for it left undone.
 
 The flush skips every forecast, by its message, that the same change has already planned a deletion
-for (`ctx.steps`): a season's cancellation plans the deletions of its divisions' forecasts with their
-notices, and one a league admin discards keeps its record, so the flush would otherwise plan it
+for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts of the divisions it tells
+with their notices, and one a league admin discards keeps its record, so the flush would otherwise plan it
 again, stop the queue a second time for one message and name it twice. *Rejected:* dropping the
 record as a deletion is discarded, which would lose the only trace of a message still standing.
 
@@ -369,14 +369,15 @@ deletion of each forecast at once, the note first as attendance's is before the 
 and the timer finds the note given. Phases 2 and 3 and the clean-up are removed with the round's
 other timers.
 
-**A division's or a season's cancellation deletes what stands for every round of the division.** It
-posts one note per division at once, in its own words, whether or not anything stands, and plans
-after it a deletion for each forecast, and mystery round's notice, standing for any of the
-division's rounds (core's `division_rounds_on`, then weather's own `forecast_deletes_on`), those
-raced or ended as not held included, their clean-up timer being removed with the division's other
-timed work. A mystery round's notice deleted so stays recorded as given (`keep_notice_given`), as
-under a clean-up. The kept timers of rounds called off earlier are removed after the save
-(`unarm_called_off`).
+**A division's or a season's cancellation deletes what stands for every round of each division
+told.** It posts one note per division at once, in its own words, whether or not anything stands,
+and plans after it a deletion for each forecast, and mystery round's notice, standing for any of
+that division's rounds (core's `division_rounds_on`, then weather's own `forecast_deletes_on`),
+those raced or ended as not held included, their clean-up timer being removed with the division's
+other timed work. A season's cancellation tells the divisions still running, core calling
+`cancellation_notices` for those alone. A mystery round's notice deleted so stays recorded as given
+(`keep_notice_given`), as under a clean-up. The kept timers of rounds called off earlier are removed
+after the save (`unarm_called_off`).
 
 **The deletions go on `cancellation_steps`** (`forecast_changes.cancellation_steps`). A season's
 cancellation merges them after `season_end_steps`, so the deletion keeps season end's words
@@ -532,7 +533,7 @@ together" has a module sign up, through `wiring.py`.
 | `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
 | `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
-| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast standing (for a round, where it is called off and one stands; for a division or a season, of every round of the division, the note whether or not any stands), and the second hands the deletions' steps |
+| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast standing (for a round, where it is called off and one stands; for a division or a season, of every round of each division told, the note whether or not any stands), and the second hands the deletions' steps |
 | `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts left standing at the season's end, and `flush_forecasts`, each with its words |
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
 | `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |
