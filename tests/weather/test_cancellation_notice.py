@@ -5,7 +5,8 @@ that no forecast is coming, sent as a Discord silent message that pings nobody. 
 own on the change queue: a send Discord refuses raises `StepFailedOnDiscord` from the refusal.
 At a round's cancellation it is planned, with the deletion of each forecast up, only where a
 forecast or a mystery round's notice stands; otherwise the round's kept Phase 1 timer posts it
-later (#757).
+later (#757). At a division's or a season's it is always planned, followed by the deletion of
+every forecast and mystery round's notice up in the division (#918).
 """
 from __future__ import annotations
 
@@ -120,9 +121,24 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     pytest.param(SCOPE_ROUND, False, {1: 8101}, [8101], id="called off, Phase 1 out"),
     pytest.param(SCOPE_ROUND, False, {1: 8101, 2: 8102}, [8101, 8102],
                  id="called off, Phase 1 and 2 out"),
-    pytest.param(SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out"),
+    pytest.param(
+        SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out",
+        marks=pytest.mark.xfail(strict=True, reason="#918: a mystery round's notice is called a forecast"),
+    ),
     pytest.param(SCOPE_ROUND, True, {1: 8101}, [], id="not held, Phase 1 out"),
-    pytest.param(SCOPE_DIVISION, False, {1: 8101}, [], id="division, Phase 1 out"),
+    pytest.param(SCOPE_DIVISION, False, {}, [], id="division, nothing out"),
+    pytest.param(
+        SCOPE_DIVISION, False, {1: 8101}, [8101], id="division, Phase 1 out",
+        marks=pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion"),
+    ),
+    pytest.param(
+        SCOPE_DIVISION, False, {0: 8100}, [8100], id="division, mystery notice out",
+        marks=pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion"),
+    ),
+    pytest.param(
+        SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
+        marks=pytest.mark.xfail(strict=True, reason="#918: a season's cancellation plans no deletion"),
+    ),
 ])
 async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_stands(
     tmp_path, scope, not_held, out, deleted,
@@ -132,9 +148,11 @@ async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_s
     handed the save's connection, the scope, Pro's round 3 and the moment, plans for a round called
     off nothing where nothing is up (the round's kept Phase 1 timer posting the note later), and
     otherwise the forecast note first, then one deletion of each forecast or notice up, each named
-    by its message and as Pro's "forecast", so that one discarded is named for deletion by hand.
-    A round ended as not held, and a division's cancellation, plan the note alone, as today: a
-    not-held round's forecasts come down a day after its start."""
+    by its message and as Pro's "forecast", or "mystery round notice", so that one discarded is
+    named for deletion by hand. A round ended as not held plans the note alone: its forecasts come
+    down a day after its start. A division's and a season's cancellation always plan Pro's note,
+    then the same deletion of each forecast or notice up. The note is marked as a called-off
+    round's, which its record answers to, for a round called off alone."""
     from leaguebot.weather.services.cancellation_notice import notices_on
 
     db_path = await notice_db(tmp_path)
@@ -154,8 +172,53 @@ async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_s
     assert note.name == "notify_forecast"
     assert note.payload["scope"] == scope
     assert note.payload["notice_target"] == "forecast channel"
+    assert ("called_off" in note.payload) == (scope == SCOPE_ROUND and bool(deleted))
     assert [step.name for step in deletions] == ["delete_forecast"] * len(deleted)
     assert [int(step.payload["message_id"]) for step in deletions] == deleted
     for step in deletions:
         assert step.payload["division_name"] == "Pro"
-        assert step.payload["call_target"] == "forecast"
+        assert step.payload["call_target"] == ("mystery round notice" if 0 in out else "forecast")
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion")
+async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_rounds_alone(tmp_path):
+    """Pro's round 2 was raced three days ago and its Phase 3 forecast (8093) is still up; its
+    round 3 is recorded cancelled with its Phase 1 forecast (8101) up; the division Am's round 1
+    has its Phase 1 forecast (8201) up. Pro is cancelled. Weather's part of the save plans Pro's
+    note, then the deletion of 8093 and of 8101, the raced round's forecast not left for the day
+    after its race (owner, 2026-12-24); Am's forecast is not planned for deletion."""
+    from leaguebot.weather.services.cancellation_notice import notices_on
+
+    db_path = await notice_db(tmp_path)
+    await _round_3(db_path, not_held=False, out={1: 8101})
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, mention_role_id, "
+            "forecast_channel_id, status) VALUES (12, ?, 'Am', 2, 556, 711, 'ACTIVE')",
+            (SEASON_ID,),
+        )
+        for rid, division, number, at, status, phase, message_id, channel in (
+            (21, DIVISION_ID, 2, "2026-05-17T12:00:00+00:00", "AWAITING_REPORT_VERDICTS", 3,
+             8093, FORECAST),
+            (41, 12, 1, "2026-05-27T18:00:00+00:00", "NOT_RUN", 1, 8201, 711),
+        ):
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+                "scheduled_at, status) VALUES (?, ?, ?, 'NORMAL', 'Monza', ?, ?)",
+                (rid, division, number, at, status),
+            )
+            await db.execute(
+                "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
+                "channel_id, posted_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (rid, division, phase, message_id, channel, _NOW.isoformat()),
+            )
+        await db.commit()
+
+        notices = await notices_on(
+            db, SCOPE_DIVISION,
+            {"division_id": DIVISION_ID, "division_name": "Pro", "season_id": SEASON_ID}, now=_NOW,
+        )
+
+    steps = [*notices.steps, *notices.after_with_division]
+    assert [step.name for step in steps] == ["notify_forecast", "delete_forecast", "delete_forecast"]
+    assert sorted(int(step.payload["message_id"]) for step in steps[1:]) == [8093, 8101]

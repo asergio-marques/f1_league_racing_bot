@@ -46,12 +46,14 @@ from tests.support.season_league import (
     DIVISIONS,
     LEWIS,
     PRO,
+    RACED_CALL,
     ROUND_CANCEL_KIND,
     SEASON_ABORT_KIND,
     SEASON_CANCEL_KIND,
     SEASON_COMPLETE_KIND,
     SEASON_END_IN_HAND,
     SEASON_ID,
+    SERVER_ID,
     SHEET_POSTED,
     STANDINGS_POSTED,
     SUBMISSION_CHANNEL,
@@ -64,16 +66,18 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    posted_forecast,
     profile_id,
     reply,
     round_id,
     run_at_once,
     seed_season_end,
     tables_posted,
+    whole_call_posted,
 )
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
-R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
+R2, R3, R4 = (round_id(PRO, number) for number in (2, 3, 4))
 CANCELLED = "✅ Division **Pro** cancelled."
 SUCCESS = "`Admin` (`<@77>`) | /division cancel | Success"
 REFUSAL = "⛔ `/division cancel` refused for `Admin` (`<@77>`) — "
@@ -197,6 +201,25 @@ async def _second_call(league: Any) -> None:
     )
     for message_id in R4_CALL:
         league.channel(PRO_CH.checkin).seed(message_id, "Round 4 check-in")
+
+
+async def _calls_taken_down(league: Any) -> list[int]:
+    """The rounds the cancellation planned a take-down of the check-in call for, in order."""
+    return [json.loads(job["payload"])["round_id"] for job in await _jobs(league)
+            if job["name"] == "take_down_call"]
+
+
+async def _calls_recorded(league: Any) -> list[int]:
+    """Pro's rounds whose check-in call is still recorded."""
+    rows = await league.rows(
+        "SELECT round_id FROM rsvp_embed_messages WHERE division_id = ? ORDER BY round_id", PRO
+    )
+    return [row["round_id"] for row in rows]
+
+
+async def _check_in_cleared(league: Any, rid: int) -> int:
+    [row] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", rid)
+    return row["checkin_cleared"]
 
 
 def _log_lines(league: Any) -> list[str]:
@@ -491,6 +514,166 @@ async def test_a_round_whose_call_was_never_posted_is_neither_taken_down_nor_wri
     assert "check-in, Pro, Round 4" not in line
 
 
+@pytest.mark.xfail(strict=True, reason="#918: a raced round's call stays up with its division gone")
+async def test_a_raced_round_s_call_comes_down_with_its_division_and_its_check_in_is_not_written(
+    tmp_path,
+):
+    """Pro's round 2 was raced three days ago and awaits its verdicts, its check-in call, last
+    notice and distribution announcement still up; round 3, not yet run, has its call up. Pro is
+    cancelled. Both rounds' messages are deleted, round 2's first, and neither call is recorded
+    any longer. The log writes round 3's check-in and not round 2's, which the cancellation does
+    not call off; round 2 is marked as cleared and its answers are kept."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await whole_call_posted(league, R2, RACED_CALL)
+    interaction = await _asked(league)
+
+    await _done(league)
+
+    assert await _calls_taken_down(league) == [R2, R3]
+    deleted = [mid for kind, cid, mid in league.events
+               if kind == "delete" and cid == PRO_CH.checkin]
+    assert deleted == [*RACED_CALL, *CALL_MESSAGES]
+    assert await _calls_recorded(league) == []
+    [line] = _success_lines(league)
+    assert CHECKIN_R3 in line and "check-in, Pro, Round 2" not in line
+    raced = next(job for job in await _jobs(league) if job["name"] == "take_down_call")
+    assert "audit" not in raced["result"]
+    assert await _check_in_cleared(league, R2) == 1
+    answers = await league.rows(
+        "SELECT rsvp_status FROM driver_round_attendance WHERE round_id = ?", R2
+    )
+    assert [row["rsvp_status"] for row in answers] == ["ACCEPTED"]
+    assert (await _statuses(league))[R2] == "AWAITING_REPORT_VERDICTS"
+    assert "Not notified" not in reply(interaction)
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a raced round's call stays up with its division gone")
+async def test_a_raced_round_s_call_that_cannot_be_deleted_is_named_once_discarded(tmp_path):
+    """Pro's raced round 2 has its check-in call up and Discord refuses to delete its last notice
+    (7202); round 3 has its call up. Pro is cancelled: the queue stops at round 2's take-down. A
+    league admin discards it: round 3's call still comes down, and the reply's Not notified
+    section and the success line name the one message with its link. Round 2's call stays recorded,
+    the round is not marked as cleared, and its check-in is still not written to the log."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await whole_call_posted(league, R2, RACED_CALL)
+    league.undeletable.add(RACED_CALL[1])
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "take_down_call"
+    assert set(CALL_MESSAGES) <= set(league.channel(PRO_CH.checkin).messages)
+    await discard_job(league.bot)
+
+    assert (await _change(league))["state"] == "DONE"
+    named = ("**Pro** — check-in call: 1 message could not be deleted and must be removed by "
+             f"hand (https://discord.test/{PRO_CH.checkin}/{RACED_CALL[1]})")
+    assert f"\n⚠️ **Not notified**\n- {named}" in reply(interaction)
+    [line] = _success_lines(league)
+    assert line.count(f"\n  not notified: {named}") == 1
+    assert CHECKIN_R3 in line and "check-in, Pro, Round 2" not in line
+    raced = next(job for job in await _jobs(league) if job["name"] == "take_down_call")
+    assert "audit" not in raced["result"]
+    assert await _calls_recorded(league) == [R2]
+    assert await _check_in_cleared(league, R2) == 0
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a not-held round's call stays up with its division gone")
+async def test_a_division_with_no_round_left_to_call_off_has_its_standing_call_taken_down(tmp_path):
+    """Every round of Pro is over, though Pro has not finished: round 1 is final, round 2 awaits
+    its verdicts, and rounds 3 and 4 ended because every session was entered as not held, round
+    3's check-in call still up. Pro is cancelled. No round is called off, and round 3's call, last
+    notice and announcement are deleted, its check-in, already written when it ended, not written
+    again."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id IN (?, ?)", R3, R4
+    )
+    await _asked(league)
+
+    await _done(league)
+
+    [saved] = [job for job in await _jobs(league) if job["name"] == "apply"]
+    assert saved["result"]["called_off"] == []
+    assert not set(CALL_MESSAGES) & set(league.channel(PRO_CH.checkin).messages)
+    assert await _calls_recorded(league) == []
+    assert await _check_in_cleared(league, R3) == 1
+    [line] = _success_lines(league)
+    assert "check-in, Pro" not in line
+
+
+async def test_a_take_down_discarded_with_its_round_is_not_planned_again_with_the_division(tmp_path):
+    """Pro's round 4 has its check-in call up and Discord refuses to delete it (7101). Round 4 is
+    cancelled with `/round cancel`, and a league admin discards its take-down, so the call stands
+    and stays recorded. Pro is then cancelled, Discord still refusing: only round 3's call is
+    taken down, the queue does not stop, and the reply names no check-in call."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await whole_call_posted(league, R4, R4_CALL)
+    league.undeletable.add(R4_CALL[0])
+    await cancel_round(league, "Pro", 4)
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "take_down_call"
+    await discard_job(league.bot)
+    assert await _stopped_at(league) is None
+
+    interaction = await _asked(league)
+    await _done(league)
+
+    assert await _calls_taken_down(league) == [R3]
+    assert await _calls_recorded(league) == [R4]
+    assert R4_CALL[0] in league.channel(PRO_CH.checkin).messages
+    assert "check-in call" not in reply(interaction)
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
+async def test_a_forecast_up_is_deleted_after_the_division_s_note(tmp_path):
+    """Weather is on and Pro's round 3 has its Phase 1 forecast (8101) up. Pro is cancelled: its
+    forecast channel is sent the division's note, then 8101 is deleted and no longer recorded,
+    before the calendar is posted again. Nothing is left to delete by hand."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    interaction = await _asked(league)
+
+    await _done(league)
+
+    in_forecasts = [(kind, mid) for kind, cid, mid in league.events if cid == PRO_CH.forecast]
+    assert [kind for kind, _mid in in_forecasts] == ["send", "delete"]
+    assert in_forecasts[1] == ("delete", 8101)
+    assert await league.rows("SELECT * FROM forecast_messages") == []
+    names = [job["name"] for job in await _jobs(league)]
+    assert names.index("notify_forecast") < names.index("delete_forecast") < names.index(
+        "post_calendar")
+    assert "Not notified" not in reply(interaction)
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
+async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
+    tmp_path,
+):
+    """Weather is on, Pro's round 3 has its Phase 1 forecast (8101) up, and Discord refuses to
+    delete it. Pro is cancelled: its note is posted, then the queue stops at the deletion, before
+    the calendar. A league admin discards it: the calendar is posted, and the reply's Not notified
+    section and the success line each name the forecast once, to delete by hand, with its link."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    league.undeletable.add(8101)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "delete_forecast"
+    assert len(league.texts(PRO_CH.forecast)) == 1
+    assert league.texts(PRO_CH.calendar) == []
+    await discard_job(league.bot)
+
+    assert (await _change(league))["state"] == "DONE"
+    assert len(league.texts(PRO_CH.calendar)) == 1
+    named = ("**Pro** — forecast: 1 message could not be deleted and must be removed by hand "
+             f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)")
+    assert reply(interaction).count(f"- {named}") == 1
+    assert f"\n⚠️ **Not notified**\n- {named}" in reply(interaction)
+    [line] = _success_lines(league)
+    assert line.count(f"\n  not notified: {named}") == 1
+
+
 async def test_the_division_is_told_in_the_division_s_words(tmp_path):
     league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
     await _asked(league)
@@ -560,12 +743,14 @@ async def test_a_division_cancelled_reposts_in_order(tmp_path):
 _ITS_CHANNEL = 4242
 
 
+@pytest.mark.xfail(strict=True, reason="#918: the hook is handed only the rounds called off")
 async def test_a_subscriber_s_planned_steps_are_planned_in_the_save_in_order(tmp_path):
     """A module of the test's own signs up to the rounds called off, after results and
     attendance, and plans a channel deleted ahead of every notice and, for Pro, round 4's call
     taken down after Pro's check-in notice. Cancelling Pro, it is handed the save's own connection,
-    on which it reads round 3 already called off before the save commits, and the rounds the save
-    called off, each with its division and marked called off, and once the
+    on which it reads round 3 already called off before the save commits, and every round of Pro in
+    round order, each with its division: rounds 1 and 2, raced, marked as not called off, and
+    rounds 3 and 4, which the save calls off, marked called off. Once the
     save is done its steps stand where it placed them: the channel's deletion straight after the
     save, then Pro's check-in notice, attendance's own take-down of round 3's call, the module's
     take-down of round 4's, then the forecast and results notes, the calendar and the close."""
@@ -601,8 +786,9 @@ async def test_a_subscriber_s_planned_steps_are_planned_in_the_save_in_order(tmp
 
     jobs = await _jobs(league)
     [saved] = [job for job in jobs if job["name"] == "apply"]
-    assert seen == [("division", [(rid, PRO, "Pro", True)
-                                  for rid in saved["result"]["called_off"]])]
+    assert saved["result"]["called_off"] == [R3, R4]
+    assert seen == [("division", [(round_id(PRO, number), PRO, "Pro", number in (3, 4))
+                                  for number in (1, 2, 3, 4)])]
     assert read_in_the_save == ["CANCELLED"]
     assert [job["name"] for job in jobs] == [
         "unarm", "apply", "delete_channel", "notify_checkin", "take_down_call", "take_down_call",
