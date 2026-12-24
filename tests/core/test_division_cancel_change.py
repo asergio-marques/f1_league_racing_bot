@@ -75,6 +75,7 @@ from tests.support.season_league import (
     tables_posted,
     whole_call_posted,
 )
+from tests.support.season_status import DONE, FORECASTS, module_line, round_block
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R2, R3, R4 = (round_id(PRO, number) for number in (2, 3, 4))
@@ -672,6 +673,46 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
     assert f"\n⚠️ **Not notified**\n- {named}" in reply(interaction)
     [line] = _success_lines(league)
     assert line.count(f"\n  not notified: {named}") == 1
+
+
+@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
+@pytest.mark.parametrize("status, not_held", [
+    pytest.param("AWAITING_REPORT_VERDICTS", 0, id="raced"),
+    pytest.param("CANCELLED", 1, id="ended as not held"),
+])
+async def test_a_past_mystery_round_s_notice_deleted_with_its_division_still_reads_as_given(
+    tmp_path, status, not_held,
+):
+    """Weather is on and Pro's round 2, a mystery round, started six hours ago with its notice
+    (8100) still up: it was raced, its results in and its verdicts awaited, or it ended because
+    every session was entered as not held. Pro is cancelled: the notice is deleted and no longer
+    recorded, but stays marked as given, so `/season status` reads both the notice and its
+    clean-up as done, rather than the notice as passed over."""
+    from leaguebot.core.services.seasons.season_progress import build_season_status
+
+    league = await ongoing_league(tmp_path, weather=True)
+    await league.write(
+        "UPDATE rounds SET status = ?, not_held = ?, scheduled_at = ? WHERE id = ?", status,
+        not_held, (league.clock.now - timedelta(hours=6)).astimezone(timezone.utc).isoformat(), R2,
+    )
+    await posted_forecast(league, R2, 0, 8100)
+    await _asked(league)
+
+    await _done(league)
+
+    assert 8100 not in league.channel(PRO_CH.forecast).messages
+    assert await league.rows("SELECT * FROM forecast_messages") == []
+    [row] = await league.rows("SELECT mystery_notice_given FROM rounds WHERE id = ?", R2)
+    assert row["mystery_notice_given"] == 1
+    league.bot.round_jobs.get_queued_runs_for_rounds.return_value = {}
+    told = await build_season_status(
+        league.db_path, league.bot.round_jobs, now=league.clock.now,
+        round_progress_read=league.bot.round_progress_read,
+        round_leads_read=league.bot.round_leads_read,
+    )
+    assert module_line(round_block(told, "Pro", 2), FORECASTS) == (
+        f"{FORECASTS} — {DONE} Mystery notice done · {DONE} Clean-up done"
+    )
 
 
 async def test_the_division_is_told_in_the_division_s_words(tmp_path):
