@@ -664,13 +664,13 @@ async def test_the_status_shows_the_clean_ups_a_division_s_cancellation_did_as_d
     tmp_path, jobs
 ) -> None:
     """Weather and attendance are on. Division B was cancelled after its round 1 (Monza) was
-    raced twelve hours ago, now awaiting its results; the cancellation took down its Phase 3
-    forecast and its check-in call, and no job is held for it. Round 1's forecasts and its
+    raced twelve hours ago, its results in and its verdicts awaited; the cancellation took down its
+    Phase 3 forecast and its check-in call, and no job is held for it. Round 1's forecasts and its
     check-in, "cleared", both read done throughout, the two clean-ups included, rather than passed
     over, and nothing reads "no timer"."""
     db_path = await _season(tmp_path, [
         {"id": 1, "at": at(hours=-12), "track": "Monza", "division": 2, "phases": (1, 2, 3),
-         "status": "AWAITING_RESULTS", "cleared": True},
+         "status": "AWAITING_REPORT_VERDICTS", "cleared": True},
     ], weather=True, attendance=True)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET status = 'CANCELLED' WHERE id = 2")
