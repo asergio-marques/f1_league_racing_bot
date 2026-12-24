@@ -1876,7 +1876,6 @@ async def test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_succ
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason="#918: only the flush deletes a season's forecasts")
 async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_in_the_reply_and_the_log(
     tmp_path,
 ):

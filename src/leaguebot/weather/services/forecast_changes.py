@@ -1038,10 +1038,23 @@ async def test_mode_flushed_on(
 
 def _flush_forecasts_step() -> Step:
     """`flush_forecasts`, an ACT: plans a `delete_forecast` for each forecast posted, so that a
-    refusal of one stops the queue there, in the words a season's end gives a flush left undone."""
+    refusal of one stops the queue there, in the words a season's end gives a flush left undone.
+
+    A forecast, by its message, that the same change has already planned a deletion for is skipped:
+    a season's cancellation plans one for each standing in a division it tells, and one a league
+    admin discarded keeps its record, so planning it again would stop the queue a second time for
+    the same message and name it twice."""
 
     async def flush(ctx: StepContext) -> StepResult:
-        planned = await forecast_cleanup_service.forecast_deletes(ctx.db_path)
+        already = {
+            int(step.payload["message_id"])
+            for step in ctx.steps
+            if step.name == DELETE_FORECAST and step.payload.get("message_id") is not None
+        }
+        planned = tuple(
+            job for job in await forecast_cleanup_service.forecast_deletes(ctx.db_path)
+            if int(job.payload["message_id"]) not in already
+        )
         return StepResult(result={"planned": len(planned)}, then=planned)
 
     async def still_due(ctx: StepContext) -> bool:
