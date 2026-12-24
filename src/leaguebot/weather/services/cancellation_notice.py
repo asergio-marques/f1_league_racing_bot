@@ -123,8 +123,8 @@ async def _deletions_on(
     """One deletion for each forecast, or mystery round's notice, standing for the rounds *of*
     names (`forecast_deletes_on`'s `round_id` or `round_ids`), read on *db*. Each carries
     *division_name* and `call_target` ("forecast", or "mystery round notice" for phase 0), by which
-    core's `not_notified` names one a league admin discards. *keep_notice_given* leaves a mystery round's notice recorded as given once it is
-    deleted."""
+    core's `not_notified` names one a league admin discards. *keep_notice_given* leaves a mystery
+    round's notice recorded as given once it is deleted."""
     return tuple(
         PlannedStep(step.name, {
             **step.payload, "division_name": division_name,

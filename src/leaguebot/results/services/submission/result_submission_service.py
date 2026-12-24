@@ -328,8 +328,8 @@ async def close_called_off_on(
 
     Subscribed to core's `rounds_called_off`. A division's and a season's cancellation hand every
     round of the divisions they end, whether or not they call the round off, and every empty
-    submission is closed. A submission that has accepted nothing is all there is to close: the cancellation was
-    refused while one had accepted results (`cancellation_refusal`).
+    submission is closed. A submission that has accepted nothing is all there is to close: the
+    cancellation was refused while one had accepted results (`cancellation_refusal`).
 
     The job's own payload carries `channel_target` ("results submission channel of round N"),
     results' own word for what a discard of it leaves undeleted, so that core's `not_notified`

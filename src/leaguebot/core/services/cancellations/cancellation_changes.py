@@ -66,10 +66,11 @@ the timed work of every round of it is removed, read as the job runs; the save c
 and each of its rounds that may still be cancelled, with the status each was cancelled from; the
 notices go once for the division in its own words. The modules are handed every round of the
 division, marked called off or not, since what a raced round or one ended as not held left posted
-has lost the timer that would have taken it down. It cancels a round whose results submission stands open with the rest only
-while that submission has accepted nothing: it is refused, naming the lowest-numbered round, once
-any round of the division has one that has (a round in its review counts), and it closes the empty
-ones in the save and deletes their channels, in round order, first after it.
+has lost the timer that would have taken it down. It cancels a round whose results submission
+stands open with the rest only while that submission has accepted nothing: it is refused, naming
+the lowest-numbered round, once any round of the division has one that has (a round in its review
+counts), and it closes the empty ones in the save and deletes their channels, in round order,
+first after it.
 
 **A division's or a season's cancellation leaves a round called off earlier to its kept timers
 until after the save.** Such a round (cancelled, and not ended so because every session was entered
