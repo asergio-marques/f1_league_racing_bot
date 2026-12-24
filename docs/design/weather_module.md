@@ -161,7 +161,7 @@ for.
 |---|---|---|
 | `rounds_deleted` | `forecast_cleanup_service.rounds_deleted_on` | deletes the rounds' forecast rows and draws; the flags and the session columns go with the rounds and sessions core deletes |
 | `bot_packed` | `forecast_cleanup_service.bot_packed_on` | forgets every posted forecast, so nothing edits a message of a server the bot has left |
-| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast test mode posted (see "The forecast change and its steps") |
+| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast test mode posted, save those the same change has already planned to delete (see "The forecast change and its steps") |
 
 The forecast channel is a column of `divisions`, so it goes with its division. Each hook works on
 the delete's own connection and commits nothing (`architecture.md`, "Deletes are proven by a test,
