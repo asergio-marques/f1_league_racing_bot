@@ -1,8 +1,6 @@
 """Attendance's section of a season review, handed to core through the review sections hook
 (#283): its configuration; and each division's RSVP and attendance channels, handed to the
 placements review through the hook it gathers each division's module lines by.
-
-Its words are those the season cog wrote until the section moved into the module.
 """
 
 from __future__ import annotations
@@ -16,7 +14,7 @@ from tests.support.switches import answer_switch
 _LINES = [
     "**Attendance Config**",
     "- RSVP notice: 5 day(s) before race",
-    "- Last notice: 24h before deadline",
+    "- Last notice: 24h before race",
     "- Deadline: 2h before race",
     "- No-RSVP penalty: 1 pt(s)",
     "- Absent penalty: 2 pt(s)",

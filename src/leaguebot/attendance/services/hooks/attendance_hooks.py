@@ -192,7 +192,7 @@ async def review_section(
         autoreserve_text = f"{autoreserve} pts" if autoreserve is not None else "*(not set)*"
         autosack_text = f"{autosack} pts" if autosack is not None else "*(not set)*"
         last_notice = (
-            f"{config.rsvp_last_notice_hours}h before deadline"
+            f"{config.rsvp_last_notice_hours}h before race"
             if config.rsvp_last_notice_hours
             else "*(disabled)*"
         )
