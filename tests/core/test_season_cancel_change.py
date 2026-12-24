@@ -746,7 +746,6 @@ async def test_a_discarded_deletion_of_a_forecast_is_named_once(tmp_path, in_par
     assert "not done:" not in line
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a discarded last save leaves the roles unnamed")
 async def test_a_driver_s_roles_not_taken_back_are_named_when_the_season_s_end_is_discarded_too(
     tmp_path,
 ):
@@ -772,7 +771,6 @@ async def test_a_driver_s_roles_not_taken_back_are_named_when_the_season_s_end_i
     assert line.count(f"\n  not done: {_logged(ROLES_KEPT)}") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a discarded last save loses the check-in from the log")
 async def test_the_check_in_of_a_round_called_off_is_written_when_the_season_s_end_is_discarded(
     tmp_path,
 ):

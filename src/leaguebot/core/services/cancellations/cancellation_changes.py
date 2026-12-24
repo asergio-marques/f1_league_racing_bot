@@ -115,8 +115,10 @@ marks the season cancelled, **last**. The saved test-mode state is kept: a seaso
 abandoned, not run to its end. Where test mode was on, the `/driver` and `/signup` swap follows `end` as its first
 job and ends on a fault where Discord refuses it, the reply and the line naming a restart as the
 remedy (`driver_commands`). The jobs the other ends of a season share (`season_end_changes`)
-carry out the rest. A run that stops at `end` and is discarded is run again, and tells no division
-twice, since by then none is still running.
+carry out the rest. A run that stops at `end` and is discarded leaves the season not cancelled, and
+its reply and an Incomplete line carry what was discarded on the way, the line the check-ins of the
+rounds called off too, their calls being gone. Run again, it tells no division twice, since by then
+none is still running.
 """
 from __future__ import annotations
 
@@ -1669,7 +1671,11 @@ def season_cancel_change(
         return None
 
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Write the one line that records the cancellation, or the refusal a save met."""
+        """Write the one line that records the cancellation, or the refusal a save met.
+
+        Where the second save was discarded the season is not cancelled: an Incomplete line
+        carries what the Success line would of the jobs already carried out (the check-ins, the
+        places not notified and what was not done), and is written where there is any of it."""
         result = {"closed": True}
         refused = _refused(ctx)
         if refused is not None:
@@ -1684,20 +1690,19 @@ def season_cancel_change(
             )
         if _discarded(_view(ctx, UNARM)):
             return StepResult(result=result)
-        if not _season_ended(ctx):
-            # The season is not cancelled, but what was discarded on the way is still named.
-            failed = notices.failure_log_lines(not_notified(ctx))
-            if not failed:
-                return StepResult(result=result)
-            return StepResult(
-                result=result, lines=(f"{ctx.named} | /season cancel | Incomplete" + failed,)
-            )
-        line = (
-            f"{ctx.named} | /season cancel | Success"
-            + _audit_lines(ctx)
+        carried = (
+            _audit_lines(ctx)
             + notices.failure_log_lines(not_notified(ctx))
             + "".join(f"\n  not done: {each}" for each in shared_not_done(ctx, steps))
-            + swap_not_done_line(ctx.steps)
+        )
+        if not _season_ended(ctx):
+            if not carried:
+                return StepResult(result=result)
+            return StepResult(
+                result=result, lines=(f"{ctx.named} | /season cancel | Incomplete" + carried,)
+            )
+        line = (
+            f"{ctx.named} | /season cancel | Success" + carried + swap_not_done_line(ctx.steps)
         )
         return StepResult(result=result, lines=(line,))
 
@@ -1708,18 +1713,18 @@ def season_cancel_change(
         refused = _refused(ctx)
         if refused:
             return refused + _rearming_sentence(ctx)
+        discarded_on_the_way = notices.failure_lines(not_notified(ctx)) + not_done_reply(
+            shared_not_done(ctx, steps), discarded=anything_discarded(ctx)
+        )
         if not _season_ended(ctx):
             return (
                 SEASON_END_DISCARDED.format(number=number)
-                + notices.failure_lines(not_notified(ctx))
+                + discarded_on_the_way
                 + _image_notices(ctx)
             )
         return (
             SEASON_CANCELLED
-            + notices.failure_lines(not_notified(ctx))
-            + not_done_reply(
-                shared_not_done(ctx, steps), discarded=anything_discarded(ctx)
-            )
+            + discarded_on_the_way
             + swap_not_done_reply(ctx.steps)
             + _image_notices(ctx)
             + reload_reply(ctx.steps)
