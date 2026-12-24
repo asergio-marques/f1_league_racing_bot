@@ -64,8 +64,9 @@ judges at the *now* the hook is handed; otherwise the module's kept timer posts 
 **A division's cancellation is the same change over a whole division** (`division_cancel_change`):
 the timed work of every round of it is removed, read as the job runs; the save cancels the division
 and each of its rounds that may still be cancelled, with the status each was cancelled from; the
-notices go once for the division in its own words, and a check-in call is taken down for each round
-called off that has one. It cancels a round whose results submission stands open with the rest only
+notices go once for the division in its own words. The modules are handed every round of the
+division, marked called off or not, since what a raced round or one ended as not held left posted
+has lost the timer that would have taken it down. It cancels a round whose results submission stands open with the rest only
 while that submission has accepted nothing: it is refused, naming the lowest-numbered round, once
 any round of the division has one that has (a round in its review counts), and it closes the empty
 ones in the save and deletes their channels, in round order, first after it.
@@ -1299,7 +1300,7 @@ def division_cancel_change(
             db, division_id, actor_id=ctx.actor_id, actor_name=ctx.actor_name, now=now()
         )
         after = await _planned_by_the_modules(
-            rounds_called_off, db, SCOPE_DIVISION, [standing[each] for each in called_off]
+            rounds_called_off, db, SCOPE_DIVISION, list(standing.values())
         )
         # Cancelling the last division still running leaves the season pending completion, in this
         # same save: `cancel_division_on` leaves the season's stage alone, for `/season cancel`.

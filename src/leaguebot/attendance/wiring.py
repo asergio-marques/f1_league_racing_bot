@@ -175,8 +175,8 @@ def sign_up_to_amendment_steps(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_rounds_called_off(bot: "LeagueBot") -> None:
-    """Sign attendance's take-down of the calls of the rounds called off up to the hook of the
-    rounds called off, in the save."""
+    """Sign attendance's take-down of the calls standing for the rounds a cancellation concerns up
+    to the hook of the rounds called off, in the save."""
     from leaguebot.attendance.services.check_in import check_in_clean_up
 
     bot.rounds_called_off.subscribe(check_in_clean_up.take_down_called_off_on)

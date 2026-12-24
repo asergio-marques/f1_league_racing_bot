@@ -515,7 +515,6 @@ async def test_a_round_whose_call_was_never_posted_is_neither_taken_down_nor_wri
     assert "check-in, Pro, Round 4" not in line
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a raced round's call stays up with its division gone")
 async def test_a_raced_round_s_call_comes_down_with_its_division_and_its_check_in_is_not_written(
     tmp_path,
 ):
@@ -548,7 +547,6 @@ async def test_a_raced_round_s_call_comes_down_with_its_division_and_its_check_i
     assert "Not notified" not in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a raced round's call stays up with its division gone")
 async def test_a_raced_round_s_call_that_cannot_be_deleted_is_named_once_discarded(tmp_path):
     """Pro's raced round 2 has its check-in call up and Discord refuses to delete its last notice
     (7202); round 3 has its call up. Pro is cancelled: the queue stops at round 2's take-down. A
@@ -578,7 +576,6 @@ async def test_a_raced_round_s_call_that_cannot_be_deleted_is_named_once_discard
     assert await _check_in_cleared(league, R2) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a not-held round's call stays up with its division gone")
 async def test_a_division_with_no_round_left_to_call_off_has_its_standing_call_taken_down(tmp_path):
     """Every round of Pro is over, though Pro has not finished: round 1 is final, round 2 awaits
     its verdicts, and rounds 3 and 4 ended because every session was entered as not held, round
@@ -781,7 +778,6 @@ async def test_a_division_cancelled_reposts_in_order(tmp_path):
 _ITS_CHANNEL = 4242
 
 
-@pytest.mark.xfail(strict=True, reason="#918: the hook is handed only the rounds called off")
 async def test_a_subscriber_s_planned_steps_are_planned_in_the_save_in_order(tmp_path):
     """A module of the test's own signs up to the rounds called off, after results and
     attendance, and plans a channel deleted ahead of every notice and, for Pro, round 4's call

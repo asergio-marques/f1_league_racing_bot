@@ -1427,7 +1427,6 @@ async def test_each_call_of_a_round_called_off_comes_down_and_its_check_in_is_wr
     assert CHECKIN_R3 in line
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a raced round's call stays up with its season gone")
 async def test_a_raced_round_s_call_comes_down_with_its_season(tmp_path):
     """Pro, still running, has its raced round 2 awaiting its verdicts with its check-in call,
     last notice and distribution announcement up, and round 3, not yet run, with its call up. The
