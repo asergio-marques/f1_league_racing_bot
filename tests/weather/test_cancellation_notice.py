@@ -182,11 +182,12 @@ async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_s
 
 @pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion")
 async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_rounds_alone(tmp_path):
-    """Pro's round 2 was raced three days ago and its Phase 3 forecast (8093) is still up; its
-    round 3 is recorded cancelled with its Phase 1 forecast (8101) up; the division Am's round 1
-    has its Phase 1 forecast (8201) up. Pro is cancelled. Weather's part of the save plans Pro's
-    note, then the deletion of 8093 and of 8101, the raced round's forecast not left for the day
-    after its race (owner, 2026-12-24); Am's forecast is not planned for deletion."""
+    """Pro's round 1 ended as not held twenty hours ago and its Phase 3 forecast (8083) is still
+    up; its round 2 was raced six hours ago with its own (8093) up; its round 3 is recorded
+    cancelled with its Phase 1 forecast (8101) up; the division Am's round 1 has its Phase 1
+    forecast (8201) up. Pro is cancelled. Weather's part of the save plans Pro's note, then the
+    deletion of 8083, 8093 and 8101, neither the not-held nor the raced round's forecast left for
+    the day after its start (owner, 2026-12-24); Am's forecast is not planned for deletion."""
     from leaguebot.weather.services.cancellation_notice import notices_on
 
     db_path = await notice_db(tmp_path)
@@ -197,15 +198,16 @@ async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_round
             "forecast_channel_id, status) VALUES (12, ?, 'Am', 2, 556, 711, 'ACTIVE')",
             (SEASON_ID,),
         )
-        for rid, division, number, at, status, phase, message_id, channel in (
-            (21, DIVISION_ID, 2, "2026-05-17T12:00:00+00:00", "AWAITING_REPORT_VERDICTS", 3,
+        for rid, division, number, at, status, not_held, phase, message_id, channel in (
+            (11, DIVISION_ID, 1, "2026-05-19T16:00:00+00:00", "CANCELLED", 1, 3, 8083, FORECAST),
+            (21, DIVISION_ID, 2, "2026-05-20T06:00:00+00:00", "AWAITING_REPORT_VERDICTS", 0, 3,
              8093, FORECAST),
-            (41, 12, 1, "2026-05-27T18:00:00+00:00", "NOT_RUN", 1, 8201, 711),
+            (41, 12, 1, "2026-05-27T18:00:00+00:00", "NOT_RUN", 0, 1, 8201, 711),
         ):
             await db.execute(
                 "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
-                "scheduled_at, status) VALUES (?, ?, ?, 'NORMAL', 'Monza', ?, ?)",
-                (rid, division, number, at, status),
+                "scheduled_at, status, not_held) VALUES (?, ?, ?, 'NORMAL', 'Monza', ?, ?, ?)",
+                (rid, division, number, at, status, not_held),
             )
             await db.execute(
                 "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
@@ -220,5 +222,5 @@ async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_round
         )
 
     steps = [*notices.steps, *notices.after_with_division]
-    assert [step.name for step in steps] == ["notify_forecast", "delete_forecast", "delete_forecast"]
-    assert sorted(int(step.payload["message_id"]) for step in steps[1:]) == [8093, 8101]
+    assert [step.name for step in steps] == ["notify_forecast", *["delete_forecast"] * 3]
+    assert sorted(int(step.payload["message_id"]) for step in steps[1:]) == [8083, 8093, 8101]
