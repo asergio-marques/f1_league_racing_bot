@@ -567,7 +567,7 @@ stays ongoing.
         📢 **Division Cancelled: Division 2**
         No further weather forecasts will be posted for this division.
         ```
-        The Phase 1 forecast of step 24 stays.
+        then the Phase 1 forecast of step 24 deleted, with its picture.
       - `#d2-calendar`: a new calendar with rounds 1 and 2 covered by the cancellation overlay as
         well as round 3; then step 20's calendar deleted.
       - Nothing in `#d2-standings` or `#d2-attendance`: no round of Division 2 has been raced,

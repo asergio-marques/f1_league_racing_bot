@@ -6,8 +6,9 @@ the rounds called off, the notices told of a division, and the steps a module pl
 and third are handed the connection core holds open in the save; the first, what stands in its
 way, is called there too but also at ask, on a connection of its own, so that a refusal reaches
 the command before anything is saved. All three the save calls are handed the *scope*
-(`SCOPE_ROUND`, `SCOPE_DIVISION` or `SCOPE_SEASON`) and what each is about: the rounds called
-off, each a `CancellationRound`, for the second, and the division told for the third; the fourth
+(`SCOPE_ROUND`, `SCOPE_DIVISION` or `SCOPE_SEASON`) and what each is about: the rounds
+concerned, each a `CancellationRound` marked as called off or not, for the second, and the
+division told for the third; the fourth
 is handed nothing, and is called as each cancellation's change type is made, so that core
 registers the steps it does not name.
 """
@@ -28,9 +29,9 @@ SCOPE_SEASON = "season"
 class CancellationRound:
     """A round a cancellation concerns, as the cancellation finds it, with its division.
 
-    *called_off* is whether this cancellation calls the round off: a season's cancellation is
-    handed every round of the divisions it ends, among them rounds with results in, which it
-    leaves where they are.
+    *called_off* is whether this cancellation calls the round off: a division's and a season's
+    cancellation are handed every round of the divisions they end, among them rounds with results
+    in, ended as not held or called off earlier, which they leave where they are.
     """
 
     round_id: int

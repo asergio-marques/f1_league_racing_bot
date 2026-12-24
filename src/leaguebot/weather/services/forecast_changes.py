@@ -229,10 +229,15 @@ def _drawers() -> dict[int, Callable[..., Any]]:
 def _delete_forecast_part_step() -> Step:
     """The deletion of a part of a forecast before the last: the shared standing-post delete under
     weather's own name, so that a part a league admin discards is named by weather's words at a
-    season's end (`standing_posts.not_deleted`) and in an amendment (`forecast_failure`)."""
+    season's end (`standing_posts.not_deleted`) and in an amendment (`forecast_failure`). A part
+    carrying a `call_target` is a cancellation's, which core names by it, so it gives no line of
+    its own."""
     return dataclasses.replace(
         standing_posts.delete_replaced_step(DELETE_FORECAST_PART),
-        not_done=lambda view: standing_posts.not_deleted(view, DELETE_FORECAST_PART) or "",
+        not_done=lambda view: (
+            None if "call_target" in view.payload
+            else standing_posts.not_deleted(view, DELETE_FORECAST_PART) or ""
+        ),
     )
 
 
@@ -462,8 +467,8 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 f" could not be deleted",
                 result=kept,
             ) from exc
-        # A round's cancellation names what it could not delete by the deletion's own
-        # `call_target`; each part carries it on, so that a part a league admin discarded is named.
+        # A cancellation names what it could not delete by the deletion's own `call_target`;
+        # each part carries it on, so that a part a league admin discarded is named.
         carried = (
             {"call_target": ctx.step_payload["call_target"]}
             if "call_target" in ctx.step_payload else {}
@@ -497,7 +502,9 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
         await forecast_cleanup_service.forget_forecast_on(
             db, round_id, int(division_id), int(_value(ctx, "phase")),
             None if message_id is None else int(message_id),
-            keep_notice_given=bool(_value(ctx, "clean_up", False)),
+            keep_notice_given=bool(
+                _value(ctx, "clean_up", False) or _value(ctx, "keep_notice_given", False)
+            ),
         )
 
     async def describe_delete(ctx: StepContext) -> str:
@@ -997,10 +1004,14 @@ async def amendment_clean_ups(
                                             "clean_up": True, "standing": standing}),)
 
 
-def forecast_kept(view: StepView) -> str:
+def forecast_kept(view: StepView) -> str | None:
     """The line for a forecast whose deletion a league admin discarded at a season's end, with its
     link where the job kept one: it stands in its channel, to be deleted by hand. A mystery round's
-    notice is named the mystery round notice, never a Phase 0 forecast."""
+    notice is named the mystery round notice, never a Phase 0 forecast. None for a deletion a
+    cancellation planned for a division it told, which carries a `call_target`: core names that
+    one under Not notified, and it is not named twice."""
+    if "call_target" in view.payload:
+        return None
     result = view.result or {}
     message = result.get("message_id", view.payload.get("message_id"))
     if "guild_id" in result and message is not None:
@@ -1027,10 +1038,23 @@ async def test_mode_flushed_on(
 
 def _flush_forecasts_step() -> Step:
     """`flush_forecasts`, an ACT: plans a `delete_forecast` for each forecast posted, so that a
-    refusal of one stops the queue there, in the words a season's end gives a flush left undone."""
+    refusal of one stops the queue there, in the words a season's end gives a flush left undone.
+
+    A forecast, by its message, that the same change has already planned a deletion for is skipped:
+    a season's cancellation plans one for each standing in a division it tells, and one a league
+    admin discarded keeps its record, so planning it again would stop the queue a second time for
+    the same message and name it twice."""
 
     async def flush(ctx: StepContext) -> StepResult:
-        planned = await forecast_cleanup_service.forecast_deletes(ctx.db_path)
+        already = {
+            int(step.payload["message_id"])
+            for step in ctx.steps
+            if step.name == DELETE_FORECAST and step.payload.get("message_id") is not None
+        }
+        planned = tuple(
+            job for job in await forecast_cleanup_service.forecast_deletes(ctx.db_path)
+            if int(job.payload["message_id"]) not in already
+        )
         return StepResult(result={"planned": len(planned)}, then=planned)
 
     async def still_due(ctx: StepContext) -> bool:
@@ -1055,8 +1079,9 @@ def season_end_steps(
     (`DELETE_FORECAST`) and of a forecast's earlier part (`DELETE_FORECAST_PART`), and the
     `flush_forecasts` that plans a deletion for each forecast posted under test mode. *now* is the queue's clock and *drawing* the image module's; *line_prefix* is the closing line some changes
     write, which a forecast's deletion has no use for. A deletion a league admin discards is named
-    by the step's own words (`forecast_kept`; a part's by `standing_posts.not_deleted`). Subscribed
-    to core's `season_end_steps`."""
+    by the step's own words (`forecast_kept`; a part's by `standing_posts.not_deleted`), save one a
+    cancellation's notices planned, which core names by its `call_target`. Subscribed to core's
+    `season_end_steps`."""
     steps = forecast_steps(now=now, drawing=drawing)
     return {
         FLUSH_FORECASTS: _flush_forecasts_step(),
@@ -1066,13 +1091,13 @@ def season_end_steps(
 
 
 def cancellation_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dict[str, Step]:
-    """The jobs weather defines for a round's cancellation, by name: the deletion of a forecast
+    """The jobs weather defines for a cancellation, by name: the deletion of a forecast
     (`DELETE_FORECAST`) and of a forecast's earlier part (`DELETE_FORECAST_PART`), which the notice
-    hook plans for each forecast standing at the cancellation. *now* is the queue's clock and
-    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a round's discarded
-    deletion is named by core from the job's own `call_target`. The deletion carries the same
-    `not_done` as at a season's end (`forecast_kept`), because a season's cancellation merges these
-    steps after `season_end_steps` and a bare step here would replace the one that names a
+    hook plans for each forecast standing in a division told. *now* is the queue's clock and
+    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a discarded deletion
+    the hook planned is named by core from the job's own `call_target`. The deletion carries the
+    same `not_done` as at a season's end (`forecast_kept`), because a season's cancellation merges
+    these steps after `season_end_steps` and a bare step here would replace the one that names a
     test-mode forecast's discarded deletion."""
     steps = forecast_steps(now=now, drawing=drawing)
     return {

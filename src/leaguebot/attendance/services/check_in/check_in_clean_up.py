@@ -13,7 +13,10 @@ Retry moves it.
 The take-down is the one job (`take_down_call`) that takes a round's call down with the last notice
 and the reserve announcement beside it, from the channel each was posted in (`check_in_deletes`),
 for a cancellation (`take_down_called_off_on`, `take_down_steps`) and for an amendment, which
-borrows the same deletion; the call's failures use it too (`forget_vanished_call`). The call's
+borrows the same deletion; the call's failures use it too (`forget_vanished_call`). A division's
+or a season's cancellation takes down with it the call of a round it does not call off (raced, or
+ended as not held), whose clean-up it has removed the timer of: that job is marked `raced`, writes
+no check-in to the log and, once through, marks the round's check-in over. The call's
 record is forgotten by the job's own record, in the save that marks the job done
 (`forget_check_in_call_on`), never where the messages are deleted.
 """
@@ -42,6 +45,7 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
 from leaguebot.attendance.services.check_in.check_in_record import checkin_record
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.cancellation import CalledOffSteps, CancellationRound
+from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     PlannedStep,
@@ -411,6 +415,7 @@ async def take_down_call(
     round_id: int,
     *,
     check_in_deletes: Callable[[int, int], Awaitable[bool]],
+    write_check_in: bool = True,
 ) -> dict[str, Any]:
     """Read *round_id*'s check-in, then take its call down, as a job on the change queue.
 
@@ -425,57 +430,74 @@ async def take_down_call(
     "undeleted", "links"}`, so the audit is kept on the job whether it goes through or is discarded, and
     the call's record stays for the next try, which reads the audit again. The raise is `from`
     the Discord failure that caused it, as *check_in_deletes* raises it.
+
+    With *write_check_in* False (a round the cancellation does not call off) the check-in is not
+    read and neither result carries an `audit` key at all, since core writes any it finds.
     """
-    audit = await checkin_record(bot.db_path, division, round_id)
+    audit = (
+        {"audit": await checkin_record(bot.db_path, division, round_id)} if write_check_in else {}
+    )
     try:
         taken_down = await check_in_deletes(round_id, division.id)
     except StepFailedOnDiscord as exc:
         kept = exc.result or {}
         raise StepFailedOnDiscord(
             exc.reason,
-            result={"audit": audit, "undeleted": kept.get("undeleted", []),
+            result={**audit, "undeleted": kept.get("undeleted", []),
                     "links": kept.get("links", [])},
         ) from exc.__cause__
-    return {"audit": audit, "taken_down": taken_down}
+    return {**audit, "taken_down": taken_down}
 
 
 async def take_down_called_off_on(
     db: aiosqlite.Connection, _scope: str, rounds: Iterable[CancellationRound]
 ) -> CalledOffSteps:
-    """Plan the take-down of the check-in call of each of *rounds* that a cancellation calls off
-    and that has one standing, reading attendance's own table on the save's connection and
-    writing nothing. Subscribed to core's `rounds_called_off`.
+    """Plan the take-down of the check-in call of each of *rounds* that has one standing, reading
+    attendance's own table on the save's connection and writing nothing. Subscribed to core's
+    `rounds_called_off`.
 
     A call is taken down for a round in round order, planned for its division straight after the
     division's check-in notice (`take_down_steps` runs each).
+
+    A division's or a season's cancellation hands every round of the division. One it does not
+    call off (raced, or ended as not held) has its job marked `raced`. One called off earlier
+    also arrives as not called off, and is passed over, as its take-down was planned then and
+    may have been discarded: core says which it is (`round_facts_on`, on *db*).
 
     The job's own payload carries `call_target` ("check-in call"), attendance's own word for what
     a discard of it leaves undeleted, so that core's `not_notified` can name it without naming the
     job — whether or not the discarded result carries `undeleted` (a fault that is not Discord's,
     such as the division going missing, raises with no partial result to keep).
     """
-    called_off = sorted(
-        (each for each in rounds if each.called_off), key=lambda each: each.round_number
-    )
-    if not called_off:
+    ordered = sorted(rounds, key=lambda each: each.round_number)
+    if not ordered:
         return CalledOffSteps()
-    marks = ",".join("?" * len(called_off))
+    marks = ",".join("?" * len(ordered))
     cursor = await db.execute(
         f"SELECT DISTINCT round_id FROM rsvp_embed_messages WHERE round_id IN ({marks})",  # noqa: S608
-        [each.round_id for each in called_off],
+        [each.round_id for each in ordered],
     )
     standing = {int(row["round_id"]) for row in await cursor.fetchall()}
     with_division: dict[int, list[PlannedStep]] = {}
-    for each in called_off:
-        if each.round_id in standing:
-            with_division.setdefault(each.division_id, []).append(PlannedStep(TAKE_DOWN_CALL, {
-                "division_id": each.division_id,
-                "division_name": each.division_name,
-                "season_id": each.season_id,
-                "round_id": each.round_id,
-                "round_number": each.round_number,
-                "call_target": "check-in call",
-            }))
+    for each in ordered:
+        if each.round_id not in standing:
+            continue
+        payload: dict[str, Any] = {
+            "division_id": each.division_id,
+            "division_name": each.division_name,
+            "season_id": each.season_id,
+            "round_id": each.round_id,
+            "round_number": each.round_number,
+            "call_target": "check-in call",
+        }
+        if not each.called_off:
+            facts = await season_service.round_facts_on(db, each.round_id)
+            if facts is None or (facts.status is RoundStatus.CANCELLED and not facts.not_held):
+                continue
+            payload["raced"] = True
+        with_division.setdefault(each.division_id, []).append(
+            PlannedStep(TAKE_DOWN_CALL, payload)
+        )
     return CalledOffSteps(
         with_division={division_id: tuple(steps) for division_id, steps in with_division.items()}
     )
@@ -491,7 +513,10 @@ def take_down_steps(
     check-in, deletes the call's messages through *deletes* (`check_in_deletes`) and, in the save
     that marks the job done, forgets the call's record. A job that fails to delete stops the
     queue; it is due only while *modules* has attendance on. The builder hands in *seasons* (the
-    division the job names) and signs this up, with them bound, to core's `cancellation_steps`."""
+    division the job names) and signs this up, with them bound, to core's `cancellation_steps`.
+
+    A job marked `raced` reads and keeps no check-in, and its save also marks the round's check-in
+    over (`rounds.checkin_cleared`), as the clean-up a day after the round would have."""
 
     async def take_down(ctx: StepContext) -> StepResult:
         payload = ctx.step_payload
@@ -508,16 +533,18 @@ def take_down_steps(
         return StepResult(
             result=await take_down_call(
                 ctx.bot, division, int(payload["round_id"]),
-                check_in_deletes=deletes,
+                check_in_deletes=deletes, write_check_in=not payload.get("raced"),
             )
         )
 
     async def forget_call(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-        """Drop the call's record once its messages are down, in the save that marks the job done."""
+        """Drop the call's record once its messages are down, in the save that marks the job done,
+        and mark a raced round's check-in over."""
+        round_id = int(ctx.step_payload["round_id"])
         if result.result.get("taken_down"):
-            await forget_check_in_call_on(
-                db, int(ctx.step_payload["round_id"]), int(ctx.step_payload["division_id"])
-            )
+            await forget_check_in_call_on(db, round_id, int(ctx.step_payload["division_id"]))
+        if ctx.step_payload.get("raced"):
+            await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (round_id,))
 
     async def attendance_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

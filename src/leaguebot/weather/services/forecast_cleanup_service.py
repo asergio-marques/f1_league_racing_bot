@@ -105,9 +105,9 @@ async def forget_forecast_on(
     never dropped with the one it replaced; with no *message_id* the phase's row goes whatever
     it holds. A mystery round's notice (phase 0) closes the round's notice flag with its record,
     so that a round that is a mystery round again is owed its notice again, unless
-    *keep_notice_given*: the clean-up a day after the round takes the notice down and leaves the
-    flag set, as it leaves `phaseN_done`, so that the round is not read as one whose notice was
-    never given.
+    *keep_notice_given*: the clean-up a day after the round, and a division's or a season's
+    cancellation, take the notice down and leave the flag set, as they leave `phaseN_done`, so
+    that the round is not read as one whose notice was never given.
     """
     if phase_number == 0 and not keep_notice_given:
         await db.execute("UPDATE rounds SET mystery_notice_given = 0 WHERE id = ?", (round_id,))
@@ -187,8 +187,9 @@ async def forecast_deletes_on(
     mystery round's notice, still stands for one round (*round_id* and *phases* given); the flush
     when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
     (neither given); a round's cancellation, for every one that round has (*round_id* alone); a
-    module's switch-off, for every one the rounds of *round_ids* (the live season's, read through
-    core by the caller) have, none where *round_ids* is empty. Each
+    division's and a season's cancellation, for every one the rounds of a division told have
+    (*round_ids*); a module's switch-off, for every one the rounds of *round_ids* (the live
+    season's, read through core by the caller) have; none where *round_ids* is empty. Each
     job carries the round (and its
     number), division, phase and message it was planned for, and deletes that message alone: the
     deletion is a job of the change queue, whose refusal stops it, so nothing is deleted here.

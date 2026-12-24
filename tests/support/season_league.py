@@ -1043,6 +1043,36 @@ async def call_posted(league: SeasonLeague, division: int, number: int) -> None:
     )
 
 
+#: A raced round's check-in call, last notice and distribution announcement, for
+#: `whole_call_posted`.
+RACED_CALL = (7201, 7202, 7203)
+
+
+async def whole_call_posted(
+    league: SeasonLeague, round_: int, messages: tuple[int, int, int]
+) -> None:
+    """Pro's round *round_* has its check-in call, its last notice and its distribution
+    announcement standing in Pro's check-in channel as *messages*, in that order, and recorded,
+    Lewis having accepted; Discord refuses to delete one while its id is in
+    `league.undeletable`."""
+    checkin = league.channel(DIVISIONS[PRO][3].checkin)
+    call, notice, distribution = messages
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        round_, PRO, str(call), str(checkin.id), league.clock.now.isoformat(), str(notice),
+        str(distribution),
+    )
+    await league.write(
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
+        round_, PRO, profile_id(LEWIS),
+    )
+    for message_id in messages:
+        checkin.seed(message_id, "check-in")
+        _refusing_delete(league, checkin.messages[message_id])
+
+
 async def notes_due(league: SeasonLeague) -> None:
     """Pro's round 3's moment, and with it its results submission's, passed an hour ago: a
     cancellation now finds its start already gone by, so results' notes are due at once (#757)."""

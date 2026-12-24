@@ -282,11 +282,12 @@ class LeagueBot(commands.Bot):
     in_memory_state_cleared: Hook
     #: The moments of a cancellation of rounds (a round's, a division's or a season's), each module
     #: signing up its part: what stands in the way (each hands back a refusal or None), the rounds
-    #: called off, inside the save (each hands back the steps it plans), the notices told of a
-    #: division, inside the save for each division told (each hands back the steps it plans for
-    #: its own notice), and the steps a module plans (each hands back its step definitions by
-    #: name). The builder makes them and hands them to the three cancellations and results' not-
-    #: held round end (architecture.md, "A hook core declares is a list of subscribers").
+    #: concerned, each marked called off or not, inside the save (each hands back the steps it
+    #: plans), the notices told of a division, inside the save for each division told (each hands
+    #: back the steps it plans for its own notice), and the steps a module plans (each hands back
+    #: its step definitions by name). The builder makes them and hands them to the three
+    #: cancellations and results' not-held round end (architecture.md, "A hook core declares is a
+    #: list of subscribers").
     cancellation_refused: AwaitedHook
     rounds_called_off: AwaitedHook
     cancellation_notices: AwaitedHook

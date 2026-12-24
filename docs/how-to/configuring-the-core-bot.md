@@ -599,7 +599,7 @@ A picture the approval drew with notices is named in the confirmation too, whate
 /season status
 ```
 
-Shows where every round of the season stands, in a reply only you can see. It opens with the season's number, its stage and its start date. Each division follows with its next round, a mystery round included, and then every round of it by date, a round you called off marked "🚫 called off". Under each other round, raced or not, one line for each module that is on gives its own word for where the round stands and each of its steps: ✅ done, ⏳ due on a date, ⏭️ passed over (a forecast never posted for a raced round, a last notice the deadline overtook, or a clean-up the cancellation of a division removed). The forecasts, the check-in and the results are the three lines. With results on, the results line reads not open yet, results to enter, in reports, in appeals or final, and names each session as in, pending or not held. This one only needs the manager role, so you can let more people run it.
+Shows where every round of the season stands, in a reply only you can see. It opens with the season's number, its stage and its start date. Each division follows with its next round, a mystery round included, and then every round of it by date, a round you called off marked "🚫 called off". Under each other round, raced or not, one line for each module that is on gives its own word for where the round stands and each of its steps: ✅ done, ⏳ due on a date, ⏭️ passed over (a forecast never posted for a raced round, a last notice the deadline overtook, or a clean-up the cancellation of a division removed without carrying out; one it carried out reads ✅ done). The forecasts, the check-in and the results are the three lines. With results on, the results line reads not open yet, results to enter, in reports, in appeals or final, and names each session as in, pending or not held. This one only needs the manager role, so you can let more people run it.
 
 A step marked **⚠️ no timer** will not happen by itself: the bot holds no timer for it. The reply ends by saying what to do. Run `/round rearm` for that round, or ask a league admin for `/season rearm` to arm every round again (both below). Under test mode, `/test-mode advance` runs it instead. A step marked 🧪 is one test mode leaves to `/test-mode advance` by design, and is not lost.
 
@@ -782,8 +782,8 @@ It asks first, in a message only you can see, naming the season: press **🗑️
 > in; the season is not yet marked cancelled, so its channels stay readable while it is announced. Each
 > channel closed is deleted, each division is told by its modules (the check-in channel, the forecast
 > and results channels, the latest standings and attendance sheet posted again, and the calendar reposted with the rounds struck through), each call comes
-> down, the season's roles are revoked, the signup window is closed, and test mode's forecasts are
-> cleared. Last, **in a second save**, every driver gets a history entry for each division they took
+> down, each forecast and mystery round's notice standing is deleted, the season's roles are revoked,
+> the signup window is closed, and test mode's forecasts are cleared. Last, **in a second save**, every driver gets a history entry for each division they took
 > part in, marked as cancelled, every driver returns to Not Signed Up, those who never raced are
 > deleted, test mode is switched off and the season is marked cancelled; then each driver returned has
 > their signup channel closed or their driver role taken back. Any job that fails stops the

@@ -27,7 +27,7 @@ from __future__ import annotations
 import importlib
 import json
 import re
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -61,6 +61,7 @@ from tests.support.season_league import (
     MCLAREN_ROLE,
     PRO,
     PRO_ROLE,
+    RACED_CALL,
     SEASON_ABORT_KIND,
     SEASON_CANCEL_KIND,
     SEASON_COMPLETE_KIND,
@@ -91,8 +92,10 @@ from tests.support.season_league import (
     signing_up,
     tables_posted,
     window_open,
+    whole_call_posted,
     wizard_state,
     wizards_recovered,
+    _refusing_delete,
 )
 
 
@@ -102,6 +105,8 @@ R2, R3, R4 = round_id(PRO, 2), round_id(PRO, 3), round_id(PRO, 4)
 AM_CALENDAR_MESSAGE = 6002
 CANCELLED = "✅ Season cancelled."
 SUCCESS = "`Admin` (`<@77>`) | /season cancel | Success"
+#: What opens the line of a cancellation whose last save was discarded.
+INCOMPLETE = "`Admin` (`<@77>`) | /season cancel | Incomplete"
 REFUSAL = "⛔ `/season cancel` refused for `Admin` (`<@77>`) — "
 NOT_NOTIFIED = "⚠️ **Not notified**"
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
@@ -298,6 +303,10 @@ def _log_lines(league: Any) -> list[str]:
 
 def _success_lines(league: Any) -> list[str]:
     return [line for line in _log_lines(league) if SUCCESS in line]
+
+
+def _incomplete_lines(league: Any) -> list[str]:
+    return [line for line in _log_lines(league) if INCOMPLETE in line]
 
 
 def _refusal_lines(league: Any) -> list[str]:
@@ -684,6 +693,103 @@ async def test_a_discarded_calendar_repost_is_named_when_the_season_s_end_is_dis
         f"\n  not notified: {CALENDAR_DISCARDED_NOT_ENDED}" in line for line in _log_lines(league)
     ), _log_lines(league)
     assert await _status(league) == "ACTIVE"
+
+
+@pytest.mark.parametrize("ended", [
+    pytest.param(True, id="the season ended"),
+    pytest.param(False, id="the last save discarded too"),
+])
+@pytest.mark.parametrize("in_parts", [
+    pytest.param(False, id="a forecast in one message"),
+    pytest.param(True, id="the earlier part of a forecast in two"),
+])
+async def test_a_discarded_deletion_of_a_forecast_is_named_once(tmp_path, in_parts, ended):
+    """Weather is on and test mode off. Pro's round 3 has its Phase 1 forecast up: as 8101 alone,
+    or in two messages, 8100 then 8101. Discord refuses to delete 8101, or in two messages the
+    earlier 8100. The season is cancelled, the queue stops at that deletion, and a league admin
+    discards it. The season ends cancelled; or its last save fails and is discarded too, leaving
+    it not cancelled. Either way the message is named once, under Not notified, with its link, in
+    the reply and in the closing line (Success, or Incomplete), and never again as something not
+    done."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    refused, link = 8101, f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101"
+    if in_parts:
+        refused, link = 8100, f"https://discord.test/{PRO_CH.forecast}/8100"
+        await league.write(
+            "UPDATE forecast_messages SET message_ids = '[8100, 8101]' WHERE message_id = 8101"
+        )
+        forecast = league.channel(PRO_CH.forecast)
+        forecast.seed(8100, "Phase 1 forecast, first part")
+        _refusing_delete(league, forecast.messages[8100])
+    league.undeletable.add(refused)
+    interaction = await _asked(league)
+
+    with nullcontext() if ended else _failing("cancel_season_on"):
+        await run_queue(league.bot)
+        assert await _stopped_name(league) == (
+            "delete_forecast_part" if in_parts else "delete_forecast")
+        await discard_job(league.bot)
+        if not ended:
+            assert await _stopped_at(league) == ("end", None)
+            await discard_job(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert await _status(league) == ("CANCELLED" if ended else "ACTIVE")
+    named = f"**Pro** — forecast: 1 message could not be deleted and must be removed by hand ({link})"
+    told = reply(interaction)
+    assert (CANCELLED if ended else END_DISCARDED) in told
+    assert _not_notified(told).count(named) == 1
+    assert NOT_EVERYTHING not in told
+    [line] = _success_lines(league) if ended else _incomplete_lines(league)
+    assert line.count(f"\n  not notified: {named}") == 1
+    assert "not done:" not in line
+
+
+async def test_a_driver_s_roles_not_taken_back_are_named_when_the_season_s_end_is_discarded_too(
+    tmp_path,
+):
+    """The drivers hold their roles. The season is cancelled, Discord refuses to take back
+    Lewis's, and a league admin discards the job; the save recording the season's end then fails,
+    and is discarded too. The season is not cancelled, and the reply, under Not everything could
+    be done, and the log's Incomplete line name Lewis's roles to remove by hand."""
+    league = await ongoing_league(tmp_path, held=True)
+    league.revoke_fails[LEWIS] = _forbidden()
+    interaction = await _asked(league)
+
+    with _failing("cancel_season_on"):
+        await run_queue(league.bot)
+        assert await _stopped_at(league) == ("revoke_roles", LEWIS)
+        await discard_job(league.bot)
+        assert await _stopped_at(league) == ("end", None)
+        await discard_job(league.bot)
+
+    assert await _status(league) == "ACTIVE"
+    assert END_DISCARDED in reply(interaction)
+    assert _not_done(reply(interaction)) == [ROLES_KEPT]
+    [line] = _incomplete_lines(league)
+    assert line.count(f"\n  not done: {_logged(ROLES_KEPT)}") == 1
+
+
+async def test_the_check_in_of_a_round_called_off_is_written_when_the_season_s_end_is_discarded(
+    tmp_path,
+):
+    """Pro's round 3, not yet run, has its check-in call up. The season is cancelled and the call
+    comes down; then the save recording the season's end fails, and a league admin discards it,
+    the only job discarded. The log's Incomplete line carries round 3's check-in, which no later
+    cancellation could write, its call being gone."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _asked(league)
+
+    with _failing("cancel_season_on"):
+        await run_queue(league.bot)
+        assert await _stopped_at(league) == ("end", None)
+        await discard_job(league.bot)
+
+    assert await _status(league) == "ACTIVE"
+    assert not set(CALL_MESSAGES) & set(league.channel(PRO_CH.checkin).messages)
+    [line] = _incomplete_lines(league)
+    assert line.count(CHECKIN_R3) == 1
 
 
 async def test_a_submission_channel_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
@@ -1319,6 +1425,46 @@ async def test_each_call_of_a_round_called_off_comes_down_and_its_check_in_is_wr
     assert CHECKIN_R3 in line
 
 
+async def test_a_raced_round_s_call_comes_down_with_its_season(tmp_path):
+    """Pro, still running, has its raced round 2 awaiting its verdicts with its check-in call,
+    last notice and distribution announcement up, and round 3, not yet run, with its call up. The
+    season is cancelled: both calls come down, round 2's first, and the log writes round 3's
+    check-in alone."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await whole_call_posted(league, R2, RACED_CALL)
+    await _asked(league)
+
+    await run_queue(league.bot)
+
+    assert [job["payload"]["round_id"] for job in await _jobs(league)
+            if job["name"] == "take_down_call"] == [R2, R3]
+    assert not {*RACED_CALL, *CALL_MESSAGES} & set(league.channel(PRO_CH.checkin).messages)
+    assert await league.rows("SELECT * FROM rsvp_embed_messages") == []
+    [line] = _success_lines(league)
+    assert CHECKIN_R3 in line and "check-in, Pro, Round 2" not in line
+    assert await _status(league) == "CANCELLED"
+
+
+async def test_each_division_s_forecast_is_deleted_after_its_own_note(tmp_path):
+    """Weather is on and test mode off. Pro's round 3 has its Phase 1 forecast (8101) up and Am's
+    round 1 its own (8201). The season is cancelled: each division's forecast channel is sent its
+    note, then its forecast is deleted, Pro's before Am is told; neither forecast is recorded any
+    longer, and the season ends cancelled."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await posted_forecast(league, round_id(AM, 1), 1, 8201)
+    await _asked(league)
+
+    await run_queue(league.bot)
+
+    told = [(kind, cid) if kind == "send" else (kind, mid) for kind, cid, mid in league.events
+            if cid in (PRO_CH.forecast, AM_CH.forecast)]
+    assert told == [("send", PRO_CH.forecast), ("delete", 8101),
+                    ("send", AM_CH.forecast), ("delete", 8201)]
+    assert await league.rows("SELECT * FROM forecast_messages") == []
+    assert await _status(league) == "CANCELLED"
+
+
 async def test_an_empty_open_submission_is_closed_in_the_first_save_and_its_channel_deleted_first_after_it(
     tmp_path,
 ):
@@ -1732,12 +1878,12 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
 ):
     """The season ongoing under test mode, with Pro's Phase 1 forecast of round 3 (8101) standing
     in Pro's forecast channel, and Discord refusing to delete it. Admin 77 cancels the season and
-    the queue runs: `flush_forecasts` plans the forecast's deletion, and the queue stops at it. A
-    league admin discards it: the season is cancelled, and the reply's Not everything section and
-    the closing line name it word for word as 'The Phase 1 forecast of round 3 could not be
-    deleted: delete it by hand (<the message's link>).', as a season's end does, though a round's
-    cancellation subscribes a forecast deletion of its own (#757)."""
-    league = await ongoing_league(tmp_path, test_mode=True)
+    the queue runs: Pro's forecast note is posted, and the queue stops at the forecast's deletion,
+    before the clearing of the forecasts posted under test mode (`flush_forecasts`). A league
+    admin discards it once: the clearing does not ask for it again, the season is cancelled, and
+    the forecast is named exactly once in the reply and in the closing line, under Not notified,
+    with its link, and nothing is listed as not done."""
+    league = await ongoing_league(tmp_path, weather=True, test_mode=True)
     await posted_forecast(league, R3, 1, 8101)
     league.undeletable.add(8101)
     interaction = await _asked(league)
@@ -1745,19 +1891,75 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
     await run_queue(league.bot)
     assert await _stopped_name(league) == "delete_forecast"
     assert 8101 in league.channel(PRO_CH.forecast).messages
+    assert league.texts(PRO_CH.forecast) == [SEASON_FORECAST]
+    assert [job["done_at"] for job in await _jobs(league)
+            if job["name"] == "flush_forecasts"] == [None]
 
     await discard_job(league.bot)
-    await run_queue(league.bot)
 
+    assert await _stopped_name(league) is None
     assert await _status(league) == "CANCELLED"
+    assert [name for name, _key in await _names(league)].count("delete_forecast") == 1
     named = (
-        "The Phase 1 forecast of round 3 could not be deleted: delete it by hand "
-        f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)."
+        "**Pro** — forecast: 1 message could not be deleted and must be removed by hand "
+        f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)"
     )
     assert CANCELLED in reply(interaction)
-    assert named in _not_done(reply(interaction))
+    assert _not_notified(reply(interaction)) == [named]
+    assert NOT_EVERYTHING not in reply(interaction)
     [line] = _success_lines(league)
-    assert f"  not done: {_logged(named)}" in line
+    assert line.count(f"\n  not notified: {named}") == 1
+    assert "not done:" not in line
+
+
+@pytest.mark.parametrize("refused", [
+    pytest.param(False, id="deleted"), pytest.param(True, id="refused and discarded"),
+])
+async def test_the_test_mode_clearing_still_deletes_a_finished_division_s_forecast(
+    tmp_path, refused,
+):
+    """The season ongoing under test mode with weather on: Pro is still racing, its round 3's
+    Phase 1 forecast (8101) up, and Am has finished, its round 4's Phase 3 forecast (8203) still
+    up. The season is cancelled: Pro's forecast is deleted straight after Pro's note, and Am,
+    which is told nothing, has its forecast deleted by the clearing of the forecasts posted under
+    test mode. Or Discord refuses to delete Am's, and a league admin discards it: the season still
+    ends cancelled, and the forecast is named once, with its link, under Not everything could be
+    done in the reply and as not done in the closing line."""
+    league = await ongoing_league(tmp_path, weather=True, test_mode=True)
+    await _am_finished(league)
+    await posted_forecast(league, R3, 1, 8101)
+    await posted_forecast(league, round_id(AM, 4), 3, 8203)
+    if refused:
+        league.undeletable.add(8203)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    if refused:
+        assert await _stopped_name(league) == "delete_forecast"
+        await discard_job(league.bot)
+
+    assert await _stopped_name(league) is None
+    assert await _status(league) == "CANCELLED"
+    of_forecasts = ("notify_forecast", "delete_forecast", "flush_forecasts")
+    assert [(job["name"], job["payload"].get("message_id")) for job in await _jobs(league)
+            if job["name"] in of_forecasts] == [
+        ("notify_forecast", None), ("delete_forecast", 8101),
+        ("flush_forecasts", None), ("delete_forecast", 8203),
+    ]
+    assert 8101 not in league.channel(PRO_CH.forecast).messages
+    assert (8203 in league.channel(AM_CH.forecast).messages) == refused
+    assert league.texts(AM_CH.forecast) == []
+    told = reply(interaction)
+    assert CANCELLED in told and NOT_NOTIFIED not in told
+    [line] = _success_lines(league)
+    if not refused:
+        assert NOT_EVERYTHING not in told
+        assert "not done:" not in line
+        return
+    named = ("The Phase 3 forecast of round 4 could not be deleted: delete it by hand "
+             f"(https://discord.com/channels/{SERVER_ID}/{AM_CH.forecast}/8203).")
+    assert _not_done(told) == [named]
+    assert line.count(f"\n  not done: {_logged(named)}") == 1
 
 
 # ── A signup channel's notice, before its lock (F2) ─────────────────────────────────

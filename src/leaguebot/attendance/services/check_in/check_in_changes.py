@@ -50,7 +50,8 @@ DELETE_MESSAGE = "delete_message"
 MARK_CLEARED = "mark_cleared"
 #: The job the amendment plans to take a standing check-in down a day after the round.
 CLEAN_UP_CHECK_IN = "clean_up_check_in"
-#: Taking a round's call down when a cancellation calls the round off (`take_down_steps`).
+#: Taking a round's call down when the round, its division or its season is cancelled
+#: (`take_down_steps`).
 TAKE_DOWN_CALL = "take_down_call"
 
 
