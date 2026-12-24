@@ -782,8 +782,8 @@ It asks first, in a message only you can see, naming the season: press **🗑️
 > in; the season is not yet marked cancelled, so its channels stay readable while it is announced. Each
 > channel closed is deleted, each division is told by its modules (the check-in channel, the forecast
 > and results channels, the latest standings and attendance sheet posted again, and the calendar reposted with the rounds struck through), each call comes
-> down, the season's roles are revoked, the signup window is closed, and test mode's forecasts are
-> cleared. Last, **in a second save**, every driver gets a history entry for each division they took
+> down, each forecast and mystery round's notice standing is deleted, the season's roles are revoked,
+> the signup window is closed, and test mode's forecasts are cleared. Last, **in a second save**, every driver gets a history entry for each division they took
 > part in, marked as cancelled, every driver returns to Not Signed Up, those who never raced are
 > deleted, test mode is switched off and the season is marked cancelled; then each driver returned has
 > their signup channel closed or their driver role taken back. Any job that fails stops the
