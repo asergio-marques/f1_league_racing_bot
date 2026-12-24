@@ -123,7 +123,6 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
                  id="called off, Phase 1 and 2 out"),
     pytest.param(
         SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out",
-        marks=pytest.mark.xfail(strict=True, reason="#918: a mystery round's notice is called a forecast"),
     ),
     pytest.param(SCOPE_ROUND, True, {1: 8101}, [], id="not held, Phase 1 out"),
     pytest.param(SCOPE_DIVISION, False, {}, [], id="division, nothing out"),
@@ -132,7 +131,6 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     ),
     pytest.param(
         SCOPE_DIVISION, False, {0: 8100}, [8100], id="division, mystery notice out",
-        marks=pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion"),
     ),
     pytest.param(
         SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
