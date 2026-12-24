@@ -265,8 +265,7 @@ season's end (`season_end_steps`), with its own words for it left undone.
 The flush skips every forecast, by its message, that the same change has already planned a deletion
 for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts of the divisions it tells
 with their notices, and one a league admin discards keeps its record, so the flush would otherwise plan it
-again, stop the queue a second time for one message and name it twice. *Rejected:* dropping the
-record as a deletion is discarded, which would lose the only trace of a message still standing.
+again, stop the queue a second time for one message and name it twice.
 
 A phase draws once: the change is not repeatable, its key is `weather.forecast:<round>:<phase>`, and
 its check drops a second ask as not due once the draw stands. The change's check and the steps'

@@ -413,8 +413,7 @@ round not called off is marked `raced`: it reads no record of the check-in and i
 (`rounds.checkin_cleared`), as the clean-up a day after the round would. A round called off earlier
 also arrives as not called off; attendance asks core (`round_facts_on`, on the save's connection)
 and passes it over, leaving any call of it standing, so that a take-down discarded at its own
-cancellation is not planned again. *Rejected:* attendance finding the division's rounds itself,
-which would give the hook two meanings of the rounds it is handed.
+cancellation is not planned again. *Rejected:* attendance finding the division's rounds itself.
 
 ### Settings are `Setting` changes
 
