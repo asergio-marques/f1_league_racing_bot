@@ -30,7 +30,7 @@ async def _seed(
     called_off: bool = False,
 ) -> None:
     """Round 1 (Bahrain, Division A) of the active season, with attendance on or off and its last
-    notice sent *last_notice_hours* before the deadline (0: never sent). Its check-in call stands
+    notice sent *last_notice_hours* before the race (0: never sent). Its check-in call stands
     where *call* is set, with its last notice sent, its deadline marked as run or its announcement
     posted as given; its check-in is taken down where *cleared* is set; and each change kind in
     *in_hand* is asked of the change queue for the round and not yet run. The round is called off
