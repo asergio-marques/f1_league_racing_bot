@@ -187,8 +187,9 @@ async def forecast_deletes_on(
     mystery round's notice, still stands for one round (*round_id* and *phases* given); the flush
     when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
     (neither given); a round's cancellation, for every one that round has (*round_id* alone); a
-    module's switch-off, for every one the rounds of *round_ids* (the live season's, read through
-    core by the caller) have, none where *round_ids* is empty. Each
+    division's and a season's cancellation, for every one the rounds of a division told have
+    (*round_ids*); a module's switch-off, for every one the rounds of *round_ids* (the live
+    season's, read through core by the caller) have; none where *round_ids* is empty. Each
     job carries the round (and its
     number), division, phase and message it was planned for, and deletes that message alone: the
     deletion is a job of the change queue, whose refusal stops it, so nothing is deleted here.

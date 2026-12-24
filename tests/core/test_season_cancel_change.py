@@ -695,7 +695,6 @@ async def test_a_discarded_calendar_repost_is_named_when_the_season_s_end_is_dis
     assert await _status(league) == "ACTIVE"
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a season's cancellation plans no forecast's deletion")
 @pytest.mark.parametrize("ended", [
     pytest.param(True, id="the season ended"),
     pytest.param(False, id="the last save discarded too"),
@@ -1449,7 +1448,6 @@ async def test_a_raced_round_s_call_comes_down_with_its_season(tmp_path):
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a season's cancellation leaves its forecasts posted")
 async def test_each_division_s_forecast_is_deleted_after_its_own_note(tmp_path):
     """Weather is on and test mode off. Pro's round 3 has its Phase 1 forecast (8101) up and Am's
     round 1 its own (8201). The season is cancelled: each division's forecast channel is sent its
@@ -1918,7 +1916,6 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
     assert "not done:" not in line
 
 
-@pytest.mark.xfail(strict=True, reason="#918: only the flush deletes a season's forecasts")
 @pytest.mark.parametrize("refused", [
     pytest.param(False, id="deleted"), pytest.param(True, id="refused and discarded"),
 ])

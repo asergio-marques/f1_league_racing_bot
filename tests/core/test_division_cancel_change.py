@@ -625,7 +625,6 @@ async def test_a_take_down_discarded_with_its_round_is_not_planned_again_with_th
     assert "check-in call" not in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
 async def test_a_forecast_up_is_deleted_after_the_division_s_note(tmp_path):
     """Weather is on and Pro's round 3 has its Phase 1 forecast (8101) up. Pro is cancelled: its
     forecast channel is sent the division's note, then 8101 is deleted and no longer recorded,
@@ -646,7 +645,6 @@ async def test_a_forecast_up_is_deleted_after_the_division_s_note(tmp_path):
     assert "Not notified" not in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
 async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
     tmp_path,
 ):
@@ -675,7 +673,6 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
     assert line.count(f"\n  not notified: {named}") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation leaves its forecasts posted")
 @pytest.mark.parametrize("status, not_held", [
     pytest.param("AWAITING_REPORT_VERDICTS", 0, id="raced"),
     pytest.param("CANCELLED", 1, id="ended as not held"),

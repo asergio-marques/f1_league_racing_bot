@@ -10,12 +10,14 @@ fault of the bot's own is raised as it is.
 
 `notices_on` is weather's subscriber to core's `cancellation_notices` hook, handing back the job
 (`notify_forecast_steps`'s `NOTIFY_FORECAST`) that posts this note for the division told, inside
-the save that calls it. For a round called off it is planned there only where a forecast, or a
-mystery round's notice, stands, followed by the deletion of each (`DELETE_FORECAST`, named by its
-`call_target` so that one a league admin discards is named for deletion by hand); with none
-standing nothing is planned, and the round's kept Phase 1 timer posts the note at the moment the
-forecast would have come (`forecast_changes`). The note's record marks the round's note given
-(`rounds.cancellation_note_given`), which is what tells that timer it has nothing to post. The job
+the save that calls it, followed by the deletion of each forecast, or mystery round's notice,
+standing there (`DELETE_FORECAST`, named by its `call_target` so that one a league admin discards
+is named for deletion by hand). A division's and a season's cancellation take down every one of the
+division's rounds, raced and not held included. For a round called off the note is planned there
+only where a forecast or notice stands; with none standing nothing is planned, and the round's
+kept Phase 1 timer posts the note at the moment the forecast would have come
+(`forecast_changes`). That note's record marks the round's note given
+(`rounds.cancellation_note_given`), which is what tells the timer it has nothing to post. The job
 itself reads its division from its own payload (`division_id`,
 `division_name`, `season_id`, and a round's `round_number`, `track_name`), through *seasons*, and
 drops itself, as it runs, where weather is off.
@@ -111,6 +113,27 @@ def note_job(scope: str, target: dict[str, Any], *, called_off: bool = False) ->
     })
 
 
+async def _deletions_on(
+    db: aiosqlite.Connection,
+    division_name: str,
+    *,
+    keep_notice_given: bool = False,
+    **of,
+) -> tuple[PlannedStep, ...]:
+    """One deletion for each forecast, or mystery round's notice, standing for the rounds *of*
+    names (`forecast_deletes_on`'s `round_id` or `round_ids`), read on *db*. Each carries
+    *division_name* and `call_target`, by which core's `not_notified` names one a league admin
+    discards. *keep_notice_given* leaves a mystery round's notice recorded as given once it is
+    deleted."""
+    return tuple(
+        PlannedStep(step.name, {
+            **step.payload, "division_name": division_name, "call_target": "forecast",
+            **({"keep_notice_given": True} if keep_notice_given else {}),
+        })
+        for step in await forecast_cleanup_service.forecast_deletes_on(db, **of)
+    )
+
+
 async def notices_on(
     db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
@@ -122,28 +145,31 @@ async def notices_on(
     read back by `notify_forecast_steps`. Planned after the rounds-called-off modules'
     `with_division` steps, as the forecast note is today.
 
-    A division's or a season's note, and that of a round ended as not held, is always planned. A
-    round called off is told at once only where a forecast, or a mystery round's notice, stands: the
-    note first, then the deletion of each, as attendance's notice goes before the call it takes
-    down. With none standing nothing is planned, and the round's kept Phase 1 timer posts the note
-    at the forecast's moment. Reads on *db*, the save's connection; judges nothing by *now*."""
-    deletions: tuple[PlannedStep, ...] = ()
-    if scope == SCOPE_ROUND:
+    The note comes first, then the deletion of each forecast, or mystery round's notice, standing,
+    as attendance's notice goes before the call it takes down. A division's or a season's note is
+    always planned, and deletes what stands for any of the division's rounds, raced or ended as
+    not held included, without waiting for the day after its start; a notice deleted so stays
+    recorded as given. A round ended as not held by itself plans the note alone. A round called
+    off is told at once only where something stands: with nothing standing nothing is planned, and
+    the round's kept Phase 1 timer posts the note at the forecast's moment. Reads on *db*, the
+    save's connection; judges nothing by *now*."""
+    division_name = target["division_name"]
+    called_off = False
+    if scope != SCOPE_ROUND:
+        deletions = await _deletions_on(
+            db, division_name, keep_notice_given=True,
+            round_ids=await season_service.division_rounds_on(db, int(target["division_id"])),
+        )
+    else:
+        deletions = ()
         facts = await season_service.round_facts_on(db, int(target["round_id"]))
         if facts is not None and not facts.not_held:
-            deletions = tuple(
-                PlannedStep(step.name, {
-                    **step.payload, "division_name": target["division_name"],
-                    "call_target": "forecast",
-                })
-                for step in await forecast_cleanup_service.forecast_deletes_on(
-                    db, round_id=facts.round_id
-                )
-            )
+            deletions = await _deletions_on(db, division_name, round_id=facts.round_id)
             if not deletions:
                 return CancellationNotices()
+            called_off = True
     return CancellationNotices(
-        after_with_division=(note_job(scope, target, called_off=bool(deletions)), *deletions)
+        after_with_division=(note_job(scope, target, called_off=called_off), *deletions)
     )
 
 

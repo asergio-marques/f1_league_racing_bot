@@ -167,7 +167,7 @@ def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
 
 def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
     """Sign weather's steps up to the hook the steps a cancellation plans are read through: its
-    forecast note, and the two deletions a round's cancellation plans for the forecasts standing."""
+    forecast note, and the two deletions a cancellation plans for the forecasts standing."""
     from leaguebot.weather.services import cancellation_notice, forecast_changes
 
     bot.cancellation_steps.subscribe(partial(

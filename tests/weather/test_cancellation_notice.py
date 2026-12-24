@@ -129,7 +129,6 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     pytest.param(SCOPE_DIVISION, False, {}, [], id="division, nothing out"),
     pytest.param(
         SCOPE_DIVISION, False, {1: 8101}, [8101], id="division, Phase 1 out",
-        marks=pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion"),
     ),
     pytest.param(
         SCOPE_DIVISION, False, {0: 8100}, [8100], id="division, mystery notice out",
@@ -137,7 +136,6 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     ),
     pytest.param(
         SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
-        marks=pytest.mark.xfail(strict=True, reason="#918: a season's cancellation plans no deletion"),
     ),
 ])
 async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_stands(
@@ -180,7 +178,6 @@ async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_s
         assert step.payload["call_target"] == ("mystery round notice" if 0 in out else "forecast")
 
 
-@pytest.mark.xfail(strict=True, reason="#918: a division's cancellation plans no deletion")
 async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_rounds_alone(tmp_path):
     """Pro's round 1 ended as not held twenty hours ago and its Phase 3 forecast (8083) is still
     up; its round 2 was raced six hours ago with its own (8093) up; its round 3 is recorded
