@@ -749,7 +749,7 @@ async def _first_waiting_behind_a_blocker(league: Any) -> int:
 async def test_a_second_cancel_of_the_round_is_refused_at_once_naming_the_job(tmp_path, first):
     league = await ongoing_league(tmp_path, attendance=True)
     job = await first(league)
-    asked = len(await change_rows(league.db_path))
+    asked = len(await cancellation_changes(league))
 
     second = await _asked(league)
 
@@ -758,7 +758,7 @@ async def test_a_second_cancel_of_the_round_is_refused_at_once_naming_the_job(tm
         "press Retry or Discard on its notice in the log channel."
     )
     assert len(_refusal_lines(league)) == 1
-    assert len(await change_rows(league.db_path)) == asked
+    assert len(await cancellation_changes(league)) == asked
 
 
 async def test_a_round_cancel_while_its_division_s_cancellation_is_in_hand_is_refused_naming_the_job(
