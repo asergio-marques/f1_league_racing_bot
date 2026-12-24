@@ -692,7 +692,7 @@ async def test_the_attendance_configuration_is_reviewed(db_path):
 
     public = _public(messages)
     assert "RSVP notice: 5 day(s) before race" in public
-    assert "Last notice: 24h before deadline" in public
+    assert "Last notice: 24h before race" in public
     assert "No-show penalty: 3 pt(s)" in public
 
 
