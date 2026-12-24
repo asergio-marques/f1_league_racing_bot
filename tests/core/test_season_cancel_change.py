@@ -1918,6 +1918,57 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
     assert "not done:" not in line
 
 
+@pytest.mark.xfail(strict=True, reason="#918: only the flush deletes a season's forecasts")
+@pytest.mark.parametrize("refused", [
+    pytest.param(False, id="deleted"), pytest.param(True, id="refused and discarded"),
+])
+async def test_the_test_mode_clearing_still_deletes_a_finished_division_s_forecast(
+    tmp_path, refused,
+):
+    """The season ongoing under test mode with weather on: Pro is still racing, its round 3's
+    Phase 1 forecast (8101) up, and Am has finished, its round 4's Phase 3 forecast (8203) still
+    up. The season is cancelled: Pro's forecast is deleted straight after Pro's note, and Am,
+    which is told nothing, has its forecast deleted by the clearing of the forecasts posted under
+    test mode. Or Discord refuses to delete Am's, and a league admin discards it: the season still
+    ends cancelled, and the forecast is named once, with its link, under Not everything could be
+    done in the reply and as not done in the closing line."""
+    league = await ongoing_league(tmp_path, weather=True, test_mode=True)
+    await _am_finished(league)
+    await posted_forecast(league, R3, 1, 8101)
+    await posted_forecast(league, round_id(AM, 4), 3, 8203)
+    if refused:
+        league.undeletable.add(8203)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    if refused:
+        assert await _stopped_name(league) == "delete_forecast"
+        await discard_job(league.bot)
+
+    assert await _stopped_name(league) is None
+    assert await _status(league) == "CANCELLED"
+    of_forecasts = ("notify_forecast", "delete_forecast", "flush_forecasts")
+    assert [(job["name"], job["payload"].get("message_id")) for job in await _jobs(league)
+            if job["name"] in of_forecasts] == [
+        ("notify_forecast", None), ("delete_forecast", 8101),
+        ("flush_forecasts", None), ("delete_forecast", 8203),
+    ]
+    assert 8101 not in league.channel(PRO_CH.forecast).messages
+    assert (8203 in league.channel(AM_CH.forecast).messages) == refused
+    assert league.texts(AM_CH.forecast) == []
+    told = reply(interaction)
+    assert CANCELLED in told and NOT_NOTIFIED not in told
+    [line] = _success_lines(league)
+    if not refused:
+        assert NOT_EVERYTHING not in told
+        assert "not done:" not in line
+        return
+    named = ("The Phase 3 forecast of round 4 could not be deleted: delete it by hand "
+             f"(https://discord.com/channels/{SERVER_ID}/{AM_CH.forecast}/8203).")
+    assert _not_done(told) == [named]
+    assert line.count(f"\n  not done: {_logged(named)}") == 1
+
+
 # ── A signup channel's notice, before its lock (F2) ─────────────────────────────────
 
 
