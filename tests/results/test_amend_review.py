@@ -480,7 +480,6 @@ async def test_the_panel_does_not_refuse_the_button():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#922: the approval does not carry what its panel listed")
 async def test_approving_asks_the_queue_for_the_season_s_approval():
     """One ask, of the points approval's kind, naming the season by id and number and the staged
     changes the panel listed, so that nothing else is approved (#922), through

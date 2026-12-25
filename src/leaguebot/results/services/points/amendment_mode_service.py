@@ -12,9 +12,10 @@ hands them, commit nothing, and answer what they did as a `Saved`: whether anyth
 the audit entries the queue saves with it. A request for what the store already holds changes
 nothing, leaves the modified flag as it stood and records nothing. That the mode is on, that the
 season is the live one and that no approval is in hand are the settings' checks to judge, not the
-writers'. `review_panel` composes the text of `/results amend review`'s panel: the change's diff,
+writers'. `review_panel` composes `/results amend review`'s panel: the text (the change's diff,
 attendance's warning of the sanctions approving would apply, what keeps it from being approved,
-and the hold of an open round amendment.
+and the hold of an open round amendment) and the staged changes that diff lists, which are all an
+approval of the panel may install.
 """
 from __future__ import annotations
 
@@ -147,13 +148,16 @@ async def get_modification_store_diff(db_path: str, season_id: int) -> str:
     """
     async with get_connection(db_path) as db:
         changes = await staged_points_changes_on(db, season_id)
+    return _diff_text(tuple(changes.lines()))
 
-    lines = list(changes.lines())
-    if not lines:
+
+def _diff_text(listed: tuple[str, ...]) -> str:
+    """The diff of the staged changes *listed*, one line each, as the review shows it."""
+    if not listed:
         return "No changes in modification store."
-    count = len(lines)
+    count = len(listed)
     header = f"**{count} change{'s' if count != 1 else ''} staged:**"
-    return header + "\n" + "\n".join(lines)
+    return header + "\n" + "\n".join(listed)
 
 
 class ApprovalDivision(NamedTuple):
@@ -216,11 +220,20 @@ def review_about(season_id: int) -> str:
     return f"results.amend.review:{season_id}"
 
 
+class ReviewPanel(NamedTuple):
+    """The amend review panel as drawn."""
+
+    text: str
+    #: The staged changes' lines, from the one read the text's diff is written from: all an
+    #: approval of this panel may install (`points_amendment_change`).
+    listed: tuple[str, ...]
+
+
 async def review_panel(
     db_path: str, season: Season, *, bot: LeagueBot, module_service: ModuleService,
     attendance: AttendanceAfterReview, drawing: ImageDrawing,
-) -> str | None:
-    """The text of the amend review panel, or None where the season is not in amendment mode.
+) -> ReviewPanel | None:
+    """The amend review panel, or None where the season is not in amendment mode.
 
     The staged changes' diff, attendance's warning of the sanctions approving would apply, then
     what would refuse an approval, each shown while a manager
@@ -234,7 +247,9 @@ async def review_panel(
     if state is None or not state.amendment_active:
         return None
 
-    diff = await get_modification_store_diff(db_path, season.id)
+    async with get_connection(db_path) as db:
+        listed = tuple((await staged_points_changes_on(db, season.id)).lines())
+    diff = _diff_text(listed)
 
     warning = await _sanction_warning_on(db_path, season.id, attendance)
     if warning:
@@ -299,7 +314,7 @@ async def review_panel(
             "\n\n\u23f8\ufe0f **These changes cannot be approved yet.** " + held_text(held)
         )
 
-    return diff
+    return ReviewPanel(diff, listed)
 
 
 async def _state_on(db: aiosqlite.Connection, season_id: int) -> tuple[bool, bool]:

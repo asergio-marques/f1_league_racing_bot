@@ -503,10 +503,7 @@ async def _cannot_post(league: Any) -> None:
     pytest.param(_round_amended, {},
                  "⏸️ Not approved yet. Round 3 of **Pro** is being amended in <#706>.", None,
                  id="round-amendment-open"),
-    pytest.param(_staged_again, {}, NOT_AS_LISTED, None, id="staged-since-drawn",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#922: an approval installs what is staged, not what its panel listed")),
+    pytest.param(_staged_again, {}, NOT_AS_LISTED, None, id="staged-since-drawn"),
     pytest.param(_as_drawn, {"staged": {1: 26, 2: 30}}, OUT_OF_ORDER, ORDERING_ERROR,
                  id="out-of-order"),
     pytest.param(_undeliverable, {}, NOT_PUBLISHED,
@@ -577,10 +574,7 @@ async def _cancelled_results_lost(league: Any) -> None:
     pytest.param(_live_channel_lost, NOT_PUBLISHED, id="live-channel-lost"),
     pytest.param(_cancelled_results_lost, NOT_PUBLISHED, id="cancelled-results-lost"),
     pytest.param(_mode_off, MODE_OFF, id="mode-off-written-directly"),
-    pytest.param(_staged_again, NOT_AS_LISTED, id="staged-again-written-directly",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#922: an approval installs what is staged, not what its panel listed")),
+    pytest.param(_staged_again, NOT_AS_LISTED, id="staged-again-written-directly"),
 ])
 async def test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on(
     tmp_path, setup, expected,

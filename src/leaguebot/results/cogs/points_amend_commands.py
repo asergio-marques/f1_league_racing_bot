@@ -64,8 +64,9 @@ class _AmendReviewView(AskOnConfirmView):
     """The amend review's panel: approve the staged changes, or keep them staged.
 
     The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`):
-    **📝 Approve the changes** closes the panel and asks the season's approval, and **Keep it**
-    and a lapse change nothing, are recorded and close it in place.
+    **📝 Approve the changes** closes the panel and asks the season's approval of the changes the
+    panel listed (*listed*), and **Keep it** and a lapse change nothing, are recorded and close it
+    in place.
 
     **A league admin's**, as the command that posts it is, and sent only to them. The panel is
     bound to the follow-up that carries it, so that its own text is what is replaced: the
@@ -82,6 +83,7 @@ class _AmendReviewView(AskOnConfirmView):
         output_router: OutputRouter,
         what: str,
         season: Season,
+        listed: tuple[str, ...],
     ) -> None:
         super().__init__(
             change_queue=change_queue,
@@ -89,7 +91,11 @@ class _AmendReviewView(AskOnConfirmView):
             member=member,
             what=what,
             question_kind=POINTS_AMENDMENT,
-            payload={"season_id": season.id, "season_number": season.season_number},
+            payload={
+                "season_id": season.id,
+                "season_number": season.season_number,
+                "listed": list(listed),
+            },
             about=review_about(season.id),
             confirm_label="\U0001f4dd Approve the changes",
             kept_text=_AMEND_REVIEW_KEPT,
@@ -411,12 +417,12 @@ class PointsAmendCommands(ResultsSubgroup):
         if season is None:
             return
 
-        diff = await review_panel(
+        panel = await review_panel(
             self.bot.db_path, season, bot=self.bot, module_service=self.bot.module_service,
             attendance=self.bot.attendance_after_review,
             drawing=as_image_drawing(self.bot.image_drawing),
         )
-        if diff is None:
+        if panel is None:
             await refuse(
                 interaction, "\u274c Amendment mode is not active.", what=describe(interaction)
             )
@@ -428,10 +434,11 @@ class PointsAmendCommands(ResultsSubgroup):
             output_router=self.bot.output_router,
             what=describe(interaction),
             season=season,
+            listed=panel.listed,
         )
         # Nothing is cut (#722): a panel too long for one message goes in as many as it needs, the
         # buttons and the question on the last, which is the one the panel closes in place.
-        *earlier, last = chunk_message(f"{diff}\n\nApprove these changes? **Keep it** leaves them staged, with amendment mode still on.")
+        *earlier, last = chunk_message(f"{panel.text}\n\nApprove these changes? **Keep it** leaves them staged, with amendment mode still on.")
         for part in earlier:
             await interaction.followup.send(part, ephemeral=True)
         posted = await interaction.followup.send(
