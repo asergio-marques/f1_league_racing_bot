@@ -380,7 +380,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 >
 > **If your league does not put reserves on its lineup, draw none.** A drawing file with no reserve block at all is perfectly good: the picture then never shows reserves, however many your division is carrying, and the bot does not complain — leaving the block out is how you say you do not want it. Ten is only what the shipped file guesses; draw more if your league carries more. What you cannot do is draw *some* and then carry more reserves than you drew room for, which is refused like any other overflow.
 >
-> Teams appear **in the order you added them**. A team you add later takes the next free block, so nothing already on the picture moves; renaming a team does not move it either.
+> Teams appear **alphabetically by full name, ignoring case**. A team you add or rename may therefore stand in another block in the next season's lineup; the team list is fixed while a season has divisions, so nothing already on the picture moves.
 >
 > **Your divisions can differ however you like** — different teams, different numbers of them, different numbers of seats. One drawing file serves them all, and season review no longer asks them to match. It only speaks up when a division has more teams, or a team more drivers, than your drawing has room for, and then it names them.
 

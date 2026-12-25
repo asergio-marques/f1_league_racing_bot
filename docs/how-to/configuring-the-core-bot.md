@@ -246,7 +246,7 @@ Every division you create later is built from this list, each team with **two se
 
 **Each change to the list answers at once** — "Adding **…**", "Removing **…**", "Changing **…**", "Setting the Reserve team's role" — and updates that reply once it has run. It is judged again as it starts, so a role deleted from the server while it waited, a name another team took meanwhile, or a season whose configuration was confirmed meanwhile refuses it then, and a `/team modify` form submitted once the season has reached pending completion is refused. Where a team's role changes, its seated drivers are moved to the new one a driver at a time: the reply counts only those moved in full, and names under **⚠️ Done, but on Discord:** any whose role Discord would not give or take, for you to set by hand. The new role stands either way.
 
-Use `/team list` to see the whole list — each team as *full name — `shorthand` → @role* — and `/team lineup` once drivers are placed.
+Use `/team list` to see the whole list — each team as *full name — `shorthand` → @role* — and `/team lineup` once drivers are placed. Both list the teams alphabetically by full name, ignoring case, the Reserve team last.
 
 ---
 
