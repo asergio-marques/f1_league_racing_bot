@@ -363,9 +363,10 @@ class ConfirmOrKeepView(OneShotView):
     **Its closing words say only that nothing was done from this confirmation**, and claim nothing
     of how things stand, since the same change may have been made another way while the panel
     stood. They are composed here from *again*, what to do again if it is still needed, as a
-    sentence with no full stop ("Run `/signup close` again"), which names what the panel was about
-    where the command or the button alone does not. The lapsed panel says it, and so does the
-    detail beneath the cancel or the lapse in the log, which the open note holds too.
+    sentence with no full stop ("Run `/signup close` again"), which also names the target where
+    the core specification asks for it, as for a round's or a division's cancellation. The lapsed
+    panel says it, and so does the detail beneath the cancel or the lapse in the log, which the
+    open note holds too.
 
     The change is named by *what*, as the log and the queue's notes call it; *named_as_panel* is
     `OneShotView`'s, for a panel no command opened.
