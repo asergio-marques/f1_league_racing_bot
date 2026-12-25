@@ -136,8 +136,8 @@ round's status is core's: results moves it through core's writers (`set_round_st
 `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's tables through core's
 readers (`season_service.round_facts_on` among them). A round's lineup is core's too: results records
 it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, restores a
-saved session's through `restore_to_lineup_on`, and reads it
-through `lineup_owed_on`, `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
+saved session's through `restore_to_lineup_on`, asks of it through `lineup_holds_on` and
+`lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
 
 ### Links, and what stops a delete
 
@@ -321,11 +321,13 @@ The new lineup is on the league lane so that it is taken in order with the chang
 turn is on the round's lane, so it is judged by the lineup saved when it runs: one made past a new
 start while the league lane is stopped is judged by the first lineup, a refusal being seen and Retry
 clearing it. A new lineup can also be taken between a paste's judging and its session's save, most
-plainly while the points configuration is being chosen, so the save puts its drivers back under the
-teams they were judged by (`restore_to_lineup_on`). It does so on the round's lane, the one write of
-a core table a conversation makes, confined to the round in hand. *Rejected:* asking the league lane
-to restore them, which the next session's paste could be judged ahead of; and refusing the save so
-that the paste is sent again, which refuses a paste already accepted.
+plainly while the points configuration is being chosen, so where the lineup no longer holds the
+session's drivers under the teams they were judged by, the save asks the league lane to put them
+back (`restore_to_lineup_on`), the lineup being core's and no conversation's to write. A paste
+judged before that restore runs may be refused a driver it is about to restore, which is seen and
+cleared by pasting again; the cross-session check keeps a driver from a second team meanwhile.
+*Rejected:* refusing the save so that the paste is sent again, which refuses a paste already
+accepted.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
@@ -379,7 +381,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 
 | Kind | Lane | Jobs |
 |---|---|---|
-| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead (results specification, "Submitting round results") |
+| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead (results specification, "Submitting round results") |
 | `results.resubmission.turn` | the round's | as above, with **`save_draft`** in place of the save; the last draft asks `results.resubmission.swap` |
 | `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again (results specification, "Amending a submitted session"). A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
 | `results.review.lock` | the round's | the message deleted; the warning posted, its row saved with its mark; `arm_clear`. Repeatable |
@@ -414,6 +416,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings (where only the latest round's are kept, the latest raced round's alone, which puts the round before back); the notices, with the live attendance sheet posted again by attendance's own subscriber to the same hook, and the latest raced round's standings posted again, dropped where the later-rounds repost already posts that round; the calendar; `ask_close` |
 | `results.submission.close_channel` | `results.submission.all_cancelled` | the closing line and the channel deleted, on the round's lane |
 | `results.amend.stage_one` | the last amendment draft | `names`; **`record_stage_one`**: the round snapshotted, the classification rewritten, points and standings recomputed, nothing posted |
+| `results.submission.lineup` | a session's save, where the round's lineup no longer holds its drivers under the teams they were judged by | **`record`**†: those drivers put back. It posts nothing |
 | `results.amend.prompt` | stage one's save, and the report stage's `close` | a stage's prompt put up, on the amendment's lane |
 | `results.amend.close` | an amendment ending itself (a refused paste, stage one refused) | the channel deleted, on the amendment's lane |
 | `results.standings.kept_apply` | the save of the standings setting where it changed the value, through `ask_apply`, once for each division of the live season | `plan_apply`: the sync's plan of the division's standings (`plan_division_posts`, `standings_only`), which reads the setting; `close`. On the league lane, behind any stopped job as a sync is. Repeatable, its key the division and the value |

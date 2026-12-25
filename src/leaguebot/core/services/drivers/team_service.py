@@ -328,9 +328,10 @@ async def restore_to_lineup_on(
     db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
 ) -> None:
     """Put each driver of *team_of_account*, pairs of (account, team instance), in *round_id*'s
-    lineup under that team, on *db*, committing nothing. For a session being saved, whose drivers
-    were judged by the lineup as it then stood: a new lineup taken while the save waited keeps only
-    the drivers of sessions entered by then, and they are entered now, so they keep those places.
+    lineup under that team, on *db*, committing nothing. For a session entered after a new lineup
+    was taken between its paste's judging and its save: a new lineup keeps only the drivers of the
+    sessions entered by then, and these are entered since, so they keep the places they were judged
+    by.
     Pinned by ``test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup``."""
     await db.executemany(
         "INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id) "
@@ -339,6 +340,23 @@ async def restore_to_lineup_on(
         "DO UPDATE SET team_instance_id = excluded.team_instance_id",
         [(round_id, team_id, str(account)) for account, team_id in team_of_account],
     )
+
+
+async def lineup_holds_on(
+    db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
+) -> bool:
+    """Whether *round_id*'s lineup holds each driver of *team_of_account*, pairs of (account, team
+    instance), under that team, read on *db*."""
+    for account, team_id in team_of_account:
+        cursor = await db.execute(
+            "SELECT 1 FROM round_lineups l "
+            "JOIN driver_accounts a ON a.driver_profile_id = l.driver_profile_id "
+            "WHERE l.round_id = ? AND l.team_instance_id = ? AND a.discord_user_id = ?",
+            (round_id, team_id, str(account)),
+        )
+        if await cursor.fetchone() is None:
+            return False
+    return True
 
 
 #: A round owed a new lineup, as `r`: it awaits its results, its moment has come, and that moment

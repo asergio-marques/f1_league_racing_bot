@@ -39,6 +39,11 @@ submission channel alone. It is due while results is on and core's `lineup_owed_
 round moved again, entered in full or cancelled meanwhile is dropped. It cannot be discarded: the
 round would be judged by the wrong seats.
 
+The same change, handed ``judged_teams``, is what a session's save asks where the lineup was taken
+again after its paste was judged (`submission_turn_change`): its one save puts that session's
+drivers back under the teams they were judged by (core's `restore_to_lineup_on`). The session is
+entered by then, so it is due while the round is there, whatever has become of it.
+
 **`results.submission.restart`** is the start-up's own: a first paste a restart cut short is
 cleared (`clear`: the round's sessions and its submission row, which ends the old conversation, the
 drivers of those sessions first marked to keep their place in the round's lineup), its
@@ -105,6 +110,7 @@ from leaguebot.core.services.drivers.team_service import (
     keep_in_lineup_on,
     lineup_owed_on,
     record_round_lineup_on,
+    restore_to_lineup_on,
 )
 from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, kept_line
 from leaguebot.core.services.seasons.season_service import set_round_status_on
@@ -438,23 +444,30 @@ def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
     """The `results.submission.lineup` change type, for the builder to register.
 
     The payload is ``{"round_id": int}``. *now* is the queue's clock, by which the check, and a
-    Retry, judge that the round's new start has come.
+    Retry, judge that the round's new start has come. A session's save adds ``session_type`` and
+    ``judged_teams``, pairs of (account, team instance), for the restore of those drivers.
     """
 
-    async def owed(db_path: str, round_id: int) -> bool:
+    async def owed(db_path: str, payload: dict[str, Any]) -> bool:
+        round_id = int(payload["round_id"])
         async with get_connection(db_path) as db:
+            if "judged_teams" in payload:
+                return await season_service.round_facts_on(db, round_id) is not None
             return await results_enabled_on(db) and await lineup_owed_on(db, round_id, now())
 
     async def check(ctx: CheckContext) -> Verdict:
-        if not await owed(ctx.db_path, int(ctx.payload["round_id"])):
+        if not await owed(ctx.db_path, ctx.payload):
             return Verdict.not_due("the round is owed no new lineup")
         return Verdict.go()
 
     async def still_owed(ctx: StepContext) -> bool:
-        return await owed(ctx.db_path, int(ctx.payload["round_id"]))
+        return await owed(ctx.db_path, ctx.payload)
 
     async def record(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         round_id = int(ctx.payload["round_id"])
+        if "judged_teams" in ctx.payload:
+            await restore_to_lineup_on(db, round_id, ctx.payload["judged_teams"])
+            return StepResult()
         row = await season_service.round_facts_on(db, round_id)
         if row is None:
             raise LookupError(f"round {round_id} is not there to take a lineup of")
@@ -463,8 +476,19 @@ def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
         )
         return StepResult()
 
-    async def describe_record(_ctx: StepContext) -> str:
+    def named(payload: dict[str, Any]) -> str:
+        if "judged_teams" in payload:
+            return "keeping a session's drivers in a postponed round's lineup"
         return "saving a postponed round's lineup"
+
+    async def describe_record(ctx: StepContext) -> str:
+        return named(ctx.payload)
+
+    def key(payload: dict[str, Any]) -> str:
+        of_round = f"{LINEUP_KIND}:{payload['round_id']}"
+        if "judged_teams" in payload:
+            return f"{of_round}:{payload['session_type']}"
+        return of_round
 
     async def would_be_judged_wrongly(ctx: StepContext) -> str:
         called = await season_service.round_called(ctx.db_path, int(ctx.payload["round_id"]))
@@ -483,8 +507,8 @@ def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
             ),
         },
         check=check,
-        key=lambda payload: f"{LINEUP_KIND}:{payload['round_id']}",
-        doing=lambda _payload: "saving a postponed round's lineup",
+        key=key,
+        doing=named,
         outcome=recorded,
     )
 

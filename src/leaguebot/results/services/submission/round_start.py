@@ -107,8 +107,10 @@ async def ask_round_start(
         async with get_connection(db_path) as db:
             if not await lineup_owed_on(db, round_id, queue.now()):
                 return
+        # A saved session's restore of its drivers is the same kind, and takes no lineup.
         if not any(
-            p.get("round_id") == round_id for p in await unfinished(db_path, (LINEUP_KIND,))
+            p.get("round_id") == round_id and "judged_teams" not in p
+            for p in await unfinished(db_path, (LINEUP_KIND,))
         ):
             await ask_submission_lineup(queue, db_path, round_id)
         return

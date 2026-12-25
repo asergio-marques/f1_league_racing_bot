@@ -84,10 +84,10 @@ comment on `team_instances`).
 with them: it is what the round's results are judged by (core specification, "Rounds"). Its one
 writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
 and in the save that takes a postponed round's lineup at its new start; besides it, only
-`keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives a session's drivers, in the save that
-enters it, the places they were judged by, and a merge moves one. The restore is owed because a
-paste is judged on the round's lane and a new lineup taken on the league's, so one can be taken
-between the two, holding no record of a session not yet entered. The moment is stored beside the
+`keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives the drivers of a session entered
+since the places they were judged by, and a merge moves one. The restore is owed because a paste is
+judged on the round's lane and a new lineup taken on the league's, so one can be taken between the
+two, holding no record of a session not yet entered. The moment is stored beside the
 rows so that a new start can be told from the start already recorded, across restarts and in a
 division with nobody seated.
 

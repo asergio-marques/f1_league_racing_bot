@@ -45,6 +45,12 @@ stops the lane (see `submission_steps.take_down_choice_step`). A press that had 
 queue's first check when the entry came is closed in place by the press itself, not put back
 (see `result_submission_service._ConfigSelectView`).
 
+**A session judged by an earlier lineup hands the league the restore of its drivers.** A new
+lineup can be taken between a paste's judging and its session's save, most plainly while the points
+configuration is being chosen. The lineup is core's and no conversation writes it, so where it no
+longer holds the drivers under the teams they were judged by, the save asks
+`results.submission.lineup` to put them back (a follow-on, ahead of the review's).
+
 **Every session cancelled** hands `results.submission.all_cancelled` to the league (a follow-on of
 the save), which posts each session's cancelled line in the results channel and asks the channel's
 closing back of the round's lane (see `submission_changes`).
@@ -68,7 +74,7 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.core.models.round import RoundFormat
-from leaguebot.core.services.drivers.team_service import TeamService, restore_to_lineup_on
+from leaguebot.core.services.drivers.team_service import TeamService, lineup_holds_on
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue import queue_records, typed_turns
 from leaguebot.framework.services.queue.change_queue import (
@@ -91,7 +97,10 @@ from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.services.points import season_points_service
 from leaguebot.results.services.review import review_open_change
-from leaguebot.results.services.submission.submission_changes import ALL_CANCELLED_KIND
+from leaguebot.results.services.submission.submission_changes import (
+    ALL_CANCELLED_KIND,
+    LINEUP_KIND,
+)
 from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
@@ -167,11 +176,10 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
         season_id=facts.season_id, season_number=facts.season_number,
     )
 
-#: The tables a turn's saves may write. `round_lineups` is core's, written for the round in hand
-#: alone, through `restore_to_lineup_on`.
+#: The tables a turn's saves may write.
 _WRITES = (
     "session_results", "qualifying_session_results", "race_session_results",
-    "round_submission_channels", "resubmission_drafts", "config_choices", "round_lineups",
+    "round_submission_channels", "resubmission_drafts", "config_choices",
 )
 
 ServerConfig = Callable[[], Awaitable[Any]]
@@ -636,7 +644,16 @@ def turn_steps(
             payload["config_name"], int(payload["submitted_by"]), list(payload["rows"]),
             payload["fl_override"], now=now(),
         )
-        await restore_to_lineup_on(db, round_id, payload.get("judged_teams", ()))
+        kept: tuple[FollowOn, ...] = ()
+        judged_teams = payload.get("judged_teams", ())
+        if not await lineup_holds_on(db, round_id, judged_teams):
+            kept = (FollowOn(
+                LINEUP_KIND,
+                {"round_id": round_id, "session_type": session.value,
+                 "judged_teams": judged_teams},
+                f"keeping the drivers of round {payload['round_number']}'s {payload['label']} "
+                "in its lineup",
+            ),)
         if payload["config_name"] is not None:
             await scoring._apply_points_in_tx(
                 db, saved_id, int(payload["season_id"]), str(payload["config_name"]), session
@@ -652,7 +669,9 @@ def turn_steps(
                 POST_PROMPT,
                 {"channel_id": channel_id, "round_id": round_id, "session_type": upcoming.value},
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
+            return StepResult(
+                result={"saved": True}, lines=lines, then=(*then, *taken), follow_ons=kept,
+            )
         entered = await (
             await db.execute(
                 "SELECT id, session_type, status FROM session_results WHERE round_id = ?",
@@ -695,7 +714,7 @@ def turn_steps(
             asked["mark"] = payload["mark"]
         return StepResult(
             result={"saved": True, "review_asked": True}, lines=lines, then=(*then, *taken),
-            follow_ons=(FollowOn(
+            follow_ons=(*kept, FollowOn(
                 review_open_change.KIND, asked,
                 f"the penalty review of round {payload['round_number']}",
             ),),

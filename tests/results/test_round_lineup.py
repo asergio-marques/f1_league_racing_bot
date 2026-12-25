@@ -630,6 +630,59 @@ async def test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_line
     assert await _entered(league, "FEATURE_RACE") == {LEWIS: FERRARI, MAX: FERRARI}
 
 
+async def test_a_restore_the_save_asks_of_the_league_holds_back_no_new_lineup(
+    tmp_path, monkeypatch,
+):
+    """The season has two points configurations attached. Round 3's qualifying is pasted with
+    Lewis and Max at Ferrari, the round is moved a week on, Max is moved to RBR, and the new start
+    comes. The round is moved a week on again, and the configuration is then chosen while the
+    lineup cannot be written: the qualifying is saved, and the league's queue stops at putting Max
+    back. The second new start comes and its lineup is asked beside the stopped restore. Once the
+    fault is lifted, Retry runs both, and Max keeps his place at Ferrari."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from tests.results.test_submission_turn_change import HEAVY, _button, _choice, _two_configs
+
+    league = await _started(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _type(league, league.submission, _qualifying((LEWIS, "Ferrari"), (MAX, "Ferrari")))
+    await _postponed(league)
+    await _moved(MAX, "RBR")(league)
+    await _new_start_comes(league, monkeypatch)
+    await run_queue(league.bot)
+    await _postponed(league)
+    await league.write(
+        "CREATE TRIGGER refuse_the_lineup BEFORE INSERT ON round_lineups "
+        "BEGIN SELECT RAISE(ABORT, 'disk fault'); END"
+    )
+
+    *_, picker = [
+        message for message in league.channel(league.submission).messages.values()
+        if message.view is not None
+        and "Select the points configuration" in str(message.content)
+    ]
+    press = _choice(league, picker)
+    press.channel_id = league.submission
+    press.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
+    await _button(picker, HEAVY).callback(press)
+    await run_queue(league.bot)
+
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: FERRARI, MAX: FERRARI}
+    assert await stopped_job(league.db_path) is not None
+    assert (await _lineup_changes(league))[-1]["lane"] == "league"
+    assert (await _lineup(league))[MAX] == "RBR"
+
+    await _new_start_comes(league, monkeypatch)
+    assert len(await _lineup_changes(league)) == 3
+
+    await league.write("DROP TRIGGER refuse_the_lineup")
+    await retry_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari", NICO: "Reserve"}
+
+
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared(
     tmp_path, monkeypatch,
 ):
