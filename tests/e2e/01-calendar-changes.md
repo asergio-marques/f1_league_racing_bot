@@ -364,7 +364,9 @@ round has started cannot be reached with a round dated years ahead.
         the division role:
         ```
         <@&<Division 1 role id>> ⚠️ **Weather Forecast Invalidated**
-        The configuration for **Suzuka International Racing Course** has been amended by an admin. All previously published forecasts for this round have been invalidated. An updated forecast will be posted automatically.
+        Round 1 (Suzuka International Racing Course) has been amended, and the forecasts posted for it no longer stand.
+        **Track:** Silverstone Circuit → Suzuka International Racing Course
+        An updated forecast will be posted automatically.
         ```
         No forecast is drawn at once: Phase 1's horizon is still five days before a race years
         away.
@@ -385,8 +387,8 @@ round has started cannot be reached with a round dated years ahead.
     - **Reply:** ``⏩ **Phase 1** for **Division 1** — **Suzuka International Racing Course** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - **Posts** (`#d1-weather`): `<@&<Division 1 role id>>` with the Phase 1 picture, headed
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
-      Japan where `resources/league/flags/` holds it, else the packaged fallback flag. The
-      notice of step 17 stays.
+      Japan where `resources/league/flags/` holds it, else the packaged fallback flag; then the
+      notice of step 17 deleted, its updated forecast being up.
     - **Log:** as `08-full-season.md` step 4, with `track: Suzuka International Racing Course`; and
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 1** | Suzuka International Racing Course`
       with its JSON, the two in either order, `"track": "Suzuka International Racing Course"`, `"mu": 0.25, "sigma": 0.07`:
@@ -478,8 +480,8 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         📢 **Round 1 Cancelled: Division 1**
         Round 1 (Suzuka International Racing Course) has been cancelled. No weather forecast will be posted for it.
         ```
-        then the Phase 1 forecast of step 18 deleted, with its picture. The notice of step 17
-        stays: it is no forecast.
+        then the Phase 1 forecast of step 18 deleted, with its picture. No invalidation notice is
+        left in the channel: step 18 deleted it.
       - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is years away, and
         its notes wait for it (step 23).
       - Nothing in `#d1-attendance`, and no standings posted again in `#d1-standings`: no round

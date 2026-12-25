@@ -4,9 +4,9 @@
 Switching weather off mid-season leaves nothing that would ever take its standing forecasts down:
 the switch-off removes the clean-up with the rest of weather's jobs. So the switch-off asks this
 change as a follow-on (`forecasts_withdrawn_follow_on`), and it replaces what stands with one note
-a division, posted first, then deletes every forecast, every part of one and every mystery round
-notice of the live season, raced rounds' included, each from the channel it was posted in. The
-change's jobs are:
+a division, posted first, then deletes every forecast, every part of one, every mystery round
+notice and every invalidation notice of the live season, raced rounds' included, each from the
+channel it was posted in. The change's jobs are:
 
 - `plan_withdrawal`: reads the live season's divisions and their rounds through core, and weather's
   own `forecast_messages` by those round ids alone; for each division with a forecast standing it

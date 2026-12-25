@@ -559,7 +559,10 @@ def _round_change(
         follows the save is planned from that judgement, made when the save runs, and kept with
         it for the arming to read: what each module's part of the save kept (`round_amended`: the
         forecasts it withdraws and those of them that were posted, whether the check-in was
-        reopened and whether a call stood). Planned from `judge`'s instead,
+        reopened and whether a call stood). It keeps ``changed`` too: each field asked whose value
+        differs, as ``[field, old, new]`` in the values stored, for a module to word; a track
+        cleared because the round was made a mystery round was not asked and is not among them.
+        Planned from `judge`'s instead,
         a save tried again after a window passed would withdraw a forecast that now stands, or
         leave a call to a schedule whose moment has gone."""
         if ctx.actor_id is None or ctx.actor_name is None:
@@ -591,6 +594,7 @@ def _round_change(
         division_id = int(row["division_id"])
         stamp = now()
         changed = ""
+        differences: list[list[Any]] = []
         # What is saved is what was judged (`as_saved`): a round made a mystery round names no
         # track, so the track it held goes to none, recorded and written with the rest. The
         # payload keeps what was asked, which `payload_changes` could only write as text.
@@ -621,6 +625,8 @@ def _round_change(
                 raise ValueError(f"Field {field!r} is not amendable")
             if old != new:
                 changed += changed_field_line(field, old, new)
+                if field in asked:
+                    differences.append([field, old, new])
         # What each module's part of the judgement kept for the save: the phases weather withdraws
         # and whether attendance reopens the check-in.
         kept: dict[str, Any] = {}
@@ -631,19 +637,14 @@ def _round_change(
         division = await sole_row(await db.execute(
             "SELECT calendar_message_id FROM divisions WHERE id = ?", (division_id,)
         ))
-        values = as_saved(_round_read(row), asked)
         return StepResult(
             result={
                 **verdict.kept,
                 **kept,
                 "saved": True,
+                "changed": differences,
                 "calendar_posted": bool(division["calendar_message_id"]),
                 "round_number": row["round_number"],
-                "track": (
-                    "Mystery"
-                    if values.get("format", RoundFormat(row["format"])) is RoundFormat.MYSTERY
-                    else values.get("track_name") or row["track_name"] or "Unknown"
-                ),
             },
             lines=(
                 f"{ctx.named} | /round amend | Success\n"
@@ -755,8 +756,9 @@ def _round_change(
         ctx: StepContext, rnd: Round, *, kept: Mapping[str, Any]
     ) -> tuple[PlannedStep, ...]:
         """The clean-ups a day after the round, which the modules plan where that day has come:
-        the forecast (whichever of Phases 1 to 3 still stands, or a mystery round's notice), then
-        the standing check-in call. Read when the arming runs, as the arming reads the round."""
+        the forecast (whichever of Phases 1 to 3 still stands, a mystery round's notice or an
+        invalidation notice), then the standing check-in call. Read when the arming runs, as the
+        arming reads the round."""
         async with get_connection(ctx.db_path) as db:
             handed = await round_clean_ups_due.call(db, rnd.id, rnd=rnd, kept=kept, now=now)
         return tuple(step for steps in handed for step in steps or ())

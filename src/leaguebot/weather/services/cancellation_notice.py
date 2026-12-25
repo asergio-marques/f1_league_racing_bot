@@ -10,8 +10,8 @@ fault of the bot's own is raised as it is.
 
 `notices_on` is weather's subscriber to core's `cancellation_notices` hook, handing back the job
 (`notify_forecast_steps`'s `NOTIFY_FORECAST`) that posts this note for the division told, inside
-the save that calls it, followed by the deletion of each forecast, or mystery round's notice,
-standing there (`DELETE_FORECAST`, named by its `call_target` so that one a league admin discards
+the save that calls it, followed by the deletion of each forecast, mystery round's notice or
+invalidation notice standing there (`DELETE_FORECAST`, named by its `call_target` so that one a league admin discards
 is named for deletion by hand). A division's and a season's cancellation take down every one of the
 division's rounds, raced and not held included. For a round called off the note is planned there
 only where a forecast or notice stands; with none standing nothing is planned, and the round's
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 import aiosqlite
 import discord
 
+from leaguebot.weather.models.forecast_kinds import INVALIDATION_NOTICE
 from leaguebot.weather.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, CancellationNotices
@@ -113,6 +114,10 @@ def note_job(scope: str, target: dict[str, Any], *, called_off: bool = False) ->
     })
 
 
+#: What core calls a discarded deletion of a kind of post that is no forecast.
+_DELETED_AS = {0: "mystery round notice", INVALIDATION_NOTICE: "invalidation notice"}
+
+
 async def _deletions_on(
     db: aiosqlite.Connection,
     division_name: str,
@@ -120,15 +125,15 @@ async def _deletions_on(
     keep_notice_given: bool = False,
     **of,
 ) -> tuple[PlannedStep, ...]:
-    """One deletion for each forecast, or mystery round's notice, standing for the rounds *of*
-    names (`forecast_deletes_on`'s `round_id` or `round_ids`), read on *db*. Each carries
-    *division_name* and `call_target` ("forecast", or "mystery round notice" for phase 0), by which
-    core's `not_notified` names one a league admin discards. *keep_notice_given* leaves a mystery
-    round's notice recorded as given once it is deleted."""
+    """One deletion for each forecast, mystery round's notice or invalidation notice standing for
+    the rounds *of* names (`forecast_deletes_on`'s `round_id` or `round_ids`), read on *db*. Each
+    carries *division_name* and `call_target` ("forecast", "mystery round notice" for phase 0, or
+    "invalidation notice"), by which core's `not_notified` names one a league admin discards.
+    *keep_notice_given* leaves a mystery round's notice recorded as given once it is deleted."""
     return tuple(
         PlannedStep(step.name, {
             **step.payload, "division_name": division_name,
-            "call_target": "mystery round notice" if step.payload["phase"] == 0 else "forecast",
+            "call_target": _DELETED_AS.get(step.payload["phase"], "forecast"),
             **({"keep_notice_given": True} if keep_notice_given else {}),
         })
         for step in await forecast_cleanup_service.forecast_deletes_on(db, **of)
@@ -146,7 +151,7 @@ async def notices_on(
     read back by `notify_forecast_steps`. Planned after the rounds-called-off modules'
     `with_division` steps, as the forecast note is today.
 
-    The note comes first, then the deletion of each forecast, or mystery round's notice, standing,
+    The note comes first, then the deletion of each forecast and notice standing,
     as attendance's notice goes before the call it takes down. A division's or a season's note is
     always planned, and deletes what stands for any of the division's rounds, raced or ended as
     not held included, without waiting for the day after its start; a notice deleted so stays

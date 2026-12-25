@@ -97,7 +97,7 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     """Pro, running, holds round 3 (Monza, a week after `_NOW`), recorded cancelled: called off,
     or ended as not held where *not_held*. Each phase in *out* has its forecast posted in the
     forecast channel as the message it maps to; phase 0 is a mystery round's notice, the round
-    then being a mystery round."""
+    then being a mystery round, and 4 the notice that its forecasts no longer stand."""
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET status = 'ACTIVE' WHERE id = ?", (DIVISION_ID,))
         await db.execute(
@@ -124,6 +124,9 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     pytest.param(
         SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out",
     ),
+    pytest.param(
+        SCOPE_ROUND, False, {4: 8104}, [8104], id="called off, invalidation notice alone out",
+    ),
     pytest.param(SCOPE_ROUND, True, {1: 8101}, [], id="not held, Phase 1 out"),
     pytest.param(SCOPE_DIVISION, False, {}, [], id="division, nothing out"),
     pytest.param(
@@ -133,22 +136,29 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
         SCOPE_DIVISION, False, {0: 8100}, [8100], id="division, mystery notice out",
     ),
     pytest.param(
+        SCOPE_DIVISION, False, {4: 8104}, [8104], id="division, invalidation notice alone out",
+    ),
+    pytest.param(
         SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
+    ),
+    pytest.param(
+        SCOPE_SEASON, False, {4: 8104}, [8104], id="season, invalidation notice alone out",
     ),
 ])
 async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_stands(
     tmp_path, scope, not_held, out, deleted,
 ):
     """Pro's round 3 (Monza) is recorded cancelled, a week before its race, with none, one or two
-    of its forecasts, or its mystery round's notice, up. Weather's part of the cancellation's save,
-    handed the save's connection, the scope, Pro's round 3 and the moment, plans for a round called
-    off nothing where nothing is up (the round's kept Phase 1 timer posting the note later), and
-    otherwise the forecast note first, then one deletion of each forecast or notice up, each named
-    by its message and as Pro's "forecast", or "mystery round notice", so that one discarded is
-    named for deletion by hand. A round ended as not held plans the note alone: its forecasts come
-    down a day after its start. A division's and a season's cancellation always plan Pro's note,
-    then the same deletion of each forecast or notice up. The note is marked as a called-off
-    round's, which its record answers to, for a round called off alone."""
+    of its forecasts, or its mystery round's notice, or the notice that its forecasts no longer
+    stand, up. Weather's part of the cancellation's save, handed the save's connection, the scope,
+    Pro's round 3 and the moment, plans for a round called off nothing where nothing is up (the
+    round's kept Phase 1 timer posting the note later), and otherwise the forecast note first, then
+    one deletion of each forecast or notice up, each named by its message and as Pro's "forecast",
+    "mystery round notice" or "invalidation notice", so that one discarded is named for deletion by
+    hand. A round ended as not held plans the note alone: its forecasts come down a day after its
+    start. A division's and a season's cancellation always plan Pro's note, then the same deletion
+    of each forecast or notice up. The note is marked as a called-off round's, which its record
+    answers to, for a round called off alone."""
     from leaguebot.weather.services.cancellation_notice import notices_on
 
     db_path = await notice_db(tmp_path)
@@ -173,7 +183,8 @@ async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_s
     assert [int(step.payload["message_id"]) for step in deletions] == deleted
     for step in deletions:
         assert step.payload["division_name"] == "Pro"
-        assert step.payload["call_target"] == ("mystery round notice" if 0 in out else "forecast")
+        assert step.payload["call_target"] == {
+            0: "mystery round notice", 4: "invalidation notice"}.get(min(out), "forecast")
 
 
 async def test_a_division_s_cancellation_deletes_every_forecast_of_its_own_rounds_alone(tmp_path):

@@ -505,6 +505,90 @@ async def test_a_superseded_forecast_discord_will_not_delete_stops_the_queue_kee
     assert list(await _forecasts(league)) == [2]
 
 
+@pytest.mark.parametrize("before, phase, mystery", [
+    pytest.param((), 1, False, id="phase 1"),
+    pytest.param((1, 2), 3, False, id="phase 3, superseding phase 2"),
+    pytest.param((), 0, True, id="a mystery round's notice"),
+])
+async def test_an_invalidation_notice_is_deleted_by_a_job_once_the_updated_forecast_is_up(
+    tmp_path, before, phase, mystery,
+):
+    """Round 3 has the notice that its forecasts no longer stand (message 9304) up, from an
+    amendment. Its phase 1 is then posted; or, phases 1 and 2 having been posted since with the
+    notice left up, its phase 3; or, the round now a mystery round, its mystery round notice. The
+    new post goes up first, then the forecast it supersedes is deleted, where there is one, then
+    the invalidation notice, each by a `delete_forecast` job of its own, and the new post is all
+    that is recorded."""
+    league = await _league(tmp_path, mystery=mystery)
+    await _posted(league, *before)
+    superseded = list((await _forecasts(league)).values())
+    await posted_forecast(league, ROUND, 4, 9304)
+    seen = len(_events(league))
+
+    await _posted(league, phase or 1)
+
+    new, *deleted = _ids(_events(league)[seen:], "send", *["delete"] * (len(superseded) + 1))
+    assert deleted == [*superseded, 9304]
+    assert await _forecasts(league) == {phase: new}
+    names = [job["name"] for job in await _jobs(league)]
+    assert names[-len(deleted) - 1:] == ["post_forecast", *["delete_forecast"] * len(deleted)]
+
+
+async def test_an_updated_forecast_discord_refuses_leaves_the_invalidation_notice_up(tmp_path):
+    """Round 3 has its invalidation notice (message 9304) up, and Discord refuses its phase 1
+    forecast: the queue stops at the post, the notice still up with its record. Retried once
+    Discord accepts, the forecast is posted and the notice then deleted."""
+    league = await _league(tmp_path)
+    await posted_forecast(league, ROUND, 4, 9304)
+    _refusing(league)
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_forecast"
+    assert _events(league) == []
+    assert 9304 in league.channel(FORECAST).messages
+    assert await _forecasts(league) == {4: 9304}
+
+    _accepting(league)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    new, deleted = _ids(_events(league), "send", "delete")
+    assert deleted == 9304
+    assert await _forecasts(league) == {1: new}
+
+
+async def test_an_invalidation_notice_discord_will_not_delete_stops_the_queue_keeping_its_record(
+    tmp_path,
+):
+    """Round 3 has its invalidation notice (message 9304) up, which Discord refuses to delete once
+    its phase 1 forecast is posted: the queue stops at the deletion, the notice and its record
+    kept beside the forecast's, and the log channel names the job "deleting the invalidation
+    notice of round 3", never a phase. Retried once Discord allows it, the notice and its record
+    go."""
+    league = await _league(tmp_path)
+    await posted_forecast(league, ROUND, 4, 9304)
+    league.undeletable.add(9304)
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "delete_forecast"
+    assert 9304 in league.channel(FORECAST).messages
+    recorded = await _forecasts(league)
+    assert set(recorded) == {1, 4} and recorded[4] == 9304
+    assert f"deleting the invalidation notice of round 3 in <#{FORECAST}>" in league.log()
+    assert "Phase 4" not in league.log()
+
+    league.undeletable.clear()
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert 9304 not in league.channel(FORECAST).messages
+    assert list(await _forecasts(league)) == [1]
+
+
 async def test_a_stop_after_the_draw_posts_the_forecast_when_the_bot_starts(tmp_path):
     """The bot stops once phase 1 is drawn: started again, the queue posts the forecast, and the
     phase is not drawn twice."""
@@ -1017,12 +1101,14 @@ async def test_a_clean_up_deletes_the_phase_3_forecast_by_a_job_and_a_refusal_st
     pytest.param((2,), id="phase 3 never posted"),
     pytest.param((1,), id="phase 2 never posted"),
     pytest.param((1, 2), id="phases 1 and 2 standing"),
+    pytest.param((4,), id="the invalidation notice alone"),
 ])
 async def test_a_clean_up_deletes_whichever_phase_is_still_standing(tmp_path, standing):
     """A day after round 3's race, Pro's forecasts still recorded are the ones standing: Phase 3
     in the normal case; Phase 2 where Phase 3 never posted (discarded, or dropped as the race was
     run), Phase 1 where Phase 2 never did either; Phases 1 and 2 both where Phase 3 never posted
-    and Phase 2's deletion of Phase 1 was discarded. The clean-up deletes each by a
+    and Phase 2's deletion of Phase 1 was discarded; or the notice that the round's forecasts no
+    longer stand (kind 4), no forecast having followed it. The clean-up deletes each by a
     `delete_forecast` job of its own, and no record of any is left."""
     league = await _league(tmp_path)
     messages = [9300 + phase for phase in standing]
@@ -1047,13 +1133,17 @@ async def test_a_clean_up_deletes_whichever_phase_is_still_standing(tmp_path, st
     pytest.param((1, 2), "the Phase 1 and 2 forecasts", id="phases 1 and 2 standing"),
     pytest.param((0, 3), "the mystery round notice and the Phase 3 forecast",
                  id="mystery notice and phase 3 standing"),
+    pytest.param((3, 4), "the invalidation notice and the Phase 3 forecast",
+                 id="invalidation notice and phase 3 standing"),
 ])
 async def test_a_clean_up_is_named_by_the_phases_it_deletes(tmp_path, standing, named):
     """A day after round 3's race, Pro's clean-up is asked with Phase 3 standing, or Phase 2 alone
     (Phase 3 never posted), or Phases 1 and 2, or Phase 3 beside the notice of the mystery round
-    it was until amended, whose deletion a league admin discarded. The change is named by what it
-    really deletes, "deleting the Phase 2 forecast of round 3 in **Pro** a day after it", the
-    notice as "the mystery round notice", never by a phase that is not standing."""
+    it was until amended, or beside the notice that its earlier forecasts no longer stand, whose
+    deletion a league admin discarded. The change is named by what it really deletes, "deleting
+    the Phase 2 forecast of round 3 in **Pro** a day after it", the notices as "the mystery round
+    notice" and "the invalidation notice", each before any forecast, never by a phase that is not
+    standing."""
     league = await _league(tmp_path)
     for phase in standing:
         await posted_forecast(league, ROUND, phase, 9300 + phase)

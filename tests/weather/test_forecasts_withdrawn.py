@@ -135,24 +135,32 @@ async def test_the_withdrawal_s_steps_run_while_weather_is_off(tmp_path):
     assert 9301 not in league.channel(PRO_FORECAST).messages
 
 
+@pytest.mark.parametrize("am_notice", [
+    pytest.param(False, id="Am with nothing up"),
+    pytest.param(True, id="Am with an invalidation notice alone up"),
+])
 async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_note_per_division(
-    tmp_path,
+    tmp_path, am_notice,
 ):
     """Pro has round 2's Phase 3 forecast (raced three days ago), round 3's Phase 2 forecast in
-    two parts and round 4's mystery round notice standing; Am has none. Weather is switched off
+    two parts and round 4's mystery round notice standing; Am has none, or has only the notice
+    that its round 3's forecasts no longer stand (9704). Weather is switched off
     and the queue runs: the reply gains the line that the forecasts still posted will be replaced
     by a note; the log channel holds the switch-off's Success line, then the withdrawal's own
     line, "Forecasts withdrawn", under the same member and command, with nothing beneath it;
     Pro's forecast channel is sent one note, silent and mentioning nobody, before anything is
     deleted; then every message, both parts of Phase 2 included, is deleted from it and no
-    forecast record is left. Nothing is sent to Am's forecast channel. What weather keeps stays:
-    round 2's recorded Phase 3 result, Pro's forecast channel and the league's phase deadlines
-    (Phase 1 four days out, Phase 2 one day, Phase 3 three hours)."""
+    forecast record is left. Nothing is sent to Am's forecast channel where it had nothing up;
+    where the notice was, the same silent note is posted, then the notice deleted. What weather
+    keeps stays: round 2's recorded Phase 3 result, Pro's forecast channel and the league's phase
+    deadlines (Phase 1 four days out, Phase 2 one day, Phase 3 three hours)."""
     from tests.support.change_queue import MEMBER_ID
     from tests.support.settings_league import last_said, log_lines
 
     league = await _league(tmp_path)
     standing = await _standing_in_pro(league)
+    if am_notice:
+        await posted_forecast(league, round_id(AM, 3), 4, 9704)
     await league.write(
         "INSERT INTO phase_results (round_id, phase_number, payload, status, created_at) "
         "VALUES (?, 3, '{}', 'ACTIVE', ?)", round_id(PRO, 2), league.clock.now.isoformat())
@@ -176,7 +184,15 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     assert sorted(mid for kind, mid in events[1:] if kind == "delete") == sorted(standing.values())
     assert not set(standing.values()) & set(league.channel(PRO_FORECAST).messages)
     assert await _forecast_rows(league) == []
-    assert _sends(league, AM_FORECAST) == []
+    if am_notice:
+        [am_note] = _sends(league, AM_FORECAST)
+        assert _text(am_note) == PRO_NOTE.replace("Withdrawn: Pro", "Withdrawn: Am")
+        assert _silent_and_unmentioned(am_note)
+        am_events = [(kind, mid) for kind, cid, mid in league.events if cid == AM_FORECAST]
+        assert [kind for kind, _ in am_events] == ["send", "delete"]
+        assert am_events[1] == ("delete", 9704)
+    else:
+        assert _sends(league, AM_FORECAST) == []
     results = await league.rows("SELECT round_id, phase_number, status FROM phase_results")
     assert results == [{"round_id": round_id(PRO, 2), "phase_number": 3, "status": "ACTIVE"}]
     [pro] = await league.rows("SELECT forecast_channel_id FROM divisions WHERE id = ?", PRO)

@@ -14,14 +14,17 @@ for the forecasts' timers of a round armed again and for the phases the amendmen
   cleanup"). A phase whose earlier phase is not done plans the earlier phase first.
 - `post_forecast`: the forecast is posted, text composed when it is sent (`forecast_text`), the
   picture on the first try alone. Its record saves the message's id with the job's mark, and it
-  plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2). A
-  forecast Discord refuses, or whose forecast channel is unset, stops the queue (XIV.8).
+  plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2), then
+  of the invalidation notice where one stands, whichever phase or mystery round notice it posted.
+  A forecast Discord refuses, or whose forecast channel is unset, stops the queue (XIV.8),
+  nothing deleted.
 - `delete_forecast`: the deletion of one recorded forecast, whose record carries the forgetting
   of the row; a refusal stops the queue and keeps the row. It deletes the part the row names, and
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`
   handler, for each earlier part of a forecast posted in more than one.
 - `plan_forecast_deletes`: finds the forecasts a clean-up (whichever of a round's Phase 1 to 3
-  forecasts, or its mystery round notice, still stands, a day after it) or a flush (every forecast, when test mode is switched off) deletes, and plans a
+  forecasts, its mystery round notice or its invalidation notice still stands, a day after it)
+  or a flush (every forecast, when test mode is switched off) deletes, and plans a
   `delete_forecast` for each, so that each deletion is a job of its own.
 
 A round called off is owed no forecast, and its first one's moment (Phase 1, or a mystery round's
@@ -64,6 +67,7 @@ from leaguebot.core.models.cancellation import SCOPE_ROUND
 from leaguebot.core.models.division import DivisionStatus
 from leaguebot.core.models.round import Round, RoundFormat, RoundStatus
 from leaguebot.framework.services.posting import standing_posts
+from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.log_lines import framed_picture_lines
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
@@ -77,8 +81,10 @@ from leaguebot.framework.services.queue.change_types import (
     StepView,
 )
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
-from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
-from leaguebot.framework.services.posting.notice_handler import send_notice
+from leaguebot.core.services.cancellations.cancellation_notice_service import (
+    failure_log_lines,
+    round_label,
+)
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
@@ -92,7 +98,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
 )
 from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
 from leaguebot.weather.models.forecast_kinds import (
-    CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP, forecasts_named,
+    CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP, INVALIDATION_NOTICE, forecasts_named,
 )
 from leaguebot.weather.services import (
     forecast_cleanup_service,
@@ -116,7 +122,9 @@ from leaguebot.weather.services.weather_config_service import windows_kept_or_re
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.image.models.forecast_values import ForecastSession, ForecastValues
 from leaguebot.weather.utils.message_builder import (
+    NO_UPDATE_FOLLOWS,
     PHASE_DESCRIPTIONS,
+    UPDATE_FOLLOWS,
     forecast_text,
     format_rain_probability,
     format_session_weather_type,
@@ -156,6 +164,9 @@ def _value(ctx: StepContext, key: str, default: Any = None) -> Any:
 
 
 def _occasion(phase: int | None) -> str:
+    """The post of kind *phase* as a league reads it, the two notices never as a phase."""
+    if phase == INVALIDATION_NOTICE:
+        return "invalidation notice"
     return "mystery round notice" if phase == 0 else f"Phase {phase} forecast"
 
 
@@ -227,11 +238,11 @@ def _drawers() -> dict[int, Callable[..., Any]]:
 
 
 def _delete_forecast_part_step() -> Step:
-    """The deletion of a part of a forecast before the last: the shared standing-post delete under
-    weather's own name, so that a part a league admin discards is named by weather's words at a
-    season's end (`standing_posts.not_deleted`) and in an amendment (`forecast_failure`). A part
-    carrying a `call_target` is a cancellation's, which core names by it, so it gives no line of
-    its own."""
+    """The deletion of a part of a forecast before the last, or of a replaced invalidation notice
+    whole: the shared standing-post delete under weather's own name, so that one a league admin
+    discards is named by weather's words at a season's end (`standing_posts.not_deleted`) and in
+    an amendment (`forecast_failure`). A part carrying a `call_target` is a cancellation's, which
+    core names by it, so it gives no line of its own."""
     return dataclasses.replace(
         standing_posts.delete_replaced_step(DELETE_FORECAST_PART),
         not_done=lambda view: (
@@ -349,6 +360,13 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 )
                 found = await cursor.fetchone()
                 earlier = None if found is None else int(found["message_id"])
+            cursor = await db.execute(
+                "SELECT message_id FROM forecast_messages "
+                "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
+                (round_id, rnd.division.id, INVALIDATION_NOTICE),
+            )
+            found = await cursor.fetchone()
+            notice = None if found is None else int(found["message_id"])
         if not rnd.forecast_channel_id:
             raise pictured.carried_by(StepFailedOnDiscord(
                 f"**{rnd.division.name}** has no forecast channel set: set one with "
@@ -395,6 +413,12 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
             then = (PlannedStep(DELETE_FORECAST, {
                 "round_id": round_id, "division_id": rnd.division.id, "phase": phase - 1,
                 "message_id": earlier, "superseded": True,
+            }),)
+        if notice is not None:
+            # What the notice promised is up: it comes down after the forecast it follows.
+            then += (PlannedStep(DELETE_FORECAST, {
+                "round_id": round_id, "division_id": rnd.division.id,
+                "phase": INVALIDATION_NOTICE, "message_id": notice,
             }),)
         return StepResult(result=result, then=then, lines=pictured.lines, linked=pictured.linked)
 
@@ -710,8 +734,8 @@ def _clean_up_doing(payload: dict[str, Any]) -> str:
 def forecast_clean_up_change(*, now: Callable[[], datetime], drawing: ImageDrawing) -> ChangeType:
     """`weather.forecast.clean_up`: the bot's change that deletes a round's forecast a day after its
     race, whichever of Phases 1 to 3 still stands (a Phase 3 never posted leaves Phase 2 standing),
-    or a mystery round's notice, one `delete_forecast` job for each, planned by
-    `plan_forecast_deletes`. The notice is taken down as a forecast is, and the round stays owed
+    a mystery round's notice or an invalidation notice, one `delete_forecast` job for each, planned
+    by `plan_forecast_deletes`. A notice is taken down as a forecast is, and the round stays owed
     no notice again (the job keeps `mystery_notice_given`). A round called off, or
     of a division called off, is owed none; a round that ended cancelled because every session was
     entered as not held (`rounds.not_held`) is owed it as any round is, its forecasts having
@@ -738,7 +762,8 @@ def forecast_clean_up_change(*, now: Callable[[], datetime], drawing: ImageDrawi
         if not weather_on:
             return Verdict.not_due(Lapse.OFF.value)
         if not recorded:
-            return Verdict.not_due("no forecast or mystery round notice is recorded")
+            return Verdict.not_due(
+                "no forecast, mystery round notice or invalidation notice is recorded")
         return Verdict.go()
 
     def outcome(_ctx: OutcomeContext) -> str:
@@ -776,8 +801,8 @@ class CleanUpAsked:
 async def ask_forecast_clean_up(
     queue: ChangeQueue, db_path: str, round_id: int
 ) -> CleanUpAsked | None:
-    """Ask the queue to delete the forecast of *round_id* that still stands (Phase 1 to 3, or a
-    mystery round's notice), as its
+    """Ask the queue to delete the forecast of *round_id* that still stands (Phase 1 to 3, a
+    mystery round's notice or an invalidation notice), as its
     timer does a day after the race, and return what was asked; None where nothing was. A round
     that is not there asks nothing; the change's check drops a request that is no longer due. The
     phases standing as it is asked (`standing`) name the change; the jobs delete what stands when
@@ -954,8 +979,8 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
         )
         if view.payload.get("clean_up"):
             what = f"the {_occasion(phase)} could not be deleted a day after the round"
-        elif phase == 0:
-            what = "the mystery round notice could not be deleted"
+        elif phase in (0, INVALIDATION_NOTICE):
+            what = f"the {_occasion(phase)} could not be deleted"
         else:
             which = "superseded" if view.payload.get("superseded") else "withdrawn"
             what = f"the {which} Phase {result.get('phase')} forecast could not be deleted"
@@ -977,7 +1002,9 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
                 f"{'they are' if several else 'it is'} deleted when the bot next starts")
     if view.name == DELETE_FORECAST_PART:
         link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-        return ("forecast channel", f"a part of the {view.payload['what']} could not be "
+        # A replaced invalidation notice is deleted by this job too, and whole: it is never in parts.
+        of = "" if view.payload["what"] == _occasion(INVALIDATION_NOTICE) else "a part of "
+        return ("forecast channel", f"{of}the {view.payload['what']} could not be "
                 f"deleted, and a league admin discarded it; delete it by hand ({link})")
     return None
 
@@ -987,13 +1014,14 @@ async def amendment_clean_ups(
     **_context: Any,
 ) -> tuple[PlannedStep, ...]:
     """The clean-up of the round's forecast a day after the round, planned where that day has
-    come and a forecast stands (whichever of Phases 1 to 3, or a mystery round's notice), named
-    by the phases standing. Read on *db*. Subscribed to core's `round_clean_ups_due`."""
+    come and a forecast stands (whichever of Phases 1 to 3, a mystery round's notice or an
+    invalidation notice), named by what stands. Read on *db*. Subscribed to core's
+    `round_clean_ups_due`."""
     if clean_up_moment(rnd.scheduled_at) > now():
         return ()
     cursor = await db.execute(
         "SELECT DISTINCT phase_number FROM forecast_messages "
-        "WHERE round_id = ? AND phase_number IN (?, ?, ?, ?) "
+        "WHERE round_id = ? AND phase_number IN (?, ?, ?, ?, ?) "
         "ORDER BY phase_number",
         (round_id, *CLEAN_UP_PHASES),
     )
@@ -1138,8 +1166,11 @@ def amendment_steps(
                 f"deleting the superseded Phase {ctx.step_payload['phase']} forecast of round "
                 f"{await round_number_now(seasons, ctx)} in **{ctx.payload['division_name']}**"
             )
-        if ctx.step_payload["phase"] == 0:
-            return await named("deleting the mystery round notice of round {number} in **{division}**")(ctx)
+        phase = ctx.step_payload["phase"]
+        if phase in (0, INVALIDATION_NOTICE):
+            return await named(
+                f"deleting the {_occasion(phase)} of round {{number}} in **{{division}}**"
+            )(ctx)
         return await named("deleting a withdrawn forecast of round {number} in **{division}**")(ctx)
 
     async def describe_clean_up(ctx: StepContext) -> str:
@@ -1161,16 +1192,38 @@ def amendment_steps(
         )
 
     async def notify_invalidation(ctx: StepContext) -> StepResult:
-        """Tell the division's forecast channel that its forecasts no longer stand, beginning with
-        a mention of the division's role and notifying that role alone (nobody where it has none),
-        read as the step runs. A channel never set is done and unnamed; one set and gone, or a send
-        Discord refuses, stops the queue."""
+        """Tell the division's forecast channel that its forecasts no longer stand, naming the
+        round and what the amendment changed, beginning with a mention of the division's role and
+        notifying that role alone (nobody where it has none). The round, its division and the
+        channel are read as the step runs, and what changed is what the save kept (`changed`). An
+        updated forecast is promised only where one will follow: none for a mystery round, and
+        nothing is said of one once the race has passed. A channel never set is done and unnamed;
+        one set and gone, or a send Discord refuses, stops the queue.
+
+        The notice is a standing post (`record_invalidation`): a copy left by a try whose record
+        failed is removed first, and a notice already standing is read before the send and its
+        deletion planned after, so that a refused post leaves it up."""
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         division_id = int(ctx.payload["division_id"])
         async with get_connection(ctx.db_path) as db:
             channels = await forecast_channels_on(db, [division_id])
             division = await division_on(db, division_id)
+            cursor = await db.execute(
+                "SELECT message_id, channel_id FROM forecast_messages "
+                "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
+                (int(ctx.payload["round_id"]), division_id, INVALIDATION_NOTICE),
+            )
+            standing = await cursor.fetchone()
         if division_id not in channels or division is None:
             raise LookupError(f"division {ctx.payload['division_id']} is no longer there")
+        rnd = await seasons.get_round(int(ctx.payload["round_id"]))
+        if rnd is None:
+            raise LookupError(f"round {ctx.payload['round_id']} is no longer there")
+        follows: str | None = None
+        if rnd.scheduled_at > now():
+            follows = (
+                NO_UPDATE_FOLLOWS if rnd.format == RoundFormat.MYSTERY else UPDATE_FOLLOWS
+            )
         role_id = division.mention_role_id
         forecast_channel_id = channels[division_id]
         if not forecast_channel_id:
@@ -1184,16 +1237,39 @@ def amendment_steps(
                 f"the channel <#{forecast_channel_id}> is no longer on the server"
             )
         try:
-            await send_notice(
+            message_id = await post_standing(
                 channel,
-                invalidation_message(str(ctx.step_payload["track"]), role_id),
+                invalidation_message(
+                    round_label(rnd.round_number, rnd.track_name),
+                    ctx.step_payload.get("changed", []), follows, role_id,
+                ),
                 mentions=_role_mentions(role_id),
             )
         except discord.HTTPException as exc:
             raise StepFailedOnDiscord(
                 f"the message could not be posted to <#{forecast_channel_id}>: {exc}"
             ) from exc
-        return StepResult(result={"sent": True})
+        then = () if standing is None else standing_posts.replaced(
+            int(forecast_channel_id), int(standing["message_id"]), message_id,
+            what=_occasion(INVALIDATION_NOTICE), division_name=division.name,
+            name=DELETE_FORECAST_PART, old_channel_id=standing["channel_id"],
+        )
+        return StepResult(
+            result={"new": message_id, "channel_id": int(forecast_channel_id)}, then=then,
+        )
+
+    async def record_invalidation(
+        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        """Record the notice as the round's standing one, in the save that marks it posted;
+        nothing where no channel is set, none being posted."""
+        if "new" not in result.result:
+            return
+        await forecast_cleanup_service.store_forecast_message_on(
+            db, int(ctx.payload["round_id"]), int(ctx.payload["division_id"]),
+            INVALIDATION_NOTICE, int(result.result["new"]), now=now(),
+            channel_id=int(result.result["channel_id"]),
+        )
 
     async def phase_still_due(ctx: StepContext) -> bool:
         """A phase is drawn at once only while weather is on and the phase is still due as the
@@ -1233,6 +1309,7 @@ def amendment_steps(
         NOTIFY_INVALIDATION: Step(
             NOTIFY_INVALIDATION, StepKind.ACT, notify_invalidation, still_due=weather_on,
             describe=named("telling **{division}** its forecasts no longer stand"),
+            record=record_invalidation,
         ),
         RERUN_PHASE: Step(
             RERUN_PHASE, StepKind.ACT, rerun_phase, still_due=phase_still_due,

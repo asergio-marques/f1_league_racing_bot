@@ -372,12 +372,13 @@ async def test_a_tier_holds_one_colour_per_slot(db_path):
 # ── The change queue (#439) ───────────────────────────────────────────────────
 
 def _check_list(db_path: str, table: str, column: str) -> set[str]:
-    """The values a closed `CHECK (<column> IN (...))` on *table* allows, read from the schema."""
+    """The values a closed `CHECK (<column> IN (...))` on *table* allows, words and whole numbers
+    alike, each as text, read from the schema."""
     rows = _query(db_path, f"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '{table}'")
     assert rows, f"no table {table}"
     found = re.search(rf"CHECK\s*\(\s*{column}\s+IN\s*\(([^)]*)\)", rows[0][0])
     assert found, f"no closed CHECK list on {table}.{column}"
-    return set(re.findall(r"'([^']*)'", found.group(1)))
+    return {word or number for word, number in re.findall(r"'([^']*)'|(\d+)", found.group(1))}
 
 
 def _queue_change(db: sqlite3.Connection, state: str = "QUEUED", kind: str = "dummy") -> int:
@@ -494,6 +495,16 @@ def _round_of_pro(db: sqlite3.Connection) -> None:
         "INSERT INTO rounds (id, division_id, round_number, format, track_name, scheduled_at) "
         "VALUES (1, 10, 1, 'NORMAL', 'Silverstone Circuit', '2026-02-01T18:00:00+00:00')"
     )
+
+
+async def test_the_kinds_of_forecast_message_match_the_clean_up_s(db_path):
+    """The kinds of post recorded in `forecast_messages` are written twice, in the CHECK list on
+    `forecast_messages.phase_number` and in weather's `CLEAN_UP_PHASES`, and must not drift: a kind
+    the clean-up does not name would stand for good, and one the schema refuses never be kept."""
+    from leaguebot.weather.models.forecast_kinds import CLEAN_UP_PHASES
+
+    assert _check_list(db_path, "forecast_messages", "phase_number") == {
+        str(kind) for kind in CLEAN_UP_PHASES}
 
 
 async def test_phase_result_statuses_match_the_schema(db_path):

@@ -183,8 +183,8 @@ async def forecast_deletes_on(
     """One `delete_forecast` job for each recorded forecast, in round, division, phase order, read
     on *db*, so that a save plans them from what it sees.
 
-    The clean-up a day after a round (T010, SC-005) asks for whichever of Phases 1 to 3, or a
-    mystery round's notice, still stands for one round (*round_id* and *phases* given); the flush
+    The clean-up a day after a round (T010, SC-005) asks for whichever of Phases 1 to 3, a mystery
+    round's notice or an invalidation notice still stands for one round (*round_id* and *phases* given); the flush
     when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
     (neither given); a round's cancellation, for every one that round has (*round_id* alone); a
     division's and a season's cancellation, for every one the rounds of a division told have
