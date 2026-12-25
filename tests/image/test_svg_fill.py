@@ -557,7 +557,7 @@ def test_inline_size_is_removed_not_set_to_auto():
 
     Left in place it re-flows the lines this module already measured: it concatenates the
     adjacent tspans, losing the space between them, and re-breaks the result. "…Enzo e" +
-    "Dino Ferrari" comes back as "…Enzo" / "eDino Ferrari". Verified against Inkscape 1.x,
+    "Dino Echo" comes back as "…Enzo" / "eDino Echo". Verified against Inkscape 1.x,
     where `auto` rasterises byte-identically to the declared length.
     """
     root = _doc(

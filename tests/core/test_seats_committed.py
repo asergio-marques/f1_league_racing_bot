@@ -25,8 +25,8 @@ def _detail(profile_id: int, division_id: int) -> str:
 
 
 async def _mid_season_confirmation(tmp_path, monkeypatch):
-    """`placing_league`'s season placing drivers mid-season: Max at Ferrari in Pro and Charles at
-    McLaren in Am not yet committed. The admin presses ✅ Confirm placements on a mid-season
+    """`placing_league`'s season placing drivers mid-season: Max at Echo in Pro and Charles at
+    Golf in Am not yet committed. The admin presses ✅ Confirm placements on a mid-season
     `/season placements-review`."""
     from tests.support.season_league import placing_league, post_mid_season_review, press_approve
 
@@ -37,8 +37,8 @@ async def _mid_season_confirmation(tmp_path, monkeypatch):
 
 
 async def _assign_confirmed_at_once(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Ferrari in Pro. The admin runs
-    `/driver assign` of Lewis to McLaren in Am, confirmed at once."""
+    """The season is ongoing; Lewis holds a committed seat at Echo in Pro. The admin runs
+    `/driver assign` of Lewis to Golf in Am, confirmed at once."""
     from tests.core.test_driver_assign import _ask_assign
     from tests.core.test_driver_move import _ongoing
     from tests.support.season_league import LEWIS
@@ -51,7 +51,7 @@ async def _assign_confirmed_at_once(tmp_path, _monkeypatch):
 
 async def _assign_left_uncommitted(tmp_path, _monkeypatch):
     """The season is ongoing with placements open; Valtteri was approved and never placed. The
-    admin runs `/driver assign` of Valtteri to McLaren in Am, which places him uncommitted."""
+    admin runs `/driver assign` of Valtteri to Golf in Am, which places him uncommitted."""
     from tests.core.test_driver_assign import _ask_assign, _placing
     from tests.core.test_driver_assign_bulk import _placements_open_mid_season
 
@@ -63,21 +63,21 @@ async def _assign_left_uncommitted(tmp_path, _monkeypatch):
 
 
 async def _assign_bulk_mixed(tmp_path, _monkeypatch):
-    """The season is ongoing with placements open; Lewis holds a committed seat at Ferrari in Pro
-    and Valtteri none. The admin pastes Valtteri into Alpine in Pro, placed uncommitted, and Lewis
-    into Williams in Am, confirmed at once."""
+    """The season is ongoing with placements open; Lewis holds a committed seat at Echo in Pro
+    and Valtteri none. The admin pastes Valtteri into Delta in Pro, placed uncommitted, and Lewis
+    into Kilo in Am, confirmed at once."""
     from tests.core.test_driver_assign_bulk import _paste, _placements_open_mid_season, _placing_bulk
 
     league = await _placing_bulk(tmp_path)
     await _placements_open_mid_season(league)
     _record(league)
-    await _paste(league, "<@106>, Pro, Alpine\n<@101>, Am, Williams")
+    await _paste(league, "<@106>, Pro, Delta\n<@101>, Am, Kilo")
     return league
 
 
 async def _move_to_another_division(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Ferrari in Pro. The admin runs
-    `/driver move` of Lewis from Pro into McLaren in Am."""
+    """The season is ongoing; Lewis holds a committed seat at Echo in Pro. The admin runs
+    `/driver move` of Lewis from Pro into Golf in Am."""
     from tests.core.test_driver_move import _ask_move, _ongoing
     from tests.support.season_league import LEWIS
 
@@ -88,15 +88,15 @@ async def _move_to_another_division(tmp_path, _monkeypatch):
 
 
 async def _move_within_a_division(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Ferrari in Pro, and Alpine in Pro a
-    free seat. The admin runs `/driver move` of Lewis from Pro into Alpine in Pro."""
-    from tests.core.test_driver_assign import _ongoing_alpine
+    """The season is ongoing; Lewis holds a committed seat at Echo in Pro, and Delta in Pro a
+    free seat. The admin runs `/driver move` of Lewis from Pro into Delta in Pro."""
+    from tests.core.test_driver_assign import _ongoing_delta
     from tests.core.test_driver_move import _ask_move
     from tests.support.season_league import LEWIS
 
-    league = await _ongoing_alpine(tmp_path)
+    league = await _ongoing_delta(tmp_path)
     _record(league)
-    await _ask_move(league, LEWIS, "Pro", "Alpine", "Pro")
+    await _ask_move(league, LEWIS, "Pro", "Delta", "Pro")
     return league
 
 

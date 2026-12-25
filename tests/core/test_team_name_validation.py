@@ -56,18 +56,18 @@ def test_a_shorthand_with_no_letter_or_digit_is_refused(name, shown):
 @pytest.mark.parametrize(
     "name, shown",
     [
-        ("Red,Bull", "Red,Bull"),
+        ("Golf,GP", "Golf,GP"),
         ("(Alpha)", "(Alpha)"),
         ("!!!", "!!!"),
-        ("Red Bull!", "Red Bull!"),
-        ("R.B.", "R.B."),
-        ("**Red** Bull", "\\*\\*Red\\*\\* Bull"),
-        ("Red Bull \U0001F402", "Red Bull \U0001F402"),
-        ("<@&98> RB", "\\<\\@&98> RB"),
-        ("@here RB", "\\@here RB"),
+        ("Golf GP!", "Golf GP!"),
+        ("G.P.", "G.P."),
+        ("**Golf** GP", "\\*\\*Golf\\*\\* GP"),
+        ("Golf GP \U0001F402", "Golf GP \U0001F402"),
+        ("<@&98> GP", "\\<\\@&98> GP"),
+        ("@here GP", "\\@here GP"),
         ("<@4002>", "\\<\\@4002>"),
-        ("RB <@!4002>", "RB \\<\\@!4002>"),
-        ("Red_Bull!", "Red\\_Bull!"),
+        ("GP <@!4002>", "GP \\<\\@!4002>"),
+        ("Golf_GP!", "Golf\\_GP!"),
         ("R\u02bcs", "R\u02bcs"),
     ],
 )
@@ -82,14 +82,14 @@ def test_a_shorthand_outside_the_character_set_is_refused(name, shown):
 @pytest.mark.parametrize(
     "full_name, shown",
     [
-        ("Visa Cash App RB, Faenza", "Visa Cash App RB, Faenza"),
-        ("**Red** Bull", "\\*\\*Red\\*\\* Bull"),
-        ("Red Bull \U0001F402", "Red Bull \U0001F402"),
+        ("Kilo Racing GP, Lisbon", "Kilo Racing GP, Lisbon"),
+        ("**Golf** GP", "\\*\\*Golf\\*\\* GP"),
+        ("Golf GP \U0001F402", "Golf GP \U0001F402"),
         ("@everyone Racing", "\\@everyone Racing"),
-        ("Red Bull <@4002>", "Red Bull \\<\\@4002>"),
-        ("Brawn & Co", "Brawn & Co"),
+        ("Golf GP <@4002>", "Golf GP \\<\\@4002>"),
+        ("Bravo & Co", "Bravo & Co"),
         ("---", "---"),
-        ("Red Bull\u02c6", "Red Bull\u02c6"),
+        ("Golf GP\u02c6", "Golf GP\u02c6"),
     ],
 )
 def test_a_full_name_outside_the_character_set_is_refused(full_name, shown):
@@ -101,12 +101,12 @@ def test_a_full_name_outside_the_character_set_is_refused(full_name, shown):
 def test_underscore_formatting_is_still_refused_in_either_name():
     """A name wrapped in underscores passes the character rule, yet Discord shows it in italics or
     underlined: it keeps the formatting refusal (decided 2026-12-04)."""
-    assert validate_team_name("_RB_") == (
-        "The formatting `` _RB_ `` in the shorthand reads differently as text and on a graphic. "
+    assert validate_team_name("_GP_") == (
+        "The formatting `` _GP_ `` in the shorthand reads differently as text and on a graphic. "
         "Remove it, then try again."
     )
-    assert validate_full_name("__Red Bull__") == (
-        "The formatting `` __Red Bull__ `` in the full name reads differently as text and on a "
+    assert validate_full_name("__Golf GP__") == (
+        "The formatting `` __Golf GP__ `` in the full name reads differently as text and on a "
         "graphic. Remove it, then try again."
     )
 
@@ -128,20 +128,20 @@ def test_a_name_beginning_with_a_digit_is_admitted(name):
 
 
 def test_a_name_colliding_after_normalisation_is_refused():
-    problem = validate_team_name("red-bull", {"red_bull": "Red Bull"})
+    problem = validate_team_name("golf-gp", {"golf_gp": "Golf GP"})
     assert problem is not None
-    assert "Red Bull" in problem
-    assert "red_bull" in problem
+    assert "Golf GP" in problem
+    assert "golf_gp" in problem
 
 
 def test_a_distinct_name_is_accepted_against_the_same_scope():
-    assert validate_team_name("Mercedes", {"red_bull": "Red Bull"}) is None
+    assert validate_team_name("Hotel", {"golf_gp": "Golf GP"}) is None
 
 
 def test_uniqueness_is_only_judged_against_the_scope_supplied():
     """Rules 1, 2 and 4 are properties of the name; rule 3 needs the sibling set."""
-    assert validate_team_name("Red Bull") is None
-    assert validate_team_name("Red Bull", {"red_bull": "Red Bull"}) is not None
+    assert validate_team_name("Golf GP") is None
+    assert validate_team_name("Golf GP", {"golf_gp": "Golf GP"}) is not None
 
 
 # ── A team's name may not be another team's other name (#744) ────────────
@@ -158,15 +158,15 @@ def _held_as_shorthand(held: str) -> str:
     "kind, name, held, reply",
     [
         pytest.param(
-            "shorthand", "scuderia FERRARI", "Scuderia Ferrari",
-            _held_as_full_name("Scuderia Ferrari"), id="shorthand-another-s-full-name",
+            "shorthand", "echo RACING", "Echo Racing",
+            _held_as_full_name("Echo Racing"), id="shorthand-another-s-full-name",
         ),
         pytest.param(
             "shorthand", "E\u0301quipe Rouge", "\u00c9quipe Rouge",
             _held_as_full_name("\u00c9quipe Rouge"), id="shorthand-decomposed-accent",
         ),
         pytest.param(
-            "full name", "FERRARI", "Ferrari", _held_as_shorthand("Ferrari"),
+            "full name", "ECHO", "Echo", _held_as_shorthand("Echo"),
             id="full-name-another-s-shorthand",
         ),
         pytest.param(
@@ -174,10 +174,10 @@ def _held_as_shorthand(held: str) -> str:
             id="full-name-decomposed-accent",
         ),
         pytest.param(
-            "shorthand", "Red-Bull", "Red Bull", None, id="shorthand-alike-but-not-the-same",
+            "shorthand", "Golf-GP", "Golf GP", None, id="shorthand-alike-but-not-the-same",
         ),
         pytest.param(
-            "full name", "Red-Bull", "Red Bull", None, id="full-name-alike-but-not-the-same",
+            "full name", "Golf-GP", "Golf GP", None, id="full-name-alike-but-not-the-same",
         ),
     ],
 )
@@ -185,7 +185,7 @@ def test_a_name_may_not_be_another_team_s_other_name(kind, name, held, reply):
     """A shorthand may not be another team's full name, nor a full name another team's shorthand,
     compared trimmed, composed and ignoring case as two full names are, so that a name read in a
     post names one team only (decided 2026-12-14). The reply quotes the other team's name as it is
-    held. A name alike only once normalised for a filename, "Red-Bull" beside "Red Bull", is
+    held. A name alike only once normalised for a filename, "Golf-GP" beside "Golf GP", is
     another name and is admitted."""
     from leaguebot.core.services.drivers.team_service import full_name_key
 
@@ -210,32 +210,33 @@ def test_a_name_merely_containing_reserve_is_accepted():
     assert validate_team_name("Reserve Racing") is None
 
 
-# ── The shipped defaults all survive ──────────────────────────────────────
+# ── A full grid of ordinary names survives ────────────────────────────────
 
 
-DEFAULT_TEAMS = [
-    "Alpine",
-    "Aston Martin",
-    "Ferrari",
-    "Haas",
-    "McLaren",
-    "Mercedes",
-    "Racing Bulls",
-    "Red Bull",
-    "Sauber",
-    "Williams",
+FULL_GRID = [
+    "Alpha Racing",
+    "Bravo Motorsport",
+    "Charlie GP",
+    "Delta Racing",
+    "Echo Racing",
+    "Foxtrot",
+    "Golf GP",
+    "Hotel Racing",
+    "India Motorsport",
+    "Juliett GP",
+    "Kilo Racing",
 ]
 
 
-def test_every_shipped_default_team_name_passes():
-    """No existing server is broken by this rule, so no migration is owed."""
+def test_every_name_of_a_full_grid_passes():
+    """Eleven ordinary team names pass the rules together, no two of them giving one filename."""
     seen: dict[str, str] = {}
     from leaguebot.core.utils.asset_slug import normalise
 
-    for name in DEFAULT_TEAMS:
+    for name in FULL_GRID:
         assert validate_team_name(name, seen) is None, name
         seen[normalise(name)] = name
-    assert len(seen) == len(DEFAULT_TEAMS), "the shipped defaults normalise uniquely"
+    assert len(seen) == len(FULL_GRID), "the grid normalises uniquely"
 
 
 # ── Names a league might reasonably choose ────────────────────────────────
@@ -244,9 +245,9 @@ def test_every_shipped_default_team_name_passes():
 @pytest.mark.parametrize(
     "name,key",
     [
-        ("Force India B", "force_india_b"),
-        ("Scuderia Ferrari", "scuderia_ferrari"),
-        ("Sauber-Alfa", "sauber_alfa"),
+        ("Echo Racing B", "echo_racing_b"),
+        ("Echo Racing", "echo_racing"),
+        ("Juliett-Kilo", "juliett_kilo"),
         ("Åland Racing", "aland_racing"),
         ("Team 42", "team_42"),
         ("\u00c9quipe_Rouge-2", "equipe_rouge_2"),
@@ -267,7 +268,7 @@ def test_reasonable_names_are_accepted_and_key_as_expected(name, key):
 
 @pytest.mark.parametrize(
     "full_name",
-    ["Scuderia S\u00e3o Paulo 2", "Mercedes-AMG_F1 Team", "E\u0301quipe N\u0303andu\u0301"],
+    ["Kilo S\u00e3o Paulo 2", "Hotel-Racing_F1 Team", "E\u0301quipe N\u0303andu\u0301"],
 )
 def test_a_full_name_of_letters_digits_spaces_underscores_and_hyphens_is_accepted(full_name):
     """The last is typed decomposed, each accent a character of its own after its letter."""
@@ -280,8 +281,8 @@ def test_the_key_and_the_asset_filename_come_from_one_rule():
     from leaguebot.core.utils.asset_slug import normalise
     from leaguebot.image.utils.asset_resolver import filename_for
 
-    assert normalise("Red Bull") == "red_bull"
-    assert filename_for("Red Bull") == "red_bull.svg"
+    assert normalise("Golf GP") == "golf_gp"
+    assert filename_for("Golf GP") == "golf_gp.svg"
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -352,12 +353,12 @@ async def _review_problems(tmp_path, server_teams, division_teams):
 @pytest.mark.parametrize(
     "server_teams, division_teams",
     [
-        pytest.param(["Red Bull", "Ferrari"], ["Haas"], id="sound"),
+        pytest.param(["Golf GP", "Echo"], ["Foxtrot"], id="sound"),
         # FR-031 reaching the review, not the command alone.
         pytest.param(["2Fast Motorsport"], ["9ers"], id="digit-led"),
         pytest.param(
-            [("RB-2", "Scuderia S\u00e3o Paulo 2")],
-            [("\u00c9quipe_1", "Mercedes-AMG_F1 Team")],
+            [("GP-2", "Kilo S\u00e3o Paulo 2")],
+            [("\u00c9quipe_1", "Hotel-Racing_F1 Team")],
             id="letters-digits-spaces-underscores-hyphens",
         ),
     ],
@@ -390,14 +391,14 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
 
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
-    """No longer fatal at render (047), so the review is where it must be caught. Red Bull,
-    "Team 1", is listed before Red-Bull, "Team 2", by full name (#909), so Red-Bull is at fault, its
+    """No longer fatal at render (047), so the review is where it must be caught. Golf GP,
+    "Team 1", is listed before Golf-GP, "Team 2", by full name (#909), so Golf-GP is at fault, its
     line naming the team by its full name (#744)."""
-    problems = await _review_problems(tmp_path, [], ["Red Bull", "Red-Bull"])
+    problems = await _review_problems(tmp_path, [], ["Golf GP", "Golf-GP"])
 
     assert problems == [
-        'division **Elite**: the shorthand of team Team 2: "Red-Bull" and "Red Bull" both reduce '
-        'to "red_bull", so both would draw the same team image. Choose a more distinct name.'
+        'division **Elite**: the shorthand of team Team 2: "Golf-GP" and "Golf GP" both reduce '
+        'to "golf_gp", so both would draw the same team image. Choose a more distinct name.'
     ]
 
 
@@ -406,32 +407,32 @@ async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
     naming every offending team, by its full name as it stands, as every review names a team, in
     the order the teams are listed: alphabetically by full name ignoring case, and by shorthand
-    where two full names are the same (#909). RBX so holds "Red Bull" before RBY, which is the one
+    where two full names are the same (#909). GPX so holds "Golf GP" before GPY, which is the one
     at fault; EQA holds "\u00c9quipe Rouge" before EQB, which types it with a decomposed accent and
-    is. FER, "Ferrari", stands before the team whose shorthand is "ferrari", which is at fault, and
-    MCL, "Marussia", before the team whose full name is "mcl", which is (#744)."""
+    is. ECH, "Echo", stands before the team whose shorthand is "echo", which is at fault, and
+    GLF, "Bravo Motorsport", before the team whose full name is "glf", which is (#744)."""
     problems = await _review_problems(
         tmp_path,
-        [("RBR", "Red Bull, Racing")],
-        [("HAA", "Haas & Co"), ("ALP", "__Alpine__"), ("UNS", "unseated"),
-         ("RBX", "Red Bull"), ("RBY", "RED BULL"),
+        [("GLX", "Golf, Racing")],
+        [("FOX", "Foxtrot & Co"), ("DLT", "__Delta__"), ("UNS", "unseated"),
+         ("GPX", "Golf GP"), ("GPY", "GOLF GP"),
          ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge"),
-         ("FER", "Ferrari"), ("ferrari", "Scuderia"),
-         ("MCL", "Marussia"), ("WOK", "mcl")],
+         ("ECH", "Echo"), ("echo", "Kilo Racing"),
+         ("GLF", "Bravo Motorsport"), ("WOK", "glf")],
     )
 
     elite = "division **Elite**"
     assert problems == [
-        f"the server's team list: the full name of team Red Bull, Racing: "
-        f"{_refused('Red Bull, Racing')}",
-        f"{elite}: the full name of team __Alpine__: The formatting `` __Alpine__ `` in the full "
+        f"the server's team list: the full name of team Golf, Racing: "
+        f"{_refused('Golf, Racing')}",
+        f"{elite}: the full name of team __Delta__: The formatting `` __Delta__ `` in the full "
         "name reads differently as text and on a graphic. Remove it, then try again.",
-        f"{elite}: the full name of team Haas & Co: {_refused('Haas & Co')}",
-        f'{elite}: the full name of team mcl: "MCL" is already the shorthand of another team, so '
+        f"{elite}: the full name of team Foxtrot & Co: {_refused('Foxtrot & Co')}",
+        f'{elite}: the full name of team glf: "GLF" is already the shorthand of another team, so '
         "it cannot be a full name.",
-        f'{elite}: the full name of team RED BULL: "Red Bull" is already the full name of a team. '
+        f'{elite}: the full name of team GOLF GP: "Golf GP" is already the full name of a team. '
         "A full name names one team only.",
-        f'{elite}: the shorthand of team Scuderia: "Ferrari" is already the full name of another '
+        f'{elite}: the shorthand of team Kilo Racing: "Echo" is already the full name of another '
         "team, so it cannot be a shorthand.",
         f'{elite}: the full name of team unseated: "unseated" is what the standings and the '
         "attendance sheet show for a driver who holds no seat, so it cannot be a team's full "
@@ -474,8 +475,8 @@ def test_shorthand_refuses_seventeen_characters():
     assert "16" in problem
     # The length is judged first: an over-long name breaking the character rule is told its
     # length, not its characters (#741).
-    assert validate_team_name("Red Bull Racing!!") == (
-        '"Red Bull Racing!!" is 17 characters long. A shorthand may be at most 16.'
+    assert validate_team_name("India Motorsport!") == (
+        '"India Motorsport!" is 17 characters long. A shorthand may be at most 16.'
     )
 
 
@@ -497,20 +498,20 @@ def test_full_name_refuses_thirty_three_characters():
     assert problem is not None
     assert "32" in problem
     # The length is judged first, before the character rule (#741).
-    assert validate_full_name("Visa Cash App RB, Faenza (Italy)!") == (
+    assert validate_full_name("Kilo Racing GP, Lisbon (Iberia)!!") == (
         "The full name is 33 characters long. A full name may be at most 32."
     )
 
 
 def test_full_name_must_be_unique_ignoring_case():
     """Two teams showing the same name could not be told apart in a table."""
-    taken = {"oracle red bull racing": "Oracle Red Bull Racing"}
+    taken = {"india motorsport": "India Motorsport"}
 
-    problem = validate_full_name("ORACLE Red Bull Racing", taken)
+    problem = validate_full_name("INDIA Motorsport", taken)
 
     assert problem is not None
-    assert "Oracle Red Bull Racing" in problem
-    assert validate_full_name("Red Bull Racing", taken) is None
+    assert "India Motorsport" in problem
+    assert validate_full_name("Motorsport", taken) is None
 
 
 @pytest.mark.parametrize("full_name", ["Unseated", "UNSEATED", "  unseated "])

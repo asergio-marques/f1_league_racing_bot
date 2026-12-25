@@ -55,10 +55,10 @@ from tests.support.season_league import (
     CHARLES,
     DIVISIONS,
     DRIVER_ROLE,
-    FERRARI_ROLE,
+    ECHO_ROLE,
     LEWIS,
     MAX,
-    MCLAREN_ROLE,
+    GOLF_ROLE,
     OPENING_POSTED,
     PRO,
     PRO_ROLE,
@@ -1652,9 +1652,9 @@ async def test_the_roles_are_taken_back_after_the_notices(tmp_path):
     revokes = [i for i, event in enumerate(league.events) if event[0] == "revoke"]
     assert notices and revokes
     assert max(notices) < min(revokes)
-    for user_id, roles in ((LEWIS, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (MAX, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (CHARLES, {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE})):
+    for user_id, roles in ((LEWIS, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (MAX, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (CHARLES, {AM_ROLE, GOLF_ROLE, DRIVER_ROLE})):
         assert set(league.revoked[user_id]) == roles
 
 

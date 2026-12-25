@@ -178,9 +178,9 @@ async def _valtteri_turned_down(league):
 
 
 async def _valtteri_placed(league):
-    """Valtteri takes McLaren's second seat in Am, unconfirmed, as `/driver assign` would leave
+    """Valtteri takes Golf's second seat in Am, unconfirmed, as `/driver assign` would leave
     him: Assigned."""
-    from tests.support.season_league import AM, MCLAREN, SEASON_ID, UNASSIGNED, profile_id
+    from tests.support.season_league import AM, GOLF, SEASON_ID, UNASSIGNED, profile_id
 
     await league.write(
         "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?",
@@ -188,13 +188,13 @@ async def _valtteri_placed(league):
     )
     await league.write(
         "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
-        "VALUES (?, 2, ?)", MCLAREN, profile_id(UNASSIGNED),
+        "VALUES (?, 2, ?)", GOLF, profile_id(UNASSIGNED),
     )
     await league.write(
         "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
         "team_seat_id, committed) SELECT ?, ?, ?, id, 0 FROM team_seats "
         "WHERE team_instance_id = ? AND seat_number = 2",
-        profile_id(UNASSIGNED), SEASON_ID, AM, MCLAREN,
+        profile_id(UNASSIGNED), SEASON_ID, AM, GOLF,
     )
 
 
@@ -304,7 +304,7 @@ async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_sa
 )
 async def test_a_driver_rejection_is_refused_at_the_ask(tmp_path, build, setup, user_id, reply):
     """The season is in Placements; Valtteri is Unassigned and approved, Charles (103) placed at
-    McLaren in Am. The league admin runs `/driver reject` where it cannot be done: the season
+    Golf in Am. The league admin runs `/driver reject` where it cannot be done: the season
     still in Configuration or in Signups; the placements approved and the season Ongoing; of
     Charles, a placed driver; of Valtteri with his signup back in review, or already Not Signed Up;
     or of Valtteri's account 106 once his current account is another that has left the server.
@@ -314,7 +314,7 @@ async def test_a_driver_rejection_is_refused_at_the_ask(tmp_path, build, setup, 
     stages" and "only an Unassigned driver" tests.
 
     #624: mid-season, while the drivers of a closed window are placed, with the signup module off,
-    Lewis (101), whose placement at Ferrari in Pro is confirmed, is refused: "**`Lewis`** holds no
+    Lewis (101), whose placement at Echo in Pro is confirmed, is refused: "**`Lewis`** holds no
     unconfirmed placement to turn down."."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import audit_rows, last_said, log_lines
@@ -392,7 +392,7 @@ async def test_a_driver_rejection_is_judged_again_as_it_starts(
     `/driver reject` of Valtteri and is acknowledged; before the queue runs it, the placements are
     approved and the season is Ongoing, Valtteri's signup is put back in review, Valtteri's
     current account becomes another that has left the server, or, the signup module being on,
-    Valtteri is placed at McLaren in Am, unconfirmed, and Assigned. The queue runs. The rejection is
+    Valtteri is placed at Golf in Am, unconfirmed, and Assigned. The queue runs. The rejection is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
     them. Valtteri stands as the meanwhile left him, his signup still approved, no audit entry is
     written, the log channel holds the refusal alone, no role is touched, and the queue is not
@@ -521,7 +521,7 @@ _GHOST = 9000000000000000001
 
 async def _charles_twice_placed(build, tmp_path):
     """*build*'s season, the signup module off and the league's driver role set, Charles at
-    McLaren in Am and at Ferrari in Pro, neither placement confirmed."""
+    Golf in Am and at Echo in Pro, neither placement confirmed."""
     from tests.support.season_league import DRIVER_ROLE
 
     league = await build(tmp_path)
@@ -562,7 +562,7 @@ async def _charles_state(league):
 async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(tmp_path, build):
     """#624. The season is in Placements, or placing drivers mid-season, and its configuration was
     confirmed with the signup module off; the league's driver role is set. Charles (103) sits at
-    McLaren in Am and at Ferrari in Pro, neither placement confirmed, and is Assigned. The league
+    Golf in Am and at Echo in Pro, neither placement confirmed, and is Assigned. The league
     admin Admin (77) runs `/driver reject` of Charles, and the queue runs it. Both placements are
     removed and both seats freed; Charles is Not Signed Up and keeps his profile; one audit entry,
     `DRIVER_REJECT`, by Admin, on no division, records him Assigned before and Not Signed Up
@@ -588,15 +588,15 @@ async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(t
 
 
 async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path):
-    """#624. The season is in Placements, the signup module off; Charles sits at McLaren in Am and
-    at Ferrari in Pro, neither confirmed. The league admin runs `/driver reject` of Charles, and
+    """#624. The season is in Placements, the signup module off; Charles sits at Golf in Am and
+    at Echo in Pro, neither confirmed. The league admin runs `/driver reject` of Charles, and
     as the queue runs it the database fails writing the audit entry. Nothing is saved: Charles
     keeps both placements and seats and is Assigned, no audit entry is written and the log channel
     holds no success line. The lane stops at the job; once a league admin discards it, the reply
     says "Nothing was turned down: **`Charles`** keeps their placements. Run `/driver reject`
     again."."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
-    from tests.support.season_league import AM, CHARLES, FERRARI, MCLAREN, PRO
+    from tests.support.season_league import AM, CHARLES, ECHO, GOLF, PRO
     from tests.support.settings_league import fault_in, last_said, log_lines
 
     league = await _charles_twice_placed(_in_placements, tmp_path)
@@ -605,7 +605,7 @@ async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path
         await run_queue(league.bot)
 
     assert await _charles_state(league) == (
-        [(PRO, False), (AM, False)], [(FERRARI, 3), (MCLAREN, 1)], "ASSIGNED"
+        [(PRO, False), (AM, False)], [(ECHO, 3), (GOLF, 1)], "ASSIGNED"
     )
     assert await _reject_audits(league) == []
     assert not any("| Success" in line for line in await log_lines(league))

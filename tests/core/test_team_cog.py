@@ -84,8 +84,8 @@ class TestTeamList:
     async def test_teams_no_season_shows_server_list(self):
         from leaguebot.core.cogs.team_cog import TeamCog
         teams = [
-            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
-            {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
+            {"name": "Echo", "full_name": "Echo Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
+            {"name": "Delta", "full_name": "Delta Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
         ]
         bot = _make_bot(teams_with_roles=teams, setup_season=None)
         cog = TeamCog(bot)
@@ -96,8 +96,8 @@ class TestTeamList:
         args, kwargs = interaction.followup.send.call_args
         content = args[0] if args else kwargs["content"]
         assert content.startswith("**Server team list:**")
-        assert "Ferrari" in content
-        assert "Alpine" in content
+        assert "Echo" in content
+        assert "Delta" in content
         assert "⚠️" not in content
 
     @pytest.mark.parametrize(
@@ -120,8 +120,8 @@ class TestTeamList:
         from leaguebot.core.cogs.team_cog import TeamCog
         from leaguebot.core.models.season import SeasonStage
         teams = [
-            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
-            {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
+            {"name": "Echo", "full_name": "Echo Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
+            {"name": "Delta", "full_name": "Delta Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
         ]
         season = _make_season(season_number=3, stage=SeasonStage(stage))
         bot = _make_bot(teams_with_roles=teams, setup_season=season)
@@ -137,8 +137,8 @@ class TestTeamList:
         assert content.startswith("**Server team list:**")
         lines = [line.strip() for line in content.splitlines()]
         # Each team is shown by all three of its names: full name, shorthand and role.
-        assert "Ferrari Racing — `Ferrari` → <@&111>" in lines
-        assert "Alpine Racing — `Alpine` → no role" in lines
+        assert "Echo Racing — `Echo` → <@&111>" in lines
+        assert "Delta Racing — `Delta` → no role" in lines
         assert "⚠️" not in content
         assert "will use this list" not in content
 

@@ -610,7 +610,7 @@ def _button_ids(message: Any) -> list[str]:
                  lambda draft, state: draft.get("driver_type") == "Full-Time Driver",
                  id="Full-Time"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "PreferredTeamsButtonView", "pteam_0",
-                 lambda draft, state: draft.get("preferred_teams") == ["Ferrari"],
+                 lambda draft, state: draft.get("preferred_teams") == ["Echo"],
                  id="a team pick"),
     pytest.param("COLLECTING_PREFERRED_TEAMS", "PreferredTeamsButtonView",
                  "_no_preference_callback",
@@ -629,7 +629,7 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
     tmp_path, state, view_name, button, saved,
 ):
     """Kimi's wizard asks a question answered by a button, posted in his signup channel with
-    its buttons: his platform (Steam), his driver type (Full-Time Driver), his teams (Ferrari,
+    its buttons: his platform (Steam), his driver type (Full-Time Driver), his teams (Echo,
     or No Preference), his teammate (No Preference, on the typed form and beside the member
     picker) or his notes (No Notes). He presses the answer on that question (one league each) and
     the queue runs. His answer is saved, and the question he answered is left carrying one
@@ -875,15 +875,15 @@ async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recor
 ):
     """Kimi presses a Cancel Signup left in his channel after his signup ended, his wizard
     parked: he is Not Signed Up; or he was approved and is Unassigned, holding the driver role;
-    or he was placed and is Assigned, in McLaren's second seat and holding the driver role and
-    McLaren's (#444). The press is judged as the change runs: he is told "⛔ This signup has
+    or he was placed and is Assigned, in Golf's second seat and holding the driver role and
+    Golf's (#444). The press is judged as the change runs: he is told "⛔ This signup has
     already ended. Nothing was changed.", never that it was withdrawn, and one ⛔ line names the
     Cancel Signup button of his signup wizard and the reason. His state, his seat and his roles
     are as they were."""
     from tests.support.season_league import (
         DRIVER_ROLE,
-        MCLAREN,
-        MCLAREN_ROLE,
+        GOLF,
+        GOLF_ROLE,
         SEASON_ID,
         TEAMS as SEASON_TEAMS,
         profile_id,
@@ -899,7 +899,7 @@ async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recor
     if driver_state == "ASSIGNED":
         await league.write(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
-            "VALUES (?, 2, ?)", MCLAREN, profile_id(SIGNING_UP),
+            "VALUES (?, 2, ?)", GOLF, profile_id(SIGNING_UP),
         )
         [seat] = await league.rows(
             "SELECT id FROM team_seats WHERE driver_profile_id = ?", profile_id(SIGNING_UP)
@@ -907,9 +907,9 @@ async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recor
         await league.write(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
-            profile_id(SIGNING_UP), SEASON_ID, SEASON_TEAMS[MCLAREN][0], seat["id"],
+            profile_id(SIGNING_UP), SEASON_ID, SEASON_TEAMS[GOLF][0], seat["id"],
         )
-        league.roles_held[SIGNING_UP].add(MCLAREN_ROLE)
+        league.roles_held[SIGNING_UP].add(GOLF_ROLE)
     seats = "SELECT team_instance_id, seat_number FROM team_seats WHERE driver_profile_id = ?"
     seated = await league.rows(seats, profile_id(SIGNING_UP))
     held = set(league.roles_held.get(SIGNING_UP, set()))

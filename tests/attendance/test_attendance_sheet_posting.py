@@ -1189,9 +1189,9 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     sheet_db, monkeypatch
 ):
     """Division 1's sheet after round 3, the images module on, the division's seats stubbed to give
-    driver 111 a confirmed seat in Ferrari (shorthand FER) once and to fail if read again, and the
+    driver 111 a confirmed seat in Echo (shorthand ECH) once and to fail if read again, and the
     placements read apart from the seats stubbed to fail. The sheet reads the seats once, for its
-    rows and its picture alike, draws driver 111 under Ferrari with the FER badge, and its job
+    rows and its picture alike, draws driver 111 under Echo with the ECH badge, and its job
     carries no fault line."""
     from types import SimpleNamespace
 
@@ -1208,7 +1208,7 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
         if len(reads) > 1:
             raise RuntimeError("seats read a second time")
         return [SeatHolder(
-            profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER",
+            profile_id=1, discord_user_id=111, team_name="Echo", team_key="ECH",
             is_reserve=False,
         )]
 
@@ -1239,8 +1239,8 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
 
     assert posted is not None and channel.sent_content is not None
     assert reads == [7]
-    assert drawn["team_names"] == {111: "Ferrari"}
-    assert drawn["team_keys"] == {111: "FER"}
+    assert drawn["team_names"] == {111: "Echo"}
+    assert drawn["team_keys"] == {111: "ECH"}
     assert list(posted.faults) == []
 
 

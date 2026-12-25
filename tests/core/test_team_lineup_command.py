@@ -704,13 +704,13 @@ async def test_a_later_message_refused_leaves_the_pictures_already_shown(tmp_pat
 async def test_the_lineup_names_each_team_by_its_full_name():
     """A team is shown by its full name and typed by its shorthand (#381)."""
     cog = _make_cog(
-        teams=[_team("RBR", 2, [(1, 7, "900"), (2, None, None)], full_name="Oracle Red Bull Racing")]
+        teams=[_team("IND", 2, [(1, 7, "900"), (2, None, None)], full_name="India Motorsport")]
     )
     interaction = _interaction()
 
     await _lineup(cog, interaction)
 
-    assert "Oracle Red Bull Racing" in _sent(interaction)
+    assert "India Motorsport" in _sent(interaction)
 
 
 async def test_a_reserve_team_with_no_role_has_no_heading():

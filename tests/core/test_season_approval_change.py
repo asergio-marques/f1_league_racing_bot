@@ -47,10 +47,10 @@ from tests.support.season_league import (
     AM,
     CHARLES,
     DRIVER_ROLE,
-    FERRARI_ROLE,
+    ECHO_ROLE,
     LEWIS,
     MAX,
-    MCLAREN_ROLE,
+    GOLF_ROLE,
     PRO,
     PRO_ROLE,
     AM_ROLE,
@@ -284,9 +284,9 @@ async def test_a_stop_after_the_season_is_saved_finishes_its_roles_lineups_calen
     await league.restart()
     await run_queue(league.bot)
 
-    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, FERRARI_ROLE])
-    assert sorted(league.granted[MAX]) == sorted([PRO_ROLE, FERRARI_ROLE])
-    assert sorted(league.granted[CHARLES]) == sorted([AM_ROLE, MCLAREN_ROLE])
+    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, ECHO_ROLE])
+    assert sorted(league.granted[MAX]) == sorted([PRO_ROLE, ECHO_ROLE])
+    assert sorted(league.granted[CHARLES]) == sorted([AM_ROLE, GOLF_ROLE])
     for chans in (PRO_CH, AM_CH):
         assert len(league.texts(chans.lineup)) == 1
         assert len(league.texts(chans.calendar)) == 1
@@ -469,7 +469,7 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == "grant_roles"
-    assert f"granting `<@{LEWIS}>` the roles of **Pro** and Scuderia Ferrari" in league.log()
+    assert f"granting `<@{LEWIS}>` the roles of **Pro** and Echo Racing" in league.log()
     await discard_job(league.bot)
 
     line = f"<@{LEWIS}> — their roles could not be granted. Give them {give} by hand."
@@ -516,12 +516,12 @@ async def test_the_press_runs_every_gate_before_asking_and_asks_nothing_when_one
     league = await _league_for(tmp_path, monkeypatch)
     monkeypatch.setattr(
         approval_checks, "team_name_problems",
-        AsyncMock(return_value=["**Pro** — Ferrari has no driver"]),
+        AsyncMock(return_value=["**Pro** — Echo has no driver"]),
     )
 
     refused = await _pressed(league)
 
-    assert "Ferrari has no driver" in reply(refused)
+    assert "Echo has no driver" in reply(refused)
     assert await change_rows(league.db_path) == []
 
     monkeypatch.setattr(approval_checks, "team_name_problems", AsyncMock(return_value=[]))
@@ -610,9 +610,9 @@ async def test_the_backup_question_is_put_after_every_gate_and_before_the_approv
 
     league = await _league_for(tmp_path, monkeypatch, test_mode=True, **modules)
     monkeypatch.setattr(
-        approval_checks, gate, AsyncMock(return_value=["**Pro** — Ferrari is short"]))
+        approval_checks, gate, AsyncMock(return_value=["**Pro** — Echo is short"]))
     refused = await _pressed(league, backup="save")
-    assert "Ferrari is short" in reply(refused)
+    assert "Echo is short" in reply(refused)
     assert league.backup_answers == []
 
     monkeypatch.setattr(approval_checks, gate, AsyncMock(return_value=[]))
@@ -899,7 +899,7 @@ async def test_a_driver_discord_cannot_fetch_for_another_reason_stops_the_queue(
 
 
 async def test_a_test_driver_is_granted_nothing(tmp_path, monkeypatch):
-    """A test driver (104) placed at McLaren in Am beside Charles."""
+    """A test driver (104) placed at Golf in Am beside Charles."""
     league = await _league_for(tmp_path, monkeypatch, extra_drivers=True)
     await _pressed(league)
 
@@ -911,14 +911,14 @@ async def test_a_test_driver_is_granted_nothing(tmp_path, monkeypatch):
 
 
 async def test_a_seat_with_no_team_role_grants_the_division_role_alone(tmp_path, monkeypatch):
-    """McLaren has no team role configured: Charles, seated there in Am, is granted Am's role
+    """Golf has no team role configured: Charles, seated there in Am, is granted Am's role
     alone, and the queue runs on."""
-    from tests.support.season_league import MCLAREN
+    from tests.support.season_league import GOLF
 
     league = await _league_for(tmp_path, monkeypatch)
     await league.write(
         "DELETE FROM team_role_configs WHERE team_name = "
-        "(SELECT name FROM team_instances WHERE id = ?)", MCLAREN,
+        "(SELECT name FROM team_instances WHERE id = ?)", GOLF,
     )
     await _pressed(league)
 
@@ -944,10 +944,10 @@ async def test_the_driver_role_is_given_at_approval_only_with_signup_off(
     """#624. With the signup module off a driver is placed straight from Not Signed Up, and is
     given the league's driver role, where one is set, when the placements are confirmed, beside
     their division's and team's; with it on, the driver role was given at signup approval and the
-    approval gives none. The season is in Placements: Lewis and Max at Ferrari in Pro, Charles and
-    a fake driver (104) at McLaren in Am. The signup module is off or on, and the league's driver
+    approval gives none. The season is in Placements: Lewis and Max at Echo in Pro, Charles and
+    a fake driver (104) at Golf in Am. The signup module is off or on, and the league's driver
     role (820) set or not. A league admin presses Approve and the queue runs. Lewis and Max are
-    given Pro's and Ferrari's roles, Charles Am's and McLaren's, each with the driver role only
+    given Pro's and Echo's roles, Charles Am's and Golf's, each with the driver role only
     where the signup module is off and a driver role set; the fake driver is given nothing."""
     from tests.support.season_league import driver_role_set
 
@@ -960,9 +960,9 @@ async def test_the_driver_role_is_given_at_approval_only_with_signup_off(
 
     assert await _stopped_at(league) is None
     assert {user: sorted(roles) for user, roles in league.granted.items()} == {
-        LEWIS: sorted([PRO_ROLE, FERRARI_ROLE, *extra]),
-        MAX: sorted([PRO_ROLE, FERRARI_ROLE, *extra]),
-        CHARLES: sorted([AM_ROLE, MCLAREN_ROLE, *extra]),
+        LEWIS: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        MAX: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        CHARLES: sorted([AM_ROLE, GOLF_ROLE, *extra]),
     }
 
 
@@ -1986,7 +1986,7 @@ async def test_a_stop_before_the_save_approves_once_on_restart(tmp_path, monkeyp
 
     assert (await league.season())["stage"] == "ONGOING"
     assert len(_confirmed_lines(league)) == 1
-    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, FERRARI_ROLE])
+    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, ECHO_ROLE])
 
 
 # ── A save stopped and tried again is judged again ──────────────────────────────────

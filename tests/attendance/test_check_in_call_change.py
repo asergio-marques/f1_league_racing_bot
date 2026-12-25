@@ -2,7 +2,7 @@
 or `/attendance post-check-in`, posted and recorded by the call's own jobs.
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro (role 801) has Lewis and Max seated at Ferrari, its check-in channel is
+reading the database: Pro (role 801) has Lewis and Max seated at Echo, its check-in channel is
 603, and round 3's call already stands there as messages 7001 to 7003, Lewis having accepted.
 Pro's round 4 is moved to three days off, past the moment its call falls due (five days before)
 and before its check-in deadline (two hours before), with no call posted for it yet. A test asks
@@ -366,7 +366,7 @@ async def _seat_kinds(league: SeasonLeague, round_: int = ROUND_4) -> dict[int, 
 
 
 async def test_a_call_opens_each_driver_s_row_with_the_seat_they_hold(tmp_path):
-    """The Reserve team has a role. Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
+    """The Reserve team has a role. Max sits in Pro's Reserve team, Lewis at Echo. Round 4's call opens Lewis's row as
     full-time and Max's as reserve. Lewis is then moved to the Reserve team and the call reposted
     before its deadline: Lewis's row is kept with the seat it was opened with, which only the
     deadline takes again."""

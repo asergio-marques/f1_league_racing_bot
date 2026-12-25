@@ -2112,7 +2112,7 @@ _WINNER, _RUNNER_UP, _THIRD = 1001, 1002, 1003
 #: The teams every seeded division fields, two drivers to a team as a league runs them:
 #: the winner and the runner-up drive for the first, third and the fourth driver for the
 #: second, and a fifth driver for the third. ``(shorthand, full name)``.
-_TEAMS = (("RBR", "Red Bull Racing"), ("FER", "Ferrari"), ("MCL", "McLaren"))
+_TEAMS = (("IND", "India Motorsport"), ("ECH", "Echo"), ("GLF", "Golf"))
 
 
 def _team_of(driver: int) -> int:
@@ -2366,8 +2366,8 @@ async def test_an_approved_amendment_reposts_every_standings_with_the_new_points
     """What the owner asked for at Gate 1: every standings, of every division, reposted with
     the new totals, and none for a round not yet raced.
 
-    Each post carries both championships. The winner and the runner-up drive for Red Bull
-    Racing, which the old table gave 43 a round and the new one 48.
+    Each post carries both championships. The winner and the runner-up drive for India
+    Motorsport, which the old table gave 43 a round and the new one 48.
     """
     path, season_id = db_path
     await _seed_points_config(path, season_id)
@@ -2384,7 +2384,7 @@ async def test_an_approved_amendment_reposts_every_standings_with_the_new_points
             posts = _posts(reposted, standings_channel, round_number)
             assert posts, f"round {round_number} standings were not reposted to {standings_channel}"
             assert f"<@{winner}> — **{total} pts**" in posts[-1], posts[-1]
-            assert f"1. Red Bull Racing — **{team_total} pts**" in posts[-1], posts[-1]
+            assert f"1. India Motorsport — **{team_total} pts**" in posts[-1], posts[-1]
         assert not _posts(reposted, standings_channel, 3), (
             "standings were posted for a round that has not been raced"
         )

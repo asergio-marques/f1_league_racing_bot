@@ -329,7 +329,7 @@ async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_do
     driver = str(SIGNING_UP)
     signup, config, drivers = MagicMock(), MagicMock(), MagicMock()
     views = [
-        build_step_view(MagicMock(), state, driver, ["Red Bull", "Ferrari"],
+        build_step_view(MagicMock(), state, driver, ["India Motorsport", "Echo"],
                         slots=_slots(), signup=signup, config=config, drivers=drivers)
         for state in WizardState
     ]

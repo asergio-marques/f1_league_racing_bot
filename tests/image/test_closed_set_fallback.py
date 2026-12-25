@@ -226,7 +226,7 @@ def test_a_reserved_slug_qualifies_whatever_the_class(asset_class, slug):
         ("flag", "united_kingdom"),
         ("flag", "brazil"),
         ("track", "sao_paulo"),
-        ("team", "red_bull_racing"),
+        ("team", "india_motorsport"),
         ("driver", "123456789"),
     ],
 )

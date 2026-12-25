@@ -59,7 +59,7 @@ def _granted(member) -> set[int]:
 
 
 async def test_both_roles_are_granted(tmp_path):
-    """Lewis (101) is fetched and given Pro's role (801) and Ferrari's (811)."""
+    """Lewis (101) is fetched and given Pro's role (801) and Echo's (811)."""
     guild, member, _ = _guild()
 
     granted = await _roles(str(tmp_path / "db.sqlite")).grant_roles(
@@ -72,7 +72,7 @@ async def test_both_roles_are_granted(tmp_path):
 
 
 async def test_a_role_not_on_the_server_raises(tmp_path):
-    """Ferrari's role (811) has been deleted from the server: the grant raises for the queue to
+    """Echo's role (811) has been deleted from the server: the grant raises for the queue to
     stop on, rather than giving Lewis Pro's role alone and saying nothing."""
     guild, _, _ = _guild(roles=(DIVISION_ROLE,))
 

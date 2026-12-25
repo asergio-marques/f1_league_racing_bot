@@ -1070,8 +1070,8 @@ async def test_with_signup_off_a_reassign_moves_the_driver_role_only_for_a_confi
     """#624. With the signup module off a driver is given the driver role only when a placement
     of theirs is confirmed, and a reassign never hands it on earlier. The season is placing
     drivers mid-season, the signup module off and the league's driver role (820) set: Charles
-    (103) sits at McLaren in Am, unconfirmed, holding no role; Lewis (101) at Ferrari in Pro,
-    confirmed, holding Pro's, Ferrari's and the driver role. The league manager runs `/driver
+    (103) sits at Golf in Am, unconfirmed, holding no role; Lewis (101) at Echo in Pro,
+    confirmed, holding Pro's, Echo's and the driver role. The league manager runs `/driver
     reassign` of Charles, or of Lewis, onto 9001, an account no driver holds, and the queue runs
     it. For Charles the driver role is neither taken from 103 nor given to 9001; for Lewis it is
     taken from 101 and given to 9001."""

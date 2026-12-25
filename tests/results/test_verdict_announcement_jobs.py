@@ -323,12 +323,12 @@ async def test_no_further_action_is_drawn_as_no_penalty(tmp_path, drawn):
 
 
 async def _lewis_stands_in(league: ReviewLeague) -> None:
-    """Lewis is seated in the Reserve team and drove round 3 for team 3001, `RBR` by its shorthand
-    and Oracle Red Bull Racing by its full name, in its Feature Qualifying as in its Feature
+    """Lewis is seated in the Reserve team and drove round 3 for team 3001, `IND` by its shorthand
+    and India Motorsport by its full name, in its Feature Qualifying as in its Feature
     Race."""
     async with get_connection(league.db_path) as db:
         await db.execute(
-            "UPDATE team_instances SET name = 'RBR', full_name = 'Oracle Red Bull Racing' "
+            "UPDATE team_instances SET name = 'IND', full_name = 'India Motorsport' "
             "WHERE id = 3001"
         )
         reserve = await db.execute(
@@ -386,7 +386,7 @@ async def test_a_verdict_is_drawn_with_the_team_the_driver_drove_for(
     await run_queue(league.bot)
 
     assert [(item["team_name"], item["team_key"]) for item in drawn] == [
-        ("Oracle Red Bull Racing", "RBR")
+        ("India Motorsport", "IND")
     ]
 
 

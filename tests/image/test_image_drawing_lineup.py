@@ -331,7 +331,7 @@ async def test_a_review_lineup_hands_back_identical_notices_counted_and_a_lone_o
         for n in range(25)
     ]
     badge = RenderNotice(image_type="lineup_template", notice_kind="ASSET_FALLBACK_USED",
-                         detail="the directory's fallback was drawn for “Williams”",
+                         detail="the directory's fallback was drawn for “Kilo”",
                          field_id="team_badge_1")
     _portraits_spied(monkeypatch)
     guild, *_ = _guild()
@@ -342,7 +342,7 @@ async def test_a_review_lineup_hands_back_identical_notices_counted_and_a_lone_o
     culprits = [line for line in picture.notices if line.lstrip().startswith("- ")]
     assert len(culprits) == 2, picture.notices
     assert "(×25)" in culprits[0] and "Formula1 Display" in culprits[0]
-    assert "`team_badge_1`" in culprits[1] and "Williams" in culprits[1]
+    assert "`team_badge_1`" in culprits[1] and "Kilo" in culprits[1]
     assert len(picture.notices) == 4, picture.notices
     assert not any("lineup_template" in line for line in picture.notices)
 

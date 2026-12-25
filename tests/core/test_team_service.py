@@ -54,38 +54,38 @@ class TestGetTeamsWithRoles:
         assert [r["name"] for r in result] == ["Reserve"]
 
     async def test_teams_without_roles_have_none_role_id(self, db_path):
-        await _add_default_team(db_path, "Alpine")
-        await _add_default_team(db_path, "Ferrari")
+        await _add_default_team(db_path, "Delta")
+        await _add_default_team(db_path, "Echo")
         from leaguebot.core.services.drivers.team_service import TeamService
         svc = TeamService(db_path)
         result = await svc.get_teams_with_roles()
         names = [r["name"] for r in result]
-        assert "Alpine" in names
-        assert "Ferrari" in names
+        assert "Delta" in names
+        assert "Echo" in names
         assert all(r["role_id"] is None for r in result)
 
     async def test_teams_with_roles_have_correct_role_id(self, db_path):
-        await _add_default_team(db_path, "Mercedes")
-        await _add_role_config(db_path, "Mercedes", 999)
+        await _add_default_team(db_path, "Hotel")
+        await _add_role_config(db_path, "Hotel", 999)
         from leaguebot.core.services.drivers.team_service import TeamService
         svc = TeamService(db_path)
         result = await svc.get_teams_with_roles()
-        assert [r["name"] for r in result] == ["Mercedes", "Reserve"]
+        assert [r["name"] for r in result] == ["Hotel", "Reserve"]
         assert result[0]["role_id"] == 999
 
     async def test_mixed_teams_some_with_roles(self, db_path):
-        await _add_default_team(db_path, "Alpine")
-        await _add_default_team(db_path, "Ferrari")
-        await _add_role_config(db_path, "Ferrari", 777)
+        await _add_default_team(db_path, "Delta")
+        await _add_default_team(db_path, "Echo")
+        await _add_role_config(db_path, "Echo", 777)
         from leaguebot.core.services.drivers.team_service import TeamService
         svc = TeamService(db_path)
         result = await svc.get_teams_with_roles()
         by_name = {r["name"]: r for r in result}
-        assert by_name["Alpine"]["role_id"] is None
-        assert by_name["Ferrari"]["role_id"] == 777
+        assert by_name["Delta"]["role_id"] is None
+        assert by_name["Echo"]["role_id"] == 777
 
     async def test_reserve_team_included_last(self, db_path):
-        await _add_default_team(db_path, "Alpine")
+        await _add_default_team(db_path, "Delta")
         from leaguebot.core.services.drivers.team_service import TeamService
         svc = TeamService(db_path)
         result = await svc.get_teams_with_roles()

@@ -171,7 +171,7 @@ async def test_a_submission_whose_turn_is_in_hand_is_left_alone_at_a_restart(tmp
 
     league = await _league(tmp_path)
     message = typed_message(
-        league.channel(SUBMISSION_CHANNEL), league._member(ADMIN_ID), "1, <@101>, FER",
+        league.channel(SUBMISSION_CHANNEL), league._member(ADMIN_ID), "1, <@101>, ECH",
         created_at=league.clock.now,
     )
     await ResultsCog(league.bot).on_message(message)
@@ -354,7 +354,7 @@ async def test_a_restart_s_clearing_ends_the_old_conversation_and_its_refused_de
     assert await _submission(league) == []
 
     message = typed_message(
-        league.channel(SUBMISSION_CHANNEL), league._member(ADMIN_ID), "1, <@101>, FER",
+        league.channel(SUBMISSION_CHANNEL), league._member(ADMIN_ID), "1, <@101>, ECH",
         created_at=league.clock.now,
     )
     await ResultsCog(league.bot).on_message(message)

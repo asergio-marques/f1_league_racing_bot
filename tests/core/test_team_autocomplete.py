@@ -17,8 +17,8 @@ from leaguebot.framework.db.database import run_migrations
 from tests.support.teams import reserve_team_has_a_role
 
 TEAMS = [
-    {"name": "MCL", "full_name": "McLaren Formula 1 Team", "is_reserve": False},
-    {"name": "RBR", "full_name": "Oracle Red Bull Racing", "is_reserve": False},
+    {"name": "GLF", "full_name": "Golf GP", "is_reserve": False},
+    {"name": "IND", "full_name": "India Motorsport", "is_reserve": False},
     {"name": "Reserve", "full_name": "Reserve", "is_reserve": True},
 ]
 
@@ -42,8 +42,8 @@ async def _bot(tmp_path, *, reserves: bool = True):
 
 def test_team_autocomplete_offers_the_shorthand_named_with_the_full_name():
     assert _offered("")[:2] == [
-        ("MCL — McLaren Formula 1 Team", "MCL"),
-        ("RBR — Oracle Red Bull Racing", "RBR"),
+        ("GLF — Golf GP", "GLF"),
+        ("IND — India Motorsport", "IND"),
     ]
 
 
@@ -51,9 +51,9 @@ def test_a_team_whose_names_are_one_is_offered_under_it_once():
     assert ("Reserve", "Reserve") in _offered("")
 
 
-@pytest.mark.parametrize("typed", ["rb", "RED BULL", "oracle"])
+@pytest.mark.parametrize("typed", ["nd", "INDIA", "motorsport"])
 def test_team_autocomplete_matches_either_name(typed):
-    assert _offered(typed) == [("RBR — Oracle Red Bull Racing", "RBR")]
+    assert _offered(typed) == [("IND — India Motorsport", "IND")]
 
 
 def test_team_autocomplete_leaves_out_the_reserve_team_where_it_is_refused():
@@ -69,9 +69,9 @@ def test_team_autocomplete_offers_at_most_twenty_five():
 async def test_the_offer_is_read_from_the_server_s_list():
     bot = SimpleNamespace(team_service=SimpleNamespace(get_teams_with_roles=AsyncMock(return_value=TEAMS)))
 
-    choices = await team_autocomplete(bot, "mcl", include_reserve=True)
+    choices = await team_autocomplete(bot, "glf", include_reserve=True)
 
-    assert [c.value for c in choices] == ["MCL"]
+    assert [c.value for c in choices] == ["GLF"]
 
 
 @pytest.mark.parametrize(
@@ -87,7 +87,7 @@ async def test_the_offer_is_read_from_the_server_s_list():
 )
 async def test_every_command_taking_a_team_offers_the_shorthands(tmp_path, command, parameter):
     """The field's autocomplete, called as discord.py calls it, offers the server's team list by
-    shorthand: "rb" typed offers Red Bull's alone."""
+    shorthand: "nd" typed offers India's alone."""
     import importlib
 
     module_name, attribute = command.split(":")
@@ -98,9 +98,9 @@ async def test_every_command_taking_a_team_offers_the_shorthands(tmp_path, comma
 
     bot = await _bot(tmp_path)
     binding = (SimpleNamespace(bot=bot),) if getattr(autocomplete, "pass_command_binding", False) else ()
-    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "rb")
+    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "nd")
 
-    assert [(c.name, c.value) for c in choices] == [("RBR — Oracle Red Bull Racing", "RBR")]
+    assert [(c.name, c.value) for c in choices] == [("IND — India Motorsport", "IND")]
 
 
 @pytest.mark.parametrize(
@@ -111,7 +111,7 @@ async def test_every_command_taking_a_team_offers_the_shorthands(tmp_path, comma
     ],
 )
 async def test_team_modify_offers_the_reserve_team_and_team_remove_does_not(command, offered):
-    """The server's list holds McLaren, Red Bull and the Reserve team, and the manager types "res"
+    """The server's list holds Golf, India and the Reserve team, and the manager types "res"
     in the team field. `/team modify`, on whose form the Reserve team's role is set, offers the
     Reserve team; `/team remove`, which may never remove it, offers nothing."""
     from leaguebot.core.cogs.team_cog import TeamCog
@@ -147,7 +147,7 @@ _OFFERED = [("Reserve", "Reserve")]
 async def test_the_placing_commands_offer_the_reserve_team_only_while_it_has_a_role(
     tmp_path, command, reserves, offered
 ):
-    """The server's list holds McLaren, Red Bull and the Reserve team, with a role or with none,
+    """The server's list holds Golf, India and the Reserve team, with a role or with none,
     and the manager types "res" in the team field. `/driver assign` and `/driver move`, and their
     test mode forms, offer the Reserve team while it has a role and nothing while it has none;
     `/team modify`, which sets the role, offers it with none."""

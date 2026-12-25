@@ -55,7 +55,7 @@ def _penalty(**overrides) -> VerdictDrawing:
         session_name="Feature Race",
         driver_name="Ada Lovelace",
         driver_nationality="British",
-        team_name="Red Bull",
+        team_name="India Motorsport",
         penalty="5 seconds added",
         description="Contact at turn four.",
         justification="Video evidence reviewed.",
@@ -102,7 +102,7 @@ def test_a_penalty_places_every_text_field():
     assert spec.text["session_name"] == "Feature Race"
     assert spec.text["verdict_stage"] == "Post-Race Penalty"
     assert spec.text["driver_name"] == "Ada Lovelace"
-    assert spec.text["team_name"] == "Red Bull"
+    assert spec.text["team_name"] == "India Motorsport"
     assert spec.text["penalty"] == "5 seconds added"
     assert spec.text["description"] == "Contact at turn four."
     assert spec.text["justification"] == "Video evidence reviewed."
@@ -113,7 +113,7 @@ def test_a_penalty_places_every_text_field():
 def test_the_image_fields_carry_their_datum_and_class_not_a_path():
     spec = build_fill_spec(_penalty(), _root())
     assert spec.image_data["driver_flag"] == ("flag", "United Kingdom")
-    assert spec.image_data["team_image"] == ("team", "Red Bull")
+    assert spec.image_data["team_image"] == ("team", "India Motorsport")
 
 
 def test_the_template_key_and_catalogue_are_carried_on_the_spec():

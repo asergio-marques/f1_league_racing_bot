@@ -13,7 +13,7 @@ but a league manager is ignored.
 
 The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
-as the paste's validation reads them, are Lewis (101) and Max (102) at Ferrari, shorthand FER;
+as the paste's validation reads them, are Lewis (101) and Max (102) at Echo, shorthand ECH;
 Charles (103) races in Am.
 """
 from __future__ import annotations
@@ -76,15 +76,15 @@ QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
     for session in get_sessions_for_format(RoundFormat.NORMAL)[:2]
 )
-QUALI_PASTE = "1, <@101>, FER, Soft, 1:19.000, N/A\n2, <@102>, FER, Soft, 1:19.500, +0.500"
-RACE_PASTE = "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@102>, FER, +5.000, 1:21.000, N/A"
+QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
+RACE_PASTE = "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, 1:21.000, N/A"
 #: Charles races in Am, not Pro.
-OUTSIDER_PASTE = "1, <@103>, FER, Soft, 1:19.000, N/A"
+OUTSIDER_PASTE = "1, <@103>, ECH, Soft, 1:19.000, N/A"
 
 _SEATED = DivisionValidationData(
     division_driver_ids={101, 102}, team_of_role={811: 31}, reserve_team_role_id=None,
-    driver_team_map={101: 31, 102: 31}, reserve_driver_ids=set(), team_names={31: "Ferrari"},
-    team_of_shorthand={"fer": 31},
+    driver_team_map={101: 31, 102: 31}, reserve_driver_ids=set(), team_names={31: "Echo"},
+    team_of_shorthand={"ech": 31},
 )
 
 
@@ -251,7 +251,7 @@ async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refus
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
     """Lewis is a reserve, so no seat pins his team: only the qualifying already saved does,
-    under Ferrari. The race pasted with him under McLaren is refused, saying where he was
+    under Echo. The race pasted with him under Golf is refused, saying where he was
     recorded, and only the qualifying is saved. The refusal names that session as the round does
     (#720): "in Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint
     round."""
@@ -262,19 +262,19 @@ async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refus
         AsyncMock(return_value=DivisionValidationData(
             division_driver_ids={101, 102}, team_of_role={}, reserve_team_role_id=None,
             driver_team_map={102: 31}, reserve_driver_ids={101},
-            team_names={31: "Ferrari", 32: "McLaren"},
-            team_of_shorthand={"fer": 31, "mcl": 32},
+            team_names={31: "Echo", 32: "Golf"},
+            team_of_shorthand={"ech": 31, "glf": 32},
         )),
     )
     await _type(league, QUALI_PASTE)
     await run_queue(league.bot)
 
-    await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, MCL"))
+    await _type(league, RACE_PASTE.replace("<@101>, ECH", "<@101>, GLF"))
     await run_queue(league.bot)
 
     assert (
-        f"Row 1: driver <@101> was recorded under **Ferrari** in {recorded_in} of this round, "
-        "but is submitted here as MCL."
+        f"Row 1: driver <@101> was recorded under **Echo** in {recorded_in} of this round, "
+        "but is submitted here as GLF."
     ) in _said(league)
     qualifying = get_sessions_for_format(RoundFormat[round_format])[0]
     assert await _sessions(league) == [(qualifying.value, "ACTIVE")]
@@ -401,7 +401,7 @@ async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_pa
 
 #: The race with Max's Fastest Lap given as N/A.
 RACE_PASTE_MAX_NO_LAP = (
-    "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@102>, FER, +5.000, N/A, N/A"
+    "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, N/A, N/A"
 )
 
 
@@ -421,8 +421,8 @@ RACE_PASTE_MAX_NO_LAP = (
     ]
     + [
         pytest.param(
-            f"FL: <@102>\n1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n"
-            f"2, <@102>, FER, {outcome}, N/A, N/A",
+            f"FL: <@102>\n1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+            f"2, <@102>, ECH, {outcome}, N/A, N/A",
             "FL override <@102> has no recorded fastest lap",
             id=f"{outcome.lower()}-no-recorded-lap",
         )

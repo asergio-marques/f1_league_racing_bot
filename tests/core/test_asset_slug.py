@@ -14,19 +14,19 @@ import pytest
 @pytest.mark.parametrize(
     ("datum", "expected"),
     [
-        ("Red Bull Racing", "red_bull_racing"),
+        ("India Motorsport", "india_motorsport"),
         ("São Paulo", "sao_paulo"),
         ("Emilia-Romagna", "emilia_romagna"),
-        ("  McLaren  ", "mclaren"),
+        ("  Golf  ", "golf"),
         ("Portugal", "portugal"),
         ("Spa-Francorchamps", "spa_francorchamps"),
-        ("Mercedes-AMG PETRONAS", "mercedes_amg_petronas"),
+        ("Hotel-KILO RACING", "hotel_kilo_racing"),
         ("Nürburgring", "nurburgring"),
-        ("ALFA ROMEO", "alfa_romeo"),
+        ("DELTA RACING", "delta_racing"),
         ("Circuit de Barcelona—Catalunya", "circuit_de_barcelona_catalunya"),
         # The separator is an underscore, never a hyphen: v2.13.0 briefly said hyphen; it was
         # withdrawn. Every shipped asset uses `_`.
-        ("Red-Bull-Racing", "red_bull_racing"),
+        ("India-Motorsport", "india_motorsport"),
         # A run of punctuation collapses to one underscore.
         ("A  --  B", "a_b"),
     ],

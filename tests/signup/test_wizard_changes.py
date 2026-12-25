@@ -133,7 +133,7 @@ async def _league(tmp_path: Any, *, manage_channels: bool = True,
         await db.executemany(
             "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
             "VALUES (?, ?, 2, 0)",
-            [("FER", "Scuderia Ferrari"), ("MCL", "McLaren Racing")],
+            [("ECH", "Echo Racing"), ("GLF", "Golf Racing")],
         )
         await db.commit()
     return league

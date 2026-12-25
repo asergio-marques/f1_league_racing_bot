@@ -9,8 +9,8 @@ judged at the ask and again as the change starts. A fake driver is not a league'
 fault in the save stops the league's lane, as any change's does, with nothing saved; once a league
 admin discards the stopped job, the reply says nothing was removed and to run the command again.
 
-These run on `season_league`'s league: season 3 in Placements, test mode on, McLaren (full name
-"McLaren F1 Team") in Am holding Charles, a real driver, in its first seat and the fake driver
+These run on `season_league`'s league: season 3 in Placements, test mode on, Golf (full name
+"Golf GP") in Am holding Charles, a real driver, in its first seat and the fake driver
 Mock Alpha in its second.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from tests.support.change_queue import change_rows, member, run_queue, step_rows
 from tests.support.season_league import (
     AM,
     CHARLES,
-    MCLAREN,
+    GOLF,
     SEASON_ID,
     SEASON_NUMBER,
     season_league,
@@ -70,7 +70,7 @@ _SIGNED_UP = (
 @pytest.fixture
 async def league(tmp_path):
     """`season_league`'s season in Placements under test mode, Mock Alpha a fake driver
-    in McLaren's second seat in Am; `cog` is the test-mode cog on its bot."""
+    in Golf's second seat in Am; `cog` is the test-mode cog on its bot."""
     built = await season_league(tmp_path, test_mode=True)
     await built.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
@@ -80,7 +80,7 @@ async def league(tmp_path):
     await built.write(
         "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
         "VALUES (?, 2, (SELECT id FROM driver_profiles WHERE discord_user_id = ?))",
-        MCLAREN, MOCK_ID,
+        GOLF, MOCK_ID,
     )
     await built.write(
         "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
@@ -109,18 +109,18 @@ async def _ask(league, interaction, user: str = f"<@{MOCK_ID}>") -> None:
 
 
 async def _drivers(league) -> list[dict]:
-    """Every driver profile still standing: their id, whether fake, and the McLaren seat they
+    """Every driver profile still standing: their id, whether fake, and the Golf seat they
     hold."""
     return await league.rows(
         "SELECT p.discord_user_id, p.is_test_driver, s.seat_number "
         "FROM driver_profiles p "
         "LEFT JOIN team_seats s ON s.driver_profile_id = p.id AND s.team_instance_id = ? "
         "WHERE p.discord_user_id IN (?, ?) ORDER BY p.id",
-        MCLAREN, str(CHARLES), MOCK_ID,
+        GOLF, str(CHARLES), MOCK_ID,
     )
 
 
-#: Charles and Mock Alpha, both in their McLaren seats.
+#: Charles and Mock Alpha, both in their Golf seats.
 _BOTH = [
     {"discord_user_id": str(CHARLES), "is_test_driver": 0, "seat_number": 1},
     {"discord_user_id": MOCK_ID, "is_test_driver": 1, "seat_number": 2},
@@ -163,11 +163,11 @@ def _refused(refusal: str) -> str:
 async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha a fake driver
-    in McLaren's second seat in Am beside Charles, a real driver, in its first. Admin (77) runs
+    in Golf's second seat in Am beside Charles, a real driver, in its first. Admin (77) runs
     `/test-mode roster remove` with Mock Alpha's mention. They are answered at once with the
     queue's acknowledgement, "Removing fake driver **Mock Alpha**", naming its first job, and
     nothing is written until the queue runs the change, of kind `core.test_roster_remove`. Once
-    it has, Mock Alpha's profile is gone and McLaren's second seat free, Charles untouched in the
+    it has, Mock Alpha's profile is gone and Golf's second seat free, Charles untouched in the
     first; one audit entry, `TEST_DRIVER_REMOVED`, by Admin, on Am, stamped with the queue's
     clock, records the driver, id, team's full name and division, each unset after, and no
     nationality, a fake driver's being its signup's alone;
@@ -197,9 +197,9 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     assert await league.rows(
         "SELECT 1 FROM team_seats WHERE team_instance_id = ? AND seat_number = 2 "
         "AND driver_profile_id IS NULL",
-        MCLAREN,
+        GOLF,
     )
-    old = {"driver": "Mock Alpha", "user_id": MOCK_ID, "team": "McLaren F1 Team",
+    old = {"driver": "Mock Alpha", "user_id": MOCK_ID, "team": "Golf GP",
            "division": "Am"}
     assert [
         (row["change_type"], row["old_value"], row["new_value"],
@@ -209,12 +209,12 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
         _AUDIT_TYPE, old, dict.fromkeys(old), ACTOR_ID, AM, league.clock.now.isoformat(),
     )]
     assert last_said(interaction) == (
-        "✅ Removed fake driver **Mock Alpha** from **McLaren F1 Team**."
+        "✅ Removed fake driver **Mock Alpha** from **Golf GP**."
     )
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
         f"  driver: `Mock Alpha` (`<@{MOCK_ID}>`)\n"
-        "  team: McLaren F1 Team"
+        "  team: Golf GP"
     ]
 
 
@@ -223,7 +223,7 @@ async def _test_mode_off(league) -> None:
 
 
 def _signing_up(state: str):
-    """Mock Alpha gives up McLaren's seat and their place in Am, and is part way through a
+    """Mock Alpha gives up Golf's seat and their place in Am, and is part way through a
     signup, at *state*."""
 
     async def meanwhile(league) -> None:
@@ -254,7 +254,7 @@ async def _raced(league) -> None:
 
 
 async def _seat_confirmed(league) -> None:
-    """Mock Alpha's McLaren seat in Am is confirmed: the placement committed."""
+    """Mock Alpha's Golf seat in Am is confirmed: the placement committed."""
     await league.write(
         "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = "
         "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
@@ -263,7 +263,7 @@ async def _seat_confirmed(league) -> None:
 
 
 async def _raced_and_seated(league) -> None:
-    """Results holds a record of Mock Alpha in Am, and their McLaren seat in Am is confirmed."""
+    """Results holds a record of Mock Alpha in Am, and their Golf seat in Am is confirmed."""
     await _raced(league)
     await _seat_confirmed(league)
 
@@ -276,7 +276,7 @@ async def _raced_and_flagged(league) -> None:
 
 
 async def _flagged_and_seated(league) -> None:
-    """Mock Alpha carries the former-driver flag, and their McLaren seat in Am is confirmed."""
+    """Mock Alpha carries the former-driver flag, and their Golf seat in Am is confirmed."""
     await _former_driver(league)
     await _seat_confirmed(league)
 
@@ -309,14 +309,14 @@ async def _signed_up_awaiting_review(league) -> None:
 
 
 async def _signed_up_and_seated(league) -> None:
-    """Mock Alpha's signup was approved and their McLaren seat in Am confirmed."""
+    """Mock Alpha's signup was approved and their Golf seat in Am confirmed."""
     await _seat_confirmed(league)
     await _signup_kept(league, approved=True)
 
 
 async def _signed_up_meanwhile(league) -> None:
     """Signup comes to keep a signup record under Mock Alpha's ID, not approved, Mock Alpha staying
-    in their unconfirmed McLaren seat."""
+    in their unconfirmed Golf seat."""
     await _signup_kept(league, approved=False)
 
 
@@ -354,7 +354,7 @@ async def _signed_up_meanwhile(league) -> None:
     ],
 )
 async def test_it_is_refused_at_the_ask(league, meanwhile, user, refusal):
-    """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside
+    """The season is in Placements under test mode, Mock Alpha a fake driver at Golf in Am beside
     Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is part way
     through a signup, at each state of one in progress; or Mock Alpha carries the former-driver
     flag, or results holds a record of them racing in Am, or their seat is confirmed, or their seat
@@ -397,7 +397,7 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user, refusal):
 
 
 async def _sacked_without_racing(league) -> None:
-    """Mock Alpha's McLaren placement in Am is confirmed, which records them as a member of Am,
+    """Mock Alpha's Golf placement in Am is confirmed, which records them as a member of Am,
     and then `/driver sack` sacks them: their seat is freed, their placement gone, and they are
     back at Not Signed Up, the former-driver flag still clear and results holding no record of
     them, so that they never raced."""
@@ -464,7 +464,7 @@ async def _kept_from_a_finished_season(league) -> None:
 )
 async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
-    in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a
+    in Placements under test mode, Mock Alpha a fake driver at Golf in Am beside Charles, a
     real driver. Mock Alpha's placement is confirmed and then `/driver sack` sacks them, without
     their ever racing: the former-driver flag is clear and results holds no record of them; or
     Mock Alpha, unseated in the live season and at Not Signed Up, is kept from an earlier test
@@ -514,7 +514,7 @@ async def _removed_meanwhile(league) -> None:
     await league.write(
         "UPDATE team_seats SET driver_profile_id = NULL WHERE team_instance_id = ? "
         "AND seat_number = 2",
-        MCLAREN,
+        GOLF,
     )
     await league.write("DELETE FROM driver_profiles WHERE discord_user_id = ?", MOCK_ID)
 
@@ -531,7 +531,7 @@ async def _removed_meanwhile(league) -> None:
     ],
 )
 async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
-    """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am.
+    """The season is in Placements under test mode, Mock Alpha a fake driver at Golf in Am.
     Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention and is acknowledged; before
     the queue runs it, test mode is switched off, Mock Alpha is deleted another way, Mock
     Alpha's seat is confirmed, or signup comes to keep a signup record of theirs. The change judges again as it starts and is refused:
@@ -553,11 +553,11 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
 
 
 async def _seated(league) -> None:
-    """Mock Alpha stays in McLaren's second seat in Am."""
+    """Mock Alpha stays in Golf's second seat in Am."""
 
 
 async def _unseated(league) -> None:
-    """Mock Alpha gives up McLaren's second seat and their place in Am, keeping their profile."""
+    """Mock Alpha gives up Golf's second seat and their place in Am, keeping their profile."""
     await league.write(
         "DELETE FROM driver_season_assignments WHERE driver_profile_id = "
         "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
@@ -566,7 +566,7 @@ async def _unseated(league) -> None:
     await league.write(
         "UPDATE team_seats SET driver_profile_id = NULL WHERE team_instance_id = ? "
         "AND seat_number = 2",
-        MCLAREN,
+        GOLF,
     )
 
 
@@ -589,7 +589,7 @@ async def _unseated(league) -> None:
     ],
 )
 async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
-    """The season is in Placements under test mode, Mock Alpha a fake driver in McLaren's second
+    """The season is in Placements under test mode, Mock Alpha a fake driver in Golf's second
     seat in Am, or, in the second case, a fake driver holding no seat. Admin (77) runs
     `/test-mode roster remove` with Mock Alpha's mention, and the audit entry's write fails on the
     database as the queue runs the change. Nothing of the removal is saved, the deletion, its
@@ -629,7 +629,7 @@ async def test_a_fault_in_the_save_removes_nobody(league, seat, drivers, reply):
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
-    season is in Placements under test mode, Mock Alpha a fake driver in McLaren's second seat in
+    season is in Placements under test mode, Mock Alpha a fake driver in Golf's second seat in
     Am beside Charles. Admin (77) runs `/test-mode roster remove` with Mock Alpha's mention and is
     acknowledged; before the queue runs it, they run it again, the same. The second is refused at
     once, seen by them alone, in the queue's words ("... has already been asked for and has not
@@ -667,7 +667,7 @@ _GHOST_ID = "9000000000000000002"
 
 @pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
 async def test_the_user_field_offers_fake_drivers_by_name(league, test_mode):
-    """The season is in Placements, Mock Alpha a fake driver at McLaren in Am beside Charles, a
+    """The season is in Placements, Mock Alpha a fake driver at Golf in Am beside Charles, a
     real driver, and Ghost a second fake driver, kept and holding no seat; test mode is on, or
     switched off. Admin (77) starts typing in the `user` field of `/test-mode roster remove`,
     nothing and "gH" alike. With test mode on it offers the fake drivers alone, by their test

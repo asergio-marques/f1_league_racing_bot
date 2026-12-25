@@ -83,7 +83,7 @@ def _drawing(tmp_path, *, blocks=4, seats=2, lineup_on=True, images=True, valid=
 def _too_many_teams():
     return [
         _division("Elite", *((f"Team {n}", 1) for n in range(1, 7))),
-        _division("Challenger", ("Alpine", 1)),
+        _division("Challenger", ("Delta", 1)),
     ]
 
 
@@ -98,11 +98,11 @@ TOO_MANY = (
 
 @pytest.mark.parametrize("divisions", [
     pytest.param(
-        [("Elite", ("Red Bull", 2), ("Ferrari", 2)), ("Challenger", ("Haas", 2), ("Alpine", 2))],
+        [("Elite", ("India Motorsport", 2), ("Echo", 2)), ("Challenger", ("Foxtrot", 2), ("Delta", 2))],
         id="different team names",
     ),
     pytest.param(
-        [("Elite", ("Red Bull", 2), ("Ferrari", 2), ("Haas", 2)), ("Challenger", ("Alpine", 1))],
+        [("Elite", ("India Motorsport", 2), ("Echo", 2), ("Foxtrot", 2)), ("Challenger", ("Delta", 1))],
         id="different numbers of teams",
     ),
 ])
@@ -130,9 +130,9 @@ async def test_a_team_seating_more_drivers_than_its_block_fails_naming_the_team(
     drawing = _drawing(tmp_path, blocks=4, seats=2)
 
     assert await drawing.lineup_review_problems(
-        [_division("Elite", ("Red Bull", 3)), _division("Challenger", ("Alpine", 1))]
+        [_division("Elite", ("India Motorsport", 3)), _division("Challenger", ("Delta", 1))]
     ) == [
-        "division **Elite**: **Red Bull** seats 3 drivers but block 1 of the lineup "
+        "division **Elite**: **India Motorsport** seats 3 drivers but block 1 of the lineup "
         "template declares 2 seat slots"
     ]
 

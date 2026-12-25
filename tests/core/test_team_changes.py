@@ -7,10 +7,10 @@ and is judged again as the change starts; one found inside the save ends the cha
 writing nothing, and the lane goes on.
 
 These run on `configuring_league`'s season 3, in Configuration, where the team list is open. The
-server's list holds Ferrari ("Scuderia Ferrari", role 811), McLaren ("McLaren F1 Team", role 812)
+server's list holds Echo ("Echo Racing", role 811), Golf ("Golf GP", role 812)
 and the Reserve team. Admin (77) asks every change, as a league manager for `/team add` and
-`/team modify`, the Reserve team's role included, and as a league admin for `/team remove`. Alpine's role
-(813) and Haas's (814) are on the server, held by no team, and the bot can grant all four roles.
+`/team modify`, the Reserve team's role included, and as a league admin for `/team remove`. Delta's role
+(813) and Foxtrot's (814) are on the server, held by no team, and the bot can grant all four roles.
 Where a team's role moves the drivers seated in it, they run on `ongoing_league`'s season instead,
 with the same list.
 """
@@ -22,7 +22,7 @@ import pytest
 
 from tests.core.test_driver_move import _ADMIN, _as_logged
 
-ALPINE_ROLE, HAAS_ROLE = 813, 814
+DELTA_ROLE, FOXTROT_ROLE = 813, 814
 #: The Reserve team's role where a test gives it one, and the role a test moves it to.
 RESERVE_ROLE, RESERVES_ROLE = 815, 816
 _ADD_FORM = "the “Add a team” form"
@@ -47,7 +47,7 @@ async def _team_league(tmp_path):
 
 async def _the_server_list(league):
     """*league* given the module docstring's server list and its four roles, grantable."""
-    for name, full_name in (("Ferrari", "Scuderia Ferrari"), ("McLaren", "McLaren F1 Team")):
+    for name, full_name in (("Echo", "Echo Racing"), ("Golf", "Golf GP")):
         await league.write(
             "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
             "VALUES (?, ?, 2, 0)",
@@ -57,8 +57,8 @@ async def _the_server_list(league):
         "INSERT OR IGNORE INTO default_teams (name, full_name, max_seats, is_reserve) "
         "VALUES ('Reserve', 'Reserve', -1, 1)"
     )
-    for role_id, name in ((811, "Ferrari"), (812, "McLaren"), (ALPINE_ROLE, "Alpine"),
-                          (HAAS_ROLE, "Haas")):
+    for role_id, name in ((811, "Echo"), (812, "Golf"), (DELTA_ROLE, "Delta"),
+                          (FOXTROT_ROLE, "Foxtrot")):
         _grantable(league, role_id, name)
     return league
 
@@ -134,8 +134,8 @@ def _check_then(league, kind: str, then):
 # ── /team add ─────────────────────────────────────────────────────────────────────────
 
 
-async def _ask_add(league, shorthand: str = "Alpine", full_name: str = "Alpine Racing",
-                   role_id: int = ALPINE_ROLE, *, role=None):
+async def _ask_add(league, shorthand: str = "Delta", full_name: str = "Delta Racing",
+                   role_id: int = DELTA_ROLE, *, role=None):
     """The "Add a team" form submitted by Admin with *shorthand* and *full_name* as typed and the
     role *role_id* (or the double *role*) chosen: the form's interaction. The queue is not run."""
     from leaguebot.core.cogs.team_cog import TeamCog, _TeamAddModal
@@ -155,19 +155,19 @@ async def _ask_add(league, shorthand: str = "Alpine", full_name: str = "Alpine R
     return asked
 
 
-def _adding(full_name: str = "Alpine Racing") -> str:
+def _adding(full_name: str = "Delta Racing") -> str:
     """How the queue words `/team add` of *full_name*."""
     return f"Adding **{full_name}**"
 
 
-def _added(shorthand: str = "Alpine", full_name: str = "Alpine Racing",
-           role_id: int = ALPINE_ROLE) -> str:
+def _added(shorthand: str = "Delta", full_name: str = "Delta Racing",
+           role_id: int = DELTA_ROLE) -> str:
     """`/team add`'s reply once done: today's."""
     return f'✅ Team "{full_name}" added as `{shorthand}`, with role <@&{role_id}>.'
 
 
-def _add_line(shorthand: str = "Alpine", full_name: str = "Alpine Racing",
-              role_id: int = ALPINE_ROLE, role_name: str = "Alpine") -> str:
+def _add_line(shorthand: str = "Delta", full_name: str = "Delta Racing",
+              role_id: int = DELTA_ROLE, role_name: str = "Delta") -> str:
     """`/team add`'s line, word for word: today's, the member named as the queue names them."""
     return (
         f"{_ADMIN} | /team add | Success\n  team: {full_name}\n  shorthand: {shorthand}\n"
@@ -176,7 +176,7 @@ def _add_line(shorthand: str = "Alpine", full_name: str = "Alpine Racing",
 
 
 _STANDING = {
-    "Ferrari": ("Scuderia Ferrari", 811), "McLaren": ("McLaren F1 Team", 812),
+    "Echo": ("Echo Racing", 811), "Golf": ("Golf GP", 812),
     "Reserve": ("Reserve", None),
 }
 
@@ -210,13 +210,13 @@ _LIST_FIXED_STAGES = ("WAITING", "SIGNUPS", "PLACEMENTS", "ONGOING")
 async def test_a_team_add_its_row_mapping_audit_entries_and_line_are_one_save(tmp_path, season):
     """The core specification's team list, and its record of what changed. Season 3 is in
     Configuration, or completed, the server holding no live season. Admin submits the "Add a team"
-    form with the shorthand "  Alpine  " and the full name " Alpine Racing ", stray spaces typed
+    form with the shorthand "  Delta  " and the full name " Delta Racing ", stray spaces typed
     about both, and the role 813. They are answered at once with the queue's acknowledgement,
-    "Adding **Alpine Racing**", naming its first job, and nothing is written until the queue runs
-    the change, of kind `core.team_add`. Once it has, the server's list holds Alpine, "Alpine
+    "Adding **Delta Racing**", naming its first job, and nothing is written until the queue runs
+    the change, of kind `core.team_add`. Once it has, the server's list holds Delta, "Delta
     Racing", the form having trimmed both names, mapped to 813; two audit entries, by Admin, on no
     division, stamped with the queue's clock, record the team added (`TEAM_ADD`: the shorthand and
-    full name) and then its role (`TEAM_ROLE_CONFIG`: Alpine, 813, where it had none); the log
+    full name) and then its role (`TEAM_ROLE_CONFIG`: Delta, 813, where it had none); the log
     channel holds today's success line once; no role is given or taken on Discord; no division's
     teams change, the server's list alone being the command's; and the acknowledgement is updated to
     today's reply. Takes the place of `test_team_cog.py`'s mocked "with role, no season" and "in
@@ -229,7 +229,7 @@ async def test_a_team_add_its_row_mapping_audit_entries_and_line_are_one_save(tm
     if season is not None:
         await season(league)
     divisions = await _division_teams(league)
-    asked = await _ask_add(league, "  Alpine  ", " Alpine Racing ")
+    asked = await _ask_add(league, "  Delta  ", " Delta Racing ")
 
     first_job = (await step_rows(league.db_path))[0]["id"]
     assert said(asked)[0] == f"{acknowledged(_adding())} It begins with job #{first_job}."
@@ -237,13 +237,13 @@ async def test_a_team_add_its_row_mapping_audit_entries_and_line_are_one_save(tm
     assert await _server_list(league) == _STANDING
     await run_queue(league.bot)
 
-    assert await _server_list(league) == {**_STANDING, "Alpine": ("Alpine Racing", ALPINE_ROLE)}
+    assert await _server_list(league) == {**_STANDING, "Delta": ("Delta Racing", DELTA_ROLE)}
     added, mapped = await _team_audits(league)
     assert (added["change_type"], added["actor_id"], added["division_id"]) == ("TEAM_ADD", 77, None)
-    assert added["new_value"] == {"shorthand": "Alpine", "full_name": "Alpine Racing"}
+    assert added["new_value"] == {"shorthand": "Delta", "full_name": "Delta Racing"}
     assert mapped["change_type"] == "TEAM_ROLE_CONFIG"
-    assert mapped["old_value"] == {"team": "Alpine", "role_id": None}
-    assert mapped["new_value"] == {"team": "Alpine", "role_id": ALPINE_ROLE}
+    assert mapped["old_value"] == {"team": "Delta", "role_id": None}
+    assert mapped["new_value"] == {"team": "Delta", "role_id": DELTA_ROLE}
     assert added["timestamp"] == mapped["timestamp"] == league.clock.now.isoformat()
     assert _team_lines(await log_lines(league), "/team add") == [_add_line()]
     assert league.granted == {} and league.revoked == {}
@@ -256,8 +256,8 @@ async def _configuration_confirmed(league):
 
 
 def _unmanaged(league):
-    """Alpine's role, managed by an integration."""
-    role = _grantable(league, ALPINE_ROLE, "Alpine")
+    """Delta's role, managed by an integration."""
+    role = _grantable(league, DELTA_ROLE, "Delta")
     role.managed = True
     return role
 
@@ -267,45 +267,45 @@ def _unmanaged(league):
     [
         *[
             pytest.param(
-                _season_in(stage), "Alpine", "Alpine Racing", ALPINE_ROLE,
+                _season_in(stage), "Delta", "Delta Racing", DELTA_ROLE,
                 _FIXED.format(command="add"), id=f"the-team-list-fixed-{stage.lower()}",
             )
             for stage in _LIST_FIXED_STAGES
         ],
         pytest.param(
-            "managed", "Alpine", "Alpine Racing", ALPINE_ROLE,
+            "managed", "Delta", "Delta Racing", DELTA_ROLE,
             "⛔ <@&813> is managed by Discord or a bot, so it can't be given to a team.",
             id="a-role-the-bot-cannot-grant",
         ),
         pytest.param(
-            None, "Alpine", "Alpine Racing", 811, _held_by(811, "Scuderia Ferrari"),
+            None, "Delta", "Delta Racing", 811, _held_by(811, "Echo Racing"),
             id="a-role-another-team-holds",
         ),
-        pytest.param(None, "Reserve", "Reserve Racing", ALPINE_ROLE, _PROTECTED,
+        pytest.param(None, "Reserve", "Reserve Racing", DELTA_ROLE, _PROTECTED,
                      id="the-reserve-name"),
         pytest.param(
-            None, "Ferrari", "Ferrari Racing", ALPINE_ROLE,
-            '⛔ A default team named "Ferrari" already exists.', id="a-shorthand-taken",
+            None, "Echo", "Echo Motorsport", DELTA_ROLE,
+            '⛔ A default team named "Echo" already exists.', id="a-shorthand-taken",
         ),
         pytest.param(
-            None, "Alpine", "Scuderia Ferrari", ALPINE_ROLE,
-            '⛔ "Scuderia Ferrari" is already the full name of a team. A full name names one team '
+            None, "Delta", "Echo Racing", DELTA_ROLE,
+            '⛔ "Echo Racing" is already the full name of a team. A full name names one team '
             "only.",
             id="a-full-name-taken",
         ),
         pytest.param(
-            None, "scuderia ferrari", "Alpine Racing", ALPINE_ROLE,
-            '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
+            None, "ECHO racing", "Delta Racing", DELTA_ROLE,
+            '⛔ "Echo Racing" is already the full name of another team, so it cannot be a '
             "shorthand.",
             id="a-shorthand-another-team-s-full-name",
         ),
         pytest.param(
-            None, "Alpine", "MCLAREN", ALPINE_ROLE,
-            '⛔ "McLaren" is already the shorthand of another team, so it cannot be a full name.',
+            None, "Delta", "GOLF", DELTA_ROLE,
+            '⛔ "Golf" is already the shorthand of another team, so it cannot be a full name.',
             id="a-full-name-another-team-s-shorthand",
         ),
         pytest.param(
-            None, "A,B", "Alpha Bravo", ALPINE_ROLE,
+            None, "A,B", "Alpha Bravo", DELTA_ROLE,
             '⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or '
             "digit.",
             id="a-shorthand-outside-the-character-set",
@@ -317,9 +317,9 @@ async def test_a_team_add_is_refused_at_the_ask(tmp_path, setup, shorthand, full
     """The season is in Configuration. Admin submits the "Add a team" form where it cannot be
     done: once the season's configuration is confirmed, the form having been opened before (the
     season Waiting, in Signups, in Placements or Ongoing); with a role managed
-    by an integration; with Ferrari's role, 811; under the Reserve team's name; under Ferrari's
-    shorthand; under Ferrari's full name; under the shorthand "scuderia ferrari", Ferrari's full
-    name, or with the full name "MCLAREN", McLaren's shorthand (#744); or under the shorthand "A,B",
+    by an integration; with Echo's role, 811; under the Reserve team's name; under Echo's
+    shorthand; under Echo's full name; under the shorthand "ECHO racing", Echo's full
+    name, or with the full name "GOLF", Golf's shorthand (#744); or under the shorthand "A,B",
     which holds a character a team's name may not (#741). They are refused at once, in today's
     words, and the log channel takes the refusal, naming the form, as its one line. Nothing is asked of the queue,
     the server's list and its role mappings stand, and no audit entry is written. Takes the place
@@ -345,12 +345,12 @@ async def test_a_team_add_is_refused_at_the_ask(tmp_path, setup, shorthand, full
 
 
 async def test_a_failed_team_add_changes_nothing(tmp_path):
-    """The season is in Configuration. Admin submits the "Add a team" form for Alpine, and as the
+    """The season is in Configuration. Admin submits the "Add a team" form for Delta, and as the
     queue runs it the database fails writing the audit entries. Nothing of it is saved, the row,
-    its mapping, the entries and the line being one save: the server's list stands without Alpine,
+    its mapping, the entries and the line being one save: the server's list stands without Delta,
     no mapping names 813, no audit entry is written and the log channel holds no success line. The
     league's lane stops at the job. Once a league admin discards it, the reply says "Nothing was
-    added: "Alpine Racing" is not in the server's team list. Run `/team add` again."; and the lane
+    added: "Delta Racing" is not in the server's team list. Run `/team add` again."; and the lane
     is clear. Takes the place of the compensating delete `test_team_cog.py`'s "role taken at the
     last moment" pinned: the save writes both or neither."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
@@ -369,15 +369,15 @@ async def test_a_failed_team_add_changes_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        'Nothing was added: "Alpine Racing" is not in the server\'s team list. Run `/team add` '
+        'Nothing was added: "Delta Racing" is not in the server\'s team list. Run `/team add` '
         "again."
     )
     assert await stopped_job(league.db_path) is None
 
 
-async def _mclaren_takes_alpine_s_role(league):
-    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'McLaren'",
-                       ALPINE_ROLE)
+async def _golf_takes_delta_s_role(league):
+    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'Golf'",
+                       DELTA_ROLE)
 
 
 def _gone(role_id: int) -> str:
@@ -385,18 +385,18 @@ def _gone(role_id: int) -> str:
     return f"⛔ <@&{role_id}> is no longer a role on the server. Choose a role of the team's own."
 
 
-async def _alpine_s_role_deleted(league):
-    league.roles_gone.add(ALPINE_ROLE)
+async def _delta_s_role_deleted(league):
+    league.roles_gone.add(DELTA_ROLE)
 
 
 async def _reserves_role_deleted(league):
     league.roles_gone.add(RESERVES_ROLE)
 
 
-async def _alpine_added_meanwhile(league):
+async def _delta_added_meanwhile(league):
     await league.write(
         "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
-        "VALUES ('Alpine', 'Alpine F1', 2, 0)"
+        "VALUES ('Delta', 'Delta F1', 2, 0)"
     )
 
 
@@ -406,22 +406,22 @@ async def _alpine_added_meanwhile(league):
         pytest.param(_configuration_confirmed, _FIXED.format(command="add"), _STANDING,
                      id="the-team-list-fixed"),
         pytest.param(
-            _mclaren_takes_alpine_s_role, _held_by(ALPINE_ROLE, "McLaren F1 Team"),
-            {**_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE)},
+            _golf_takes_delta_s_role, _held_by(DELTA_ROLE, "Golf GP"),
+            {**_STANDING, "Golf": ("Golf GP", DELTA_ROLE)},
             id="the-role-taken-by-another-team",
         ),
         pytest.param(
-            _alpine_added_meanwhile, '⛔ A default team named "Alpine" already exists.',
-            {**_STANDING, "Alpine": ("Alpine F1", None)}, id="the-shorthand-taken",
+            _delta_added_meanwhile, '⛔ A default team named "Delta" already exists.',
+            {**_STANDING, "Delta": ("Delta F1", None)}, id="the-shorthand-taken",
         ),
-        pytest.param(_alpine_s_role_deleted, _gone(ALPINE_ROLE), _STANDING,
+        pytest.param(_delta_s_role_deleted, _gone(DELTA_ROLE), _STANDING,
                      id="the-role-deleted"),
     ],
 )
 async def test_a_team_add_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, standing):
-    """The season is in Configuration. Admin submits the "Add a team" form for Alpine, role 813,
+    """The season is in Configuration. Admin submits the "Add a team" form for Delta, role 813,
     and is acknowledged; before the queue runs it, the season's configuration is confirmed,
-    McLaren is given 813, another team takes the shorthand Alpine, or 813 is deleted from the
+    Golf is given 813, another team takes the shorthand Delta, or 813 is deleted from the
     server. The queue runs. The add is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
     them. The server's list stands as the meanwhile left it, no audit entry is written, the log
@@ -442,10 +442,10 @@ async def test_a_team_add_is_judged_again_as_it_starts(tmp_path, meanwhile, repl
 
 
 async def test_a_team_add_is_not_refused_its_role_where_the_server_is_not_in_the_cache(tmp_path):
-    """The season is in Configuration. Admin submits the "Add a team" form for Alpine, role 813,
+    """The season is in Configuration. Admin submits the "Add a team" form for Delta, role 813,
     and is acknowledged; before the queue runs it, the league's server drops out of the bot's
     cache, so the role cannot be looked up. The change is not refused for the role, which cannot
-    be said to be gone: only the team holding it is checked, and Alpine is added, mapped to 813."""
+    be said to be gone: only the team holding it is checked, and Delta is added, mapped to 813."""
     from tests.support.change_queue import run_queue
 
     league = await _team_league(tmp_path)
@@ -453,54 +453,54 @@ async def test_a_team_add_is_not_refused_its_role_where_the_server_is_not_in_the
     league.bot.get_guild.return_value = None
     await run_queue(league.bot)
 
-    assert (await _server_list(league))["Alpine"] == ("Alpine Racing", ALPINE_ROLE)
+    assert (await _server_list(league))["Delta"] == ("Delta Racing", DELTA_ROLE)
 
 
 async def test_a_refusal_found_inside_the_save_ends_the_team_add_and_the_lane_goes_on(tmp_path):
     """The one-save decision: the refusals are read again inside the save, so a role taken between
     the check and the write cannot leave a team behind without one. The season is in Configuration.
-    Admin submits the "Add a team" form for Alpine (813), then for Haas ("Haas F1 Team", 814),
-    before the queue runs. As Alpine's change starts its check passes, and McLaren is then given 813
-    before its save. Alpine's add ends in today's words, '⛔ <@&813> is already the role of
-    "McLaren F1 Team". A role belongs to one team only.', its acknowledgement updated to them, and the log
-    channel takes that refusal as a line: no Alpine row, no mapping of its own, no audit entry. The
-    lane is not stopped, and Haas's add, asked after, goes through: Haas is on the list with 814,
-    and its success line follows Alpine's refusal. Takes the place of `test_team_cog.py`'s "a role
+    Admin submits the "Add a team" form for Delta (813), then for Foxtrot ("Foxtrot Motorsport", 814),
+    before the queue runs. As Delta's change starts its check passes, and Golf is then given 813
+    before its save. Delta's add ends in today's words, '⛔ <@&813> is already the role of
+    "Golf GP". A role belongs to one team only.', its acknowledgement updated to them, and the log
+    channel takes that refusal as a line: no Delta row, no mapping of its own, no audit entry. The
+    lane is not stopped, and Foxtrot's add, asked after, goes through: Foxtrot is on the list with 814,
+    and its success line follows Delta's refusal. Takes the place of `test_team_cog.py`'s "a role
     taken at the last moment takes the new team away again" and `test_team_cog_refusals.py`'s mocked
     "add form role taken at the last moment"."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
     league = await _team_league(tmp_path)
-    alpine = await _ask_add(league)
-    haas = await _ask_add(league, "Haas", "Haas F1 Team", HAAS_ROLE)
-    taken = _check_then(league, "core.team_add", _mclaren_takes_alpine_s_role)
+    delta = await _ask_add(league)
+    foxtrot = await _ask_add(league, "Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE)
+    taken = _check_then(league, "core.team_add", _golf_takes_delta_s_role)
     await run_queue(league.bot)
 
     assert taken == [True]
-    reply = _held_by(ALPINE_ROLE, "McLaren F1 Team")
-    assert last_said(alpine) == reply
+    reply = _held_by(DELTA_ROLE, "Golf GP")
+    assert last_said(delta) == reply
     assert await _server_list(league) == {
-        **_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE),
-        "Haas": ("Haas F1 Team", HAAS_ROLE),
+        **_STANDING, "Golf": ("Golf GP", DELTA_ROLE),
+        "Foxtrot": ("Foxtrot Motorsport", FOXTROT_ROLE),
     }
     assert [row["new_value"] for row in await _team_audits(league)] == [
-        {"shorthand": "Haas", "full_name": "Haas F1 Team"}, {"team": "Haas", "role_id": HAAS_ROLE},
+        {"shorthand": "Foxtrot", "full_name": "Foxtrot Motorsport"}, {"team": "Foxtrot", "role_id": FOXTROT_ROLE},
     ]
     assert [
         line for line in await log_lines(league) if "/team add" in line or _ADD_FORM in line
-    ] == [_refusal(_ADD_FORM, reply), _add_line("Haas", "Haas F1 Team", HAAS_ROLE, "Haas")]
+    ] == [_refusal(_ADD_FORM, reply), _add_line("Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE, "Foxtrot")]
     assert await stopped_job(league.db_path) is None
-    assert last_said(haas) == _added("Haas", "Haas F1 Team", HAAS_ROLE)
+    assert last_said(foxtrot) == _added("Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE)
 
 
 async def test_a_team_add_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
-    season is in Configuration. Admin submits the "Add a team" form for Alpine and is acknowledged;
+    season is in Configuration. Admin submits the "Add a team" form for Delta and is acknowledged;
     before the queue runs it, they submit it again, the same. The second is refused at once, in the
     queue's words, and the log channel takes that refusal as a line; only the one change is queued.
-    The queue runs it: Alpine is on the list once, with one `TEAM_ADD` entry."""
+    The queue runs it: Delta is on the list once, with one `TEAM_ADD` entry."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.settings_league import said
     from tests.support.setup_rounds import repeated
@@ -512,7 +512,7 @@ async def test_a_team_add_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert (await _server_list(league))["Alpine"] == ("Alpine Racing", ALPINE_ROLE)
+    assert (await _server_list(league))["Delta"] == ("Delta Racing", DELTA_ROLE)
     assert [row["change_type"] for row in await _team_audits(league)] == [
         "TEAM_ADD", "TEAM_ROLE_CONFIG",
     ]
@@ -522,7 +522,7 @@ async def test_a_team_add_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_
 # ── /team remove ──────────────────────────────────────────────────────────────────────
 
 
-async def _ask_remove(league, name: str = "McLaren"):
+async def _ask_remove(league, name: str = "Golf"):
     """`/team remove` of *name*, as the league admin Admin runs it: the interaction. The queue is
     not run."""
     from leaguebot.core.cogs.team_cog import TeamCog
@@ -540,32 +540,32 @@ async def _ask_remove(league, name: str = "McLaren"):
     return asked
 
 
-def _removing(full_name: str = "McLaren F1 Team") -> str:
+def _removing(full_name: str = "Golf GP") -> str:
     return f"Removing **{full_name}**"
 
 
-def _removed(full_name: str = "McLaren F1 Team") -> str:
+def _removed(full_name: str = "Golf GP") -> str:
     return f'✅ Team "{full_name}" removed from the server list.'
 
 
-def _remove_line(shorthand: str = "McLaren", full_name: str = "McLaren F1 Team") -> str:
+def _remove_line(shorthand: str = "Golf", full_name: str = "Golf GP") -> str:
     return f"{_ADMIN} | /team remove | Success\n  team: {full_name}\n  shorthand: {shorthand}"
 
 
 _REMOVE = "`/team remove`"
-_NO_MCLAREN = "⛔ No team in the server's list has the shorthand `McLaren`."
+_NO_GOLF = "⛔ No team in the server's list has the shorthand `Golf`."
 
 
 @pytest.mark.parametrize("season", _LIST_OPEN)
 async def test_a_team_remove_its_row_mapping_audit_entries_and_line_are_one_save(tmp_path, season):
     """Season 3 is in Configuration, or completed, the server holding no live season. The league
-    admin Admin runs `/team remove` of McLaren. They
-    are answered at once with the queue's acknowledgement, "Removing **McLaren F1 Team**", naming
+    admin Admin runs `/team remove` of Golf. They
+    are answered at once with the queue's acknowledgement, "Removing **Golf GP**", naming
     its first job, and nothing is written until the queue runs the change, of kind
-    `core.team_remove`. Once it has, McLaren is gone from the server's list and its mapping to 812
+    `core.team_remove`. Once it has, Golf is gone from the server's list and its mapping to 812
     with it; two audit entries, by Admin, on no division, stamped with the queue's clock, record
     the team removed (`TEAM_REMOVE`: the shorthand and full name it had) and then its role
-    (`TEAM_ROLE_CONFIG`: McLaren, 812, now none); the log channel holds today's success line once;
+    (`TEAM_ROLE_CONFIG`: Golf, 812, now none); the log channel holds today's success line once;
     no role is given or taken on Discord; no division's teams change; and the acknowledgement is
     updated to today's reply. Takes the place of `test_team_cog.py`'s mocked "no season removes
     from server only"."""
@@ -586,17 +586,17 @@ async def test_a_team_remove_its_row_mapping_audit_entries_and_line_are_one_save
     await run_queue(league.bot)
 
     standing = dict(_STANDING)
-    del standing["McLaren"]
+    del standing["Golf"]
     assert await _server_list(league) == standing
-    assert "McLaren" not in await _mappings(league)
+    assert "Golf" not in await _mappings(league)
     removed, unmapped = await _team_audits(league)
     assert (removed["change_type"], removed["actor_id"], removed["division_id"]) == (
         "TEAM_REMOVE", 77, None,
     )
-    assert removed["old_value"] == {"shorthand": "McLaren", "full_name": "McLaren F1 Team"}
+    assert removed["old_value"] == {"shorthand": "Golf", "full_name": "Golf GP"}
     assert unmapped["change_type"] == "TEAM_ROLE_CONFIG"
-    assert unmapped["old_value"] == {"team": "McLaren", "role_id": 812}
-    assert unmapped["new_value"] == {"team": "McLaren", "role_id": None}
+    assert unmapped["old_value"] == {"team": "Golf", "role_id": 812}
+    assert unmapped["new_value"] == {"team": "Golf", "role_id": None}
     assert removed["timestamp"] == unmapped["timestamp"] == league.clock.now.isoformat()
     assert _team_lines(await log_lines(league), "/team remove") == [_remove_line()]
     assert league.granted == {} and league.revoked == {}
@@ -608,7 +608,7 @@ async def test_a_team_remove_its_row_mapping_audit_entries_and_line_are_one_save
     "setup, name, reply",
     [
         *[
-            pytest.param(_season_in(stage), "McLaren", _FIXED.format(command="remove"),
+            pytest.param(_season_in(stage), "Golf", _FIXED.format(command="remove"),
                          id=f"the-team-list-fixed-{stage.lower()}")
             for stage in _LIST_FIXED_STAGES
         ],
@@ -643,11 +643,11 @@ async def test_a_team_remove_is_refused_at_the_ask(tmp_path, setup, name, reply)
 
 
 async def test_a_failed_team_remove_changes_nothing(tmp_path):
-    """The season is in Configuration. The league admin runs `/team remove` of McLaren, and as the
-    queue runs it the database fails writing the audit entries. Nothing is saved: McLaren is on the
+    """The season is in Configuration. The league admin runs `/team remove` of Golf, and as the
+    queue runs it the database fails writing the audit entries. Nothing is saved: Golf is on the
     list with 812, no audit entry is written and the log channel holds no success line. The lane
     stops at the job. Once a league admin discards it, the reply says "Nothing was removed:
-    "McLaren F1 Team" stays in the server's team list. Run `/team remove` again."; and the lane is
+    "Golf GP" stays in the server's team list. Run `/team remove` again."; and the lane is
     clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.settings_league import fault_in, last_said, log_lines
@@ -665,18 +665,18 @@ async def test_a_failed_team_remove_changes_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        'Nothing was removed: "McLaren F1 Team" stays in the server\'s team list. Run '
+        'Nothing was removed: "Golf GP" stays in the server\'s team list. Run '
         "`/team remove` again."
     )
     assert await stopped_job(league.db_path) is None
 
 
-async def _mclaren_removed_meanwhile(league):
-    await league.write("DELETE FROM team_role_configs WHERE team_name = 'McLaren'")
-    await league.write("DELETE FROM default_teams WHERE name = 'McLaren'")
+async def _golf_removed_meanwhile(league):
+    await league.write("DELETE FROM team_role_configs WHERE team_name = 'Golf'")
+    await league.write("DELETE FROM default_teams WHERE name = 'Golf'")
 
 
-_WITHOUT_MCLAREN = {key: value for key, value in _STANDING.items() if key != "McLaren"}
+_WITHOUT_GOLF = {key: value for key, value in _STANDING.items() if key != "Golf"}
 
 
 @pytest.mark.parametrize(
@@ -684,13 +684,13 @@ _WITHOUT_MCLAREN = {key: value for key, value in _STANDING.items() if key != "Mc
     [
         pytest.param(_configuration_confirmed, _FIXED.format(command="remove"), _STANDING,
                      id="the-team-list-fixed"),
-        pytest.param(_mclaren_removed_meanwhile, _NO_MCLAREN, _WITHOUT_MCLAREN,
+        pytest.param(_golf_removed_meanwhile, _NO_GOLF, _WITHOUT_GOLF,
                      id="the-team-gone"),
     ],
 )
 async def test_a_team_remove_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, standing):
-    """The season is in Configuration. The league admin runs `/team remove` of McLaren and is
-    acknowledged; before the queue runs it, the season's configuration is confirmed, or McLaren is
+    """The season is in Configuration. The league admin runs `/team remove` of Golf and is
+    acknowledged; before the queue runs it, the season's configuration is confirmed, or Golf is
     taken off the list by other means. The queue runs. The remove is refused as it starts, in the
     words it would meet at the ask, its acknowledgement updated to them. The list stands as the
     meanwhile left it, no audit entry is written, the log channel holds the refusal alone, and the
@@ -713,41 +713,41 @@ async def test_a_team_remove_is_judged_again_as_it_starts(tmp_path, meanwhile, r
 async def test_a_refusal_found_inside_the_save_ends_the_team_remove_and_the_lane_goes_on(
     tmp_path,
 ):
-    """The season is in Configuration. The league admin runs `/team remove` of McLaren, then of
-    Ferrari, before the queue runs. As McLaren's change starts its check passes, and McLaren is
-    then taken off the list by other means before its save. McLaren's remove ends in the words the
-    ask would give, "⛔ No team in the server's list has the shorthand `McLaren`.", its
+    """The season is in Configuration. The league admin runs `/team remove` of Golf, then of
+    Echo, before the queue runs. As Golf's change starts its check passes, and Golf is
+    then taken off the list by other means before its save. Golf's remove ends in the words the
+    ask would give, "⛔ No team in the server's list has the shorthand `Golf`.", its
     acknowledgement updated to them, and the log channel takes that refusal as a line: no audit
     entry of it. The lane is not
-    stopped, and Ferrari's remove, asked after, goes through: Ferrari is off the list, its mapping
-    with it, and its success line follows McLaren's refusal."""
+    stopped, and Echo's remove, asked after, goes through: Echo is off the list, its mapping
+    with it, and its success line follows Golf's refusal."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
     league = await _team_league(tmp_path)
-    mclaren = await _ask_remove(league)
-    ferrari = await _ask_remove(league, "Ferrari")
-    gone = _check_then(league, "core.team_remove", _mclaren_removed_meanwhile)
+    golf = await _ask_remove(league)
+    echo = await _ask_remove(league, "Echo")
+    gone = _check_then(league, "core.team_remove", _golf_removed_meanwhile)
     await run_queue(league.bot)
 
     assert gone == [True]
-    assert last_said(mclaren) == _NO_MCLAREN
+    assert last_said(golf) == _NO_GOLF
     assert await _server_list(league) == {"Reserve": ("Reserve", None)}
     assert [row["old_value"] for row in await _team_audits(league)] == [
-        {"shorthand": "Ferrari", "full_name": "Scuderia Ferrari"},
-        {"team": "Ferrari", "role_id": 811},
+        {"shorthand": "Echo", "full_name": "Echo Racing"},
+        {"team": "Echo", "role_id": 811},
     ]
     assert _team_lines(await log_lines(league), "/team remove") == [
-        _refusal(_REMOVE, _NO_MCLAREN), _remove_line("Ferrari", "Scuderia Ferrari"),
+        _refusal(_REMOVE, _NO_GOLF), _remove_line("Echo", "Echo Racing"),
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(ferrari) == _removed("Scuderia Ferrari")
+    assert last_said(echo) == _removed("Echo Racing")
 
 
 async def test_a_team_remove_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
-    """The season is in Configuration. The league admin runs `/team remove` of McLaren and is
+    """The season is in Configuration. The league admin runs `/team remove` of Golf and is
     acknowledged; before the queue runs it, they run it again. The second is refused at once, in
-    the queue's words; only the one change is queued. The queue runs it: McLaren is off the list,
+    the queue's words; only the one change is queued. The queue runs it: Golf is off the list,
     with one `TEAM_REMOVE` entry."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.settings_league import said
@@ -760,7 +760,7 @@ async def test_a_team_remove_asked_again_while_it_waits_is_refused_as_a_repeat(t
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert "McLaren" not in await _server_list(league)
+    assert "Golf" not in await _server_list(league)
     assert [row["change_type"] for row in await _team_audits(league)] == [
         "TEAM_REMOVE", "TEAM_ROLE_CONFIG",
     ]
@@ -776,7 +776,7 @@ _NAMES_FIXED = (
     "⛔ The team list is fixed now that the season's configuration is confirmed, so a team's "
     "shorthand and full name cannot change. Only its role can, and nothing was written."
 )
-_GONE = '⛔ "McLaren F1 Team" is no longer in the server\'s team list.'
+_GONE = '⛔ "Golf GP" is no longer in the server\'s team list.'
 _SEASON_DONE = (
     "⛔ Every division of Season 3 is done, so `/team {command}` no longer has anything to act on "
     "— completing the season revokes the team roles. Repair the mapping once the season has ended."
@@ -787,7 +787,7 @@ _UNGRANTABLE = (
 )
 
 
-async def _ask_modify(league, team: str = "McLaren", *, meanwhile=None, shorthand=None,
+async def _ask_modify(league, team: str = "Golf", *, meanwhile=None, shorthand=None,
                       full_name=None, role_id=None, cleared=False):
     """`/team modify` of *team* run by Admin, and the "Modify a team" form it opens submitted
     with *shorthand*, *full_name* and the role *role_id*, each left as the form offered it where
@@ -831,7 +831,7 @@ async def _ask_modify(league, team: str = "McLaren", *, meanwhile=None, shorthan
     return submitted
 
 
-def _changing(full_name: str = "McLaren F1 Team") -> str:
+def _changing(full_name: str = "Golf GP") -> str:
     """How the queue words `/team modify` of the team *full_name* was as the form was submitted."""
     return f"Changing **{full_name}**"
 
@@ -870,90 +870,90 @@ async def _pending_completion(league):
     await league.write("UPDATE seasons SET status = 'ACTIVE', stage = 'PENDING_COMPLETION'")
 
 
-async def _ferrari_takes_alpine_s_role(league):
-    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'Ferrari'",
-                       ALPINE_ROLE)
+async def _echo_takes_delta_s_role(league):
+    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'Echo'",
+                       DELTA_ROLE)
 
 
-async def _alpine_s_role_now_managed(league):
+async def _delta_s_role_now_managed(league):
     _unmanaged(league)
 
 
-async def _mcl_added_meanwhile(league):
+async def _glf_added_meanwhile(league):
     await league.write(
         "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
-        "VALUES ('MCL', 'MCL Racing', 2, 0)"
+        "VALUES ('GLF', 'GLF Racing', 2, 0)"
     )
 
 
-async def _mac_added_meanwhile(league):
+async def _links_added_meanwhile(league):
     await league.write(
         "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
-        "VALUES ('Mac', 'McLaren Racing', 2, 0)"
+        "VALUES ('Links', 'Golf Racing', 2, 0)"
     )
 
 
-_NAMED_FROM = {"shorthand": "McLaren", "full_name": "McLaren F1 Team"}
-#: McLaren's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
-_MCLAREN_TO_ALPINE = _was_to(_named("McLaren", 812), _named("Alpine", ALPINE_ROLE))
-#: What `/team modify` of McLaren changes, and what each change saves, records, logs and replies.
+_NAMED_FROM = {"shorthand": "Golf", "full_name": "Golf GP"}
+#: Golf's role as it stood, and Delta's that `/team modify` gives it, as the reply names each.
+_GOLF_TO_DELTA = _was_to(_named("Golf", 812), _named("Delta", DELTA_ROLE))
+#: What `/team modify` of Golf changes, and what each change saves, records, logs and replies.
 _MODIFY_CHANGES = [
     pytest.param(
-        {"shorthand": "MCL", "full_name": "McLaren Racing", "role_id": ALPINE_ROLE},
-        {**_WITHOUT_MCLAREN, "MCL": ("McLaren Racing", ALPINE_ROLE)},
+        {"shorthand": "GLF", "full_name": "Golf Racing", "role_id": DELTA_ROLE},
+        {**_WITHOUT_GOLF, "GLF": ("Golf Racing", DELTA_ROLE)},
         [
-            ("TEAM_NAMES", _NAMED_FROM, {"shorthand": "MCL", "full_name": "McLaren Racing"}),
-            ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
-             {"team": "MCL", "role_id": ALPINE_ROLE}),
+            ("TEAM_NAMES", _NAMED_FROM, {"shorthand": "GLF", "full_name": "Golf Racing"}),
+            ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": 812},
+             {"team": "GLF", "role_id": DELTA_ROLE}),
         ],
         _modify_line(
-            _was_to("McLaren F1 Team", "McLaren Racing"), _was_to("McLaren", "MCL"),
-            _MCLAREN_TO_ALPINE,
+            _was_to("Golf GP", "Golf Racing"), _was_to("Golf", "GLF"),
+            _GOLF_TO_DELTA,
         ),
         _modified(
-            "McLaren Racing",
-            'Full name: "McLaren F1 Team" → "McLaren Racing"',
-            "Shorthand: `McLaren` → `MCL`",
-            "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
+            "Golf Racing",
+            'Full name: "Golf GP" → "Golf Racing"',
+            "Shorthand: `Golf` → `GLF`",
+            "Its artwork is now looked for as `glf`, not `golf` — rename the file in the team "
             "image directory.",
-            f"Role: {_MCLAREN_TO_ALPINE}",
+            f"Role: {_GOLF_TO_DELTA}",
         ),
         id="both-names-and-the-role",
     ),
     pytest.param(
-        {"full_name": "McLaren Racing"},
-        {**_STANDING, "McLaren": ("McLaren Racing", 812)},
-        [("TEAM_NAMES", _NAMED_FROM, {"shorthand": "McLaren", "full_name": "McLaren Racing"})],
-        _modify_line(_was_to("McLaren F1 Team", "McLaren Racing"), "McLaren"),
-        _modified("McLaren Racing", 'Full name: "McLaren F1 Team" → "McLaren Racing"'),
+        {"full_name": "Golf Racing"},
+        {**_STANDING, "Golf": ("Golf Racing", 812)},
+        [("TEAM_NAMES", _NAMED_FROM, {"shorthand": "Golf", "full_name": "Golf Racing"})],
+        _modify_line(_was_to("Golf GP", "Golf Racing"), "Golf"),
+        _modified("Golf Racing", 'Full name: "Golf GP" → "Golf Racing"'),
         id="the-full-name-alone",
     ),
     pytest.param(
-        {"shorthand": "MCL"},
-        {**_WITHOUT_MCLAREN, "MCL": ("McLaren F1 Team", 812)},
+        {"shorthand": "GLF"},
+        {**_WITHOUT_GOLF, "GLF": ("Golf GP", 812)},
         [
-            ("TEAM_NAMES", _NAMED_FROM, {"shorthand": "MCL", "full_name": "McLaren F1 Team"}),
-            ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
-             {"team": "MCL", "role_id": 812}),
+            ("TEAM_NAMES", _NAMED_FROM, {"shorthand": "GLF", "full_name": "Golf GP"}),
+            ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": 812},
+             {"team": "GLF", "role_id": 812}),
         ],
-        _modify_line("McLaren F1 Team", _was_to("McLaren", "MCL")),
+        _modify_line("Golf GP", _was_to("Golf", "GLF")),
         _modified(
-            "McLaren F1 Team",
-            "Shorthand: `McLaren` → `MCL`",
-            "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
+            "Golf GP",
+            "Shorthand: `Golf` → `GLF`",
+            "Its artwork is now looked for as `glf`, not `golf` — rename the file in the team "
             "image directory.",
         ),
         id="the-shorthand-alone",
     ),
     pytest.param(
-        {"role_id": ALPINE_ROLE},
-        {**_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE)},
+        {"role_id": DELTA_ROLE},
+        {**_STANDING, "Golf": ("Golf GP", DELTA_ROLE)},
         [
-            ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
-             {"team": "McLaren", "role_id": ALPINE_ROLE}),
+            ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": 812},
+             {"team": "Golf", "role_id": DELTA_ROLE}),
         ],
-        _modify_line("McLaren F1 Team", "McLaren", _MCLAREN_TO_ALPINE),
-        _modified("McLaren F1 Team", f"Role: {_MCLAREN_TO_ALPINE}"),
+        _modify_line("Golf GP", "Golf", _GOLF_TO_DELTA),
+        _modified("Golf GP", f"Role: {_GOLF_TO_DELTA}"),
         id="the-role-alone",
     ),
 ]
@@ -966,30 +966,30 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
 ):
     """The core specification's team list, and its record of what changed. Season 3 is in
     Configuration, or completed, the server holding no live season. Admin runs `/team modify` of
-    McLaren and submits the "Modify a team" form with the shorthand MCL, the full name "McLaren
-    Racing" and Alpine's role, 813; with the full name "McLaren Racing" alone; with the shorthand
-    MCL alone; or with Alpine's role alone; what is not named left as the form offered it. They are answered at once with the
-    queue's acknowledgement, "Changing **McLaren F1 Team**", naming its first job, and nothing is
+    Golf and submits the "Modify a team" form with the shorthand GLF, the full name "Golf
+    Racing" and Delta's role, 813; with the full name "Golf Racing" alone; with the shorthand
+    GLF alone; or with Delta's role alone; what is not named left as the form offered it. They are answered at once with the
+    queue's acknowledgement, "Changing **Golf GP**", naming its first job, and nothing is
     written until the queue runs the change, of kind `core.team_modify`. Once it has, the server's
-    list holds MCL, "McLaren Racing", mapped to 813, and no McLaren; McLaren, "McLaren Racing",
-    still mapped to 812; MCL, "McLaren F1 Team", its mapping to 812 following the new shorthand; or
-    McLaren, "McLaren F1 Team", mapped to 813.
+    list holds GLF, "Golf Racing", mapped to 813, and no Golf; Golf, "Golf Racing",
+    still mapped to 812; GLF, "Golf GP", its mapping to 812 following the new shorthand; or
+    Golf, "Golf GP", mapped to 813.
     The audit entries, by Admin, on no division, stamped with the queue's clock, record the names
-    (`TEAM_NAMES`: McLaren, "McLaren F1 Team" to MCL, "McLaren Racing", or to McLaren, "McLaren
-    Racing", or to MCL, "McLaren F1 Team") and then, where the mapping changed, the mapping
-    (`TEAM_ROLE_CONFIG`: McLaren, 812 to MCL, 813, or to MCL, 812, the same role under both
-    shorthands, or to McLaren, 813), one entry for the mapping; a change of the full name alone
+    (`TEAM_NAMES`: Golf, "Golf GP" to GLF, "Golf Racing", or to Golf, "Golf
+    Racing", or to GLF, "Golf GP") and then, where the mapping changed, the mapping
+    (`TEAM_ROLE_CONFIG`: Golf, 812 to GLF, 813, or to GLF, 812, the same role under both
+    shorthands, or to Golf, 813), one entry for the mapping; a change of the full name alone
     writes no `TEAM_ROLE_CONFIG` entry, and one of the role alone no `TEAM_NAMES` entry. The log
     channel holds the success line once, no seated driver moved, stating each name changed as it
-    was and as it became ("team: McLaren F1 Team → McLaren Racing", "shorthand: McLaren → MCL")
+    was and as it became ("team: Golf GP → Golf Racing", "shorthand: Golf → GLF")
     and each name unchanged as it stands, and naming the role only where it changed, as it was
-    and as it became ("role: McLaren (<@&812>) → Alpine (<@&813>)"); no role is given or taken on
+    and as it became ("role: Golf (<@&812>) → Delta (<@&813>)"); no role is given or taken on
     Discord, no driver
     being seated; no division's teams change; and the acknowledgement is updated to today's reply,
     naming each change: both names', the artwork's new filename and the role as it was and as it
-    became, "Role: McLaren (<@&812>) → Alpine (<@&813>)"; the full name's alone;
-    the shorthand's and the artwork's new filename; or the role's alone, "Role: McLaren (<@&812>) →
-    Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s
+    became, "Role: Golf (<@&812>) → Delta (<@&813>)"; the full name's alone;
+    the shorthand's and the artwork's new filename; or the role's alone, "Role: Golf (<@&812>) →
+    Delta (<@&813>)". Takes the place of `test_team_modals.py`'s
     mocked "changing both names records them and names the artwork file",
     `test_team_service_crud.py`'s "a change of name is recorded in the audit log" and
     `test_placement_role_configs.py`'s "a rename records the same role under both names"."""
@@ -1027,69 +1027,69 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
     "meanwhile, fields, reply, standing",
     [
         pytest.param(
-            _mclaren_removed_meanwhile, {"full_name": "McLaren Racing"}, _GONE, _WITHOUT_MCLAREN,
+            _golf_removed_meanwhile, {"full_name": "Golf Racing"}, _GONE, _WITHOUT_GOLF,
             id="the-team-gone-while-the-form-stood-open",
         ),
         pytest.param(
-            _configuration_confirmed, {"full_name": "McLaren Racing", "role_id": ALPINE_ROLE},
+            _configuration_confirmed, {"full_name": "Golf Racing", "role_id": DELTA_ROLE},
             _NAMES_FIXED, _STANDING, id="names-changed-after-the-list-was-fixed",
         ),
         pytest.param(
-            _alpine_s_role_now_managed, {"role_id": ALPINE_ROLE}, _UNGRANTABLE, _STANDING,
+            _delta_s_role_now_managed, {"role_id": DELTA_ROLE}, _UNGRANTABLE, _STANDING,
             id="a-role-the-bot-cannot-grant",
         ),
         pytest.param(
-            None, {"role_id": 811}, f"{_held_by(811, 'Scuderia Ferrari')} Nothing was written.",
+            None, {"role_id": 811}, f"{_held_by(811, 'Echo Racing')} Nothing was written.",
             _STANDING, id="a-role-another-team-holds",
         ),
         pytest.param(
-            None, {"shorthand": "Ferrari"}, '⛔ A default team named "Ferrari" already exists.',
+            None, {"shorthand": "Echo"}, '⛔ A default team named "Echo" already exists.',
             _STANDING, id="a-shorthand-taken",
         ),
         pytest.param(
-            None, {"full_name": "Scuderia Ferrari"},
-            '⛔ "Scuderia Ferrari" is already the full name of a team. A full name names one team '
+            None, {"full_name": "Echo Racing"},
+            '⛔ "Echo Racing" is already the full name of a team. A full name names one team '
             "only.",
             _STANDING, id="a-full-name-taken",
         ),
         pytest.param(
-            None, {"shorthand": "Scuderia Ferrari"},
-            '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
+            None, {"shorthand": "Echo Racing"},
+            '⛔ "Echo Racing" is already the full name of another team, so it cannot be a '
             "shorthand.",
             _STANDING, id="a-shorthand-another-team-s-full-name",
         ),
         pytest.param(
-            None, {"full_name": "FERRARI"},
-            '⛔ "Ferrari" is already the shorthand of another team, so it cannot be a full name.',
+            None, {"full_name": "ECHO"},
+            '⛔ "Echo" is already the shorthand of another team, so it cannot be a full name.',
             _STANDING, id="a-full-name-another-team-s-shorthand",
         ),
         pytest.param(
-            None, {"full_name": "McLaren, Woking"},
-            '⛔ "McLaren, Woking" may hold only letters, digits, spaces, _ and -, and at least one '
+            None, {"full_name": "Golf, Lisbon"},
+            '⛔ "Golf, Lisbon" may hold only letters, digits, spaces, _ and -, and at least one '
             "letter or digit.",
             _STANDING, id="a-full-name-outside-the-character-set",
         ),
         pytest.param(
-            None, {"shorthand": "Ferrari", "role_id": ALPINE_ROLE},
-            '⛔ A default team named "Ferrari" already exists.', _STANDING,
+            None, {"shorthand": "Echo", "role_id": DELTA_ROLE},
+            '⛔ A default team named "Echo" already exists.', _STANDING,
             id="a-shorthand-taken-with-a-new-role",
         ),
         pytest.param(
-            _pending_completion, {"role_id": ALPINE_ROLE}, _SEASON_DONE.format(command="modify"),
+            _pending_completion, {"role_id": DELTA_ROLE}, _SEASON_DONE.format(command="modify"),
             _STANDING, id="the-season-pending-completion",
         ),
     ],
 )
 async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, reply, standing):
-    """The season is in Configuration. Admin runs `/team modify` of McLaren, and the "Modify a team"
-    form is submitted where it cannot be done: McLaren taken off the list while the form stood open;
-    a full name changed, with Alpine's role, once the season's configuration was confirmed while it
-    stood open, which writes not even the role; Alpine's role, which an integration manages;
-    Ferrari's role, 811; Ferrari's shorthand; Ferrari's full name; the shorthand "Scuderia
-    Ferrari", Ferrari's full name, or the full name "FERRARI", Ferrari's shorthand (#744); the full
-    name "McLaren, Woking",
-    which holds a character a team's name may not (#741); Ferrari's shorthand together with
-    Alpine's role, which #490 saw save the role though the names were refused; or Alpine's role once
+    """The season is in Configuration. Admin runs `/team modify` of Golf, and the "Modify a team"
+    form is submitted where it cannot be done: Golf taken off the list while the form stood open;
+    a full name changed, with Delta's role, once the season's configuration was confirmed while it
+    stood open, which writes not even the role; Delta's role, which an integration manages;
+    Echo's role, 811; Echo's shorthand; Echo's full name; the shorthand "Echo
+    Racing", Echo's full name, or the full name "ECHO", Echo's shorthand (#744); the full
+    name "Golf, Lisbon",
+    which holds a character a team's name may not (#741); Echo's shorthand together with
+    Delta's role, which #490 saw save the role though the names were refused; or Delta's role once
     every division is done (the season Pending completion while the form stood open). They are
     refused at once, in today's words, and the log channel takes the refusal, naming the form, as
     its one line. Nothing is asked of the queue: the server's list and its mappings stand as they
@@ -1114,7 +1114,7 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
 @pytest.mark.parametrize(
     "team, full_name, held",
     [
-        pytest.param("McLaren", "McLaren F1 Team", None, id="mclaren"),
+        pytest.param("Golf", "Golf GP", None, id="golf"),
         pytest.param(
             "Reserve", "Reserve", RESERVE_ROLE, id="the-reserve-team-its-role-as-held",
         ),
@@ -1127,11 +1127,11 @@ async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone
     tmp_path, team, full_name, held,
 ):
     """The core specification's "Submitting it unchanged shall change nothing", the Reserve team
-    included. The season is in Configuration. Admin runs `/team modify` of McLaren and submits
+    included. The season is in Configuration. Admin runs `/team modify` of Golf and submits
     the form as it opened, every field as it was; or of the Reserve team, mapped to 815, and
     submits its form with that role as it was offered; or of the Reserve team, mapped to no role,
     and submits its form with the role field left empty. They are told 'Nothing changed:
-    "McLaren F1 Team" stands as it was.' or 'Nothing changed: "Reserve" stands as it was.', and
+    "Golf GP" stands as it was.' or 'Nothing changed: "Reserve" stands as it was.', and
     the log channel takes one line saying nothing changed: "/team modify | Nothing changed", the
     team, and "the form was submitted as it stood". The command answers it itself, so nothing is
     asked of the queue; the list stands, no audit entry is written and no role is given or taken. Takes the
@@ -1157,19 +1157,19 @@ async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone
 
 
 async def test_a_failed_team_modify_changes_nothing(tmp_path):
-    """The season is in Configuration. Admin submits the "Modify a team" form of McLaren with the
-    shorthand MCL, the full name "McLaren Racing" and the role 813, and as the queue runs it the
+    """The season is in Configuration. Admin submits the "Modify a team" form of Golf with the
+    shorthand GLF, the full name "Golf Racing" and the role 813, and as the queue runs it the
     database fails writing the audit entries. Nothing of it is saved, the names, the mapping, the
-    entries and the line being one save: McLaren stands as it was, with 812, no audit entry is
+    entries and the line being one save: Golf stands as it was, with 812, no audit entry is
     written and the log channel holds no success line. The lane stops at the job. Once a league
-    admin discards it, the reply says "Nothing was changed: "McLaren F1 Team" stands as it was.
+    admin discards it, the reply says "Nothing was changed: "Golf GP" stands as it was.
     Run `/team modify` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
     from tests.support.settings_league import fault_in, last_said, log_lines
 
     league = await _team_league(tmp_path)
-    asked = await _ask_modify(league, shorthand="MCL", full_name="McLaren Racing",
-                              role_id=ALPINE_ROLE)
+    asked = await _ask_modify(league, shorthand="GLF", full_name="Golf Racing",
+                              role_id=DELTA_ROLE)
     with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
         await run_queue(league.bot)
 
@@ -1181,7 +1181,7 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        'Nothing was changed: "McLaren F1 Team" stands as it was. Run `/team modify` again.'
+        'Nothing was changed: "Golf GP" stands as it was. Run `/team modify` again.'
     )
     assert await stopped_job(league.db_path) is None
 
@@ -1190,58 +1190,58 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
     "fields, meanwhile, reply, standing",
     [
         pytest.param(
-            {"full_name": "McLaren Racing"}, _configuration_confirmed, _NAMES_FIXED, _STANDING,
+            {"full_name": "Golf Racing"}, _configuration_confirmed, _NAMES_FIXED, _STANDING,
             id="the-team-list-fixed",
         ),
         pytest.param(
-            {"full_name": "McLaren Racing"}, _mclaren_removed_meanwhile, _GONE, _WITHOUT_MCLAREN,
+            {"full_name": "Golf Racing"}, _golf_removed_meanwhile, _GONE, _WITHOUT_GOLF,
             id="the-team-gone",
         ),
         pytest.param(
-            {"role_id": ALPINE_ROLE}, _ferrari_takes_alpine_s_role,
-            f"{_held_by(ALPINE_ROLE, 'Scuderia Ferrari')} Nothing was written.",
-            {**_STANDING, "Ferrari": ("Scuderia Ferrari", ALPINE_ROLE)},
+            {"role_id": DELTA_ROLE}, _echo_takes_delta_s_role,
+            f"{_held_by(DELTA_ROLE, 'Echo Racing')} Nothing was written.",
+            {**_STANDING, "Echo": ("Echo Racing", DELTA_ROLE)},
             id="the-role-taken-by-another-team",
         ),
         pytest.param(
-            {"role_id": ALPINE_ROLE}, _alpine_s_role_now_managed, _UNGRANTABLE, _STANDING,
+            {"role_id": DELTA_ROLE}, _delta_s_role_now_managed, _UNGRANTABLE, _STANDING,
             id="the-role-no-longer-grantable",
         ),
         pytest.param(
-            {"role_id": ALPINE_ROLE}, _alpine_s_role_deleted,
-            f"{_gone(ALPINE_ROLE)} Nothing was written.", _STANDING, id="the-role-deleted",
+            {"role_id": DELTA_ROLE}, _delta_s_role_deleted,
+            f"{_gone(DELTA_ROLE)} Nothing was written.", _STANDING, id="the-role-deleted",
         ),
         pytest.param(
-            {"shorthand": "MCL"}, _mcl_added_meanwhile,
-            '⛔ A default team named "MCL" already exists.',
-            {**_STANDING, "MCL": ("MCL Racing", None)}, id="the-shorthand-taken",
+            {"shorthand": "GLF"}, _glf_added_meanwhile,
+            '⛔ A default team named "GLF" already exists.',
+            {**_STANDING, "GLF": ("GLF Racing", None)}, id="the-shorthand-taken",
         ),
         pytest.param(
-            {"full_name": "McLaren Racing"}, _mac_added_meanwhile,
-            '⛔ "McLaren Racing" is already the full name of a team. A full name names one team '
+            {"full_name": "Golf Racing"}, _links_added_meanwhile,
+            '⛔ "Golf Racing" is already the full name of a team. A full name names one team '
             "only.",
-            {**_STANDING, "Mac": ("McLaren Racing", None)}, id="the-full-name-taken",
+            {**_STANDING, "Links": ("Golf Racing", None)}, id="the-full-name-taken",
         ),
         pytest.param(
-            {"full_name": "Mac"}, _mac_added_meanwhile,
-            '⛔ "Mac" is already the shorthand of another team, so it cannot be a full name.',
-            {**_STANDING, "Mac": ("McLaren Racing", None)},
+            {"full_name": "Links"}, _links_added_meanwhile,
+            '⛔ "Links" is already the shorthand of another team, so it cannot be a full name.',
+            {**_STANDING, "Links": ("Golf Racing", None)},
             id="the-full-name-taken-as-another-team-s-shorthand",
         ),
         pytest.param(
-            {"role_id": ALPINE_ROLE}, _pending_completion, _SEASON_DONE.format(command="modify"),
+            {"role_id": DELTA_ROLE}, _pending_completion, _SEASON_DONE.format(command="modify"),
             _STANDING, id="the-season-pending-completion",
         ),
     ],
 )
 async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, meanwhile, reply,
                                                          standing):
-    """The season is in Configuration. Admin submits the "Modify a team" form of McLaren, changing
-    its full name to "McLaren Racing" or "Mac", its shorthand to MCL, or its role to Alpine's, 813,
-    and is acknowledged; before the queue runs it, the season's configuration is confirmed, McLaren
-    is taken off the list by other means, Ferrari is given 813, an integration takes over 813, 813
-    is deleted from the server, another team takes the shorthand MCL or the full name "McLaren
-    Racing", another team, Mac, takes as its shorthand the full name "Mac" McLaren was to take
+    """The season is in Configuration. Admin submits the "Modify a team" form of Golf, changing
+    its full name to "Golf Racing" or "Links", its shorthand to GLF, or its role to Delta's, 813,
+    and is acknowledged; before the queue runs it, the season's configuration is confirmed, Golf
+    is taken off the list by other means, Echo is given 813, an integration takes over 813, 813
+    is deleted from the server, another team takes the shorthand GLF or the full name "Golf
+    Racing", another team, Links, takes as its shorthand the full name "Links" Golf was to take
     (#744), or every division is done (the season Pending completion). The queue runs. The change
     is refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
     them. The server's list
@@ -1266,54 +1266,54 @@ async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, mean
 async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane_goes_on(
     tmp_path,
 ):
-    """The season is in Configuration. Admin submits the "Modify a team" form of McLaren, changing
-    its full name to "McLaren Racing", then that of Ferrari, changing its role to Haas's, 814,
-    before the queue runs. As McLaren's change starts its check passes, and McLaren is then taken
-    off the list by other means before its save. McLaren's change ends in the words the ask would
-    give, '⛔ "McLaren F1 Team" is no longer in the server's team list.', its acknowledgement
+    """The season is in Configuration. Admin submits the "Modify a team" form of Golf, changing
+    its full name to "Golf Racing", then that of Echo, changing its role to Foxtrot's, 814,
+    before the queue runs. As Golf's change starts its check passes, and Golf is then taken
+    off the list by other means before its save. Golf's change ends in the words the ask would
+    give, '⛔ "Golf GP" is no longer in the server's team list.', its acknowledgement
     updated to them, and the log channel takes that refusal as a line: no audit entry of it. The
-    lane is not stopped, and Ferrari's change, asked after, goes through: Ferrari is mapped to 814,
-    one `TEAM_ROLE_CONFIG` entry records it (Ferrari, 811 to 814) and no `TEAM_NAMES` entry, its
-    names being unchanged, and its success line follows McLaren's refusal, stating the role as it
-    was and as it became, "role: Ferrari (<@&811>) → Haas (<@&814>)", as its reply does, "Role:
-    Ferrari (<@&811>) → Haas (<@&814>)"."""
+    lane is not stopped, and Echo's change, asked after, goes through: Echo is mapped to 814,
+    one `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 814) and no `TEAM_NAMES` entry, its
+    names being unchanged, and its success line follows Golf's refusal, stating the role as it
+    was and as it became, "role: Echo (<@&811>) → Foxtrot (<@&814>)", as its reply does, "Role:
+    Echo (<@&811>) → Foxtrot (<@&814>)"."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
     league = await _team_league(tmp_path)
-    mclaren = await _ask_modify(league, full_name="McLaren Racing")
-    ferrari = await _ask_modify(league, "Ferrari", role_id=HAAS_ROLE)
-    gone = _check_then(league, "core.team_modify", _mclaren_removed_meanwhile)
+    golf = await _ask_modify(league, full_name="Golf Racing")
+    echo = await _ask_modify(league, "Echo", role_id=FOXTROT_ROLE)
+    gone = _check_then(league, "core.team_modify", _golf_removed_meanwhile)
     await run_queue(league.bot)
-    ferrari_to_haas = _was_to(_named("Ferrari", 811), _named("Haas", HAAS_ROLE))
+    echo_to_foxtrot = _was_to(_named("Echo", 811), _named("Foxtrot", FOXTROT_ROLE))
 
     assert gone == [True]
-    assert last_said(mclaren) == _GONE
+    assert last_said(golf) == _GONE
     assert await _server_list(league) == {
-        **_WITHOUT_MCLAREN, "Ferrari": ("Scuderia Ferrari", HAAS_ROLE),
+        **_WITHOUT_GOLF, "Echo": ("Echo Racing", FOXTROT_ROLE),
     }
     assert [
         (row["change_type"], row["old_value"], row["new_value"])
         for row in await _team_audits(league)
     ] == [
-        ("TEAM_ROLE_CONFIG", {"team": "Ferrari", "role_id": 811},
-         {"team": "Ferrari", "role_id": HAAS_ROLE}),
+        ("TEAM_ROLE_CONFIG", {"team": "Echo", "role_id": 811},
+         {"team": "Echo", "role_id": FOXTROT_ROLE}),
     ]
     assert [
         line for line in await log_lines(league) if "/team modify" in line or _MODIFY_FORM in line
     ] == [
         _refusal(_MODIFY_FORM, _GONE),
-        _modify_line("Scuderia Ferrari", "Ferrari", ferrari_to_haas),
+        _modify_line("Echo Racing", "Echo", echo_to_foxtrot),
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(ferrari) == _modified("Scuderia Ferrari", f"Role: {ferrari_to_haas}")
+    assert last_said(echo) == _modified("Echo Racing", f"Role: {echo_to_foxtrot}")
 
 
 async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
-    """The season is in Configuration. Admin submits the "Modify a team" form of McLaren with the
-    shorthand MCL and the full name "McLaren Racing", and is acknowledged; before the queue runs
+    """The season is in Configuration. Admin submits the "Modify a team" form of Golf with the
+    shorthand GLF and the full name "Golf Racing", and is acknowledged; before the queue runs
     it, they open the form again and submit it, the same. The second is refused at once, in the
-    queue's words; only the one change is queued. The queue runs it: MCL is on the list, with one
+    queue's words; only the one change is queued. The queue runs it: GLF is on the list, with one
     `TEAM_NAMES` entry and one `TEAM_ROLE_CONFIG` entry, its role mapping following the new
     shorthand."""
     from tests.support.change_queue import change_rows, run_queue
@@ -1321,7 +1321,7 @@ async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(t
     from tests.support.setup_rounds import repeated
 
     league = await _team_league(tmp_path)
-    fields = {"shorthand": "MCL", "full_name": "McLaren Racing"}
+    fields = {"shorthand": "GLF", "full_name": "Golf Racing"}
     first = await _ask_modify(league, **fields)
     repeat = await _ask_modify(league, **fields)
 
@@ -1329,33 +1329,33 @@ async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(t
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert (await _server_list(league))["MCL"] == ("McLaren Racing", 812)
+    assert (await _server_list(league))["GLF"] == ("Golf Racing", 812)
     assert [row["change_type"] for row in await _team_audits(league)] == [
         "TEAM_NAMES", "TEAM_ROLE_CONFIG",
     ]
     assert said(first)[-1] == _modified(
-        "McLaren Racing",
-        'Full name: "McLaren F1 Team" → "McLaren Racing"',
-        "Shorthand: `McLaren` → `MCL`",
-        "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
+        "Golf Racing",
+        'Full name: "Golf GP" → "Golf Racing"',
+        "Shorthand: `Golf` → `GLF`",
+        "Its artwork is now looked for as `glf`, not `golf` — rename the file in the team "
         "image directory.",
     )
 
 
-#: Ferrari's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
-_FERRARI_TO_ALPINE = _was_to(_named("Ferrari", 811), _named("Alpine", ALPINE_ROLE))
-#: McLaren's role as it stood, and Haas's that `/team modify` gives it, as the reply names each.
-_MCLAREN_TO_HAAS = _was_to(_named("McLaren", 812), _named("Haas", HAAS_ROLE))
-#: Alpine's role, named by its mention alone, replaced by Haas's: what a second `/team modify` of
-#: McLaren, asked while 812 stood, replaces once a first has given McLaren Alpine's role.
-_ALPINE_TO_HAAS = _was_to(_named(None, ALPINE_ROLE), _named("Haas", HAAS_ROLE))
+#: Echo's role as it stood, and Delta's that `/team modify` gives it, as the reply names each.
+_ECHO_TO_DELTA = _was_to(_named("Echo", 811), _named("Delta", DELTA_ROLE))
+#: Golf's role as it stood, and Foxtrot's that `/team modify` gives it, as the reply names each.
+_GOLF_TO_FOXTROT = _was_to(_named("Golf", 812), _named("Foxtrot", FOXTROT_ROLE))
+#: Delta's role, named by its mention alone, replaced by Foxtrot's: what a second `/team modify` of
+#: Golf, asked while 812 stood, replaces once a first has given Golf Delta's role.
+_DELTA_TO_FOXTROT = _was_to(_named(None, DELTA_ROLE), _named("Foxtrot", FOXTROT_ROLE))
 
 
 async def _seated_league(tmp_path):
     """`ongoing_league`'s live season with the module docstring's server list: Lewis (101) and
-    Max (102) seated at Ferrari in Pro, each holding Pro's role (801) and Ferrari's (811), and
-    Charles (103) at McLaren in Am, holding Am's (802) and McLaren's (812); every placement
-    confirmed. The test driver Tester (104), who holds no role, is seated at McLaren too."""
+    Max (102) seated at Echo in Pro, each holding Pro's role (801) and Echo's (811), and
+    Charles (103) at Golf in Am, holding Am's (802) and Golf's (812); every placement
+    confirmed. The test driver Tester (104), who holds no role, is seated at Golf too."""
     from tests.support.season_league import (
         AM_ROLE, CHARLES, LEWIS, MAX, PRO_ROLE, ongoing_league,
     )
@@ -1370,17 +1370,17 @@ async def _seated_league(tmp_path):
 async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, so the form offers the role
-    alone. Ferrari holds Lewis, his placement confirmed, and Max, his new placement not yet
-    confirmed; the test driver Tester is moved into Ferrari too. Admin submits the "Modify a team"
-    form of Ferrari with Alpine's role, 813. The queue runs it. Ferrari is mapped to 813, one
-    `TEAM_ROLE_CONFIG` entry records it (Ferrari, 811 to 813), and then the queue moves Lewis's
+    alone. Echo holds Lewis, his placement confirmed, and Max, his new placement not yet
+    confirmed; the test driver Tester is moved into Echo too. Admin submits the "Modify a team"
+    form of Echo with Delta's role, 813. The queue runs it. Echo is mapped to 813, one
+    `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 813), and then the queue moves Lewis's
     roles in a job of its own: 811 taken and 813 given, Discord's audit log told "Team's role
     changed" for each. Max, whose placement is unconfirmed, and Tester, a test driver holding no
-    role, are left alone and get no job; McLaren's Charles is untouched. The reply names the role
-    as it was and as it became, "Role: Ferrari (<@&811>) → Alpine (<@&813>)", and then "1 seated
+    role, are left alone and get no job; Golf's Charles is untouched. The reply names the role
+    as it was and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", and then "1 seated
     driver(s) moved to the new role.", and the success line counts
-    one seated driver moved and states the role as it was and as it became, "role: Ferrari
-    (<@&811>) → Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s mocked "changing the role
+    one seated driver moved and states the role as it was and as it became, "role: Echo
+    (<@&811>) → Delta (<@&813>)". Takes the place of `test_team_modals.py`'s mocked "changing the role
     moves the drivers seated in the team" and `test_driver_move.py`'s "every confirmed driver of
     the team has the old role swapped for the new" and "an unconfirmed driver of the team is left
     alone"."""
@@ -1388,7 +1388,7 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
 
     from tests.support.change_queue import run_queue, step_rows
     from tests.support.season_league import (
-        FERRARI, LEWIS, MAX, PRO, TEST_DRIVER, profile_id,
+        ECHO, LEWIS, MAX, PRO, TEST_DRIVER, profile_id,
     )
     from tests.support.settings_league import last_said, log_lines
 
@@ -1399,54 +1399,54 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     )
     await league.write(
         "UPDATE team_seats SET team_instance_id = ?, seat_number = 3 WHERE driver_profile_id = ?",
-        FERRARI, profile_id(TEST_DRIVER),
+        ECHO, profile_id(TEST_DRIVER),
     )
     await league.write(
         "UPDATE driver_season_assignments SET division_id = ? WHERE driver_profile_id = ?",
         PRO, profile_id(TEST_DRIVER),
     )
-    asked = await _ask_modify(league, "Ferrari", role_id=ALPINE_ROLE)
+    asked = await _ask_modify(league, "Echo", role_id=DELTA_ROLE)
     await run_queue(league.bot)
 
-    assert (await _server_list(league))["Ferrari"] == ("Scuderia Ferrari", ALPINE_ROLE)
+    assert (await _server_list(league))["Echo"] == ("Echo Racing", DELTA_ROLE)
     assert [
         (row["change_type"], row["old_value"], row["new_value"])
         for row in await _team_audits(league)
     ] == [
-        ("TEAM_ROLE_CONFIG", {"team": "Ferrari", "role_id": 811},
-         {"team": "Ferrari", "role_id": ALPINE_ROLE}),
+        ("TEAM_ROLE_CONFIG", {"team": "Echo", "role_id": 811},
+         {"team": "Echo", "role_id": DELTA_ROLE}),
     ]
     assert [
         json.loads(row["payload"])["user_id"]
         for row in await step_rows(league.db_path) if row["name"] == "move_roles"
     ] == [LEWIS]
     assert league.revoked == {LEWIS: [811]}
-    assert league.granted == {LEWIS: [ALPINE_ROLE]}
+    assert league.granted == {LEWIS: [DELTA_ROLE]}
     assert league.revoke_reasons[LEWIS] == league.grant_reasons[LEWIS] == [_MODIFY_REASON]
     assert last_said(asked) == _modified(
-        "Scuderia Ferrari", f"Role: {_FERRARI_TO_ALPINE}",
+        "Echo Racing", f"Role: {_ECHO_TO_DELTA}",
         "1 seated driver(s) moved to the new role.",
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
-        _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1),
+        _modify_line("Echo Racing", "Echo", _ECHO_TO_DELTA, moved=1),
     ]
 
 
 async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes_on(tmp_path):
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
-    on. The season is ongoing. Admin submits the "Modify a team" form of Ferrari with Alpine's
-    role, 813, then that of McLaren with Haas's, 814, before the queue runs; Discord refuses to
-    give Lewis any role (403 Missing Permissions). The queue runs both. Ferrari's change stands,
-    saved before the roles were asked of Discord: Ferrari is mapped to 813; Lewis has 811 taken
-    and nothing given; Max has 811 taken and 813 given. Ferrari's reply names the role as it was
-    and as it became, "Role: Ferrari (<@&811>) → Alpine (<@&813>)", counting the
+    on. The season is ongoing. Admin submits the "Modify a team" form of Echo with Delta's
+    role, 813, then that of Golf with Foxtrot's, 814, before the queue runs; Discord refuses to
+    give Lewis any role (403 Missing Permissions). The queue runs both. Echo's change stands,
+    saved before the roles were asked of Discord: Echo is mapped to 813; Lewis has 811 taken
+    and nothing given; Max has 811 taken and 813 given. Echo's reply names the role as it was
+    and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", counting the
     one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&813>
     could not be given to <@101>: Discord refused or failed a request from the bot"; its success
-    line states the role as it was and as it became, "Ferrari (<@&811>) → Alpine (<@&813>)",
+    line states the role as it was and as it became, "Echo (<@&811>) → Delta (<@&813>)",
     counts one driver moved and carries a "not done:" line in the same words, its mentions in
-    code. The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
+    code. The lane is not stopped, and Golf's change, asked after, is made in full: Golf is
     mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, and its reply and
-    success line state the role as it was and as it became, "McLaren (<@&812>) → Haas
+    success line state the role as it was and as it became, "Golf (<@&812>) → Foxtrot
     (<@&814>)"."""
     import discord
 
@@ -1457,72 +1457,72 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     league = await _seated_league(tmp_path)
     league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403,
                                            text="Missing Permissions")
-    ferrari = await _ask_modify(league, "Ferrari", role_id=ALPINE_ROLE)
-    mclaren = await _ask_modify(league, "McLaren", role_id=HAAS_ROLE)
+    echo = await _ask_modify(league, "Echo", role_id=DELTA_ROLE)
+    golf = await _ask_modify(league, "Golf", role_id=FOXTROT_ROLE)
     await run_queue(league.bot)
 
     problem = (
-        f"the role <@&{ALPINE_ROLE}> could not be given to <@{LEWIS}>: Discord refused or failed "
+        f"the role <@&{DELTA_ROLE}> could not be given to <@{LEWIS}>: Discord refused or failed "
         "a request from the bot"
     )
-    assert await _mappings(league) == {"Ferrari": ALPINE_ROLE, "McLaren": HAAS_ROLE}
+    assert await _mappings(league) == {"Echo": DELTA_ROLE, "Golf": FOXTROT_ROLE}
     assert league.revoked == {LEWIS: [811], MAX: [811], CHARLES: [812]}
-    assert league.granted == {MAX: [ALPINE_ROLE], CHARLES: [HAAS_ROLE]}
-    assert last_said(ferrari) == (
-        _modified("Scuderia Ferrari", f"Role: {_FERRARI_TO_ALPINE}",
+    assert league.granted == {MAX: [DELTA_ROLE], CHARLES: [FOXTROT_ROLE]}
+    assert last_said(echo) == (
+        _modified("Echo Racing", f"Role: {_ECHO_TO_DELTA}",
                   "1 seated driver(s) moved to the new role.")
         + f"\n⚠️ Done, but on Discord:\n- {problem}"
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
-        _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1)
+        _modify_line("Echo Racing", "Echo", _ECHO_TO_DELTA, moved=1)
         + f"\n  not done: {_as_logged(problem)}",
-        _modify_line("McLaren F1 Team", "McLaren", _MCLAREN_TO_HAAS, moved=1),
+        _modify_line("Golf GP", "Golf", _GOLF_TO_FOXTROT, moved=1),
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(mclaren) == _modified(
-        "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
+    assert last_said(golf) == _modified(
+        "Golf GP", f"Role: {_GOLF_TO_FOXTROT}", "1 seated driver(s) moved to the new role.",
     )
 
 
-#: The names `TEAM_NAMES` records McLaren carrying once renamed "McLaren Racing".
-_NAMED_RACING = {"shorthand": "McLaren", "full_name": "McLaren Racing"}
+#: The names `TEAM_NAMES` records Golf carrying once renamed "Golf Racing".
+_NAMED_RACING = {"shorthand": "Golf", "full_name": "Golf Racing"}
 
 
 @pytest.mark.parametrize(
     "first, second, audits, line, reply",
     [
         pytest.param(
-            {"role_id": ALPINE_ROLE}, {"role_id": HAAS_ROLE},
+            {"role_id": DELTA_ROLE}, {"role_id": FOXTROT_ROLE},
             [
-                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
-                 {"team": "McLaren", "role_id": ALPINE_ROLE}),
-                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": ALPINE_ROLE},
-                 {"team": "McLaren", "role_id": HAAS_ROLE}),
+                ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": 812},
+                 {"team": "Golf", "role_id": DELTA_ROLE}),
+                ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": DELTA_ROLE},
+                 {"team": "Golf", "role_id": FOXTROT_ROLE}),
             ],
-            _modify_line("McLaren F1 Team", "McLaren", _ALPINE_TO_HAAS),
-            _modified("McLaren F1 Team", f"Role: {_ALPINE_TO_HAAS}"),
+            _modify_line("Golf GP", "Golf", _DELTA_TO_FOXTROT),
+            _modified("Golf GP", f"Role: {_DELTA_TO_FOXTROT}"),
             id="the-role-changed-twice",
         ),
         pytest.param(
-            {"full_name": "McLaren Racing"}, {"full_name": "McLaren Team"},
+            {"full_name": "Golf Racing"}, {"full_name": "Golf Team"},
             [
                 ("TEAM_NAMES", _NAMED_FROM, _NAMED_RACING),
                 ("TEAM_NAMES", _NAMED_RACING,
-                 {"shorthand": "McLaren", "full_name": "McLaren Team"}),
+                 {"shorthand": "Golf", "full_name": "Golf Team"}),
             ],
-            _modify_line(_was_to("McLaren Racing", "McLaren Team"), "McLaren"),
-            _modified("McLaren Team", 'Full name: "McLaren Racing" → "McLaren Team"'),
+            _modify_line(_was_to("Golf Racing", "Golf Team"), "Golf"),
+            _modified("Golf Team", 'Full name: "Golf Racing" → "Golf Team"'),
             id="the-full-name-changed-twice",
         ),
         pytest.param(
-            {"full_name": "McLaren Racing"}, {"role_id": ALPINE_ROLE},
+            {"full_name": "Golf Racing"}, {"role_id": DELTA_ROLE},
             [
                 ("TEAM_NAMES", _NAMED_FROM, _NAMED_RACING),
-                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
-                 {"team": "McLaren", "role_id": ALPINE_ROLE}),
+                ("TEAM_ROLE_CONFIG", {"team": "Golf", "role_id": 812},
+                 {"team": "Golf", "role_id": DELTA_ROLE}),
             ],
-            _modify_line("McLaren Racing", "McLaren", _MCLAREN_TO_ALPINE),
-            _modified("McLaren Racing", f"Role: {_MCLAREN_TO_ALPINE}"),
+            _modify_line("Golf Racing", "Golf", _GOLF_TO_DELTA),
+            _modified("Golf Racing", f"Role: {_GOLF_TO_DELTA}"),
             id="the-role-changed-after-a-rename",
         ),
     ],
@@ -1532,19 +1532,19 @@ async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
 ):
     """The core specification's record of what changed: the line and the reply of a change state
     what its save replaced, as its audit entry does, and not what the team was when the change was
-    asked. Season 3 is in Configuration. Admin submits the "Modify a team" form of McLaren with
-    Alpine's role, 813, and then, before the queue runs, the form again with Haas's role, 814; or
-    with the full name "McLaren Racing", and then again with "McLaren Team"; or with the full name
-    "McLaren Racing", and then again with Alpine's role alone, its names left as the form offered
-    them; each form having opened on McLaren as it stood, mapped to 812 and named "McLaren F1
-    Team". The queue runs both in turn, and the audit entries record each change in turn. The
-    second's success line and reply state what the first had made it: the role as "<@&813> → Haas
+    asked. Season 3 is in Configuration. Admin submits the "Modify a team" form of Golf with
+    Delta's role, 813, and then, before the queue runs, the form again with Foxtrot's role, 814; or
+    with the full name "Golf Racing", and then again with "Golf Team"; or with the full name
+    "Golf Racing", and then again with Delta's role alone, its names left as the form offered
+    them; each form having opened on Golf as it stood, mapped to 812 and named "Golf
+    GP". The queue runs both in turn, and the audit entries record each change in turn. The
+    second's success line and reply state what the first had made it: the role as "<@&813> → Foxtrot
     (<@&814>)", 813 named by its mention alone, the second form having been asked with 812
-    standing; or the full name as "team: McLaren Racing → McLaren Team" on the line and 'Full
-    name: "McLaren Racing" → "McLaren Team"' in the reply; or, the second changing the role
-    alone, its line names the team as it stands, "team: McLaren Racing" and "shorthand: McLaren"
-    with no arrow, and the role as "McLaren (<@&812>) → Alpine (<@&813>)", and its reply reads
-    '✅ Team "McLaren Racing" updated.' with the role's line alone, no full name or shorthand
+    standing; or the full name as "team: Golf Racing → Golf Team" on the line and 'Full
+    name: "Golf Racing" → "Golf Team"' in the reply; or, the second changing the role
+    alone, its line names the team as it stands, "team: Golf Racing" and "shorthand: Golf"
+    with no arrow, and the role as "Golf (<@&812>) → Delta (<@&813>)", and its reply reads
+    '✅ Team "Golf Racing" updated.' with the role's line alone, no full name or shorthand
     line; the second writing no `TEAM_NAMES` entry, its names unchanged."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import last_said, log_lines
@@ -1638,8 +1638,8 @@ _RESERVE_STANDING = {**_STANDING, "Reserve": ("Reserve", RESERVE_ROLE)}
 
 
 async def _role_held_meanwhile(league):
-    """Ferrari mapped to 816, the role the Reserve team is being given."""
-    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'Ferrari'",
+    """Echo mapped to 816, the role the Reserve team is being given."""
+    await league.write("UPDATE team_role_configs SET role_id = ? WHERE team_name = 'Echo'",
                        RESERVES_ROLE)
 
 
@@ -1732,13 +1732,13 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
             "⛔ <@&816> is managed by Discord or a bot, so it can't be given to a team.",
             id="a-role-the-bot-cannot-grant",
         ),
-        pytest.param(None, 811, _held_by(811, "Scuderia Ferrari"), id="a-role-another-team-holds"),
+        pytest.param(None, 811, _held_by(811, "Echo Racing"), id="a-role-another-team-holds"),
     ],
 )
 async def test_a_team_reserve_role_is_refused_at_the_ask(tmp_path, setup, role_id, reply):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin runs
     `/team modify` of the Reserve team and submits its form where it cannot be done: with 816 once
-    an integration manages it, or with Ferrari's role, 811. They are refused at once, in today's
+    an integration manages it, or with Echo's role, 811. They are refused at once, in today's
     words, and the log channel takes the refusal, naming the form, as its one line. Nothing is
     asked of the queue, the Reserve team keeps 815, no audit entry is written, and no role is
     given or taken on Discord. Takes the place of `test_team_cog.py`'s mocked "the reserve is not
@@ -1800,8 +1800,8 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
             id="the-season-pending-completion",
         ),
         pytest.param(
-            _role_held_meanwhile, _held_by(RESERVES_ROLE, "Scuderia Ferrari"),
-            {**_RESERVE_STANDING, "Ferrari": ("Scuderia Ferrari", RESERVES_ROLE)},
+            _role_held_meanwhile, _held_by(RESERVES_ROLE, "Echo Racing"),
+            {**_RESERVE_STANDING, "Echo": ("Echo Racing", RESERVES_ROLE)},
             id="the-role-taken-by-another-team",
         ),
         pytest.param(
@@ -1817,7 +1817,7 @@ async def test_a_team_reserve_role_is_judged_again_as_it_starts(tmp_path, meanwh
                                                                standing):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin submits the
     Reserve team's `/team modify` form with 816 and is acknowledged; before the queue runs it,
-    every division is done (the season Pending completion), Ferrari is given 816, an integration
+    every division is done (the season Pending completion), Echo is given 816, an integration
     takes over 816, or 816 is deleted from the server. The queue runs. The change is refused as it
     starts, in the words it would meet at the ask, the season's naming `/team modify`, its
     acknowledgement updated to them. The server's list stands as the meanwhile left it, the
@@ -1845,41 +1845,41 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     """The one-save decision: the refusals are read again inside the save, so a role taken
     between the check and the write is not given to two teams. The season is in Configuration,
     and the Reserve team is mapped to 815. Admin submits the Reserve team's `/team modify` form
-    with 816, then the "Add a team" form for Haas ("Haas F1 Team", 814), before the queue runs. As the Reserve
-    team's change starts its check passes, and Ferrari is then given 816 before its save. The
-    change ends in today's words, '⛔ <@&816> is already the role of "Scuderia Ferrari". A role
+    with 816, then the "Add a team" form for Foxtrot ("Foxtrot Motorsport", 814), before the queue runs. As the Reserve
+    team's change starts its check passes, and Echo is then given 816 before its save. The
+    change ends in today's words, '⛔ <@&816> is already the role of "Echo Racing". A role
     belongs to one team only.', its acknowledgement updated to them, and the log channel takes that refusal
     as a line, naming the form: the Reserve team keeps 815, and no audit entry of it is written. The lane is not
-    stopped, and Haas's add, asked after, goes through: Haas is on the list with 814, and its
+    stopped, and Foxtrot's add, asked after, goes through: Foxtrot is on the list with 814, and its
     success line follows the refusal."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
     league = await _reserve_team_league(tmp_path)
     reserve = await _ask_reserve_role(league)
-    haas = await _ask_add(league, "Haas", "Haas F1 Team", HAAS_ROLE)
+    foxtrot = await _ask_add(league, "Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE)
     taken = _check_then(league, "core.team_reserve_role", _role_held_meanwhile)
     await run_queue(league.bot)
 
     assert taken == [True]
-    reply = _held_by(RESERVES_ROLE, "Scuderia Ferrari")
+    reply = _held_by(RESERVES_ROLE, "Echo Racing")
     assert last_said(reserve) == reply
     assert await _server_list(league) == {
-        **_RESERVE_STANDING, "Ferrari": ("Scuderia Ferrari", RESERVES_ROLE),
-        "Haas": ("Haas F1 Team", HAAS_ROLE),
+        **_RESERVE_STANDING, "Echo": ("Echo Racing", RESERVES_ROLE),
+        "Foxtrot": ("Foxtrot Motorsport", FOXTROT_ROLE),
     }
     assert [row["new_value"] for row in await _team_audits(league)] == [
-        {"shorthand": "Haas", "full_name": "Haas F1 Team"}, {"team": "Haas", "role_id": HAAS_ROLE},
+        {"shorthand": "Foxtrot", "full_name": "Foxtrot Motorsport"}, {"team": "Foxtrot", "role_id": FOXTROT_ROLE},
     ]
     assert [
         line for line in await log_lines(league)
         if _MODIFY_FORM in line or "/team add" in line or _ADD_FORM in line
     ] == [
         _refusal(_MODIFY_FORM, reply),
-        _add_line("Haas", "Haas F1 Team", HAAS_ROLE, "Haas"),
+        _add_line("Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE, "Foxtrot"),
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(haas) == _added("Haas", "Haas F1 Team", HAAS_ROLE)
+    assert last_said(foxtrot) == _added("Foxtrot", "Foxtrot Motorsport", FOXTROT_ROLE)
 
 
 @pytest.mark.parametrize("renamed", [False, True], ids=["the-same", "the-old-role-renamed-between"])
@@ -1942,7 +1942,7 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, and the Reserve team is mapped to
     815. Lewis sits in Pro's Reserve team and Charles in Am's, each placement confirmed and each
-    holding 815; Max stays at Ferrari. Admin submits the Reserve team's `/team modify` form with
+    holding 815; Max stays at Echo. Admin submits the Reserve team's `/team modify` form with
     816. The queue runs it. The Reserve team is mapped to 816, one `TEAM_ROLE_CONFIG` entry
     recording it, and then the queue moves Lewis's roles and Charles's, each in a job of its own:
     815 taken from each and 816 given, Discord's audit log told "Reserve team's role changed" for
@@ -2048,7 +2048,7 @@ async def test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage(tmp_path, 
 async def test_the_reserve_role_cannot_be_cleared_while_drivers_sit_in_reserve(tmp_path):
     """The season is in Placements, no placement confirmed, and the Reserve team is mapped to 815.
     Lewis sits in Pro's Reserve team and Tester, a driver test mode created, in Am's; Max sits at
-    Ferrari. Admin submits the Reserve team's `/team modify` form with the role field emptied. They
+    Echo. Admin submits the Reserve team's `/team modify` form with the role field emptied. They
     are refused at once, the refusal naming Lewis and Tester and not Max; nothing is asked of the
     queue and the Reserve team keeps 815."""
     from tests.support.change_queue import change_rows
@@ -2127,8 +2127,8 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
 ):
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
     on. The season is ongoing, and the Reserve team is mapped to 815. Lewis and Max sit in Pro's
-    Reserve team, each holding 815; Charles stays at McLaren. Admin submits the Reserve team's
-    `/team modify` form with 816, then submits the "Modify a team" form of McLaren with Haas's role, 814, before the queue
+    Reserve team, each holding 815; Charles stays at Golf. Admin submits the Reserve team's
+    `/team modify` form with 816, then submits the "Modify a team" form of Golf with Foxtrot's role, 814, before the queue
     runs; Discord refuses to give Lewis any role (403 Missing Permissions). The queue runs both.
     The Reserve team's change stands, saved before the roles were asked of Discord: it is mapped
     to 816; Lewis has 815 taken and nothing given; Max has 815 taken and 816 given. Its reply
@@ -2136,9 +2136,9 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     success line does, counting the one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet,
     "the role <@&816> could not be given to <@101>: Discord refused or failed a request from the
     bot"; its success line carries a "not done:" line in the same words, its mentions in code.
-    The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
+    The lane is not stopped, and Golf's change, asked after, is made in full: Golf is
     mapped to 814, Charles has 812 taken and 814 given, and its reply reports no problem, naming the
-    role as it was and as it became, "Role: McLaren (<@&812>) → Haas (<@&814>)"."""
+    role as it was and as it became, "Role: Golf (<@&812>) → Foxtrot (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
@@ -2149,7 +2149,7 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403,
                                            text="Missing Permissions")
     reserve = await _ask_reserve_role(league)
-    mclaren = await _ask_modify(league, "McLaren", role_id=HAAS_ROLE)
+    golf = await _ask_modify(league, "Golf", role_id=FOXTROT_ROLE)
     await run_queue(league.bot)
 
     problem = (
@@ -2157,31 +2157,31 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
         "failed a request from the bot"
     )
     assert await _mappings(league) == {
-        "Ferrari": 811, "McLaren": HAAS_ROLE, "Reserve": RESERVES_ROLE,
+        "Echo": 811, "Golf": FOXTROT_ROLE, "Reserve": RESERVES_ROLE,
     }
     assert league.revoked == {LEWIS: [RESERVE_ROLE], MAX: [RESERVE_ROLE], CHARLES: [812]}
-    assert league.granted == {MAX: [RESERVES_ROLE], CHARLES: [HAAS_ROLE]}
+    assert league.granted == {MAX: [RESERVES_ROLE], CHARLES: [FOXTROT_ROLE]}
     assert last_said(reserve) == f"{_reserve_set(moved=1)}\n⚠️ Done, but on Discord:\n- {problem}"
     assert [
         line for line in _team_lines(await log_lines(league), "/team modify")
-        if "team: McLaren" not in line
+        if "team: Golf" not in line
     ] == [
         f"{_reserve_line()}\n  not done: {_as_logged(problem)}",
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(mclaren) == _modified(
-        "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
+    assert last_said(golf) == _modified(
+        "Golf GP", f"Role: {_GOLF_TO_FOXTROT}", "1 seated driver(s) moved to the new role.",
     )
 
 
-async def _mclaren_s_role_deleted(league):
-    """McLaren's role, 812, deleted from the server, McLaren still mapped to it."""
+async def _golf_s_role_deleted(league):
+    """Golf's role, 812, deleted from the server, Golf still mapped to it."""
     league.roles_gone.add(812)
 
 
-async def _mclaren_unmapped(league):
-    """McLaren mapped to no role."""
-    await league.write("DELETE FROM team_role_configs WHERE team_name = 'McLaren'")
+async def _golf_unmapped(league):
+    """Golf mapped to no role."""
+    await league.write("DELETE FROM team_role_configs WHERE team_name = 'Golf'")
 
 
 async def _reserve_s_role_deleted(league):
@@ -2195,8 +2195,8 @@ async def _reserves_on_the_server(league):
     _grantable(league, RESERVES_ROLE, "Reserves")
 
 
-#: Alpine's role, as the reply and line name the role a change sets.
-_ALPINE_NAMED = _named("Alpine", ALPINE_ROLE)
+#: Delta's role, as the reply and line name the role a change sets.
+_DELTA_NAMED = _named("Delta", DELTA_ROLE)
 
 
 async def _reserve_unmapped(league):
@@ -2208,11 +2208,11 @@ async def _reserve_unmapped(league):
     "setup, meanwhile, team, role_id, role",
     [
         pytest.param(
-            _mclaren_s_role_deleted, None, "McLaren", ALPINE_ROLE,
-            _was_to(_named(None, 812), _ALPINE_NAMED), id="modify-its-role-deleted",
+            _golf_s_role_deleted, None, "Golf", DELTA_ROLE,
+            _was_to(_named(None, 812), _DELTA_NAMED), id="modify-its-role-deleted",
         ),
         pytest.param(
-            _mclaren_unmapped, None, "McLaren", ALPINE_ROLE, _was_to("no role", _ALPINE_NAMED),
+            _golf_unmapped, None, "Golf", DELTA_ROLE, _was_to("no role", _DELTA_NAMED),
             id="modify-no-role-held",
         ),
         pytest.param(
@@ -2237,14 +2237,14 @@ async def test_a_team_role_change_names_a_former_role_it_cannot_name_as_best_it_
     team's change replaced is named by its name and its mention where it can be, by its mention
     alone where it is gone from the server, and as "no role" where the team held none; and where
     the change replaced nothing, what it set is written alone. Season 3 is in Configuration.
-    Admin submits the "Modify a team" form of McLaren with Alpine's role, 813, McLaren's role, 812,
-    having been deleted from the server, or McLaren mapped to no role; or submits the Reserve
+    Admin submits the "Modify a team" form of Golf with Delta's role, 813, Golf's role, 812,
+    having been deleted from the server, or Golf mapped to no role; or submits the Reserve
     team's form with 816, "Reserves", the Reserve team's role, 815, having been deleted from the
     server, or the Reserve team mapped to no role; or submits it with the role field emptied, the
     Reserve team holding 815, and another change then leaves it holding none before the queue
     runs this one. The queue runs the change, and the team is mapped to the role asked, or to
-    none. The success line, under `/team modify`, and the reply state McLaren's role as "<@&812>
-    → Alpine (<@&813>)" or "no role → Alpine (<@&813>)"; the Reserve team's as "<@&815> →
+    none. The success line, under `/team modify`, and the reply state Golf's role as "<@&812>
+    → Delta (<@&813>)" or "no role → Delta (<@&813>)"; the Reserve team's as "<@&815> →
     Reserves (<@&816>)" or "no role → Reserves (<@&816>)", or, clearing a role the team no longer
     held, "cleared" alone: "role: cleared" on the line and "✅ Reserve team role: cleared." as the
     reply."""
@@ -2253,10 +2253,10 @@ async def test_a_team_role_change_names_a_former_role_it_cannot_name_as_best_it_
 
     league = await _team_league(tmp_path)
     await setup(league)
-    if team == "McLaren":
+    if team == "Golf":
         asked = await _ask_modify(league, role_id=role_id)
-        line, reply = _modify_line("McLaren F1 Team", "McLaren", role), _modified(
-            "McLaren F1 Team", f"Role: {role}",
+        line, reply = _modify_line("Golf GP", "Golf", role), _modified(
+            "Golf GP", f"Role: {role}",
         )
     else:
         asked = await _ask_reserve_role(league, role_id)

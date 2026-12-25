@@ -50,7 +50,7 @@ async def season(tmp_path):
                 (season_id, name, 100 + tier, tier),
             )
             division_id = cursor.lastrowid
-            for team, seats, reserve in (("Alpine", 2, 0), ("Reserve", 0, 1)):
+            for team, seats, reserve in (("Delta", 2, 0), ("Reserve", 0, 1)):
                 cursor = await db.execute(
                     "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
                     "VALUES (?, ?, ?, ?, ?)",

@@ -305,11 +305,11 @@ async def test_a_name_colliding_once_normalised_is_refused(tmp_path):
     which is why this is checked rather than left to the UNIQUE constraint."""
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "Red Bull")
+    await _add_team(db_path, "India")
 
     with pytest.raises(Refused):
         await _write(db_path, lambda s, db: s.add_default_team_on(
-            db, "red-bull", full_name="red-bull"
+            db, "india", full_name="india"
         ))
 
 
@@ -477,18 +477,18 @@ async def test_a_team_is_added_with_its_full_name_beside_its_shorthand(tmp_path)
     db_path = await _make_db(tmp_path)
 
     added = await _write(db_path, lambda s, db: s.add_default_team_on(
-        db, "RBR", full_name="Oracle Red Bull Racing"
+        db, "IND", full_name="India Motorsport"
     ))
 
-    assert (added.name, added.full_name) == ("RBR", "Oracle Red Bull Racing")
-    listed = next(t for t in await TeamService(db_path).get_default_teams() if t.name == "RBR")
-    assert listed.full_name == "Oracle Red Bull Racing"
+    assert (added.name, added.full_name) == ("IND", "India Motorsport")
+    listed = next(t for t in await TeamService(db_path).get_default_teams() if t.name == "IND")
+    assert listed.full_name == "India Motorsport"
 
 
 @pytest.mark.parametrize(
     "full_name",
     [
-        "oracle RED BULL racing",
+        "INDIA motorsport",
         "reserve",
         pytest.param("E\u0301quipe Rouge", id="decomposed-accent"),
     ],
@@ -500,14 +500,14 @@ async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_n
     reads the same (#741)."""
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "RBR", full_name="Oracle Red Bull Racing")
+    await _add_team(db_path, "IND", full_name="India Motorsport")
     await _add_team(db_path, "EQR", full_name="\u00c9quipe Rouge")
 
     with pytest.raises(Refused, match="already the full name"):
-        await _write(db_path, lambda s, db: s.add_default_team_on(db, "RB2", full_name=full_name))
+        await _write(db_path, lambda s, db: s.add_default_team_on(db, "IN2", full_name=full_name))
 
     assert [t.name for t in await TeamService(db_path).get_default_teams()] == [
-        "RBR", "EQR", RESERVE
+        "IND", "EQR", RESERVE
     ]
 
 
@@ -543,28 +543,28 @@ async def _list(db_path: str) -> list[tuple[str, str]]:
 
 
 _A_FULL_NAME = (
-    '"Red Bull Racing" is already the full name of another team, so it cannot be a shorthand.'
+    '"India Racing" is already the full name of another team, so it cannot be a shorthand.'
 )
-_A_SHORTHAND = '"RBR" is already the shorthand of another team, so it cannot be a full name.'
+_A_SHORTHAND = '"IND" is already the shorthand of another team, so it cannot be a full name.'
 
 
 @pytest.mark.parametrize(
     "write, reply",
     [
         pytest.param(
-            lambda s, db: s.add_default_team_on(db, "RED BULL RACING", full_name="Bravo Racing"),
+            lambda s, db: s.add_default_team_on(db, "INDIA RACING", full_name="Bravo Racing"),
             _A_FULL_NAME, id="added-under-another-s-full-name",
         ),
         pytest.param(
-            lambda s, db: s.add_default_team_on(db, "BRV", full_name="rbr"),
+            lambda s, db: s.add_default_team_on(db, "BRV", full_name="ind"),
             _A_SHORTHAND, id="added-with-another-s-shorthand-as-its-full-name",
         ),
         pytest.param(
-            lambda s, db: s.modify_default_team_on(db, "Alpha", shorthand="red bull racing"),
+            lambda s, db: s.modify_default_team_on(db, "Alpha", shorthand="india racing"),
             _A_FULL_NAME, id="shorthand-changed-to-another-s-full-name",
         ),
         pytest.param(
-            lambda s, db: s.modify_default_team_on(db, "Alpha", full_name="Rbr"),
+            lambda s, db: s.modify_default_team_on(db, "Alpha", full_name="Ind"),
             _A_SHORTHAND, id="full-name-changed-to-another-s-shorthand",
         ),
     ],
@@ -572,13 +572,13 @@ _A_SHORTHAND = '"RBR" is already the shorthand of another team, so it cannot be 
 async def test_a_name_another_team_holds_as_its_other_name_is_refused_and_nothing_is_written(
     tmp_path, write, reply,
 ):
-    """The server's list holds RBR, "Red Bull Racing", and Alpha, "Alpha Racing". A team is added
-    under the shorthand "RED BULL RACING", or with the full name "rbr"; or Alpha's shorthand is
-    changed to "red bull racing", or its full name to "Rbr". Each is refused, quoting RBR's name as
+    """The server's list holds IND, "India Racing", and Alpha, "Alpha Racing". A team is added
+    under the shorthand "INDIA RACING", or with the full name "ind"; or Alpha's shorthand is
+    changed to "india racing", or its full name to "Ind". Each is refused, quoting IND's name as
     it is held, and the list stands as it was (decided 2026-12-14)."""
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "RBR", full_name="Red Bull Racing")
+    await _add_team(db_path, "IND", full_name="India Racing")
     await _add_team(db_path, "Alpha", full_name="Alpha Racing")
     standing = await _list(db_path)
 
@@ -591,43 +591,43 @@ async def test_a_name_another_team_holds_as_its_other_name_is_refused_and_nothin
 
 async def test_a_team_may_carry_one_word_as_both_its_names(tmp_path):
     """A team's own two names are not compared with each other (decided 2026-12-14). The server's
-    list holds HAA, "Haas F1", and SAU, "Kick Sauber". Haas is added with "Haas" as both its names,
-    HAA's full name is changed to "haa", and SAU's shorthand to "KICK SAUBER". All three are
+    list holds FOX, "Foxtrot F1", and JLT, "Juliett GP". Foxtrot is added with "Foxtrot" as both its names,
+    FOX's full name is changed to "fox", and JLT's shorthand to "JULIETT GP". All three are
     saved."""
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "HAA", full_name="Haas F1")
-    await _add_team(db_path, "SAU", full_name="Kick Sauber")
+    await _add_team(db_path, "FOX", full_name="Foxtrot F1")
+    await _add_team(db_path, "JLT", full_name="Juliett GP")
 
-    await _write(db_path, lambda s, db: s.add_default_team_on(db, "Haas", full_name="Haas"))
-    await _write(db_path, lambda s, db: s.modify_default_team_on(db, "HAA", full_name="haa"))
+    await _write(db_path, lambda s, db: s.add_default_team_on(db, "Foxtrot", full_name="Foxtrot"))
+    await _write(db_path, lambda s, db: s.modify_default_team_on(db, "FOX", full_name="fox"))
     await _write(db_path, lambda s, db: s.modify_default_team_on(
-        db, "SAU", shorthand="KICK SAUBER"
+        db, "JLT", shorthand="JULIETT GP"
     ))
 
     assert await _list(db_path) == [
-        ("HAA", "haa"), ("Haas", "Haas"), ("KICK SAUBER", "Kick Sauber"), (RESERVE, RESERVE),
+        ("FOX", "fox"), ("Foxtrot", "Foxtrot"), ("JULIETT GP", "Juliett GP"), (RESERVE, RESERVE),
     ]
 
 
 async def test_a_team_already_clashing_across_its_names_may_change_its_other_name(tmp_path):
     """Only a name that changes is held to the cross-comparison, so teams named before the rule
     can still be corrected (decided 2026-12-14). The server's list holds, written straight into
-    it, RBR, "Red Bull Racing"; a team whose shorthand is "Red Bull Racing" and whose full name is
-    "Xray Racing"; and a team whose shorthand is "YAN" and whose full name is "RBR". The first of
+    it, IND, "India Racing"; a team whose shorthand is "India Racing" and whose full name is
+    "Xray Racing"; and a team whose shorthand is "YAN" and whose full name is "IND". The first of
     those has its full name changed to "X Racing", the second its shorthand to "YNK". Both are
     saved."""
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "RBR", full_name="Red Bull Racing")
-    await _add_team(db_path, "Red Bull Racing", full_name="Xray Racing")
-    await _add_team(db_path, "YAN", full_name="RBR")
+    await _add_team(db_path, "IND", full_name="India Racing")
+    await _add_team(db_path, "India Racing", full_name="Xray Racing")
+    await _add_team(db_path, "YAN", full_name="IND")
 
     await _write(db_path, lambda s, db: s.modify_default_team_on(
-        db, "Red Bull Racing", full_name="X Racing"
+        db, "India Racing", full_name="X Racing"
     ))
     await _write(db_path, lambda s, db: s.modify_default_team_on(db, "YAN", shorthand="YNK"))
 
     assert await _list(db_path) == [
-        ("YNK", "RBR"), ("RBR", "Red Bull Racing"), ("Red Bull Racing", "X Racing"),
+        ("YNK", "IND"), ("IND", "India Racing"), ("India Racing", "X Racing"),
         (RESERVE, RESERVE),
     ]
 
@@ -637,12 +637,12 @@ async def test_seeding_a_division_copies_each_team_s_full_name(tmp_path):
     list afterwards, so the full name is copied with the shorthand (#381)."""
     db_path = await _make_db(tmp_path, season_status="SETUP", divisions=1)
     service = TeamService(db_path)
-    await _add_team(db_path, "RBR", full_name="Oracle Red Bull Racing")
+    await _add_team(db_path, "IND", full_name="India Motorsport")
 
     await _seed(service, db_path, 1)
 
     names = {t["name"]: t["full_name"] for t in await service.get_division_teams(1)}
-    assert names == {"RBR": "Oracle Red Bull Racing", RESERVE: RESERVE}
+    assert names == {"IND": "India Motorsport", RESERVE: RESERVE}
 
 
 async def test_the_reserve_team_is_seeded_without_seats(tmp_path):

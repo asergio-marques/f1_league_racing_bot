@@ -3,7 +3,7 @@ Tentative or Decline asks an `attendance.check_in.answer` change, whose jobs sav
 (`save_answer`) and redraw the call (`redraw`) when its turn comes.
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro has Lewis and Max seated at Ferrari, its check-in channel is 603, and
+reading the database: Pro has Lewis and Max seated at Echo, its check-in channel is 603, and
 round 3's call stands there as message 7001, Lewis having accepted and Max not answered. Round 3
 is moved to three days off, well before its two-hour check-in deadline, unless a test says
 otherwise. A test presses a button of the call as a driver (`handle_rsvp_button`, the press

@@ -55,11 +55,11 @@ from tests.support.season_league import (
     CHARLES,
     DIVISIONS,
     DRIVER_ROLE,
-    FERRARI_ROLE,
+    ECHO_ROLE,
     LEWIS,
     MAX,
-    MCLAREN,
-    MCLAREN_ROLE,
+    GOLF,
+    GOLF_ROLE,
     PRO,
     PRO_ROLE,
     SEASON_ABORT_KIND,
@@ -866,9 +866,9 @@ async def test_a_stop_part_way_is_finished_on_restart_and_posts_no_final_classif
     await run_queue(league.bot)
 
     assert {cid: len(league.texts(cid)) for cid in posted} == posted
-    for user_id, roles in ((LEWIS, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (MAX, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (CHARLES, {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE})):
+    for user_id, roles in ((LEWIS, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (MAX, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (CHARLES, {AM_ROLE, GOLF_ROLE, DRIVER_ROLE})):
         assert set(league.revoked[user_id]) == roles
     assert await _status(league) == "COMPLETED"
     assert len(_success_lines(league)) == 1
@@ -1302,7 +1302,7 @@ async def test_a_cancelled_division_gets_no_final_classification(tmp_path):
     names = await _names(league)
     assert ("final_standings", AM) not in names and ("final_sheet", AM) not in names
     assert league.texts(AM_CH.standings) == [] and league.texts(AM_CH.attendance) == []
-    assert {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE} <= set(league.revoked[CHARLES])
+    assert {AM_ROLE, GOLF_ROLE, DRIVER_ROLE} <= set(league.revoked[CHARLES])
     assert ("103", "Am", 1) in await _history(league)
     assert await _status(league) == "COMPLETED"
 
@@ -1433,9 +1433,9 @@ async def test_every_real_driver_of_the_season_loses_their_roles_and_a_test_driv
 
     await run_queue(league.bot)
 
-    assert set(league.revoked[LEWIS]) == {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}
-    assert set(league.revoked[MAX]) == {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}
-    assert set(league.revoked[CHARLES]) == {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[LEWIS]) == {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[MAX]) == {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[CHARLES]) == {AM_ROLE, GOLF_ROLE, DRIVER_ROLE}
     assert TEST_DRIVER not in league.revoked
     assert ("revoke_roles", TEST_DRIVER) not in await _names(league)
 
@@ -1456,7 +1456,7 @@ async def test_a_driver_approved_but_never_placed_loses_the_driver_role(tmp_path
 async def test_a_driver_who_left_the_server_and_a_role_deleted_are_passed_over(tmp_path):
     league = await pending_completion_league(tmp_path)
     league.absent.add(MAX)
-    league.roles_gone.add(FERRARI_ROLE)
+    league.roles_gone.add(ECHO_ROLE)
     await _asked(league)
 
     await run_queue(league.bot)
@@ -1538,7 +1538,7 @@ async def test_a_history_entry_is_written_for_every_division_each_driver_took_pa
 
 
 async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archived(tmp_path):
-    """Test mode is on and its fake driver seated at McLaren; the season's archive fails on the
+    """Test mode is on and its fake driver seated at Golf; the season's archive fails on the
     end save, which leaves the fake driver and the flag as they were. Retried, the flag is off and
     the season archived, and the fake driver is kept: Not Signed Up, their history entry linked to
     them and their seat in the completed season still theirs."""
@@ -1570,7 +1570,7 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
         "WHERE dsa.driver_profile_id = ? AND dsa.season_id = ?",
         profile_id(TEST_DRIVER), SEASON_ID,
     )
-    assert [row["team_instance_id"] for row in seats] == [MCLAREN]
+    assert [row["team_instance_id"] for row in seats] == [GOLF]
     config = await league.rows("SELECT test_mode_active FROM server_configs")
     assert config[0]["test_mode_active"] == 0
     assert await _status(league) == "COMPLETED"
@@ -1580,10 +1580,10 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):
-    """Test mode is on, the signup window open and its fake driver Tester seated at McLaren,
+    """Test mode is on, the signup window open and its fake driver Tester seated at Golf,
     signed up for the season; the season completes, which closes the window and switches test
     mode off. A new season is set up, test mode turned on again and the window opened: the
-    roster's listing shows Tester, Not Signed Up and holding no seat, the McLaren seat of the
+    roster's listing shows Tester, Not Signed Up and holding no seat, the Golf seat of the
     finished season staying that season's record alone, and the test-mode `/signup start` naming
     Tester by ID, run through the queue, starts Tester's signup: `signup.start` ran to its end and
     Tester is at Pending Signup Completion."""

@@ -122,21 +122,21 @@ def test_each_kind_is_headed_in_plain_words(kind, words):
 def test_one_kind_with_two_distinct_culprits_keeps_both():
     """Grouping collapses repetition, never distinct information."""
     notices = [
-        _notice(detail="no `team` image for “Red Bull”", field_id="a"),
-        _notice(detail="no `team` image for “Ferrari”", field_id="b"),
+        _notice(detail="no `team` image for “India Motorsport”", field_id="a"),
+        _notice(detail="no `team` image for “Echo”", field_id="b"),
     ]
 
     lines = grouped_notice_lines(notices)
 
-    assert any("Red Bull" in line for line in lines)
-    assert any("Ferrari" in line for line in lines)
+    assert any("India Motorsport" in line for line in lines)
+    assert any("Echo" in line for line in lines)
 
 
 def test_the_twenty_driver_case_is_dramatically_shorter_than_a_line_apiece():
     notices = [
         _notice(detail="no `marker` image for “gained”", field_id=f"row_{i}_marker")
         for i in range(20)
-    ] + [_notice(detail="no `team` image for “Red Bull”", field_id="t1")]
+    ] + [_notice(detail="no `team` image for “India Motorsport”", field_id="t1")]
 
     assert len(grouped_notice_lines(notices)) < len(notices)
 

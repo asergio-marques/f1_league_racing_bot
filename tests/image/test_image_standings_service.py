@@ -644,23 +644,23 @@ def test_the_final_sheet_keeps_the_last_round_s_phase():
 
 def test_a_constructors_row_carries_the_shorthand_its_artwork_is_found_by():
     drawing = _constructors_drawing(
-        display_names={10: "Oracle Red Bull Racing"},
-        team_names={10: "Oracle Red Bull Racing"},
-        team_keys={10: "RBR"},
+        display_names={10: "India Motorsport"},
+        team_names={10: "India Motorsport"},
+        team_keys={10: "IND"},
     )
 
-    assert drawing.entries[0].team_name == "Oracle Red Bull Racing"
-    assert drawing.entries[0].team_key == "RBR"
+    assert drawing.entries[0].team_name == "India Motorsport"
+    assert drawing.entries[0].team_key == "IND"
 
 
 def test_a_drivers_row_carries_the_shorthand_of_the_team_seating_the_driver():
     drawing = _drivers_drawing(
-        team_names={1: "Oracle Red Bull Racing", 2: "Meridian GP"},
-        team_keys={1: "RBR", 2: "MER"},
+        team_names={1: "India Motorsport", 2: "Meridian GP"},
+        team_keys={1: "IND", 2: "MER"},
     )
 
     assert [(e.team_name, e.team_key) for e in drawing.entries] == [
-        ("Oracle Red Bull Racing", "RBR"),
+        ("India Motorsport", "IND"),
         ("Meridian GP", "MER"),
     ]
 

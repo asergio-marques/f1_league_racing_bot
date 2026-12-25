@@ -219,8 +219,8 @@ def test_more_than_three_preferred_teams_is_refused(wizard):
 
 
 def test_an_unknown_team_is_refused_listing_the_valid_ones(wizard):
-    reply = _refused(_judge(wizard, "PREFERRED_TEAMS", "Alpha Racing, Ferrari"))
-    assert "Ferrari" in reply
+    reply = _refused(_judge(wizard, "PREFERRED_TEAMS", "Alpha Racing, Echo"))
+    assert "Echo" in reply
     assert "Alpha Racing" in reply
 
 
@@ -373,7 +373,7 @@ _REFUSED_ANSWERS = [
     ("AVAILABILITY", "Availability", "one", False),
     ("DRIVER_TYPE", "Driver Type", "Pro", False),
     ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Beta, Gamma, Delta", False),
-    ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Ferrari", False),
+    ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Echo", False),
     ("LAP_TIME", "Lap Times", "1:23.456", True),
     ("LAP_TIME", "Lap Times", "fast", False),
     ("NOTES", "Notes", "x" * 51, False),

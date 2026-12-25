@@ -531,7 +531,7 @@ PICTURES = [
     {"name": "Pro lineup", "division_id": 11, "kind": "lineup",
      "text": "\U0001f465 Pro lineup, as text"},
 ]
-REPORT = ["**Season 1 placements**", "Pro: Kimi to Ferrari, Lewis to Mercedes"]
+REPORT = ["**Season 1 placements**", "Pro: Kimi to Echo, Lewis to Hotel"]
 QUESTION = "Approve these placements?"
 EVIDENCE = {"season_id": 1, "fingerprint": "f00d"}
 #: The view the builder's factory makes for the question, stood in.

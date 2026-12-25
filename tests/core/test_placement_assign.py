@@ -267,8 +267,8 @@ async def test_a_team_that_does_not_exist_is_refused_by_name(tmp_path):
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
 
-    with pytest.raises(Refused, match="Ferrari"):
-        await _assign(_service(db_path), team="Ferrari")
+    with pytest.raises(Refused, match="Echo"):
+        await _assign(_service(db_path), team="Echo")
 
 
 # ---------------------------------------------------------------------------

@@ -111,8 +111,8 @@ def test_two_rows_sharing_an_id_are_refused():
     "row",
     [
         f"{SYNTHETIC_ID_BASE + 1}",
-        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,Alpine",
-        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,Alpine,Elite,Serbian",
+        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,Delta",
+        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,Delta,Elite,Serbian",
     ],
     ids=["the ID alone", "three columns", "the five columns rosters once took"],
 )
@@ -152,7 +152,7 @@ def test_every_fault_is_reported_not_only_the_first():
         _csv(
             "not-an-id,Quicksilver",
             f"{SYNTHETIC_ID_BASE + 2},",
-            f"{SYNTHETIC_ID_BASE + 3},Kestrel,Aston Martin",
+            f"{SYNTHETIC_ID_BASE + 3},Kestrel,Echo Racing",
         )
     )
 
@@ -231,7 +231,7 @@ def test_a_sign_up_list_is_read_with_each_driver_s_nationality(header):
     [
         f"{SYNTHETIC_ID_BASE + 1}",
         f"{SYNTHETIC_ID_BASE + 1},Quicksilver",
-        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,British,Alpine",
+        f"{SYNTHETIC_ID_BASE + 1},Quicksilver,British,Delta",
     ],
     ids=["the ID alone", "two columns", "four columns"],
 )

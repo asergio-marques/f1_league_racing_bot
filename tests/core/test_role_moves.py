@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.support.season_league import (
-    AM_ROLE, DRIVER_ROLE, FERRARI_ROLE, LEWIS, MCLAREN_ROLE, PRO_ROLE, ongoing_league,
+    AM_ROLE, DRIVER_ROLE, ECHO_ROLE, LEWIS, GOLF_ROLE, PRO_ROLE, ongoing_league,
 )
 
 _REFUSED = "Discord refused or failed a request from the bot"
@@ -22,29 +22,29 @@ _REFUSED = "Discord refused or failed a request from the bot"
 #: None where the step completes, what Lewis has taken from him, what he is given).
 _CASES = [
     pytest.param(
-        None, [PRO_ROLE, FERRARI_ROLE], [AM_ROLE, MCLAREN_ROLE], None,
-        [PRO_ROLE, FERRARI_ROLE], [AM_ROLE, MCLAREN_ROLE], id="moved in full",
+        None, [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE], None,
+        [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE], id="moved in full",
     ),
     pytest.param(
-        "grant refused", [PRO_ROLE, FERRARI_ROLE], [AM_ROLE, MCLAREN_ROLE],
-        f"the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could not be given to <@{LEWIS}>: "
+        "grant refused", [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE],
+        f"the roles <@&{AM_ROLE}> and <@&{GOLF_ROLE}> could not be given to <@{LEWIS}>: "
         f"{_REFUSED}",
-        [PRO_ROLE, FERRARI_ROLE], None, id="a grant refused, after the old roles are taken",
+        [PRO_ROLE, ECHO_ROLE], None, id="a grant refused, after the old roles are taken",
     ),
     pytest.param(
-        "revoke refused", [PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE], [],
-        f"the roles <@&{PRO_ROLE}>, <@&{FERRARI_ROLE}> and <@&{DRIVER_ROLE}> could not be taken "
+        "revoke refused", [PRO_ROLE, ECHO_ROLE, DRIVER_ROLE], [],
+        f"the roles <@&{PRO_ROLE}>, <@&{ECHO_ROLE}> and <@&{DRIVER_ROLE}> could not be taken "
         f"from <@{LEWIS}>: {_REFUSED}",
         None, None, id="a revoke refused",
     ),
     pytest.param(
-        "revoke refused", [PRO_ROLE, FERRARI_ROLE], [AM_ROLE, MCLAREN_ROLE],
-        f"the roles <@&{PRO_ROLE}> and <@&{FERRARI_ROLE}> could not be taken from <@{LEWIS}>, "
-        f"nor <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> given: {_REFUSED}",
+        "revoke refused", [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE],
+        f"the roles <@&{PRO_ROLE}> and <@&{ECHO_ROLE}> could not be taken from <@{LEWIS}>, "
+        f"nor <@&{AM_ROLE}> and <@&{GOLF_ROLE}> given: {_REFUSED}",
         None, None, id="a revoke refused with roles still to give, as a move's",
     ),
     pytest.param(
-        "left the server", [PRO_ROLE, FERRARI_ROLE], [AM_ROLE, MCLAREN_ROLE], None, None, None,
+        "left the server", [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE], None, None, None,
         id="a member Discord cannot find, passed over",
     ),
 ]
@@ -54,12 +54,12 @@ _CASES = [
 async def test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job(
     tmp_path, discord_does, take, give, problem, taken, given
 ):
-    """The season is ongoing; Lewis holds Pro's role, Ferrari's and the driver role on the server.
+    """The season is ongoing; Lewis holds Pro's role, Echo's and the driver role on the server.
     The role step one of his changes plans for him (`role_move_step`, through the real team-role
     service) is run, to take some of his roles and give him others, while Discord answers as each
     case says.
 
-    Moved in full: Pro's and Ferrari's roles are taken, then Am's and McLaren's given, and the step
+    Moved in full: Pro's and Echo's roles are taken, then Am's and Golf's given, and the step
     completes. A grant Discord refuses (403 Missing Permissions): the old roles are already taken,
     since taking comes first, nothing is given, and the job ends on the fault, its result naming the
     roles not given and the kind of fault in plain words, never Discord's own. A revoke Discord
@@ -74,7 +74,7 @@ async def test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job(
     from tests.support.change_queue import http_error, in_a_job
 
     league = await ongoing_league(tmp_path)
-    league.roles_held[LEWIS] = {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}
+    league.roles_held[LEWIS] = {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
     refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     if discord_does == "grant refused":
         league.grant_fails[LEWIS] = refused
@@ -117,22 +117,22 @@ _GONE, _ALSO_GONE = 999_998, 999_999
 ])
 async def test_the_role_step_gives_what_remains_and_names_the_roles_gone(tmp_path, gone, problem):
     """The core specification's change of a driver's account gives the new account the roles the
-    driver holds. The season is ongoing; Lewis holds Ferrari's role. A role step built to give what
-    remains, with a reason of its own, is run to take Ferrari's role and give Am's and roles the
-    league's server has deleted. Ferrari's role is taken and Am's given, each with the step's
+    driver holds. The season is ongoing; Lewis holds Echo's role. A role step built to give what
+    remains, with a reason of its own, is run to take Echo's role and give Am's and roles the
+    league's server has deleted. Echo's role is taken and Am's given, each with the step's
     reason in Discord's audit log, and the step completes with a problem naming the roles gone, in
     the singular or the plural."""
     from leaguebot.core.services.drivers.role_moves import role_move_step
     from tests.support.change_queue import in_a_job
 
     league = await ongoing_league(tmp_path)
-    league.roles_held[LEWIS] = {FERRARI_ROLE}
+    league.roles_held[LEWIS] = {ECHO_ROLE}
     league.roles_gone.update(gone)
     step = role_move_step(league.bot.team_role_service, reason="Because", give_what_remains=True)
     ctx = SimpleNamespace(
         bot=league.bot, db_path=league.db_path, kept=None, payload={}, tries=0,
         step_payload={
-            "user_id": LEWIS, "revoke": [FERRARI_ROLE], "grant": [AM_ROLE, *sorted(gone)],
+            "user_id": LEWIS, "revoke": [ECHO_ROLE], "grant": [AM_ROLE, *sorted(gone)],
         },
     )
 
@@ -140,7 +140,7 @@ async def test_the_role_step_gives_what_remains_and_names_the_roles_gone(tmp_pat
         done = await step.run(ctx)
 
     assert done.result == {"problem": problem}
-    assert league.revoked[LEWIS] == [FERRARI_ROLE] and league.granted[LEWIS] == [AM_ROLE]
+    assert league.revoked[LEWIS] == [ECHO_ROLE] and league.granted[LEWIS] == [AM_ROLE]
     assert league.revoke_reasons[LEWIS] == ["Because"]
     assert league.grant_reasons[LEWIS] == ["Because"]
 

@@ -26,7 +26,7 @@ def _roster(count: int) -> list[str]:
     for i in range(count):
         body.append(
             f"{'Driver ' + str(i):<20} {'<@90000000000000' + str(1000 + i) + '>':<30} "
-            f"{'Aston Martin':<20} Palestinian"
+            f"{'Echo Racing':<20} Palestinian"
         )
     return body
 

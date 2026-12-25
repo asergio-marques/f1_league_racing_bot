@@ -10,8 +10,8 @@ lineup follow as jobs of their own, each stopping the queue when Discord refuses
 outcome can no longer reach the manager, the review's channel is told. One log line and one audit
 entry record it (core :128-:138, :293-:338, :350-354; constitution V).
 
-The league is `placing_league`'s: season 3 ongoing, placements; Lewis committed at Ferrari in Pro;
-Max beside him and Charles at McLaren in Am placed mid-season and not yet committed. Admin (77)
+The league is `placing_league`'s: season 3 ongoing, placements; Lewis committed at Echo in Pro;
+Max beside him and Charles at Golf in Am placed mid-season and not yet committed. Admin (77)
 runs the review in channel 610 and presses. Every test drives the real cog and the real queue
 through `tests/support/season_league.py`, with "now" pinned.
 """
@@ -43,10 +43,10 @@ from tests.support.season_league import (
     CHARLES,
     DIVISIONS,
     DRIVER_ROLE,
-    FERRARI_ROLE,
+    ECHO_ROLE,
     LEWIS,
     MAX,
-    MCLAREN_ROLE,
+    GOLF_ROLE,
     PLACEMENTS_CONFIRM_KIND as KIND,
     PRO,
     PRO_ROLE,
@@ -268,7 +268,7 @@ async def test_a_stop_after_the_save_finishes_the_roles_and_lineups_on_restart(
     await league.restart()
     await run_queue(league.bot)
 
-    assert league.granted == {MAX: [PRO_ROLE, FERRARI_ROLE], CHARLES: [AM_ROLE, MCLAREN_ROLE]}
+    assert league.granted == {MAX: [PRO_ROLE, ECHO_ROLE], CHARLES: [AM_ROLE, GOLF_ROLE]}
     assert len(league.texts(PRO_CH.lineup)) == 1
     assert len(league.texts(AM_CH.lineup)) == 1
     assert await _stage(league) == "ONGOING"
@@ -287,10 +287,10 @@ async def test_a_stop_after_the_save_finishes_the_roles_and_lineups_on_restart(
 async def test_the_driver_role_is_given_at_a_mid_season_confirmation_only_with_signup_off(
     tmp_path, monkeypatch, signup, extra,
 ):
-    """#624. The season is placing drivers mid-season: Max at Ferrari in Pro and Charles at
-    McLaren in Am are unconfirmed, Lewis's placement confirmed; the league's driver role (820) is
+    """#624. The season is placing drivers mid-season: Max at Echo in Pro and Charles at
+    Golf in Am are unconfirmed, Lewis's placement confirmed; the league's driver role (820) is
     set, and the signup module off or on. A league admin presses Confirm placements and the queue
-    runs. Max is given Pro's and Ferrari's roles and Charles Am's and McLaren's, each with the
+    runs. Max is given Pro's and Echo's roles and Charles Am's and Golf's, each with the
     driver role only where the signup module is off; Lewis, already confirmed, is given nothing."""
     from tests.support.season_league import driver_role_set
 
@@ -302,8 +302,8 @@ async def test_the_driver_role_is_given_at_a_mid_season_confirmation_only_with_s
     await run_queue(league.bot)
 
     assert {user: sorted(roles) for user, roles in league.granted.items()} == {
-        MAX: sorted([PRO_ROLE, FERRARI_ROLE, *extra]),
-        CHARLES: sorted([AM_ROLE, MCLAREN_ROLE, *extra]),
+        MAX: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        CHARLES: sorted([AM_ROLE, GOLF_ROLE, *extra]),
     }
 
 
@@ -363,7 +363,7 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == "grant_roles"
-    assert f"granting `<@{MAX}>` the roles of **Pro** and Scuderia Ferrari" in league.log()
+    assert f"granting `<@{MAX}>` the roles of **Pro** and Echo Racing" in league.log()
     await discard_job(league.bot)
 
     line = (f"<@{MAX}> — their roles could not be granted. Give them their division's and "
@@ -617,7 +617,7 @@ async def test_a_driver_discord_reports_absent_is_passed_over_and_the_queue_runs
 
 
 async def test_a_test_driver_is_granted_nothing(tmp_path, monkeypatch):
-    """The test driver (104), placed at McLaren in Am beside Charles, is committed with the
+    """The test driver (104), placed at Golf in Am beside Charles, is committed with the
     others and granted nothing."""
     league = await _league(tmp_path, monkeypatch, extra_drivers=True)
     await _pressed(league)

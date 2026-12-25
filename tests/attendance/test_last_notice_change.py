@@ -2,7 +2,7 @@
 posted and recorded by a job of its own.
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro (role 801) has Lewis and Max seated at Ferrari, its check-in channel is
+reading the database: Pro (role 801) has Lewis and Max seated at Echo, its check-in channel is
 603, and round 3's call stands there as message 7001, Lewis having accepted and Max not answered.
 Round 3 is moved to three hours off, past the moment its last notice falls due and an hour before
 its check-in deadline (two hours before the race), and no last notice or reserve announcement is

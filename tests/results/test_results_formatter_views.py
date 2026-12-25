@@ -47,10 +47,10 @@ def _team(position: int, team_id: int, points: int):
 
 def test_every_team_is_listed_by_name_with_its_points():
     result = format_team_standings(
-        [_team(1, 5001, 43), _team(2, 5002, 21)], {5001: "Ferrari", 5002: "Rival"}
+        [_team(1, 5001, 43), _team(2, 5002, 21)], {5001: "Echo", 5002: "Rival"}
     )
 
-    assert result.splitlines() == ["1. Ferrari — **43 pts**", "2. Rival — **21 pts**"]
+    assert result.splitlines() == ["1. Echo — **43 pts**", "2. Rival — **21 pts**"]
 
 
 def test_a_team_is_never_printed_as_a_role_mention():

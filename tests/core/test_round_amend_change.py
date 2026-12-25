@@ -58,10 +58,10 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     CHARLES,
     DIVISIONS,
-    FERRARI,
+    ECHO,
     LEWIS,
     MAX,
-    MCLAREN,
+    GOLF,
     PRO,
     PRO_ROLE,
     _admin_interaction,
@@ -2605,7 +2605,7 @@ async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_an
     """As a call given up once its take-down stood stopped past the deadline (Pro's round 3
     brought forward to three hours out, the last notice 7002 undeletable, an hour and ten minutes
     on), Lewis having accepted the old call and Max not answered it, and the deadline's timer,
-    armed with the round, having placed Max in Ferrari meanwhile. The round's answers and its
+    armed with the round, having placed Max in Echo meanwhile. The round's answers and its
     placement go in the save that closes its check-in, so that the log channel's line, written
     once, holds true: no attendance rows stand for the round, and it counts nothing against
     anyone (owner, 2026-10-09: "Clear the answers, keep the line true")."""
@@ -2618,7 +2618,7 @@ async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_an
     await league.write(
         "UPDATE driver_round_attendance SET assigned_team_id = ? "
         "WHERE round_id = ? AND driver_profile_id = ?",
-        FERRARI, R3, profile_id(MAX),
+        ECHO, R3, profile_id(MAX),
     )
     league.clock.advance(hours=1, minutes=10)
     league.undeletable.clear()
@@ -4523,7 +4523,7 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
     as a no-show after the new deadline put them on standby. A check-in the amendment leaves
     closed keeps its distribution: it is the one the division was told about.
 
-    Attendance on; Charles accepted Am's round 3 and was placed at McLaren. The round, two days
+    Attendance on; Charles accepted Am's round 3 and was placed at Golf. The round, two days
     out or one hour out, is moved 40 days out or has its track amended. One hour out its check-in
     deadline has passed, and the rules refuse the amendment at the offer, so the placement
     stands."""
@@ -4533,7 +4533,7 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
         "INSERT INTO driver_round_attendance "
         "(round_id, division_id, driver_profile_id, rsvp_status, assigned_team_id, seat_kind) "
         "VALUES (?, ?, ?, 'ACCEPTED', ?, 'FULL_TIME')",
-        AM_3, AM, profile_id(CHARLES), MCLAREN,
+        AM_3, AM, profile_id(CHARLES), GOLF,
     )
 
     await _amend(league, **_amend_change(league, changes, days_out))
@@ -4543,7 +4543,7 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
         AM_3,
     )
     assert (row["assigned_team_id"], row["is_standby"]) == (
-        (None, 0) if forgotten else (MCLAREN, 0)
+        (None, 0) if forgotten else (GOLF, 0)
     )
 
 

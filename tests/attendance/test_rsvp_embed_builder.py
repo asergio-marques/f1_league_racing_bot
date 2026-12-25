@@ -140,10 +140,10 @@ class TestStatusIndicators:
 
 class TestTeamRosterGrouping:
     def test_team_name_appears_as_bold_header(self):
-        teams = [{"name": "Red Bull", "is_reserve": False, "drivers": []}]
+        teams = [{"name": "India Motorsport", "is_reserve": False, "drivers": []}]
         embed = _build(teams=teams)
         roster = _roster_field(embed)
-        assert "**Red Bull**" in roster
+        assert "**India Motorsport**" in roster
 
     def test_reserve_team_prefixed(self):
         teams = [{"name": "Reserve", "is_reserve": True, "drivers": []}]
@@ -152,7 +152,7 @@ class TestTeamRosterGrouping:
         assert "*(Reserve)*" in roster
 
     def test_non_reserve_team_not_prefixed(self):
-        teams = [{"name": "Ferrari", "is_reserve": False, "drivers": []}]
+        teams = [{"name": "Echo", "is_reserve": False, "drivers": []}]
         embed = _build(teams=teams)
         roster = _roster_field(embed)
         assert "*(Reserve)*" not in roster
@@ -160,8 +160,8 @@ class TestTeamRosterGrouping:
     @pytest.mark.parametrize(
         ("team_name", "display_str", "rsvp_status"),
         [
-            ("Mercedes", "<@123456789>", "NO_RSVP"),
-            ("McLaren", "TestDriver1", "ACCEPTED"),
+            ("Hotel", "<@123456789>", "NO_RSVP"),
+            ("Golf", "TestDriver1", "ACCEPTED"),
         ],
         ids=["mention", "test-name"],
     )
@@ -187,14 +187,14 @@ class TestTeamRosterGrouping:
     def test_non_reserve_before_reserve_in_roster(self):
         """Assuming caller passes teams already ordered: non-reserve first, reserve last."""
         teams = [
-            {"name": "Aston Martin", "is_reserve": False, "drivers": []},
+            {"name": "Echo Racing", "is_reserve": False, "drivers": []},
             {"name": "Reserve",       "is_reserve": True,  "drivers": []},
         ]
         embed = _build(teams=teams)
         roster = _roster_field(embed)
-        aston_pos   = roster.index("**Aston Martin**")
+        echo_pos    = roster.index("**Echo Racing**")
         reserve_pos = roster.index("*(Reserve)*")
-        assert aston_pos < reserve_pos
+        assert echo_pos < reserve_pos
 
     def test_multiple_teams_all_appear(self):
         teams = [

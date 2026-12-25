@@ -5,7 +5,7 @@ change queue (#439, slice 4a; slice 4b extends it with an ongoing season and the
 migrations. Pro (tier 1, role 801: lineup 600, calendar 601, standings 602, check-in 603,
 attendance 604, forecast 605, results 606, verdicts 607) and Am (tier 2, role 802: 700 to 707
 alike) each have rounds 1 to 4, round *n* falling 30 × *n* days after "now". Lewis (101) and Max
-(102) are seated at Ferrari (role 811) in Pro, Charles (103) at McLaren (role 812) in Am, each
+(102) are seated at Echo (role 811) in Pro, Charles (103) at Golf (role 812) in Am, each
 placement not yet committed. Each division's results and standings channels are set in
 `division_results_config`, its check-in and attendance channels in `attendance_division_config`.
 The season scores on `Standard`, attached and well ordered. The modules are as asked: results on
@@ -113,10 +113,10 @@ SEASON_ID = 7
 SEASON_NUMBER = 3
 PRO, AM = 21, 22
 PRO_ROLE, AM_ROLE = 801, 802
-FERRARI, MCLAREN = 31, 32
-FERRARI_ROLE, MCLAREN_ROLE = 811, 812
+ECHO, GOLF = 31, 32
+ECHO_ROLE, GOLF_ROLE = 811, 812
 LEWIS, MAX, CHARLES = 101, 102, 103
-#: Seeded only with `extra_drivers`: a test driver at McLaren.
+#: Seeded only with `extra_drivers`: a test driver at Golf.
 TEST_DRIVER = 104
 #: The league admin who runs the review and presses Approve.
 ADMIN_ID = 77
@@ -149,11 +149,11 @@ DIVISIONS: dict[int, tuple[str, int, int, Channels]] = {
 }
 #: Each team's division, name, full name and role.
 TEAMS = {
-    FERRARI: (PRO, "Ferrari", "Scuderia Ferrari", FERRARI_ROLE),
-    MCLAREN: (AM, "McLaren", "McLaren F1 Team", MCLAREN_ROLE),
+    ECHO: (PRO, "Echo", "Echo Racing", ECHO_ROLE),
+    GOLF: (AM, "Golf", "Golf GP", GOLF_ROLE),
 }
 #: Each driver's team and seat.
-SEATS = {LEWIS: (FERRARI, 1), MAX: (FERRARI, 2), CHARLES: (MCLAREN, 1)}
+SEATS = {LEWIS: (ECHO, 1), MAX: (ECHO, 2), CHARLES: (GOLF, 1)}
 NAMES = {LEWIS: "Lewis", MAX: "Max", CHARLES: "Charles", TEST_DRIVER: "Tester",
          ADMIN_ID: "Admin"}
 
@@ -555,7 +555,7 @@ async def make_db(tmp_path: Any, now: datetime, *, extra_drivers: bool) -> str:
             )
         seats = dict(SEATS)
         if extra_drivers:
-            seats[TEST_DRIVER] = (MCLAREN, 2)
+            seats[TEST_DRIVER] = (GOLF, 2)
         for user_id, (team_id, seat) in seats.items():
             division_id = TEAMS[team_id][0]
             await db.execute(
@@ -766,9 +766,9 @@ async def placing_league(
     """The season of the module docstring placing drivers mid-season (#439, slice 8, Part B).
 
     Season 3 is ongoing, placements: its divisions active and their rounds not run. Lewis's
-    placement at Ferrari in Pro is committed; Max's beside him and Charles's at McLaren in Am were
+    placement at Echo in Pro is committed; Max's beside him and Charles's at Golf in Am were
     made by a mid-season window and are not yet committed (with *extra_drivers*, the test driver's
-    at McLaren too)."""
+    at Golf too)."""
     league = await season_league(tmp_path, results=results, attendance=attendance,
                                  images=images, extra_drivers=extra_drivers,
                                  monkeypatch=monkeypatch)
@@ -1423,7 +1423,7 @@ async def season_end_extras(league: SeasonLeague, tmp_path: Any, *, test_mode: b
     closing notice it is sent in `league.notices` and each lock in `league.locked`, refusing as
     `league.hold_fails` and `league.lock_fails` say.
 
-    *test_mode*: test mode on, the test driver (104) seated at McLaren, and a saved test-mode
+    *test_mode*: test mode on, the test driver (104) seated at Golf, and a saved test-mode
     backup of the league and of the job store present (`backup_saved`).
     *signups_open*: the signup module on and its window open in `SIGNUP_CHANNEL`, its Sign Up
     button standing there (`SIGNUP_BUTTON`).

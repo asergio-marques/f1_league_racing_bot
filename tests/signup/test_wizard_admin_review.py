@@ -315,13 +315,13 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
     panel and the queue runs: Mock Alpha is Unassigned, its signup marked approved, the Approved
     line written naming Mock Alpha by its test name, and no role granted to anyone, while neither the manager's reply nor the log
     channel says a role could not be granted. The window then closes and the season moves to
-    Placements, and McLaren in Am is given a second, free seat; the league admin Admin (77) runs the test-mode `/driver assign` of Mock Alpha, by
-    ID, to McLaren in Am, and the queue runs it: Mock Alpha holds a placement at McLaren in Am,
-    sits in a McLaren seat, and is Assigned."""
+    Placements, and Golf in Am is given a second, free seat; the league admin Admin (77) runs the test-mode `/driver assign` of Mock Alpha, by
+    ID, to Golf in Am, and the queue runs it: Mock Alpha holds a placement at Golf in Am,
+    sits in a Golf seat, and is Assigned."""
     from leaguebot.signup.services.signup_views import AdminReviewView
     from tests.core.test_driver_test_cog import _run_variant
     from tests.signup.test_wizard_changes import MOCK, MOCK_NAME
-    from tests.support.season_league import MCLAREN
+    from tests.support.season_league import GOLF
 
     mock_channel = SIGNUP_CHANNEL_BASE + 99
     league = await _league(tmp_path)
@@ -377,9 +377,9 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
     await league.write("UPDATE signup_module_config SET signups_open = 0")
     await league.write("UPDATE seasons SET stage = 'PLACEMENTS' WHERE id = ?", SEASON_ID)
     await league.write(
-        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 2)", MCLAREN
+        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 2)", GOLF
     )
-    await _run_variant(league, "assign", user=f"<@{MOCK}>", division="Am", team="McLaren")
+    await _run_variant(league, "assign", user=f"<@{MOCK}>", division="Am", team="Golf")
     await run_queue(league.bot)
 
     placed = await league.rows(
@@ -389,7 +389,7 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
         "JOIN team_instances ti ON ti.id = ts.team_instance_id "
         "WHERE dsa.driver_profile_id = ?", profile["id"],
     )
-    assert [(row["division"], row["team"]) for row in placed] == [("Am", "McLaren")]
+    assert [(row["division"], row["team"]) for row in placed] == [("Am", "Golf")]
     [state] = await league.rows(
         "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(MOCK)
     )

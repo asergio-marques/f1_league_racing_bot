@@ -1621,7 +1621,7 @@ def test_only_a_classified_feature_race_finish_counts():
 
 def test_participation_then_the_final_tiebreak_settle_what_the_countback_cannot():
     points = {1: 0, 2: 0, 3: 0}
-    seats = {1: (0, "Zephyr"), 2: (0, "Alpine"), 3: (1, "Reserve")}
+    seats = {1: (0, "Zephyr"), 2: (0, "Delta"), 3: (1, "Reserve")}
     # 3 raced and 1 and 2 did not: participation first, then the team's name.
     assert _order([], points, participants={3}, seats=seats) == [3, 2, 1]
     # Nobody raced: the reserve team after every named team.

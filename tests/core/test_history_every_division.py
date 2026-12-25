@@ -85,9 +85,9 @@ async def test_a_driver_moved_to_another_division_has_history_in_both(db_path):
 
 
 async def test_a_driver_released_from_a_division_keeps_its_history(tmp_path):
-    """`ongoing_league`'s season: Lewis sits, confirmed, at Ferrari in Pro and at McLaren in Am.
+    """`ongoing_league`'s season: Lewis sits, confirmed, at Echo in Pro and at Golf in Am.
     The league admin runs `/driver release` of Lewis from Am and the queue runs: he sits at
-    Ferrari in Pro alone, and the season's history still names both Am and Pro for him."""
+    Echo in Pro alone, and the season's history still names both Am and Pro for him."""
     from tests.core.test_driver_release import _ask_release, _lewis_seats, _twice_seated
     from tests.support.change_queue import run_queue
     from tests.support.season_league import LEWIS
@@ -98,7 +98,7 @@ async def test_a_driver_released_from_a_division_keeps_its_history(tmp_path):
     await _ask_release(league, LEWIS)
     await run_queue(league.bot)
 
-    assert await _lewis_seats(league) == [("Pro", "Ferrari", True)]
+    assert await _lewis_seats(league) == [("Pro", "Echo", True)]
     assert await _history(league.db_path, LEAGUE_SEASON_ID, profile_id=41) == ["Am", "Pro"]
 
 

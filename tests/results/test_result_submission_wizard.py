@@ -327,7 +327,7 @@ async def test_the_opening_message_pings_nobody_when_the_manager_role_is_gone(tm
 # These cases run on `ongoing_league`'s league, results on: Pro's round 3 awaits results, its
 # submission open in `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The
 # division's seats, as the paste's validation reads them, are Lewis (101) and Max (102) at
-# Ferrari, shorthand FER. The season scores on "Standard", which gives the race 25 and 18 points
+# Echo, shorthand ECH. The season scores on "Standard", which gives the race 25 and 18 points
 # and the qualifying's pole 3. Each paste is typed through the results cog and the queue run
 # after it.
 
@@ -336,16 +336,16 @@ QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
     for session in get_sessions_for_format(RoundFormat.NORMAL)[:2]
 )
-QUALI_PASTE = "1, <@101>, FER, Soft, 1:19.000, N/A\n2, <@102>, FER, Soft, 1:19.500, +0.500"
-RACE_PASTE = "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@102>, FER, +5.000, 1:21.000, N/A"
+QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
+RACE_PASTE = "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, 1:21.000, N/A"
 HEAVY = "Heavy"
 #: The channel of an amendment standing open while round 3's results are entered.
 AMEND_CHANNEL = 8200
 
 _SEATED = DivisionValidationData(
     division_driver_ids={101, 102}, team_of_role={811: 31}, reserve_team_role_id=None,
-    driver_team_map={101: 31, 102: 31}, reserve_driver_ids=set(), team_names={31: "Ferrari"},
-    team_of_shorthand={"fer": 31},
+    driver_team_map={101: 31, 102: 31}, reserve_driver_ids=set(), team_names={31: "Echo"},
+    team_of_shorthand={"ech": 31},
 )
 
 
@@ -614,7 +614,7 @@ async def test_a_rejected_paste_is_answered_and_the_session_asked_again(tmp_path
     manager fixes the paste rather than losing the session, and both sessions are saved."""
     league = await _paste_league(tmp_path, monkeypatch)
 
-    await _paste(league, "1, not-a-mention, FER, Soft, 1:19.000, N/A", QUALI_PASTE, RACE_PASTE)
+    await _paste(league, "1, not-a-mention, ECH, Soft, 1:19.000, N/A", QUALI_PASTE, RACE_PASTE)
 
     said = _sub_said(league)
     assert "Validation failed" in said
@@ -639,7 +639,7 @@ async def test_a_driver_outside_the_division_is_refused(tmp_path, monkeypatch):
     """The admin pastes a qualifying naming <@999>, who does not race in Pro, then a good
     qualifying and the race. The first is refused, and the next two saved."""
     league = await _paste_league(tmp_path, monkeypatch)
-    outsider = "1, <@999>, FER, Soft, 1:19.000, N/A\n2, <@102>, FER, Soft, 1:19.500, +0.500"
+    outsider = "1, <@999>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
 
     await _paste(league, outsider, QUALI_PASTE, RACE_PASTE)
 
@@ -724,11 +724,11 @@ async def test_a_refused_qualifying_paste_lists_its_row_errors_after_the_fl_reas
     in one reply: the `FL:` reason first, then the short row's own error, numbered as the first
     row of results; the qualifying is asked again and both sessions are saved."""
     league = await _paste_league(tmp_path, monkeypatch)
-    short = "1, <@101>, FER, Soft, 1:19.000"
+    short = "1, <@101>, ECH, Soft, 1:19.000"
 
     await _paste(
         league,
-        f"FL: <@101>\n{short}\n2, <@102>, FER, Soft, 1:19.500, +0.500",
+        f"FL: <@101>\n{short}\n2, <@102>, ECH, Soft, 1:19.500, +0.500",
         QUALI_PASTE, RACE_PASTE,
     )
 

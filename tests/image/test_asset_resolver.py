@@ -20,7 +20,7 @@ SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'
 
 
 def test_filename_appends_the_svg_extension():
-    assert filename_for("Red Bull Racing") == "red_bull_racing.svg"
+    assert filename_for("India Motorsport") == "india_motorsport.svg"
 
 
 # ── Resolution and the fallback (FR-043, FR-044) ──────────────────────────
@@ -61,8 +61,8 @@ def test_the_datum_s_own_file_is_used_when_present(flags):
 
 def test_a_hyphenated_filename_is_not_found(flags):
     """Guards the slug rule from the inside: the wrong separator resolves to nothing."""
-    (flags / "red-bull-racing.svg").write_bytes(SVG)
-    assert resolve_asset(flags, "Red Bull Racing").missing
+    (flags / "india-racing.svg").write_bytes(SVG)
+    assert resolve_asset(flags, "India Motorsport").missing
 
 
 def test_missing_with_no_fallback(flags):

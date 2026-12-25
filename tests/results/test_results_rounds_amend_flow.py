@@ -323,7 +323,7 @@ async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkey
 # ---------------------------------------------------------------------------
 
 #: Lewis, and a driver (103) outside the division.
-OUTSIDER_PASTE = "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+OUTSIDER_PASTE = "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 
 
 #: Round 3's format, and what it names its Feature Race (#720).
@@ -373,7 +373,7 @@ async def test_a_paste_that_fails_validation_writes_nothing(
 
 #: The amended Feature Race, Max ahead, with Max's Fastest Lap given as N/A.
 RACE_PASTE_MAX_NO_LAP = (
-    "1, <@102>, FER, 1:30:00.000, N/A, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+    "1, <@102>, ECH, 1:30:00.000, N/A, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 )
 
 
@@ -880,12 +880,12 @@ async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_p
     assert await _winner(league) == MAX
 
 
-#: Lewis has moved to team 3002 (RBR) since round 3, which his round-3 rows still give as 3001.
+#: Lewis has moved to team 3002 (IND) since round 3, which his round-3 rows still give as 3001.
 _LEWIS_MOVED = DivisionValidationData(
     division_driver_ids={LEWIS, MAX}, team_of_role={}, reserve_team_role_id=None,
     driver_team_map={LEWIS: 3002, MAX: 3001}, reserve_driver_ids=set(),
     team_names={3001: "Team 3001", 3002: "Team 3002"},
-    team_of_shorthand={"fer": 3001, "rbr": 3002},
+    team_of_shorthand={"ech": 3001, "ind": 3002},
 )
 
 
@@ -905,15 +905,15 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
     """**A correction must not be held against the classification it corrects.** A driver's team
     must agree across the round's sessions; where both are being replaced, the second paste is
     checked against the first one's, and neither against their old rows. Alex amends round 3's
-    Qualifying and Feature Race, both pasted with Lewis at RBR, where round 3's rows still have him
-    at FER. Both are taken: once the queue runs, the amendment is recorded, Max ahead, and nothing
+    Qualifying and Feature Race, both pasted with Lewis at IND, where round 3's rows still have him
+    at ECH. Both are taken: once the queue runs, the amendment is recorded, Max ahead, and nothing
     is refused."""
     league = await _league(tmp_path, monkeypatch, qualifying=True)
     await _lewis_moved(league, monkeypatch)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
-    await _type(league, QUALI_PASTE.replace("<@101>, FER", "<@101>, RBR"))
-    await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, RBR"))
+    await _type(league, QUALI_PASTE.replace("<@101>, ECH", "<@101>, IND"))
+    await _type(league, RACE_PASTE.replace("<@101>, ECH", "<@101>, IND"))
 
     assert await stopped_job(league.db_path) is None
     assert not _deleted(league)
@@ -930,8 +930,8 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
 async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment(
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
-    """The other half of the same rule. Alex's amended Qualifying has Lewis at RBR; his Feature
-    Race paste has Lewis at FER, as round 3's old rows do. The Feature Race is checked against the
+    """The other half of the same rule. Alex's amended Qualifying has Lewis at IND; his Feature
+    Race paste has Lewis at ECH, as round 3's old rows do. The Feature Race is checked against the
     Qualifying just pasted, so it is refused: the whole amendment ends (results spec :459), nothing
     written, Lewis still ahead, the drafts dropped and the channel deleted. The refusal, in the
     log channel, names the qualifying as the round does (#720): "in Qualifying of this round" on
@@ -940,7 +940,7 @@ async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment
     await _lewis_moved(league, monkeypatch)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
-    await _type(league, QUALI_PASTE.replace("<@101>, FER", "<@101>, RBR"))
+    await _type(league, QUALI_PASTE.replace("<@101>, ECH", "<@101>, IND"))
     await _type(league, RACE_PASTE)
 
     assert await _winner(league) == LEWIS
@@ -948,7 +948,7 @@ async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment
     assert _deleted(league)
     refusal = (
         f"Row 2: driver `<@{LEWIS}>` was recorded under **Team 3002** in {recorded_in} of this "
-        "round, but is submitted here as FER."
+        "round, but is submitted here as ECH."
     )
     lines = [str(line) for line in league.bot.log_channel.sent]
     assert any(refusal in line for line in lines), lines

@@ -28,11 +28,11 @@ from tests.support.season_league import (
     ADMIN_ID,
     AM,
     AM_ROLE,
-    FERRARI,
+    ECHO,
     LEWIS,
     MAX,
-    MCLAREN,
-    MCLAREN_ROLE,
+    GOLF,
+    GOLF_ROLE,
     PRO,
     SEASON_ID,
     ongoing_league,
@@ -94,7 +94,7 @@ async def _league(tmp_path, *, noted: bool = True):
     )
     for seat in (2, 3):
         await league.write(
-            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)", MCLAREN, seat
+            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)", GOLF, seat
         )
     max_, lewis = profile_id(MAX), profile_id(LEWIS)
     await _row(league, max_, round_id(PRO, 1), PRO, rsvp="NO_RSVP", attended=0, points=3,
@@ -137,13 +137,13 @@ async def _seat(league, team: int, seat: int, division: int, *, committed: int) 
 
 
 async def _confirmed_into(league, division: str = "Pro") -> None:
-    """A mid-season signup window placed Max, not yet committed, at Ferrari's second seat in Pro
+    """A mid-season signup window placed Max, not yet committed, at Echo's second seat in Pro
     (in the first seat of Pro's Reserve team, made for it, for *division* "Pro Reserve"; or at
-    McLaren's second seat in Am, for *division* "Am"); the admin presses ✅ Confirm placements on
+    Golf's second seat in Am, for *division* "Am"); the admin presses ✅ Confirm placements on
     a mid-season `/season placements-review`."""
     await league.write("UPDATE seasons SET stage = 'ONGOING_PLACEMENTS' WHERE id = ?", SEASON_ID)
     if division == "Pro":
-        await _seat(league, FERRARI, 2, PRO, committed=0)
+        await _seat(league, ECHO, 2, PRO, committed=0)
     elif division == "Pro Reserve":
         await league.write(
             "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
@@ -154,19 +154,19 @@ async def _confirmed_into(league, division: str = "Pro") -> None:
         )
         await _seat(league, PRO_RESERVE, 1, PRO, committed=0)
     else:
-        await _seat(league, MCLAREN, 2, AM, committed=0)
+        await _seat(league, GOLF, 2, AM, committed=0)
     await press_approve(league, await post_mid_season_review(league))
 
 
 async def _in_am(league) -> None:
-    """Max was given a committed seat at McLaren in Am since the sack, holding Am's and McLaren's
+    """Max was given a committed seat at Golf in Am since the sack, holding Am's and Golf's
     roles."""
-    await _seat(league, MCLAREN, 2, AM, committed=1)
-    league.roles_held[MAX] = {AM_ROLE, MCLAREN_ROLE}
+    await _seat(league, GOLF, 2, AM, committed=1)
+    league.roles_held[MAX] = {AM_ROLE, GOLF_ROLE}
 
 
 async def _return(league, how: str) -> None:
-    """Max seated again in Pro, at Ferrari, *how*: by the mid-season confirmation, by
+    """Max seated again in Pro, at Echo, *how*: by the mid-season confirmation, by
     `/driver assign` confirmed at once while he holds a committed seat in Am, by a line of
     `/driver assign-bulk` confirmed at once likewise, or by `/driver move` from Am into Pro; or,
     for "reserve", in Pro's Reserve team by the mid-season confirmation. The queue runs it."""
@@ -180,13 +180,13 @@ async def _return(league, how: str) -> None:
         await _confirmed_into(league, "Pro Reserve")
     elif how == "assign":
         await _in_am(league)
-        await _ask_assign(league, MAX, "Pro", "Ferrari")
+        await _ask_assign(league, MAX, "Pro", "Echo")
     elif how == "assign-bulk":
         await _in_am(league)
-        await _paste(league, f"<@{MAX}>, Pro, Ferrari")
+        await _paste(league, f"<@{MAX}>, Pro, Echo")
     else:
         await _in_am(league)
-        await _ask_move(league, MAX, "Am", "Ferrari", "Pro")
+        await _ask_move(league, MAX, "Am", "Echo", "Pro")
     await run_queue(league.bot)
 
 
@@ -251,7 +251,7 @@ async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_t
     tmp_path, how, limit, total,
 ):
     """The league of the module docstring, the auto-sack limit set to *limit* since Max was
-    sacked. Max is seated again in Pro as *how* says, at Ferrari or, for "reserve", in Pro's
+    sacked. Max is seated again in Pro as *how* says, at Echo or, for "reserve", in Pro's
     Reserve team (attendance spec :201, a Reserve seat counting), and the queue runs it: he then
     holds a committed seat there.
 
@@ -349,7 +349,7 @@ async def test_a_round_raced_before_the_return_is_held_inside_the_set_total(
     tmp_path, raced, capped_4, after_4, after_5,
 ):
     """`_sacked_at_round_3`'s league, round 4 raced before the return or still ahead as the case
-    says. Max is placed again at Ferrari in Pro and the admin confirms the placements mid-season;
+    says. Max is placed again at Echo in Pro and the admin confirms the placements mid-season;
     the queue runs it. His total is set to 5: his round-3 row reads 5 and carries the cap 5, and
     his round-4 row carries the cap 5 where round 4 was raced before the return, none where its
     moment was still ahead.
@@ -434,7 +434,7 @@ async def test_no_total_is_set_where_no_auto_sack_stands_in_the_division(
     tmp_path, arrange, back_in, answered,
 ):
     """The league of the module docstring, arranged as the case says. Max is placed again at
-    Ferrari in Pro, or at McLaren in Am where the case says Am, and the admin confirms the
+    Echo in Pro, or at Golf in Am where the case says Am, and the admin confirms the
     placements mid-season; the queue runs it, and he then holds a committed seat there.
 
     No total is set: his rows in Pro read 3 and 7 as before (and in Am, where he was auto-sacked
@@ -528,12 +528,12 @@ async def test_a_second_auto_sack_and_return_sets_the_total_again(
     tmp_path, sacked_again, number, limit, was, total,
 ):
     """The league of the module docstring, Pro's round 2 since approved. Max is placed again at
-    Ferrari in Pro and the admin confirms the placements mid-season: his total is set to 5, his
+    Echo in Pro and the admin confirms the placements mid-season: his total is set to 5, his
     round-2 row carrying the cap 5. An hour later he is auto-sacked a second time as the case
     says: (a) round 3, raced after that return, charges him 3, taking him to 8, and he is
     auto-sacked at round 3 on the limit of 6, which is then raised to 7; (b) the limit is lowered
     to 4 and a sync auto-sacks him on his 5, on the same round-2 row. He is placed again at
-    Ferrari and the admin confirms the placements a second time.
+    Echo and the admin confirms the placements a second time.
 
     His total is set again, to the lower of his latest total and the limit then set less one:
     (a) 6 on his round-3 row, which carries the cap 6, his round-2 row keeping its 5, its cap and
@@ -573,7 +573,7 @@ async def test_a_second_auto_sack_and_return_sets_the_total_again(
 async def test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction(tmp_path):
     """The league of the module docstring, Pro's round 2 since approved and round 3, raced two
     days ago, under review, Lewis having raced it. Max, on 7 in Pro over the auto-sack limit of
-    6, has been placed again at Ferrari in Pro, the placement not yet committed.
+    6, has been placed again at Echo in Pro, the placement not yet committed.
 
     The warning on round 3's review names nobody, and once the review's own writes are made
     (round 3 approved and its attendance recorded) no sanction is owed in Pro, so none is tried
@@ -590,7 +590,7 @@ async def test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction(t
         when, round_id(PRO, 3),
     )
     await _row(league, profile_id(LEWIS), round_id(PRO, 3), PRO, rsvp="ACCEPTED", attended=1)
-    await _seat(league, FERRARI, 2, PRO, committed=0)
+    await _seat(league, ECHO, 2, PRO, committed=0)
     hook = AttendanceAfterReview(league.bot, league.bot.placement_service)
 
     warned = await hook.sanction_warnings(

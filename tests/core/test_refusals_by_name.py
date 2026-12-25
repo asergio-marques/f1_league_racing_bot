@@ -28,8 +28,8 @@ BUG = "invalid literal for int() with base 10: 'x'"
 _PAYLOAD = {
     "season_id": 1, "division_id": 11, "division": "Pro", "from_division_id": 11,
     "from_division": "Pro", "to_division_id": 12, "to_division": "Am", "driver_profile_id": 31,
-    "discord_user_id": "4242", "driver_name": "Lewis", "team_name": "Ferrari",
-    "team_full_name": "Scuderia Ferrari",
+    "discord_user_id": "4242", "driver_name": "Lewis", "team_name": "Echo",
+    "team_full_name": "Echo Racing",
 }
 
 
@@ -73,16 +73,16 @@ def _placement_check(factory: str, **handed: Any) -> Callable[..., Awaitable[Non
     return run
 
 
-#: Ferrari, as the server's team list holds it, with no role mapped.
-_FERRARI = {"name": "Ferrari", "full_name": "Scuderia Ferrari", "max_seats": 2,
+#: Echo, as the server's team list holds it, with no role mapped.
+_ECHO = {"name": "Echo", "full_name": "Echo Racing", "max_seats": 2,
             "is_reserve": False, "role_id": None}
 
 
 def _faulty_teams() -> MagicMock:
-    """A team service holding Ferrari, whose every judge raises a bug's `ValueError`."""
+    """A team service holding Echo, whose every judge raises a bug's `ValueError`."""
     teams = MagicMock()
-    teams.server_team_on = AsyncMock(return_value=dict(_FERRARI))
-    teams.teams_with_roles_on = AsyncMock(return_value=[dict(_FERRARI)])
+    teams.server_team_on = AsyncMock(return_value=dict(_ECHO))
+    teams.teams_with_roles_on = AsyncMock(return_value=[dict(_ECHO)])
     for name in ("judge_add_on", "judge_modify_on", "judge_remove_on"):
         setattr(teams, name, AsyncMock(side_effect=ValueError(BUG)))
     return teams
@@ -160,19 +160,19 @@ def _team_save(factory: str, payload: dict) -> Callable[..., Awaitable[None]]:
     return run
 
 
-#: `/team add` of Alpine, "Alpine Racing", with role 813.
-_TEAM_ADDED = {"shorthand": "Alpine", "full_name": "Alpine Racing", "role_id": 813,
-               "role_name": "Alpine"}
-#: `/team modify` of Ferrari to "Ferrari F1" with its role left as it is.
-_TEAM_RENAMED = {"was_shorthand": "Ferrari", "was_full_name": "Scuderia Ferrari",
-                 "shorthand": "Ferrari", "full_name": "Ferrari F1", "role_id": None,
+#: `/team add` of Delta, "Delta Racing", with role 813.
+_TEAM_ADDED = {"shorthand": "Delta", "full_name": "Delta Racing", "role_id": 813,
+               "role_name": "Delta"}
+#: `/team modify` of Echo to "Echo F1" with its role left as it is.
+_TEAM_RENAMED = {"was_shorthand": "Echo", "was_full_name": "Echo Racing",
+                 "shorthand": "Echo", "full_name": "Echo F1", "role_id": None,
                  "role_name": None}
-#: `/team modify` of Ferrari's role, the role id stored as no number: a bug's `int()` refuses it.
-_TEAM_ROLE_GARBLED = {"was_shorthand": "Ferrari", "was_full_name": "Scuderia Ferrari",
-                      "shorthand": "Ferrari", "full_name": "Scuderia Ferrari", "role_id": "x",
-                      "role_name": "Ferrari"}
-#: `/team remove` of Ferrari.
-_TEAM_REMOVED = {"shorthand": "Ferrari", "full_name": "Scuderia Ferrari"}
+#: `/team modify` of Echo's role, the role id stored as no number: a bug's `int()` refuses it.
+_TEAM_ROLE_GARBLED = {"was_shorthand": "Echo", "was_full_name": "Echo Racing",
+                      "shorthand": "Echo", "full_name": "Echo Racing", "role_id": "x",
+                      "role_name": "Echo"}
+#: `/team remove` of Echo.
+_TEAM_REMOVED = {"shorthand": "Echo", "full_name": "Echo Racing"}
 #: `/team modify` on the Reserve team, the role id stored as no number: a bug's `int()` refuses it.
 _RESERVE_ROLE_GARBLED = {"role_id": "x", "role_name": "Reserve"}
 

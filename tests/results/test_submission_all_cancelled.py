@@ -669,20 +669,20 @@ async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_l
     tmp_path, monkeypatch, renamed,
 ):
     """Attendance is on. Round 3's check-in recorded Lewis as accepted and Max as giving no
-    answer, and the reserves were distributed, Lewis sent to Scuderia Ferrari. Round 3 ends
+    answer, and the reserves were distributed, Lewis sent to Echo Racing. Round 3 ends
     cancelled when the admin types CANCELLED for its race: beneath its `ROUND_CANCELLED` line,
     after the reason, the log channel shows the round's check-in, every driver grouped by their
-    answer and Lewis to Scuderia Ferrari, as `/round cancel` writes it (attendance :130-131). It
+    answer and Lewis to Echo Racing, as `/round cancel` writes it (attendance :130-131). It
     does so word for word with attendance's job reading it run under a name of the test's own:
     the line reads the record from the job's own result, never by its name."""
-    from tests.support.season_league import FERRARI, LEWIS, profile_id
+    from tests.support.season_league import ECHO, LEWIS, profile_id
 
     if renamed:
         _read_check_in_renamed(monkeypatch)
     league = await _league(tmp_path, attendance=True)
     await league.write(
         "UPDATE driver_round_attendance SET assigned_team_id = ? "
-        "WHERE round_id = ? AND driver_profile_id = ?", FERRARI, ROUND_3, profile_id(LEWIS),
+        "WHERE round_id = ? AND driver_profile_id = ?", ECHO, ROUND_3, profile_id(LEWIS),
     )
 
     await _cancel_the_race(league)
@@ -696,7 +696,7 @@ async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_l
         + "\n    tentative: none"
         + "\n    declined: none"
         + "\n    no answer: `<@102>`"
-        + "\n    reserves: `<@101>` to Scuderia Ferrari"
+        + "\n    reserves: `<@101>` to Echo Racing"
     )
     assert record in line
     assert line.index("reason: every session was entered as not held") < line.index(record)

@@ -25,7 +25,7 @@ paste typed in time waits on the amendment's lane (Q18), nor while the stage-two
 The league is `review_league`'s: round 3 of Pro, FINAL, its Feature Race won by Lewis (101) ahead of
 Max (102), its submission channel closed. The server creates the amendment channel as channel 705,
 the league's channel double; the division's seats, as a paste's validation reads them, are Lewis and
-Max at team 3001, shorthand FER. The manager is Alex (4242).
+Max at team 3001, shorthand ECH. The manager is Alex (4242).
 """
 from __future__ import annotations
 
@@ -97,13 +97,13 @@ STALE_CHANNEL = 706
 HEAVY = "Heavy"
 
 #: Max ahead of Lewis: the amended Feature Race.
-RACE_PASTE = "1, <@102>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
-QUALI_PASTE = "1, <@101>, FER, Soft, 1:19.000, N/A\n2, <@102>, FER, Soft, 1:19.500, +0.500"
+RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
+QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
 
 _SEATED = DivisionValidationData(
     division_driver_ids={LEWIS, MAX}, team_of_role={}, reserve_team_role_id=None,
     driver_team_map={LEWIS: 3001, MAX: 3001}, reserve_driver_ids=set(),
-    team_names={3001: "Team 3001"}, team_of_shorthand={"fer": 3001},
+    team_names={3001: "Team 3001"}, team_of_shorthand={"ech": 3001},
 )
 
 
@@ -471,7 +471,7 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
     await _type(league, QUALI_PASTE)
 
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path) is None
     assert await _drafts(league) == []
@@ -497,7 +497,7 @@ async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment
         discord.Forbidden, status=403, text="Missing Permissions"
     )
 
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     stopped = await stopped_job(league.db_path, LANE)
@@ -551,7 +551,7 @@ async def test_a_restart_leaves_a_refused_deletion_to_the_amendment_s_own_lane(
     league.channel(AMEND_CHANNEL).delete_fails = http_error(
         discord.Forbidden, status=403, text="Missing Permissions"
     )
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
     assert await stopped_job(league.db_path, LANE) is not None
 
     await recover_orphaned_amend_channels(league.bot, queue=league.bot.change_queue)
@@ -807,7 +807,7 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
         await db.commit()
     await _ask_open(league)
 
-    await _type(league, "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     assert await stopped_job(league.db_path, LANE) is None
@@ -859,7 +859,7 @@ async def test_a_refused_post_of_stage_one_s_refusal_stops_only_the_amendment_s_
     await _ask_open(league)
     league.channel(AMEND_CHANNEL).fail_when = lambda content, _kwargs: "leaves out" in str(content)
 
-    await _type(league, "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     assert await stopped_job(league.db_path, LANE) is not None

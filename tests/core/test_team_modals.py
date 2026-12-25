@@ -20,7 +20,7 @@ def _role(role_id: int = 111) -> MagicMock:
     role = MagicMock()
     role.id = role_id
     role.mention = f"<@&{role_id}>"
-    role.name = "Red Bull"
+    role.name = "India"
     role.is_default.return_value = False
     role.managed = False
     role.guild.me.guild_permissions.manage_roles = True
@@ -91,7 +91,7 @@ async def test_the_form_bounds_both_names_as_they_are_typed():
 # ── /team modify ──────────────────────────────────────────────────────────
 
 
-TEAM = {"name": "RBR", "full_name": "Oracle Red Bull Racing", "is_reserve": False, "role_id": 111}
+TEAM = {"name": "IND", "full_name": "India Motorsport", "is_reserve": False, "role_id": 111}
 
 
 def _modify_cog(*, team=None, list_open=True, season=None):
@@ -114,12 +114,12 @@ async def test_the_form_opens_pre_filled_with_every_field_that_may_change():
     cog = _modify_cog()
     interaction = _interaction()
 
-    await undecorate(TeamCog.team_modify)(cog, interaction, "rbr")
+    await undecorate(TeamCog.team_modify)(cog, interaction, "ind")
 
     modal = interaction.response.send_modal.await_args.args[0]
     assert isinstance(modal, _TeamModifyModal)
-    assert modal.shorthand.default == "RBR"
-    assert modal.full_name.default == "Oracle Red Bull Racing"
+    assert modal.shorthand.default == "IND"
+    assert modal.full_name.default == "India Motorsport"
     assert [o.id for o in modal.role.default_values] == [111]
 
 
@@ -131,7 +131,7 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
     cog = _modify_cog(season=MagicMock(season_number=3, stage=SeasonStage.ONGOING))
     interaction = _interaction()
 
-    await undecorate(TeamCog.team_modify)(cog, interaction, "rbr")
+    await undecorate(TeamCog.team_modify)(cog, interaction, "ind")
 
     modal = interaction.response.send_modal.await_args.args[0]
     assert modal.shorthand is None and modal.full_name is None
