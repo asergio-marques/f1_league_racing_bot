@@ -127,9 +127,11 @@ def _interaction(league: SimpleNamespace, *, user_id: int = ALEX_ID, name: str =
     return interaction
 
 
-async def _run(league: SimpleNamespace, channel: Any = None) -> Any:
-    """Alex runs `/test-mode purge`, naming *channel* or none. Gives Alex's interaction."""
+async def _run(league: SimpleNamespace, channel: Any = None, *, user: Any = None) -> Any:
+    """Alex, or *user*, runs `/test-mode purge`, naming *channel* or none. Gives their
+    interaction."""
     interaction = _interaction(league)
+    interaction.user = user or interaction.user
     await _body()(league.cog, interaction, channel)
     return interaction
 
@@ -430,16 +432,20 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
 async def test_a_purge_asked_again_replaces_only_a_purge_of_the_same_channels(
     tmp_path, named, again
 ):
-    """Alex runs `/test-mode purge`, answers nothing, and runs it again. Of the same channel, or
-    of every channel both times, the first panel closes in place saying a newer confirmation has
-    replaced it, and the second stays live; of one channel and then every channel, or of two
-    different channels, both stay live (#922)."""
-    from tests.support.change_queue import assert_both_stand, assert_only_the_newer_stands
+    """Alex runs `/test-mode purge` and answers nothing, and Sam runs it. Of the same channel, or
+    of every channel both times, Alex's panel closes in place saying a newer confirmation has
+    replaced it, and Sam's stays live; of one channel and then every channel, or of two different
+    channels, both stay live (#922)."""
+    from tests.support.change_queue import (
+        another_manager,
+        assert_both_stand,
+        assert_only_the_newer_stands,
+    )
 
     league = await _league(tmp_path)
     ran = [
-        await _run(league, None if channel is None else getattr(league, channel))
-        for channel in (named, again)
+        await _run(league, None if channel is None else getattr(league, channel), user=user)
+        for channel, user in ((named, None), (again, another_manager()))
     ]
     await _settle()
 

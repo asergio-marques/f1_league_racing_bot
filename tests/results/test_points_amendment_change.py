@@ -28,6 +28,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.points.amendment_mode_service import get_amendment_state
 from tests.support.change_queue import (
     acknowledgement,
+    another_manager,
     assert_only_the_newer_stands,
     change_rows,
     discard_job,
@@ -743,14 +744,14 @@ async def test_a_staging_that_changes_nothing_leaves_the_open_review_live(
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_review_run_again_replaces_the_older_whatever_each_listed(tmp_path):
-    """The review is open listing P1 at 26 when another change is written to the staging; run
-    again, it lists P1 at 27. The two decide the same season's points, so the older closes saying
-    a newer confirmation has replaced it, and the newer stays live (#922)."""
+    """Admin's review is open listing P1 at 26 when another change is written to the staging; run
+    by Sam, it lists P1 at 27. The two decide the same season's points, so Admin's closes saying a
+    newer confirmation has replaced it, and Sam's stays live (#922)."""
     league = await points_league(tmp_path)
     older = await open_panel(league)
     await _staged_again(league)
 
-    newer = await open_panel(league)
+    newer = await open_panel(league, user=another_manager())
     await settle_background()
 
     assert older.listed != newer.listed

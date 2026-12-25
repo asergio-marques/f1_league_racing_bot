@@ -1133,15 +1133,16 @@ async def test_every_refused_press_of_results_rounds_amend_is_recorded(
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_replaced_session_picker_starts_no_amendment_even_with_sessions_ticked(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro naming no session, and ticks the
-    race at the session picker without pressing Continue; then runs the command again. The first
+    race at the session picker without pressing Continue; then Sam runs the command. Manager's
     picker closes in place saying a newer confirmation has replaced it, and its command ends
-    there: no amendment is asked of the queue for the session ticked. The second picker stays
-    live (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    there: no amendment is asked of the queue for the session ticked. Sam's picker stays live
+    (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     db_path = await _command_db(tmp_path, name="amend_picker_again")
     cog = await _command_cog(db_path)
     ran = [_command_interaction(cog), _command_interaction(cog)]
+    ran[1].user = another_manager()
     messages, commands = [MagicMock(edit=AsyncMock()) for _ in ran], []
     try:
         for interaction, message in zip(ran, messages):

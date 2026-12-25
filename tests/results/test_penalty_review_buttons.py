@@ -1214,13 +1214,14 @@ async def test_a_clear_confirmation_left_to_lapse_is_recorded():
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_clear_confirmation_asked_again_replaces_the_older():
-    """Round 3's penalty review holds one staged penalty. Alex presses No Penalties / Confirm
-    twice, answering neither question: the first closes in place saying a newer confirmation has
-    replaced it, the second stays live, and the penalty stays staged (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """Round 3's penalty review holds one staged penalty. Alex presses No Penalties / Confirm,
+    then Sam does, neither answering the question asked: Alex's closes in place saying a newer
+    confirmation has replaced it, Sam's stays live, and the penalty stays staged (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     state = _state(staged=[_penalty()])
     first, second = _interaction(), _interaction()
+    second.user = another_manager()
     state.bot.output_router = state.router = first.client.output_router
 
     older, newer = await _clear_asked(state, first), await _clear_asked(state, second)

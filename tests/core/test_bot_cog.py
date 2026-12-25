@@ -3412,18 +3412,19 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_bot_pack_run_again_replaces_the_older_panel(tmp_path):
-    """The bot serves the league on server 4242. The admin runs /bot pack twice, answering
-    neither: the first panel closes in place saying a newer confirmation has replaced it, and the
-    second stays live, the server still the league's (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """The bot serves the league on server 4242. The admin runs /bot pack, then Sam does,
+    neither answering: the admin's panel closes in place saying a newer confirmation has replaced
+    it, and Sam's stays live, the server still the league's (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _packing_bot(db_path)
     cog = BotCog(bot)
     ran = []
-    for _ in range(2):
+    for user in (None, another_manager()):
         interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+        interaction.user = user or interaction.user
         interaction.edit_original_response = AsyncMock()
         await _unwrap(cog.handle_pack)(cog, interaction)
         await _settle()

@@ -166,11 +166,13 @@ async def _form(cog, league) -> PortraitTimeModal:
     return opener.response.send_modal.await_args.args[0]
 
 
-async def _confirmation(cog, league, time="19:00"):
-    """The confirmation the form sends for *time*, and the form's own interaction."""
+async def _confirmation(cog, league, time="19:00", *, user=None):
+    """The confirmation the form sends for *time*, submitted by Race Control or by *user*, and the
+    form's own interaction."""
     modal = await _form(cog, league)
     modal.time_of_day._value = time
     submitted = _interaction(league)
+    submitted.user = user or submitted.user
     await modal.on_submit(submitted)
     return submitted.response.send_message.await_args.kwargs["view"], submitted
 
@@ -461,15 +463,15 @@ async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_do
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 @pytest.mark.parametrize("time", ["19:00", "20:30"])
 async def test_the_daily_portraits_asked_again_replace_the_older_confirmation(time, tmp_path):
-    """Race Control submits 19:00, answers nothing, and submits the form again, for 19:00 or for
+    """Race Control submits 19:00 and answers nothing, and Sam submits the form, for 19:00 or for
     20:30: the first confirmation closes in place saying a newer one has replaced it, whatever
-    time each asks for, the second stays live, and the setting is unchanged (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    time each asks for, Sam's stays live, and the setting is unchanged (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     cog, league = await _league(tmp_path, use_pfp=True)
     older, first = await _confirmation(cog, league, "19:00")
 
-    newer, _second = await _confirmation(cog, league, time)
+    newer, _second = await _confirmation(cog, league, time, user=another_manager())
     await settle_background()
 
     assert_only_the_newer_stands(older, newer, first.edit_original_response)

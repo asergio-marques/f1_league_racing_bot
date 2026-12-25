@@ -1366,9 +1366,11 @@ async def test_a_round_of_a_season_whose_end_is_in_hand_is_not_amended_naming_th
 _IN_A_MONTH = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=30)
 
 
-async def _amend_panel(cog, **changes):
-    """The panel /round amend offers for round 1 given *changes*, and the edit that closes it."""
+async def _amend_panel(cog, *, user=None, **changes):
+    """The panel /round amend offers the manager, or *user*, for round 1 given *changes*, and the
+    edit that closes it."""
     interaction = _interaction()
+    interaction.user = user or interaction.user
     await _amend(cog, interaction, **changes)
     await _settle()
     [view] = [
@@ -1384,15 +1386,15 @@ async def _amend_panel(cog, **changes):
 ], ids=["one_change", "two_changes"])
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_the_same_amendment_asked_again_replaces_the_older_panel(tmp_path, changes):
-    """Round 1 is a month out. /round amend is run on it twice asking for exactly the same
-    change, a new track, or a new track and time: the first panel closes in place saying a newer
-    confirmation has replaced it, and the second stays live."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """Round 1 is a month out. The manager runs /round amend on it, then another manager, Sam,
+    does, asking for exactly the same change, a new track, or a new track and time: the first panel
+    closes in place saying a newer confirmation has replaced it, and Sam's stays live."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     cog = await _cog(await _db(tmp_path, scheduled_at=_IN_A_MONTH))
 
     older, older_edit = await _amend_panel(cog, **changes)
-    newer, _edit = await _amend_panel(cog, **changes)
+    newer, _edit = await _amend_panel(cog, user=another_manager(), **changes)
 
     assert_only_the_newer_stands(older, newer, older_edit)
 

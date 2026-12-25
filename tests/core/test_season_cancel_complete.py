@@ -331,13 +331,14 @@ def test_abort_and_cancel_describe_when_each_ends_a_season(command, description)
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_season_cancel_run_again_replaces_the_older_panel(tmp_path):
-    """Season 3 is being raced. The admin runs /season cancel twice, answering neither: the first
-    panel closes in place saying a newer confirmation has replaced it, and the second stays live
-    (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """Season 3 is being raced. The admin runs /season cancel, then Sam does, neither
+    answering: the admin's panel closes in place saying a newer confirmation has replaced it, and
+    Sam's stays live (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     cog, first, _text, older = await _offered_by_a_season(tmp_path, SeasonStage.ONGOING)
     second = _run_by_the_admin(cog, _interaction(), "season cancel")
+    second.user = another_manager()
     second.edit_original_response = AsyncMock()
 
     await _cancel(cog, second)

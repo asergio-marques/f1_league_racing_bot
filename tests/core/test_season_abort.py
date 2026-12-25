@@ -215,13 +215,14 @@ async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_season_abort_run_again_replaces_the_older_panel(tmp_path):
-    """Season 2 is in Configuration. The admin runs /season abort twice, answering neither: the
-    first panel closes in place saying a newer confirmation has replaced it, and the second stays
-    live (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """Season 2 is in Configuration. The admin runs /season abort, then Sam does, neither
+    answering: the admin's panel closes in place saying a newer confirmation has replaced it, and
+    Sam's stays live (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     cog, first, _text, older = await _offered(tmp_path)
     second = _answered_as_discord_does(cog, _interaction())
+    second.user = another_manager()
     second.edit_original_response = AsyncMock()
 
     await undecorate(SeasonCog.season_abort)(cog, second)

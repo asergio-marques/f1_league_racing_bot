@@ -825,14 +825,15 @@ async def test_the_jobstore_path_is_asked_of_the_scheduler(live):
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_restore_asked_again_replaces_the_older_panel(live):
-    """A backup is saved. The maintainer runs `/test-mode backup restore` twice, answering
-    neither: the first panel closes in place saying a newer confirmation has replaced it, and the
-    second stays live, nothing being restored (#922)."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """A backup is saved. The maintainer runs `/test-mode backup restore`, then Sam does,
+    neither answering: the maintainer's panel closes in place saying a newer confirmation has
+    replaced it, and Sam's stays live, nothing being restored (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     ran = [_interaction(), _interaction()]
+    ran[1].user = another_manager()
     for interaction in ran:
         await _body(Cog.backup_restore)(cog, interaction)
     await _settle()

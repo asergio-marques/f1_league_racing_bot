@@ -797,6 +797,12 @@ def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: s
     return person
 
 
+def another_manager() -> Any:
+    """Sam (user 78), a member other than whoever a test's own helper asks as, holding the league
+    admin role: who runs a confirming command after another manager left its panel open (#922)."""
+    return tier_member("admin", member_id=78, display_name="Sam", name="Sam#0002")
+
+
 def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | None = None) -> Any:
     """A member's interaction, not yet answered: its response, its edit of the message pressed,
     its edits and its follow-ups are recorded."""

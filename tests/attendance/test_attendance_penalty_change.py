@@ -697,15 +697,15 @@ async def _changes_asked(db_path: str) -> list[Any]:
 
 
 async def _opened_panel(
-    league: _League, value: int, command: str = "no-show-penalty",
+    league: _League, value: int, command: str = "no-show-penalty", *, user: Any = None,
 ) -> tuple[Any, Any]:
-    """Manager 77 runs `/attendance config <command> <value>` and the queue is run; the command's
-    interaction and its panel's view are returned."""
+    """Manager 77, or *user*, runs `/attendance config <command> <value>` and the queue is run; the
+    command's interaction and its panel's view are returned."""
     cog = AttendanceCog.__new__(AttendanceCog)
     cog.bot = league.bot
     interaction = member_asks(
         league.bot, f"attendance config {command}",
-        user=member(MANAGER_ID, "Manager", "Manager#0001"),
+        user=user or member(MANAGER_ID, "Manager", "Manager#0001"),
     )
     interaction.guild = league.guild
     method = "config_" + command.replace("-", "_")
@@ -869,17 +869,21 @@ async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recor
 async def test_a_penalty_change_asked_again_replaces_only_the_same_penalty_s_panel(
     tmp_path, command, value,
 ):
-    """As above: manager 77 runs `/attendance config no-show-penalty 4`, answers nothing, and runs
-    a second penalty command. For the no-show penalty again, at 4 or at 6, the first panel closes
-    in place saying a newer confirmation has replaced it, and the second stays live; for the absent
-    penalty, both stay live. The no-show penalty is still 1 (#922)."""
-    from tests.support.change_queue import assert_both_stand, assert_only_the_newer_stands
+    """As above: manager 77 runs `/attendance config no-show-penalty 4` and answers nothing, and
+    another manager, Sam, runs a second penalty command. For the no-show penalty again, at 4 or at
+    6, the first panel closes in place saying a newer confirmation has replaced it, and Sam's stays
+    live; for the absent penalty, both stay live. The no-show penalty is still 1 (#922)."""
+    from tests.support.change_queue import (
+        another_manager,
+        assert_both_stand,
+        assert_only_the_newer_stands,
+    )
 
     league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
                            no_show_penalty=1)
     first, older = await _opened_panel(league, 4)
 
-    second, newer = await _opened_panel(league, value, command)
+    second, newer = await _opened_panel(league, value, command, user=another_manager())
     await settle_background()
 
     if command == "no-show-penalty":

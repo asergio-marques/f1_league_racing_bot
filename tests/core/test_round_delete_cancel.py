@@ -898,16 +898,18 @@ def test_each_round_import_describes_itself_as_a_placements_command(command, des
 # ---------------------------------------------------------------------------
 
 
-async def _two_round_cancels(tmp_path, *numbers: int):
-    """The admin runs /round cancel on each of the rounds numbered *numbers* in turn, of a division
-    holding rounds 5 and 6. Gives each command's panel and interaction."""
+async def _two_round_cancels(tmp_path, first: int, second: int, *, second_user=None):
+    """The admin runs /round cancel on the round numbered *first*, then the admin, or *second_user*,
+    on the one numbered *second*, of a division holding rounds 5 and 6. Gives each command's panel
+    and interaction."""
     rounds = [_round(5), _round(6)]
     rounds[1].id = ROUND_ID + 1
     cog = _make_cog(rounds=rounds)
     cog.bot.db_path = await _migrated(tmp_path)
     offered = []
-    for number in numbers:
+    for number, user in ((first, None), (second, second_user)):
         interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
+        interaction.user = user or interaction.user
         interaction.edit_original_response = AsyncMock()
         await _cancel(cog, interaction, number=number)
         await _settle()
@@ -917,11 +919,12 @@ async def _two_round_cancels(tmp_path, *numbers: int):
 
 @pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_round_cancel_run_again_for_the_same_round_replaces_the_older_panel(tmp_path):
-    """The admin runs /round cancel on round 5 twice, answering neither: the first panel closes
-    in place saying a newer confirmation has replaced it, and the second stays live."""
-    from tests.support.change_queue import assert_only_the_newer_stands
+    """The admin runs /round cancel on round 5, then Sam does, neither answering: the admin's
+    panel closes in place saying a newer confirmation has replaced it, and Sam's stays live."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
 
-    (older, first), (newer, _second) = await _two_round_cancels(tmp_path, 5, 5)
+    (older, first), (newer, _second) = await _two_round_cancels(
+        tmp_path, 5, 5, second_user=another_manager())
 
     assert_only_the_newer_stands(older, newer, first.edit_original_response)
 
