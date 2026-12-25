@@ -100,9 +100,9 @@ Two rules to keep in mind when raising a budget above one:
   nothing of what you drew above or below it. `max-lines:2` on a field with room for one turns
   a sideways overlap into a downward one. The packaged weather and check-in files moved their
   round label up and their subtitle row down to win that room; the calendar grew its cards from
-  88 px to 136 px, and its row pitch from 104 px to 152 px. It also widened its cards from 528 px
+  88 px to 152 px, and its row pitch from 104 px to 168 px. It also widened its cards from 528 px
   to 676 px to carry a circuit map and a flag standing the full height of the text between them,
-  so the canvas it declares went from 1200 × 876 to 1496 × 1164.
+  so the canvas it declares went from 1200 × 876 to 1496 × 1260.
 
 **A box must also clear whatever is drawn beside it**, which is a width, not a height. In the
 packaged files the grand prix name stops short of the flag slot, the circuit stops short of the
