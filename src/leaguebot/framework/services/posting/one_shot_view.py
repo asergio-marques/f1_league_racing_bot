@@ -137,7 +137,7 @@ class OneShotView(LeagueView):
     ) -> None:
         super().__init__(timeout=timeout)
         self._about = about
-        self._opened_in = contextvars.copy_context()
+        self._opened_in: contextvars.Context | None = None
         self._change_queue = change_queue
         self._output_router = output_router
         self._member = member
@@ -197,7 +197,9 @@ class OneShotView(LeagueView):
         if older is None or older is self or older._claimed:
             return
         older._claimed = True
-        older._opened_in.run(
+        opened_in = older._opened_in
+        assert opened_in is not None  # kept by the `bind` that put it in the store
+        opened_in.run(
             start_background,
             older._close_replaced(self._named),
             name="close a replaced confirmation",
