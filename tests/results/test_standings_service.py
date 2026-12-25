@@ -1155,11 +1155,11 @@ async def test_tied_drivers_sharing_a_display_name_order_by_ascending_id(db_path
     """Display names are not unique on Discord, so the id is what makes the order total."""
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db, server_id=85)
-        await _seat(db, div_id, "Alpha", [(900, "Mika"), (800, "Mika")])
+        await _seat(db, div_id, "Alpha", [(900, "Mateo"), (800, "Mateo")])
         r1 = await _round(db, div_id, 1)
         await db.commit()
 
-    snaps = await compute_driver_standings(db_path, div_id, r1, {900: "Mika", 800: "Mika"})
+    snaps = await compute_driver_standings(db_path, div_id, r1, {900: "Mateo", 800: "Mateo"})
 
     assert [s.driver_user_id for s in snaps] == [800, 900]
 

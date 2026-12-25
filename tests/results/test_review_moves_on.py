@@ -293,7 +293,7 @@ async def test_an_amendments_pardons_close_with_its_reports(tmp_path, control):
             from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
             drivers = [DriverChoice(
-                user_id=4001, label="Marco", account_name="maxv", accounts=frozenset({4001}),
+                user_id=4001, label="Marco", account_name="marcom", accounts=frozenset({4001}),
             )]
             await AddPardonModal(state, drivers).on_submit(interaction)
             replied = interaction.followup.send.await_args.args[0]

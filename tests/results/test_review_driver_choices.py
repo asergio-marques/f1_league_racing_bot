@@ -50,7 +50,7 @@ MARCO_OLD = 5093
 MEMBERS = {
     ZOE: ("Zoe", "zoe.w"),
     ALAN: ("alan", "alan_p"),
-    MARCO: ("Marco", "maxv"),
+    MARCO: ("Marco", "marcom"),
     BEA: ("Bea", "bea.k"),
 }
 
@@ -187,7 +187,7 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
     assert [(c.label, c.user_id, c.account_name, c.accounts) for c in choices] == [
         ("alan", ALAN, "alan_p", {ALAN}),
         ("Bea", BEA, "bea.k", {BEA_OLD, BEA}),
-        ("Marco", MARCO, "maxv", {MARCO}),
+        ("Marco", MARCO, "marcom", {MARCO}),
         ("Zoe", ZOE, "zoe.w", {ZOE}),
     ]
 
@@ -210,7 +210,7 @@ async def test_a_fake_driver_appears_by_its_test_name(tmp_path):
 
     assert [(c.label, c.user_id, c.account_name) for c in choices] == [
         ("Kai Kimura", kai, "Kai Kimura"),
-        ("Marco", MARCO, "maxv"),
+        ("Marco", MARCO, "marcom"),
     ]
 
 
@@ -234,7 +234,7 @@ async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fet
 
     assert [(c.label, c.user_id, c.account_name) for c in choices] == [
         (str(uncached), uncached, None),
-        ("Marco", MARCO, "maxv"),
+        ("Marco", MARCO, "marcom"),
     ]
     guild.fetch_member.assert_not_awaited()
 
@@ -377,7 +377,7 @@ async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
 @pytest.mark.parametrize(
     "typed,found",
     [
-        pytest.param("  MaxV ", MARCO, id="an-account-name-in-any-case-with-spaces-around-it"),
+        pytest.param("  MarcoM ", MARCO, id="an-account-name-in-any-case-with-spaces-around-it"),
         pytest.param("kai kimura", 7001, id="a-test-driver-by-test-name"),
         pytest.param(f" <@{ZOE}> ", ZOE, id="a-mention"),
         pytest.param(f"<@{BEA_OLD}>", BEA, id="a-mention-of-a-past-account"),
@@ -387,7 +387,7 @@ async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
     ],
 )
 async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
-    """The round's drivers are Marco (account maxv), Zoe (zoe.w), Bea (bea.k, who held the account
+    """The round's drivers are Marco (account marcom), Zoe (zoe.w), Bea (bea.k, who held the account
     5094 before her present one), the test driver "Kai Kimura" and two test drivers both named
     "Sam Stand-in". A typed name is matched against each driver's account name or test name,
     ignoring case and the spaces around it, and a typed mention against every account each driver
@@ -401,7 +401,7 @@ async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
     )
 
     choices = [
-        DriverChoice(user_id=MARCO, label="Marco", account_name="maxv", accounts=frozenset({MARCO})),
+        DriverChoice(user_id=MARCO, label="Marco", account_name="marcom", accounts=frozenset({MARCO})),
         DriverChoice(user_id=ZOE, label="Zoe", account_name="zoe.w", accounts=frozenset({ZOE})),
         DriverChoice(
             user_id=BEA, label="Bea", account_name="bea.k", accounts=frozenset({BEA_OLD, BEA}),

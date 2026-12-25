@@ -318,12 +318,9 @@ def test_the_shipped_template_names_no_team_of_any_league():
     for invented in (
         "Apex", "Aurora", "Basalt", "Halcyon", "Ironclad", "Kestrel",
         "Meridian", "Nimbus", "Nordwind", "Solstice", "Vanguard",
+        "India Motorsport", "Echo", "Hotel", "Golf", "Delta", "Kilo",
     ):
         assert invented not in source, invented
-
-    # nor any real one
-    for real in ("India Motorsport", "Echo", "Hotel", "Golf", "Delta", "Kilo"):
-        assert real not in source, real
 
 
 def test_every_field_of_the_shipped_template_carries_a_placeholder():

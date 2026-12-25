@@ -418,7 +418,7 @@ async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
          ("GPX", "Golf GP"), ("GPY", "GOLF GP"),
          ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge"),
          ("ECH", "Echo"), ("echo", "Kilo Racing"),
-         ("GLF", "Bravo Motorsport"), ("WOK", "glf")],
+         ("GLF", "Bravo Motorsport"), ("KLO", "glf")],
     )
 
     elite = "division **Elite**"

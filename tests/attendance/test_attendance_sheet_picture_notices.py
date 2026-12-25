@@ -53,7 +53,7 @@ def _drawing(**kwargs):
         division_name="Division 1",
         round_number=3,
         records=[DriverRecord(key=1, total=4)],
-        display_names={1: "Ayrton"},
+        display_names={1: "Adam"},
     )
     base.update(kwargs)
     return resolve_drawing(**base)
