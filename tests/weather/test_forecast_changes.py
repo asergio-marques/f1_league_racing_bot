@@ -1810,6 +1810,46 @@ async def test_a_delete_naming_no_division_for_a_round_that_is_gone_deletes_and_
     assert await _forecasts(league) == {3: 9303}
 
 
+@pytest.mark.parametrize("fault", ["server not in the cache", "not a text channel"])
+async def test_a_refused_delete_of_a_forecast_in_parts_keeps_every_message(
+    tmp_path, monkeypatch, fault,
+):
+    """Round 3's Phase 2 forecast stands in two messages, 9302 then 9312, the last, which its
+    record names. Its delete job fails with Discord refusing 9312 while the league's server is not
+    in the bot's cache, or with the forecast channel no longer a text channel. Either way the job
+    keeps both messages, in the order posted, each with its link, or by its number and channel
+    where there is no server to link; and nothing is deleted."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+    from leaguebot.weather.services import forecast_changes
+    from tests.support.season_league import SERVER_ID
+
+    league = await _league(tmp_path)
+    await posted_forecast(league, ROUND, 2, 9312)
+    await league.write(
+        "UPDATE forecast_messages SET message_ids = '[9302, 9312]' WHERE message_id = 9312")
+    if fault == "server not in the cache":
+        league.undeletable.add(9312)
+
+        async def _no_server(_bot: Any) -> None:
+            return None
+
+        monkeypatch.setattr(forecast_changes, "league_guild", _no_server)
+        named = [f"9302 in <#{FORECAST}>", f"9312 in <#{FORECAST}>"]
+    else:
+        monkeypatch.setattr(league.bot, "get_channel", lambda _id: object())
+        channel = f"https://discord.com/channels/{SERVER_ID}/{FORECAST}"
+        named = [f"{channel}/9302", f"{channel}/9312"]
+
+    with in_a_job(), pytest.raises(StepFailedOnDiscord) as stopped:
+        await _steps(league)[forecast_changes.DELETE_FORECAST].run(
+            _step_context(league, {"round_id": ROUND, "phase": 2}))
+
+    kept = stopped.value.result or {}
+    assert kept["undeleted"] == ["9302", "9312"]
+    assert kept["links"] == named
+    assert [event for event in _events(league) if event[0] == "delete"] == []
+
+
 # ---------------------------------------------------------------------------
 # A timer missed while the bot was down, firing beside the restart's own ask
 # ---------------------------------------------------------------------------

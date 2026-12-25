@@ -21,7 +21,8 @@ the amendment gives at once (architecture.md, "Timed work and restarts"). The ch
 - `delete_forecast`: the deletion of one recorded forecast, whose record carries the forgetting
   of the row; a refusal stops the queue and keeps the row. It deletes the part the row names, and
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`
-  handler, for each earlier part of a forecast posted in more than one.
+  handler, for each earlier part of a forecast posted in more than one. Refused, it plans none, so
+  its kept result names every part, each still standing, for a Discard to name.
 - `plan_forecast_deletes`: finds the forecasts a clean-up (whichever of a round's Phase 1 to 3
   forecasts, its mystery round notice or its invalidation notice still stands, a day after it)
   or a flush (every forecast, when test mode is switched off) deletes, and plans a
@@ -234,6 +235,24 @@ def _drawers() -> dict[int, Callable[..., Any]]:
         1: phase1_service.draw_phase1_on,
         2: phase2_service.draw_phase2_on,
         3: phase3_service.draw_phase3_on,
+    }
+
+
+def _parts_standing(guild_id: int | None, channel_id: int, parts: Sequence[int]) -> dict[str, Any]:
+    """What a refused `delete_forecast` keeps of a forecast posted in parts: every part, none of the
+    earlier ones having been tried, as `undeleted` and `links` (the keys core's `not_notified`
+    reads), in the order posted. A part is named by its number and channel where the league's
+    server is not in the cache to link it by. Nothing for a forecast in one message, which the
+    job's own `message_id` and `link` name."""
+    if len(parts) < 2:
+        return {}
+    return {
+        "undeleted": [str(part) for part in parts],
+        "links": [
+            f"{part} in <#{channel_id}>" if guild_id is None
+            else f"https://discord.com/channels/{guild_id}/{channel_id}/{part}"
+            for part in parts
+        ],
     }
 
 
@@ -470,19 +489,26 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
         # A forecast posted in parts comes down whole: this job deletes the part the row names (the
         # last), and plans a `delete_forecast_part` job for each part before it, so that a refusal of
         # one part stops the queue naming that part and a Discard names it for deletion by hand.
+        # Where this job is itself refused, it keeps every part, none of them having been tried.
         # A part already gone counts as deleted.
-        parts = json.loads(found["message_ids"]) if found["message_ids"] else [message_id]
+        parts = [int(part) for part in json.loads(found["message_ids"] or "[]")] or [message_id]
         try:
             await forecast_cleanup_service._discord_delete(ctx.bot, int(channel_id), message_id)
         except discord.NotFound:
             pass
+        except StepFailedOnDiscord as stop:
+            guild = await league_guild(ctx.bot)
+            stop.result = {
+                **(stop.result or {}),
+                **_parts_standing(None if guild is None else guild.id, int(channel_id), parts),
+            }
+            raise
         except discord.HTTPException as exc:
-            from leaguebot.framework.utils.league_server import league_guild
-
+            guild = await league_guild(ctx.bot)
             kept: dict[str, Any] = {
                 "phase": phase, "channel_id": int(channel_id), "message_id": message_id,
+                **_parts_standing(None if guild is None else guild.id, int(channel_id), parts),
             }
-            guild = await league_guild(ctx.bot)
             if guild is not None:
                 kept["guild_id"] = guild.id
                 kept["link"] = f"https://discord.com/channels/{guild.id}/{channel_id}/{message_id}"
@@ -500,9 +526,9 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
         then = tuple(
             PlannedStep(step.name, {**step.payload, **carried})
             for part in parts
-            if int(part) != message_id
+            if part != message_id
             for step in standing_posts.replaced(
-                int(channel_id), int(part), None, what=_occasion(phase),
+                int(channel_id), part, None, what=_occasion(phase),
                 division_name=division.name, name=DELETE_FORECAST_PART,
             )
         )
