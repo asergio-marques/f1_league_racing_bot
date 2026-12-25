@@ -165,7 +165,7 @@ def _validate_qualifying_row_wizard(line: str) -> ParsedQualifyingRow | str:
 
     pos_str, driver_str, team_str, tyre, best_lap, gap = parts
 
-    if not pos_str.isdigit():
+    if not pos_str.isdecimal():
         return f"Position must be a positive integer, got `{pos_str}`"
     position = int(pos_str)
 
@@ -222,7 +222,7 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
 
     pos_str, driver_str, team_str, total_time, fastest_lap, ingame_penalties = parts
 
-    if not pos_str.isdigit():
+    if not pos_str.isdecimal():
         return f"Position must be a positive integer, got `{pos_str}`"
     position = int(pos_str)
 

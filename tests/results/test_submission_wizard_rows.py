@@ -117,12 +117,7 @@ def test_surrounding_whitespace_is_forgiven():
         "-1",
         "1.5",
         "",
-        pytest.param(
-            "²",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#975: a superscript position is raised on, not refused"
-            ),
-        ),
+        "²",
     ],
 )
 def test_a_position_that_is_not_a_whole_number_is_refused(position):
@@ -133,7 +128,6 @@ def test_a_position_that_is_not_a_whole_number_is_refused(position):
     assert result == f"Position must be a positive integer, got `{position}`"
 
 
-@pytest.mark.xfail(strict=True, reason="#975: a superscript position is raised on, not refused")
 def test_a_race_position_typed_as_a_superscript_is_refused():
     """The race validator tests the position for itself, so the qualifying test does not cover
     it."""
