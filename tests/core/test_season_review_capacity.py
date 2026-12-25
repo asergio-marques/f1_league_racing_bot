@@ -190,7 +190,6 @@ def _cog(db_path, drawing):
 # ── The lineup (047 FR-022) ───────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the check hands the teams in the order they were made")
 async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order(tmp_path):
     """Each division in tier order, its race teams alphabetically by full name, Ferrari before Red
     Bull though Red Bull was made first (#909), and the drivers seated in each, a team named by its

@@ -401,7 +401,6 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#909: a review lists the faults in shorthand order")
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,

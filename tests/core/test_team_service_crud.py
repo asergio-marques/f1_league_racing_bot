@@ -660,7 +660,6 @@ async def test_the_reserve_team_is_seeded_without_seats(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#909: a division's teams are in the order they were made")
 async def test_a_division_s_teams_are_returned_by_full_name_ignoring_case(tmp_path):
     """Wherever a division's teams are listed they run alphabetically by full name, ignoring case,
     the reserve team last (#909). Division 1 holds, in the order made, the reserve team, CHA "Beta
