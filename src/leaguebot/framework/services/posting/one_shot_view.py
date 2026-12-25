@@ -5,6 +5,21 @@ is answered once, and then it is over. `OneShotView` makes that visible: whateve
 a press of one of its buttons or the lapse of its time, its text is replaced by what became of it
 with no buttons left, so that nothing offers a decision that is no longer open.
 
+**One panel is open on one thing.** Each panel names what it decides (`about`): the act and its
+target, never the member, so that a newer panel on the same thing replaces the older whoever
+opened it. A panel left beside one that has been answered would lapse later and record that
+nothing was done of something that was. `_OPEN` holds the panel open on each thing, in memory
+alone, since a restart ends every private panel already; a pack and a factory reset forget it
+(`forget_open_panels`). As a newer panel is bound, it claims the older at once, before anything is
+awaited, so that no press or lapse of the older can win after; the older then closes by its own
+edit, saying it has been replaced (`REPLACED`), and one line naming both members records it
+(`_record_replaced`), with no lapse and no cancel. That close runs in the context the older panel
+was bound in, so that a log channel that cannot take the line warns the member whose panel it
+was, not the one whose command replaced it. A panel a press has claimed is left to its press.
+
+**A change that alters what a panel was drawn from closes it** with `close_open`, which hands its
+log lines back rather than posting them, since it is called inside a job.
+
 **A press claims the panel first** (`claim`). A second press, arriving before the first has closed
 the panel, is refused with a reply and recorded, and does nothing: two members cannot both decide.
 A lapse after a claim does nothing either; the press owns the panel's ending.
@@ -39,11 +54,13 @@ own as a `OneShotView`.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import aiohttp
 import discord
 
 from leaguebot.framework.models.change import ChangeOrigin
@@ -57,8 +74,10 @@ from leaguebot.framework.utils.league_server import LeagueView
 from leaguebot.framework.utils.log_lines import (
     abandoned_line,
     buttons_not_removed_line,
+    closed_line,
     record_abandoned,
     refuse,
+    replaced_line,
 )
 from leaguebot.framework.utils.member_names import member_named
 
@@ -67,9 +86,37 @@ log = logging.getLogger(__name__)
 ALREADY_ANSWERED = "ℹ️ This confirmation has already been answered."
 NOT_YOUR_ACTION = "⛔ Not your action."
 CONFIRMED = "✅ Confirmed. The outcome follows."
+REPLACED = "ℹ️ A newer confirmation has replaced this one. Nothing was done from this one."
 
 #: Replaces the panel's text and takes its buttons away, as `discord.Message.edit` takes them.
 PanelEdit = Callable[..., Awaitable[object]]
+
+#: The panel open on each thing, by what it is about.
+_OPEN: dict[str, OneShotView] = {}
+
+
+def forget_open_panels() -> None:
+    """Forget which panel is open on each thing, closing none: the league they belong to is
+    gone."""
+    _OPEN.clear()
+
+
+async def close_open(
+    about: str, text: str, *, by: str, because: str, detail: str
+) -> tuple[str, ...]:
+    """Close the unclaimed panel open on *about* with *text*, and return its log lines.
+
+    For a job that has changed what the panel was drawn from: a job never posts to the log
+    channel itself, so the lines are returned for its result. *by* names the member whose
+    command changed it, *because* that command, and *detail* goes beneath the line
+    (`closed_line`); `buttons_not_removed_line` follows where Discord refuses the edit or the
+    connection to it fails, so that a panel closed here is never left unrecorded. Returns none
+    where no panel is open on *about*, or a press has claimed it.
+    """
+    view = _OPEN.get(about)
+    if view is None or view._claimed:
+        return ()
+    return await view._close_for(text, by=by, because=because, detail=detail)
 
 
 class OneShotView(LeagueView):
@@ -82,12 +129,15 @@ class OneShotView(LeagueView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         lapse_detail: str,
         lapse_text: str | None = None,
         named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
         super().__init__(timeout=timeout)
+        self._about = about
+        self._opened_in: contextvars.Context | None = None
         self._change_queue = change_queue
         self._output_router = output_router
         self._member = member
@@ -116,7 +166,8 @@ class OneShotView(LeagueView):
             await asyncio.wait([self._open_noted])
 
     def bind(self, edit: PanelEdit) -> None:
-        """Bind the panel, once posted, to *edit*, the call that edits it, and note it open."""
+        """Bind the panel, once posted, to *edit*, the call that edits it, note it open, and
+        replace the older panel open on the same thing."""
         self._edit = edit
         if self._open_noted is None:
             self._open_noted = start_background(
@@ -135,6 +186,53 @@ class OneShotView(LeagueView):
                 ),
                 name="note a confirmation open",
             )
+        self._take_its_place()
+
+    def _take_its_place(self) -> None:
+        """Hold this panel as the one open on what it is about, and close the older one where
+        no press has claimed it."""
+        self._opened_in = contextvars.copy_context()
+        older = _OPEN.get(self._about)
+        _OPEN[self._about] = self
+        if older is None or older is self or older._claimed:
+            return
+        older._claimed = True
+        opened_in = older._opened_in
+        assert opened_in is not None  # kept by the `bind` that put it in the store
+        opened_in.run(
+            start_background,
+            older._close_replaced(self._named),
+            name="close a replaced confirmation",
+        )
+
+    async def _close_replaced(self, by: str) -> None:
+        """Close this panel, replaced by the one *by* opened, and record it, whatever the edit
+        raises."""
+        try:
+            try:
+                await self.show(None, REPLACED)
+            finally:
+                await self._record_replaced(by)
+        finally:
+            self.end()
+
+    async def _close_for(
+        self, text: str, *, by: str, because: str, detail: str
+    ) -> tuple[str, ...]:
+        """Close this panel with *text* for `close_open`, and return its log lines."""
+        self._claimed = True
+        lines = [closed_line(self._named, self._what, by=by, because=because, detail=detail)]
+        try:
+            try:
+                edited = await self._replace(None, text)
+            except (aiohttp.ClientError, OSError):  # a timeout is an OSError
+                log.warning("could not close the panel of %s in place", self._what, exc_info=True)
+                edited = False
+            if not edited:
+                lines.append(buttons_not_removed_line(self._named, self._what))
+        finally:
+            self.end()
+        return tuple(lines)
 
     async def claim(self, interaction: discord.Interaction) -> bool:
         """Claim the panel for the press *interaction*, True where it is the first.
@@ -181,6 +279,8 @@ class OneShotView(LeagueView):
         left no queue to ask an end in (a pack): the end is then never asked, whichever way the
         view ends after.
         """
+        if _OPEN.get(self._about) is self:
+            del _OPEN[self._about]
         self.stop()
         if note:
             self._note_ended()
@@ -242,6 +342,11 @@ class OneShotView(LeagueView):
             abandoned_line(self._named, self._what, lapsed=True, detail=self._lapse_detail)
         )
 
+    async def _record_replaced(self, by: str) -> None:
+        """Record in the log channel that the panel *by* opened has replaced this one; a panel
+        whose league may have no log channel records it elsewhere."""
+        await self._output_router.post_log(replaced_line(self._named, self._what, by=by))
+
 
 class ConfirmOrKeepView(OneShotView):
     """A private panel offering the act's button, or "Keep it", which keeps things as they are.
@@ -268,6 +373,7 @@ class ConfirmOrKeepView(OneShotView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
@@ -285,6 +391,7 @@ class ConfirmOrKeepView(OneShotView):
             lapse_text=lapse_text,
             named_as_panel=named_as_panel,
             timeout=timeout,
+            about=about,
         )
         self._kept_text = kept_text
         self._not_done_detail = not_done_detail
@@ -381,6 +488,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         question_kind: str,
         payload: dict[str, Any],
         confirm_label: str,
@@ -403,6 +511,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
             confirm_style=confirm_style,
             lapse_text=lapse_text,
             timeout=timeout,
+            about=about,
         )
         self._question_kind = question_kind
         self._payload = payload

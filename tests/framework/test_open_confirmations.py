@@ -227,7 +227,8 @@ being left behind; the open note's does not, since discarding it leaves no row."
 
     queue = _attach(env)
     view = Panel(change_queue=queue, output_router=env.bot.output_router,
-                 member=member(4242, "Admin"), what=WHAT, lapse_detail=DETAIL, timeout=120)
+                 member=member(4242, "Admin"), what=WHAT, lapse_detail=DETAIL, timeout=120,
+                 about="round.amend:3")
 
     async def drop_the_table() -> None:
         async with get_connection(env.db_path) as db:
@@ -280,7 +281,7 @@ async def test_a_stopped_note_for_a_panel_no_command_opened_is_named_as_the_pane
     queue = _attach(env)
     view = Panel(change_queue=queue, output_router=env.bot.output_router,
                  member=alex, what=panel, lapse_detail=DETAIL,
-                 named_as_panel=True, timeout=120)
+                 named_as_panel=True, timeout=120, about=panel)
 
     async def drop_the_table() -> None:
         async with get_connection(env.db_path) as db:

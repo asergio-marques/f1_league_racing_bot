@@ -10,10 +10,17 @@ empty the season's points table (#507).
 
 **The check, at the press and again when the change runs** (`check`), refuses in this order: the
 module is off; no live season, or not the season the changes were staged for; another approval of
-the season already in hand (the job it waits on is named); amendment mode off; a round amendment
-open in the season; the working copy out of order; the result unable to be published. A refusal at
-the press answers it at once; one found when the change runs updates its acknowledgement and the
-queue goes on.
+the season already in hand (the job it waits on is named); amendment mode off; the staged changes
+no longer those the panel listed; a round amendment open in the season; the working copy out of
+order; the result unable to be published. A refusal at the press answers it at once; one found
+when the change runs updates its acknowledgement and the queue goes on.
+
+**The approval installs only what its panel listed.** The press asks with the listed changes'
+lines, and `check` reads the staged changes again and refuses where they differ. A staging closes
+the open panel, and this holds what closing cannot: at the press, a staging saved while the panel
+was being drawn, or before the panel closed; as the change runs, a staging already past its own
+check when Approve was pressed. One still waiting ahead on the queue is itself refused, the
+approval then being in hand, so the save adds no check of its own for this.
 
 **Everything the approval writes is one job and the posts follow it** (architecture.md, "All or
 nothing in one step"), so that a fault leaves the season as it stood and a job that fails stops the
@@ -97,11 +104,13 @@ from leaguebot.results.services.review.review_posting import NAMES, display_name
 from leaguebot.results.services.points.season_points_service import (
     StagedPointsNotApprovable,
     install_staged_points_on,
+    staged_points_changes_on,
 )
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
 
 __all__ = [
     "KIND",
+    "already_approving_refusal",
     "approval_in_hand",
     "held_text",
     "points_amendment_change",
@@ -147,6 +156,10 @@ def held_text(row: Any) -> str:
     )
 
 
+NOT_AS_LISTED = (
+    "❌ The staged changes are no longer those this review listed. Nothing was approved. "
+    "Run `/results amend review` again."
+)
 NOTHING_CHANGED = (
     "Nothing was changed: the season keeps its points, the staged changes stay staged and "
     "amendment mode stays on. Run `/results amend review` again."
@@ -173,13 +186,22 @@ async def approval_in_hand(
     none is queued, running or stopped; 0 where every job is done and only its close is left.
 
     *excluding* leaves out the change with that id, so that the approval's own check does not find
-    itself. Read through core's `in_hand`: the check at the press, the staging commands and
-    `/results rounds amend` all ask it.
+    itself. Read through core's `in_hand`: the check at the press, `/results amend review`, the
+    staging commands and `/results rounds amend` all ask it.
     """
     for payload, job in await in_hand(db_path, [KIND], excluding=excluding):
         if payload.get("season_id") == season_id:
             return job or 0
     return None
+
+
+def already_approving_refusal(job: int) -> str:
+    """What a second approval, and `/results amend review`, are told while the season's approval is
+    in hand, naming the job it waits on (not named where only its close is left, *job* 0)."""
+    return (
+        f"⏳ This points amendment is already being approved{_job(job)}. If it has stopped, "
+        "press Retry or Discard on its notice in the log channel."
+    )
 
 
 def staging_refusal(season_number: int, job: int) -> str:
@@ -262,14 +284,15 @@ def points_amendment_change(
 
         job = await approval_in_hand(db_path, season_id, excluding=ctx.change_id)
         if job is not None:
-            return Verdict.refuse(
-                f"⏳ This points amendment is already being approved{_job(job)}. If it has "
-                "stopped, press Retry or Discard on its notice in the log channel."
-            )
+            return Verdict.refuse(already_approving_refusal(job))
 
         state = await get_amendment_state(db_path, season_id)
         if state is None or not state.amendment_active:
             return Verdict.refuse(MODE_OFF)
+        async with get_connection(db_path) as db:
+            staged = await staged_points_changes_on(db, season_id)
+        if list(staged.lines()) != list(ctx.payload["listed"]):
+            return Verdict.refuse(NOT_AS_LISTED)
 
         held = await open_amendment_in_season(db_path, season_id)
         if held is not None:

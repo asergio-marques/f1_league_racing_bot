@@ -744,6 +744,7 @@ class _ConfirmClearView(ConfirmOrKeepView):
             output_router=state.router,
             member=member,
             what=_clear_confirmation(state, "penalty"),
+            about=f"results.clear.penalties:{state.round_id}",
             confirm_label="🗑️ Clear and proceed with no penalties",
             kept_text="↩️ Kept. The staged penalties stand.",
             not_done_detail=self._KEPT,

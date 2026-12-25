@@ -20,6 +20,12 @@ positions earned; a fastest-lap change carries the one column it sets, `fl_point
 
 **The ordering warning is judged in the save,** on the table the change has just left staged, and
 never at the ask: a change ahead may have moved the table.
+
+**A save that changed something closes the season's open `/results amend review` panel**
+(`CLOSE_REVIEW`, one step after it): what the panel listed no longer stands. The panel says to run
+the review again (`REVIEW_CLOSED`) and the step hands the line naming both members back for the
+queue to post (`close_open`). A fault in it leaves the change saved and its reply as it was, and
+the panel over: its buttons may still show, and a press of one is answered as no longer in use.
 """
 
 from __future__ import annotations
@@ -29,10 +35,17 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.results.models.switch import SWITCH_KEY
-from leaguebot.framework.models.change import Verdict
+from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.core.models.season import SeasonStatus
-from leaguebot.framework.services.queue.change_types import CheckContext
-from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED, SAVE, Saved, Setting
+from leaguebot.framework.services.posting.one_shot_view import close_open
+from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
+from leaguebot.framework.services.queue.setting_change import (
+    NOTHING_SAVED,
+    SAVE,
+    After,
+    Saved,
+    Setting,
+)
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.results.models.points_config import SessionType
@@ -82,9 +95,44 @@ UNCOMMITTED = (
 #: other settings take the generic words.
 _PASTE_NOT_SAVED = "Nothing from the paste was saved. Paste it again to retry."
 
+#: The name of the step that closes the open review after a save that changed something.
+CLOSE_REVIEW = "close_review"
+
+#: What the review panel reads once a change to the staging or the mode has closed it.
+REVIEW_CLOSED = (
+    "ℹ️ The staged changes or amendment mode changed after this review was drawn, so it has "
+    "closed. Nothing has been approved. Run `/results amend review` again."
+)
+#: What the line recording that closing says beneath it.
+_REVIEW_CLOSED_DETAIL = "Nothing has been approved. Run /results amend review again."
+
 
 def _nothing_changed(reply: str) -> str:
     return f"ℹ️ {reply}"
+
+
+def _closing_the_review() -> After:
+    """The step closing the season's open review, saying the command that changed what it listed."""
+
+    async def run(ctx: StepContext) -> StepResult:
+        lines = await close_open(
+            amendment_mode_service.review_about(int(ctx.payload["season_id"])),
+            REVIEW_CLOSED,
+            by=ctx.named,
+            because=ctx.what,
+            detail=_REVIEW_CLOSED_DETAIL,
+        )
+        return StepResult(lines=lines)
+
+    return After(
+        step=Step(CLOSE_REVIEW, StepKind.ACT, run), fault_reply=lambda _payload, reply: reply
+    )
+
+
+def _then_close_the_review(saved: Saved) -> Saved:
+    """*saved* with the closing of the open review planned after it, which the change runs only
+    where the save changed something."""
+    return dataclasses.replace(saved, then=(PlannedStep(CLOSE_REVIEW),))
 
 
 def _session(payload: dict[str, Any]) -> SessionType:
@@ -166,7 +214,7 @@ def _amend_mode(modules: "ModuleService", seasons: "SeasonService") -> Setting:
         line = f"amendment mode: {'enabled' if active else 'disabled'}"
         if saved.changed:
             line = replaced(line, "disabled" if active else "enabled")
-        return dataclasses.replace(saved, details=(line,))
+        return _then_close_the_review(dataclasses.replace(saved, details=(line,)))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         active = bool(payload["active"])
@@ -188,6 +236,7 @@ def _amend_mode(modules: "ModuleService", seasons: "SeasonService") -> Setting:
         writes=(
             "season_amendment_state", "season_modification_entries", "season_modification_fl",
         ),
+        after={CLOSE_REVIEW: _closing_the_review()},
     )
 
 
@@ -206,7 +255,7 @@ def _amend_revert(modules: "ModuleService", seasons: "SeasonService") -> Setting
         saved = await amendment_mode_service.revert_on(db, int(payload["season_id"]))
         if not saved.changed:
             return dataclasses.replace(saved, details=("reason: nothing is staged",))
-        return saved
+        return _then_close_the_review(saved)
 
     def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         if not results[SAVE]["changed"]:
@@ -226,6 +275,7 @@ def _amend_revert(modules: "ModuleService", seasons: "SeasonService") -> Setting
         writes=(
             "season_amendment_state", "season_modification_entries", "season_modification_fl",
         ),
+        after={CLOSE_REVIEW: _closing_the_review()},
     )
 
 
@@ -264,8 +314,10 @@ def _amend_points(modules: "ModuleService", seasons: "SeasonService") -> Setting
         name = str(payload["config"])
         season_id = int(payload["season_id"])
         pairs = [(int(position), int(points)) for position, points in payload["pairs"]]
-        saved = await amendment_mode_service.stage_points_on(
-            db, season_id, name, session.value, pairs
+        saved = _then_close_the_review(
+            await amendment_mode_service.stage_points_on(
+                db, season_id, name, session.value, pairs
+            )
         )
         warnings = await amendment_mode_service.modification_ordering_warnings_on(
             db, season_id, name, session.value
@@ -354,6 +406,7 @@ def _amend_points(modules: "ModuleService", seasons: "SeasonService") -> Setting
         save=save,
         reply=reply,
         writes=("season_amendment_state", "season_modification_entries"),
+        after={CLOSE_REVIEW: _closing_the_review()},
         not_saved=lambda payload: _PASTE_NOT_SAVED if payload.get("bulk") else NOTHING_SAVED,
     )
 
@@ -408,7 +461,9 @@ def _amend_fastest_lap(modules: "ModuleService", seasons: "SeasonService") -> Se
             detail = fastest_lap_detail(
                 session, saved, fl_position_limit=int(payload["fl_position_limit"])
             )
-        return dataclasses.replace(saved, details=(f"config: {name}", detail))
+        return _then_close_the_review(
+            dataclasses.replace(saved, details=(f"config: {name}", detail))
+        )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         name = str(payload["config"])
@@ -451,6 +506,7 @@ def _amend_fastest_lap(modules: "ModuleService", seasons: "SeasonService") -> Se
         save=save,
         reply=reply,
         writes=("season_amendment_state", "season_modification_fl"),
+        after={CLOSE_REVIEW: _closing_the_review()},
     )
 
 

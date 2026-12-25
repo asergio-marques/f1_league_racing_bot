@@ -348,7 +348,8 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `results.setting.config_*` (seven), `results.setting.amend_*` (four), `results.setting.reserves` | the `/results config` and `/results amend` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
+| `results.setting.config_*` (seven), `results.setting.reserves` | the `/results config` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
+| `results.setting.amend_*` (four) | the `/results amend` commands that change a value | a `Setting`: **the value and its audit entry**; and, where the save changed something, the `After` step `close_review`, which closes the season's open review ("The points amendment's approval") |
 | `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands (results specification, "Assigning channels to divisions"; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
 | `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate (results specification, "Standings"); and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
@@ -533,6 +534,34 @@ approved on the league lane:
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
+
+### The points amendment's approval
+
+**Approve on `/results amend review` installs only what its panel listed** (results specification,
+"Changing points system mid-season"). `review_panel` hands back the panel's text and `listed`, the
+staged changes' lines, from the one read the diff is written from. The panel carries `listed` in its
+payload, and `points_amendment_change`'s check reads the staged changes again and refuses where they
+differ, at the press and as the change comes up to run. The save checks nothing more: a staging
+command is refused while the approval is in hand, and one still ahead on the queue is among those
+refused.
+
+**`/results amend review` is refused while an approval is in hand** (results specification,
+"Changing points system mid-season"), in the words a second press gets
+(`already_approving_refusal`). The command asks `approval_in_hand` once `review_panel` has returned
+and before anything is posted, so an approval pressed on an open review while the new one is drawn
+is caught; asked before the drawing, it would be missed. It asks ahead of the amendment-mode
+refusal, so that an approval whose save has already turned the mode off is still named as in hand. A
+press between that check and the post is the moment left, and that panel's approval is refused as any
+second one is.
+
+**A change to the staging or the mode closes the open panel** (results specification,
+"Changing points system mid-season"). Each of the four amendment settings (`amendment_settings`)
+plans one step after its save, `close_review`, only where the save changed something. It calls
+`close_open` on the season's review, whose key `review_about` alone forms, for the panel and the
+settings alike, and returns its lines. A fault in it leaves the change saved and its reply as it
+was, and the panel over: its buttons may still show, and a press of one is answered as no longer in
+use. *Rejected:* closing the panel with no check at the approval, which lets through a staging saved
+while the panel was being drawn, or one already past its own check when Approve was pressed.
 
 ### The recomputation path
 
@@ -735,7 +764,12 @@ cancel is recorded by `ConfirmOrKeepView`'s `_record_cancel`, or by the picker's
 lapse is recorded wherever the command that opened it is. No panel keeps a take-down of its own: an
 edit Discord refuses leaves the outcome standing and the base writes one line to the log channel.
 The two clear confirmations, which no command opened, are `named_as_panel`, so the log reads of them
-by the panel's own name.
+by the panel's own name. Each names what it is about: the config removal's the configuration, the
+amend review's the season, a clear confirmation's its stage and round, the session picker's the
+round. The picker stops on a Cancel, a lapse and a replacement as on a Continue, with its ticked
+sessions standing, so its command goes on only where Continue set `continued`. *Rejected:* going on
+wherever sessions are ticked and nothing says cancelled, which starts the amendment from a picker a
+newer one replaced.
 
 ### Posting and reposting a batch
 
@@ -1145,3 +1179,6 @@ Each is stated where it lives and pinned by the test named.
 | An amendment names its sessions as the round does, through `format_session_label` (wrapped by `label_of` or by `session_label`) wherever it speaks, never by the stored code | `label_of`'s docstring | `test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse` |
 | `/results rounds amend`'s session suggestions carry the round's own name as their value, mapped back through the round's format, so that a stored code names no session; the refusal itself is the results specification's, "Amending a submitted session" | `_amend_session_autocomplete`'s and `session_named`'s docstrings | the stored-code cases of `test_a_session_option_that_names_no_session_is_refused` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |
+| An approval of a points amendment installs only what its panel listed | `points_amendment_change`'s docstring | `test_the_press_is_refused_at_once_in_today_s_words` (staged since drawn), `test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on` |
+| `/results amend review` asks for an approval in hand once its panel is drawn, ahead of the amendment-mode refusal | `amend_review`'s docstring | `test_an_approval_pressed_while_another_review_is_drawn_refuses_that_review` (once drawn), `test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_job` (ahead of the mode's) |
+| The session picker's command goes on only on Continue | `_AmendSessionsView`'s docstring | `test_a_replaced_session_picker_starts_no_amendment_even_with_sessions_ticked` |

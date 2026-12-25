@@ -19,6 +19,8 @@ import pytest
 
 from leaguebot.core.cogs.season_cog import _ReviewPoster
 from leaguebot.framework.utils.hooks import AwaitedHook
+from tests.support.change_queue import REPLACED_PANEL, settle_background
+from tests.support.review_workflows import run_workflow
 from tests.support.setup_reads import hold_setup
 from tests.support.switches import answer_switch
 
@@ -577,28 +579,57 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
     assert await _prompt_rows(cog) == 1
 
 
+@pytest.mark.parametrize(
+    ("ending", "said"),
+    [
+        pytest.param(
+            "cancelled", "Nothing has been approved, and nothing has been saved.", id="cancelled"
+        ),
+        pytest.param(
+            "replaced", REPLACED_PANEL, id="replaced",
+        ),
+    ],
+)
 async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standing(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, ending, said
 ):
-    """Under test mode Alex presses Approve and cancels at the backup question: the question
-    itself tells him nothing has been approved or saved (#750), nothing of the season is asked of
-    the queue, and the review stands with its row, to be pressed again."""
+    """Under test mode Alex presses Approve and either cancels at the backup question, or leaves
+    it open while Sam's approval of the same season asks it again (#922). The question itself
+    tells Alex nothing has been approved or saved (#750), or that a newer confirmation has
+    replaced it; nothing of the season is asked of the queue; and the review stands with its row,
+    to be pressed again."""
+    from datetime import datetime, timedelta, timezone
+
     from leaguebot.core.services.seasons.season_review_workflows import BackupBeforeApprovalView
 
-    holder = {}
+    waiting = []
 
-    async def _cancelled(self):
-        await type(self).cancel(self, holder["press"], MagicMock())
+    async def _ended(self):
+        waiting.append(self)
+        if len(waiting) > 1:
+            # Sam's question, which nobody answers.
+            return True
+        if ending == "cancelled":
+            await type(self).cancel(self, press, MagicMock())
+        else:
+            await run_workflow(
+                "offer_backup_before_approving", cog.bot, sams,
+                deadline=datetime.now(timezone.utc) + timedelta(minutes=5),
+            )
+            await settle_background()
         return True
 
-    monkeypatch.setattr(BackupBeforeApprovalView, "wait", _cancelled)
+    monkeypatch.setattr(BackupBeforeApprovalView, "wait", _ended)
     view, cog, question = await _gated_view(tmp_path, monkeypatch, test_mode=True)
-    interaction = _gated_press(question)
-    holder["press"] = press = _gated_press(question)
+    # What the approval hands the question beside the bot's services: the season it is of.
+    cog.bot.season_id = 1
+    interaction, press, sams = (_gated_press(question) for _ in range(3))
+    sams.user.id, sams.user.display_name = 78, "Sam"
 
     await type(view).approve(view, interaction, MagicMock())
 
-    assert "Nothing has been approved, and nothing has been saved." in _closed_with(
+    assert len(waiting) == (2 if ending == "replaced" else 1)
+    assert said in _closed_with(
         press.response.edit_message, interaction.followup.send.return_value.edit
     )
     assert _season_kinds_asked(cog) == []

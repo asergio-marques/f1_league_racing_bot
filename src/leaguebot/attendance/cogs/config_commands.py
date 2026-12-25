@@ -62,6 +62,7 @@ class _ConfirmPenaltyChangeView(AskOnConfirmView):
             confirm_label="⚖️ Change the penalty",
             kept_text=f"↩️ Kept. {standing}",
             not_done_detail=standing,
+            about=question_kind,
         )
 
 

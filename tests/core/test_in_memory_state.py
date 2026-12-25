@@ -14,7 +14,7 @@ import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -26,9 +26,11 @@ from tests.support.change_queue import (
     built_bot,
     change_rows,
     league_double,
+    member,
     member_interaction,
     run_queue,
     seed_server,
+    settle_background,
     updated_reply,
 )
 
@@ -65,6 +67,10 @@ CLEARED = {
     # What became of each standing review's button, by its question's id: the reviews go with the
     # database a pack or a reset replaces, so no mark may outlive them (#439, 6b, C97).
     ("core/services/seasons/season_review_changes.py", "_PRESSES"),
+    # The one-decision panel open on each thing, by the round, season or setting it is about: a
+    # pack or a reset replaces the league those belong to, and the next league's ids start again
+    # from 1, so a panel of the old league may not be closed for the new one's (#922).
+    ("framework/services/posting/one_shot_view.py", "_OPEN"),
 }
 
 #: Stores the plan deletes, and the commit that deletes them: accounted for while they stand,
@@ -268,6 +274,35 @@ async def test_clearing_a_leagues_state_forgets_what_became_of_a_reviews_button(
     clear_in_memory_state(Hook(), queue=MagicMock())
 
     assert _PRESSES == {}
+
+
+async def test_clearing_a_leagues_state_forgets_the_panels_left_open():
+    """A confirmation is open on round 1 when the league's state is cleared. None is held open
+    afterwards, so a confirmation on round 1 of the league that follows closes nothing and logs
+    no replacement (#922)."""
+    from leaguebot.framework.services.posting.one_shot_view import _OPEN, OneShotView
+    from leaguebot.framework.utils.hooks import Hook
+
+    router = MagicMock(post_log=AsyncMock())
+    edits = []
+
+    def _open_on_round_1() -> None:
+        edits.append(AsyncMock())
+        OneShotView(
+            change_queue=MagicMock(ask=AsyncMock(return_value=1)), output_router=router,
+            member=member(4242, "Admin"), what="`/round cancel`",
+            lapse_detail="Nothing was changed.", about="round.cancel:1",
+        ).bind(edits[-1])
+
+    _open_on_round_1()
+    assert len(_OPEN) == 1
+    clear_in_memory_state(Hook(), queue=MagicMock())
+    assert _OPEN == {}
+
+    _open_on_round_1()
+    await settle_background()
+    assert not edits[0].await_args_list
+    router.post_log.assert_not_awaited()
 
 
 async def test_clearing_a_leagues_state_forgets_the_interactions_the_change_queue_holds(tmp_path):

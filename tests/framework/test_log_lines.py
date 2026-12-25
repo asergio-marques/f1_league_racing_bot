@@ -380,3 +380,34 @@ def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its
         *GROUPED,
     ]
     assert not [line for line in section if line.startswith(" ")], section
+
+
+# ── A confirmation closed by another member's command (#922) ──────────────
+
+_ALEX, _SAM = "`Alex` (<@1>)", "`Sam` (<@2>)"
+
+
+def test_a_replaced_confirmation_s_line_names_both_members():
+    """Alex's `/round cancel` confirmation is replaced by a newer one Sam opened: one line names
+    both, and beneath it says nothing was done from the older one."""
+    from leaguebot.framework.utils.log_lines import replaced_line
+
+    assert replaced_line(_ALEX, "`/round cancel`", by=_SAM) == (
+        "↪️ `/round cancel` started by `Alex` (<@1>) was replaced by a newer one from "
+        "`Sam` (<@2>)\n  Nothing was done from the older one."
+    )
+
+
+def test_a_confirmation_closed_by_another_command_s_line_names_both_members():
+    """Alex's `/results amend review` panel is closed by Sam's `/results amend session`: one line
+    names both members and both commands, with the detail given beneath it."""
+    from leaguebot.framework.utils.log_lines import closed_line
+
+    assert closed_line(
+        _ALEX, "`/results amend review`", by=_SAM, because="`/results amend session`",
+        detail="Nothing has been approved. Run /results amend review again.",
+    ) == (
+        "↪️ `/results amend review` started by `Alex` (<@1>) was closed by "
+        "`/results amend session` from `Sam` (<@2>)\n"
+        "  Nothing has been approved. Run /results amend review again."
+    )

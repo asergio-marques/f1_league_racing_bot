@@ -891,3 +891,48 @@ def test_each_round_import_describes_itself_as_a_placements_command(command, des
     description Discord shows a manager beside each says "(placements only)", not "(setup
     only)"."""
     assert getattr(RoundCog, command).description == description
+
+
+# ---------------------------------------------------------------------------
+# /round cancel run again (#922)
+# ---------------------------------------------------------------------------
+
+
+async def _two_round_cancels(tmp_path, first: int, second: int, *, second_user=None):
+    """The admin runs /round cancel on the round numbered *first*, then the admin, or *second_user*,
+    on the one numbered *second*, of a division holding rounds 5 and 6. Gives each command's panel
+    and interaction."""
+    rounds = [_round(5), _round(6)]
+    rounds[1].id = ROUND_ID + 1
+    cog = _make_cog(rounds=rounds)
+    cog.bot.db_path = await _migrated(tmp_path)
+    offered = []
+    for number, user in ((first, None), (second, second_user)):
+        interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
+        interaction.user = user or interaction.user
+        interaction.edit_original_response = AsyncMock()
+        await _cancel(cog, interaction, number=number)
+        await _settle()
+        offered.append((_offered(interaction)[1], interaction))
+    return offered
+
+
+async def test_a_round_cancel_run_again_for_the_same_round_replaces_the_older_panel(tmp_path):
+    """The admin runs /round cancel on round 5, then Sam does, neither answering: the admin's
+    panel closes in place saying a newer confirmation has replaced it, and Sam's stays live."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
+
+    (older, first), (newer, _second) = await _two_round_cancels(
+        tmp_path, 5, 5, second_user=another_manager())
+
+    assert_only_the_newer_stands(older, newer, first.edit_original_response)
+
+
+async def test_round_cancels_of_two_rounds_stay_open_side_by_side(tmp_path):
+    """The admin runs /round cancel on round 5 and then on round 6: they are different things, so
+    both panels stay live."""
+    from tests.support.change_queue import assert_both_stand
+
+    (one, first), (other, second) = await _two_round_cancels(tmp_path, 5, 6)
+
+    assert_both_stand(one, other, first.edit_original_response, second.edit_original_response)

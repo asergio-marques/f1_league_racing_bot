@@ -261,8 +261,10 @@ async def _review(
             "leaguebot.results.services.points.amendment_mode_service.get_amendment_state",
             new=AsyncMock(return_value=state),
         ), patch(
-            "leaguebot.results.services.points.amendment_mode_service.get_modification_store_diff",
-            new=AsyncMock(return_value=diff),
+            # The staged changes as the season's store gives them, one line of them: what the
+            # panel's diff is written from, and what it hands the approval as listed (#922).
+            "leaguebot.results.services.points.amendment_mode_service.staged_points_changes_on",
+            new=AsyncMock(return_value=SimpleNamespace(lines=lambda: (diff,))),
         ), patch(
             "leaguebot.results.services.points.amendment_mode_service.validate_modification_ordering",
             new=AsyncMock(return_value=panel_errors or []),
@@ -276,6 +278,11 @@ async def _review(
             # Attendance's warning reads the season's divisions, which the in-memory name holds
             # none of; the warning itself is pinned in test_points_ordering_warnings.py (#722).
             "leaguebot.results.services.points.amendment_mode_service._sanction_warning_on",
+            new=AsyncMock(return_value=[]),
+        ), patch(
+            # No approval of the season is in hand: the in-memory name holds no queue to read. The
+            # refusal while one is, is pinned in test_points_amendment_change.py (#922).
+            "leaguebot.results.services.points.points_amendment_change.in_hand",
             new=AsyncMock(return_value=[]),
         ):
             await undecorate(ResultsCog.amend_review)(cog, interaction)
@@ -479,7 +486,8 @@ async def test_the_panel_does_not_refuse_the_button():
 
 
 async def test_approving_asks_the_queue_for_the_season_s_approval():
-    """One ask, of the points approval's kind, naming the season by id and number, through
+    """One ask, of the points approval's kind, naming the season by id and number and the staged
+    changes the panel listed, so that nothing else is approved (#922), through
     the press of "📝 Approve the changes" and under the command's name. The panel itself reads
     "✅ Confirmed. The outcome follows.", with no buttons left (#750, #830)."""
     from leaguebot.results.services.points.points_amendment_change import KIND
@@ -491,7 +499,11 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 
     stubs["approve"].assert_awaited_once()
     call = stubs["approve"].await_args
-    assert call.args == (KIND, {"season_id": SEASON_ID, "season_number": 1})
+    kind, payload = call.args
+    assert kind == KIND
+    assert {**payload, "listed": list(payload.get("listed", []))} == {
+        "season_id": SEASON_ID, "season_number": 1, "listed": ["P1: 25 → 26"],
+    }
     assert call.kwargs["interaction"] is interaction.pressed_by
     assert call.kwargs["what"] == "`/results amend review`"
     assert panel_closings(interaction.pressed_by.response.edit_message) == [CONFIRMED]

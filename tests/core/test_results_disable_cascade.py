@@ -546,3 +546,22 @@ async def test_the_results_disable_hands_every_switched_on_module_to_the_table(
     [enabled] = handed
     assert {"weather", "attendance"} <= enabled
     assert "signup" not in enabled
+
+
+async def test_a_results_disable_asked_again_replaces_the_older_panel(tmp_path):
+    """Attendance is on beside results. The admin asks for the results module to be disabled,
+    then Sam does, neither answering: the admin's panel closes in place saying a newer confirmation
+    has replaced it, and Sam's stays live, both modules still on (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
+
+    db_path = await _make_db(tmp_path, attendance_enabled=True)
+    cog = await _make_cog(db_path, attendance_enabled=True)
+    ran = [_make_interaction(), _make_interaction()]
+    ran[1].user = another_manager()
+    for interaction in ran:
+        await cog._disable_results(interaction)
+    await _settle()
+
+    older, newer = (i.response.send_message.await_args.kwargs["view"] for i in ran)
+    assert_only_the_newer_stands(older, newer, ran[0].edit_original_response)
+    assert await _module_flags(db_path) == (1, 1, 1)

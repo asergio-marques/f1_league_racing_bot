@@ -414,6 +414,7 @@ class _AppealsConfirmClearView(ConfirmOrKeepView):
             output_router=state.router,
             member=member,
             what=_clear_confirmation(state, "appeals"),
+            about=f"results.clear.appeals:{state.round_id}",
             confirm_label="🗑️ Clear and proceed with no corrections",
             kept_text="↩️ Kept. The staged corrections stand.",
             not_done_detail=self._KEPT,

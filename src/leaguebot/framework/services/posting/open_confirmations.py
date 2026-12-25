@@ -18,14 +18,15 @@ is kept to tell the two apart (`ask_lapsed_at_start`, signed up as a core start-
 repeat check passes over: a note landing between two identical requests of a member leaves them one
 request, and the second is refused as a repeat.
 
-**Each is discardable, with no `on_fault` and no `on_check_fault`.** A fault stops the league's lane,
-as any job's does. A Discard of an open note loses at most the lapse line of one confirmation. A
-discarded end note leaves its row, which the next start records as lapsed though the confirmation
-was answered, and its stop notice says so (`DISCARD_MAY_LAPSE`). A discarded lapse job leaves its
-rows, since a Discard does not run its save, and the next start records them. The stop notice names
-the job in plain words, "recording that a confirmation opened", "recording that a confirmation ended" or "recording the confirmations left
-open at the last stop"; the first two for the confirmation's command, the member who opened it
-being the one the queue names as asking.
+**Each is discardable, with no `on_fault` and no `on_check_fault`.** A fault stops the league's
+lane, as any job's does. A Discard of an open note loses at most the lapse line of one confirmation.
+A discarded end note leaves its row, which the next start records as lapsed though the confirmation
+was answered, replaced or closed by a change, and its stop notice says so (`DISCARD_MAY_LAPSE`). A
+discarded lapse job leaves its rows, since a Discard does not run its save, and the next start
+records them. The stop notice names the job in plain words, "recording that a confirmation opened",
+"recording that a confirmation ended" or "recording the confirmations left open at the last stop";
+the first two for the confirmation's command, the member who opened it being the one the queue names
+as asking.
 
 **Rows live when a restore is swapped in are lost unrecorded**: the restored league brings back no
 open confirmation, and one open at the swap is never recorded as lapsed.
@@ -62,7 +63,8 @@ LAPSED_AT_START = "confirmation.lapsed_at_start"
 LAPSED_WHEN_STOPPED = "It lapsed when the bot stopped."
 
 #: What the end note's stop notice says of a Discard: the row stays, so the next start records the
-#: confirmation as lapsed though it was answered. A discarded open leaves no row, so says nothing.
+#: confirmation as lapsed though it was answered, replaced or closed by a change. A discarded open
+#: leaves no row, so says nothing.
 DISCARD_MAY_LAPSE = "Discarding it may make the next start record this confirmation as lapsed."
 
 #: What the stop notice calls the start-up's change: it covers every confirmation left open, so it

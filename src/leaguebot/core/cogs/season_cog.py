@@ -1199,6 +1199,7 @@ class SeasonCog(commands.Cog):
                 f"Nothing was {'cancelled' if act == 'cancel' else 'aborted'}. "
                 f"Run `/season {act}` again to start over."
             ),
+            about=f"{kind}:{payload['season_id']}",
         )
         await interaction.response.send_message(
             f"\u26a0\ufe0f {act.capitalize()} **season {season_number}**? {question} "

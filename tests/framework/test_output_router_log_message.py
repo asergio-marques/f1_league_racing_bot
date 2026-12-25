@@ -505,6 +505,39 @@ async def test_an_interaction_the_league_s_check_admits_is_the_one_its_lines_ans
     assert bot.interaction_channel.sent == []
 
 
+async def test_a_replaced_confirmation_s_line_is_told_to_the_member_who_opened_it(tmp_path):
+    """Admin's confirmation is open and Steward's command opens a newer one on the same thing,
+    while the log channel refuses every line. The line that Admin's was replaced records Admin's
+    confirmation, so Admin is told, once, that the log channel failed, and Steward is not; the
+    line is kept for later (#922)."""
+    from leaguebot.framework.services.posting.one_shot_view import OneShotView
+    from tests.support.change_queue import member, settle_background
+
+    db_path, bot = await _league(tmp_path)
+    _refusing_log(bot)
+    first = _interaction(bot)
+    second = _interaction(bot)
+    second.user = member(5151, "Steward", "Steward#0002")
+
+    async def command(interaction):
+        await _admitted(bot, interaction)
+        await interaction.response.send_message("Sure?", ephemeral=True)
+        OneShotView(
+            change_queue=MagicMock(ask=AsyncMock(return_value=1)),
+            output_router=bot.output_router, member=interaction.user, what="`/thing do`",
+            lapse_detail="Nothing was changed.", about="thing.do:7",
+        ).bind(interaction.edit_original_response)
+
+    await asyncio.create_task(command(first))
+    await asyncio.create_task(command(second))
+    await settle_background()
+
+    assert len(_warnings(first)) == 1
+    assert _warnings(second) == []
+    [kept] = await _pending(db_path)
+    assert "was replaced by a newer one" in str(kept)
+
+
 # ── A line the log channel cannot take is kept, whatever the cause ─────────────────────────────
 #
 # The core specification ("The record of what changed"): a line the log channel cannot take shall

@@ -1210,3 +1210,21 @@ async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     assert line.startswith("⌛ "), line
     _assert_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
     assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
+
+
+async def test_a_clear_confirmation_asked_again_replaces_the_older():
+    """Round 3's penalty review holds one staged penalty. Alex presses No Penalties / Confirm,
+    then Sam does, neither answering the question asked: Alex's closes in place saying a newer
+    confirmation has replaced it, Sam's stays live, and the penalty stays staged (#922)."""
+    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
+
+    state = _state(staged=[_penalty()])
+    first, second = _interaction(), _interaction()
+    second.user = another_manager()
+    state.bot.output_router = state.router = first.client.output_router
+
+    older, newer = await _clear_asked(state, first), await _clear_asked(state, second)
+    await settle_background()
+
+    assert_only_the_newer_stands(older, newer, first.edit_original_response)
+    assert len(state.staged) == 1

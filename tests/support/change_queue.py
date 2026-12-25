@@ -796,6 +796,12 @@ def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: s
     return person
 
 
+def another_manager() -> Any:
+    """Sam (user 78), a member other than whoever a test's own helper asks as, holding the league
+    admin role: who runs a confirming command after another manager left its panel open (#922)."""
+    return tier_member("admin", member_id=78, display_name="Sam", name="Sam#0002")
+
+
 def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | None = None) -> Any:
     """A member's interaction, not yet answered: its response, its edit of the message pressed,
     its edits and its follow-ups are recorded."""
@@ -882,6 +888,29 @@ def panel_closings(*edits: Any) -> list[str]:
         for call in edit.await_args_list
         if "view" in call.kwargs and call.kwargs["view"] is None
     ]
+
+
+#: What a one-shot panel reads once a newer one on the same thing has taken its place (#922).
+REPLACED_PANEL = (
+    "ℹ️ A newer confirmation has replaced this one. Nothing was done from this one."
+)
+
+
+def assert_only_the_newer_stands(older: Any, newer: Any, older_edit: Any) -> None:
+    """Of two one-shot panels opened on the same thing, the *older* has closed where it stood,
+    through *older_edit*, reading that a newer confirmation has replaced it, with no buttons, and
+    the *newer* is live (#922)."""
+    assert panel_closings(older_edit) == [REPLACED_PANEL]
+    assert older.is_finished()
+    assert not newer.is_finished()
+
+
+def assert_both_stand(first: Any, second: Any, *edits: Any) -> None:
+    """Two one-shot panels on different things are both live, neither closed through *edits*
+    (#922)."""
+    assert first is not second
+    assert not first.is_finished() and not second.is_finished()
+    assert panel_closings(*edits) == []
 
 
 def lapses_at_next_start(asked: Any) -> list[str]:

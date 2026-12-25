@@ -24,9 +24,11 @@ from leaguebot.results.services.points.amendment_settings import (
     AMEND_POINTS,
     AMEND_REVERT,
 )
-from leaguebot.results.services.points.amendment_mode_service import review_panel
+from leaguebot.results.services.points.amendment_mode_service import review_about, review_panel
 from leaguebot.results.services.points.points_amendment_change import (
     KIND as POINTS_AMENDMENT,
+    already_approving_refusal,
+    approval_in_hand,
     refuse_while_approval_in_hand,
 )
 from leaguebot.results.services.points.points_paste import bulk_refusal, parse_bulk_lines
@@ -64,8 +66,9 @@ class _AmendReviewView(AskOnConfirmView):
     """The amend review's panel: approve the staged changes, or keep them staged.
 
     The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`):
-    **📝 Approve the changes** closes the panel and asks the season's approval, and **Keep it**
-    and a lapse change nothing, are recorded and close it in place.
+    **📝 Approve the changes** closes the panel and asks the season's approval of the changes the
+    panel listed (*listed*), and **Keep it** and a lapse change nothing, are recorded and close it
+    in place.
 
     **A league admin's**, as the command that posts it is, and sent only to them. The panel is
     bound to the follow-up that carries it, so that its own text is what is replaced: the
@@ -82,6 +85,7 @@ class _AmendReviewView(AskOnConfirmView):
         output_router: OutputRouter,
         what: str,
         season: Season,
+        listed: tuple[str, ...],
     ) -> None:
         super().__init__(
             change_queue=change_queue,
@@ -89,7 +93,12 @@ class _AmendReviewView(AskOnConfirmView):
             member=member,
             what=what,
             question_kind=POINTS_AMENDMENT,
-            payload={"season_id": season.id, "season_number": season.season_number},
+            payload={
+                "season_id": season.id,
+                "season_number": season.season_number,
+                "listed": list(listed),
+            },
+            about=review_about(season.id),
             confirm_label="\U0001f4dd Approve the changes",
             kept_text=_AMEND_REVIEW_KEPT,
             not_done_detail=_NOTHING_APPROVED,
@@ -400,6 +409,13 @@ class PointsAmendCommands(ResultsSubgroup):
         cannot press, with no league admin able to see it either. Splitting the two would
         need the panel made public, on the model of the season-approval question, and that
         is a larger change than this one.
+
+        **Refused while an approval of the season's points is in hand**, posting no panel. It is
+        asked once the panel is drawn and before anything is posted, so that an approval pressed
+        on an open review while this one was drawn is caught, and ahead of the amendment-mode
+        refusal, so that an approval whose save has already turned the mode off is still named as
+        in hand. A press between that check and the post is the moment left: that panel's approval
+        is refused.
         """
         if not await self._module_gate(interaction):
             return
@@ -410,12 +426,16 @@ class PointsAmendCommands(ResultsSubgroup):
         if season is None:
             return
 
-        diff = await review_panel(
+        panel = await review_panel(
             self.bot.db_path, season, bot=self.bot, module_service=self.bot.module_service,
             attendance=self.bot.attendance_after_review,
             drawing=as_image_drawing(self.bot.image_drawing),
         )
-        if diff is None:
+        job = await approval_in_hand(self.bot.db_path, season.id)
+        if job is not None:
+            await refuse(interaction, already_approving_refusal(job), what=describe(interaction))
+            return
+        if panel is None:
             await refuse(
                 interaction, "\u274c Amendment mode is not active.", what=describe(interaction)
             )
@@ -427,10 +447,11 @@ class PointsAmendCommands(ResultsSubgroup):
             output_router=self.bot.output_router,
             what=describe(interaction),
             season=season,
+            listed=panel.listed,
         )
         # Nothing is cut (#722): a panel too long for one message goes in as many as it needs, the
         # buttons and the question on the last, which is the one the panel closes in place.
-        *earlier, last = chunk_message(f"{diff}\n\nApprove these changes? **Keep it** leaves them staged, with amendment mode still on.")
+        *earlier, last = chunk_message(f"{panel.text}\n\nApprove these changes? **Keep it** leaves them staged, with amendment mode still on.")
         for part in earlier:
             await interaction.followup.send(part, ephemeral=True)
         posted = await interaction.followup.send(
