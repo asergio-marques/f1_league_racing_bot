@@ -126,8 +126,6 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     ),
     pytest.param(
         SCOPE_ROUND, False, {4: 8104}, [8104], id="called off, invalidation notice alone out",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
     ),
     pytest.param(SCOPE_ROUND, True, {1: 8101}, [], id="not held, Phase 1 out"),
     pytest.param(SCOPE_DIVISION, False, {}, [], id="division, nothing out"),
@@ -139,16 +137,12 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     ),
     pytest.param(
         SCOPE_DIVISION, False, {4: 8104}, [8104], id="division, invalidation notice alone out",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
     ),
     pytest.param(
         SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
     ),
     pytest.param(
         SCOPE_SEASON, False, {4: 8104}, [8104], id="season, invalidation notice alone out",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
     ),
 ])
 async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_stands(
