@@ -144,7 +144,7 @@ class TestTeamList:
 
 
 # ---------------------------------------------------------------------------
-# /team lineup — the pictures of several divisions go out together
+# /team lineup — the pictures of several divisions go out ten to a message
 #
 # Which divisions are drawn, the refusal and the release of every picture drawn are
 # `lineups_for_command`'s, tested in `test_lineup_command.py`; the reply is the command's.
@@ -176,24 +176,43 @@ class TestTeamLineupSendsItsPictures:
         bot.image_drawing = drawing
         return TeamCog(bot), bot
 
-    async def test_the_pictures_of_every_division_go_out_in_one_message(self, tmp_path):
-        """Two divisions, both drawn: the two pictures go out in one message, which carries
-        nothing else: each picture names its own division (#929)."""
+    @pytest.mark.parametrize(
+        ("divisions", "messages", "public"),
+        [
+            pytest.param(2, [2], False, id="two"),
+            pytest.param(10, [10], False, id="ten"),
+            pytest.param(11, [10, 1], False, id="eleven"),
+            pytest.param(11, [10, 1], True, id="eleven_public"),
+            pytest.param(21, [10, 10, 1], False, id="twenty_one"),
+        ],
+    )
+    async def test_the_pictures_of_every_division_go_out_ten_to_a_message(
+        self, tmp_path, divisions, messages, public
+    ):
+        """Every division of the season is drawn, the season handing them over last tier first.
+        The pictures go out in tier order, ten to a message, the most Discord takes (#962), each
+        message seen as `public` asks and carrying nothing else: each picture names its own
+        division (#929). Every file is closed and every picture released."""
         from tests.support.lineup_drawing import LineupDrawingStub
 
-        divisions = [self._division(1, 1), self._division(2, 2)]
-        pngs = [self._artifact(tmp_path, 1), self._artifact(tmp_path, 2)]
+        tiers = range(1, divisions + 1)
+        pngs = [self._artifact(tmp_path, tier) for tier in tiers]
         drawing = LineupDrawingStub(
-            by_division={1: {"picture": pngs[0]}, 2: {"picture": pngs[1]}}
+            by_division={tier: {"picture": png} for tier, png in zip(tiers, pngs)}
         )
-        cog, _bot = self._cog_and_bot(divisions, drawing)
+        cog, _bot = self._cog_and_bot(
+            [self._division(tier, tier) for tier in reversed(tiers)], drawing
+        )
 
         interaction = _make_interaction()
-        await _unwrap(cog.team_lineup)(cog, interaction, division=None, public=False)
+        await _unwrap(cog.team_lineup)(cog, interaction, division=None, public=public)
 
-        interaction.followup.send.assert_awaited_once()
-        assert interaction.followup.send.await_args.args == ()
-        assert "content" not in interaction.followup.send.await_args.kwargs
-        assert [each.filename for each in interaction.followup.send.await_args.kwargs["files"]] == [
-            "lineup_template.png", "lineup_template.png"
-        ]
+        calls = interaction.followup.send.await_args_list
+        assert [len(call.kwargs["files"]) for call in calls] == messages
+        for call in calls:
+            assert call.args == () and "content" not in call.kwargs
+            assert call.kwargs["ephemeral"] is (not public)
+        files = [each for call in calls for each in call.kwargs["files"]]
+        assert [each.fp.name for each in files] == [str(png) for png in pngs]
+        assert all(each.fp.closed for each in files)
+        assert drawing.discarded == pngs

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from itertools import batched
 from typing import Any
 
 import discord
@@ -35,6 +36,7 @@ from leaguebot.utils.messages import as_written, chunk_message
 log = logging.getLogger(__name__)
 
 _MAX_MSG_LEN = 1900  # leave headroom below Discord's 2000 char limit
+_MAX_FILES_PER_MESSAGE = 10  # Discord refuses a message carrying more
 
 
 class TeamCog(commands.Cog):
@@ -507,9 +509,14 @@ class TeamCog(commands.Cog):
                         for path in lineups.paths
                     ]
                     try:
-                        # No text: each picture names its own division.
-                        await interaction.followup.send(files=files, ephemeral=not public)
-                        acknowledgement.sent()
+                        # No text: each picture names its own division. The acknowledgement is
+                        # gone with the first message: were a later one refused, taking it down
+                        # would delete the pictures already shown.
+                        for batch in batched(files, _MAX_FILES_PER_MESSAGE):
+                            await interaction.followup.send(
+                                files=list(batch), ephemeral=not public
+                            )
+                            acknowledgement.sent()
                         await self._tell_notices(interaction, section)
                         return
                     finally:
