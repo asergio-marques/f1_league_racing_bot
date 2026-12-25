@@ -10,7 +10,8 @@ SYNC IMPACT REPORT
 
   Modified sections :
     - Principle IV, Amendment invalidation: a round amended again while an earlier notice stands
-      and no forecast does has the notice replaced, the new one posted first; the notice promises
+      and no forecast does has the notice replaced, the new one posted first, save a mystery
+      round whose own notice is posted and which stays a mystery round; the notice promises
       an updated forecast only where one will follow, and is deleted once that forecast is posted
       or the round is cancelled.
 
@@ -6161,7 +6162,9 @@ The bot MUST post an invalidation notice to the division channel where any phase
 withdrawn. Where none has, it MUST NOT post one, the forecast the division holds being still the
 one that stands, save where the round is amended again while an earlier invalidation notice
 stands and no forecast of the round does: a new notice then MUST replace the earlier one, posted
-first and the earlier one deleted after. The notice MUST promise an updated forecast only where
+first and the earlier one deleted after. A mystery round whose own notice is posted, and which
+stays a mystery round, MUST be given none: that notice has told the division already. The notice
+MUST promise an updated forecast only where
 one will follow, and MUST be deleted once the updated forecast is posted or the round is
 cancelled. The division holds the latest phase that stands.
 
