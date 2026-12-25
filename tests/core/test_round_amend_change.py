@@ -856,7 +856,6 @@ async def test_no_second_invalidation_notice_is_posted_where_nothing_new_was_wit
     assert await _forecasts(league) == standing
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor deleted")
 @pytest.mark.parametrize("which, job, name", [
     pytest.param("replaced", "delete_forecast_part",
                  "deleting the earlier invalidation notice of **Pro**",
@@ -1254,14 +1253,8 @@ async def test_a_round_gone_when_the_amendment_runs_is_refused(tmp_path):
 
 
 @pytest.mark.parametrize("weather, attendance", [
-    pytest.param(True, True,
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#917: the invalidation notice is not deleted once "
-                     "the updated forecast is up"))),
-    pytest.param(True, False,
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#917: the invalidation notice is not deleted once "
-                     "the updated forecast is up"))),
+    pytest.param(True, True),
+    pytest.param(True, False),
     pytest.param(False, True),
     pytest.param(False, False),
 ], ids=["weather and attendance on", "weather on", "attendance on", "both off"])

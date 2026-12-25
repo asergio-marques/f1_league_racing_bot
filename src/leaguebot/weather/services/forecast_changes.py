@@ -14,8 +14,10 @@ for the forecasts' timers of a round armed again and for the phases the amendmen
   cleanup"). A phase whose earlier phase is not done plans the earlier phase first.
 - `post_forecast`: the forecast is posted, text composed when it is sent (`forecast_text`), the
   picture on the first try alone. Its record saves the message's id with the job's mark, and it
-  plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2). A
-  forecast Discord refuses, or whose forecast channel is unset, stops the queue (XIV.8).
+  plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2), then
+  of the invalidation notice where one stands, whichever phase or mystery round notice it posted.
+  A forecast Discord refuses, or whose forecast channel is unset, stops the queue (XIV.8),
+  nothing deleted.
 - `delete_forecast`: the deletion of one recorded forecast, whose record carries the forgetting
   of the row; a refusal stops the queue and keeps the row. It deletes the part the row names, and
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`
@@ -358,6 +360,13 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 )
                 found = await cursor.fetchone()
                 earlier = None if found is None else int(found["message_id"])
+            cursor = await db.execute(
+                "SELECT message_id FROM forecast_messages "
+                "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
+                (round_id, rnd.division.id, INVALIDATION_NOTICE),
+            )
+            found = await cursor.fetchone()
+            notice = None if found is None else int(found["message_id"])
         if not rnd.forecast_channel_id:
             raise pictured.carried_by(StepFailedOnDiscord(
                 f"**{rnd.division.name}** has no forecast channel set: set one with "
@@ -404,6 +413,12 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
             then = (PlannedStep(DELETE_FORECAST, {
                 "round_id": round_id, "division_id": rnd.division.id, "phase": phase - 1,
                 "message_id": earlier, "superseded": True,
+            }),)
+        if notice is not None:
+            # What the notice promised is up: it comes down after the forecast it follows.
+            then += (PlannedStep(DELETE_FORECAST, {
+                "round_id": round_id, "division_id": rnd.division.id,
+                "phase": INVALIDATION_NOTICE, "message_id": notice,
             }),)
         return StepResult(result=result, then=then, lines=pictured.lines, linked=pictured.linked)
 

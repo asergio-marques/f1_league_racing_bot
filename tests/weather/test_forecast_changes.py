@@ -505,7 +505,6 @@ async def test_a_superseded_forecast_discord_will_not_delete_stops_the_queue_kee
     assert list(await _forecasts(league)) == [2]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor deleted")
 @pytest.mark.parametrize("before, phase, mystery", [
     pytest.param((), 1, False, id="phase 1"),
     pytest.param((1, 2), 3, False, id="phase 3, superseding phase 2"),
@@ -535,7 +534,6 @@ async def test_an_invalidation_notice_is_deleted_by_a_job_once_the_updated_forec
     assert names[-len(deleted) - 1:] == ["post_forecast", *["delete_forecast"] * len(deleted)]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor deleted")
 async def test_an_updated_forecast_discord_refuses_leaves_the_invalidation_notice_up(tmp_path):
     """Round 3 has its invalidation notice (message 9304) up, and Discord refuses its phase 1
     forecast: the queue stops at the post, the notice still up with its record. Retried once
@@ -561,7 +559,6 @@ async def test_an_updated_forecast_discord_refuses_leaves_the_invalidation_notic
     assert await _forecasts(league) == {1: new}
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor deleted")
 async def test_an_invalidation_notice_discord_will_not_delete_stops_the_queue_keeping_its_record(
     tmp_path,
 ):
