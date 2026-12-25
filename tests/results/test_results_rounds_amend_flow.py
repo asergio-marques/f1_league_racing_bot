@@ -331,9 +331,6 @@ ROUND_NAMES = [
 ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#949: the interaction channel is not told a paste failed validation",
-)
 @pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
 async def test_a_paste_that_fails_validation_writes_nothing(
     tmp_path, monkeypatch, round_format, named,
@@ -378,10 +375,6 @@ RACE_PASTE_MAX_NO_LAP = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#949: the interaction channel is not told a fastest-lap override was refused",
-)
 @pytest.mark.parametrize(
     ("paste", "told"),
     [

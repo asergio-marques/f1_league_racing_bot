@@ -483,9 +483,6 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
     assert await _winner(league) == LEWIS
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#949: a Retry that deletes the channel tells the interaction channel nothing",
-)
 async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment_s_lane(
     tmp_path, monkeypatch,
 ):
