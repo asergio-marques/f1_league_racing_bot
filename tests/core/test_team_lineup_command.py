@@ -656,6 +656,51 @@ async def test_a_public_lineup_refused_is_told_to_the_manager_alone(tmp_path, re
         assert text == told
 
 
+async def test_a_later_message_refused_leaves_the_pictures_already_shown(tmp_path):
+    """A season of eleven divisions, each drawn, is asked for publicly, and Discord refuses the
+    second message, the eleventh division's (#962). The first ten pictures stay in the channel:
+    they are what the public acknowledgement became, so it is not deleted. The manager alone is
+    told of the fault, and every picture is handed back to be released, its file closed."""
+    from leaguebot.framework.utils.interaction_errors import describe, report_failure
+
+    tiers = range(1, 12)
+    pngs = {tier: tmp_path / f"lineup_{tier}.png" for tier in tiers}
+    for png in pngs.values():
+        png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    drawing = LineupDrawingStub(by_division={tier: {"picture": pngs[tier]} for tier in tiers})
+    cog = _make_cog(
+        divisions=[_division(tier, f"Division {tier}", tier) for tier in tiers], drawing=drawing
+    )
+    interaction = _interaction()
+    interaction.command = SimpleNamespace(qualified_name="team lineup")
+    interaction.client = SimpleNamespace(output_router=None)
+    send = interaction.followup.send.side_effect
+    handed = []
+
+    async def _refuse_the_second(content=None, **kwargs) -> None:
+        handed.extend(kwargs.get("files", []))
+        if len(kwargs.get("files", [])) == 1:
+            raise discord.HTTPException(
+                MagicMock(status=500, reason="Internal Server Error"), "Discord is down"
+            )
+        await send(content, **kwargs)
+
+    interaction.followup.send.side_effect = _refuse_the_second
+
+    with pytest.raises(discord.HTTPException) as refused:
+        await _lineup(cog, interaction, public=True)
+    # As the command tree answers a command that fails.
+    await report_failure(interaction, refused.value, what=describe(interaction))
+
+    assert interaction.deleted_after is None, interaction.shown
+    [(_pictures, first_alone), (told, told_alone)] = interaction.shown
+    assert first_alone is False
+    assert told.startswith("❌ `/team lineup` stopped on a fault in the bot"), told
+    assert told_alone is True
+    assert len(handed) == 11 and all(each.fp.closed for each in handed)
+    assert drawing.discarded == list(pngs.values())
+
+
 async def test_the_lineup_names_each_team_by_its_full_name():
     """A team is shown by its full name and typed by its shorthand (#381)."""
     cog = _make_cog(
