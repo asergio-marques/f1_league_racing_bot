@@ -224,6 +224,7 @@ class ConfirmCloseView(AskOnConfirmView):
             kept_text="\u21a9\ufe0f Kept. Signups remain open.",
             not_done_detail=self._STAYS_OPEN,
             timeout=300,
+            about="signup.close",
         )
 
 

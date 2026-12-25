@@ -122,6 +122,7 @@ class PortraitTimeConfirm(AskOnConfirmView):
                 "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
                 f"Run `{DAILY_TOGGLE}` again to enable them."
             ),
+            about=DAILY_PORTRAITS,
         )
 
 

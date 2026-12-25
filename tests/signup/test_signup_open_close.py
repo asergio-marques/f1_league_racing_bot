@@ -1105,7 +1105,6 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_close_run_again_replaces_the_older_confirmation(tmp_path):
     """A driver is mid-signup and Manager runs `/signup close`, then Sam does, neither answering:
     Manager's confirmation closes in place saying a newer one has replaced it, Sam's stays live,

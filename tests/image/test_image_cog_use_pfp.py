@@ -460,7 +460,6 @@ async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_do
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 @pytest.mark.parametrize("time", ["19:00", "20:30"])
 async def test_the_daily_portraits_asked_again_replace_the_older_confirmation(time, tmp_path):
     """Race Control submits 19:00 and answers nothing, and Sam submits the form, for 19:00 or for

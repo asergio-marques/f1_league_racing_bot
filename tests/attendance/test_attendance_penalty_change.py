@@ -860,10 +860,8 @@ async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recor
 
 
 @pytest.mark.parametrize(("command", "value"), [
-    pytest.param("no-show-penalty", 4, id="same-penalty-same-value", marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
-    pytest.param("no-show-penalty", 6, id="same-penalty-another-value", marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param("no-show-penalty", 4, id="same-penalty-same-value"),
+    pytest.param("no-show-penalty", 6, id="same-penalty-another-value"),
     pytest.param("absent-penalty", 4, id="another-penalty"),
 ])
 async def test_a_penalty_change_asked_again_replaces_only_the_same_penalty_s_panel(
