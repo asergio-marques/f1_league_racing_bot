@@ -247,13 +247,14 @@ class ApproveView(LeagueView):
 
         A press that went through has taken the review down (its own work asks that first). One
         refused or cancelled leaves it standing, to be pressed again within its five minutes,
-        unless those ran out meanwhile or the season has changed since the review, for which it
-        ends as an expired one does, the press having recorded its own outcome. A press refused
-        because an approval is in hand says nothing of the season, but where the review's timer
-        fired while it was worked, the review is taken down as expired all the same: the timer
-        left that to the press, and nothing else would take it down. One that raised
-        leaves the review up, marked, and, where the five minutes ran out meanwhile, takes it down
-        now, its lapse saying an earlier press failed and may have been partly done.
+        unless those ran out meanwhile, for which it ends as an expired one does, or the season
+        has changed since the review, for which it is closed, its notice saying so; either way the
+        press has recorded its own outcome. A press refused because an approval is in hand says
+        nothing of the season, but where the review's timer fired while it was worked, the review
+        is taken down as expired all the same: the timer left that to the press, and nothing else
+        would take it down. One that raised leaves the review up, marked, and, where the five
+        minutes ran out meanwhile, takes it down now, its lapse saying an earlier press failed and
+        may have been partly done.
         """
         press = _Press()
         try:
@@ -343,7 +344,7 @@ class ApproveView(LeagueView):
         backup question, leaves the review and its button standing, to be pressed again within
         its five minutes, as a press that fails on a fault does (the core specification's
         "Confirming placements"). One refused because the season has changed since the review
-        ends it as an expired one does. Only a press whose approval the queue accepts takes the
+        closes it, its notice saying so. Only a press whose approval the queue accepts takes the
         review down, which the approval itself asks for, just before it asks for the approval.
         """
         await self._answer_at_once(interaction)

@@ -267,7 +267,6 @@ async def test_an_expired_take_down_posts_the_expiry_notice_pinging_the_reviewer
         assert PLACEMENTS in _log(standing) and "Alex" in _log(standing)
 
 
-@pytest.mark.xfail(strict=True, reason="#940: the job is still named as telling of an expiry")
 async def test_a_closed_notice_discord_refuses_is_named_as_such_in_the_stop(standing):
     """The season has changed since Alex's review and the bot asks for it to be taken down,
     refused. The review is deleted, but Discord refuses the notice that takes its place in channel

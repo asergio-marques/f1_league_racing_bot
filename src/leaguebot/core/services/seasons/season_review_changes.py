@@ -47,8 +47,10 @@ partly done). Its jobs are:
   leaving them for deletion by hand. A channel the cache lacks, as it does at a restart, is
   fetched from Discord before it is taken to be gone;
 - `post_expiry`, but where the review was confirmed: the notice pinging the reviewer alone and
-  naming the command to run again. A channel that is gone is nothing to tell. It also reads the
-  reviewer's name, as a save waits on no second connection;
+  naming the command to run again. It says the review expired (`expired`, `late`), expired while
+  the bot was restarting (`restart`), or was closed because the season has changed (`refused`). A
+  channel that is gone is nothing to tell. It also reads the reviewer's name, as a save waits on no
+  second connection;
 - `forget`, a save: the `season_review_prompts` row goes, and, but where the review was confirmed
   or its end is the refusal's (`refused`, `late`), the log line records the review's lapse, naming
   the reviewer.
@@ -59,8 +61,8 @@ partly done). Its jobs are:
 
 A job that fails stops the queue (core specification, "How a change is carried out").
 
-Nothing is posted with a mention: a review names people, it does not summon them (the expiry
-notice alone pings, and the reviewer alone).
+Nothing is posted with a mention: a review names people, it does not summon them (the notice of an
+expired or closed review alone pings, and the reviewer alone).
 """
 
 from __future__ import annotations
@@ -338,6 +340,11 @@ def season_review_take_down_change() -> ChangeType:
                 f"⏱️ <@{reviewer}> your review expired while the bot was restarting and can no "
                 f"longer be answered. Run `{review}` again."
             )
+        elif payload["ending"] == REFUSED:
+            text = (
+                f"⛔ <@{reviewer}> your review was closed because the season has changed. "
+                f"Run `{review}` again."
+            )
         else:
             text = (
                 f"⏱️ <@{reviewer}> your review has expired and can no longer be answered. "
@@ -416,7 +423,10 @@ def season_review_take_down_change() -> ChangeType:
         return f"deleting the review's messages from <#{ctx.step_payload['channel_id']}>"
 
     async def describe_expiry(ctx: StepContext) -> str:
-        return f"telling <@{ctx.step_payload['reviewer_id']}> their review expired"
+        told = f"telling <@{ctx.step_payload['reviewer_id']}> their review"
+        if ctx.step_payload["ending"] == REFUSED:
+            return f"{told} was closed because the season has changed"
+        return f"{told} expired"
 
     async def describe_forget(ctx: StepContext) -> str:
         return f"forgetting the review of <@{ctx.step_payload['reviewer_id']}>"

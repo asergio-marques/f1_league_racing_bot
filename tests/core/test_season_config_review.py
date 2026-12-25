@@ -573,7 +573,6 @@ async def test_a_confirmation_that_goes_through_takes_the_review_down(tmp_path, 
     assert [line for line in league.bot.log_channel.sent if line.startswith("⌛")] == []
 
 
-@pytest.mark.xfail(strict=True, reason="#940: the notice still says the review expired")
 async def test_confirming_one_review_ends_another_of_the_same_season_when_pressed(
     tmp_path, monkeypatch
 ):

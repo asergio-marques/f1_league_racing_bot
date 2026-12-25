@@ -324,7 +324,6 @@ async def test_a_press_is_deferred_privately_before_its_checks_run(
     assert answered_when == {"workflow": True}, answered_when
 
 
-@pytest.mark.xfail(strict=True, reason="#940: the notice still says the review expired")
 @pytest.mark.parametrize("kind,label,review,helper,verb", _BUTTONS)
 async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     tmp_path, monkeypatch, kind, label, review, helper, verb
@@ -374,7 +373,6 @@ async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     assert not any("lapsed" in line for line in _queue_lines(env)), _queue_lines(env)
 
 
-@pytest.mark.xfail(strict=True, reason="#940: the notice still says the review expired")
 @pytest.mark.parametrize("kind,label,review,helper,verb", _BUTTONS)
 async def test_a_press_that_does_not_go_through_once_the_season_changed_closes_the_review(
     tmp_path, monkeypatch, kind, label, review, helper, verb
