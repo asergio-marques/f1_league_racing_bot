@@ -1551,6 +1551,7 @@ async def _ask_amend_reports(league: ReviewLeague, *, staged: Any = None,
             "division_id": DIVISION_ID,
             "session_types": list(sessions),
             "staged": [item.to_payload() for item in staged],
+            "appeals": [],
             "pardons": [],
             "prompt_message_id": AMEND_PROMPT,
             "approval_message_id": AMEND_APPROVAL,
@@ -1919,7 +1920,8 @@ async def test_each_approve_control_of_an_amendment_asks_its_stage_of_the_queue(
     Lewis's 5-second report staged, or on its appeals stage, a 10-second correction for Max staged.
     The press asks the queue for that stage's change, with the round, the division, the amended
     sessions and what is staged in its payload, and Alex is answered at once that it is under way,
-    with its job number. The report stage's Approve is pressed on its approval message."""
+    with its job number. The report stage's Approve is pressed on its approval message, and carries
+    the upheld appeal the race already has, Max's 10 seconds, on to the appeals stage (#946)."""
     from leaguebot.results.services.review.penalty_review_views import ApprovalView
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import PenaltyReviewState
@@ -1933,6 +1935,7 @@ async def test_each_approve_control_of_an_amendment_asks_its_stage_of_the_queue(
     )
     if stage == "reports":
         state.staged = [league_penalty(LEWIS)]
+        state.staged_appeals = [_correction()]
         state.prompt_message_id = AMEND_PROMPT
         state.approval_message_id = AMEND_APPROVAL
         view: Any = ApprovalView(state=state)
@@ -1959,6 +1962,8 @@ async def test_each_approve_control_of_an_amendment_asks_its_stage_of_the_queue(
     assert payload["division_id"] == DIVISION_ID
     assert payload["session_types"] == ["FEATURE_RACE"]
     assert payload["staged"] == staged
+    if stage == "reports":
+        assert payload["appeals"] == [_correction().to_payload()]
     answered = acknowledgement(interaction)
     assert answered.startswith("⏳")
     assert "job #" in answered

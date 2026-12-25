@@ -879,7 +879,7 @@ async def test_the_sweep_skips_an_amendment_whose_stage_is_in_hand(tmp_path):
     await league.bot.change_queue.ask(
         "results.amendment.reports.approve",
         {"round_id": league_of.ROUND_ID, "division_id": league_of.DIVISION_ID,
-         "session_types": ["FEATURE_RACE"], "staged": [], "pardons": [],
+         "session_types": ["FEATURE_RACE"], "staged": [], "appeals": [], "pardons": [],
          "prompt_message_id": None, "approval_message_id": None},
         interaction=member_interaction(league.bot), what="✅ Approve on the amendment's reports",
     )

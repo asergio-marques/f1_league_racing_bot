@@ -169,9 +169,10 @@ def _manager(league: ReviewLeague) -> Any:
     )
 
 
-async def _approve_reports(league: ReviewLeague, *, staged: Any = None) -> Any:
+async def _approve_reports(league: ReviewLeague, *, staged: Any = None, appeals: Any = ()) -> Any:
     """Press Approve on the amendment's report stage as the league manager Alex, with Lewis's
-    5-second report kept (or *staged*); the queue is not yet run. Gives Alex's interaction."""
+    5-second report kept (or *staged*) and the upheld *appeals* the sessions already carry; the
+    queue is not yet run. Gives Alex's interaction."""
     staged = [penalty(LEWIS)] if staged is None else staged
     interaction = _manager(league)
     await league.bot.change_queue.ask(
@@ -181,6 +182,7 @@ async def _approve_reports(league: ReviewLeague, *, staged: Any = None) -> Any:
             "division_id": DIVISION_ID,
             "session_types": ["FEATURE_RACE"],
             "staged": [report.to_payload() for report in staged],
+            "appeals": [appeal.to_payload() for appeal in appeals],
             "pardons": [],
             "prompt_message_id": AMEND_PROMPT,
             "approval_message_id": AMEND_APPROVAL,
@@ -374,12 +376,13 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     """Round 3 is under an amendment in channel 705, its report stage awaiting approval, and
     Discord refuses the amendment's appeals prompt. Alex approves the report stage: the approval
     finishes on the league lane, its stage recorded; the amendment's lane, not the league's, stops
-    at the appeals prompt's post. Retry on the amendment's lane posts it."""
+    at the appeals prompt's post. Retry on the amendment's lane posts it, still listing the upheld
+    appeal the race already carried, 5 seconds off Lewis's time (#946)."""
     lane = f"channel:{AMEND_CHANNEL}"
     league = await _amend_league(tmp_path)
     league.channel(AMEND_CHANNEL).fail_when = is_appeals_prompt
 
-    await _approve_reports(league)
+    await _approve_reports(league, appeals=[penalty(LEWIS, -5)])
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path, "league") is None
@@ -395,7 +398,9 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     await retry_job(league.bot, lane=lane)
 
     assert await stopped_job(league.db_path) is None
-    assert len(_amend_appeals_prompts(league)) == 1
+    [prompt] = _amend_appeals_prompts(league)
+    posted = league.channel(AMEND_CHANNEL).messages[prompt]
+    assert posted.view.state.staged_appeals == [penalty(LEWIS, -5)]
 
 
 @pytest.mark.parametrize("round_format, is_sprint", [
@@ -1760,6 +1765,123 @@ async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whol
                and json.loads(row["payload"])["channel_id"] == AMEND_CHANNEL]
     assert [sorted(job["message_ids"]) for job in deletes] == [sorted(parts)]
     assert [sorted(call) for call in amend.bulk_calls] == [sorted(parts)]
+
+
+# ---------------------------------------------------------------------------
+# The upheld appeals the amended session already carries (#946)
+# ---------------------------------------------------------------------------
+
+#: When member 78 upheld Lewis's appeal: before the amendment, whose clock gives NOW.
+APPEAL_UPHELD_AT = (NOW - timedelta(days=2)).isoformat()
+
+
+async def _amend_a_session_with_an_appeal(tmp_path: Any) -> tuple[ReviewLeague, Any]:
+    """Round 3 under an amendment of its race, which Lewis won by a second from Max on the
+    corrected classification. The race carries one report, 5 seconds for Lewis, and one upheld
+    appeal, 5 seconds off his time, decided by member 78 two days ago; as in production, the
+    appeal has a row in `penalty_records` too. The amendment's report stage is put up by its own
+    job. Gives the league and the report stage's view."""
+    league = await _amend_league(tmp_path)
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM penalty_records")
+        lewis = (await (await db.execute(
+            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (LEWIS,)
+        )).fetchone())["id"]
+        for seconds, description, author, when in (
+            (5, "Corner cutting", "77", NOW.isoformat()),
+            (-5, "Racing incident", "78", APPEAL_UPHELD_AT),
+        ):
+            await db.execute(
+                "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
+                "description, justification, applied_by, applied_at) "
+                "VALUES (?, 'TIME', ?, ?, 'Onboard footage', ?, ?)",
+                (lewis, seconds, description, author, when),
+            )
+        await db.execute(
+            "INSERT INTO appeal_records (race_result_id, status, penalty_type, time_seconds, "
+            "description, justification, submitted_by, submitted_at) "
+            "VALUES (?, 'UPHELD', 'TIME', -5, 'Racing incident', 'Onboard footage', '78', ?)",
+            (lewis, APPEAL_UPHELD_AT),
+        )
+        await db.commit()
+    await league.bot.change_queue.ask(
+        "results.amend.prompt",
+        {
+            "stage": "reports", "round_id": ROUND_ID, "division_id": DIVISION_ID,
+            "channel_id": AMEND_CHANNEL, "session_types": ["FEATURE_RACE"],
+            "round_number": 3, "division_name": "Pro",
+        },
+        interaction=_manager(league),
+        what="the stage-two prompt of round 3's amendment",
+    )
+    await run_queue(league.bot)
+    [reports] = [message.view for message in league.channel(AMEND_CHANNEL).messages.values()
+                 if type(message.view).__name__ == "PenaltyReviewView"]
+    return league, reports
+
+
+async def _appeal_rows(league: ReviewLeague) -> list[tuple[Any, ...]]:
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(
+            "SELECT r.driver_user_id, a.time_seconds, a.description, a.justification, "
+            "a.submitted_by, a.submitted_at FROM appeal_records a "
+            "JOIN race_session_results r ON r.id = a.race_result_id"
+        )
+        return [tuple(row) for row in await cursor.fetchall()]
+
+
+async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_path):
+    """Results spec, amendment: "A stage approved without change shall leave the round's decisions
+    exactly as they stood". Alex presses Approve on the report stage, then on the appeals stage,
+    changing nothing. The appeals stage lists Lewis's upheld appeal, and the round keeps it once,
+    with its text, its author and its time; his report's 5 seconds and his appeal's both count, so
+    he still wins from Max, whom the report alone would have put ahead."""
+    league, reports = await _amend_a_session_with_an_appeal(tmp_path)
+
+    await reports.approve_btn.callback(_manager(league))
+    await run_queue(league.bot)
+
+    [prompt] = _amend_appeals_prompts(league)
+    message = league.channel(AMEND_CHANNEL).messages[prompt]
+    assert "Staged Corrections (1)" in message.content
+    assert "**-5s**" in message.content
+    assert (await race_rows(league.db_path))[MAX]["finishing_position"] == 1
+
+    await message.view.approve_btn.callback(_manager(league))
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert await _appeal_rows(league) == [
+        (LEWIS, -5, "Racing incident", "Onboard footage", "78", APPEAL_UPHELD_AT)
+    ]
+    rows = await race_rows(league.db_path)
+    assert rows[LEWIS]["postrace_time_penalties_ms"] == 5000
+    assert rows[LEWIS]["appeal_time_penalties_ms"] == -5000
+    assert [rows[LEWIS]["finishing_position"], rows[MAX]["finishing_position"]] == [1, 2]
+
+
+async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(tmp_path):
+    """Results spec, amendment: "a decision removed in the stage is removed from the round". Alex
+    approves the report stage, removes Lewis's upheld appeal in the appeals stage and approves it
+    with nothing staged: the round holds no appeal, and Lewis's report alone counts."""
+    league, reports = await _amend_a_session_with_an_appeal(tmp_path)
+    await reports.approve_btn.callback(_manager(league))
+    await run_queue(league.bot)
+    [prompt] = _amend_appeals_prompts(league)
+    view = league.channel(AMEND_CHANNEL).messages[prompt].view
+    [remove] = [item for item in view.children if item.custom_id == "ar_remove_0"]
+
+    await remove.callback(_manager(league))
+    await run_queue(league.bot)
+    assert view.state.staged_appeals == []
+    await _approve_appeals(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert await _appeal_rows(league) == []
+    rows = await race_rows(league.db_path)
+    assert rows[LEWIS]["appeal_time_penalties_ms"] == 0
+    assert [rows[LEWIS]["finishing_position"], rows[MAX]["finishing_position"]] == [2, 1]
 
 
 # ---------------------------------------------------------------------------
