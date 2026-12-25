@@ -22,8 +22,8 @@ def normalise(text: str) -> str:
     trailing underscores.
 
         ``India Motorsport`` → ``india_motorsport``
-        ``São Paulo``       → ``sao_paulo``
-        ``Emilia-Romagna``  → ``emilia_romagna``
+        ``São Paulo``        → ``sao_paulo``
+        ``Emilia-Romagna``   → ``emilia_romagna``
 
     Total and pure: any string in, a string out. A datum of nothing but punctuation
     normalises to the empty string, which resolves to no file — handled by the caller as
