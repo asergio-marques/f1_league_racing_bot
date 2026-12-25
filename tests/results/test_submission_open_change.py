@@ -170,8 +170,6 @@ async def test_the_round_moves_off_not_run_in_the_open_s_save(tmp_path):
             if row["kind"] == "results.review.open"] == []
 
 
-NO_LINEUP = "#947: a round keeps no lineup of the seats held as it started"
-
 
 async def _lineup(league: SeasonLeague) -> dict[int, str]:
     """Round 3's lineup: each driver's account and the team it gives them."""
@@ -185,7 +183,6 @@ async def _lineup(league: SeasonLeague) -> dict[int, str]:
     }
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_starting_a_round_records_its_lineup_in_the_same_save(tmp_path):
     """Lewis and Max hold confirmed seats at Ferrari in Pro as round 3 starts. The save that moves
     the round off NOT_RUN records its lineup: while a fault refuses the lineup's rows the queue
@@ -208,7 +205,6 @@ async def test_starting_a_round_records_its_lineup_in_the_same_save(tmp_path):
     assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari"}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone(tmp_path):
     """Round 3 starts with Lewis and Max at Ferrari, its submission open. Max then loses his seat,
     and the bot restarts mid-submission: results' recovery clears the submission and opens it

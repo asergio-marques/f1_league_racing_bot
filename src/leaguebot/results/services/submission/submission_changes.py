@@ -2,7 +2,8 @@
 
 A round's start timer asks the queue, as the bot, for this change. Its jobs move the round off
 NOT_RUN (`start_round`, written through core's season service so that results writes no `rounds`
-row itself), create the round's submission channel beside the interaction channel and record it
+row itself) and record in the same save the lineup the round starts with (core's
+`record_round_lineup_on`), create the round's submission channel beside the interaction channel and record it
 (`create_channel`, results spec, Submitting round results), post the opening that pings the league
 managers' role and the first session's prompt. Where results are off, the round has nothing to wait
 for: it ends FINAL and the change asks the season's wind-down, creating no channel.
@@ -91,6 +92,7 @@ from leaguebot.results.services.publishing.cancellation_notice import ask_cancel
 from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
+from leaguebot.core.services.drivers.team_service import record_round_lineup_on
 from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, kept_line
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -229,9 +231,13 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
                 result={"results": False},
                 follow_ons=(FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),),
             )
-        await set_round_status_on(
+        # The round keeps the seats held as it starts, by which its results are judged. Only as
+        # it leaves NOT_RUN: a start run again, by a restart reopening a submission, records
+        # nothing over the first.
+        if await set_round_status_on(
             db, round_id, RoundStatus.AWAITING_RESULTS, only_from=(RoundStatus.NOT_RUN.value,)
-        )
+        ):
+            await record_round_lineup_on(db, round_id, row.division_id)
         server = await config.get_server_config_on(db)
         manager_role = None if server is None else server.manager_role_id
         admin_role = None if server is None else server.league_admin_role_id

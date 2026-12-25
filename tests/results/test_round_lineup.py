@@ -669,7 +669,6 @@ async def _its_review_opened(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize("before", [
     pytest.param(_started, id="never moved, its job fired again"),
     pytest.param(_opened_early, id="opened before its start by the advance"),
