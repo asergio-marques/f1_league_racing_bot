@@ -695,7 +695,6 @@ async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     assert await _lineup(league) == FIRST_LINEUP
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize("test_mode", [
     pytest.param(False, id="outside test mode"),
     pytest.param(True, id="under test mode"),
@@ -721,7 +720,6 @@ async def test_a_restart_takes_the_lineup_of_a_new_start_the_bot_was_down_for(
     assert await _lineup(league) == NEW_LINEUP
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_new_lineup_that_cannot_be_saved_is_only_retried_and_asked_once(
     tmp_path, monkeypatch,
 ):
@@ -773,7 +771,6 @@ def _status(status: str) -> Change:
     return change
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize("meanwhile", [
     pytest.param(_results_off, id="results turned off"),
     pytest.param(_moved_on_again, id="moved on again"),

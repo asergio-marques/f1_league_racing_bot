@@ -5,6 +5,9 @@ start-up catch-up where the start passed while the bot was down. Both come here,
 `ask_round_start`, so a job run on time and one caught up take one path (architecture.md, "Timed
 work and restarts"): the job is armed with no lateness limit and its handler, this one, decides
 what becomes of one fired late.
+
+A round moved ahead after it started keeps the job, armed at its new moment, and both paths then
+ask for its lineup to be taken again (`results.submission.lineup`).
 """
 
 from __future__ import annotations
@@ -16,12 +19,18 @@ from typing import Any
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import RoundArming
 from leaguebot.core.models.round import RoundLead, RoundStatus
+from leaguebot.core.services.drivers.team_service import lineup_owed_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import unfinished
 from leaguebot.core.services.seasons.season_end_changes import test_mode_on
 from leaguebot.core.services.seasons.season_service import round_in_division
 from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
-from leaguebot.results.services.submission.submission_changes import KIND, ask_submission_open
+from leaguebot.results.services.submission.submission_changes import (
+    KIND,
+    LINEUP_KIND,
+    ask_submission_lineup,
+    ask_submission_open,
+)
 
 __all__ = ["ROUND_START_KIND", "ask_round_start", "round_armed", "submission_lead", "submission_leads"]
 
@@ -59,7 +68,12 @@ async def ask_round_start(
     queue: ChangeQueue, db_path: str, round_id: int, *, came_up_at: Callable[[], datetime],
 ) -> None:
     """Ask the queue, as the bot, to open *round_id*'s results submission, where the round is
-    still due to be opened.
+    still due to be opened, or to take its lineup again, where it is open and owed one.
+
+    **A round awaiting its results** was opened already. Where core finds it owed a new lineup
+    (`lineup_owed_on`: moved ahead since it started, its new moment now come) and no change taking
+    one is in hand, a stopped one included, `results.submission.lineup` is asked. The test-mode rule
+    below does not reach it: `/test-mode advance` refuses a round already open.
 
     The round is read again. It is due while it is still to be run (not cancelled, not opened,
     not held) and no opening of it is in hand on the queue, a stopped one included, so that the
@@ -88,6 +102,15 @@ async def ask_round_start(
     """
     found = await round_in_division(db_path, round_id)
     if found is None:
+        return
+    if found.status == RoundStatus.AWAITING_RESULTS.value:
+        async with get_connection(db_path) as db:
+            if not await lineup_owed_on(db, round_id, queue.now()):
+                return
+        if not any(
+            p.get("round_id") == round_id for p in await unfinished(db_path, (LINEUP_KIND,))
+        ):
+            await ask_submission_lineup(queue, db_path, round_id)
         return
     called_off = found.status == RoundStatus.CANCELLED.value
     if not called_off:

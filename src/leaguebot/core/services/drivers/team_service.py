@@ -6,11 +6,13 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.refusal import Refused
+from leaguebot.core.models.round import RoundStatus, stored_scheduled_at
 from leaguebot.core.models.team import (
     UNSEATED_TEAM_NAME, DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance,
 )
@@ -306,6 +308,56 @@ async def record_round_lineup_on(
     await db.execute(
         "UPDATE rounds SET lineup_recorded_for = scheduled_at WHERE id = ?", (round_id,)
     )
+
+
+async def keep_in_lineup_on(
+    db: aiosqlite.Connection, round_id: int, profile_ids: Iterable[int]
+) -> None:
+    """Mark the drivers *profile_ids* in *round_id*'s lineup as kept, on *db*, committing nothing:
+    `record_round_lineup_on` leaves their rows as they are from then on. For a caller about to
+    remove the record that they were entered in one of the round's sessions."""
+    profiles = list(profile_ids)
+    marks = ", ".join("?" for _ in profiles)
+    await db.execute(
+        f"UPDATE round_lineups SET kept = 1 WHERE round_id = ? AND driver_profile_id IN ({marks})",
+        (round_id, *profiles),
+    )
+
+
+#: A round owed a new lineup, as `r`: it awaits its results, its moment has come, and that moment
+#: is not the one its lineup was recorded for, the round having been moved ahead since it started.
+_OWED_A_LINEUP = (
+    "r.status = ? AND r.scheduled_at <= ? AND r.scheduled_at IS NOT r.lineup_recorded_for"
+)
+
+
+def _owed_a_lineup_at(now: datetime) -> tuple[str, str]:
+    return RoundStatus.AWAITING_RESULTS.value, stored_scheduled_at(now)
+
+
+async def lineup_owed_on(db: aiosqlite.Connection, round_id: int, now: datetime) -> bool:
+    """Whether *round_id*'s lineup is to be recorded again at *now*, read on *db*: the round awaits
+    its results, its moment has come, and that moment differs from the one its lineup was recorded
+    for."""
+    cursor = await db.execute(
+        f"SELECT 1 FROM rounds r WHERE r.id = ? AND {_OWED_A_LINEUP}",
+        (round_id, *_owed_a_lineup_at(now)),
+    )
+    return await cursor.fetchone() is not None
+
+
+async def rounds_owed_a_lineup(db_path: str, now: datetime) -> list[int]:
+    """The rounds of the ACTIVE season owed a new lineup at *now* (`lineup_owed_on`), earliest
+    first, those of a cancelled division left out: what a restart catches up."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT r.id FROM rounds r JOIN divisions d ON d.id = r.division_id "
+            "JOIN seasons s ON s.id = d.season_id "
+            f"WHERE s.status = 'ACTIVE' AND d.status != 'CANCELLED' AND {_OWED_A_LINEUP} "
+            "ORDER BY r.scheduled_at, r.id",
+            _owed_a_lineup_at(now),
+        )
+        return [int(row["id"]) for row in await cursor.fetchall()]
 
 
 class TeamService:

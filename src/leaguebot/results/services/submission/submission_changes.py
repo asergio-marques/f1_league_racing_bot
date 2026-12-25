@@ -31,8 +31,17 @@ of the creation.
 
 The change runs on the league lane, whatever asked: a timer, the restart or test mode's advance.
 
+**`results.submission.lineup`** records a postponed round's lineup again at its new start: a round
+moved ahead after it started, and still awaiting its results, is judged by the seats held as the
+new start comes. One save (`record`), on the league lane, in order with the seat changes, the
+drivers entered in one of the round's sessions keeping their place. It posts nothing and leaves the
+submission channel alone. It is due while results is on and core's `lineup_owed_on` holds, so a
+round moved again, entered in full or cancelled meanwhile is dropped. It cannot be discarded: the
+round would be judged by the wrong seats.
+
 **`results.submission.restart`** is the start-up's own: a first paste a restart cut short is
-cleared (`clear`: the round's sessions and its submission row, which ends the old conversation), its
+cleared (`clear`: the round's sessions and its submission row, which ends the old conversation, the
+drivers of those sessions first marked to keep their place in the round's lineup), its
 channel deleted (`delete_channel`, whose refusal stops the league lane, the lane that asked) and
 `results.submission.open` asked afresh as a follow-on, whose channel creation cannot be discarded.
 The log line telling the league to re-submit is written in the clearing's save. The clearing cannot
@@ -92,7 +101,11 @@ from leaguebot.results.services.publishing.cancellation_notice import ask_cancel
 from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
-from leaguebot.core.services.drivers.team_service import record_round_lineup_on
+from leaguebot.core.services.drivers.team_service import (
+    keep_in_lineup_on,
+    lineup_owed_on,
+    record_round_lineup_on,
+)
 from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, kept_line
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -118,6 +131,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     round_result_status,
 )
 from leaguebot.results.services.submission.result_submission_service import (
+    _PROFILES_IN_ROUND_SQL,
     expected_session_on,
     get_sessions_for_format,
     is_submission_open,
@@ -149,6 +163,9 @@ _MENTION = "<<mention>>"
 #: The restart's clearing of a submission a restart cut short.
 RESTART_KIND = "results.submission.restart"
 CLEAR = "clear"
+#: The taking again of a postponed round's lineup at its new start.
+LINEUP_KIND = "results.submission.lineup"
+RECORD_LINEUP = "record"
 
 #: A submission whose every session was cancelled: the league's notes, then the lane's closing.
 ALL_CANCELLED_KIND = "results.submission.all_cancelled"
@@ -158,8 +175,9 @@ ASK_CLOSE = "ask_close"
 END_ROUND = "end_round"
 
 __all__ = [
-    "ALL_CANCELLED_KIND", "CLOSE_KIND", "KIND", "RESTART_KIND", "advance_step", "ask_submission_open",
-    "ask_submission_restart", "submission_all_cancelled_change", "submission_close_change",
+    "ALL_CANCELLED_KIND", "CLOSE_KIND", "KIND", "LINEUP_KIND", "RESTART_KIND", "advance_step",
+    "ask_submission_lineup", "ask_submission_open", "ask_submission_restart",
+    "submission_all_cancelled_change", "submission_close_change", "submission_lineup_change",
     "submission_open_change", "submission_restart_change",
 ]
 
@@ -410,6 +428,79 @@ async def ask_submission_open(
     )
 
 
+async def _profiles_entered_on(db: aiosqlite.Connection, round_id: int) -> list[int]:
+    """The driver profiles recorded in *round_id*'s ACTIVE sessions, read on *db*."""
+    cursor = await db.execute(_PROFILES_IN_ROUND_SQL, (round_id, round_id))
+    return [int(row["profile_id"]) for row in await cursor.fetchall()]
+
+
+def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
+    """The `results.submission.lineup` change type, for the builder to register.
+
+    The payload is ``{"round_id": int}``. *now* is the queue's clock, by which the check, and a
+    Retry, judge that the round's new start has come.
+    """
+
+    async def owed(db_path: str, round_id: int) -> bool:
+        async with get_connection(db_path) as db:
+            return await results_enabled_on(db) and await lineup_owed_on(db, round_id, now())
+
+    async def check(ctx: CheckContext) -> Verdict:
+        if not await owed(ctx.db_path, int(ctx.payload["round_id"])):
+            return Verdict.not_due("the round is owed no new lineup")
+        return Verdict.go()
+
+    async def still_owed(ctx: StepContext) -> bool:
+        return await owed(ctx.db_path, int(ctx.payload["round_id"]))
+
+    async def record(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+        round_id = int(ctx.payload["round_id"])
+        row = await season_service.round_facts_on(db, round_id)
+        if row is None:
+            raise LookupError(f"round {round_id} is not there to take a lineup of")
+        await record_round_lineup_on(
+            db, round_id, row.division_id, keeping=await _profiles_entered_on(db, round_id)
+        )
+        return StepResult()
+
+    async def describe_record(_ctx: StepContext) -> str:
+        return "saving a postponed round's lineup"
+
+    async def would_be_judged_wrongly(ctx: StepContext) -> str:
+        called = await season_service.round_called(ctx.db_path, int(ctx.payload["round_id"]))
+        return f"{called} would be judged by the wrong seats"
+
+    def recorded(_ctx: OutcomeContext) -> str:
+        return ""
+
+    return ChangeType(
+        kind=LINEUP_KIND,
+        opening=(PlannedStep(RECORD_LINEUP),),
+        steps={
+            RECORD_LINEUP: Step(
+                RECORD_LINEUP, StepKind.SAVE, record, still_due=still_owed,
+                describe=describe_record, undiscardable=would_be_judged_wrongly,
+            ),
+        },
+        check=check,
+        key=lambda payload: f"{LINEUP_KIND}:{payload['round_id']}",
+        doing=lambda _payload: "saving a postponed round's lineup",
+        outcome=recorded,
+    )
+
+
+async def ask_submission_lineup(queue: ChangeQueue, db_path: str, round_id: int) -> None:
+    """Ask the queue, as the bot, to record *round_id*'s lineup again at its new start. The
+    round's number is read here to name the change."""
+    async with get_connection(db_path) as db:
+        row = await season_service.round_facts_on(db, round_id)
+    number = "a round" if row is None else f"round {row.round_number}"
+    await queue.ask(
+        LINEUP_KIND, {"round_id": round_id}, what=f"saving {number}'s lineup",
+        origin=ChangeOrigin.BOT,
+    )
+
+
 def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     """The step `/test-mode advance` runs for a round's results: it asks *queue*, as the bot, to
     open the round's submission, early.
@@ -542,6 +633,9 @@ def submission_restart_change() -> ChangeType:
         facts = await season_service.round_facts_on(db, round_id)
         if row is None or facts is None:
             return StepResult(result={"cleared": False})
+        # The drivers of the sessions about to be cleared keep their place in the round's lineup,
+        # should the round be moved ahead and its lineup taken again.
+        await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
         await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
         await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
         await drop_choices_on(db, round_id)
