@@ -199,7 +199,7 @@ unless its design file groups them.
 | `phase1_service`, `phase2_service`, `phase3_service` | the three draws |
 | `mystery_notice_service` | the record of a mystery round's notice, which posts nothing |
 | `draw_guard` | the one reader of a round as weather judges it, the guards a draw holds to, and the switch's reader |
-| `round_phases` | weather's record of the phases a round has had drawn (`phases_drawn_on`), the slot types phase 2 drew, the phases due at a moment and whether a round's first horizon is still ahead |
+| `round_phases` | weather's record of the phases a round has had drawn (`phases_drawn_on`), the slot types phase 2 drew, the phases, or a mystery round's notice, due at a moment and whether a round's first horizon is still ahead |
 | `phase_withdrawal` | the withdrawal of phases inside an amendment's save |
 | `forecast_channel` | the forecast channel's writer and readers |
 | `weather_config_service` | the three horizons, their reading, ordering and writing |
@@ -356,7 +356,8 @@ rounds" and "Changes to a round after generation"). The notice's taking down is 
 job of phase 0, which `forecast_amendment.round_armed` plans first. The deletion goes through the
 standing-post handler, and the record it closes is the notice's, `mystery_notice_given` being
 lowered with its row. The specification's sections say when the notice comes down and what is posted
-instead.
+instead. A notice owed is given by a `rerun_phase` job of phase 0, planned after any invalidation
+notice, so that its post takes that one down.
 
 **The invalidation notice is a standing post** (weather specification, "Changes to a round after
 generation"). `round_armed` plans it where a forecast was withdrawn, or where an earlier notice
@@ -581,11 +582,11 @@ generation".
 
 When the round is armed again, weather answers `round_armed` with its steps and its forecast leads,
 leaving out the phases the amendment draws at once, whose timer, having no lateness limit, would
-otherwise draw them again (`forecast_amendment.round_armed`). A mystery round moved inside its
-first horizon is answered its clean-up lead alone: its notice already told the drivers and no phase
-is fired retroactively, but the clean-up must still take the notice down a day after the race
-(`round_armed`'s docstring). Core arms the leads and holds no rule
-of weather's about which jobs a round owes.
+otherwise draw them again (`forecast_amendment.round_armed`). A mystery round inside its first
+horizon is answered its clean-up lead alone: a notice owed is posted by the amendment's own
+`rerun_phase`, so no timer has it left to post, but the clean-up must still take it down a day
+after the race (`round_armed`'s docstring). This holds for a re-arming too. Core arms the leads and
+holds no rule of weather's about which jobs a round owes.
 
 ### What weather reads of others
 
@@ -691,7 +692,8 @@ Each is stated where it lives and pinned by the test named.
 | A recovery judges every moment at the queue's clock | `forecast_recovery`'s docstring | `test_the_missed_phases_catch_up_reads_the_queue_s_clock` |
 | A failed recovery stops none of the other rounds and is reported once | `forecast_recovery`'s docstring | `test_one_round_failing_its_recovery_stops_none_of_the_others` |
 | A clean-up takes a mystery round's notice down and keeps `mystery_notice_given` | `forget_forecast_on`'s docstring | `test_a_clean_up_deletes_a_mystery_round_s_notice_and_keeps_it_given` |
-| A mystery round moved inside its first horizon is armed its clean-up alone, and no phase | `forecast_amendment.round_armed`'s docstring | `test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_results_and_clean_up` |
+| A mystery round moved inside its first horizon is armed its clean-up alone, and no phase's timer | `forecast_amendment.round_armed`'s docstring | `test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_results_and_clean_up` |
+| A mystery round's notice that an amendment or a re-arming finds owed is posted at once, and once | `forecast_amendment.round_armed`'s and `phases_due`'s docstrings | `test_a_mystery_notice_an_amendment_finds_owed_is_posted_at_once`, `test_a_re_arming_posts_a_mystery_round_s_owed_notice_once` |
 | A phase the amendment draws at once is skipped by its timer | `forecast_amendment.round_armed`'s docstring | `test_core_arms_what_a_module_s_arming_answer_hands_back` |
 | A mystery round's restart still posts its notice | `recover_missed_phases`' docstring | `test_a_missed_mystery_notice_is_asked_for_when_the_bot_starts` |
 | A job that fires after the switch-off's flag is saved, before its timer is removed, does nothing | `module_switch_settings`' docstring | `test_phase_runner_produces_nothing_while_weather_is_disabled` |
