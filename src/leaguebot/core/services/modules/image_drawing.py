@@ -105,8 +105,8 @@ class CapacityProblem:
 
 @dataclass(frozen=True)
 class TeamSeats:
-    """One race team of a division, for the lineup review question: its name, and how many
-    drivers are seated in it. An empty seat is not counted."""
+    """One race team of a division, for the lineup review question: its full name, and how
+    many drivers are seated in it. An empty seat is not counted."""
 
     name: str
     seated: int

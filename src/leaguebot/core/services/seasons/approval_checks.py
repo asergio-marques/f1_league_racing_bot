@@ -564,7 +564,7 @@ async def lineup_problems(
             entries = await team_service.get_division_teams(division.id)
             teams = tuple(
                 TeamSeats(
-                    entry["name"],
+                    entry["full_name"],
                     sum(
                         1 for seat in entry.get("seats", [])
                         if seat.get("discord_user_id")
