@@ -135,18 +135,20 @@ async def _seat_count(db_path: str, division_id: int, name: str) -> int:
 
 
 async def _insert_division_team(
-    db_path: str, division_id: int, name: str, *, max_seats: int = 2
+    db_path: str, division_id: int, name: str, *, full_name: str | None = None, max_seats: int = 2
 ) -> None:
-    """Write one team, with its seats, straight into a division.
+    """Write one team, with its seats, straight into a division, its full name its shorthand's
+    where *full_name* is not given.
 
-    Seeding copies the server's list in name order, so a division built by seeding cannot tell
-    ordering by id from ordering by name. The tests of that ordering place their teams here.
+    Seeding copies the server's list in the order it is read, which is already a league's order,
+    so a division built by seeding cannot show that a reader orders its teams itself. The tests of
+    that order place their teams here.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
             "VALUES (?, ?, ?, ?, 0)",
-            (division_id, name, name, max_seats),
+            (division_id, name, full_name or name, max_seats),
         )
         for seat_number in range(1, max_seats + 1):
             await db.execute(
@@ -204,16 +206,25 @@ async def test_reading_the_team_list_writes_nothing(tmp_path, read):
     assert await _names(db_path) == ["Alpha"]
 
 
-async def test_the_reserve_team_sorts_last(tmp_path):
-    """It is a configuration listing, ordered non-reserve alphabetically then Reserve, so a
-    league reads its own teams first."""
+@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
+@pytest.mark.parametrize("read", ["get_default_teams", "get_teams_with_roles"])
+async def test_the_reserve_team_sorts_last(tmp_path, read):
+    """The server's list runs alphabetically by full name, ignoring case, then Reserve, so a
+    league reads its own teams first (#909). The list holds AAA, "Zeta Racing"; BBB, "beta
+    Racing", in lower case; and CCC, "Delta Racing". Read as the seeding of a division reads it,
+    and as `/team list` does, it runs beta, Delta, Zeta, Reserve: neither the shorthands' order nor
+    the one that puts capitals first."""
     db_path = await _make_db(tmp_path)
-    for name in ("Zeta", "Alpha"):
-        await _add_team(db_path, name)
+    for name, full_name in (
+        ("AAA", "Zeta Racing"), ("BBB", "beta Racing"), ("CCC", "Delta Racing"),
+    ):
+        await _add_team(db_path, name, full_name=full_name)
 
-    teams = await TeamService(db_path).get_default_teams()
+    teams = await getattr(TeamService(db_path), read)()
 
-    assert [t.name for t in teams] == ["Alpha", "Zeta", RESERVE]
+    assert [t["full_name"] if isinstance(t, dict) else t.full_name for t in teams] == [
+        "beta Racing", "Delta Racing", "Zeta Racing", RESERVE
+    ]
 
 
 @pytest.mark.parametrize(
@@ -475,6 +486,7 @@ async def test_a_team_is_added_with_its_full_name_beside_its_shorthand(tmp_path)
     assert listed.full_name == "Oracle Red Bull Racing"
 
 
+@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
 @pytest.mark.parametrize(
     "full_name",
     [
@@ -497,7 +509,7 @@ async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_n
         await _write(db_path, lambda s, db: s.add_default_team_on(db, "RB2", full_name=full_name))
 
     assert [t.name for t in await TeamService(db_path).get_default_teams()] == [
-        "EQR", "RBR", RESERVE
+        "RBR", "EQR", RESERVE
     ]
 
 
@@ -528,7 +540,7 @@ async def test_unseated_is_refused_as_a_full_name_on_add_and_on_modify(tmp_path)
 
 
 async def _list(db_path: str) -> list[tuple[str, str]]:
-    """The server's list as (shorthand, full name) pairs, in shorthand order."""
+    """The server's list as (shorthand, full name) pairs, in the order it is read."""
     return [(t.name, t.full_name) for t in await TeamService(db_path).get_default_teams()]
 
 
@@ -599,6 +611,7 @@ async def test_a_team_may_carry_one_word_as_both_its_names(tmp_path):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
 async def test_a_team_already_clashing_across_its_names_may_change_its_other_name(tmp_path):
     """Only a name that changes is held to the cross-comparison, so teams named before the rule
     can still be corrected (decided 2026-12-14). The server's list holds, written straight into
@@ -617,7 +630,7 @@ async def test_a_team_already_clashing_across_its_names_may_change_its_other_nam
     await _write(db_path, lambda s, db: s.modify_default_team_on(db, "YAN", shorthand="YNK"))
 
     assert await _list(db_path) == [
-        ("RBR", "Red Bull Racing"), ("Red Bull Racing", "X Racing"), ("YNK", "RBR"),
+        ("YNK", "RBR"), ("RBR", "Red Bull Racing"), ("Red Bull Racing", "X Racing"),
         (RESERVE, RESERVE),
     ]
 
@@ -646,22 +659,39 @@ async def test_the_reserve_team_is_seeded_without_seats(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# get_division_teams — insertion order, deliberately
+# get_division_teams — by full name, the reserve team last
 # ---------------------------------------------------------------------------
 
 
-async def test_a_division_s_teams_are_returned_in_insertion_order_not_by_name(tmp_path):
-    """A lineup graphic addresses a team by its ordinal in this list, so a team added must
-    take the *next free* position and leave the teams already drawn where they are. Sorted
-    by name, adding "Alpha" after "Zeta" would shift every later team onto a new block —
-    the coupling ordinal addressing exists to remove."""
+@pytest.mark.xfail(strict=True, reason="#909: a division's teams are in the order they were made")
+async def test_a_division_s_teams_are_returned_by_full_name_ignoring_case(tmp_path):
+    """Wherever a division's teams are listed they run alphabetically by full name, ignoring case
+    (#909). Division 1 holds, in the order made, CHA "Beta Racing", ALP "\u00c9douard GP", DEL
+    "alpha Racing" and BET "\u00e9a Motorsport", and one round. Its teams, and the round's lineup
+    by team, both run alpha, Beta, \u00e9a, \u00c9douard: not the order made, nor the shorthands',
+    nor the one that puts capitals first. The two accented names stand the other way round where
+    only unaccented letters have their case ignored, as SQLite's `NOCASE` has it, which is why the
+    order is not the database's."""
     db_path = await _make_db(tmp_path, season_status="SETUP", divisions=1)
-    await _insert_division_team(db_path, 1, "Zeta")
-    await _insert_division_team(db_path, 1, "Alpha")
+    for name, full_name in (
+        ("CHA", "Beta Racing"), ("ALP", "\u00c9douard GP"),
+        ("DEL", "alpha Racing"), ("BET", "\u00e9a Motorsport"),
+    ):
+        await _insert_division_team(db_path, 1, name, full_name=full_name)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at) "
+            "VALUES (1, 1, 1, 'NORMAL', '2026-02-01T18:00:00+00:00')"
+        )
+        await db.commit()
+    service = TeamService(db_path)
 
-    teams = await TeamService(db_path).get_division_teams(1)
+    listed = [t["full_name"] for t in await service.get_division_teams(1)]
+    in_the_round = [t["full_name"] for t in await service.get_round_lineup(1)]
 
-    assert [t["name"] for t in teams] == ["Zeta", "Alpha"]
+    expected = ["alpha Racing", "Beta Racing", "\u00e9a Motorsport", "\u00c9douard GP"]
+    assert listed == expected
+    assert in_the_round == expected
 
 
 async def test_a_division_s_reserve_team_comes_last(tmp_path):

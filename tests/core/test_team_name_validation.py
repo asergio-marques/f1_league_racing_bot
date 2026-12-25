@@ -400,14 +400,16 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#909: a review lists the faults in shorthand order")
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
-    naming every offending team, by its full name as it stands, as every review names a team.
-    RBX holds "Red Bull" first, by name, so RBY is the one at fault; EQA holds "\u00c9quipe Rouge"
-    first, so EQB, typing it with a decomposed accent, is. FER holds the full name "Ferrari", so
-    the team whose shorthand is "ferrari" is at fault, and MCL holds the shorthand, so the team
-    whose full name is "mcl" is (#744)."""
+    naming every offending team, by its full name as it stands, as every review names a team, in
+    the order the teams are listed: alphabetically by full name ignoring case, and by shorthand
+    where two full names are the same (#909). RBX so holds "Red Bull" before RBY, which is the one
+    at fault; EQA holds "\u00c9quipe Rouge" before EQB, which types it with a decomposed accent and
+    is. FER, "Ferrari", stands before the team whose shorthand is "ferrari", which is at fault, and
+    MCL, "Marussia", before the team whose full name is "mcl", which is (#744)."""
     problems = await _review_problems(
         tmp_path,
         [("RBR", "Red Bull, Racing")],
@@ -415,7 +417,7 @@ async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
          ("RBX", "Red Bull"), ("RBY", "RED BULL"),
          ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge"),
          ("FER", "Ferrari"), ("ferrari", "Scuderia"),
-         ("MCL", "McLaren"), ("WOK", "mcl")],
+         ("MCL", "Marussia"), ("WOK", "mcl")],
     )
 
     elite = "division **Elite**"
@@ -424,18 +426,18 @@ async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
         f"{_refused('Red Bull, Racing')}",
         f"{elite}: the full name of team __Alpine__: The formatting `` __Alpine__ `` in the full "
         "name reads differently as text and on a graphic. Remove it, then try again.",
-        f'{elite}: the full name of team E\u0301quipe Rouge: "\u00c9quipe Rouge" is already the '
-        "full name of a team. A full name names one team only.",
         f"{elite}: the full name of team Haas & Co: {_refused('Haas & Co')}",
+        f'{elite}: the full name of team mcl: "MCL" is already the shorthand of another team, so '
+        "it cannot be a full name.",
         f'{elite}: the full name of team RED BULL: "Red Bull" is already the full name of a team. '
         "A full name names one team only.",
+        f'{elite}: the shorthand of team Scuderia: "Ferrari" is already the full name of another '
+        "team, so it cannot be a shorthand.",
         f'{elite}: the full name of team unseated: "unseated" is what the standings and the '
         "attendance sheet show for a driver who holds no seat, so it cannot be a team's full "
         "name. Choose another name.",
-        f'{elite}: the full name of team mcl: "MCL" is already the shorthand of another team, so '
-        "it cannot be a full name.",
-        f'{elite}: the shorthand of team Scuderia: "Ferrari" is already the full name of another '
-        "team, so it cannot be a shorthand.",
+        f'{elite}: the full name of team E\u0301quipe Rouge: "\u00c9quipe Rouge" is already the '
+        "full name of a team. A full name names one team only.",
     ]
 
 

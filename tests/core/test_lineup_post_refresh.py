@@ -350,23 +350,24 @@ async def test_a_refused_lineup_picture_and_text_stop_the_lane(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#909: the text lineup puts capitals before lower case")
 async def test_the_lineup_lists_each_team_and_its_drivers(tmp_path):
+    """Pro's lineup as text, two drivers at "Red" and one at "blue", in lower case: one line per
+    team naming its drivers, the teams alphabetically ignoring case, so blue first (#909)."""
     db_path = await _make_db(
         tmp_path,
         name="lineup_teams",
         drivers=(
             ("Red", False, 101, False, None),
             ("Red", False, 102, False, None),
-            ("Blue", False, 201, False, None),
+            ("blue", False, 201, False, None),
         ),
     )
     channel = _channel()
 
     await _refresh(db_path, _guild(channel=channel))
 
-    description = _embed(channel).description
-    assert "**Red**: <@101>, <@102>" in description
-    assert "**Blue**: <@201>" in description
+    assert _embed(channel).description == "**blue**: <@201>\n**Red**: <@101>, <@102>"
 
 
 async def test_the_lineup_embed_notifies_nobody(tmp_path):
