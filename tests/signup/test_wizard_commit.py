@@ -69,7 +69,7 @@ INACTIVITY_TIMER = "signup_inactivity"
 #: Every answer but the notes, as the wizard leaves them before its last question.
 FULL_DRAFT = {
     "discord_username": "lewis",
-    "server_display_name": "Lewis Hamilton",
+    "server_display_name": "Liam Lavoie",
     "nationality": "British",
     "platform": "Steam",
     "platform_id": "lh44",
@@ -221,7 +221,7 @@ async def test_every_answer_reaches_the_record(tmp_path):
     record = await _record(league)
     assert record is not None
     assert record.discord_username == "lewis"
-    assert record.server_display_name == "Lewis Hamilton"
+    assert record.server_display_name == "Liam Lavoie"
     assert record.nationality == "British"
     assert record.platform == "Steam"
     assert record.platform_id == "lh44"

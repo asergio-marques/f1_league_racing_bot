@@ -21,7 +21,7 @@ get nothing at all, exactly when the list is longest and most needed.
 holds that a short list still arrives as one message rather than being split for no reason.
 
 **The export is written with a BOM.** `utf-8-sig` is what makes Excel open the file with
-accented driver names intact; without it a name like "Pérez" arrives mangled, and the league
+accented driver names intact; without it a name like "Peña" arrives mangled, and the league
 manager's spreadsheet is the whole reason the command exists.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ SERVER_ID = 9308
 
 def _seeded(
     seed: int,
-    name: str = "Lewis Hamilton",
+    name: str = "Liam Lavoie",
     *,
     preferred_teams=("Alpha",),
     teammate: str | None = "George",
@@ -68,7 +68,7 @@ def _seeded(
     }
 
 
-def _exportable(seed: int, name: str = "Lewis Hamilton", *, slots=(1,)):
+def _exportable(seed: int, name: str = "Liam Lavoie", *, slots=(1,)):
     return {
         "seed": seed,
         "display_name": name,
@@ -202,7 +202,7 @@ async def test_a_driver_s_details_are_all_shown(tmp_path):
 
     sent = _sent(interaction)
     for detail in (
-        "Lewis Hamilton",
+        "Liam Lavoie",
         "Steam",
         "Full-Time Driver",
         "1:23.456",
@@ -527,16 +527,16 @@ async def test_every_driver_reaches_the_csv_in_seed_order(tmp_path):
 
 async def test_the_csv_carries_a_byte_order_mark(tmp_path):
     """`utf-8-sig` is what makes Excel open the file with accented driver names intact.
-    Without it "Pérez" arrives mangled, and the manager's spreadsheet is the whole reason
+    Without it "Peña" arrives mangled, and the manager's spreadsheet is the whole reason
     the command exists."""
     interaction = _interaction()
 
-    await _export(_make_cog(exportable=[_exportable(1, "Sergio Pérez")]), interaction)
+    await _export(_make_cog(exportable=[_exportable(1, "Pablo Peña")]), interaction)
 
     file = interaction.followup.send.await_args.kwargs["file"]
     raw = file.fp.getvalue() if hasattr(file.fp, "getvalue") else file.fp.read()
     assert raw.startswith(b"\xef\xbb\xbf")
-    assert "Pérez" in raw.decode("utf-8-sig")
+    assert "Peña" in raw.decode("utf-8-sig")
 
 
 # ---------------------------------------------------------------------------
@@ -545,26 +545,26 @@ async def test_the_csv_carries_a_byte_order_mark(tmp_path):
 
 
 async def test_a_signup_in_review_is_listed_by_its_state_rather_than_a_seed(tmp_path):
-    """Lewis Hamilton is approved and seeded first, having named "_george_ (george_63_)" as
-    teammate; Max Verstappen's signup still awaits approval. The list opens Lewis's entry with his
+    """Liam Lavoie is approved and seeded first, having named "_george_ (george_63_)" as
+    teammate; Marco Moretti's signup still awaits approval. The list opens Lewis's entry with his
     seed and Max's with his state, and gives each driver's name, and Lewis's teammate, in code, so
     that Discord formats none of them."""
-    in_review = dict(_seeded(2, "Max Verstappen"), seed=None, state="PENDING_ADMIN_APPROVAL")
+    in_review = dict(_seeded(2, "Marco Moretti"), seed=None, state="PENDING_ADMIN_APPROVAL")
     cog = _make_cog(listed=[_seeded(1, teammate="_george_ (george_63_)"), in_review])
     interaction = _interaction()
 
     await undecorate(SignupCog.signup_unassigned_list)(cog, interaction)
 
     sent = _sent(interaction)
-    assert "**#1** **`Lewis Hamilton`**" in sent
+    assert "**#1** **`Liam Lavoie`**" in sent
     assert "| Teammate: `_george_ (george_63_)`" in sent
-    assert "**Awaiting approval** **`Max Verstappen`**" in sent
+    assert "**Awaiting approval** **`Marco Moretti`**" in sent
 
 
 async def test_a_signup_in_review_exports_with_no_seed(tmp_path):
     import csv
 
-    in_review = dict(_exportable(2, "Max Verstappen"), seed=None, state="PENDING_DRIVER_CORRECTION")
+    in_review = dict(_exportable(2, "Marco Moretti"), seed=None, state="PENDING_DRIVER_CORRECTION")
     cog = _make_cog(exportable=[_exportable(1), in_review])
     interaction = _interaction()
 

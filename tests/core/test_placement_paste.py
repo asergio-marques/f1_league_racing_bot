@@ -55,7 +55,7 @@ def test_a_comma_in_a_division_name_survives():
         pytest.param("<@101>, Echo", id="two_fields"),
         pytest.param("<@101>", id="one_field"),
         pytest.param("101, Pro, Echo", id="a_bare_id"),
-        pytest.param("Max Verstappen, Pro, Echo", id="a_name_instead_of_a_mention"),
+        pytest.param("Marco Moretti, Pro, Echo", id="a_name_instead_of_a_mention"),
     ],
 )
 def test_a_line_that_cannot_be_read_is_named(paste):

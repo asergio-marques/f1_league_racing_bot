@@ -432,13 +432,13 @@ async def test_a_test_driver_is_labelled_with_their_rehearsal_name(tmp_path):
     db_path = await _make_db(
         tmp_path,
         name="lineup_testdriver",
-        drivers=(("Red", False, 900000001, True, "Mock Hamilton"),),
+        drivers=(("Red", False, 900000001, True, "Mock Lavoie"),),
     )
     channel = _channel()
 
     await _refresh(db_path, _guild(channel=channel))
 
-    assert "(Mock Hamilton)" in _embed(channel).description
+    assert "(Mock Lavoie)" in _embed(channel).description
 
 
 async def test_a_test_driver_with_no_name_is_mentioned_plainly(tmp_path):

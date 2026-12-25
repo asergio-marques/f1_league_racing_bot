@@ -301,7 +301,7 @@ def test_strip_leaves_nothing_of_an_emoji_sequence(typed):
 
 @pytest.mark.parametrize(
     "typed",
-    ["snake_case_name", "5 * 2", "max_verstappen_33", "see https://x.com/a_b_c*d*", "<@4002>"],
+    ["snake_case_name", "5 * 2", "marco_moretti_33", "see https://x.com/a_b_c*d*", "<@4002>"],
 )
 def test_strip_leaves_plain_text_alone(typed):
     assert STRIP_ALL.check("name", typed).text == typed

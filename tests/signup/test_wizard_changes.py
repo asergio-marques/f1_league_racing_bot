@@ -1745,11 +1745,11 @@ async def test_a_member_leaving_ends_their_signup_and_deletes_the_channel_as_job
 
 
 @pytest.mark.parametrize(("state", "record", "named"), [
-    pytest.param("UNASSIGNED", "live", "Lewis Hamilton", id="unassigned"),
-    pytest.param("ASSIGNED", "live", "Lewis Hamilton", id="assigned"),
+    pytest.param("UNASSIGNED", "live", "Liam Lavoie", id="unassigned"),
+    pytest.param("ASSIGNED", "live", "Liam Lavoie", id="assigned"),
     pytest.param("ASSIGNED", None, "Lewis", id="assigned-no-signup-record"),
     pytest.param(
-        "ASSIGNED", "another-season-after", "Lewis Hamilton",
+        "ASSIGNED", "another-season-after", "Liam Lavoie",
         id="assigned-another-season-s-signup-saved-after",
     ),
 ])
@@ -1759,7 +1759,7 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
     """Lewis, approved or placed (*state*), leaves the server. The listener posts nothing itself:
     it asks the queue for `signup.member_left`, whose check admits him, and its save writes the
     one line "Driver left server" naming him by the name he signed up under for the live season
-    ("Lewis Hamilton"), even where a signup of his for another season was saved after it under
+    ("Liam Lavoie"), even where a signup of his for another season was saved after it under
     another name, or by his Discord name ("Lewis") where he has no signup record, with his state.
     The save is the line alone: he keeps his state, no timer of his is disarmed and no channel is
     deleted."""
@@ -1771,7 +1771,7 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
         await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(LEWIS))
     else:
         await league.write(
-            "UPDATE signup_records SET server_display_name = 'Lewis Hamilton' "
+            "UPDATE signup_records SET server_display_name = 'Liam Lavoie' "
             "WHERE discord_user_id = ?", str(LEWIS),
         )
     if record == "another-season-after":

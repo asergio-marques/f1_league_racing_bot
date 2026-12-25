@@ -91,14 +91,14 @@ def test_empty_string_measures_zero(index):
 
 def test_measurement_scales_linearly_with_size(index):
     resolved = resolve_family(next(iter(index)))
-    at_10 = measure("Verstappen", resolved, 10)
-    at_20 = measure("Verstappen", resolved, 20)
+    at_10 = measure("Moretti", resolved, 10)
+    at_20 = measure("Moretti", resolved, 20)
     assert at_20 == pytest.approx(at_10 * 2, rel=1e-6)
 
 
 def test_a_longer_string_is_wider(index):
     resolved = resolve_family(next(iter(index)))
-    assert measure("Verstappen", resolved, 20) > measure("Ver", resolved, 20)
+    assert measure("Moretti", resolved, 20) > measure("Mor", resolved, 20)
 
 
 def test_measurement_is_proportional_not_monospaced(index):
@@ -127,7 +127,7 @@ def test_a_line_declared_to_fit_does_fit(index):
 def test_measurement_falls_back_rather_than_raising():
     """An unresolvable face still yields an estimate — a wrap must never crash."""
     unresolvable = ResolvedFont(None, None, "NoSuchFace", substituted=True)
-    width = measure("Verstappen", unresolvable, 20)
+    width = measure("Moretti", unresolvable, 20)
     assert width > 0
 
 
@@ -140,7 +140,7 @@ def test_a_face_whose_metrics_cannot_be_read_is_a_fault_not_an_estimate(tmp_path
     resolved = ResolvedFont("Broken", broken, "Broken", substituted=False)
 
     with caplog.at_level("WARNING"), pytest.raises(Exception):
-        measure("Verstappen", resolved, 20)
+        measure("Moretti", resolved, 20)
 
     assert not caplog.records
 

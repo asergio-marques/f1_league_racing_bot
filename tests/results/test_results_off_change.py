@@ -1398,7 +1398,7 @@ async def test_turning_results_off_ends_every_submission_and_amendment(tmp_path)
         turns.append(await bot.change_queue.ask(
             kind,
             {"channel_id": channel_id, "message_id": message_id, "author_id": MEMBER_ID,
-             "content": "1. Lewis Hamilton 1:30.000", "attachments": [],
+             "content": "1. Liam Lavoie 1:30.000", "attachments": [],
              "typed_at": NOW.isoformat()},
             actor=member(MEMBER_ID), what="a typed paste",
         ))

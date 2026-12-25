@@ -253,13 +253,13 @@ async def test_the_standings_are_computed_twice_to_order_by_name(tmp_path):
 
     with _standings(calls), patch(
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
-        new=AsyncMock(return_value={DRIVER_A: "Alonso", DRIVER_B: "Bottas"}),
+        new=AsyncMock(return_value={DRIVER_A: "Abbott", DRIVER_B: "Blanc"}),
     ):
         await driver_standings_for_display(db_path, DIVISION_ID, 1, _guild(), MagicMock())
 
     assert len(calls) == 2
     assert calls[0] is None  # the first pass knows no names
-    assert calls[1] == {DRIVER_A: "Alonso", DRIVER_B: "Bottas"}
+    assert calls[1] == {DRIVER_A: "Abbott", DRIVER_B: "Blanc"}
 
 
 async def test_without_a_guild_the_standings_are_computed_once(tmp_path):
@@ -323,7 +323,7 @@ async def test_the_names_are_resolved_from_the_division_s_last_round(tmp_path):
         new=AsyncMock(side_effect=_compute),
     ), patch(
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
-        new=AsyncMock(return_value={DRIVER_A: "Alonso"}),
+        new=AsyncMock(return_value={DRIVER_A: "Abbott"}),
     ):
         await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
 
@@ -345,7 +345,7 @@ async def test_a_cancelled_round_is_not_used_to_resolve_names(tmp_path):
         new=AsyncMock(side_effect=_compute),
     ), patch(
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
-        new=AsyncMock(return_value={DRIVER_A: "Alonso"}),
+        new=AsyncMock(return_value={DRIVER_A: "Abbott"}),
     ):
         await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
 

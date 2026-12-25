@@ -150,7 +150,7 @@ def _league_work(kind: str = "league_work", *, payload_channel: bool = False) ->
                         conversation=False)
 
 
-def _typed(env, content: str = "Max Verstappen", *, channel: Any = None) -> Any:
+def _typed(env, content: str = "Marco Moretti", *, channel: Any = None) -> Any:
     return typed_message(channel or env.channel, DRIVER, content, created_at=NOW)
 
 
