@@ -1,7 +1,8 @@
 """classification_occasion — the moment of a season a classification sheet stands at.
 
-A division's standings and its attendance record are published on three occasions: once when
-the season is approved, after each round, and once when the season completes. The three differ
+A division's standings and its attendance record are published on three occasions: when the
+season is approved (and again by a cancellation that finds no round raced, for the standings, or
+scored, for the sheet), after each round, and once when the season completes. The three differ
 in three ways, and this enum is the single home of all three so that they cannot drift apart:
 the phrase the sheet draws, whether message text accompanies the graphic, and whether the
 posting takes the attendance sheet's one live slot.
@@ -39,7 +40,8 @@ class ClassificationOccasion(Enum):
     predate this enum keep their meaning untouched.
     """
 
-    #: Posted once, when a season is approved. Nobody has scored; the grid is the whole story.
+    #: Posted when a season is approved, and again by a cancellation that finds no round raced
+    #: (standings) or scored (sheet). Nobody has scored; the grid is the whole story.
     SEASON_OPENING = "SEASON_OPENING"
 
     #: Posted after each round. Every occasion that existed before this enum is one of these.

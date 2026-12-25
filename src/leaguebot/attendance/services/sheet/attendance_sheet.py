@@ -562,9 +562,10 @@ async def _opening_attendance_rows(
 ) -> list[dict]:
     """The division's seated drivers, all on zero, shaped like the ordinary sheet's rows.
 
-    Posted once, when the season is approved. Selects the same drivers the sheet after a
-    round does — seated, non-reserve — and carries each driver's seat besides, which is what the
-    opening order is taken on. *holders* are the division's seats, as `_sheet_rows` takes them.
+    Posted when the season is approved, and again by a cancellation that finds no round scored.
+    Selects the same drivers the sheet after a round does — seated, non-reserve — and carries each
+    driver's seat besides, which is what the opening order is taken on. *holders* are the
+    division's seats, as `_sheet_rows` takes them.
     """
     if holders is None:
         holders = await TeamService.seat_holders_on(db, division_id)

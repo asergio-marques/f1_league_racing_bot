@@ -530,12 +530,12 @@ async def compute_team_standings_on(
 # The opening classification
 # ---------------------------------------------------------------------------
 #
-# Posted once, when the season is approved. Nobody has scored, so neither of the two
-# functions above can supply the order: every component of their sort keys — points, the
-# finish-count vectors, the first-finish rounds, participation — is identical when no round
-# has been run, leaving `sorted()` to fall back on set iteration over Discord snowflakes.
-# That is not an order, it just looks like one. Hence an explicit rule, and a test that pins
-# it (decided 2026-09-08).
+# Posted when the season is approved, and again by a cancellation that finds no round raced.
+# Nobody has scored, so neither of the two functions above can supply the order: every
+# component of their sort keys — points, the finish-count vectors, the first-finish rounds,
+# participation — is identical when no round has been run, leaving `sorted()` to fall back on
+# set iteration over Discord snowflakes. That is not an order, it just looks like one. Hence an
+# explicit rule, and a test that pins it (decided 2026-09-08).
 #
 # Neither function persists anything. There is no round for a snapshot row to key to, and
 # writing zero-point rows against round one would corrupt the very computation above.
