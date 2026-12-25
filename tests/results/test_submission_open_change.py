@@ -40,8 +40,8 @@ from tests.support.change_queue import (
 from tests.support.review_league import block_queue, channel
 from tests.support.season_league import (
     DIVISIONS,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     PRO,
     SeasonLeague,
     amend_round,
@@ -184,10 +184,10 @@ async def _lineup(league: SeasonLeague) -> dict[int, str]:
 
 
 async def test_starting_a_round_records_its_lineup_in_the_same_save(tmp_path):
-    """Lewis and Max hold confirmed seats at Ferrari in Pro as round 3 starts. The save that moves
+    """Liam and Marco hold confirmed seats at Echo in Pro as round 3 starts. The save that moves
     the round off NOT_RUN records its lineup: while a fault refuses the lineup's rows the queue
     stops at `start_round` with the round still NOT_RUN; once it is lifted and the job retried the
-    round awaits results and its lineup holds the two at Ferrari."""
+    round awaits results and its lineup holds the two at Echo."""
     league = await _league(tmp_path)
     await league.write(
         "CREATE TRIGGER refuse_the_lineup BEFORE INSERT ON round_lineups "
@@ -202,13 +202,13 @@ async def test_starting_a_round_records_its_lineup_in_the_same_save(tmp_path):
     await retry_job(league.bot)
 
     assert await _status(league) == "AWAITING_RESULTS"
-    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari"}
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "Echo"}
 
 
 async def test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone(tmp_path):
-    """Round 3 starts with Lewis and Max at Ferrari, its submission open. Max then loses his seat,
+    """Round 3 starts with Liam and Marco at Echo, its submission open. Marco then loses his seat,
     and the bot restarts mid-submission: results' recovery clears the submission and opens it
-    afresh, running the round's start again. The lineup still holds Max at Ferrari."""
+    afresh, running the round's start again. The lineup still holds Marco at Echo."""
     from leaguebot.results.wiring import start_up_steps
 
     league = await _league(tmp_path)
@@ -216,16 +216,16 @@ async def test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone(tmp_
     await _ask(league)
     await run_queue(league.bot)
     await league.write("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?",
-                       profile_id(MAX))
+                       profile_id(MARCO))
     await league.write("UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?",
-                       profile_id(MAX))
+                       profile_id(MARCO))
 
     await dict(start_up_steps(league.bot))["orphaned submission channels"]()
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert len(await _open_changes(league)) == 2
-    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari"}
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "Echo"}
 
 
 async def test_a_round_starting_while_the_queue_is_stopped_opens_when_it_clears_and_is_cancellable_till_then(

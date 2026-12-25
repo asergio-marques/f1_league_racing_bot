@@ -194,9 +194,9 @@ class TestExportRow:
     @pytest.mark.parametrize(
         "preferred, expected",
         [
-            pytest.param(["Red Bull", "Mercedes", "Ferrari"], ("Red Bull", "Mercedes", "Ferrari"),
+            pytest.param(["India Motorsport", "Hotel", "Echo"], ("India Motorsport", "Hotel", "Echo"),
                          id="three teams"),
-            pytest.param(["Alpine"], ("Alpine", "", ""),
+            pytest.param(["Delta"], ("Delta", "", ""),
                          id="fewer than three padded with empty strings"),
         ],
     )

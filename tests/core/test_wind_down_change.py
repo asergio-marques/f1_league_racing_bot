@@ -11,7 +11,7 @@ the same way. Every failure stops the queue.
 
 Every test drives the real queue through `tests/support/season_league.py`, the season built by the
 migrations with "now" pinned: every round final and both divisions finished, the members holding
-their roles, Lewis's placement committed and Max's and Charles's not.
+their roles, Liam's placement committed and Marco's and Conor's not.
 """
 from __future__ import annotations
 
@@ -35,10 +35,10 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
-    CHARLES,
+    CONOR,
     DRIVER_ROLE,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     SEASON_ID,
     SIGNING_UP,
     SIGNUP_CHANNEL_BASE,
@@ -62,13 +62,13 @@ from tests.support.season_league import (
 
 async def _league(tmp_path: Any, *, stage: str = "ONGOING_PLACEMENTS",
                   signups_open: bool = False) -> Any:
-    """The season at *stage*, every division done, Max's and Charles's placements pending and a
+    """The season at *stage*, every division done, Marco's and Conor's placements pending and a
     driver (105) in review."""
     league = await pending_completion_league(tmp_path, stage=stage, signups_open=signups_open)
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id IN "
         "(SELECT id FROM driver_profiles WHERE discord_user_id IN (?, ?))",
-        str(MAX), str(CHARLES),
+        str(MARCO), str(CONOR),
     )
     return league
 
@@ -147,15 +147,15 @@ async def test_a_signup_channel_that_cannot_be_held_stops_the_queue_at_its_drive
 
 async def test_a_driver_role_discord_will_not_take_back_stops_the_queue(tmp_path):
     league = await _league(tmp_path)
-    league.revoke_fails[MAX] = http_error(discord.Forbidden, status=403,
+    league.revoke_fails[MARCO] = http_error(discord.Forbidden, status=403,
                                           text="Missing Permissions")
     await _ask(league)
     await run_queue(league.bot)
-    assert await _stopped_at(league) == ("take_driver_role", MAX)
+    assert await _stopped_at(league) == ("take_driver_role", MARCO)
 
-    del league.revoke_fails[MAX]
+    del league.revoke_fails[MARCO]
     await retry_job(league.bot)
-    assert DRIVER_ROLE in league.revoked[MAX]
+    assert DRIVER_ROLE in league.revoked[MARCO]
 
 
 async def test_the_turned_down_line_is_written_with_the_save(tmp_path):
@@ -173,12 +173,12 @@ async def test_the_turned_down_line_is_written_with_the_save(tmp_path):
 
 
 async def test_each_turned_down_driver_has_a_job_of_their_own(tmp_path):
-    """Every division is done with Max's and Charles's placements pending, a driver (105) in
-    review, Valtteri (106) approved and never placed, and signups already shut: signup's close of
+    """Every division is done with Marco's and Conor's placements pending, a driver (105) in
+    review, Victor (106) approved and never placed, and signups already shut: signup's close of
     the window comes first and finds nothing to close, then the season is moved on; the driver in
     review is told and has their channel locked, the three approved drivers turned down lose the
-    driver role while Lewis keeps it, each driver's jobs together and the drivers in the order
-    the save returns them (Max, Charles, 105, Valtteri), and the line says only that the pending
+    driver role while Liam keeps it, each driver's jobs together and the drivers in the order
+    the save returns them (Marco, Conor, 105, Victor), and the line says only that the pending
     placements were turned down, with no claim that signups closed."""
     league = await _league(tmp_path)
     await signing_up(league)
@@ -188,7 +188,7 @@ async def test_each_turned_down_driver_has_a_job_of_their_own(tmp_path):
     jobs = await _jobs(league)
     assert jobs[:2] == [("close_window", None), ("turn_down", None)]
     assert jobs[2:] == [
-        ("take_driver_role", MAX), ("take_driver_role", CHARLES),
+        ("take_driver_role", MARCO), ("take_driver_role", CONOR),
         ("signup_notice", SIGNING_UP), ("close_signup", SIGNING_UP),
         ("take_driver_role", UNASSIGNED),
     ]
@@ -196,10 +196,10 @@ async def test_each_turned_down_driver_has_a_job_of_their_own(tmp_path):
                                            "signups are closed. This channel will be "
                                            "automatically deleted in 24 hours.")]
     assert league.locked == [SIGNING_UP]
-    assert league.revoked == {MAX: [DRIVER_ROLE], CHARLES: [DRIVER_ROLE],
+    assert league.revoked == {MARCO: [DRIVER_ROLE], CONOR: [DRIVER_ROLE],
                               UNASSIGNED: [DRIVER_ROLE]}
-    assert LEWIS not in league.revoked
-    for user_id in (SIGNING_UP, MAX, CHARLES, UNASSIGNED):
+    assert LIAM not in league.revoked
+    for user_id in (SIGNING_UP, MARCO, CONOR, UNASSIGNED):
         assert await driver_state(league, user_id) == "NOT_SIGNED_UP"
     assert await _stage(league) == "PENDING_COMPLETION"
     assert not league.errors, league.errors
@@ -221,13 +221,13 @@ async def _approved(league: Any, user_id: int) -> int:
 async def test_the_wind_down_withdraws_the_approval_of_each_approved_driver_it_turns_down(tmp_path):
     """The core specification: the wind-down turns each pending placement down as the reject
     command would; and the signup specification: a signup ceases to be approved when the approved
-    driver is turned down. The signup module is on; every division is done with Max's and
-    Charles's placements pending (Assigned, uncommitted), Lewis's committed, Valtteri (106)
-    approved and never placed, and Kimi (105) in review, his signup for an earlier season (2)
-    approved. Lewis's, Max's and Valtteri's signups for this season are approved. The wind-down
-    runs. Max and Valtteri, approved drivers turned down, no longer have an approved signup, each
-    withdrawn through core's driver-turned-down hook in the wind-down's save; Kimi, turned down
-    while his signup was still in review, keeps his earlier season's approval; and Lewis, whose
+    driver is turned down. The signup module is on; every division is done with Marco's and
+    Conor's placements pending (Assigned, uncommitted), Liam's committed, Victor (106)
+    approved and never placed, and Kevin (105) in review, his signup for an earlier season (2)
+    approved. Liam's, Marco's and Victor's signups for this season are approved. The wind-down
+    runs. Marco and Victor, approved drivers turned down, no longer have an approved signup, each
+    withdrawn through core's driver-turned-down hook in the wind-down's save; Kevin, turned down
+    while his signup was still in review, keeps his earlier season's approval; and Liam, whose
     placement stands, keeps his."""
     league = await _league(tmp_path)
     await league.switch("signup", True)
@@ -239,21 +239,21 @@ async def test_the_wind_down_withdraws_the_approval_of_each_approved_driver_it_t
     )
     await league.write(
         "INSERT INTO signup_records (created_at, season_id, discord_user_id, server_display_name, approved) "
-        "VALUES ('2026-01-01T00:00:00+00:00', 6, ?, 'Kimi', 1)",
+        "VALUES ('2026-01-01T00:00:00+00:00', 6, ?, 'Kevin', 1)",
         str(SIGNING_UP),
     )
     await league.write(
         "UPDATE signup_records SET approved = 1 WHERE season_id = ? AND discord_user_id IN "
         "(?, ?, ?)",
-        SEASON_ID, str(LEWIS), str(MAX), str(UNASSIGNED),
+        SEASON_ID, str(LIAM), str(MARCO), str(UNASSIGNED),
     )
     await _ask(league)
     await run_queue(league.bot)
 
     assert await _stage(league) == "PENDING_COMPLETION"
-    for user_id in (MAX, UNASSIGNED, SIGNING_UP):
+    for user_id in (MARCO, UNASSIGNED, SIGNING_UP):
         assert await driver_state(league, user_id) == "NOT_SIGNED_UP"
-    assert [await _approved(league, user_id) for user_id in (MAX, UNASSIGNED, SIGNING_UP, LEWIS)] \
+    assert [await _approved(league, user_id) for user_id in (MARCO, UNASSIGNED, SIGNING_UP, LIAM)] \
         == [0, 0, 1, 1]
 
 
@@ -611,7 +611,7 @@ async def test_the_turn_down_marks_a_turned_down_signup_over_in_its_save(tmp_pat
 
 
 async def test_a_module_s_part_of_the_turn_down_s_save_runs_on_that_save_s_connection(tmp_path):
-    """Driver 105 (Kimi) in review when the wind-down turns the season's pending placements down.
+    """Driver 105 (Kevin) in review when the wind-down turns the season's pending placements down.
     A further module signs up to the drivers a season's end returns. Its part is called once, in
     `turn_down`'s one save, with that save's own connection, `turn_down` not yet done: what it
     writes on it is unseen elsewhere while the save stands open, and is saved with it. It is

@@ -42,15 +42,15 @@ ROUND_ID = 5
 OTHER_ROUND_ID = 6
 
 #: The drivers of round 3, by user id, with their display name and account name on the server.
-ZOE, ALAN, MAX, BEA = 5001, 5002, 5003, 5004
+ZOE, ALAN, MARCO, BEA = 5001, 5002, 5003, 5004
 #: Bea's account before she changed it; her race result still stands under it.
 BEA_OLD = 5094
-#: Max's account before he changed it, which a mention of may still name him (#593).
-MAX_OLD = 5093
+#: Marco's account before he changed it, which a mention of may still name him (#593).
+MARCO_OLD = 5093
 MEMBERS = {
     ZOE: ("Zoe", "zoe.w"),
     ALAN: ("alan", "alan_p"),
-    MAX: ("Max", "maxv"),
+    MARCO: ("Marco", "marcom"),
     BEA: ("Bea", "bea.k"),
 }
 
@@ -164,22 +164,22 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
 ):
     """Round 3 is a normal round. Bea changed her Discord account during it: her Qualifying result
     stands under the account she uses now, her Race result under the one she used before. Its
-    Qualifying holds Zoe, alan, Max and Bea; its Race holds Max and Bea. Listed for the penalty
-    form, the round's drivers read alan, Bea, Max, Zoe, by name ignoring case, each once (Bea once
+    Qualifying holds Zoe, alan, Marco and Bea; its Race holds Marco and Bea. Listed for the penalty
+    form, the round's drivers read alan, Bea, Marco, Zoe, by name ignoring case, each once (Bea once
     across her two accounts), each valued by their user id, Bea by her current one, each carrying
     their account name and every account they have held: Bea both of hers."""
     from leaguebot.results.services.review.review_driver_choices import results_drivers
 
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
-        for user_id in (ZOE, ALAN, MAX):
+        for user_id in (ZOE, ALAN, MARCO):
             await _profile(db, user_id)
         bea = await _profile(db, BEA_OLD)
         await db.execute(
             "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?", (str(BEA), bea)
         )
-        await _results(db, SessionType.FEATURE_QUALIFYING, [ZOE, ALAN, MAX, BEA])
-        await _results(db, SessionType.FEATURE_RACE, [MAX, BEA_OLD])
+        await _results(db, SessionType.FEATURE_QUALIFYING, [ZOE, ALAN, MARCO, BEA])
+        await _results(db, SessionType.FEATURE_RACE, [MARCO, BEA_OLD])
         await db.commit()
 
     choices = await results_drivers(_state(db_path), _guild(MEMBERS))
@@ -187,35 +187,35 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
     assert [(c.label, c.user_id, c.account_name, c.accounts) for c in choices] == [
         ("alan", ALAN, "alan_p", {ALAN}),
         ("Bea", BEA, "bea.k", {BEA_OLD, BEA}),
-        ("Max", MAX, "maxv", {MAX}),
+        ("Marco", MARCO, "marcom", {MARCO}),
         ("Zoe", ZOE, "zoe.w", {ZOE}),
     ]
 
 
 async def test_a_fake_driver_appears_by_its_test_name(tmp_path):
-    """Round 3's Race holds Max, a real driver the server shows as "Max", and a test driver named
-    "Kai Kimura", whose made-up account no server member holds. The list names Max by his display
+    """Round 3's Race holds Marco, a real driver the server shows as "Marco", and a test driver named
+    "Kai Kimura", whose made-up account no server member holds. The list names Marco by his display
     name and the test driver by its test name, which is also what a typed name matches it by."""
     from leaguebot.results.services.review.review_driver_choices import results_drivers
 
     kai = 7001
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
-        await _profile(db, MAX)
+        await _profile(db, MARCO)
         await _profile(db, kai, test_name="Kai Kimura")
-        await _results(db, SessionType.FEATURE_RACE, [kai, MAX])
+        await _results(db, SessionType.FEATURE_RACE, [kai, MARCO])
         await db.commit()
 
     choices = await results_drivers(_state(db_path), _guild(MEMBERS))
 
     assert [(c.label, c.user_id, c.account_name) for c in choices] == [
         ("Kai Kimura", kai, "Kai Kimura"),
-        ("Max", MAX, "maxv"),
+        ("Marco", MARCO, "marcom"),
     ]
 
 
 async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fetched(tmp_path):
-    """Round 3's Race holds Max and a real driver (5009) the server's member cache does not hold.
+    """Round 3's Race holds Marco and a real driver (5009) the server's member cache does not hold.
     The list shows that driver by their user id, with no account name, and never asks Discord for
     the member: the form must be sent within the press's three seconds, which a fetch could
     outlast. This is the constraint `review_driver_choices`' docstring states."""
@@ -224,9 +224,9 @@ async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fet
     uncached = 5009
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
-        await _profile(db, MAX)
+        await _profile(db, MARCO)
         await _profile(db, uncached)
-        await _results(db, SessionType.FEATURE_RACE, [MAX, uncached])
+        await _results(db, SessionType.FEATURE_RACE, [MARCO, uncached])
         await db.commit()
     guild = _guild(MEMBERS)
 
@@ -234,7 +234,7 @@ async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fet
 
     assert [(c.label, c.user_id, c.account_name) for c in choices] == [
         (str(uncached), uncached, None),
-        ("Max", MAX, "maxv"),
+        ("Marco", MARCO, "marcom"),
     ]
     guild.fetch_member.assert_not_awaited()
 
@@ -267,21 +267,21 @@ async def test_two_drivers_of_one_name_are_ordered_by_id(tmp_path):
 
 
 async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path):
-    """Round 3's check-in holds a record for Zoe, alan and Max in Division 1, Max having changed
+    """Round 3's check-in holds a record for Zoe, alan and Marco in Division 1, Marco having changed
     his Discord account since he joined; Bea's record is Division 2's round 3. Listed for the
-    pardon form, the drivers read alan, Max, Zoe, in name order, each valued by their user id and
-    carrying every account they have held, Max both of his: Bea, called to another division's
+    pardon form, the drivers read alan, Marco, Zoe, in name order, each valued by their user id and
+    carrying every account they have held, Marco both of his: Bea, called to another division's
     round, is not offered, and nobody is offered for having raced (no results are held)."""
     from leaguebot.results.services.review.review_driver_choices import check_in_drivers
 
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
-        for user_id in (ZOE, ALAN, MAX_OLD):
+        for user_id in (ZOE, ALAN, MARCO_OLD):
             profile = await _profile(db, user_id)
-            if user_id == MAX_OLD:
+            if user_id == MARCO_OLD:
                 await db.execute(
                     "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
-                    (str(MAX), profile),
+                    (str(MARCO), profile),
                 )
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
@@ -299,7 +299,7 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
     choices = await check_in_drivers(_state(db_path), _guild(MEMBERS))
 
     assert [(c.label, c.user_id, c.accounts) for c in choices] == [
-        ("alan", ALAN, {ALAN}), ("Max", MAX, {MAX_OLD, MAX}), ("Zoe", ZOE, {ZOE}),
+        ("alan", ALAN, {ALAN}), ("Marco", MARCO, {MARCO_OLD, MARCO}), ("Zoe", ZOE, {ZOE}),
     ]
 
 
@@ -377,17 +377,17 @@ async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
 @pytest.mark.parametrize(
     "typed,found",
     [
-        pytest.param("  MaxV ", MAX, id="an-account-name-in-any-case-with-spaces-around-it"),
+        pytest.param("  MarcoM ", MARCO, id="an-account-name-in-any-case-with-spaces-around-it"),
         pytest.param("kai kimura", 7001, id="a-test-driver-by-test-name"),
         pytest.param(f" <@{ZOE}> ", ZOE, id="a-mention"),
         pytest.param(f"<@{BEA_OLD}>", BEA, id="a-mention-of-a-past-account"),
         pytest.param(str(ZOE), "no driver", id="a-bare-user-id"),
-        pytest.param("lewis", "no driver", id="a-name-matching-nobody"),
+        pytest.param("liam", "no driver", id="a-name-matching-nobody"),
         pytest.param("Sam Stand-in", "more than one", id="a-name-matching-two-drivers"),
     ],
 )
 async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
-    """The round's drivers are Max (account maxv), Zoe (zoe.w), Bea (bea.k, who held the account
+    """The round's drivers are Marco (account marcom), Zoe (zoe.w), Bea (bea.k, who held the account
     5094 before her present one), the test driver "Kai Kimura" and two test drivers both named
     "Sam Stand-in". A typed name is matched against each driver's account name or test name,
     ignoring case and the spaces around it, and a typed mention against every account each driver
@@ -401,7 +401,7 @@ async def test_a_typed_driver_name_is_matched_against_the_list(typed, found):
     )
 
     choices = [
-        DriverChoice(user_id=MAX, label="Max", account_name="maxv", accounts=frozenset({MAX})),
+        DriverChoice(user_id=MARCO, label="Marco", account_name="marcom", accounts=frozenset({MARCO})),
         DriverChoice(user_id=ZOE, label="Zoe", account_name="zoe.w", accounts=frozenset({ZOE})),
         DriverChoice(
             user_id=BEA, label="Bea", account_name="bea.k", accounts=frozenset({BEA_OLD, BEA}),

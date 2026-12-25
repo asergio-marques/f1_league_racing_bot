@@ -554,7 +554,7 @@ async def test_removing_a_correction_takes_it_off_the_list(tmp_path):
 
 @pytest.mark.parametrize("test_name, named", [
     pytest.param(None, "<@101>", id="real-driver"),
-    pytest.param("Test Lewis", "<@101> (Test Lewis)", id="test-driver"),
+    pytest.param("Test Liam", "<@101> (Test Liam)", id="test-driver"),
 ])
 async def test_removing_a_correction_says_which_one_went(tmp_path, test_name, named):
     """Two corrections against the same driver differ only in their penalty, and a steward
@@ -604,11 +604,11 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
 async def test_adding_a_correction_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(
     tmp_path,
 ):
-    """Round 3 (Pro) is a normal round: Zoe and Max qualified, Max and Bea raced. Alex presses
+    """Round 3 (Pro) is a normal round: Zoe and Marco qualified, Marco and Bea raced. Alex presses
     ➕ Add Correction on its appeals review. The press is answered with the Add Correction form
     itself, titled "Add Correction" and staging onto the appeals list, with no panel asking for
     the session first and no message (#720). Its five fields are, in order, the session, a list
-    reading Qualifying and Race; the driver, a list reading Bea, Max and Zoe, in name order, each
+    reading Qualifying and Race; the driver, a list reading Bea, Marco and Zoe, in name order, each
     valued by their user id; then the value, the description and the justification. Nobody is
     fetched from Discord."""
     from leaguebot.results.services.review.penalty_review_views import AddPenaltyModal

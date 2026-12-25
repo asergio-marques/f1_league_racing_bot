@@ -437,9 +437,9 @@ async def test_the_badge_is_found_by_the_shorthand_while_the_full_name_is_drawn(
         penalty_description="5 seconds added",
         description_text="Collision.",
         justification_text="Contact at turn 3.",
-        team_name="Oracle Red Bull Racing",
-        team_key="RBR",
+        team_name="India Motorsport",
+        team_key="IND",
     )
 
-    assert drawing.team_name == "Oracle Red Bull Racing"
-    assert drawing.team_datum == "RBR"
+    assert drawing.team_name == "India Motorsport"
+    assert drawing.team_datum == "IND"

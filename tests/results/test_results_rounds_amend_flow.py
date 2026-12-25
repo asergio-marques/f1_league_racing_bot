@@ -97,8 +97,8 @@ from tests.support.review_league import (
     AMEND_CHANNEL as LEAGUE_AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     ROUND_ID,
     ROUND_ID as LEAGUE_ROUND_ID,
     channel,
@@ -253,8 +253,8 @@ async def _active_race(league: Any) -> dict[str, Any]:
 
 async def test_a_valid_paste_is_written(tmp_path, monkeypatch):
     """The season has one points configuration, "Standard". Alex pastes the amended Feature Race,
-    Max ahead of Lewis. Once the queue runs, the queue is not stopped, round 3's Feature Race
-    stands amended with Max first, and it is scored by "Standard". Stage one is not the amendment
+    Marco ahead of Liam. Once the queue runs, the queue is not stopped, round 3's Feature Race
+    stands amended with Marco first, and it is scored by "Standard". Stage one is not the amendment
     succeeding, and the log must not say it was: nothing in the log channel says AMEND_SUCCESS."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
@@ -262,7 +262,7 @@ async def test_a_valid_paste_is_written(tmp_path, monkeypatch):
     await _type(league, RACE_PASTE)
 
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     assert (await _active_race(league))["config_name"] == "Standard"
     assert "AMEND_SUCCESS" not in league.log()
 
@@ -302,12 +302,12 @@ async def test_the_sessions_existing_configuration_is_kept_where_still_attached(
 
 
 @pytest.mark.parametrize("paste", [
-    pytest.param(f"FL: <@{MAX}>\n{RACE_PASTE}", id="first line"),
-    pytest.param(f"{RACE_PASTE}\nFL: <@{MAX}>", id="last line"),
+    pytest.param(f"FL: <@{MARCO}>\n{RACE_PASTE}", id="first line"),
+    pytest.param(f"{RACE_PASTE}\nFL: <@{MARCO}>", id="last line"),
 ])
 async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkeypatch, paste):
-    """Alex's amended Feature Race carries "FL: <@102>", naming Max, who finished, as its first
-    line or as its last. Once the queue runs, the amended Feature Race carries Max as its
+    """Alex's amended Feature Race carries "FL: <@102>", naming Marco, who finished, as its first
+    line or as its last. Once the queue runs, the amended Feature Race carries Marco as its
     fastest-lap override."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
@@ -315,15 +315,15 @@ async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkey
     await _type(league, paste)
 
     assert await stopped_job(league.db_path) is None
-    assert (await _active_race(league))["fl_driver_override"] == MAX
+    assert (await _active_race(league))["fl_driver_override"] == MARCO
 
 
 # ---------------------------------------------------------------------------
 # A paste refused (#439, slice 6b: refused by its turn, which ends the amendment)
 # ---------------------------------------------------------------------------
 
-#: Lewis, and a driver (103) outside the division.
-OUTSIDER_PASTE = "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+#: Liam, and a driver (103) outside the division.
+OUTSIDER_PASTE = "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 
 
 #: Round 3's format, and what it names its Feature Race (#720).
@@ -338,7 +338,7 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     tmp_path, monkeypatch, round_format, named,
 ):
     """Alex's amended Feature Race names a driver (103) outside the division. Once its turn runs,
-    nothing is written, Lewis still ahead; the amendment channel is told validation errors were
+    nothing is written, Liam still ahead; the amendment channel is told validation errors were
     found, the log channel carries what failed validation, that 103 held no confirmed seat when the
     round started (#947) and naming the session as round 3 names it,
     "session Race failed validation" on a normal round and "session Feature Race failed
@@ -351,7 +351,7 @@ async def test_a_paste_that_fails_validation_writes_nothing(
 
     await _type(league, OUTSIDER_PASTE)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert any("validation errors were found" in text for text in _texts(league))
     [refusal] = [line for line in league.bot.log_channel.sent if "failed validation" in line]
     assert f"session {named} failed validation" in refusal
@@ -371,9 +371,9 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     assert "<@103> held no confirmed seat in this division when the round started." in told, told
 
 
-#: The amended Feature Race, Max ahead, with Max's Fastest Lap given as N/A.
+#: The amended Feature Race, Marco ahead, with Marco's Fastest Lap given as N/A.
 RACE_PASTE_MAX_NO_LAP = (
-    "1, <@102>, FER, 1:30:00.000, N/A, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+    "1, <@102>, ECH, 1:30:00.000, N/A, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 )
 
 
@@ -382,12 +382,12 @@ RACE_PASTE_MAX_NO_LAP = (
     [
         pytest.param(
             f"FL: <@103>\n{RACE_PASTE}",
-            ("**`Charles`** is not in the submitted results", "`Charles` not in submitted results"),
+            ("**`Conor`** is not in the submitted results", "`Conor` not in submitted results"),
             id="not-in-the-paste",
         ),
         pytest.param(
-            f"FL: <@{MAX}>\n{RACE_PASTE_MAX_NO_LAP}",
-            ("**`Max`** has no recorded fastest lap", "`Max` has no recorded fastest lap"),
+            f"FL: <@{MARCO}>\n{RACE_PASTE_MAX_NO_LAP}",
+            ("**`Marco`** has no recorded fastest lap", "`Marco` has no recorded fastest lap"),
             id="no-recorded-lap",
         ),
     ],
@@ -397,8 +397,8 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     tmp_path, monkeypatch, paste, told, round_format, named,
 ):
     """It would award a bonus to somebody who did not set the lap. Alex's amended Feature Race,
-    Max ahead, opens with "FL: <@103>", Charles, a member not in it, or "FL: <@102>", Max, whose Fastest
-    Lap is N/A. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel
+    Marco ahead, opens with "FL: <@103>", Conor, a member not in it, or "FL: <@102>", Marco, whose Fastest
+    Lap is N/A. Once its turn runs, nothing is written, Liam still ahead; the amendment channel
     is told the reason, and the log channel carries one refusal line in the standard form,
     refused for Alex, giving the override as the reason (results :358, :478; #769). The reason
     names the session as round 3 names it, "session Race: FL override …" on a normal round and
@@ -408,7 +408,7 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     league = await _league(tmp_path, monkeypatch, round_format=round_format)
     known = league.guild.get_member.side_effect
     league.guild.get_member.side_effect = lambda user_id: (
-        MagicMock(spec=discord.Member, id=103, display_name="Charles")
+        MagicMock(spec=discord.Member, id=103, display_name="Conor")
         if user_id == 103 else known(user_id)
     )
     in_channel, in_log = told
@@ -416,7 +416,7 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
 
     await _type(league, paste)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert any(f"FL override {in_channel}" in text for text in _texts(league))
     refusals = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert len(refusals) == 1
@@ -431,13 +431,13 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
 @pytest.mark.parametrize("session, paste, reason", [
     pytest.param(
         "FEATURE_RACE",
-        f"FL: <@{LEWIS}>\n{RACE_PASTE}\nFL: <@{MAX}>",
+        f"FL: <@{LIAM}>\n{RACE_PASTE}\nFL: <@{MARCO}>",
         "Only one `FL:` line may be given — the first line or the last, not both.",
         id="race-fl-at-both-ends",
     ),
     pytest.param(
         "FEATURE_QUALIFYING",
-        f"FL: <@{MAX}>\n{QUALI_PASTE}",
+        f"FL: <@{MARCO}>\n{QUALI_PASTE}",
         "An `FL:` line is only for race sessions; remove it from the qualifying paste.",
         id="fl-line-in-qualifying",
     ),
@@ -447,7 +447,7 @@ async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
 ):
     """Alex amends round 3's Feature Race with "FL: <@101>" as its first line and "FL: <@102>"
     as its last, or its Feature Qualifying with "FL: <@102>" as its first line (#758: the line
-    is only for race sessions). Once its turn runs, nothing is written, Lewis still ahead; the
+    is only for race sessions). Once its turn runs, nothing is written, Liam still ahead; the
     amendment channel is told validation errors were found, the log channel gives the reason,
     and the amendment is ended: its channel deleted and its row closed."""
     league = await _league(tmp_path, monkeypatch, qualifying=session == "FEATURE_QUALIFYING")
@@ -455,7 +455,7 @@ async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
 
     await _type(league, paste)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert any("validation errors were found" in text for text in _texts(league))
     assert reason in league.log()
     assert _deleted(league)
@@ -511,7 +511,7 @@ def _cancel_line(league: Any) -> str:
 
 async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, caplog):
     """Alex opens the amendment and, before pasting anything, presses ❌ Cancel Amendment. Once
-    the queue runs, nothing is written, Lewis still ahead; the amendment channel is deleted; and
+    the queue runs, nothing is written, Liam still ahead; the amendment channel is deleted; and
     the log channel holds one line in the standard cancel form, naming `/results rounds amend`
     cancelled by Alex, saying beneath it that nothing was written and to re-run the command.
     Alex's reply went with the channel and is never edited, no error logged for it; the
@@ -526,7 +526,7 @@ async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, ca
         await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert _deleted(league)
     head, *beneath = _cancel_line(league).splitlines()
     below = "\n".join(beneath)
@@ -549,8 +549,8 @@ async def test_a_refused_channel_deletion_on_a_cancellation_stops_the_queue(
 ):
     """Cancel Amendment is the league's change, so a deletion of its channel Discord refuses
     stops the league lane (decision 25), rather than being passed over. Stage one of Alex's
-    amendment is recorded, Max ahead; Discord refuses to delete the amendment channel; Alex
-    presses Cancel. Once the queue runs, the round is put back, Lewis ahead again, and the league
+    amendment is recorded, Marco ahead; Discord refuses to delete the amendment channel; Alex
+    presses Cancel. Once the queue runs, the round is put back, Liam ahead again, and the league
     lane stands stopped at the deletion, the channel still there."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
@@ -562,7 +562,7 @@ async def test_a_refused_channel_deletion_on_a_cancellation_stops_the_queue(
     await _press_cancel(league)
     await run_queue(league.bot)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert await stopped_job(league.db_path, "league") is not None
     assert not _deleted(league)
 
@@ -587,7 +587,7 @@ async def test_there_is_one_format_and_the_amendment_uses_it(tmp_path, monkeypat
     await _type(league, RACE_PASTE)
 
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
 
 # ---------------------------------------------------------------------------
@@ -637,8 +637,8 @@ async def test_a_second_amendment_of_an_open_session_is_refused(
 
 async def test_cancelling_too_late_says_so(tmp_path, monkeypatch):
     """The appeal stage may already have committed it; nothing is undone then. Stage one of Alex's
-    amendment is recorded, Max ahead, and the amendment is then finished and its row closed. Alex
-    presses Cancel Amendment: he is told it is too late, and once the queue runs Max is still
+    amendment is recorded, Marco ahead, and the amendment is then finished and its row closed. Alex
+    presses Cancel Amendment: he is told it is too late, and once the queue runs Marco is still
     ahead."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
@@ -655,7 +655,7 @@ async def test_cancelling_too_late_says_so(tmp_path, monkeypatch):
 
     told = "\n".join([acknowledgement(press), updated_reply(press)])
     assert "Too late" in told
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
 
 async def _stage_in_hand(db_path, *, stopped: bool) -> None:
@@ -857,9 +857,9 @@ async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_p
     re-entered one after another, in running order whatever order they were ticked in, and written
     in one go once every paste is in. Alex amends round 3's Feature Race and Qualifying, ticked in
     that order. Once the queue runs, the amendment records them Qualifying first, and the first
-    prompt asks for the Qualifying. After his Qualifying paste nothing is written, Lewis still
+    prompt asks for the Qualifying. After his Qualifying paste nothing is written, Liam still
     ahead, and the Feature Race is asked for, as the normal round names it, "**Race**" (#720);
-    after his Feature Race paste, Max is ahead."""
+    after his Feature Race paste, Marco is ahead."""
     league = await _league(tmp_path, monkeypatch, qualifying=True)
 
     await _ask_open(league, sessions=("FEATURE_RACE", "FEATURE_QUALIFYING"))
@@ -870,32 +870,32 @@ async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_p
 
     await _type(league, QUALI_PASTE)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert await _drafts(league) == ["FEATURE_QUALIFYING"]
     assert _texts(league)[-1].startswith("**Race** — "), _texts(league)[-1]
 
     await _type(league, RACE_PASTE)
 
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
 
-#: Lewis has moved to team 3002 (RBR) since round 3, which his round-3 rows still give as 3001.
-_LEWIS_MOVED = DivisionValidationData(
-    division_driver_ids={LEWIS, MAX}, team_of_role={}, reserve_team_role_id=None,
-    driver_team_map={LEWIS: 3002, MAX: 3001}, reserve_driver_ids=set(),
+#: Liam has moved to team 3002 (IND) since round 3, which his round-3 rows still give as 3001.
+_LIAM_MOVED = DivisionValidationData(
+    division_driver_ids={LIAM, MARCO}, team_of_role={}, reserve_team_role_id=None,
+    driver_team_map={LIAM: 3002, MARCO: 3001}, reserve_driver_ids=set(),
     team_names={3001: "Team 3001", 3002: "Team 3002"},
-    team_of_shorthand={"fer": 3001, "rbr": 3002},
+    team_of_shorthand={"ech": 3001, "ind": 3002},
 )
 
 
-async def _lewis_moved(league: Any, monkeypatch: Any) -> None:
+async def _liam_moved(league: Any, monkeypatch: Any) -> None:
     async with get_connection(league.db_path) as db:
         await seed_team_instances(db, DIVISION_ID, 3002)
         await db.commit()
     monkeypatch.setattr(
         paste_reading, "_build_division_validation_data",
-        AsyncMock(return_value=_LEWIS_MOVED),
+        AsyncMock(return_value=_LIAM_MOVED),
     )
 
 
@@ -905,19 +905,19 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
     """**A correction must not be held against the classification it corrects.** A driver's team
     must agree across the round's sessions; where both are being replaced, the second paste is
     checked against the first one's, and neither against their old rows. Alex amends round 3's
-    Qualifying and Feature Race, both pasted with Lewis at RBR, where round 3's rows still have him
-    at FER. Both are taken: once the queue runs, the amendment is recorded, Max ahead, and nothing
+    Qualifying and Feature Race, both pasted with Liam at IND, where round 3's rows still have him
+    at ECH. Both are taken: once the queue runs, the amendment is recorded, Marco ahead, and nothing
     is refused."""
     league = await _league(tmp_path, monkeypatch, qualifying=True)
-    await _lewis_moved(league, monkeypatch)
+    await _liam_moved(league, monkeypatch)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
-    await _type(league, QUALI_PASTE.replace("<@101>, FER", "<@101>, RBR"))
-    await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, RBR"))
+    await _type(league, QUALI_PASTE.replace("<@101>, ECH", "<@101>, IND"))
+    await _type(league, RACE_PASTE.replace("<@101>, ECH", "<@101>, IND"))
 
     assert await stopped_job(league.db_path) is None
     assert not _deleted(league)
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     assert not [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
 
 
@@ -930,25 +930,25 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
 async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment(
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
-    """The other half of the same rule. Alex's amended Qualifying has Lewis at RBR; his Feature
-    Race paste has Lewis at FER, as round 3's old rows do. The Feature Race is checked against the
+    """The other half of the same rule. Alex's amended Qualifying has Liam at IND; his Feature
+    Race paste has Liam at ECH, as round 3's old rows do. The Feature Race is checked against the
     Qualifying just pasted, so it is refused: the whole amendment ends (results spec :459), nothing
-    written, Lewis still ahead, the drafts dropped and the channel deleted. The refusal, in the
+    written, Liam still ahead, the drafts dropped and the channel deleted. The refusal, in the
     log channel, names the qualifying as the round does (#720): "in Qualifying of this round" on
     a normal round, "in Feature Qualifying" on a sprint round."""
     league = await _league(tmp_path, monkeypatch, qualifying=True, round_format=round_format)
-    await _lewis_moved(league, monkeypatch)
+    await _liam_moved(league, monkeypatch)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
-    await _type(league, QUALI_PASTE.replace("<@101>, FER", "<@101>, RBR"))
+    await _type(league, QUALI_PASTE.replace("<@101>, ECH", "<@101>, IND"))
     await _type(league, RACE_PASTE)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert await _drafts(league) == []
     assert _deleted(league)
     refusal = (
-        f"Row 2: driver `<@{LEWIS}>` was recorded under **Team 3002** in {recorded_in} of this "
-        "round, but is submitted here as FER."
+        f"Row 2: driver `<@{LIAM}>` was recorded under **Team 3002** in {recorded_in} of this "
+        "round, but is submitted here as ECH."
     )
     lines = [str(line) for line in league.bot.log_channel.sent]
     assert any(refusal in line for line in lines), lines

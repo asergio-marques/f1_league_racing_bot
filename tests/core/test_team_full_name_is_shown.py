@@ -1,8 +1,8 @@
 """A team is shown by its full name, and found by its shorthand (#381).
 
 Every fixture in the suite gives a team the same two names, so nothing else here would notice
-the two being confused. These build a team whose names differ — "RBR" and "Oracle Red Bull
-Racing" — and hold each reader to the one it is supposed to use: what a league reads is the full
+the two being confused. These build a team whose names differ — "IND" and "India
+Motorsport" — and hold each reader to the one it is supposed to use: what a league reads is the full
 name; what keys artwork, a seat or a role mapping is the shorthand.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ DRIVER = 900000000000000001
 
 #: Shorthand, full name — deliberately in the reverse of alphabetical order against each
 #: other, so a reader ordering by the wrong one is caught.
-TEAMS = [("RBR", "Oracle Red Bull Racing"), ("ZEN", "Alpha Zenith Racing")]
+TEAMS = [("IND", "India Motorsport"), ("ZEN", "Alpha Zenith Racing")]
 
 
 async def _league(tmp_path) -> tuple[str, dict[str, int]]:
@@ -51,7 +51,7 @@ async def _league(tmp_path) -> tuple[str, dict[str, int]]:
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (?, 1, ?)",
-            (ids["RBR"], profile.lastrowid),
+            (ids["IND"], profile.lastrowid),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments "
@@ -69,7 +69,7 @@ async def test_a_recorded_team_is_named_by_its_full_name(tmp_path):
 
     names = await team_names_for_instances(db_path, ids.values())
 
-    assert names[ids["RBR"]] == "Oracle Red Bull Racing"
+    assert names[ids["IND"]] == "India Motorsport"
 
 
 async def test_a_recorded_team_s_artwork_is_found_by_its_shorthand(tmp_path):
@@ -77,7 +77,7 @@ async def test_a_recorded_team_s_artwork_is_found_by_its_shorthand(tmp_path):
 
     keys = await team_artwork_keys_for_instances(db_path, ids.values())
 
-    assert keys[ids["RBR"]] == "RBR"
+    assert keys[ids["IND"]] == "IND"
 
 
 async def test_the_opening_constructors_are_ordered_by_their_full_names(tmp_path):
@@ -86,7 +86,7 @@ async def test_the_opening_constructors_are_ordered_by_their_full_names(tmp_path
 
     standings = await opening_team_standings(db_path, DIVISION_ID)
 
-    assert [s.team_instance_id for s in standings] == [ids["ZEN"], ids["RBR"]]
+    assert [s.team_instance_id for s in standings] == [ids["ZEN"], ids["IND"]]
 
 
 async def test_the_attendance_sheet_names_the_full_name_and_keys_the_badge_by_the_shorthand(
@@ -102,5 +102,5 @@ async def test_the_attendance_sheet_names_the_full_name_and_keys_the_badge_by_th
 
     names, keys = _seat_teams(holders, [DRIVER])
 
-    assert names == {DRIVER: "Oracle Red Bull Racing"}
-    assert keys == {DRIVER: "RBR"}
+    assert names == {DRIVER: "India Motorsport"}
+    assert keys == {DRIVER: "IND"}

@@ -668,21 +668,21 @@ def _read_check_in_renamed(monkeypatch: Any) -> str:
 async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_line(
     tmp_path, monkeypatch, renamed,
 ):
-    """Attendance is on. Round 3's check-in recorded Lewis as accepted and Max as giving no
-    answer, and the reserves were distributed, Lewis sent to Scuderia Ferrari. Round 3 ends
+    """Attendance is on. Round 3's check-in recorded Liam as accepted and Marco as giving no
+    answer, and the reserves were distributed, Liam sent to Echo Racing. Round 3 ends
     cancelled when the admin types CANCELLED for its race: beneath its `ROUND_CANCELLED` line,
     after the reason, the log channel shows the round's check-in, every driver grouped by their
-    answer and Lewis to Scuderia Ferrari, as `/round cancel` writes it (attendance :130-131). It
+    answer and Liam to Echo Racing, as `/round cancel` writes it (attendance :130-131). It
     does so word for word with attendance's job reading it run under a name of the test's own:
     the line reads the record from the job's own result, never by its name."""
-    from tests.support.season_league import FERRARI, LEWIS, profile_id
+    from tests.support.season_league import ECHO, LIAM, profile_id
 
     if renamed:
         _read_check_in_renamed(monkeypatch)
     league = await _league(tmp_path, attendance=True)
     await league.write(
         "UPDATE driver_round_attendance SET assigned_team_id = ? "
-        "WHERE round_id = ? AND driver_profile_id = ?", FERRARI, ROUND_3, profile_id(LEWIS),
+        "WHERE round_id = ? AND driver_profile_id = ?", ECHO, ROUND_3, profile_id(LIAM),
     )
 
     await _cancel_the_race(league)
@@ -696,7 +696,7 @@ async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_l
         + "\n    tentative: none"
         + "\n    declined: none"
         + "\n    no answer: `<@102>`"
-        + "\n    reserves: `<@101>` to Scuderia Ferrari"
+        + "\n    reserves: `<@101>` to Echo Racing"
     )
     assert record in line
     assert line.index("reason: every session was entered as not held") < line.index(record)
@@ -771,7 +771,7 @@ async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
 
 
 async def test_no_check_in_record_is_written_while_attendance_is_off(tmp_path):
-    """Attendance is off, though round 3's check-in recorded Lewis and Max. Round 3 ends
+    """Attendance is off, though round 3's check-in recorded Liam and Marco. Round 3 ends
     cancelled when the admin types CANCELLED for its race: its `ROUND_CANCELLED` line is written
     with no check-in record beneath it (attendance :131)."""
     league = await _league(tmp_path)
@@ -851,7 +851,7 @@ LATER_STANDINGS = 8802
 
 async def _resubmitting(tmp_path: Any, monkeypatch: Any) -> Any:
     """`test_resubmission_changes.py`'s league: Pro (division 11) of season 1, its round 3 at
-    Silverstone in its penalty review, Lewis (101) first and Max (102) second in its Feature Race,
+    Silverstone in its penalty review, Liam (101) first and Marco (102) second in its Feature Race,
     its provisional results table and standings posted. Alex, a league manager, has pressed
     Resubmit, and the queue has run."""
     from tests.results.test_resubmission_changes import _press_resubmit, _reviewing
@@ -862,12 +862,12 @@ async def _resubmitting(tmp_path: Any, monkeypatch: Any) -> Any:
 
 
 async def _seed_later_round(league: Any) -> None:
-    """Round 4 of Pro at Spa, final, won by Max alone for 25 points; its standings post
-    `LATER_STANDINGS` stands, Max first on 43 points (18 + 25) and Lewis second on 25."""
+    """Round 4 of Pro at Spa, final, won by Marco alone for 25 points; its standings post
+    `LATER_STANDINGS` stands, Marco first on 43 points (18 + 25) and Liam second on 25."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
     from tests.results.test_review_open_change import DIVISION_ID, STANDINGS_CHANNEL
-    from tests.support.review_league import LEWIS, MAX, MAX_PROFILE
+    from tests.support.review_league import LIAM, MARCO, MARCO_PROFILE
 
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -883,9 +883,9 @@ async def _seed_later_round(league: Any) -> None:
             "INSERT INTO race_session_results (session_result_id, driver_user_id, "
             "team_instance_id, finishing_position, outcome, base_time_ms, points_awarded, "
             "driver_profile_id) VALUES (?, ?, 3001, 1, 'CLASSIFIED', 3601000, 25, ?)",
-            (session.lastrowid, MAX, MAX_PROFILE),
+            (session.lastrowid, MARCO, MARCO_PROFILE),
         )
-        for driver, position, points in ((MAX, 1, 43), (LEWIS, 2, 25)):
+        for driver, position, points in ((MARCO, 1, 43), (LIAM, 2, 25)):
             await db.execute(
                 "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
                 "standing_position, total_points) VALUES (?, ?, ?, ?, ?)",
@@ -1063,18 +1063,18 @@ async def test_a_table_the_resubmission_does_not_enter_again_comes_down_from_whe
 async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_posted_again(
     tmp_path, monkeypatch,
 ):
-    """Round 4 of Pro, after round 3, is final, Max having won it for 25 points; its standings
-    were posted with Max on 43 points, counting his 18 from round 3. Alex resubmits round 3 and
+    """Round 4 of Pro, after round 3, is final, Marco having won it for 25 points; its standings
+    were posted with Marco on 43 points, counting his 18 from round 3. Alex resubmits round 3 and
     types CANCELLED for both its sessions. When the queue runs, round 4's standings are worked
-    out again without round 3, Max on 25 points, and posted again by the one standings job the
-    change plans: round 4's standings post, the one standing or its replacement, shows Max on 25
+    out again without round 3, Marco on 25 points, and posted again by the one standings job the
+    change plans: round 4's standings post, the one standing or its replacement, shows Marco on 25
     points (owner, check 1). Round 4, now the latest raced round, is not posted a second time by
     the cancellation's own repost (#814, owner G): the change plans no `redraw_standings`, and the
-    standings channel holds one post showing Max on 25 points."""
+    standings channel holds one post showing Marco on 25 points."""
     from leaguebot.results.services.publishing.results_post_service import get_standings_message_id
     from tests.results.test_resubmission_changes import _changes, _rows, _type
     from tests.results.test_review_open_change import DIVISION_ID, STANDINGS_CHANNEL
-    from tests.support.review_league import MAX
+    from tests.support.review_league import MARCO
 
     league = await _resubmitting(tmp_path, monkeypatch)
     await _seed_later_round(league)
@@ -1085,7 +1085,7 @@ async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_po
     assert await stopped_job(league.db_path) is None
     [row] = await _rows(
         league, "SELECT total_points FROM driver_standings_snapshots "
-        "WHERE round_id = ? AND driver_user_id = ?", LATER_ROUND, MAX,
+        "WHERE round_id = ? AND driver_user_id = ?", LATER_ROUND, MARCO,
     )
     assert row["total_points"] == 25
     [handed] = await _changes(league, ALL_CANCELLED_KIND)
@@ -1093,12 +1093,12 @@ async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_po
     assert "redraw_standings" not in names
     assert names.count("post_standings") == 1
     standing = league.channel(STANDINGS_CHANNEL).messages.values()
-    assert sum(f"<@{MAX}> — **25 pts**" in str(sent.content) for sent in standing) == 1
+    assert sum(f"<@{MARCO}> — **25 pts**" in str(sent.content) for sent in standing) == 1
     # The standings job edits the post in place where the new text fits in one message, and
-    # replaces it otherwise: either way the post round 4's snapshot names shows Max on 25.
+    # replaces it otherwise: either way the post round 4's snapshot names shows Marco on 25.
     posted = await get_standings_message_id(league.db_path, DIVISION_ID, LATER_ROUND)
     post = league.channel(STANDINGS_CHANNEL).messages[posted]
-    assert f"<@{MAX}> — **25 pts**" in str(post.content), post.content
+    assert f"<@{MARCO}> — **25 pts**" in str(post.content), post.content
 
 
 async def test_the_next_round_s_movement_is_measured_against_the_round_before(
@@ -1112,7 +1112,7 @@ async def test_the_next_round_s_movement_is_measured_against_the_round_before(
     from leaguebot.results.services.standings.standings_service import reference_round_id
     from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _type
     from tests.results.test_review_open_change import DIVISION_ID
-    from tests.support.review_league import LEWIS
+    from tests.support.review_league import LIAM
 
     league = await _resubmitting(tmp_path, monkeypatch)
     await _seed_later_round(league)
@@ -1125,7 +1125,7 @@ async def test_the_next_round_s_movement_is_measured_against_the_round_before(
         await db.execute(
             "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
             "standing_position, total_points) VALUES (?, ?, ?, 1, 0)",
-            (EARLIER_ROUND, DIVISION_ID, LEWIS),
+            (EARLIER_ROUND, DIVISION_ID, LIAM),
         )
         await db.commit()
     assert await reference_round_id(league.db_path, DIVISION_ID, LATER_ROUND) == REVIEWED_ROUND
@@ -1177,13 +1177,13 @@ ROUND_1_STANDINGS = 8901
 
 
 async def _round_1_raced(league: SeasonLeague) -> None:
-    """Pro's round 1, final, has results: Lewis first on 25 points and Max second on 18 in its
+    """Pro's round 1, final, has results: Liam first on 25 points and Marco second on 18 in its
     Feature Race, and its standings stand in Pro's standings channel as `ROUND_1_STANDINGS`."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.results.services.publishing.results_post_service import (
         set_standings_message_id_on,
     )
-    from tests.support.season_league import LEWIS, MAX, profile_id
+    from tests.support.season_league import LIAM, MARCO, profile_id
 
     rid = round_id(PRO, 1)
     async with get_connection(league.db_path) as db:
@@ -1193,7 +1193,7 @@ async def _round_1_raced(league: SeasonLeague) -> None:
             "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', ?, ?)",
             (rid, PRO, ADMIN_ID, league.clock.now.isoformat()),
         )
-        for position, (user_id, points) in enumerate(((LEWIS, 25), (MAX, 18)), start=1):
+        for position, (user_id, points) in enumerate(((LIAM, 25), (MARCO, 18)), start=1):
             await db.execute(
                 "INSERT INTO driver_standings_snapshots (round_id, division_id, "
                 "driver_user_id, driver_profile_id, standing_position, total_points) "
@@ -1209,10 +1209,10 @@ async def _round_1_raced(league: SeasonLeague) -> None:
 
 
 async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
-    """Pro's round 1 is raced, Lewis on 25 points, and its standings stand in Pro's standings
+    """Pro's round 1 is raced, Liam on 25 points, and its standings stand in Pro's standings
     channel (602). Round 3 ends cancelled when the admin types CANCELLED for its race, the last of
     its sessions. Its change posts round 1's standings again, after results' notes and before the
-    calendar: a new message in 602 showing Lewis on 25 points, recorded as round 1's standings,
+    calendar: a new message in 602 showing Liam on 25 points, recorded as round 1's standings,
     and the old post deleted after it."""
     league = await _league(tmp_path)
     await _round_1_raced(league)

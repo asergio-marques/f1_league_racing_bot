@@ -123,10 +123,10 @@ def test_format_qualifying_table_headers():
         rows,
         points_by_driver={100: 25},
         member_display={100: "Driver One"},
-        team_display={200: "Red Bull"},
+        team_display={200: "India Motorsport"},
     )
     assert "Driver One" in table
-    assert "Red Bull" in table
+    assert "India Motorsport" in table
     assert "1." in table or "**1.**" in table
 
 
@@ -141,10 +141,10 @@ def test_format_race_table_headers():
         rows,
         points_by_driver={100: 25},
         member_display={100: "Driver One"},
-        team_display={200: "Red Bull"},
+        team_display={200: "India Motorsport"},
     )
     assert "Driver One" in table
-    assert "Red Bull" in table
+    assert "India Motorsport" in table
     assert "1." in table or "**1.**" in table
 
 

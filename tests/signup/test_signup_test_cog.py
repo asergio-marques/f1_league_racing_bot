@@ -21,7 +21,7 @@ import pytest
 
 from leaguebot.signup.cogs.signup_cog import SignupCog
 from tests.signup.test_wizard_changes import MOCK, MOCK_NAME, START_KIND
-from tests.support.season_league import ADMIN_ID, LEWIS, SIGNING_UP, SeasonLeague
+from tests.support.season_league import ADMIN_ID, LIAM, SIGNING_UP, SeasonLeague
 
 #: How a driver field names Mock Alpha: by mention, the one way since #593.
 _MOCK_NAMED = [
@@ -187,8 +187,8 @@ async def test_signup_start_s_reply_names_the_fake_driver(tmp_path, discarded):
 #: the reply carries. A fake driver's signup under way or approved is named by its test name, not addressed
 #: as "you" as a member's own Sign Up is.
 _START_REFUSALS = [
-    pytest.param("real", f"<@{LEWIS}>",
-                 "**`Lewis`** is a real driver: only a fake driver is signed up this way.",
+    pytest.param("real", f"<@{LIAM}>",
+                 "**`Liam`** is a real driver: only a fake driver is signed up this way.",
                  id="a real driver"),
     pytest.param("closed", f"<@{MOCK}>", "Signups are closed.", id="signups closed"),
     pytest.param("PENDING_SIGNUP_COMPLETION", f"<@{MOCK}>",
@@ -201,7 +201,7 @@ _START_REFUSALS = [
 @pytest.mark.parametrize(("standing", "named", "words"), _START_REFUSALS)
 async def test_signup_start_is_refused(tmp_path, standing, named, words):
     """Test mode is on. Admin runs the test-mode `/signup start` naming *named*, where: it is
-    Lewis, a real driver; the signup window is closed; or Mock Alpha's own signup is under way, or
+    Liam, a real driver; the signup window is closed; or Mock Alpha's own signup is under way, or
     already approved. The reply refuses it with *words*; after the queue runs no
     signup channel was created and the driver's state is as it was; and the log channel takes the
     refusal as a line. Its refusal with test mode off is pinned beside every other subcommand's,
@@ -241,10 +241,10 @@ async def test_signup_start_is_refused(tmp_path, standing, named, words):
 async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_cancel_asks(
     tmp_path, monkeypatch, named
 ):
-    """Test mode is on. Kimi, a real driver, and Mock Alpha, a fake one, each have a signup
-    awaiting review. Admin runs the member `/signup cancel` of Kimi and the test-mode one of Mock
+    """Test mode is on. Kevin, a real driver, and Mock Alpha, a fake one, each have a signup
+    awaiting review. Admin runs the member `/signup cancel` of Kevin and the test-mode one of Mock
     Alpha by mention, submitting each form with the same reason. Each asks the queue for the same
-    change with the same payload, but for its own driver: Mock Alpha's ID in place of Kimi's."""
+    change with the same payload, but for its own driver: Mock Alpha's ID in place of Kevin's."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
     from tests.signup.test_wizard_changes import _submit_cancel
     from tests.support.season_league import signing_up
@@ -275,16 +275,16 @@ async def test_cancel_of_a_fake_driver_by_mention_or_id_asks_what_the_member_can
 
 
 async def test_a_refused_cancel_names_the_driver_in_code(tmp_path):
-    """Test mode is on. Admin runs the test-mode `/signup cancel` of Lewis, a real driver placed in
-    a seat. The reply refuses it, giving Lewis's name in code, and the log channel takes the
+    """Test mode is on. Admin runs the test-mode `/signup cancel` of Liam, a real driver placed in
+    a seat. The reply refuses it, giving Liam's name in code, and the log channel takes the
     refusal as a line giving it the same way."""
     from tests.support.settings_league import last_said, log_lines
 
     league = await _league(tmp_path)
 
-    asked = await _run_test_command(league, "signup cancel", f"<@{LEWIS}>")
+    asked = await _run_test_command(league, "signup cancel", f"<@{LIAM}>")
 
-    refusal = "`Lewis`'s signup has already been approved and they hold a seat."
+    refusal = "`Liam`'s signup has already been approved and they hold a seat."
     assert last_said(asked).startswith(f"⛔ {refusal}")
     assert [line for line in await log_lines(league) if line.startswith("⛔") and refusal in line]
 

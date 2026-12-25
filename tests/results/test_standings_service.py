@@ -1073,7 +1073,7 @@ async def test_an_unrelated_driver_does_not_reorder_two_tied_drivers(db_path):
     others = [
         (700000000000000002, "mike"),
         (700000000000000003, "november"),
-        (700000000000000004, "oscar"),
+        (700000000000000004, "olivier"),
     ]
 
     async with get_connection(db_path) as db:
@@ -1155,11 +1155,11 @@ async def test_tied_drivers_sharing_a_display_name_order_by_ascending_id(db_path
     """Display names are not unique on Discord, so the id is what makes the order total."""
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db, server_id=85)
-        await _seat(db, div_id, "Alpha", [(900, "Mika"), (800, "Mika")])
+        await _seat(db, div_id, "Alpha", [(900, "Mateo"), (800, "Mateo")])
         r1 = await _round(db, div_id, 1)
         await db.commit()
 
-    snaps = await compute_driver_standings(db_path, div_id, r1, {900: "Mika", 800: "Mika"})
+    snaps = await compute_driver_standings(db_path, div_id, r1, {900: "Mateo", 800: "Mateo"})
 
     assert [s.driver_user_id for s in snaps] == [800, 900]
 
@@ -1621,7 +1621,7 @@ def test_only_a_classified_feature_race_finish_counts():
 
 def test_participation_then_the_final_tiebreak_settle_what_the_countback_cannot():
     points = {1: 0, 2: 0, 3: 0}
-    seats = {1: (0, "Zephyr"), 2: (0, "Alpine"), 3: (1, "Reserve")}
+    seats = {1: (0, "Zephyr"), 2: (0, "Delta"), 3: (1, "Reserve")}
     # 3 raced and 1 and 2 did not: participation first, then the team's name.
     assert _order([], points, participants={3}, seats=seats) == [3, 2, 1]
     # Nobody raced: the reserve team after every named team.

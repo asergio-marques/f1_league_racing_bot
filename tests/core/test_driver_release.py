@@ -8,8 +8,8 @@ The command is a change on the league's lane (#283): the driver and the division
 by their ids, the queue's acknowledgement its reply, one save (`unassign_on`) writing the release,
 its `DRIVER_UNASSIGN` audit entry and its line with the queue's clock, then a step taking the
 member's roles that ends on a fault rather than stopping the lane, then the division's lineup.
-These run on `ongoing_league`'s season (see `test_driver_move`'s queue section), Lewis seated
-twice, confirmed: at Ferrari in Pro and at McLaren in Am, holding all four roles.
+These run on `ongoing_league`'s season (see `test_driver_move`'s queue section), Liam seated
+twice, confirmed: at Echo in Pro and at Golf in Am, holding all four roles.
 """
 from __future__ import annotations
 
@@ -22,20 +22,20 @@ from tests.core.test_driver_move import (
     SERVER_ID,
     _ADMIN,
     _end_the_races,
-    _lewis_seats,
+    _liam_seats,
     _ongoing,
-    _seat_lewis_in_am,
+    _seat_liam_in_am,
 )
 
 
 async def _twice_seated(tmp_path):
-    """`ongoing_league`'s season, Lewis seated at McLaren in Am as well as at Ferrari in Pro,
-    both confirmed, and holding Am's role and McLaren's beside Pro's and Ferrari's."""
-    from tests.support.season_league import AM_ROLE, LEWIS, MCLAREN_ROLE
+    """`ongoing_league`'s season, Liam seated at Golf in Am as well as at Echo in Pro,
+    both confirmed, and holding Am's role and Golf's beside Pro's and Echo's."""
+    from tests.support.season_league import AM_ROLE, LIAM, GOLF_ROLE
 
     league = await _ongoing(tmp_path)
-    await _seat_lewis_in_am(league)
-    league.roles_held[LEWIS] |= {AM_ROLE, MCLAREN_ROLE}
+    await _seat_liam_in_am(league)
+    league.roles_held[LIAM] |= {AM_ROLE, GOLF_ROLE}
     return league
 
 
@@ -59,8 +59,8 @@ async def _ask_release(league, user_id, division="Am"):
     return asked
 
 
-#: Where Lewis sits before anything is released.
-_BOTH = [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
+#: Where Liam sits before anything is released.
+_BOTH = [("Pro", "Echo", True), ("Am", "Golf", True)]
 
 
 def _releasing(name: str, division: str = "Am") -> str:
@@ -88,21 +88,21 @@ def _release_lines(lines):
     return [line for line in lines if "/driver release" in line]
 
 
-async def _unconfirm_lewis_in_am(league):
+async def _unconfirm_liam_in_am(league):
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 "
         "WHERE driver_profile_id = 41 AND division_id = 22"
     )
 
 
-async def _unconfirm_lewis_in_pro(league):
+async def _unconfirm_liam_in_pro(league):
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 "
         "WHERE driver_profile_id = 41 AND division_id <> 22"
     )
 
 
-async def _take_lewis_out_of_am(league):
+async def _take_liam_out_of_am(league):
     await league.write("UPDATE team_seats SET driver_profile_id = NULL WHERE team_instance_id = 32 "
                        "AND driver_profile_id = 41")
     await league.write(
@@ -122,115 +122,115 @@ async def test_a_driver_release_and_its_audit_entry_and_line_are_one_save_then_r
     tmp_path,
 ):
     """The core specification's release and its record of what changed. The season is ongoing;
-    Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed, holding the four roles.
-    The league admin Admin (77) runs `/driver release` of Lewis from Am. They are answered at
-    once with the queue's acknowledgement, "Releasing **`Lewis`** from **Am**", naming its first
+    Liam sits at Echo in Pro and at Golf in Am, both confirmed, holding the four roles.
+    The league admin Admin (77) runs `/driver release` of Liam from Am. They are answered at
+    once with the queue's acknowledgement, "Releasing **`Liam`** from **Am**", naming its first
     job, and nothing is released, no role touched and no lineup posted until the queue runs the
-    change, of kind `core.driver_release`. Once it has, Lewis sits at Ferrari in Pro alone, still
+    change, of kind `core.driver_release`. Once it has, Liam sits at Echo in Pro alone, still
     Assigned; one audit entry, `DRIVER_UNASSIGN`, by Admin, on Am, stamped with the queue's clock,
-    records McLaren before and Lewis still Assigned with a seat left after; the log channel holds
-    today's success line once; Lewis has Am's role and McLaren's taken and keeps Pro's and
-    Ferrari's; Am's lineup is posted once in its lineup channel and Pro's not at all; and the
-    acknowledgement is updated to today's reply, "✅ Released **`Lewis`** from **Am**."."""
+    records Golf before and Liam still Assigned with a seat left after; the log channel holds
+    today's success line once; Liam has Am's role and Golf's taken and keeps Pro's and
+    Echo's; Am's lineup is posted once in its lineup channel and Pro's not at all; and the
+    acknowledgement is updated to today's reply, "✅ Released **`Liam`** from **Am**."."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
-    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO
+    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LIAM, GOLF_ROLE, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
     from tests.support.setup_rounds import acknowledged
 
     league = await _twice_seated(tmp_path)
-    asked = await _ask_release(league, LEWIS)
+    asked = await _ask_release(league, LIAM)
 
     first_job = (await step_rows(league.db_path))[0]["id"]
     assert said(asked)[0] == (
-        f"{acknowledged(_releasing('Lewis'))} It begins with job #{first_job}."
+        f"{acknowledged(_releasing('Liam'))} It begins with job #{first_job}."
     )
     assert [row["kind"] for row in await change_rows(league.db_path)] == ["core.driver_release"]
-    assert await _lewis_seats(league) == _BOTH
+    assert await _liam_seats(league) == _BOTH
     assert league.revoked == {} and league.granted == {}
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     await run_queue(league.bot)
 
-    assert await _lewis_seats(league) == [("Pro", "Ferrari", True)]
+    assert await _liam_seats(league) == [("Pro", "Echo", True)]
     [entry] = [
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_UNASSIGN"
     ]
     assert (entry["change_type"], entry["actor_id"], entry["division_id"]) == (
         "DRIVER_UNASSIGN", 77, AM
     )
-    assert entry["old_value"]["team"] == "McLaren"
+    assert entry["old_value"]["team"] == "Golf"
     assert entry["new_value"] == {"new_state": "ASSIGNED", "has_remaining": True}
     assert entry["timestamp"] == league.clock.now.isoformat()
-    assert _release_lines(await log_lines(league)) == [_release_line("Lewis", LEWIS)]
-    assert sorted(league.revoked[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
-    assert LEWIS not in league.granted
+    assert _release_lines(await log_lines(league)) == [_release_line("Liam", LIAM)]
+    assert sorted(league.revoked[LIAM]) == [AM_ROLE, GOLF_ROLE]
+    assert LIAM not in league.granted
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
     assert league.texts(DIVISIONS[PRO][3].lineup) == []
-    assert last_said(asked) == "✅ Released **`Lewis`** from **Am**."
+    assert last_said(asked) == "✅ Released **`Liam`** from **Am**."
 
 
 @pytest.mark.parametrize(
     "setup, division, reply, seats",
     [
-        pytest.param(None, "Pro", _ONLY_SEAT, [("Pro", "Ferrari", True)], id="the-only-seat"),
+        pytest.param(None, "Pro", _ONLY_SEAT, [("Pro", "Echo", True)], id="the-only-seat"),
         pytest.param(
-            _unconfirm_lewis_in_am, "Pro", _ONLY_SEAT,
-            [("Pro", "Ferrari", True), ("Am", "McLaren", False)],
+            _unconfirm_liam_in_am, "Pro", _ONLY_SEAT,
+            [("Pro", "Echo", True), ("Am", "Golf", False)],
             id="an-unconfirmed-seat-elsewhere-does-not-count",
         ),
         pytest.param(
-            _unconfirm_lewis_in_am, "Am", _NOT_CONFIRMED,
-            [("Pro", "Ferrari", True), ("Am", "McLaren", False)], id="an-unconfirmed-placement",
+            _unconfirm_liam_in_am, "Am", _NOT_CONFIRMED,
+            [("Pro", "Echo", True), ("Am", "Golf", False)], id="an-unconfirmed-placement",
         ),
-        pytest.param(None, "Am", _NO_SEAT, [("Pro", "Ferrari", True)], id="no-seat-there"),
+        pytest.param(None, "Am", _NO_SEAT, [("Pro", "Echo", True)], id="no-seat-there"),
     ],
 )
 async def test_a_driver_release_is_refused_at_the_ask(tmp_path, setup, division, reply, seats):
-    """The season is ongoing and Lewis sits at Ferrari in Pro, confirmed. The league admin runs
-    `/driver release` of Lewis from a division where it cannot be done: from Pro, his only seat;
-    from Pro, while his seat at McLaren in Am is unconfirmed, which does not count; from Am,
+    """The season is ongoing and Liam sits at Echo in Pro, confirmed. The league admin runs
+    `/driver release` of Liam from a division where it cannot be done: from Pro, his only seat;
+    from Pro, while his seat at Golf in Am is unconfirmed, which does not count; from Am,
     where that seat is unconfirmed; or from Am, where he holds no seat. They are refused at once,
     in today's words: "That is the driver's only seat. Sack them with `/driver sack`, or move them
     with `/driver move`.", "That placement is not yet confirmed. Remove it with `/driver
     unassign`." or "Driver holds no seat in that division.", and the log channel takes the
-    refusal as its one line. Nothing is asked of the queue, Lewis sits where he sat, no audit
+    refusal as its one line. Nothing is asked of the queue, Liam sits where he sat, no audit
     entry is written and no role touched. Takes the place too of `test_driver_cog_refusals.py`'s
     "release refused by the service" case, which mocked the service."""
     from tests.support.change_queue import change_rows
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _ongoing(tmp_path)
     if setup is not None:
-        await _seat_lewis_in_am(league)
+        await _seat_liam_in_am(league)
         await setup(league)
-    asked = await _ask_release(league, LEWIS, division)
+    asked = await _ask_release(league, LIAM, division)
 
     assert last_said(asked) == reply
     assert await log_lines(league) == [_release_refusal(reply)]
     assert await change_rows(league.db_path) == []
-    assert await _lewis_seats(league) == seats
+    assert await _liam_seats(league) == seats
     assert await audit_rows(league.db_path) == []
     assert league.revoked == {} and league.granted == {}
 
 
 async def test_a_failed_driver_release_releases_nothing(tmp_path):
-    """The season is ongoing; Lewis sits at Ferrari in Pro and at McLaren in Am. The league admin
-    runs `/driver release` of Lewis from Am, and as the queue runs it the database fails writing
+    """The season is ongoing; Liam sits at Echo in Pro and at Golf in Am. The league admin
+    runs `/driver release` of Liam from Am, and as the queue runs it the database fails writing
     the audit entry. Nothing of the release is saved, the release, its audit entry and its line
-    being one save: Lewis sits in both, no audit entry is written, the log channel holds no
+    being one save: Liam sits in both, no audit entry is written, the log channel holds no
     success line, no role is touched on Discord and no lineup posted. The league's lane stops at
     the job. Once a league admin discards the stopped job, the reply says "Nothing was released:
-    **`Lewis`** keeps their seat in **Am**. Run `/driver release` again."; and the lane is clear."""
+    **`Liam`** keeps their seat in **Am**. Run `/driver release` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
-    from tests.support.season_league import AM, DIVISIONS, LEWIS
+    from tests.support.season_league import AM, DIVISIONS, LIAM
     from tests.support.settings_league import audit_rows, fault_in, last_said, log_lines
 
     league = await _twice_seated(tmp_path)
-    asked = await _ask_release(league, LEWIS)
+    asked = await _ask_release(league, LIAM)
     with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
         await run_queue(league.bot)
 
-    assert await _lewis_seats(league) == _BOTH
+    assert await _liam_seats(league) == _BOTH
     assert await audit_rows(league.db_path) == []
     assert not any("| Success" in line for line in await log_lines(league))
     assert league.revoked == {} and league.granted == {}
@@ -240,7 +240,7 @@ async def test_a_failed_driver_release_releases_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was released: **`Lewis`** keeps their seat in **Am**. Run `/driver release` again."
+        "Nothing was released: **`Liam`** keeps their seat in **Am**. Run `/driver release` again."
     )
     assert await stopped_job(league.db_path) is None
 
@@ -253,38 +253,38 @@ async def test_a_failed_driver_release_releases_nothing(tmp_path):
             _BOTH, id="the-races-ended",
         ),
         pytest.param(
-            _unconfirm_lewis_in_pro, _ONLY_SEAT,
-            [("Pro", "Ferrari", False), ("Am", "McLaren", True)], id="now-the-only-confirmed-seat",
+            _unconfirm_liam_in_pro, _ONLY_SEAT,
+            [("Pro", "Echo", False), ("Am", "Golf", True)], id="now-the-only-confirmed-seat",
         ),
         pytest.param(
-            _unconfirm_lewis_in_am, _NOT_CONFIRMED,
-            [("Pro", "Ferrari", True), ("Am", "McLaren", False)], id="the-placement-unconfirmed",
+            _unconfirm_liam_in_am, _NOT_CONFIRMED,
+            [("Pro", "Echo", True), ("Am", "Golf", False)], id="the-placement-unconfirmed",
         ),
         pytest.param(
-            _take_lewis_out_of_am, _NO_SEAT, [("Pro", "Ferrari", True)], id="no-longer-seated-there",
+            _take_liam_out_of_am, _NO_SEAT, [("Pro", "Echo", True)], id="no-longer-seated-there",
         ),
     ],
 )
 async def test_a_driver_release_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, seats):
-    """The season is ongoing; Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed.
-    The league admin runs `/driver release` of Lewis from Am and is acknowledged; before the queue
+    """The season is ongoing; Liam sits at Echo in Pro and at Golf in Am, both confirmed.
+    The league admin runs `/driver release` of Liam from Am and is acknowledged; before the queue
     runs it, the season's races end (Pending completion), his Pro placement is made unconfirmed
     (leaving Am his only confirmed seat), his Am placement is made unconfirmed, or he is taken out
     of Am. The queue runs. The release is refused as it starts, in the words it would meet at the
-    ask, its acknowledgement updated to them. Lewis's seats stand as the meanwhile left them, no
+    ask, its acknowledgement updated to them. Liam's seats stand as the meanwhile left them, no
     audit entry is written, the log channel holds the refusal alone, no role is touched, no lineup
     posted, and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import AM, DIVISIONS, LEWIS
+    from tests.support.season_league import AM, DIVISIONS, LIAM
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _twice_seated(tmp_path)
-    refused = await _ask_release(league, LEWIS)
+    refused = await _ask_release(league, LIAM)
     await meanwhile(league)
     await run_queue(league.bot)
 
     assert last_said(refused) == reply
-    assert await _lewis_seats(league) == seats
+    assert await _liam_seats(league) == seats
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_release_refusal(reply)]
     assert league.revoked == {} and league.granted == {}
@@ -295,30 +295,30 @@ async def test_a_driver_release_is_judged_again_as_it_starts(tmp_path, meanwhile
 async def test_a_driver_release_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
-    season is ongoing; Lewis sits at Ferrari in Pro and at McLaren in Am. The league admin runs
-    `/driver release` of Lewis from Am and is acknowledged; before the queue runs it, they run it
+    season is ongoing; Liam sits at Echo in Pro and at Golf in Am. The league admin runs
+    `/driver release` of Liam from Am and is acknowledged; before the queue runs it, they run it
     again. The second is refused at once, in the queue's words, and the log channel takes that
-    refusal as a line; only the one change is queued. The queue runs it: Lewis sits in Pro alone,
+    refusal as a line; only the one change is queued. The queue runs it: Liam sits in Pro alone,
     with one audit entry, and the log channel holds the refusal and then the success line."""
     from tests.support.change_queue import change_rows, run_queue
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
     from tests.support.settings_league import audit_rows, log_lines, said
     from tests.support.setup_rounds import acknowledged, repeated
 
     league = await _twice_seated(tmp_path)
-    first, repeat = await _ask_release(league, LEWIS), await _ask_release(league, LEWIS)
+    first, repeat = await _ask_release(league, LIAM), await _ask_release(league, LIAM)
 
-    assert said(first)[0].startswith(acknowledged(_releasing("Lewis")))
-    assert said(repeat) == [repeated(_releasing("Lewis"))]
+    assert said(first)[0].startswith(acknowledged(_releasing("Liam")))
+    assert said(repeat) == [repeated(_releasing("Liam"))]
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert await _lewis_seats(league) == [("Pro", "Ferrari", True)]
+    assert await _liam_seats(league) == [("Pro", "Echo", True)]
     assert len([
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_UNASSIGN"
     ]) == 1
     assert _release_lines(await log_lines(league)) == [
-        _release_refusal(repeated(_releasing("Lewis"))), _release_line("Lewis", LEWIS),
+        _release_refusal(repeated(_releasing("Liam"))), _release_line("Liam", LIAM),
     ]
 
 

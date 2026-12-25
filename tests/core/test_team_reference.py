@@ -22,8 +22,8 @@ from leaguebot.core.services.drivers.team_service import (
 )
 
 TEAMS = [
-    {"name": "RBR", "full_name": "Oracle Red Bull Racing", "role_id": 111},
-    {"name": "MCL", "full_name": "McLaren Formula 1 Team", "role_id": 222},
+    {"name": "IND", "full_name": "India Motorsport", "role_id": 111},
+    {"name": "GLF", "full_name": "Golf GP", "role_id": 222},
     {"name": "Reserve", "full_name": "Reserve", "role_id": None},
 ]
 
@@ -31,12 +31,12 @@ TEAMS = [
 # ── The one way a team is named ───────────────────────────────────────────
 
 
-@pytest.mark.parametrize("typed", ["RBR", "rbr", "  Rbr  "])
+@pytest.mark.parametrize("typed", ["IND", "ind", "  Ind  "])
 def test_resolve_team_reference_by_shorthand_ignoring_case(typed):
     reference = resolve_team_reference(typed, TEAMS)
 
     assert reference.refusal is None
-    assert reference.team["name"] == "RBR"
+    assert reference.team["name"] == "IND"
 
 
 def test_a_team_with_no_role_is_found_by_its_shorthand():
@@ -46,7 +46,7 @@ def test_a_team_with_no_role_is_found_by_its_shorthand():
 
 def test_a_full_name_names_no_team():
     """A full name is shown, never typed: only the shorthand names a team."""
-    reference = resolve_team_reference("Oracle Red Bull Racing", TEAMS)
+    reference = resolve_team_reference("India Motorsport", TEAMS)
 
     assert reference.team is None
     assert "shorthand" in reference.refusal
@@ -63,10 +63,10 @@ def test_a_role_mention_is_refused_saying_to_use_the_shorthand():
 
 
 def test_an_unknown_shorthand_is_refused_in_the_scope_given():
-    reference = resolve_team_reference("FER", TEAMS, scope=" of this division")
+    reference = resolve_team_reference("ECH", TEAMS, scope=" of this division")
 
     assert reference.team is None
-    assert reference.refusal == "No team of this division has the shorthand `FER`."
+    assert reference.refusal == "No team of this division has the shorthand `ECH`."
 
 
 # ── What names no team at all ─────────────────────────────────────────────
@@ -111,14 +111,14 @@ async def _make_db(tmp_path) -> str:
             "VALUES (1, 1, 'Elite', 1, 900)"
         )
         await db.execute(
-            "INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES ('RBR', 111, '2031-03-04T05:06:07+00:00')"
+            "INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES ('IND', 111, '2031-03-04T05:06:07+00:00')"
         )
         await db.commit()
     service = TeamService(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
-            "VALUES ('RBR', 'Oracle Red Bull Racing', 2, 0)"
+            "VALUES ('IND', 'India Motorsport', 2, 0)"
         )
         await service.seed_division_teams_on(db, 1)
         await db.commit()
@@ -128,15 +128,15 @@ async def _make_db(tmp_path) -> str:
 async def test_a_division_s_team_is_found_by_its_shorthand(tmp_path):
     db_path = await _make_db(tmp_path)
 
-    reference = await resolve_division_team(db_path, 1, "rbr")
+    reference = await resolve_division_team(db_path, 1, "ind")
 
-    assert reference.team["full_name"] == "Oracle Red Bull Racing"
+    assert reference.team["full_name"] == "India Motorsport"
     assert reference.team["role_id"] == 111
     assert (await resolve_division_team(db_path, 1, "<@&111>")).team is None
 
 
 async def test_a_division_s_teams_are_read_with_their_names_and_the_reserve_last(tmp_path):
-    """The seeded division holds RBR and its reserve team: both come back, the reserve last, with
+    """The seeded division holds IND and its reserve team: both come back, the reserve last, with
     the ids, names and flags they hold, and none of another division's teams, though that division
     holds teams of the same names; a division with no team reads an empty list."""
     db_path = await _make_db(tmp_path)
@@ -154,7 +154,7 @@ async def test_a_division_s_teams_are_read_with_their_names_and_the_reserve_last
         none = await division_team_references(db, 99)
 
     assert [(t["name"], t["full_name"], t["is_reserve"], t["role_id"]) for t in teams] == [
-        ("RBR", "Oracle Red Bull Racing", False, 111),
+        ("IND", "India Motorsport", False, 111),
         ("Reserve", "Reserve", True, None),
     ]
     assert all(isinstance(t["id"], int) for t in teams)
@@ -174,9 +174,9 @@ async def test_a_division_s_reserve_team_is_found_with_no_role(tmp_path):
 async def test_the_server_s_team_is_found_by_its_shorthand(tmp_path):
     db_path = await _make_db(tmp_path)
 
-    reference = await TeamService(db_path).resolve_server_team("Rbr")
+    reference = await TeamService(db_path).resolve_server_team("Ind")
 
-    assert reference.team["name"] == "RBR"
+    assert reference.team["name"] == "IND"
     assert "in the server's list" in (
-        await TeamService(db_path).resolve_server_team("FER")
+        await TeamService(db_path).resolve_server_team("ECH")
     ).refusal

@@ -53,7 +53,7 @@ def _drawing(**kwargs):
         division_name="Division 1",
         round_number=3,
         records=[DriverRecord(key=1, total=4)],
-        display_names={1: "Ayrton"},
+        display_names={1: "Adam"},
     )
     base.update(kwargs)
     return resolve_drawing(**base)
@@ -173,11 +173,11 @@ def test_the_live_sheet_path_reads_nationalities_through_the_shared_convention()
 
 def test_the_seat_lookup_is_empty_for_no_drivers():
     """The picture maps the seat holders the sheet's rows were read from, and reads no seats of
-    its own: driver 111 holds a seat in Ferrari (shorthand FER), but a sheet listing no drivers
+    its own: driver 111 holds a seat in Echo (shorthand ECH), but a sheet listing no drivers
     names no team and keys no badge."""
     from leaguebot.core.models.team import SeatHolder
 
     holders = [SeatHolder(
-        profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER", is_reserve=False,
+        profile_id=1, discord_user_id=111, team_name="Echo", team_key="ECH", is_reserve=False,
     )]
     assert attendance_sheet._seat_teams(holders, []) == ({}, {})

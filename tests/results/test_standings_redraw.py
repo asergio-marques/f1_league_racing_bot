@@ -2,7 +2,7 @@
 and the opening classification where no round has been raced yet (#930).
 
 The league is `review_league`'s: division 11 (Pro) of season 1, being raced, its round 3 at
-Silverstone final with Lewis winning its Feature Race on 25 points, round 3's standings standing in
+Silverstone final with Liam winning its Feature Race on 25 points, round 3's standings standing in
 the standings channel 701 as message 8801, results switched on and pictures off. Round 4 (id 22) is
 still to run. Results plans the repost inside the cancellation's save (`redraw_on`, signed up to
 core's `cancellation_notices` after its notes) and runs it as a job of its own (`redraw_steps`,
@@ -26,8 +26,8 @@ from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS_PROFILE,
-    MAX_PROFILE,
+    LIAM_PROFILE,
+    MARCO_PROFILE,
     NOW,
     OLD_STANDINGS,
     ROUND_ID,
@@ -67,12 +67,12 @@ async def _write(league: ReviewLeague, sql: str, *args: Any) -> None:
 
 async def _nothing_raced(league: ReviewLeague) -> None:
     """No round of Pro is raced: round 3 is yet to run like round 4, with no results and no
-    standings, posted or stored. Lewis and Max hold Pro's two seats, in Team 3001."""
+    standings, posted or stored. Liam and Marco hold Pro's two seats, in Team 3001."""
     for table in ("race_session_results", "session_results", "round_standings_posts",
                   "driver_standings_snapshots"):
         await _write(league, f"DELETE FROM {table}")  # noqa: S608
     await _write(league, "UPDATE rounds SET status = 'NOT_RUN' WHERE id = ?", ROUND_ID)
-    for seat, profile in enumerate((LEWIS_PROFILE, MAX_PROFILE), start=1):
+    for seat, profile in enumerate((LIAM_PROFILE, MARCO_PROFILE), start=1):
         await _write(league, "INSERT INTO team_seats (team_instance_id, seat_number, "
                              "driver_profile_id) VALUES (3001, ?, ?)", seat, profile)
 
@@ -315,7 +315,7 @@ async def test_the_repost_drops_itself_only_where_results_is_off(
 
 async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: round 3's standings are posted in the standings channel
-    as text, its drivers' table with Lewis (101) on 25 points, with no file attached."""
+    as text, its drivers' table with Liam (101) on 25 points, with no file attached."""
     league = await _league(tmp_path)
     before = set(league.channel(STANDINGS_CHANNEL).messages)
 
@@ -393,7 +393,7 @@ def _deletes_the_old_opening(result: Any, channel_id: int) -> None:
 async def test_an_opening_reposted_as_one_text_replaces_both_old_pictures(tmp_path):
     """Pictures are off and no round of Pro is raced; its opening classification stands as two
     pictures. The repost runs: one message goes to the standings channel, with no file, headed
-    "Opening Classification", Lewis (101) and Max (102) on 0 points. It is recorded as the drivers'
+    "Opening Classification", Liam (101) and Marco (102) on 0 points. It is recorded as the drivers'
     message, the constructors' record is cleared, so that nothing later reaches for a deleted
     message, and one job after deletes both old pictures."""
     league = await _league(tmp_path)
@@ -432,7 +432,7 @@ async def test_an_opening_repost_with_nobody_seated_leaves_the_old_one_standing(
 
 
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
-    """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
+    """The league keeps only the latest round's standings. Round 4 is raced too, Liam winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts
     round 4's standings, deletes both 8811 and 8801 after by one job, named to core as Pro's old
     standings, and forgets round 3's, so the new post is the one standings post recorded."""
@@ -441,7 +441,7 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
         set_standings_message_id_on,
     )
     from leaguebot.results.services.standings.standings_settings import set_standings_kept_on
-    from tests.support.review_league import LEWIS, LEWIS_PROFILE, MAX, MAX_PROFILE
+    from tests.support.review_league import LIAM, LIAM_PROFILE, MARCO, MARCO_PROFILE
 
     league = await _league(tmp_path)
     async with get_connection(league.db_path) as db:
@@ -452,7 +452,7 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
             (LATER_ROUND_ID, DIVISION_ID),
         )
         for position, (profile, driver, points) in enumerate(
-            ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+            ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
         ):
             await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "
@@ -535,7 +535,7 @@ async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_co
     if fault.startswith("the bot's fault"):
         drawn = AsyncMock(side_effect=OSError("the drawn picture cannot be opened"))
     elif fault == "the league's template":
-        drawn = AsyncMock(side_effect=StandingsDataError("the template has no row for Lewis"))
+        drawn = AsyncMock(side_effect=StandingsDataError("the template has no row for Liam"))
     elif fault.startswith("Inkscape not installed"):
         drawn = AsyncMock(return_value=StandingsDrawn(applicable=True, lines=(FaultWords(
             fault_line("drivers", "Inkscape is not installed on this host."), FaultSource.HOST,
@@ -590,8 +590,8 @@ async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(
     3's standings or, where no round is raced, of the opening classification, and Discord refuses
     every send to the standings channel: the job stops on Discord, and the old post (8801, or the
     opening's two pictures) still stands. Once the channel takes posts again, Retry posts the
-    standings as text with no file attached: round 3's with Lewis (101) on 25 points, or the
-    opening's with Lewis and Max on 0."""
+    standings as text with no file attached: round 3's with Liam (101) on 25 points, or the
+    opening's with Liam and Marco on 0."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     league = await _league(tmp_path)

@@ -51,10 +51,10 @@ async def test_the_uncommitted_placements_are_listed(db_path):
     alphabetically by full name ignoring case, the reserve team last, then by driver (#909). In the
     fixture's Pro, made tier 2, 1002 of Alpha is not yet confirmed. Placed unconfirmed beside them
     are 1006 in a team whose shorthand is "Zed" and whose full name is "aardvark Racing", 1007 with
-    no seat, 1009 and then 1008 in Williams, 1010 in the reserve team, and 1011 in "Zulu", of Semi,
+    no seat, 1009 and then 1008 in Tango, 1010 in the reserve team, and 1011 in "Zulu", of Semi,
     a division made after Pro and of tier 1. Zulu's 1011 is first, though its division was made
     last and its team's name is the last of them; then Pro's: 1007, of no team, aardvark Racing's,
-    Alpha's, Williams's two, and the reserve team's."""
+    Alpha's, Tango's two, and the reserve team's."""
     semi = DIVISION_ID + 1
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET tier = 2 WHERE id = ?", (DIVISION_ID,))
@@ -66,7 +66,7 @@ async def test_the_uncommitted_placements_are_listed(db_path):
         for team_id, division_id, name, full_name, is_reserve in (
             (11, DIVISION_ID, "Res", "Reserves", 1),
             (12, DIVISION_ID, "Zed", "aardvark Racing", 0),
-            (13, DIVISION_ID, "Williams", "Williams", 0),
+            (13, DIVISION_ID, "Tango", "Tango", 0),
             (14, semi, "Zulu", "Zulu", 0),
         ):
             await db.execute(
@@ -100,7 +100,7 @@ async def test_the_uncommitted_placements_are_listed(db_path):
 
     assert [(p["discord_user_id"], p["team_name"]) for p in placements] == [
         ("1011", "Zulu"), ("1007", None), ("1006", "Zed"), ("1002", "Alpha"),
-        ("1008", "Williams"), ("1009", "Williams"), ("1010", "Res"),
+        ("1008", "Tango"), ("1009", "Tango"), ("1010", "Res"),
     ]
 
 
@@ -109,14 +109,14 @@ async def test_a_division_s_lineup_is_its_assigned_drivers_by_team(db_path):
     fixture's Alpha (1001 committed, 1002 uncommitted, 1003 seated with no placement), a reserve
     team holds test driver 1004 shown as "Tester", 1005 holds a placement in Alpha but is
     no longer assigned, 1006 drives for "aardvark Racing", whose shorthand is "Zed", and 1007 for
-    "Williams". The lineup is every assigned driver with a placement, committed or not, by team
+    "Tango". The lineup is every assigned driver with a placement, committed or not, by team
     and then by driver, the teams alphabetically by full name ignoring case and the reserve team
-    last (#909): aardvark Racing, Alpha, Williams, Reserves. Each carries the team's full name,
+    last (#909): aardvark Racing, Alpha, Tango, Reserves. Each carries the team's full name,
     whether it is the reserve team, and the test driver's display name."""
     async with get_connection(db_path) as db:
         for team_id, name, full_name, is_reserve in (
             (11, "Res", "Reserves", 1), (12, "Zed", "aardvark Racing", 0),
-            (13, "Williams", "Williams", 0),
+            (13, "Tango", "Tango", 0),
         ):
             await db.execute(
                 "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
@@ -159,7 +159,7 @@ async def test_a_division_s_lineup_is_its_assigned_drivers_by_team(db_path):
         ("1006", "aardvark Racing", False, False, None),
         ("1001", "Alpha", False, False, None),
         ("1002", "Alpha", False, False, None),
-        ("1007", "Williams", False, False, None),
+        ("1007", "Tango", False, False, None),
         ("1004", "Reserves", True, True, "Tester"),
     ]
 
@@ -736,7 +736,7 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
 
 
 async def test_a_fake_driver_in_a_text_lineup_is_named_as_the_posted_lineup_names_it(monkeypatch):
-    """Under test mode Pro's Alpha seats Kimi, a real member (1001), and Mock Alpha, a fake driver
+    """Under test mode Pro's Alpha seats Kevin, a real member (1001), and Mock Alpha, a fake driver
     (9000000000000000001), whose account no member holds. The review's text lineup names each as
     the posted lineup does: the real member by mention, the fake driver by mention with its test
     name beside it, so that the manager can tell who it is."""
@@ -821,7 +821,7 @@ async def _settle_every_signup(db_path) -> None:
 
 
 async def _placing(tmp_path, monkeypatch):
-    """`placing_league`'s season 3 in Ongoing, placements: Max in Pro and Charles in Am placed
+    """`placing_league`'s season 3 in Ongoing, placements: Marco in Pro and Conor in Am placed
     mid-season and not yet committed. Admin's ✅ Confirm placements is pressed on a mid-season
     review posted in channel 610; the queue is not run."""
     from tests.support.season_league import placing_league, post_mid_season_review, press_approve
@@ -837,14 +837,14 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
 ):
     """On `placing_league`, Am's lineup channel refuses every post. Admin confirms the placements
     mid-season and the queue runs: it stops at the confirmation's own job posting Am's lineup, no
-    separate lineup change asked, with Charles's placement committed and the season ongoing
+    separate lineup change asked, with Conor's placement committed and the season ongoing
     again. With the channel posting again, Retry posts Am's lineup once and the queue runs on."""
     import discord
 
     from leaguebot.core.services.drivers.lineup_posting import LINEUP_POST
     from tests.support.change_queue import change_rows, http_error, retry_job, run_queue, \
         stopped_job
-    from tests.support.season_league import AM, CHARLES, DIVISIONS, profile_id
+    from tests.support.season_league import AM, CONOR, DIVISIONS, profile_id
 
     am_lineup = DIVISIONS[AM][3].lineup
     league, _press = await _placing(tmp_path, monkeypatch)
@@ -859,7 +859,7 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
     assert changes[stopped["change_id"]] == KIND
     assert LINEUP_POST not in changes.values()
     [row] = await league.rows("SELECT committed FROM driver_season_assignments "
-                              "WHERE driver_profile_id = ?", profile_id(CHARLES))
+                              "WHERE driver_profile_id = ?", profile_id(CONOR))
     assert row["committed"] == 1
     assert (await league.season())["stage"] == "ONGOING"
 

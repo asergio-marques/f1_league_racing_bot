@@ -9,7 +9,7 @@ deletion Discord refuses stops the queue, and a Discard names it for deletion by
 
 The league is `ongoing_league`'s with attendance on: season 3 being raced, Pro's round 3 with its
 check-in call standing in Pro's check-in channel (603) as messages 7001 (the call), 7002 (its last
-notice) and 7003 (its reserve announcement), Lewis having accepted and Max not answered; Am's
+notice) and 7003 (its reserve announcement), Liam having accepted and Marco not answered; Am's
 check-in channel is 703 and holds nothing. Each test runs `/module disable attendance` as a league
 manager through the module cog's handler on the builder's bot, and runs the queue.
 """
@@ -132,9 +132,9 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     check-in calls still posted will be replaced by a note; Pro's check-in channel is sent one
     note, silent and mentioning nobody, before anything is deleted; then the call, its last
     notice and its reserve announcement are each deleted from it, and the call's record is
-    forgotten while Lewis's and Max's answers are kept. The log channel holds the switch-off's
+    forgotten while Liam's and Marco's answers are kept. The log channel holds the switch-off's
     Success line, then the withdrawal's own line, "Check-in calls withdrawn", under the same
-    member and command, with round 3's check-in (Lewis accepted, Max no answer) beneath it.
+    member and command, with round 3's check-in (Liam accepted, Marco no answer) beneath it.
     Nothing is sent to Am's check-in channel. Pro's attendance sheet (6040), standing in Pro's
     attendance channel, is neither deleted nor sent again, and both of Pro's channels stay
     set."""

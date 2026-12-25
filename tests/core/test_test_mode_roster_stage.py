@@ -16,8 +16,8 @@ from leaguebot.core.models.season import SeasonStage, status_of_stage
 from tests.support.undecorate import undecorate
 
 async def _a_fake_driver_in_am(league, user_id: str, name: str) -> None:
-    """*name*, a fake driver in McLaren's second seat in Am, the placement not yet committed."""
-    from tests.support.season_league import AM, MCLAREN, SEASON_ID
+    """*name*, a fake driver in Golf's second seat in Am, the placement not yet committed."""
+    from tests.support.season_league import AM, GOLF, SEASON_ID
 
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
@@ -27,7 +27,7 @@ async def _a_fake_driver_in_am(league, user_id: str, name: str) -> None:
     await league.write(
         "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
         "VALUES (?, 2, (SELECT id FROM driver_profiles WHERE discord_user_id = ?))",
-        MCLAREN, user_id,
+        GOLF, user_id,
     )
     await league.write(
         "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
@@ -49,7 +49,7 @@ async def _a_fake_driver_in_am(league, user_id: str, name: str) -> None:
 )
 async def test_the_roster_changes_in_every_stage_under_test_mode(tmp_path, stage):
     """`season_league`'s season 3 under test mode, moved to Configuration, Waiting, Signups,
-    Ongoing or Ongoing Signups, with Mock Bravo a fake driver in McLaren's second seat in Am, not yet committed. Admin
+    Ongoing or Ongoing Signups, with Mock Bravo a fake driver in Golf's second seat in Am, not yet committed. Admin
     (77) runs `/test-mode roster add` naming Mock Alpha, and the queue runs it: Mock Alpha is a
     fake driver. Admin runs `/test-mode roster add-bulk`: the import form opens. Admin runs
     `/test-mode roster remove` with Mock Alpha's mention, and `/test-mode roster clear` of Am, and the

@@ -2,7 +2,7 @@
 queue (#439, slice 2).
 
 `review_league(tmp_path, ...)` builds division 11 (Pro) of season 1 on a database built by the
-migrations, its round 3 at Silverstone with Lewis (101) and Max (102) in its Feature Race, and its
+migrations, its round 3 at Silverstone with Liam (101) and Marco (102) in its Feature Race, and its
 bot (`league_bot`): the one the entry point's `build` makes, its change queue and change types the
 builder's, "now" pinned.
 
@@ -64,8 +64,8 @@ OLD_RESULTS = 8800
 OLD_STANDINGS = 8801
 PROMPT = 8900
 APPROVAL = 8901
-LEWIS, MAX = 101, 102
-LEWIS_PROFILE, MAX_PROFILE = 31, 32
+LIAM, MARCO = 101, 102
+LIAM_PROFILE, MARCO_PROFILE = 31, 32
 
 #: The ids of the messages sent, far above every id a test plants: a message sent under a planted id
 #: would read as the very post it replaces.
@@ -529,7 +529,7 @@ class ReviewLeague:
                 raise http_error(discord.NotFound, status=404, text="Unknown Channel")
             return found
 
-        names = {LEWIS: "Lewis", MAX: "Max"}
+        names = {LIAM: "Liam", MARCO: "Marco"}
 
         def _member(user_id: int) -> Any:
             if user_id not in names:
@@ -587,8 +587,8 @@ async def make_db(
     verdicts_channel: bool, other_division: bool, appeals_prompt: int | None,
 ) -> str:
     """Division 11 (Pro) of season 1. Its round 3 at Silverstone awaits its report verdicts, the
-    review open in its submission channel with its prompt; Lewis (101) won its Feature Race and
-    Max (102) came second, the results and the standings posted provisionally. Round 4 is final,
+    review open in its submission channel with its prompt; Liam (101) won its Feature Race and
+    Marco (102) came second, the results and the standings posted provisionally. Round 4 is final,
     its standings posted. Division 12 (Am) is another division of the season, where
     *other_division* is set.
 
@@ -638,7 +638,7 @@ async def make_db(
             (ROUND_ID, DIVISION_ID, config_name, OLD_RESULTS, f"[{OLD_RESULTS}]"),
         )
         for position, (profile, driver, points) in enumerate(
-            ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+            ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
         ):
             await db.execute(
                 "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
@@ -656,7 +656,7 @@ async def make_db(
             await db.execute(
                 "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
                 "standing_position, total_points) VALUES (?, ?, ?, 1, 25)",
-                (round_id, DIVISION_ID, LEWIS),
+                (round_id, DIVISION_ID, LIAM),
             )
             if message_id is not None:
                 await db.execute(
@@ -718,7 +718,7 @@ def penalty(driver: int, seconds: int = 5) -> StagedPenalty:
 
 def pardon() -> StagedPardon:
     return StagedPardon(
-        driver_user_id=MAX, driver_profile_id=MAX_PROFILE, attendance_id=41,
+        driver_user_id=MARCO, driver_profile_id=MARCO_PROFILE, attendance_id=41,
         pardon_type="NO_RSVP", justification="Told us in advance", grantor_id=77,
     )
 

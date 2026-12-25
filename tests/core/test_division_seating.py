@@ -24,13 +24,13 @@ DIVISION = 1
 async def _league(tmp_path, *, season_status: str = "ACTIVE") -> str:
     """Season 1 (in *season_status*) with division Pro, seeded parents first:
 
-    - team Ferrari ("Scuderia Ferrari", two seats) made first, team Reserve ("Reserve Racing", one
-      seat) made second as a reserve team, and team McLaren ("mastercard McLaren", two seats) made
+    - team Echo ("Team Echo", two seats) made first, team Reserve ("Reserve Racing", one
+      seat) made second as a reserve team, and team Golf ("golf GP", two seats) made
       third, so the reserve team sits between the regular ones, and the order made, the
       shorthands' and one that puts capitals first all differ from the full names' ignoring case;
-    - Ferrari seat 1 held by Alex (ASSIGNED, confirmed), Ferrari seat 2 by Sam, whose state is
+    - Echo seat 1 held by Alex (ASSIGNED, confirmed), Echo seat 2 by Sam, whose state is
       UNASSIGNED (confirmed);
-    - McLaren seat 1 held by the test driver "Test Tom" (ASSIGNED, confirmed), McLaren seat 2 by Zara
+    - Golf seat 1 held by the test driver "Test Tom" (ASSIGNED, confirmed), Golf seat 2 by Zara
       (ASSIGNED), placed mid-season and not yet confirmed (committed 0);
     - the reserve seat left empty.
     """
@@ -47,8 +47,8 @@ async def _league(tmp_path, *, season_status: str = "ACTIVE") -> str:
             (DIVISION,),
         )
         for team_id, name, full_name, seats, reserve in (
-            (1, "Ferrari", "Scuderia Ferrari", 2, 0), (2, "Reserve", "Reserve Racing", 1, 1),
-            (3, "McLaren", "mastercard McLaren", 2, 0),
+            (1, "Echo", "Team Echo", 2, 0), (2, "Reserve", "Reserve Racing", 1, 1),
+            (3, "Golf", "golf GP", 2, 0),
         ):
             await db.execute(
                 "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
@@ -92,18 +92,18 @@ def _held(teams) -> dict[tuple[str, int], str | None]:
 
 
 async def test_the_seating_lists_regular_teams_first_with_every_seat(tmp_path):
-    """Asked with no filter, the reader hands back "mastercard McLaren" and then "Scuderia
-    Ferrari", alphabetically by full name ignoring case though Ferrari was made first (#909),
+    """Asked with no filter, the reader hands back "golf GP" and then "Team
+    Echo", alphabetically by full name ignoring case though Echo was made first (#909),
     before the reserve team, each with every seat in seat order, the empty reserve seat among
     them, and the team's name, full name, seat count and reserve flag."""
     db_path = await _league(tmp_path)
 
     teams = await division_seating(db_path, DIVISION)
 
-    assert [team.name for team in teams] == ["McLaren", "Ferrari", "Reserve"]
+    assert [team.name for team in teams] == ["Golf", "Echo", "Reserve"]
     assert [team.is_reserve for team in teams] == [False, False, True]
     assert [team.full_name for team in teams] == [
-        "mastercard McLaren", "Scuderia Ferrari", "Reserve Racing"]
+        "golf GP", "Team Echo", "Reserve Racing"]
     assert [team.max_seats for team in teams] == [2, 2, 1]
     assert [[seat.seat_number for seat in team.seats] for team in teams] == [[1, 2], [1, 2], [1]]
     assert _held(teams)[("Reserve", 1)] is None
@@ -112,7 +112,7 @@ async def test_the_seating_lists_regular_teams_first_with_every_seat(tmp_path):
 @pytest.mark.parametrize("include_uncommitted", [False, True])
 async def test_a_placement_not_yet_confirmed_is_an_empty_seat_unless_asked_for(
         tmp_path, include_uncommitted):
-    """Zara was placed in McLaren's second seat mid-season and not yet confirmed. The lineup of
+    """Zara was placed in Golf's second seat mid-season and not yet confirmed. The lineup of
     record shows the seat empty, still listed; asked with `include_uncommitted`, as the mid-season
     placements review asks, it shows Zara in it. The confirmed seats read the same either way."""
     db_path = await _league(tmp_path)
@@ -120,26 +120,26 @@ async def test_a_placement_not_yet_confirmed_is_an_empty_seat_unless_asked_for(
     teams = await division_seating(db_path, DIVISION, include_uncommitted=include_uncommitted)
 
     held = _held(teams)
-    assert held[("McLaren", 2)] == ("1004" if include_uncommitted else None)
-    assert held[("Ferrari", 1)] == "1001"
-    assert held[("McLaren", 1)] == "9000001"
+    assert held[("Golf", 2)] == ("1004" if include_uncommitted else None)
+    assert held[("Echo", 1)] == "1001"
+    assert held[("Golf", 1)] == "9000001"
 
 
 async def test_a_placement_not_yet_confirmed_shows_once_its_season_is_no_longer_active(tmp_path):
     """The same league with season 1 completed: Zara's unconfirmed placement is no longer
-    mid-season, so the lineup of record shows her in McLaren's second seat."""
+    mid-season, so the lineup of record shows her in Golf's second seat."""
     db_path = await _league(tmp_path, season_status="COMPLETED")
 
     teams = await division_seating(db_path, DIVISION)
 
-    assert _held(teams)[("McLaren", 2)] == "1004"
+    assert _held(teams)[("Golf", 2)] == "1004"
 
 
 @pytest.mark.parametrize(("states", "sam"), [(None, "1002"), ({"ASSIGNED"}, None)],
                          ids=["every-state", "assigned-only"])
 async def test_a_driver_whose_state_is_not_asked_for_leaves_the_seat_empty(
         tmp_path, states, sam):
-    """Sam holds Ferrari's second seat with state UNASSIGNED. Asked for every state, as the
+    """Sam holds Echo's second seat with state UNASSIGNED. Asked for every state, as the
     picture and the standings ask, the seat is Sam's; asked for ASSIGNED drivers only, as the text
     lineup asks, the seat is listed empty. Alex's seat is held both ways."""
     db_path = await _league(tmp_path)
@@ -147,19 +147,19 @@ async def test_a_driver_whose_state_is_not_asked_for_leaves_the_seat_empty(
     teams = await division_seating(db_path, DIVISION, states=states)
 
     held = _held(teams)
-    assert held[("Ferrari", 2)] == sam
-    assert held[("Ferrari", 1)] == "1001"
+    assert held[("Echo", 2)] == sam
+    assert held[("Echo", 1)] == "1001"
 
 
 async def test_a_seat_carries_its_driver_s_profile_fields(tmp_path):
-    """McLaren's first seat is held by the test driver "Test Tom": the occupant carries his
+    """Golf's first seat is held by the test driver "Test Tom": the occupant carries his
     profile id, Discord id, state, the test flag and his test display name."""
     db_path = await _league(tmp_path)
 
     teams = await division_seating(db_path, DIVISION)
 
     tom = next(seat.occupant for team in teams for seat in team.seats
-               if team.name == "McLaren" and seat.seat_number == 1)
+               if team.name == "Golf" and seat.seat_number == 1)
     assert tom is not None
     assert (tom.profile_id, tom.discord_user_id, tom.current_state) == (3, "9000001", "ASSIGNED")
     assert tom.is_test_driver is True

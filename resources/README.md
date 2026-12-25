@@ -41,7 +41,7 @@ then point the bot at it.
 **Drop a file in and it is drawn.** There is nothing to configure:
 
 ```
-resources/league/teams/red_bull.svg
+resources/league/teams/golf_gp.svg
 ```
 
 **Mixing is the ordinary case, and it is now the default.** Fill `teams` and `drivers` with
@@ -157,7 +157,7 @@ The bot takes the value it wants to draw, normalises it, and appends `.svg`:
 > trim → lowercase → strip accents → every run of non-alphanumeric characters becomes a
 > single underscore → drop leading and trailing underscores
 
-So a team whose shorthand is `Red Bull` is looked up as `red_bull.svg` in whichever directory
+So a team whose shorthand is `Golf GP` is looked up as `golf_gp.svg` in whichever directory
 the team badge class points at — a team's badge is keyed on its shorthand, never its full
 name — and `São Paulo` as `sao_paulo.svg` in the track directory. A name may begin with a
 digit: the shorthand `2 Fast` is looked up as `2_fast.svg`. Driver portraits are the one

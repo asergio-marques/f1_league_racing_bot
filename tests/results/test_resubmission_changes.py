@@ -18,9 +18,9 @@ drafts surviving until then; where the channel is gone the notice completes, pos
 the resubmission still ends (results spec :417).
 
 The league, its channels and its queue are `test_review_open_change.py`'s: round 3 of Pro, a Normal
-round, its Feature Race won by Lewis (101) ahead of Max (102), its review open in submission channel
-702. The division's seats, as a paste's validation reads them, are Lewis and Max at team 3001,
-shorthand FER.
+round, its Feature Race won by Liam (101) ahead of Marco (102), its review open in submission channel
+702. The division's seats, as a paste's validation reads them, are Liam and Marco at team 3001,
+shorthand ECH.
 """
 from __future__ import annotations
 
@@ -83,12 +83,12 @@ QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
     for session in (QUALIFYING_TYPE, RACE_TYPE)
 )
-RACE_PASTE = "1, <@102>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 
 _SEATED = DivisionValidationData(
     division_driver_ids={101, 102}, team_of_role={}, reserve_team_role_id=None,
     driver_team_map={101: 3001, 102: 3001}, reserve_driver_ids=set(),
-    team_names={3001: "Team 3001"}, team_of_shorthand={"fer": 3001},
+    team_names={3001: "Team 3001"}, team_of_shorthand={"ech": 3001},
 )
 
 
@@ -497,7 +497,7 @@ async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path,
 
 async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, monkeypatch):
     """Round 3's provisional Feature Race table was posted in Pro's results channel when its
-    review opened. Alex resubmits, types CANCELLED for Qualifying and then Max ahead of Lewis for
+    review opened. Alex resubmits, types CANCELLED for Qualifying and then Marco ahead of Liam for
     the Feature Race. When the queue runs, the review opens again and posts the amended race
     table, headed "Provisional Results" with no "(amended)", recorded as the race's results
     message, and only then is the earlier table deleted: the amended table replaces the original
@@ -526,7 +526,7 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
                 > league.events.index(("send", RESULTS_CHANNEL, amended)))
 
 
-QUALI_PASTE = "1, <@102>, FER, Soft, 1:19.000, N/A\n2, <@101>, FER, Soft, 1:19.500, +0.500"
+QUALI_PASTE = "1, <@102>, ECH, Soft, 1:19.000, N/A\n2, <@101>, ECH, Soft, 1:19.500, +0.500"
 #: The line a resubmission's picker is closed with once its session is entered.
 ENTERED_LINE = f"ℹ️ This choice is closed: the {QUALIFYING} of round 3 (Pro) has been entered."
 #: A press on a picker whose session is entered is refused with this, privately.

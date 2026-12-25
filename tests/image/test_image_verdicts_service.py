@@ -26,7 +26,7 @@ def _drawing(**overrides) -> VerdictDrawing:
         description="Contact at turn four.",
         justification="Video evidence reviewed.",
         session_name="Feature Race",
-        team_name="Red Bull",
+        team_name="India Motorsport",
     )
     values.update(overrides)
     return VerdictDrawing(**values)

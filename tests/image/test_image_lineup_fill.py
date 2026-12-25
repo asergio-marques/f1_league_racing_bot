@@ -92,8 +92,8 @@ def _drawing(reserve_seats=(), **kwargs):
         division_tier=1,
         season_number=3,
         teams=[
-            _team("Red Bull", [_seat(1, "a"), _seat(2, "b")]),
-            _team("Force India (B)", [_seat(1, "c"), _seat(2, "d")]),
+            _team("India Motorsport", [_seat(1, "a"), _seat(2, "b")]),
+            _team("Echo Racing (B)", [_seat(1, "c"), _seat(2, "d")]),
             _team("Reserve", list(reserve_seats), True),
         ],
         **kwargs,
@@ -114,8 +114,8 @@ def _reported_empty(spec) -> list[str]:
 
 def test_ordinal_ids_carry_the_team_name_as_a_value():
     spec = build_fill_spec(_drawing(), _template(TWO_TEAMS))
-    assert spec.text["team_1_name"] == "Red Bull"
-    assert spec.text["team_2_name"] == "Force India (B)"
+    assert spec.text["team_1_name"] == "India Motorsport"
+    assert spec.text["team_2_name"] == "Echo Racing (B)"
 
 
 def test_nested_seat_ids_carry_the_driver_name():
@@ -146,7 +146,7 @@ def test_an_unoccupied_seat_empties_its_name_and_removes_its_images():
     """FR-014's second half. A vacancy a league can see is not a surplus slot."""
     drawing = resolve_drawing(
         division_name="Elite",
-        teams=[_team("Red Bull", [_seat(1, "a"), _seat(2)]), _team("Reserve", [], True)],
+        teams=[_team("India Motorsport", [_seat(1, "a"), _seat(2)]), _team("Reserve", [], True)],
     )
     spec = build_fill_spec(drawing, _template([2]))
     # `empty_quietly`, not `empty`: the value is *determined* to be empty, so it raises no
@@ -212,7 +212,7 @@ def test_a_template_declaring_no_reserve_slots_draws_no_reserves():
     assert "reserve_group" in spec.remove
     assert not any(name.startswith("reserve_driver_") for name in spec.text)
     # The rest of the lineup is drawn as it always was.
-    assert spec.text["team_1_name"] == "Red Bull"
+    assert spec.text["team_1_name"] == "India Motorsport"
 
 
 def test_a_template_with_no_reserve_slots_and_no_group_removes_the_fields_one_by_one():
@@ -255,7 +255,7 @@ def test_asset_data_carries_the_right_class_for_each_field():
     spec = build_fill_spec(
         _drawing(reserve_seats=[_seat(1, "r1")]), _template(TWO_TEAMS)
     )
-    assert spec.image_data["team_1_image"] == ("team", "Red Bull")
+    assert spec.image_data["team_1_image"] == ("team", "India Motorsport")
     assert spec.image_data["team_1_driver_1_flag"] == ("flag", "United Kingdom")
     assert spec.image_data["team_1_driver_1_image"] == ("driver", "a")
     assert spec.image_data["reserve_image"] == ("team", "Reserve")
@@ -268,7 +268,7 @@ def test_a_driver_with_no_nationality_has_the_flag_field_removed():
         division_tier=1,
         season_number=3,
         teams=[
-            _team("Red Bull", [_seat(1, "a", nationality=None), _seat(2)]),
+            _team("India Motorsport", [_seat(1, "a", nationality=None), _seat(2)]),
             _team("Reserve", [_seat(1, "r", nationality=None)], True),
         ],
     )
@@ -287,7 +287,7 @@ def test_flag_fields_are_suppressed_when_collection_is_switched_off():
         division_tier=1,
         season_number=3,
         teams=[
-            _team("Red Bull", [_seat(1, "a", nationality=None)]),
+            _team("India Motorsport", [_seat(1, "a", nationality=None)]),
             _team("Reserve", [_seat(1, "r", nationality=None)], True),
         ],
         nationality_collected=False,
@@ -306,7 +306,7 @@ def test_the_switch_beats_a_nationality_the_driver_already_stated():
         season_number=3,
         teams=[
             _team(
-                "Red Bull",
+                "India Motorsport",
                 [_seat(1, "a", nationality="British"), _seat(2, "b", nationality=None)],
             )
         ],
@@ -344,7 +344,7 @@ def test_a_slot_beyond_the_team_s_configured_seats_is_removed():
     """FR-014's first half. The seat does not exist, so it is not drawn empty."""
     drawing = resolve_drawing(
         division_name="Elite",
-        teams=[_team("Red Bull", [_seat(1, "a")]), _team("Reserve", [], True)],
+        teams=[_team("India Motorsport", [_seat(1, "a")]), _team("Reserve", [], True)],
     )
     spec = build_fill_spec(drawing, _template([3]))
 

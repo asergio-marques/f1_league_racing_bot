@@ -30,7 +30,7 @@ until it times out.
 **Correction mode short-circuits the whole thing.** A driver amending one answer after review
 must commit that correction, not resume the sequence and be asked every later question again.
 
-The league: `setup_league` at Signups with the window open. Kimi (105) is part-way through
+The league: `setup_league` at Signups with the window open. Kevin (105) is part-way through
 signing up (Pending Signup Completion), his signup channel (6405) standing and recording what it
 is sent; his wizard is at the step a test names, three availability slots offered, the teams
 Alpha and Beta, and the tracks a test names.
@@ -54,20 +54,20 @@ from tests.support.season_league import (
     setup_league,
     signing_up,
 )
-from tests.support.slot_picker import kimi_picks_slots
+from tests.support.slot_picker import kevin_picks_slots
 
-KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
-KIMI_LANE = f"channel:{KIMI_CHANNEL}"
+KEVIN_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
+KEVIN_LANE = f"channel:{KEVIN_CHANNEL}"
 INACTIVITY_TIMER = "signup_inactivity"
-#: The notes question, posted earlier in Kimi's signup channel.
+#: The notes question, posted earlier in Kevin's signup channel.
 NOTES_QUESTION = 7101
-#: Every answer Kimi has given before his notes, his last question.
+#: Every answer Kevin has given before his notes, his last question.
 ANSWERED_TO_NOTES = {
-    "discord_username": "kimi",
-    "server_display_name": "Kimi",
+    "discord_username": "kevin",
+    "server_display_name": "Kevin",
     "nationality": "British",
     "platform": "Steam",
-    "platform_id": "kimi7",
+    "platform_id": "kevin7",
     "availability_slot_ids": [],
     "driver_type": "Full-Time Driver",
     "preferred_teams": [],
@@ -80,7 +80,7 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
                   lap_index: int = 0, nationality_required: bool = False,
                   draft: dict[str, Any] | None = None,
                   driver_state: str = "PENDING_SIGNUP_COMPLETION") -> SeasonLeague:
-    """`setup_league` at Signups, the window open; Kimi at *driver_state*, his wizard at *state*
+    """`setup_league` at Signups, the window open; Kevin at *driver_state*, his wizard at *state*
     holding *draft*, asking lap times for *tracks* from *lap_index*, three slots and the teams
     Alpha and Beta offered, saved in a save of the test's own; his signup channel standing.
     Today's wizard handlers off the queue are stand-ins that do nothing, so that only what the
@@ -116,7 +116,7 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
             id=-1,
             discord_user_id=str(SIGNING_UP),
             wizard_state=WizardState(state),
-            signup_channel_id=KIMI_CHANNEL,
+            signup_channel_id=KEVIN_CHANNEL,
             config_snapshot=ConfigSnapshot(
                 nationality_required=nationality_required,
                 time_type="TIME_TRIAL",
@@ -130,11 +130,11 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
             last_activity_at=(league.clock.now - timedelta(hours=1)).isoformat(),
         ))
         await db.commit()
-    made = league._recording(channel(KIMI_CHANNEL, league.events))
+    made = league._recording(channel(KEVIN_CHANNEL, league.events))
     made.guild = league.guild
     made.posted = []
     made.set_permissions = AsyncMock()
-    league.channels[KIMI_CHANNEL] = made
+    league.channels[KEVIN_CHANNEL] = made
     wizards = league.bot.wizard_service
     wizards.get_wizard_by_channel = AsyncMock(side_effect=signups.get_wizard_by_channel)
     for handler in ("handle_message", "handle_platform_button", "handle_driver_type_button",
@@ -144,13 +144,13 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
 
 
 async def _type(league: SeasonLeague, content: str, *, by: Any = None) -> None:
-    """Kimi, or *by* where given, types *content* in Kimi's signup channel, and the signup cog
+    """Kevin, or *by* where given, types *content* in Kevin's signup channel, and the signup cog
     hears it."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
 
-    kimi = league._member(SIGNING_UP)
-    kimi.bot = False
-    message = typed_message(league.channel(KIMI_CHANNEL), by or kimi, content,
+    kevin = league._member(SIGNING_UP)
+    kevin.bot = False
+    message = typed_message(league.channel(KEVIN_CHANNEL), by or kevin, content,
                             created_at=league.clock.now)
     message.guild = league.guild
     cog = SignupCog.__new__(SignupCog)
@@ -159,21 +159,21 @@ async def _type(league: SeasonLeague, content: str, *, by: Any = None) -> None:
 
 
 async def _press(league: SeasonLeague, view_class: str, label: str, **built: Any) -> None:
-    """Kimi presses *label* on the step's buttons in his channel, the view handed his account
+    """Kevin presses *label* on the step's buttons in his channel, the view handed his account
     and the change queue when it is built (A23), and *built* besides."""
     from leaguebot.signup.services import signup_views
 
     press = member_interaction(league.bot, user=league._member(SIGNING_UP))
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     view = getattr(signup_views, view_class)(str(SIGNING_UP), league.bot.change_queue, **built)
     [button] = [child for child in view.children if getattr(child, "label", None) == label]
     await button.callback(press)
 
 
 async def _press_team(league: SeasonLeague, team: str) -> None:
-    """Kimi presses *team* on the first preferred-team question, which offers Alpha and Beta. The
+    """Kevin presses *team* on the first preferred-team question, which offers Alpha and Beta. The
     press carries the message it was made on, where the view reads the team's name."""
     from leaguebot.signup.services.signup_views import PreferredTeamsButtonView
     from tests.support.change_queue import button_rows
@@ -184,23 +184,23 @@ async def _press_team(league: SeasonLeague, team: str) -> None:
     [button] = [child for child in view.children if getattr(child, "label", None) == team]
     press = member_interaction(league.bot, user=league._member(SIGNING_UP))
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     press.message = MagicMock(components=button_rows(view))
     press.data = {"custom_id": button.custom_id, "component_type": 2}
     await button.callback(press)
 
 
 async def _answer(league: SeasonLeague, state: str) -> None:
-    """Kimi gives an answer the step *state* accepts, as a driver gives it there."""
+    """Kevin gives an answer the step *state* accepts, as a driver gives it there."""
     if state == "COLLECTING_NATIONALITY":
         await _type(league, "British")
     elif state == "COLLECTING_PLATFORM":
         await _press(league, "PlatformButtonView", "Steam")
     elif state == "COLLECTING_PLATFORM_ID":
-        await _type(league, "kimi7")
+        await _type(league, "kevin7")
     elif state == "COLLECTING_AVAILABILITY":
-        await kimi_picks_slots(league, "Mon_19_00")
+        await kevin_picks_slots(league, "Mon_19_00")
     elif state == "COLLECTING_PREFERRED_TEAMS":
         await _press(league, "PreferredTeamsButtonView", "No Preference",
                      team_names=["Alpha", "Beta"])
@@ -226,9 +226,9 @@ async def _state(league: SeasonLeague) -> str:
 
 
 def _typing(league: SeasonLeague) -> list[bool]:
-    """Each change of Kimi's typing in his channel: True granted, False revoked."""
+    """Each change of Kevin's typing in his channel: True granted, False revoked."""
     return [call.kwargs["send_messages"]
-            for call in league.channel(KIMI_CHANNEL).set_permissions.call_args_list
+            for call in league.channel(KEVIN_CHANNEL).set_permissions.call_args_list
             if "send_messages" in call.kwargs]
 
 
@@ -247,7 +247,7 @@ def _typing(league: SeasonLeague) -> list[bool]:
     ],
 )
 async def test_each_step_leads_to_the_next(tmp_path, current, expected):
-    """Kimi answers the step *current*; once the queue runs his wizard asks *expected*, and one
+    """Kevin answers the step *current*; once the queue runs his wizard asks *expected*, and one
     question is posted in his channel."""
     league = await _league(tmp_path, current)
 
@@ -255,11 +255,11 @@ async def test_each_step_leads_to_the_next(tmp_path, current, expected):
     await run_queue(league.bot)
 
     assert await _state(league) == expected
-    assert len(league.channel(KIMI_CHANNEL).texts) == 1
+    assert len(league.channel(KEVIN_CHANNEL).texts) == 1
 
 
 async def test_moving_on_saves_the_wizard_and_resets_the_timeout(tmp_path):
-    """The wizard survives a restart, so its new step is saved by the answer's own turn. Kimi,
+    """The wizard survives a restart, so its new step is saved by the answer's own turn. Kevin,
     last active an hour ago, presses Steam at the platform question; once the queue runs his
     wizard is saved asking his platform ID, active as of now, and his 24 hours of inactivity
     are armed again from now."""
@@ -283,7 +283,7 @@ async def test_moving_on_saves_the_wizard_and_resets_the_timeout(tmp_path):
 
 
 async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
-    """The league requires a nationality; Kimi types "British" at that question. Once the queue
+    """The league requires a nationality; Kevin types "British" at that question. Once the queue
     runs his wizard asks his platform."""
     league = await _league(tmp_path, "COLLECTING_NATIONALITY", nationality_required=True)
 
@@ -299,7 +299,7 @@ async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
 
 
 async def test_a_reserve_driver_is_not_asked_which_team_they_prefer(tmp_path):
-    """A reserve is not placed in a team, so the answer could not be honoured. Kimi, asked no
+    """A reserve is not placed in a team, so the answer could not be honoured. Kevin, asked no
     nationality, presses Reserve Driver as his fourth answer; once the queue runs his wizard asks
     for a preferred teammate, never his preferred teams, and the question is headed Step 5."""
     league = await _league(tmp_path, "COLLECTING_DRIVER_TYPE")
@@ -308,12 +308,12 @@ async def test_a_reserve_driver_is_not_asked_which_team_they_prefer(tmp_path):
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
-    [question] = league.channel(KIMI_CHANNEL).texts
+    [question] = league.channel(KEVIN_CHANNEL).texts
     assert question.startswith("**Step 5 — Preferred Teammate**")
 
 
 async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
-    """Kimi presses Full-Time Driver; once the queue runs his wizard asks his preferred teams."""
+    """Kevin presses Full-Time Driver; once the queue runs his wizard asks his preferred teams."""
     league = await _league(tmp_path, "COLLECTING_DRIVER_TYPE")
 
     await _press(league, "DriverTypeButtonView", "Full-Time Driver")
@@ -323,7 +323,7 @@ async def test_a_full_time_driver_is_asked_which_team_they_prefer(tmp_path):
 
 
 async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
-    """The picks of preferred teams are one step. Kimi, a full-time driver asked no nationality,
+    """The picks of preferred teams are one step. Kevin, a full-time driver asked no nationality,
     is asked his first preferred team as Step 5 and presses Alpha; once the queue runs the
     question for his second is posted, headed Step 5 too."""
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMS",
@@ -332,7 +332,7 @@ async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
     await _press_team(league, "Alpha")
     await run_queue(league.bot)
 
-    [question] = league.channel(KIMI_CHANNEL).texts
+    [question] = league.channel(KEVIN_CHANNEL).texts
     assert question.startswith("**Step 5 — 2nd Preferred Team**")
 
 
@@ -342,7 +342,7 @@ async def test_the_second_preferred_team_keeps_the_first_s_number(tmp_path):
 
 
 async def test_lap_times_are_skipped_when_the_league_selected_no_tracks(tmp_path):
-    """No tracks selected. Kimi presses No Preference at the teammate question; once the queue
+    """No tracks selected. Kevin presses No Preference at the teammate question; once the queue
     runs his wizard asks his notes."""
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=())
 
@@ -353,7 +353,7 @@ async def test_lap_times_are_skipped_when_the_league_selected_no_tracks(tmp_path
 
 
 async def test_lap_times_are_asked_for_when_tracks_are_selected(tmp_path):
-    """Two tracks selected (01, 02). Kimi presses No Preference at the teammate question; once
+    """Two tracks selected (01, 02). Kevin presses No Preference at the teammate question; once
     the queue runs his wizard asks a lap time."""
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=("01", "02"))
 
@@ -364,7 +364,7 @@ async def test_lap_times_are_asked_for_when_tracks_are_selected(tmp_path):
 
 
 async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
-    """The only step the wizard can stay on. Two tracks selected; Kimi, a full-time driver asked
+    """The only step the wizard can stay on. Two tracks selected; Kevin, a full-time driver asked
     no nationality, types his time for the first, asked as Step 7. Once the queue runs his wizard
     still asks a lap time, now for the second track, one question is posted, headed Step 7 too
     since the tracks share one number, and his 24 hours are armed again."""
@@ -379,14 +379,14 @@ async def test_the_wizard_stays_on_lap_time_while_tracks_remain(tmp_path):
     assert (wizard["wizard_state"], wizard["current_lap_track_index"]) == (
         "COLLECTING_LAP_TIME", 1
     )
-    [question] = league.channel(KIMI_CHANNEL).texts
+    [question] = league.channel(KEVIN_CHANNEL).texts
     assert question.startswith("**Step 7 — Time Trial (2/2: 02)**")
     assert any(call.args and call.args[0] == INACTIVITY_TIMER
                for call in league.bot.scheduler_service.arm_once.call_args_list)
 
 
 async def test_the_last_track_moves_the_wizard_on(tmp_path):
-    """Two tracks selected; Kimi, a full-time driver asked no nationality, types his time for the
+    """Two tracks selected; Kevin, a full-time driver asked no nationality, types his time for the
     second, asked as Step 7. Once the queue runs his wizard asks his notes, headed Step 8: the
     lap times still count as one step once the last is in."""
     league = await _league(tmp_path, "COLLECTING_LAP_TIME", tracks=("01", "02"), lap_index=1,
@@ -396,7 +396,7 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_NOTES"
-    [question] = league.channel(KIMI_CHANNEL).texts
+    [question] = league.channel(KEVIN_CHANNEL).texts
     assert question.startswith("**Step 8 — Additional Notes**")
 
 
@@ -416,8 +416,8 @@ async def test_the_last_track_moves_the_wizard_on(tmp_path):
 async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answered, asks, typing):
     """Platform and driver type are answered by a button, availability by a menu and the preferred
     teammate by a menu or a button, so typing is turned off to stop a driver answering in a form
-    the wizard will not read. Kimi types "British" at the nationality question, and is asked his
-    platform; types "kimi7" at the platform ID question, and is asked his availability; picks
+    the wizard will not read. Kevin types "British" at the nationality question, and is asked his
+    platform; types "kevin7" at the platform ID question, and is asked his availability; picks
     Monday at the availability question, and is asked his driver type; or presses No Preference at
     the preferred teams question, and is asked his preferred teammate. Once the queue runs his
     typing in his channel has been revoked, and nothing else done to it, or, where the question
@@ -434,7 +434,7 @@ async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answe
 
 async def test_write_is_restored_when_leaving_a_button_only_step(tmp_path):
     """The half that matters most: a driver left without write permission cannot answer the next
-    typed question. Kimi presses Steam; once the queue runs his typing is granted again."""
+    typed question. Kevin presses Steam; once the queue runs his typing is granted again."""
     league = await _league(tmp_path, "COLLECTING_PLATFORM")
 
     await _answer(league, "COLLECTING_PLATFORM")
@@ -444,7 +444,7 @@ async def test_write_is_restored_when_leaving_a_button_only_step(tmp_path):
 
 
 async def test_a_driver_who_has_left_the_server_does_not_stop_the_advance(tmp_path):
-    """Kimi presses Steam, then leaves the server before his turn comes, so the server no longer
+    """Kevin presses Steam, then leaves the server before his turn comes, so the server no longer
     finds him. Once the queue runs his wizard still asks his platform ID, and the turns in his
     channel are not stopped: the typing change is skipped rather than failing."""
     league = await _league(tmp_path, "COLLECTING_PLATFORM")
@@ -454,7 +454,7 @@ async def test_a_driver_who_has_left_the_server_does_not_stop_the_advance(tmp_pa
     await run_queue(league.bot)
 
     assert await _state(league) == "COLLECTING_PLATFORM_ID"
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
 
 
 # ---------------------------------------------------------------------------
@@ -463,7 +463,7 @@ async def test_a_driver_who_has_left_the_server_does_not_stop_the_advance(tmp_pa
 
 
 async def test_the_last_step_commits_the_signup(tmp_path):
-    """Kimi has answered everything but his notes. He types "See you there"; once the queue runs
+    """Kevin has answered everything but his notes. He types "See you there"; once the queue runs
     he is Pending Admin Approval and his signup is saved for the season."""
     league = await _league(tmp_path, "COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
 
@@ -482,8 +482,8 @@ async def test_the_last_step_commits_the_signup(tmp_path):
 
 async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path):
     """The commit reads the draft back out of the database, so an unsaved last answer would be
-    committed as though never given. The notes question stands in Kimi's signup channel with its
-    No Notes and Cancel Signup buttons, and the channel is read back as it stands. Kimi types
+    committed as though never given. The notes question stands in Kevin's signup channel with its
+    No Notes and Cancel Signup buttons, and the channel is read back as it stands. Kevin types
     "See you there" as his notes; once the queue runs his saved signup holds them, and the notes
     question is left carrying one button, Cancel Signup, its No Notes gone."""
     from leaguebot.signup.services.signup_views import NoNotesButtonView
@@ -491,7 +491,7 @@ async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path
     from tests.support.season_league import BOT_USER_ID
 
     league = await _league(tmp_path, "COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
-    chan = league.channel(KIMI_CHANNEL)
+    chan = league.channel(KEVIN_CHANNEL)
     read_back(chan)
     question = posted_earlier(
         chan, NOTES_QUESTION, author=BOT_USER_ID, content="Step 9 — Additional Notes",
@@ -510,7 +510,7 @@ async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path
     ]
 
 
-#: The teammate question, posted earlier in Kimi's signup channel.
+#: The teammate question, posted earlier in Kevin's signup channel.
 TEAMMATE_QUESTION = 7102
 
 
@@ -552,10 +552,10 @@ def _labels(message: Any) -> list[str]:
 async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_notes_question_its_own(
     tmp_path, read_refused, teammate_left, warned,
 ):
-    """No tracks selected, and the server in test mode. Kimi is a fake driver, whose teammate is
-    typed, answered for by the league admin Admin (77). The teammate question stands in Kimi's
+    """No tracks selected, and the server in test mode. Kevin is a fake driver, whose teammate is
+    typed, answered for by the league admin Admin (77). The teammate question stands in Kevin's
     signup channel with its No Preference and Cancel Signup buttons, and what the bot posts there
-    from now on stands with the buttons it was posted with. Admin types "Lewis" as his preferred
+    from now on stands with the buttons it was posted with. Admin types "Liam" as his preferred
     teammate and the queue runs. His answer is saved, his wizard asks his notes, the notes question is posted with both its
     buttons, No Notes and Cancel Signup, and left so, and the turns in his channel are not
     stopped.
@@ -574,12 +574,12 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
 
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=())
     await league.write(
-        "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Kimi' "
+        "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Kevin' "
         "WHERE discord_user_id = ?", str(SIGNING_UP),
     )
     league.absent.add(SIGNING_UP)
     await league.set_test_mode(True)
-    chan = league.channel(KIMI_CHANNEL)
+    chan = league.channel(KEVIN_CHANNEL)
     read_back(chan, fails=http_error(discord.Forbidden, status=403, text="Missing Access")
                if read_refused else None)
     question = posted_earlier(
@@ -588,20 +588,20 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
     )
     _posting_as_the_bot(chan)
 
-    await _type(league, "Lewis", by=tier_member("admin", member_id=ADMIN_ID))
+    await _type(league, "Liam", by=tier_member("admin", member_id=ADMIN_ID))
     await run_queue(league.bot)
 
     wizard = await _wizard(league)
     assert wizard is not None and wizard["wizard_state"] == "COLLECTING_NOTES"
-    assert json.loads(wizard["draft_answers_json"])["preferred_teammate"] == "Lewis"
+    assert json.loads(wizard["draft_answers_json"])["preferred_teammate"] == "Liam"
     [notes] = [message for message in chan.messages.values()
                if isinstance(getattr(message, "view", None), NoNotesButtonView)]
     assert _labels(notes) == ["No Notes", "Cancel Signup"]
     notes.edit.assert_not_awaited()
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
     assert _labels(question) == teammate_left
     assert len([line for line in league.log().splitlines()
-                if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line
+                if f"<#{KEVIN_CHANNEL}>" in line and " | Signup | " in line
                 and "⚠️" in line]) == warned, league.log()
 
 
@@ -611,7 +611,7 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
 
 
 async def _correcting_platform(tmp_path: Any) -> SeasonLeague:
-    """A league manager asked Kimi to correct his platform: he is Pending Driver Correction, his
+    """A league manager asked Kevin to correct his platform: he is Pending Driver Correction, his
     signup already saved, his wizard asking his platform again and marked as a correction."""
     draft = dict(ANSWERED_TO_NOTES, notes="Happy to race anywhere", _is_correction=True)
     league = await _league(tmp_path, "COLLECTING_PLATFORM", draft=draft,
@@ -619,7 +619,7 @@ async def _correcting_platform(tmp_path: Any) -> SeasonLeague:
     await league.write(
         "INSERT INTO signup_records (created_at, season_id, discord_user_id, nationality, platform, "
         "platform_id, driver_type, notes) "
-        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'British', 'Steam', 'kimi7', 'Full-Time Driver', "
+        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'British', 'Steam', 'kevin7', 'Full-Time Driver', "
         "'Happy to race anywhere')",
         SEASON_ID, str(SIGNING_UP),
     )
@@ -628,7 +628,7 @@ async def _correcting_platform(tmp_path: Any) -> SeasonLeague:
 
 async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
     """A driver amending one answer after review must not be asked every later question again.
-    Kimi presses EA; once the queue runs his signup holds EA and he is Pending Admin Approval
+    Kevin presses EA; once the queue runs his signup holds EA and he is Pending Admin Approval
     again, and no next question (his platform ID) is posted in his channel."""
     league = await _correcting_platform(tmp_path)
 
@@ -644,7 +644,7 @@ async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
     )
     assert state["current_state"] == "PENDING_ADMIN_APPROVAL"
     assert not any("Enter your platform username" in text
-                   for text in league.channel(KIMI_CHANNEL).texts)
+                   for text in league.channel(KEVIN_CHANNEL).texts)
 
 
 @pytest.mark.parametrize(("state", "heading"), [
@@ -653,7 +653,7 @@ async def test_a_correction_commits_instead_of_resuming_the_sequence(tmp_path):
                  id="the second preferred team"),
 ])
 async def test_the_later_messages_of_a_correction_carry_no_step_number(tmp_path, state, heading):
-    """Kimi, a full-time driver, is correcting his lap times (two tracks, 01 and 02) or his
+    """Kevin, a full-time driver, is correcting his lap times (two tracks, 01 and 02) or his
     preferred teams. He types his time for the first track, or presses Alpha as his first team.
     Once the queue runs the next question of the same correction, the second track's time or his
     second team, is posted headed with its name alone and no "Step"."""
@@ -667,13 +667,13 @@ async def test_the_later_messages_of_a_correction_carry_no_step_number(tmp_path,
         await _press_team(league, "Alpha")
     await run_queue(league.bot)
 
-    [question] = league.channel(KIMI_CHANNEL).texts
+    [question] = league.channel(KEVIN_CHANNEL).texts
     assert question.startswith(heading)
     assert "Step" not in question
 
 
 async def test_the_correction_flag_is_consumed_rather_than_left_behind(tmp_path):
-    """Left in place the mark would make the driver's next answer a correction too. Kimi presses
+    """Left in place the mark would make the driver's next answer a correction too. Kevin presses
     EA; once the queue runs his wizard no longer holds the correction mark."""
     import json
 

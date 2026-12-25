@@ -282,12 +282,12 @@ def test_the_team_image_is_resolved_from_the_team_name():
 def test_the_team_image_is_resolved_from_the_shorthand_while_the_full_name_is_drawn():
     """A team is drawn by its full name and its artwork found by its shorthand (#381)."""
     root = _template(1, _QUALIFYING_ROW)
-    entry = _entry(1, team_name="Oracle Red Bull Racing", team_key="RBR")
+    entry = _entry(1, team_name="India Motorsport", team_key="IND")
 
     spec = build_fill_spec(_drawing(QUALIFYING_TEMPLATE_KEY, [entry]), root)
 
-    assert spec.text["row_1_team_name"] == "Oracle Red Bull Racing"
-    assert spec.image_data["row_1_team_image"] == ("team", "RBR")
+    assert spec.text["row_1_team_name"] == "India Motorsport"
+    assert spec.image_data["row_1_team_image"] == ("team", "IND")
 
 
 def test_a_recorded_nationality_resolves_a_flag():
@@ -437,7 +437,7 @@ from leaguebot.image.utils.svg_document import load_svg  # noqa: E402
 def _teams(count: int = 3):
     return [
         SimpleNamespace(name=name, max_seats=2, is_reserve=False)
-        for name in ("Red Bull", "Ferrari", "Mercedes")[:count]
+        for name in ("India", "Echo", "Hotel")[:count]
     ] + [SimpleNamespace(name="Reserve", max_seats=0, is_reserve=True)]
 
 
@@ -471,7 +471,7 @@ def test_the_sample_draws_the_leagues_own_teams():
     root = _template(4, _QUALIFYING_ROW)
     drawing = build_results_drawing(root, QUALIFYING_TEMPLATE_KEY, _teams())
     drawn = {entry.team_name for entry in drawing.entries}
-    assert drawn <= {"Red Bull", "Ferrari", "Mercedes"}
+    assert drawn <= {"India", "Echo", "Hotel"}
     assert "Reserve" not in drawn
 
 

@@ -116,7 +116,7 @@ async def _make_db(
     placements: tuple[tuple[str, int], ...] = (),
 ) -> str:
     """The league's database. Each of *placements*, a driver's user id and whether the placement
-    is confirmed (1) or not (0), seats that driver of *drivers* at Ferrari in Season 4's Pro
+    is confirmed (1) or not (0), seats that driver of *drivers* at Echo in Season 4's Pro
     division, one seat each; it needs *stage*."""
     db_path = os.path.join(str(tmp_path), "league_roles.db")
     await run_migrations(db_path)
@@ -154,7 +154,7 @@ async def _make_db(
             )
             team = await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name) "
-                "VALUES (?, 'FER', 'Ferrari')",
+                "VALUES (?, 'ECH', 'Echo')",
                 (division.lastrowid,),
             )
             for seat_number, (user_id, committed) in enumerate(placements, start=1):
@@ -657,7 +657,7 @@ async def test_with_signup_off_a_replaced_driver_role_is_given_to_confirmed_driv
     """#624. With the signup module off a driver is given the driver role only once a placement
     of theirs is confirmed, so its replacement goes to them alone. The league runs without the
     signup module; Season 4 is Ongoing and the stored role 3001 is gone from the server. 5001 is
-    Assigned to Ferrari in Pro, confirmed; 5002 is Assigned to Ferrari in Pro, unconfirmed. The
+    Assigned to Echo in Pro, confirmed; 5002 is Assigned to Echo in Pro, unconfirmed. The
     manager sets the role to 3002 and the queue runs it. A replaced driver role is given to 5001
     alone, the reply and the line saying 1 driver; a replaced base role is given to both, as
     today, the reply and the line saying 2."""

@@ -14,8 +14,8 @@ committed signup.
 **On the change queue (#439, slice 6b, C82).** A press asks `signup.answer` of the lane of the
 driver's signup channel, and the pick is saved, judged and the next sub-step posted when the
 queue reaches it. These tests press the team buttons on a view handed the queue and run it,
-in `tests/signup/test_preferred_teams_view.py`'s league: Kimi (105) part-way through signing
-up, his wizard at the team step offering Ferrari, Mercedes and McLaren, in his signup channel.
+in `tests/signup/test_preferred_teams_view.py`'s league: Kevin (105) part-way through signing
+up, his wizard at the team step offering Echo, Hotel and Golf, in his signup channel.
 
 The other button steps moved with the views: platform and driver type
 (`test_signup_wizard_views.py::test_each_platform_button_reports_its_own_platform`,
@@ -48,20 +48,20 @@ from tests.signup.test_preferred_teams_view import (
     _team_step,
     _view,
 )
-from tests.signup.test_wizard_advance import INACTIVITY_TIMER, KIMI_CHANNEL, _state, _wizard
+from tests.signup.test_wizard_advance import INACTIVITY_TIMER, KEVIN_CHANNEL, _state, _wizard
 from tests.support.change_queue import run_queue
 from tests.support.season_league import SIGNING_UP, SeasonLeague
 
 
 async def _reshape(league: SeasonLeague, *, team_names: list[str] | None = None,
                    draft: dict[str, Any] | None = None) -> None:
-    """Give Kimi's wizard *team_names* to offer, and *draft* added to its answers, saved as
+    """Give Kevin's wizard *team_names* to offer, and *draft* added to its answers, saved as
     `_team_step` saves it."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
     signups = SignupModuleService(league.db_path)
-    wizard = await signups.get_wizard_by_channel(KIMI_CHANNEL)
+    wizard = await signups.get_wizard_by_channel(KEVIN_CHANNEL)
     assert wizard is not None and wizard.config_snapshot is not None
     if team_names is not None:
         wizard.config_snapshot.team_names = list(team_names)
@@ -82,7 +82,7 @@ async def _draft(league: SeasonLeague) -> dict[str, Any]:
 
 
 async def _pick(league: SeasonLeague, label: str, *, offered: tuple[str, ...]) -> None:
-    """Kimi presses *label* on the message offering *offered*, and the queue runs."""
+    """Kevin presses *label* on the message offering *offered*, and the queue runs."""
     await _press_team(_view(league, excluded=None), offered.index(label),
                       _press(league, labels=offered))
     await run_queue(league.bot)
@@ -94,8 +94,8 @@ async def _no_preference(league: SeasonLeague) -> None:
 
 
 def _last_post(league: SeasonLeague) -> tuple[str, Any]:
-    """The last message posted in Kimi's channel, and the view it carries."""
-    made = league.channels[KIMI_CHANNEL]
+    """The last message posted in Kevin's channel, and the view it carries."""
+    made = league.channels[KEVIN_CHANNEL]
     call = made.send.call_args
     return (call.args[0] if call.args else call.kwargs.get("content", "")), call.kwargs.get("view")
 
@@ -107,34 +107,34 @@ def _last_post(league: SeasonLeague) -> tuple[str, Any]:
 
 async def test_a_first_team_pick_is_recorded_and_the_next_is_offered(tmp_path):
     """The loop continues rather than advancing: a driver picking one team has not yet said
-    they are finished. Kimi presses Ferrari; once the queue runs it is saved, the counter
+    they are finished. Kevin presses Echo; once the queue runs it is saved, the counter
     reads 1, he is still on the team step, and one message offering the next pick is posted."""
     league = await _team_step(tmp_path)
 
-    await _pick(league, "Ferrari", offered=("Ferrari", "Mercedes", "McLaren"))
+    await _pick(league, "Echo", offered=("Echo", "Hotel", "Golf"))
 
     draft = await _draft(league)
-    assert draft["preferred_teams"] == ["Ferrari"]
+    assert draft["preferred_teams"] == ["Echo"]
     assert draft["_pref_teams_step"] == 1
     assert await _state(league) == TEAM_STEP
-    assert len(league.channels[KIMI_CHANNEL].texts) == 1
+    assert len(league.channels[KEVIN_CHANNEL].texts) == 1
 
 
 async def test_a_team_pressed_on_the_next_question_s_buttons_is_recorded(tmp_path):
     """Discord hands a press to the view on the message pressed, so the buttons the answer
     posts for the next pick must work as they stand, not only those registered at start.
-    Kimi presses Ferrari; once the queue runs, he presses Mercedes on the buttons posted with
-    the next question, and once the queue runs again his picks are Ferrari then Mercedes."""
+    Kevin presses Echo; once the queue runs, he presses Hotel on the buttons posted with
+    the next question, and once the queue runs again his picks are Echo then Hotel."""
     league = await _team_step(tmp_path)
-    await _pick(league, "Ferrari", offered=("Ferrari", "Mercedes", "McLaren"))
+    await _pick(league, "Echo", offered=("Echo", "Hotel", "Golf"))
 
     _, posted = _last_post(league)
     teams = [item.label for item in posted.children
              if item.custom_id not in ("pteam_nopref", "pteam_cancel")]
-    await _press_team(posted, teams.index("Mercedes"), _press(league, labels=teams))
+    await _press_team(posted, teams.index("Hotel"), _press(league, labels=teams))
     await run_queue(league.bot)
 
-    assert await _picks(league) == ["Ferrari", "Mercedes"]
+    assert await _picks(league) == ["Echo", "Hotel"]
 
 
 async def test_the_next_prompt_names_the_ordinal_and_the_picks_so_far(tmp_path):
@@ -142,24 +142,24 @@ async def test_the_next_prompt_names_the_ordinal_and_the_picks_so_far(tmp_path):
     record of what they have already chosen."""
     league = await _team_step(tmp_path)
 
-    await _pick(league, "Ferrari", offered=("Ferrari", "Mercedes", "McLaren"))
+    await _pick(league, "Echo", offered=("Echo", "Hotel", "Golf"))
 
     prompt, _ = _last_post(league)
     assert "2nd" in prompt
-    assert "Ferrari" in prompt
+    assert "Echo" in prompt
 
 
 async def test_a_team_already_picked_is_not_offered_again(tmp_path):
     """`excluded` is what stops a driver naming the same team as their first and second
-    choice, which would waste a pick: the next sub-step's buttons leave Ferrari out."""
+    choice, which would waste a pick: the next sub-step's buttons leave Echo out."""
     league = await _team_step(tmp_path)
 
-    await _pick(league, "Ferrari", offered=("Ferrari", "Mercedes", "McLaren"))
+    await _pick(league, "Echo", offered=("Echo", "Hotel", "Golf"))
 
     _, view = _last_post(league)
     labels = [child.label for child in view.children if getattr(child, "label", None)]
-    assert "Ferrari" not in labels
-    assert {"Mercedes", "McLaren"} <= set(labels)
+    assert "Echo" not in labels
+    assert {"Hotel", "Golf"} <= set(labels)
 
 
 async def test_a_continuing_loop_saves_the_wizard_and_resets_the_timeout(tmp_path):
@@ -169,7 +169,7 @@ async def test_a_continuing_loop_saves_the_wizard_and_resets_the_timeout(tmp_pat
     league = await _team_step(tmp_path)
     league.bot.scheduler_service.arm_once.reset_mock()
 
-    await _pick(league, "Ferrari", offered=("Ferrari", "Mercedes", "McLaren"))
+    await _pick(league, "Echo", offered=("Echo", "Hotel", "Golf"))
 
     armed = [call.args for call in league.bot.scheduler_service.arm_once.call_args_list
              if call.args and call.args[0] == INACTIVITY_TIMER]
@@ -186,25 +186,25 @@ async def test_a_continuing_loop_saves_the_wizard_and_resets_the_timeout(tmp_pat
 async def test_a_third_pick_ends_the_loop(tmp_path):
     """Three is the limit, so the third press moves the wizard on to the teammate question
     rather than offering a fourth."""
-    league = await _team_step(tmp_path, picks=["Ferrari", "Mercedes"])
+    league = await _team_step(tmp_path, picks=["Echo", "Hotel"])
     await _reshape(league, draft={"_pref_teams_step": 2})
 
-    await _pick(league, "McLaren", offered=("McLaren",))
+    await _pick(league, "Golf", offered=("Golf",))
 
-    assert await _picks(league) == ["Ferrari", "Mercedes", "McLaren"]
+    assert await _picks(league) == ["Echo", "Hotel", "Golf"]
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
 
 
 async def test_running_out_of_teams_ends_the_loop(tmp_path):
     """A league with two teams cannot offer a third pick. Without this the driver would be
-    shown a prompt with no buttons on it and no way forward: Kimi's second pick, Mercedes,
+    shown a prompt with no buttons on it and no way forward: Kevin's second pick, Hotel,
     moves him on to the teammate question."""
-    league = await _team_step(tmp_path, picks=["Ferrari"])
-    await _reshape(league, team_names=["Ferrari", "Mercedes"], draft={"_pref_teams_step": 1})
+    league = await _team_step(tmp_path, picks=["Echo"])
+    await _reshape(league, team_names=["Echo", "Hotel"], draft={"_pref_teams_step": 1})
 
-    await _pick(league, "Mercedes", offered=("Mercedes",))
+    await _pick(league, "Hotel", offered=("Hotel",))
 
-    assert await _picks(league) == ["Ferrari", "Mercedes"]
+    assert await _picks(league) == ["Echo", "Hotel"]
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
 
 
@@ -212,14 +212,14 @@ async def test_no_preference_ends_the_loop_keeping_the_picks_so_far(tmp_path):
     """The third way out. A driver who wanted only one team says so by pressing No
     Preference, and that first pick must survive — discarding it would lose the one
     preference they expressed. The log line names the pick kept, not "no preference"."""
-    league = await _team_step(tmp_path, picks=["Ferrari"])
+    league = await _team_step(tmp_path, picks=["Echo"])
     await _reshape(league, draft={"_pref_teams_step": 1})
 
     await _no_preference(league)
 
-    assert await _picks(league) == ["Ferrari"]
+    assert await _picks(league) == ["Echo"]
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
-    assert "Preferred teams: Ferrari" in league.log()
+    assert "Preferred teams: Echo" in league.log()
     assert "Preferred team: no preference" not in league.log()
 
 
@@ -227,11 +227,11 @@ async def test_no_preference_ends_the_loop_keeping_the_picks_so_far(tmp_path):
 async def test_the_sub_step_counter_is_cleared_when_the_loop_ends(tmp_path, ends_by):
     """It is bookkeeping, not an answer. Left in `draft_answers` it would be carried into
     the committed signup as though the driver had told the league something."""
-    league = await _team_step(tmp_path, picks=["Ferrari", "Mercedes"])
+    league = await _team_step(tmp_path, picks=["Echo", "Hotel"])
     await _reshape(league, draft={"_pref_teams_step": 2})
 
     if ends_by == "third-pick":
-        await _pick(league, "McLaren", offered=("McLaren",))
+        await _pick(league, "Golf", offered=("Golf",))
     else:
         await _no_preference(league)
 

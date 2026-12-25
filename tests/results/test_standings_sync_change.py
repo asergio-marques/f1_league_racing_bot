@@ -4,8 +4,8 @@ with the outcome.
 
 The league is `review_league`'s: division 11 (Pro) of season 1, being raced, its standings channel
 701 holding round 3's standings as message 8801, results switched on, images off. Round 3's stored
-standings snapshot holds Lewis alone on 25 points, while its Feature Race results give Lewis 25 and
-Max 18. A manager runs the command, the queue is run, and the test reads the channels, the database
+standings snapshot holds Liam alone on 25 points, while its Feature Race results give Liam 25 and
+Marco 18. A manager runs the command, the queue is run, and the test reads the channels, the database
 and what the manager was told. Each round's standings are recomputed when the job runs, as the
 command does today (decision 16), posted afresh, then the message they replace deleted by a job of
 its own; the sync's gates are checked again when it runs (core spec :125).
@@ -37,10 +37,10 @@ from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     OLD_STANDINGS,
     ROUND_ID,
     STANDINGS_CHANNEL,
@@ -79,7 +79,7 @@ async def _write(league: ReviewLeague, sql: str, *args: Any) -> None:
 
 
 async def _round_4_posted(league: ReviewLeague) -> None:
-    """Round 4 at Spa holds a Feature Race too, Lewis winning it, its standings standing as
+    """Round 4 at Spa holds a Feature Race too, Liam winning it, its standings standing as
     message 8811 in the standings channel and recorded on its snapshot."""
     from leaguebot.framework.db.database import get_connection
 
@@ -90,7 +90,7 @@ async def _round_4_posted(league: ReviewLeague) -> None:
             (LATER_ROUND_ID, DIVISION_ID),
         )
         for position, (profile, driver, points) in enumerate(
-            ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+            ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
         ):
             await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "
@@ -175,16 +175,16 @@ async def test_a_standings_sync_is_acknowledged_and_updated_with_synced(tmp_path
 
 
 async def test_a_standings_sync_recomputes_every_round_s_standings_when_it_runs(tmp_path):
-    """The queue is stopped ahead of the sync; meanwhile Max's 18 points in round 3's Feature
+    """The queue is stopped ahead of the sync; meanwhile Marco's 18 points in round 3's Feature
     Race are corrected to 37. Once the queue moves, the table posted shows the standings
-    recomputed from the results as they then stand — Max on 37 — not the stored snapshot, which
-    holds Lewis alone on 25 (decision 16: recompute, as today)."""
+    recomputed from the results as they then stand — Marco on 37 — not the stored snapshot, which
+    holds Liam alone on 25 (decision 16: recompute, as today)."""
     league = await _league(tmp_path)
     holder = await block_queue(league)
     await _sync(league)
     await _write(
         league, "UPDATE race_session_results SET points_awarded = 37 WHERE driver_user_id = ?",
-        MAX,
+        MARCO,
     )
 
     holder["fail"] = False

@@ -142,7 +142,7 @@ _FORMATTING = re.compile(r"([\\`*_~|])")
 
 def as_written(text: str) -> str:
     """*text*, a member's name or another text a person chose, in a code span, so that Discord
-    shows it as it is written: ``_lewis_`` keeps its underscores.
+    shows it as it is written: ``_liam_`` keeps its underscores.
 
     A text holding a backtick takes a fence of two, with a space inside it where the text begins or
     ends on a backtick, which Discord does not show. A text neither fence fits, since it holds a

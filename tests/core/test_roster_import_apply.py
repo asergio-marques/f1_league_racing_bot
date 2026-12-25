@@ -4,7 +4,7 @@ The parser has its own file; what is checked here is everything that needs the d
 Two rules carry the weight:
 
 * **The IDs the file names are the IDs written.** Every sibling generator script — results,
-  check-ins — keys on them absolutely, and `add_test_driver`'s `MAX + 1` allocation lines
+  check-ins — keys on them absolutely, and `add_test_driver`'s `MARCO + 1` allocation lines
   up with the file only on a clean season. If this ever drifts back to allocating its own,
   a results file would name drivers that do not exist and nothing would say so.
 * **A fault creates nobody.** A half-applied roster is a state no sibling script can work
@@ -50,7 +50,7 @@ async def season(tmp_path):
                 (season_id, name, 100 + tier, tier),
             )
             division_id = cursor.lastrowid
-            for team, seats, reserve in (("Alpine", 2, 0), ("Reserve", 0, 1)):
+            for team, seats, reserve in (("Delta", 2, 0), ("Reserve", 0, 1)):
                 cursor = await db.execute(
                     "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
                     "VALUES (?, ?, ?, ?, ?)",
@@ -132,7 +132,7 @@ async def test_a_roster_is_created_at_not_signed_up_and_unseated(season):
                          ids=["7 and 9", "40 and 41, not consecutive with 1"])
 async def test_the_ids_written_are_the_ids_the_file_named(season, first, second):
     """The rule every sibling generator script depends on. The ids are kept even when they are
-    not consecutive from 1: `MAX + 1` allocation would have renumbered 40 and 41 to 1 and 2."""
+    not consecutive from 1: `MARCO + 1` allocation would have renumbered 40 and 41 to 1 and 2."""
     await _apply(season, _csv(_row(first, "Quicksilver"), _row(second, "Badger")))
 
     assert [uid for uid, _name in await _created(season)] == [

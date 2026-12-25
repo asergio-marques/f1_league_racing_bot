@@ -17,7 +17,7 @@ refused redraw or approval message stops only the round's lane; a staging presse
 is stopped waits, and one pressed while the league is stopped is shown at once.
 
 The league is `review_league`'s: round 3 of Pro in its report stage, its prompt 8900 and an approval
-message 8901 standing in submission channel 702, Lewis (101) and Max (102) in its Feature Race.
+message 8901 standing in submission channel 702, Liam (101) and Marco (102) in its Feature Race.
 """
 from __future__ import annotations
 
@@ -45,9 +45,9 @@ from tests.support.review_league import (
     attendance_after_review_of,
     APPROVAL,
     DIVISION_ID,
-    LEWIS,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    MARCO,
+    MARCO_PROFILE,
     PROMPT,
     ROUND_ID,
     SUBMISSION_CHANNEL,
@@ -100,7 +100,7 @@ def _alex(league: ReviewLeague, *, message: int | None = None) -> Any:
     return interaction
 
 
-async def _add_penalty(state: Any, interaction: Any, *, driver: int = LEWIS,
+async def _add_penalty(state: Any, interaction: Any, *, driver: int = LIAM,
                        appeals: bool = False) -> None:
     """Alex fills in Add Penalty (or Add Correction), choosing the race and *driver* from its
     lists: +5s, and submits it."""
@@ -242,7 +242,7 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
 ):
-    """Alex adds a five-second penalty for Lewis in round 3's review. He is answered at once that
+    """Alex adds a five-second penalty for Liam in round 3's review. He is answered at once that
     it is under way, and nothing is redrawn yet; the staging is a change on round 3's lane. When
     the queue runs it, the prompt is redrawn with the penalty's Remove button, notifying nobody,
     and his answer is updated with what was staged. Where the prompt stood in two parts (#722),
@@ -285,7 +285,7 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     pytest.param(True, id="two-parts"),
 ])
 async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
-    """Round 3's lane is stopped when Alex adds a penalty for Lewis, so his staging waits. Before
+    """Round 3's lane is stopped when Alex adds a penalty for Liam, so his staging waits. Before
     it runs, the review's prompt is replaced (as a restart puts the review back with a fresh
     prompt, 8950). When the stop clears, the staging is found no longer due: the old prompt is not
     redrawn and nothing is left stopped. Where the prompt stood in two parts (#722) and is replaced
@@ -359,7 +359,7 @@ async def test_delete_parts_takes_young_parts_down_in_one_request_and_keeps_a_re
 
 
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
-    """Discord refuses the edit of round 3's prompt when Alex's penalty for Lewis is staged.
+    """Discord refuses the edit of round 3's prompt when Alex's penalty for Liam is staged.
     Round 3's lane stops at the redraw; the league lane is not stopped. Retry redraws the prompt
     with the one penalty staged, not two."""
     league = await review_league(tmp_path)
@@ -382,7 +382,7 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
 
 
 async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(tmp_path):
-    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Lewis, and
+    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Liam, and
     attendance warns of forty drivers, so the redrawn prompt needs several messages and is posted
     afresh (#722). Discord takes the earlier parts and refuses the last, which carries the buttons:
     round 3's lane stops at the redraw, and the old prompt still stands, its row naming it alone.
@@ -427,7 +427,7 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
 async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded(  # noqa: E501
     tmp_path, afresh,
 ):
-    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Lewis. Where
+    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Liam. Where
     attendance warns of forty drivers, the redrawn prompt needs several messages and is posted
     afresh (#722); otherwise it is edited in place. The redraw reaches Discord, but saving which
     messages the prompt now stands in fails once, as a fault of the database would, and round 3's
@@ -492,7 +492,7 @@ async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prom
 
 
 async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_clears(tmp_path):
-    """Round 3's lane is stopped at another job when Alex adds a penalty for Lewis. He is
+    """Round 3's lane is stopped at another job when Alex adds a penalty for Liam. He is
     answered that it is under way and the prompt is left as it is; once the stop clears, the
     staging runs and the prompt is redrawn with the penalty."""
     league = await review_league(tmp_path)
@@ -515,7 +515,7 @@ async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_
 
 
 async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
-    """The league lane is stopped at a job of its own when Alex adds a penalty for Lewis. The
+    """The league lane is stopped at a job of its own when Alex adds a penalty for Liam. The
     staging runs on round 3's lane all the same: the prompt is redrawn with the penalty while the
     league stays stopped."""
     league = await review_league(tmp_path)
@@ -542,7 +542,7 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(
     tmp_path, split, refused, appeals
 ):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
-    penalty for Lewis. Nothing is deleted at the press; when the staging runs, a job of its own
+    penalty for Liam. Nothing is deleted at the press; when the staging runs, a job of its own
     withdraws the approval message, before the prompt is redrawn, and the row no longer names it.
     Where the question was posted just now in two parts, the buttons on the second (#722), one
     `withdraw_approval` job carries both parts, the buttons last, deletes them in one bulk request
@@ -553,7 +553,7 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(
 
     On the appeals review (#783), round 3 awaiting its appeal verdicts with its appeals prompt
     8902 standing, the approval question 8901 is No Changes / Confirm's: Alex adding a correction
-    for Lewis withdraws it alike, before the appeals prompt is redrawn, and the row no longer
+    for Liam withdraws it alike, before the appeals prompt is redrawn, and the row no longer
     names it."""
     from tests.support.change_queue import discard_job
     from tests.support.review_league import NOW
@@ -624,10 +624,10 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(
     pytest.param(True, id="appeals-prompt-in-two-parts"),
 ])
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
-    """Attendance is on and Max (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
+    """Attendance is on and Marco (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
     pardon for him, choosing him and the pardon from the form's lists: it is a staging change on round 3's lane, and the prompt is redrawn with its
     Remove Pardon button when it runs. In a second league whose round 3 awaits its appeal
-    verdicts, Alex adds a correction for Lewis: it too is a staging change on the round's lane,
+    verdicts, Alex adds a correction for Liam: it too is a staging change on the round's lane,
     and the appeals prompt is redrawn when it runs, notifying nobody. Where the appeals prompt
     stood in two parts (#722), the redrawn one stands whole: no part of the old one is left
     standing beside it, the row names every part it now has, and the buttons sit on its last."""
@@ -638,17 +638,17 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
-            (ROUND_ID, DIVISION_ID, MAX_PROFILE),
+            (ROUND_ID, DIVISION_ID, MARCO_PROFILE),
         )
         await db.commit()
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
     modal = AddPardonModal(
         _state(league), [DriverChoice(
-            user_id=MAX, label="Max", account_name="max", accounts=frozenset({MAX}),
+            user_id=MARCO, label="Marco", account_name="marco", accounts=frozenset({MARCO}),
         )]
     )
-    modal.driver_id_input._values = [str(MAX)]
+    modal.driver_id_input._values = [str(MARCO)]
     modal.pardon_type_input._values = ["NO_RSVP"]
     modal.justification_input._value = "Told us in advance"
 
@@ -690,15 +690,15 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
     pytest.param(True, id="appeals-review"),
 ])
 async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_path, appeals):
-    """Round 3's review holds penalties for Lewis and Max, its approval message 8901 standing.
+    """Round 3's review holds penalties for Liam and Marco, its approval message 8901 standing.
     Alex presses Make Changes on the approval message, then Remove #2 on the prompt, then clears
     the list and confirms. Each press is a staging change on round 3's lane, acknowledged at once,
     and changes nothing until it runs: Make Changes withdraws the approval message and redraws
     the prompt; Remove #2 leaves only Remove #1; the clear leaves no Remove button and the
     approval question is posted again.
 
-    On the appeals review (#783), round 3 awaiting its appeal verdicts with corrections for Lewis
-    and Max staged and its appeals prompt 8902 standing, the approval question 8901 is No Changes
+    On the appeals review (#783), round 3 awaiting its appeal verdicts with corrections for Liam
+    and Marco staged and its appeals prompt 8902 standing, the approval question 8901 is No Changes
     / Confirm's, and the same presses do the same to the appeals prompt: "🗑️ Clear and proceed
     with no corrections" clears the list as a staging of its own, then posts the approval
     question; nothing is approved, and the round still awaits its appeal verdicts."""
@@ -730,7 +730,7 @@ async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_
                          (APPROVAL,))
         await db.commit()
     state = _state(league, approval=APPROVAL, appeals=appeals)
-    (state.staged_appeals if appeals else state.staged).extend([penalty(LEWIS), penalty(MAX)])
+    (state.staged_appeals if appeals else state.staged).extend([penalty(LIAM), penalty(MARCO)])
 
     make_changes = _alex(league, message=APPROVAL)
     await _press(approval_view(state=state), "✏️ Make Changes", make_changes)
@@ -923,12 +923,12 @@ async def test_the_approval_message_s_id_is_saved_on_the_submission_row_and_read
 ):
     """Alex confirms round 3's review with nothing staged, and the approval message is posted,
     its id saved on the submission's row. A second review of round 3, built afresh in memory with
-    no approval message of its own, then stages a penalty for Lewis: its staging reads the
+    no approval message of its own, then stages a penalty for Liam: its staging reads the
     approval message from the row and withdraws it, and the row no longer names it.
 
     On the appeals review (#783), round 3 awaiting its appeal verdicts with its appeals prompt
     8902 standing, Alex presses No Changes / Confirm with nothing staged: its approval question is
-    kept on the same row, and a correction for Lewis staged by a review built afresh withdraws it
+    kept on the same row, and a correction for Liam staged by a review built afresh withdraws it
     alike."""
     from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
 

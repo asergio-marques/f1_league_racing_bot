@@ -69,9 +69,9 @@ from tests.support.review_league import (
     DIVISION_ID,
     HEADING,
     LATER_ROUND_ID,
-    LEWIS,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    MARCO,
+    MARCO_PROFILE,
     NOW,
     OTHER_DIVISION_ID,
     OLD_RESULTS,
@@ -120,13 +120,13 @@ async def _amend_league(
     amendment channel. Stage one is written (its snapshot taken), the half-hour runs to
     *deadline*, and the report stage's prompt and approval message stand.
 
-    Lewis's report from the round's review has been announced as `OLD_VERDICT` in the verdicts
-    channel, which the amendment noted for taking down; Max holds an earlier report of his own.
-    Where *reports_approved*, the report stage is already approved: Lewis's report written back
+    Liam's report from the round's review has been announced as `OLD_VERDICT` in the verdicts
+    channel, which the amendment noted for taking down; Marco holds an earlier report of his own.
+    Where *reports_approved*, the report stage is already approved: Liam's report written back
     without its announcement, and the appeals stage's prompt standing instead."""
     league = await review_league(tmp_path, attendance=attendance, round_status="FINAL")
     superseded = [{"anchor": OLD_VERDICT, "chunks": None, "channel_id": VERDICTS_CHANNEL,
-                   "driver_user_id": LEWIS}]
+                   "driver_user_id": LIAM}]
     async with get_connection(league.db_path) as db:
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1, in_penalty_review = 0"
@@ -143,7 +143,7 @@ async def _amend_league(
             "SELECT driver_user_id, id FROM race_session_results"
         )
         rows = {row["driver_user_id"]: row["id"] for row in await cursor.fetchall()}
-        for driver in ((LEWIS, MAX) if reports_approved else (MAX,)):
+        for driver in ((LIAM, MARCO) if reports_approved else (MARCO,)):
             await db.execute(
                 "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
                 "description, justification, applied_by, applied_at) "
@@ -159,7 +159,7 @@ async def _amend_league(
     else:
         amend.seed(AMEND_PROMPT, "the amendment's reports")
         amend.seed(AMEND_APPROVAL, "approve these reports?")
-    league.channel(VERDICTS_CHANNEL).seed(OLD_VERDICT, "Lewis: 5 seconds")
+    league.channel(VERDICTS_CHANNEL).seed(OLD_VERDICT, "Liam: 5 seconds")
     return league
 
 
@@ -170,10 +170,10 @@ def _manager(league: ReviewLeague) -> Any:
 
 
 async def _approve_reports(league: ReviewLeague, *, staged: Any = None, appeals: Any = ()) -> Any:
-    """Press Approve on the amendment's report stage as the league manager Alex, with Lewis's
+    """Press Approve on the amendment's report stage as the league manager Alex, with Liam's
     5-second report kept (or *staged*) and the upheld *appeals* the sessions already carry; the
     queue is not yet run. Gives Alex's interaction."""
-    staged = [penalty(LEWIS)] if staged is None else staged
+    staged = [penalty(LIAM)] if staged is None else staged
     interaction = _manager(league)
     await league.bot.change_queue.ask(
         REPORTS,
@@ -286,8 +286,8 @@ async def test_the_report_stage_is_approved_once_across_a_restart(tmp_path):
 
     assert await stopped_at(league) is None
     assert (await _amend_row(league))["reports_approved_at"] is not None
-    assert await _record_drivers(league) == [LEWIS]
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 5000
+    assert await _record_drivers(league) == [LIAM]
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 5000
     assert len(_amend_appeals_prompts(league)) == 1
     assert "already approved" in acknowledgement(again)
 
@@ -298,8 +298,8 @@ async def test_the_report_stage_writes_the_reports_the_manager_approved(tmp_path
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
-    assert await _record_drivers(league) == [LEWIS]
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 5000
+    assert await _record_drivers(league) == [LIAM]
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 5000
     assert (await _amend_row(league))["reports_approved_at"] is not None
     assert (await _amend_row(league))["expires_at"] == DEADLINE
     messages = league.channel(AMEND_CHANNEL).messages
@@ -319,8 +319,8 @@ async def test_a_report_stage_whose_points_cannot_be_recalculated_writes_nothing
         await run_queue(league.bot)
 
     assert await stopped_at(league) == "apply"
-    assert await _record_drivers(league) == [MAX]
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 0
+    assert await _record_drivers(league) == [MARCO]
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 0
     row = await _amend_row(league)
     assert row["reports_approved_at"] is None
     assert row["pre_amendment_state"] is not None
@@ -377,12 +377,12 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     Discord refuses the amendment's appeals prompt. Alex approves the report stage: the approval
     finishes on the league lane, its stage recorded; the amendment's lane, not the league's, stops
     at the appeals prompt's post. Retry on the amendment's lane posts it, still listing the upheld
-    appeal the race already carried, 5 seconds off Lewis's time (#946)."""
+    appeal the race already carried, 5 seconds off Liam's time (#946)."""
     lane = f"channel:{AMEND_CHANNEL}"
     league = await _amend_league(tmp_path)
     league.channel(AMEND_CHANNEL).fail_when = is_appeals_prompt
 
-    await _approve_reports(league, appeals=[penalty(LEWIS, -5)])
+    await _approve_reports(league, appeals=[penalty(LIAM, -5)])
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path, "league") is None
@@ -400,7 +400,7 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     assert await stopped_job(league.db_path) is None
     [prompt] = _amend_appeals_prompts(league)
     posted = league.channel(AMEND_CHANNEL).messages[prompt]
-    assert posted.view.state.staged_appeals == [penalty(LEWIS, -5)]
+    assert posted.view.state.staged_appeals == [penalty(LIAM, -5)]
 
 
 @pytest.mark.parametrize("round_format, is_sprint", [
@@ -468,7 +468,7 @@ def _refuses_the_buttons_once() -> Any:
 async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
     tmp_path, stage, job,
 ):
-    """An amendment stage's prompt runs to several messages (#722): the report stage's, as Max
+    """An amendment stage's prompt runs to several messages (#722): the report stage's, as Marco
     carries sixty reports; the appeals stage's, as forty drivers are warned of. Discord takes the
     earlier parts and refuses the last, which carries the buttons, so the amendment's lane stops
     at the post with those parts standing. Retried, the job takes down every part its first try
@@ -480,7 +480,7 @@ async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one
     if stage == "reports":
         async with get_connection(league.db_path) as db:
             row = await (await db.execute(
-                "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MAX,)
+                "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MARCO,)
             )).fetchone()
             for _ in range(60):
                 await db.execute(
@@ -540,7 +540,7 @@ async def test_the_amendment_checks_read_the_handed_clock(tmp_path):
     await run_queue(league.bot)
 
     assert "no longer open" in acknowledgement(interaction)
-    assert await _record_drivers(league) == [MAX]
+    assert await _record_drivers(league) == [MARCO]
     assert (await _amend_row(league))["reports_approved_at"] is None
 
 
@@ -586,7 +586,7 @@ async def test_a_stopped_stage_retried_past_its_deadline_is_approved_but_not_car
 
     assert await stopped_at(league) is None
     assert (await _amend_row(league))["reports_approved_at"] is not None
-    assert await _record_drivers(league) == [LEWIS]
+    assert await _record_drivers(league) == [LIAM]
     assert _amend_appeals_prompts(league) == []
     reply = updated_reply(interaction)
     assert "/results rounds amend" in reply
@@ -741,7 +741,7 @@ async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_rest
     assert await one(
         league.db_path,
         "SELECT COUNT(*) FROM driver_standings_snapshots WHERE round_id = ? AND driver_user_id = ?",
-        ROUND_ID, MAX,
+        ROUND_ID, MARCO,
     ) == 1
     assert len(league.attendance._calls("recalculate_on")) == 1
     assert OLD_VERDICT not in league.channel(VERDICTS_CHANNEL).messages
@@ -753,11 +753,11 @@ async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_rest
 
 async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded(tmp_path):
     league = await _amend_league(tmp_path, reports_approved=True)
-    # The heading goes first and is a job of its own (owner, Gate 2): only Lewis's verdict, the
+    # The heading goes first and is a job of its own (owner, Gate 2): only Liam's verdict, the
     # replacement of OLD_VERDICT, is refused, picked by its text, since a verdict starts
     # "**Season 1 Pro Round 3 — ..." as the heading does.
     league.channel(VERDICTS_CHANNEL).fail_when = (
-        lambda content, _kwargs: f"**Driver**: <@{LEWIS}>" in content
+        lambda content, _kwargs: f"**Driver**: <@{LIAM}>" in content
     )
     interaction = await _approve_appeals(league)
     await run_queue(league.bot)
@@ -779,7 +779,7 @@ YOUNG_VERDICT, YOUNG_VERDICT_CHUNK, OLD_VERDICT_CHUNK, LAST_VERDICT_CHUNK = 8961
 async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_discard_links_each_left(
     tmp_path,
 ):
-    """Round 3's amendment is at its appeals stage. Lewis's superseded verdict announcement stands
+    """Round 3's amendment is at its appeals stage. Liam's superseded verdict announcement stands
     in the verdicts channel as four chunks: the first two posted just now, the last two in 2015,
     and the bot may manage the channel's messages. Alex approves the appeals stage, and Discord
     refuses to delete the two 2015 chunks. The two young chunks go in one bulk request; the
@@ -789,15 +789,15 @@ async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_dis
     league = await _amend_league(tmp_path, reports_approved=True)
     verdicts = league.channel(VERDICTS_CHANNEL)
     del verdicts.messages[OLD_VERDICT]
-    anchor = verdicts.seed(YOUNG_VERDICT, "Lewis: 5 seconds", at=NOW)
-    young = verdicts.seed(YOUNG_VERDICT_CHUNK, "Lewis: 5 seconds, continued", at=NOW)
-    old = verdicts.seed(OLD_VERDICT_CHUNK, "Lewis: 5 seconds, continued")
-    last = verdicts.seed(LAST_VERDICT_CHUNK, "Lewis: 5 seconds, continued")
+    anchor = verdicts.seed(YOUNG_VERDICT, "Liam: 5 seconds", at=NOW)
+    young = verdicts.seed(YOUNG_VERDICT_CHUNK, "Liam: 5 seconds, continued", at=NOW)
+    old = verdicts.seed(OLD_VERDICT_CHUNK, "Liam: 5 seconds, continued")
+    last = verdicts.seed(LAST_VERDICT_CHUNK, "Liam: 5 seconds, continued")
     refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     for i in (old, last):
         verdicts.messages[i].delete.side_effect = refused
     superseded = [{"anchor": anchor, "chunks": json.dumps([anchor, young, old, last]),
-                   "channel_id": VERDICTS_CHANNEL, "driver_user_id": LEWIS}]
+                   "channel_id": VERDICTS_CHANNEL, "driver_user_id": LIAM}]
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_amend_channels SET superseded_announcements = ?",
                          (json.dumps(superseded),))
@@ -901,21 +901,21 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
     tmp_path, fails
 ):
     """The season is pending completion, attendance on. Round 3's amendment has its reports
-    approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve.
+    approved, and Alex approves its appeals stage; the rebuild finds Marco owed an autoreserve.
     Discord refuses either his sanction or the sheet posted again after it, and a league admin
     discards it. The reply and the log name what was not done, and name no `/attendance sync`, a
     command refused while the season is pending completion, but re-running the round's amendment
     with the full command, `/results rounds amend division_name:Pro round_number:3`, as for a
     discarded repost.
 
-    Where Max is sacked instead, the sack reaching division Am, and Am's own sheet, posted again
+    Where Marco is sacked instead, the sack reaching division Am, and Am's own sheet, posted again
     at its latest scored round (its round 2), is the one refused, the command named is amending
     that round, `/results rounds amend division_name:Am round_number:2`, which posts Am's sheet
-    again: amending Pro's round would not, Max being sacked already."""
+    again: amending Pro's round would not, Marco being sacked already."""
     league = await _amend_league(
         tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
     )
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     amend_again = _AMEND_AGAIN
     if fails == "other_division_sheet":
         amend_again = "`/results rounds amend division_name:Am round_number:2`"
@@ -928,7 +928,7 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
             )
             await db.commit()
         league.attendance.candidates = [
-            candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,))
+            candidate(MARCO_PROFILE, MARCO, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,))
         ]
         scored = league.attendance.latest_scored_round
 
@@ -946,7 +946,7 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
         league.attendance.post_sheet = _am_sheet_refused
         fails = "attendance_sheet"
     elif fails == "apply_sanction":
-        league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
+        league.attendance.apply_fails = {MARCO_PROFILE: http_error(status=403, text="Missing Access")}
     else:
         posted = league.attendance.post_sheet
         tries: list[int] = []
@@ -967,7 +967,7 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
     assert await stopped_at(league) is None
     reply = updated_reply(interaction)
     if fails == "apply_sanction":
-        assert f"<@{MAX}>" in reply, reply
+        assert f"<@{MARCO}>" in reply, reply
     assert "/attendance sync" not in reply, reply
     assert "/attendance sync" not in league.log()
     assert amend_again in reply, reply
@@ -978,17 +978,17 @@ async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
     """Results spec, amendment: the rebuild announces each round's report verdicts, then its
     appeal verdicts, then posts the attendance sheet and the sanctions, and only then every
     round's results and standings, so that the tables show the seats as the sanctions leave them.
-    Round 3's amendment, its reports approved (Lewis's and Max's) and attendance on, with Max owed
-    an autoreserve, has its appeals stage approved by Alex with a 10-second correction for Max
-    upheld: every verdict goes before the sheet, the sheet before Max's sanction, the sanction
+    Round 3's amendment, its reports approved (Liam's and Marco's) and attendance on, with Marco owed
+    an autoreserve, has its appeals stage approved by Alex with a 10-second correction for Marco
+    upheld: every verdict goes before the sheet, the sheet before Marco's sanction, the sanction
     before Pro's lineup, and all of them before the first results or standings."""
     from leaguebot.results.services.review.penalty_service import StagedPenalty
     from leaguebot.results.models.points_config import SessionType
 
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     correction = StagedPenalty(
-        driver_user_id=MAX, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
+        driver_user_id=MARCO, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
         penalty_seconds=10, description="Track limits", justification="Appeal upheld, lap 7",
     )
     await league.bot.change_queue.ask(
@@ -1109,8 +1109,8 @@ LATER_BANNER = 8982
 async def _seed_round(
     league: ReviewLeague, round_id: int, number: int, track: str, *, status: str = "FINAL",
 ) -> dict[int, int]:
-    """Round *number* of Pro at *track* (round 4 is already there), its Feature Race with Lewis
-    first and Max second, its results posted, and, where it is not cancelled, its standings
+    """Round *number* of Pro at *track* (round 4 is already there), its Feature Race with Liam
+    first and Marco second, its results posted, and, where it is not cancelled, its standings
     posted. A cancelled round's session is cancelled with it. Gives each driver's result id."""
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -1126,7 +1126,7 @@ async def _seed_round(
              OLD_ROUND_RESULTS[round_id], json.dumps([OLD_ROUND_RESULTS[round_id]])),
         )
         results: dict[int, int] = {}
-        for position, driver in enumerate((LEWIS, MAX), start=1):
+        for position, driver in enumerate((LIAM, MARCO), start=1):
             cursor = await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "
                 "team_instance_id, finishing_position, outcome, base_time_ms, points_awarded) "
@@ -1142,7 +1142,7 @@ async def _seed_round(
             await db.execute(
                 "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
                 "standing_position, total_points) VALUES (?, ?, ?, 1, 25)",
-                (round_id, DIVISION_ID, LEWIS),
+                (round_id, DIVISION_ID, LIAM),
             )
             await set_standings_message_id_on(
                 db, DIVISION_ID, round_id, OLD_ROUND_STANDINGS[round_id],
@@ -1293,19 +1293,19 @@ async def test_every_verdict_from_the_amended_round_on_is_announced_again_under_
 ):
     """Results spec, amendment: "All of a round's verdicts shall be announced, in order, and not
     only those the amendment changed", every round from the amended one on. Round 4 holds a
-    report for Max (pit lane speeding) and Lewis's upheld appeal (track limits), with the penalty
-    row upholding it writes beside it; round 2's verdict for Max, before the amended round, and
+    report for Marco (pit lane speeding) and Liam's upheld appeal (track limits), with the penalty
+    row upholding it writes beside it; round 2's verdict for Marco, before the amended round, and
     cancelled round 5's, stand."""
     league = await _amend_league(tmp_path, reports_approved=True)
     earlier = await _seed_round(league, EARLIER_ROUND_ID, 2, "Bahrain")
     later = await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
     cancelled = await _seed_round(league, CANCELLED_ROUND_ID, 5, "Monza", status="CANCELLED")
-    await _announced_verdict(league, earlier[MAX], EARLIER_VERDICT, description="Unsafe rejoin")
-    await _announced_verdict(league, cancelled[MAX], CANCELLED_VERDICT, description="Blocking")
-    await _announced_verdict(league, later[MAX], LATER_REPORT, description="Pit lane speeding")
-    await _announced_verdict(league, later[LEWIS], LATER_APPEAL, description="Track limits",
+    await _announced_verdict(league, earlier[MARCO], EARLIER_VERDICT, description="Unsafe rejoin")
+    await _announced_verdict(league, cancelled[MARCO], CANCELLED_VERDICT, description="Blocking")
+    await _announced_verdict(league, later[MARCO], LATER_REPORT, description="Pit lane speeding")
+    await _announced_verdict(league, later[LIAM], LATER_APPEAL, description="Track limits",
                              table="appeal_records")
-    await _announced_verdict(league, later[LEWIS], None, description="Track limits",
+    await _announced_verdict(league, later[LIAM], None, description="Track limits",
                              justification="Appeal upheld")
     await _approve_appeals(league)
     await run_queue(league.bot)
@@ -1335,18 +1335,18 @@ async def test_each_round_s_verdicts_are_announced_again_under_one_heading_of_it
     batch of verdicts is headed however the league is configured. In the rebuild, round 3's
     reports and its upheld correction sit under one heading for round 3, and round 4's report
     under one for round 4. The headings the rebuild posts are new, so the take-down of the
-    superseded banners leaves them standing. Round 3's amendment has its reports approved (Lewis's
-    and Max's); round 4 holds Max's announced report; each round has its old banner."""
+    superseded banners leaves them standing. Round 3's amendment has its reports approved (Liam's
+    and Marco's); round 4 holds Marco's announced report; each round has its old banner."""
     from leaguebot.results.models.points_config import SessionType
     from leaguebot.results.services.review.penalty_service import StagedPenalty
 
     league = await _amend_league(tmp_path, reports_approved=True)
     later = await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
-    await _announced_verdict(league, later[MAX], LATER_REPORT, description="Pit lane speeding")
+    await _announced_verdict(league, later[MARCO], LATER_REPORT, description="Pit lane speeding")
     await _banner(league, ROUND_ID, OLD_BANNER)
     await _banner(league, LATER_ROUND_ID, LATER_BANNER)
     correction = StagedPenalty(
-        driver_user_id=MAX, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
+        driver_user_id=MARCO, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
         penalty_seconds=10, description="Track limits", justification="Appeal upheld, lap 7",
     )
     await league.bot.change_queue.ask(
@@ -1383,8 +1383,8 @@ async def test_each_round_s_verdicts_are_announced_again_under_one_heading_of_it
 
 async def test_a_report_the_same_size_as_an_upheld_appeal_is_announced_as_a_report(tmp_path):
     """Results spec, amendment: "All of a round's verdicts shall be announced". Round 4 holds
-    Lewis's upheld appeal (5 seconds, track limits), with the penalty row upholding it writes
-    beside it, and a separate 5-second report for Lewis (unsafe rejoin), neither yet announced.
+    Liam's upheld appeal (5 seconds, track limits), with the penalty row upholding it writes
+    beside it, and a separate 5-second report for Liam (unsafe rejoin), neither yet announced.
     The upheld appeal is announced once, as an appeal; the report of the same size is no copy of
     it, and is announced as a report."""
     league = await _amend_league(tmp_path, reports_approved=True)
@@ -1392,10 +1392,10 @@ async def test_a_report_the_same_size_as_an_upheld_appeal_is_announced_as_a_repo
     # The report is seeded first, as production writes it (the report stage before the appeals
     # stage), so it holds the lower id: a pairing on the driver, session, type and seconds alone
     # would then claim it rather than the upheld appeal's own row, and this test would fail.
-    await _announced_verdict(league, later[LEWIS], None, description="Unsafe rejoin")
-    await _announced_verdict(league, later[LEWIS], None, description="Track limits",
+    await _announced_verdict(league, later[LIAM], None, description="Unsafe rejoin")
+    await _announced_verdict(league, later[LIAM], None, description="Track limits",
                              table="appeal_records")
-    await _announced_verdict(league, later[LEWIS], None, description="Track limits",
+    await _announced_verdict(league, later[LIAM], None, description="Track limits",
                              justification="Appeal upheld")
     await _approve_appeals(league)
     await run_queue(league.bot)
@@ -1422,7 +1422,7 @@ async def test_a_report_the_same_size_as_an_upheld_appeal_is_announced_as_a_repo
 async def test_a_round_s_old_banner_comes_down_once_its_verdicts_are_announced_again(tmp_path):
     """Results spec, amendment: a round's superseded announcements, "and the banner heading
     them", are removed only once every one of that round's replacements has been posted. Round 3's
-    old banner heads Lewis's old verdict."""
+    old banner heads Liam's old verdict."""
     league = await _amend_league(tmp_path, reports_approved=True)
     await _banner(league, ROUND_ID, OLD_BANNER)
     await _approve_appeals(league)
@@ -1442,7 +1442,7 @@ async def test_a_round_s_old_banner_comes_down_once_its_verdicts_are_announced_a
 async def test_a_round_left_with_no_verdict_loses_its_old_announcement_and_banner(tmp_path):
     """Results spec, amendment: "A round left with no verdict at all shall have its superseded
     announcements and their banner removed likewise." The report stage approved no report for
-    round 3, Lewis's old verdict and its banner standing."""
+    round 3, Liam's old verdict and its banner standing."""
     league = await _amend_league(tmp_path, reports_approved=True)
     async with get_connection(league.db_path) as db:
         await db.execute("DELETE FROM penalty_records")
@@ -1460,7 +1460,7 @@ async def test_a_round_left_with_no_verdict_loses_its_old_announcement_and_banne
 
 async def test_a_banner_heading_a_sanction_card_is_kept(tmp_path):
     """Results spec, amendment: "A banner that also heads an attendance sanction card shall be
-    kept, the card being no verdict and staying where it is." Round 3's old banner heads Lewis's
+    kept, the card being no verdict and staying where it is." Round 3's old banner heads Liam's
     old verdict and a sanction card. The rebuild's heading for round 3 is a job of its own (owner,
     Gate 2), recorded as it is posted, so the table holds it beside the kept banner."""
     league = await _amend_league(tmp_path, reports_approved=True)
@@ -1484,11 +1484,11 @@ EARLIER_BANNER = 8983
 async def test_an_earlier_round_s_banner_is_left_alone(tmp_path):
     """Results spec, amendment: the verdicts are announced again from the amended round on, so
     only those rounds' superseded announcements and banners come down. Round 2, before the
-    amended round 3, has Max's announced verdict under its own banner; round 3's old banner heads
-    Lewis's old verdict."""
+    amended round 3, has Marco's announced verdict under its own banner; round 3's old banner heads
+    Liam's old verdict."""
     league = await _amend_league(tmp_path, reports_approved=True)
     earlier = await _seed_round(league, EARLIER_ROUND_ID, 2, "Bahrain")
-    await _announced_verdict(league, earlier[MAX], EARLIER_VERDICT, description="Unsafe rejoin")
+    await _announced_verdict(league, earlier[MARCO], EARLIER_VERDICT, description="Unsafe rejoin")
     await _banner(league, EARLIER_ROUND_ID, EARLIER_BANNER)
     await _banner(league, ROUND_ID, OLD_BANNER)
     await _approve_appeals(league)
@@ -1508,12 +1508,12 @@ async def test_a_later_round_s_replacements_do_not_license_the_amended_round_s_t
 ):
     """Results spec, amendment: a round's superseded announcements come down only once every
     one of *that round's* replacements is posted. Discord refuses round 3's verdict cards, and a
-    league admin discards each; round 4's report for Max is announced again. Each round's heading
+    league admin discards each; round 4's report for Marco is announced again. Each round's heading
     is a job of its own (owner, Gate 2), so round 3's stands over no verdict, and both new
     headings are recorded beside the old banner kept for round 3."""
     league = await _amend_league(tmp_path, reports_approved=True)
     later = await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
-    await _announced_verdict(league, later[MAX], LATER_REPORT, description="Pit lane speeding")
+    await _announced_verdict(league, later[MARCO], LATER_REPORT, description="Pit lane speeding")
     await _banner(league, ROUND_ID, OLD_BANNER)
     await _banner(league, LATER_ROUND_ID, LATER_BANNER)
     league.channel(VERDICTS_CHANNEL).fail_when = (
@@ -1538,7 +1538,7 @@ async def test_a_later_round_s_replacements_do_not_license_the_amended_round_s_t
     assert await _banners_left(league) == [OLD_BANNER, round_3_heading, round_4_heading]
 
 
-#: Round 5's report for Max, and the banner heading it.
+#: Round 5's report for Marco, and the banner heading it.
 FIFTH_REPORT = 8984
 FIFTH_BANNER = 8985
 #: The written heading over a batch of round 5's verdicts or cards, image generation being off.
@@ -1560,9 +1560,9 @@ def _cards_posted_for_real(league: ReviewLeague) -> list[int]:
         await recorded(round_id, division_id, owed, as_text=as_text)
         await verdict_announcement_service.announce_sanction(
             league.bot, AwaitedHook(), league.db_path, round_id, owed["driver_user_id"],
-            "Max",
+            "Marco",
             *sanction_card_texts(
-                owed["sanction"], f"<@{owed['driver_user_id']}> (Max)", 10
+                owed["sanction"], f"<@{owed['driver_user_id']}> (Marco)", 10
             ), drawing=league.bot.image_drawing, as_text=as_text,
         )
 
@@ -1581,18 +1581,18 @@ async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
 async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
     """Results spec, amendment; image spec, verdict banner: a sanction card goes beneath the
     banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is
-    amended in a division already at round 5, whose report for Max stands under round 5's old
-    banner. The rebuild carries the totals to round 5, where Max is over a threshold. It announces
-    round 5's report again under a new round 5 heading before it works out the sanctions, so Max's
+    amended in a division already at round 5, whose report for Marco stands under round 5's old
+    banner. The rebuild carries the totals to round 5, where Marco is over a threshold. It announces
+    round 5's report again under a new round 5 heading before it works out the sanctions, so Marco's
     card goes beneath that new heading, which is marked as heading a card and kept; round 5's old
     banner heads no card and comes down with round 3's and the superseded announcements."""
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
     await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
     fifth = await _seed_round(league, LAST_ROUND_ID, 5, "Monza")
-    await _announced_verdict(league, fifth[MAX], FIFTH_REPORT, description="Pit lane speeding")
+    await _announced_verdict(league, fifth[MARCO], FIFTH_REPORT, description="Pit lane speeding")
     await _banner(league, ROUND_ID, OLD_BANNER)
     await _banner(league, LAST_ROUND_ID, FIFTH_BANNER)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     headed_by = _cards_posted_for_real(league)
     await _approve_appeals(league)
     await run_queue(league.bot)
@@ -1622,18 +1622,18 @@ async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_rai
 ):
     """Image spec, verdict banner: after an amendment, a sanction card falling due at a round the
     rebuild posted no banner for raises one of its own, so that it never reads as belonging to an
-    earlier round. Round 3 is amended, its reports (Lewis's and Max's) announced again under a new
+    earlier round. Round 3 is amended, its reports (Liam's and Marco's) announced again under a new
     round 3 heading. Round 5 is the division's latest round, with no verdict of its own: its old
     banner heads only an earlier sanction card. The rebuild carries the totals to round 5, where
-    Max is now over a threshold. A new round 5 heading is posted after round 3's verdicts, and
-    Max's card goes beneath it; round 5's old banner is kept over its earlier card, so round 5
+    Marco is now over a threshold. A new round 5 heading is posted after round 3's verdicts, and
+    Marco's card goes beneath it; round 5's old banner is kept over its earlier card, so round 5
     shows two banners."""
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
     await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
     await _seed_round(league, LAST_ROUND_ID, 5, "Monza")
     await _banner(league, LAST_ROUND_ID, FIFTH_BANNER, heads_sanctions=True)
     league.channel(VERDICTS_CHANNEL).seed(FIFTH_CARD, "an earlier sanction card")
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     headed_by = _cards_posted_for_real(league)
     await _approve_appeals(league)
     await run_queue(league.bot)
@@ -1683,7 +1683,7 @@ async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_pa
 
 async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     """Round 3 is under an amendment whose report stage is open in the amendment channel, and
-    that channel's lane is stopped, so the report for Max Alex has just added there is still
+    that channel's lane is stopped, so the report for Marco Alex has just added there is still
     waiting to be shown. Alex presses Approve on the report stage: it is refused at the press,
     telling him a change to the review is still being shown, and the stage is not approved."""
     from leaguebot.results.models.points_config import SessionType
@@ -1699,7 +1699,7 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
         queue=league.bot.change_queue, server_config=league.bot.config_service.get_server_config, router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path), prompt_message_id=AMEND_PROMPT, approval_message_id=AMEND_APPROVAL,
         round_number=3, division_name="Pro", is_amendment=True,
     )
-    await _add_penalty(state, _alex(league), driver=MAX)
+    await _add_penalty(state, _alex(league), driver=MARCO)
 
     interaction = await _approve_reports(league)
     await run_queue(league.bot)
@@ -1716,7 +1716,7 @@ EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
 
 
 async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
-    """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
+    """Round 3 is under an amendment whose report stage stands in the amendment channel, Liam's
     5-second report staged, its prompt and its approval question each too long for one message
     and standing in two parts, the buttons on the second (#722), all four posted just now. Alex
     presses Approve on it. The stage is approved, every part of both is taken down, none left
@@ -1742,7 +1742,7 @@ async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whol
         bot=league.bot, queue=league.bot.change_queue,
         server_config=league.bot.config_service.get_server_config,
         router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
-        staged=[penalty(LEWIS)], prompt_message_id=prompt,
+        staged=[penalty(LIAM)], prompt_message_id=prompt,
         approval_message_id=approval, round_number=3, division_name="Pro",
         is_amendment=True,
     )
@@ -1771,21 +1771,21 @@ async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whol
 # The upheld appeals the amended session already carries (#946)
 # ---------------------------------------------------------------------------
 
-#: When member 78 upheld Lewis's appeal: before the amendment, whose clock gives NOW.
+#: When member 78 upheld Liam's appeal: before the amendment, whose clock gives NOW.
 APPEAL_UPHELD_AT = (NOW - timedelta(days=2)).isoformat()
 
 
 async def _amend_a_session_with_an_appeal(tmp_path: Any) -> tuple[ReviewLeague, Any]:
-    """Round 3 under an amendment of its race, which Lewis won by a second from Max on the
-    corrected classification. The race carries one report, 5 seconds for Lewis, and one upheld
+    """Round 3 under an amendment of its race, which Liam won by a second from Marco on the
+    corrected classification. The race carries one report, 5 seconds for Liam, and one upheld
     appeal, 5 seconds off his time, decided by member 78 two days ago; as in production, the
     appeal has a row in `penalty_records` too. The amendment's report stage is put up by its own
     job. Gives the league and the report stage's view."""
     league = await _amend_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute("DELETE FROM penalty_records")
-        lewis = (await (await db.execute(
-            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (LEWIS,)
+        liam = (await (await db.execute(
+            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (LIAM,)
         )).fetchone())["id"]
         for seconds, description, author, when in (
             (5, "Corner cutting", "77", NOW.isoformat()),
@@ -1795,13 +1795,13 @@ async def _amend_a_session_with_an_appeal(tmp_path: Any) -> tuple[ReviewLeague, 
                 "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
                 "description, justification, applied_by, applied_at) "
                 "VALUES (?, 'TIME', ?, ?, 'Onboard footage', ?, ?)",
-                (lewis, seconds, description, author, when),
+                (liam, seconds, description, author, when),
             )
         await db.execute(
             "INSERT INTO appeal_records (race_result_id, status, penalty_type, time_seconds, "
             "description, justification, submitted_by, submitted_at) "
             "VALUES (?, 'UPHELD', 'TIME', -5, 'Racing incident', 'Onboard footage', '78', ?)",
-            (lewis, APPEAL_UPHELD_AT),
+            (liam, APPEAL_UPHELD_AT),
         )
         await db.commit()
     await league.bot.change_queue.ask(
@@ -1833,9 +1833,9 @@ async def _appeal_rows(league: ReviewLeague) -> list[tuple[Any, ...]]:
 async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_path):
     """Results spec, amendment: "A stage approved without change shall leave the round's decisions
     exactly as they stood". Alex presses Approve on the report stage, then on the appeals stage,
-    changing nothing. The appeals stage lists Lewis's upheld appeal, and the round keeps it once,
+    changing nothing. The appeals stage lists Liam's upheld appeal, and the round keeps it once,
     with its text, its author and its time; his report's 5 seconds and his appeal's both count, so
-    he still wins from Max, whom the report alone would have put ahead."""
+    he still wins from Marco, whom the report alone would have put ahead."""
     league, reports = await _amend_a_session_with_an_appeal(tmp_path)
 
     await reports.approve_btn.callback(_manager(league))
@@ -1845,26 +1845,26 @@ async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_
     message = league.channel(AMEND_CHANNEL).messages[prompt]
     assert "Staged Corrections (1)" in message.content
     assert "**-5s**" in message.content
-    assert (await race_rows(league.db_path))[MAX]["finishing_position"] == 1
+    assert (await race_rows(league.db_path))[MARCO]["finishing_position"] == 1
 
     await message.view.approve_btn.callback(_manager(league))
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     assert await _appeal_rows(league) == [
-        (LEWIS, -5, "Racing incident", "Onboard footage", "78", APPEAL_UPHELD_AT)
+        (LIAM, -5, "Racing incident", "Onboard footage", "78", APPEAL_UPHELD_AT)
     ]
     rows = await race_rows(league.db_path)
-    assert rows[LEWIS]["postrace_time_penalties_ms"] == 5000
-    assert rows[LEWIS]["appeal_time_penalties_ms"] == -5000
-    assert [rows[LEWIS]["finishing_position"], rows[MAX]["finishing_position"]] == [1, 2]
+    assert rows[LIAM]["postrace_time_penalties_ms"] == 5000
+    assert rows[LIAM]["appeal_time_penalties_ms"] == -5000
+    assert [rows[LIAM]["finishing_position"], rows[MARCO]["finishing_position"]] == [1, 2]
 
 
 async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(tmp_path):
     """Results spec, amendment: "a decision removed in the stage is removed from the round". Alex
-    approves the report stage, removes Lewis's upheld appeal in the appeals stage, presses No
+    approves the report stage, removes Liam's upheld appeal in the appeals stage, presses No
     Changes / Confirm with nothing left staged, and Approve on the question it posts: the round
-    holds no appeal, and Lewis's report alone counts."""
+    holds no appeal, and Liam's report alone counts."""
     league, reports = await _amend_a_session_with_an_appeal(tmp_path)
     await reports.approve_btn.callback(_manager(league))
     await run_queue(league.bot)
@@ -1891,8 +1891,8 @@ async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(
     assert await stopped_at(league) is None
     assert await _appeal_rows(league) == []
     rows = await race_rows(league.db_path)
-    assert rows[LEWIS]["appeal_time_penalties_ms"] == 0
-    assert [rows[LEWIS]["finishing_position"], rows[MAX]["finishing_position"]] == [2, 1]
+    assert rows[LIAM]["appeal_time_penalties_ms"] == 0
+    assert [rows[LIAM]["finishing_position"], rows[MARCO]["finishing_position"]] == [2, 1]
 
 
 # ---------------------------------------------------------------------------

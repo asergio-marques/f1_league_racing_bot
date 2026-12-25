@@ -22,10 +22,10 @@ callback, the half-hour sweep and the restart, as the bot, on the league lane: i
 paste typed in time waits on the amendment's lane (Q18), nor while the stage-two prompt is in hand
 (Q19, results spec :491 extended).
 
-The league is `review_league`'s: round 3 of Pro, FINAL, its Feature Race won by Lewis (101) ahead of
-Max (102), its submission channel closed. The server creates the amendment channel as channel 705,
-the league's channel double; the division's seats, as a paste's validation reads them, are Lewis and
-Max at team 3001, shorthand FER. The manager is Alex (4242).
+The league is `review_league`'s: round 3 of Pro, FINAL, its Feature Race won by Liam (101) ahead of
+Marco (102), its submission channel closed. The server creates the amendment channel as channel 705,
+the league's channel double; the division's seats, as a paste's validation reads them, are Liam and
+Marco at team 3001, shorthand ECH. The manager is Alex (4242).
 """
 from __future__ import annotations
 
@@ -69,8 +69,8 @@ from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     NOW,
     ROUND_ID,
     ReviewLeague,
@@ -96,14 +96,14 @@ LANE = f"channel:{AMEND_CHANNEL}"
 STALE_CHANNEL = 706
 HEAVY = "Heavy"
 
-#: Max ahead of Lewis: the amended Feature Race.
-RACE_PASTE = "1, <@102>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
-QUALI_PASTE = "1, <@101>, FER, Soft, 1:19.000, N/A\n2, <@102>, FER, Soft, 1:19.500, +0.500"
+#: Marco ahead of Liam: the amended Feature Race.
+RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
+QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
 
 _SEATED = DivisionValidationData(
-    division_driver_ids={LEWIS, MAX}, team_of_role={}, reserve_team_role_id=None,
-    driver_team_map={LEWIS: 3001, MAX: 3001}, reserve_driver_ids=set(),
-    team_names={3001: "Team 3001"}, team_of_shorthand={"fer": 3001},
+    division_driver_ids={LIAM, MARCO}, team_of_role={}, reserve_team_role_id=None,
+    driver_team_map={LIAM: 3001, MARCO: 3001}, reserve_driver_ids=set(),
+    team_names={3001: "Team 3001"}, team_of_shorthand={"ech": 3001},
 )
 
 
@@ -403,7 +403,7 @@ async def test_each_amended_paste_is_deleted_and_saved_as_a_draft_by_its_turn(
     assert await stopped_job(league.db_path) is None
     assert message.gone
     assert await _drafts(league) == ["FEATURE_QUALIFYING"]
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert _texts(league)[-1] == asked
 
 
@@ -471,7 +471,7 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
     await _type(league, QUALI_PASTE)
 
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path) is None
     assert await _drafts(league) == []
@@ -480,7 +480,7 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
     assert row["pre_amendment_state"] is None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
 
 
 async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment_s_lane(
@@ -497,7 +497,7 @@ async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment
         discord.Forbidden, status=403, text="Missing Permissions"
     )
 
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     stopped = await stopped_job(league.db_path, LANE)
@@ -551,7 +551,7 @@ async def test_a_restart_leaves_a_refused_deletion_to_the_amendment_s_own_lane(
     league.channel(AMEND_CHANNEL).delete_fails = http_error(
         discord.Forbidden, status=403, text="Missing Permissions"
     )
-    await _type(league, "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A")
     assert await stopped_job(league.db_path, LANE) is not None
 
     await recover_orphaned_amend_channels(league.bot, queue=league.bot.change_queue)
@@ -595,7 +595,7 @@ async def test_the_amendment_s_configuration_choice_is_a_turn(
                 if message.view is not None
                 and "Select the points configuration" in str(message.content)]
     assert picker.content == f"Select the points configuration for {session}:"
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     [button] = [item for item in picker.view.children if getattr(item, "label", None) == HEAVY]
     press = member_interaction(league.bot, user=_alex())
     press.guild = league.guild
@@ -611,7 +611,7 @@ async def test_the_amendment_s_configuration_choice_is_a_turn(
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     [session] = await _rows(league,
         "SELECT config_name FROM session_results WHERE round_id = ? "
         "AND session_type = 'FEATURE_RACE'", ROUND_ID)
@@ -684,7 +684,7 @@ async def test_a_second_press_of_the_amendment_s_picker_is_refused_and_the_first
 async def test_the_last_amended_paste_records_stage_one_and_posts_stage_two_as_jobs(
     tmp_path, monkeypatch,
 ):
-    """Alex pastes the amended Feature Race, Max ahead of Lewis. When the queue runs, stage one is
+    """Alex pastes the amended Feature Race, Marco ahead of Liam. When the queue runs, stage one is
     recorded: the round's results before it are kept as the amendment's snapshot, the amended
     Feature Race is written, and the stage-two prompt is posted in the amendment channel."""
     league = await _league(tmp_path, monkeypatch)
@@ -696,7 +696,7 @@ async def test_the_last_amended_paste_records_stage_one_and_posts_stage_two_as_j
     assert [change["state"] for change in await _changes(league, STAGE_ONE)] == ["DONE"]
     [row] = await _amend_rows(league)
     assert row["pre_amendment_state"] is not None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     assert any("Stage 2 of 3" in text for text in _texts(league))
 
 
@@ -720,7 +720,7 @@ async def test_the_last_amended_paste_hands_stage_one_to_the_league_and_its_prom
     assert stage_one["state"] == "DONE"
     assert await stopped_job(league.db_path, "league") is None
     assert await stopped_job(league.db_path, LANE) is not None
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
 
 async def test_a_message_typed_while_stage_one_is_in_hand_is_turned_away(tmp_path, monkeypatch):
@@ -784,18 +784,18 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
 async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_ends_the_amendment(
     tmp_path, monkeypatch,
 ):
-    """Max carries a penalty in round 3's Feature Race, and Alex pastes a corrected classification
-    with Lewis alone. Stage one is refused when it runs: its save is undone whole (no snapshot is
-    kept, Lewis still wins, Max's row and his penalty stand), the refusal naming Max is said in the
+    """Marco carries a penalty in round 3's Feature Race, and Alex pastes a corrected classification
+    with Liam alone. Stage one is refused when it runs: its save is undone whole (no snapshot is
+    kept, Liam still wins, Marco's row and his penalty stand), the refusal naming Marco is said in the
     amendment channel and written to the log channel as a refusal, and the amendment ends as a
     refused paste ends it: the drafts dropped, the row closed and the channel deleted. Neither
     lane is left stopped. The interaction channel is sent one message, notifying nobody: round 3
     of Pro's amendment by Alex was refused, nothing was changed, to re-run
-    `/results rounds amend`, and the reason naming Max (#949)."""
+    `/results rounds amend`, and the reason naming Marco (#949)."""
     league = await _league(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
         [max_row] = await (await db.execute(
-            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MAX,)
+            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MARCO,)
         )).fetchall()
         await db.execute(
             "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
@@ -807,7 +807,7 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
         await db.commit()
     await _ask_open(league)
 
-    await _type(league, "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     assert await stopped_job(league.db_path, LANE) is None
@@ -817,8 +817,8 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
     assert row["pre_amendment_state"] is None
     assert row["closed_at"] is not None
     assert await _drafts(league) == []
-    assert await _winner(league) == LEWIS
-    assert sorted(await race_rows(league.db_path)) == [LEWIS, MAX]
+    assert await _winner(league) == LIAM
+    assert sorted(await race_rows(league.db_path)) == [LIAM, MARCO]
     assert any("<@102>" in text and "leaves out" in text for text in _texts(league))
     [refusal] = [line for line in league.bot.log_channel.sent if str(line).startswith("⛔ ")]
     assert "<@102>" in str(refusal)
@@ -830,7 +830,7 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
     assert told.startswith(
         f"❌ Round 3 (Pro)'s amendment by <@{MEMBER_ID}> was refused, and nothing was changed. "
         "Re-run `/results rounds amend` to try again. Reason: The corrected classification leaves "
-        f"out <@{MAX}>, who carries a penalty or appeal verdict"
+        f"out <@{MARCO}>, who carries a penalty or appeal verdict"
     ), told
     allowed = league.bot.interaction_channel.send.await_args.kwargs.get("allowed_mentions")
     assert notified(allowed) == NOBODY
@@ -839,14 +839,14 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
 async def test_a_refused_post_of_stage_one_s_refusal_stops_only_the_amendment_s_lane(
     tmp_path, monkeypatch,
 ):
-    """Max carries a penalty in round 3's Feature Race and Alex pastes a classification with Lewis
+    """Marco carries a penalty in round 3's Feature Race and Alex pastes a classification with Liam
     alone, so stage one is refused; Discord refuses the refusal's post into the amendment channel.
     The refusal is the amendment's lane's to post (decision 23): that lane stops with the post and
     the channel standing, and the league lane, which recorded the ending, does not."""
     league = await _league(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
         [max_row] = await (await db.execute(
-            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MAX,)
+            "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MARCO,)
         )).fetchall()
         await db.execute(
             "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
@@ -859,7 +859,7 @@ async def test_a_refused_post_of_stage_one_s_refusal_stops_only_the_amendment_s_
     await _ask_open(league)
     league.channel(AMEND_CHANNEL).fail_when = lambda content, _kwargs: "leaves out" in str(content)
 
-    await _type(league, "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A")
+    await _type(league, "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A")
 
     assert await stopped_job(league.db_path, "league") is None
     assert await stopped_job(league.db_path, LANE) is not None
@@ -893,9 +893,9 @@ async def _press_cancel(league: ReviewLeague) -> Any:
 async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
     tmp_path, monkeypatch, caplog,
 ):
-    """Stage one of Alex's amendment is recorded, Max now ahead. Alex presses Cancel Amendment in
+    """Stage one of Alex's amendment is recorded, Marco now ahead. Alex presses Cancel Amendment in
     the amendment channel: he is answered privately that it is under way and nothing is undone
-    yet. When the queue runs, the round is put back as it stood, Lewis ahead again, the amendment
+    yet. When the queue runs, the round is put back as it stood, Liam ahead again, the amendment
     channel is deleted and its row closed. Alex's reply went with the channel and is never
     edited, no error logged for it; the interaction channel is told round 3 of Pro's amendment is
     cancelled by Alex, the round put back as it was, and to re-run `/results rounds amend`."""
@@ -906,7 +906,7 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
     press = await _press_cancel(league)
 
     assert acknowledgement(press).startswith("⏳")
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     assert not _deleted(league)
 
     reply_lost(press)
@@ -915,7 +915,7 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
 
     assert await stopped_job(league.db_path) is None
     assert [change["state"] for change in await _changes(league, CANCEL)] == ["DONE"]
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
@@ -946,7 +946,7 @@ async def test_cancel_amendment_runs_on_the_league_and_ends_the_conversation(
     assert _lane(cancel) == "league"
     assert await stopped_job(league.db_path) is None
     assert await _drafts(league) == []
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
 
 
 async def test_a_cancel_asked_before_the_last_paste_hands_stage_one_over_ends_the_amendment(
@@ -974,7 +974,7 @@ async def test_a_cancel_asked_before_the_last_paste_hands_stage_one_over_ends_th
     assert cancel["state"] == "DONE"
     assert stage_one["state"] == "DROPPED"
     assert await stopped_job(league.db_path) is None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
@@ -1019,7 +1019,7 @@ async def test_an_amendment_lapses_five_minutes_after_its_prompt_with_nothing_ty
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert f"<@{MEMBER_ID}>" in league.log() or "Alex" in league.log()
 
 
@@ -1049,7 +1049,7 @@ async def test_an_unanswered_configuration_choice_lapses_and_tells_the_manager_i
     the amendment and, two minutes on, pastes the Feature Race: its turn posts the configuration
     picker, records when it appeared, and arms the five minutes again from then. Nobody presses
     it. The five minutes armed for the picker run out and the lapse runs: the channel is deleted
-    and the row closed, nothing is written (Lewis still leads), the lapse is recorded in the log
+    and the row closed, nothing is written (Liam still leads), the lapse is recorded in the log
     channel naming Alex, and Alex is told privately that the amendment expired and that
     `/results rounds amend` may be run again (results :460, #135)."""
     league = await _league(tmp_path, monkeypatch, configs=("Standard", HEAVY))
@@ -1075,7 +1075,7 @@ async def test_an_unanswered_configuration_choice_lapses_and_tells_the_manager_i
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert await _drafts(league) == []
     assert f"<@{MEMBER_ID}>" in league.log() or "Alex" in league.log()
     told = updated_reply(interaction)
@@ -1158,7 +1158,7 @@ async def test_a_paste_typed_after_the_five_minutes_is_not_taken(tmp_path, monke
     await _type(league, after=timedelta(minutes=6))
 
     assert await _drafts(league) == []
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     assert len(league.sent_to(AMEND_CHANNEL)) == sent_before
     assert not _deleted(league)
 
@@ -1168,7 +1168,7 @@ async def test_a_paste_typed_after_the_five_minutes_is_not_taken(tmp_path, monke
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
 
 
 async def test_a_late_choice_of_configuration_is_not_taken(tmp_path, monkeypatch):
@@ -1201,7 +1201,7 @@ async def test_a_late_choice_of_configuration_is_not_taken(tmp_path, monkeypatch
     await run_queue(league.bot)
 
     assert _deleted(league)
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
 
 
 async def test_a_late_press_of_the_amendment_s_picker_leaves_the_message_alone(
@@ -1273,7 +1273,7 @@ async def test_a_lapse_reads_a_paste_typed_in_time_on_the_amendment_s_lane(tmp_p
 
     assert await stopped_job(league.db_path) is None
     assert not _deleted(league)
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
 
 async def test_the_half_hour_lapse_is_held_while_the_stage_two_prompt_is_in_hand(
@@ -1294,7 +1294,7 @@ async def test_the_half_hour_lapse_is_held_while_the_stage_two_prompt_is_in_hand
     await run_queue(league.bot)
 
     assert not _deleted(league)
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
     [row] = await _amend_rows(league)
     assert row["closed_at"] is None
 

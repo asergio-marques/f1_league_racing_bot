@@ -360,7 +360,7 @@ async def test_the_disable_is_audited(tmp_path):
 
 
 async def test_the_disable_is_logged(tmp_path):
-    """Kimi is part-way through signing up when the module is disabled with the window open. Once
+    """Kevin is part-way through signing up when the module is disabled with the window open. Once
     the queue has run the switch-off, closing the window as its jobs, a line in the log channel
     names `/module disable signup`; until it runs, the module is still on."""
     league = await _league(tmp_path, SIGNING_UP, open_window=True)
@@ -531,7 +531,7 @@ async def test_the_close_timer_is_cancelled(tmp_path):
 async def test_every_open_wizards_jobs_are_cancelled(tmp_path):
     """Two timers per driver. Left armed, the inactivity timeout would transition a driver whose
     signup no longer exists, and the delete timer would remove a channel a league has since
-    repurposed. Kimi (105) and driver 107 are part-way through signing up, the window closed:
+    repurposed. Kevin (105) and driver 107 are part-way through signing up, the window closed:
     once the switch-off has run, each one's inactivity and channel-deletion timers are
     disarmed."""
     league = await _league(tmp_path, SIGNING_UP, OTHER)
@@ -549,10 +549,10 @@ async def test_every_open_wizards_jobs_are_cancelled(tmp_path):
 
 
 async def test_switching_signup_off_keeps_a_held_channel_s_deletion(tmp_path):
-    """Kimi (105) presses Cancel Signup part-way through signing up and the queue runs: his
+    """Kevin (105) presses Cancel Signup part-way through signing up and the queue runs: his
     signup channel is held, its deletion armed a day on, as he is told. Within that day league
     manager 77 runs `/module disable signup` and the queue runs: the switch-off disarms no
-    deletion of Kimi's channel, so it is still deleted on time."""
+    deletion of Kevin's channel, so it is still deleted on time."""
     from leaguebot.signup.services.signup_views import WithdrawButtonView
     from tests.support.season_league import SIGNUP_CHANNEL_BASE
 
@@ -1259,7 +1259,7 @@ def _failed_steps(lines: list[str]) -> list[str]:
 
 
 async def test_a_discarded_closed_notice_is_named_and_the_season_stays_in_configuration(tmp_path):
-    """Kimi is still signing up, the window is open (left open by an earlier season's end whose
+    """Kevin is still signing up, the window is open (left open by an earlier season's end whose
     close was discarded) and the new season is in Configuration. Manager 77 disables signup;
     Discord refuses "Signups are now closed" in the signup channel, and a league admin discards
     that job. The module goes off, the season stays in Configuration, a window closed by the
@@ -1318,9 +1318,9 @@ async def test_a_discarded_return_of_the_drivers_says_the_button_was_left_standi
 
 
 async def test_a_switch_off_discarded_after_the_close_says_what_the_close_did(tmp_path, monkeypatch):
-    """The window is open and Kimi still signing up. The close's jobs run, then the switch-off's
+    """The window is open and Kevin still signing up. The close's jobs run, then the switch-off's
     save fails and a league admin discards it. The module is still on, but the window was
-    closed and Kimi returned: the reply says so rather than that nothing was changed, and the one
+    closed and Kevin returned: the reply says so rather than that nothing was changed, and the one
     line records the close and the discard."""
     from tests.support.change_queue import discard_job
 

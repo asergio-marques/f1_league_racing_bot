@@ -332,7 +332,7 @@ async def test_the_wipe_leaves_exactly_a_fresh_install(db_path, tmp_path):
             "VALUES ('900', 'NOT_SIGNED_UP')"
         )
         await db.execute(
-            "INSERT INTO default_teams (name, full_name) VALUES ('ALP', 'Alpine')"
+            "INSERT INTO default_teams (name, full_name) VALUES ('DLT', 'Delta')"
         )
         await db.commit()
     fresh = str(tmp_path / "fresh-for-comparison.db")

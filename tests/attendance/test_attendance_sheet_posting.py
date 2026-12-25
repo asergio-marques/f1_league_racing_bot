@@ -211,7 +211,7 @@ async def test_exactly_one_send_site_is_exercised_and_nothing_is_deleted(sheet_d
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -228,7 +228,7 @@ async def test_a_failed_post_leaves_the_previous_sheet_standing(sheet_db):
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal, send_fails=True)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with pytest.raises(StepFailedOnDiscord):
         with in_a_job():
@@ -246,7 +246,7 @@ async def test_the_replacements_id_is_returned(sheet_db):
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         posted = await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -263,7 +263,7 @@ async def test_a_first_posting_deletes_nothing(sheet_db):
     await _config(sheet_db, prior=None)
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         posted = await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -282,7 +282,7 @@ async def test_the_composed_sheet_text_is_unchanged_by_the_reorder(sheet_db):
     nothing: with no picture, the text says it all."""
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -374,7 +374,7 @@ async def _line_of_111(db_path, occasion_name: str = "AFTER_ROUND") -> str:
     line it carries for driver 111."""
     await _config(db_path, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(
@@ -480,7 +480,7 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
     drawing = _drawing_that_draws_nothing("none")
 
     with in_a_job():
@@ -507,7 +507,7 @@ async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=9, division_id=7)
@@ -531,7 +531,7 @@ async def test_no_channel_configured_posts_nothing_and_deletes_nothing(sheet_db)
 
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job(), pytest.raises(StepFailedOnDiscord, match="/attendance channel attendance"):
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -550,7 +550,7 @@ async def test_a_missing_channel_is_reported_by_the_divisions_name(sheet_db):
         await db.commit()
 
     journal: list[str] = []
-    guild = _FakeGuild(_FakeChannel(journal), {111: "Ayrton"})
+    guild = _FakeGuild(_FakeChannel(journal), {111: "Adam"})
 
     with in_a_job(), pytest.raises(StepFailedOnDiscord) as stopped:
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -803,7 +803,7 @@ async def test_a_name_read_that_fails_stops_the_sheet_for_retry(sheet_db, images
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
     picture = (
         {"drawing": _drawing_that_draws_nothing("none")} if images_on else {"as_text": True}
     )
@@ -846,7 +846,7 @@ async def test_the_footer_names_only_the_thresholds_in_force(
         )
         await db.commit()
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
@@ -890,7 +890,7 @@ async def test_the_sheet_graphic_is_gone_once_it_has_posted(
     monkeypatch.setattr(attendance_sheet, "_sheet_attachment", _real_attachment(png))
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(
@@ -912,7 +912,7 @@ async def test_the_sheet_graphic_is_gone_when_the_send_fails(
     monkeypatch.setattr(attendance_sheet, "_sheet_attachment", _real_attachment(png))
     await _config(sheet_db, prior="4242")
     channel = _FakeChannel([], send_fails=True)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with pytest.raises(StepFailedOnDiscord):
         with in_a_job():
@@ -943,7 +943,7 @@ async def test_the_opening_sheet_takes_the_live_slot(sheet_db):
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         posted = await post_attendance_sheet(
@@ -963,7 +963,7 @@ async def test_the_final_sheet_stands_beside_the_last_rounds(sheet_db):
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
     channel = _FakeChannel(journal)
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(
@@ -988,7 +988,7 @@ async def test_with_a_graphic_the_message_carries_no_text(sheet_db, occasion_nam
     """
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
     monkeypatch.setattr(
         attendance_sheet, "_sheet_attachment", _fake_attachment(object())
     )
@@ -1012,7 +1012,7 @@ async def test_the_textual_fallback_is_headed_by_the_phrase(sheet_db, occasion_n
     """A bare table of names and numbers says nothing about what it is a table of."""
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(
@@ -1032,7 +1032,7 @@ async def test_a_cancelled_round_does_not_stop_a_boundary_sheet(sheet_db):
     """
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=9, division_id=7)
@@ -1055,7 +1055,7 @@ async def test_the_opening_sheet_reads_the_seats_rather_than_the_attendance_reco
     """
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         await post_attendance_sheet(
@@ -1140,7 +1140,7 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
         await db.commit()
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         posted = await post_attendance_sheet(
@@ -1189,9 +1189,9 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     sheet_db, monkeypatch
 ):
     """Division 1's sheet after round 3, the images module on, the division's seats stubbed to give
-    driver 111 a confirmed seat in Ferrari (shorthand FER) once and to fail if read again, and the
+    driver 111 a confirmed seat in Echo (shorthand ECH) once and to fail if read again, and the
     placements read apart from the seats stubbed to fail. The sheet reads the seats once, for its
-    rows and its picture alike, draws driver 111 under Ferrari with the FER badge, and its job
+    rows and its picture alike, draws driver 111 under Echo with the ECH badge, and its job
     carries no fault line."""
     from types import SimpleNamespace
 
@@ -1208,7 +1208,7 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
         if len(reads) > 1:
             raise RuntimeError("seats read a second time")
         return [SeatHolder(
-            profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER",
+            profile_id=1, discord_user_id=111, team_name="Echo", team_key="ECH",
             is_reserve=False,
         )]
 
@@ -1229,7 +1229,7 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
 
     with in_a_job():
         posted = await post_attendance_sheet(
@@ -1239,8 +1239,8 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
 
     assert posted is not None and channel.sent_content is not None
     assert reads == [7]
-    assert drawn["team_names"] == {111: "Ferrari"}
-    assert drawn["team_keys"] == {111: "FER"}
+    assert drawn["team_names"] == {111: "Echo"}
+    assert drawn["team_keys"] == {111: "ECH"}
     assert list(posted.faults) == []
 
 
@@ -1291,7 +1291,7 @@ async def test_the_sheet_is_drawn_and_named_for_its_season_division_and_occasion
         await db.commit()
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
+    guild = _FakeGuild(channel, {111: "Adam"})
     drawing = _drawing_that_draws_nothing("none")
 
     with in_a_job():

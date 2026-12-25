@@ -2759,7 +2759,7 @@ async def test_an_approved_penalty_posts_a_graphic_and_only_a_mention(
             penalty_description="5 seconds added",
             description_text="Contact at turn four.",
             justification_text="Video evidence reviewed by the panel.",
-            team_name="Red Bull",
+            team_name="India Motorsport",
         )
 
     assert len(channel.sent) == 1

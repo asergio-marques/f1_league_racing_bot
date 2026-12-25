@@ -9,7 +9,7 @@ channel it finds gone (found "restart"). The ending returns the driver to Not Si
 save that may not be discarded, posts nothing and writes one line in the log channel (signup
 :112, decided 2026-10-24). A channel deleted after its signup ended changes nothing.
 
-The league: `_league` from the wizard's tests, at Signups with the window open. Kimi (105) signs
+The league: `_league` from the wizard's tests, at Signups with the window open. Kevin (105) signs
 up in his signup channel 6405.
 """
 
@@ -27,7 +27,7 @@ from tests.signup.test_wizard_changes import (
     DELETE_TIMER,
     END_KIND,
     INACTIVITY_TIMER,
-    KIMI_CHANNEL,
+    KEVIN_CHANNEL,
     NEW_CHANNEL,
     START_KIND,
     _armed,
@@ -55,9 +55,9 @@ from tests.support.season_league import SIGNING_UP, SeasonLeague, signing_up
 #: The correction's five-minute window, and the change its lapse asks.
 CORRECTION_TIMER = "correction_lapse"
 LAPSE_KIND = "signup.correction.lapse"
-#: Kimi as the log channel names him.
-KIMI_NAMED = f"`Kimi` (`<@{SIGNING_UP}>`)"
-_HEAD = f"{KIMI_NAMED} | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  "
+#: Kevin as the log channel names him.
+KEVIN_NAMED = f"`Kevin` (`<@{SIGNING_UP}>`)"
+_HEAD = f"{KEVIN_NAMED} | Signup | Ended\n  channel: <#{KEVIN_CHANNEL}>\n  "
 #: The line the ending writes where the bot saw the channel go, and where the restart found it.
 DELETED_LINE = (
     _HEAD + "Their signup channel was deleted, so their signup ended. They may press Sign Up "
@@ -80,7 +80,7 @@ IN_PROGRESS_IDS = ["pending signup completion", "pending admin approval",
 
 async def _under_way(league: SeasonLeague, state: str, wizard_state: str, *,
                      idle_hours: int = 1) -> None:
-    """Kimi's signup is under way at *state*, his wizard at *wizard_state*, last active
+    """Kevin's signup is under way at *state*, his wizard at *wizard_state*, last active
     *idle_hours* ago (by the host's clock, which the restart reads), his channel 6405 standing."""
     await signing_up(league, SIGNING_UP, state=state)
     since = datetime.now(timezone.utc) - timedelta(hours=idle_hours)
@@ -91,7 +91,7 @@ async def _under_way(league: SeasonLeague, state: str, wizard_state: str, *,
     )
 
 
-async def _channel_deleted(league: SeasonLeague, cid: int = KIMI_CHANNEL, *,
+async def _channel_deleted(league: SeasonLeague, cid: int = KEVIN_CHANNEL, *,
                            guild: Any = None) -> Any:
     """Channel *cid* is deleted from the server, in *guild* where one is given (else the
     league's), and the signup cog's listener hears it; gives the channel."""
@@ -121,9 +121,9 @@ def _disarmed(league: SeasonLeague) -> list[tuple[Any, ...]]:
 
 
 async def test_a_channel_deleted_while_its_signup_awaits_approval_ends_the_signup(tmp_path):
-    """Kimi awaits approval, and his signup channel 6405 is deleted by hand. The bot hears it and
+    """Kevin awaits approval, and his signup channel 6405 is deleted by hand. The bot hears it and
     the queue runs: one `signup.end`, asked as the bot on the league lane, runs its job
-    `end` and `disarm_timers` after it. Kimi is Not Signed Up, his wizard ended (still naming 6405), nothing is sent to the
+    `end` and `disarm_timers` after it. Kevin is Not Signed Up, his wizard ended (still naming 6405), nothing is sent to the
     gone channel, and the log channel is told once, naming him and the channel, that his signup
     channel was deleted and that he may press Sign Up again while signups are open."""
     league = await _league(tmp_path)
@@ -138,7 +138,7 @@ async def test_a_channel_deleted_while_its_signup_awaits_approval_ends_the_signu
     assert await _driver_state(league) == "NOT_SIGNED_UP"
     wizard = await _wizard(league)
     assert wizard is not None
-    assert (wizard["wizard_state"], wizard["signup_channel_id"]) == ("UNENGAGED", KIMI_CHANNEL)
+    assert (wizard["wizard_state"], wizard["signup_channel_id"]) == ("UNENGAGED", KEVIN_CHANNEL)
     assert gone.texts == []
     assert league.log().count(DELETED_LINE) == 1
 
@@ -149,7 +149,7 @@ async def test_a_channel_deleted_while_its_signup_awaits_approval_ends_the_signu
     ids=[IN_PROGRESS_IDS[0], IN_PROGRESS_IDS[2], IN_PROGRESS_IDS[3]],
 )
 async def test_a_channel_deleted_mid_signup_ends_it(tmp_path, state, wizard_state):
-    """Kimi is part-way through signing up, or awaiting the field a manager asks him to correct,
+    """Kevin is part-way through signing up, or awaiting the field a manager asks him to correct,
     or correcting it, and his signup channel 6405 is deleted. Once the queue runs he is Not
     Signed Up, his wizard ended, his 24 hours, his channel's deletion and his correction's five
     minutes disarmed, no timer armed, and the deleted line written once."""
@@ -174,7 +174,7 @@ async def test_a_channel_deleted_mid_signup_ends_it(tmp_path, state, wizard_stat
     ids=["withdrawn", "approved"],
 )
 async def test_a_channel_deleted_after_its_signup_ended_changes_nothing(tmp_path, state):
-    """Kimi's signup has ended: he withdrew or was rejected (Not Signed Up) or was approved
+    """Kevin's signup has ended: he withdrew or was rejected (Not Signed Up) or was approved
     (Unassigned), his wizard ended but still naming his held channel 6405. The channel is deleted
     by hand and the bot hears it. Nothing is ended: no `signup.end` is taken up, he stays where he
     is, his wizard is untouched, and nothing is written to the log channel."""
@@ -196,9 +196,9 @@ async def test_a_channel_deleted_after_its_signup_ended_changes_nothing(tmp_path
 
 
 async def test_the_bot_deleting_a_held_channel_ends_nothing(tmp_path):
-    """Kimi's signup ended a day ago and his channel 6405 is held. Its 24-hour timer fires and the
+    """Kevin's signup ended a day ago and his channel 6405 is held. Its 24-hour timer fires and the
     bot deletes the channel; Discord then tells the bot the channel was deleted. Nothing is
-    ended: no `signup.end` is taken up, Kimi stays Not Signed Up, no lane is stopped and nothing
+    ended: no `signup.end` is taken up, Kevin stays Not Signed Up, no lane is stopped and nothing
     is written to the log channel."""
     league = await _league(tmp_path)
     held = await _held_after_signup(league)
@@ -206,7 +206,7 @@ async def test_the_bot_deleting_a_held_channel_ends_nothing(tmp_path):
     await _timer_callback(league, DELETE_TIMER)(str(SIGNING_UP))
     await run_queue(league.bot)
     held.delete.assert_awaited_once()
-    league.channels[KIMI_CHANNEL] = held
+    league.channels[KEVIN_CHANNEL] = held
     await _channel_deleted(league)
     await run_queue(league.bot)
 
@@ -217,8 +217,8 @@ async def test_the_bot_deleting_a_held_channel_ends_nothing(tmp_path):
 
 
 async def test_a_channel_no_wizard_names_is_ignored(tmp_path):
-    """Kimi awaits approval in channel 6405, and another channel of the server, 6999, which no
-    wizard names, is deleted. Nothing is asked of the queue: no `signup.end`, Kimi still awaits
+    """Kevin awaits approval in channel 6405, and another channel of the server, 6999, which no
+    wizard names, is deleted. Nothing is asked of the queue: no `signup.end`, Kevin still awaits
     approval and nothing is written to the log channel."""
     from tests.support.review_league import channel
 
@@ -237,8 +237,8 @@ async def test_a_channel_no_wizard_names_is_ignored(tmp_path):
 
 
 async def test_a_channel_deleted_in_another_server_is_ignored(tmp_path):
-    """Kimi awaits approval in channel 6405, and a channel of the same id is deleted in another
-    server the bot sits in. Nothing is asked of the queue: Kimi still awaits approval, his wizard
+    """Kevin awaits approval in channel 6405, and a channel of the same id is deleted in another
+    server the bot sits in. Nothing is asked of the queue: Kevin still awaits approval, his wizard
     is untouched and nothing is written to the log channel."""
     league = await _league(tmp_path)
     await _under_way(league, "PENDING_ADMIN_APPROVAL", "UNENGAGED")
@@ -256,8 +256,8 @@ async def test_a_channel_deleted_in_another_server_is_ignored(tmp_path):
 
 
 async def test_the_old_channel_of_a_driver_who_signed_up_again_ends_nothing(tmp_path):
-    """Kimi signed up again and awaits approval in his new channel 6500; his old channel 6405
-    still stands, and is then deleted. Nothing is ended: Kimi still awaits approval, his wizard
+    """Kevin signed up again and awaits approval in his new channel 6500; his old channel 6405
+    still stands, and is then deleted. Nothing is ended: Kevin still awaits approval, his wizard
     still names 6500, and nothing is written to the log channel."""
     league = await _league(tmp_path)
     await _under_way(league, "PENDING_ADMIN_APPROVAL", "UNENGAGED")
@@ -276,8 +276,8 @@ async def test_the_old_channel_of_a_driver_who_signed_up_again_ends_nothing(tmp_
 
 
 async def test_ending_a_deleted_channel_s_signup_cannot_be_discarded(tmp_path):
-    """Kimi awaits approval and his signup channel 6405 is deleted; the ending's save fails,
-    stopping the league lane at `end`. A league admin's Discard on it is refused, saying Kimi's
+    """Kevin awaits approval and his signup channel 6405 is deleted; the ending's save fails,
+    stopping the league lane at `end`. A league admin's Discard on it is refused, saying Kevin's
     signup would stay under way with no signup channel, so he could neither finish it nor sign
     up again, and while he awaits review or a correction the season's placements could not be
     confirmed; the queue stays stopped and he still awaits approval. Once the fault is lifted, a
@@ -311,7 +311,7 @@ async def test_ending_a_deleted_channel_s_signup_cannot_be_discarded(tmp_path):
 
 
 async def test_a_driver_whose_channel_was_deleted_may_sign_up_again(tmp_path):
-    """Kimi's signup ended because his signup channel 6405 was deleted. He presses Sign Up and the
+    """Kevin's signup ended because his signup channel 6405 was deleted. He presses Sign Up and the
     queue runs: a new channel 6500 is created, he is part-way through signing up in it, his
     wizard names it, and the league lane is not stopped."""
     league = await _league(tmp_path)
@@ -340,15 +340,15 @@ async def test_a_driver_whose_channel_was_deleted_may_sign_up_again(tmp_path):
 async def test_a_restart_ends_a_signup_whose_channel_was_deleted_while_the_bot_was_down(
     tmp_path, state, wizard_state,
 ):
-    """Kimi's signup is under way, in any of its four states, last active 25 hours ago, and his
+    """Kevin's signup is under way, in any of its four states, last active 25 hours ago, and his
     signup channel 6405 was deleted while the bot was down: neither the cache nor Discord's lookup
     finds it. The bot starts again and recovers the wizards, then the queue runs. One `signup.end`
     for the gone channel is taken up and no other: no expiry is asked, no correction lapse is
-    asked and no 24-hour timer is armed. Kimi is Not Signed Up, and the log channel is told once
+    asked and no 24-hour timer is armed. Kevin is Not Signed Up, and the log channel is told once
     that his signup channel was found deleted when the bot restarted."""
     league = await _league(tmp_path)
     await _under_way(league, state, wizard_state, idle_hours=25)
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
 
     await _recover_wizards(league)
     await run_queue(league.bot)
@@ -362,12 +362,12 @@ async def test_a_restart_ends_a_signup_whose_channel_was_deleted_while_the_bot_w
 
 
 async def test_a_restart_with_no_league_server_ends_nothing(tmp_path, caplog):
-    """Kimi awaits approval and his signup channel 6405 is gone, but when the bot starts again the
+    """Kevin awaits approval and his signup channel 6405 is gone, but when the bot starts again the
     league's server is missing from its cache. Recovering the wizards ends nothing: no `signup.end`
-    is asked, Kimi still awaits approval, and a warning is logged on the host."""
+    is asked, Kevin still awaits approval, and a warning is logged on the host."""
     league = await _league(tmp_path)
     await _under_way(league, "PENDING_ADMIN_APPROVAL", "UNENGAGED")
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     league.bot.get_guild.return_value = None
 
     with caplog.at_level(logging.WARNING, logger="leaguebot.signup"):
@@ -388,16 +388,16 @@ async def test_a_restart_with_no_league_server_ends_nothing(tmp_path, caplog):
 async def test_a_restart_that_cannot_confirm_a_channel_gone_ends_nothing(
     tmp_path, caplog, refusal,
 ):
-    """Kimi awaits approval, and when the bot starts again his signup channel 6405 is missing from
+    """Kevin awaits approval, and when the bot starts again his signup channel 6405 is missing from
     its cache and Discord's lookup of it fails with a server error, or is forbidden. The restart
     asked Discord for the channel, treats it as standing and ends nothing: no `signup.end` is
-    asked, no lane is stopped, Kimi still awaits approval, and the failure is logged on the
+    asked, no lane is stopped, Kevin still awaits approval, and the failure is logged on the
     host."""
     league = await _league(tmp_path)
     await _under_way(league, "PENDING_ADMIN_APPROVAL", "UNENGAGED")
     cached = league.guild.get_channel.side_effect
     league.guild.get_channel.side_effect = (
-        lambda cid: None if int(cid) == KIMI_CHANNEL else cached(cid)
+        lambda cid: None if int(cid) == KEVIN_CHANNEL else cached(cid)
     )
     league.guild.fetch_channel.side_effect = refusal
 
@@ -405,7 +405,7 @@ async def test_a_restart_that_cannot_confirm_a_channel_gone_ends_nothing(
         await _recover_wizards(league)
     await run_queue(league.bot)
 
-    league.guild.fetch_channel.assert_any_await(KIMI_CHANNEL)
+    league.guild.fetch_channel.assert_any_await(KEVIN_CHANNEL)
     assert await _endings(league) == []
     assert await stopped_job(league.db_path) is None
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
@@ -414,15 +414,15 @@ async def test_a_restart_that_cannot_confirm_a_channel_gone_ends_nothing(
 
 
 async def test_a_channel_missing_from_the_cache_but_found_at_the_restart_is_left_alone(tmp_path):
-    """Kimi awaits approval, and when the bot starts again his signup channel 6405 is missing from
+    """Kevin awaits approval, and when the bot starts again his signup channel 6405 is missing from
     its cache but Discord's lookup finds it standing. Recovering the wizards ends nothing: no
-    `signup.end` is asked, Kimi still awaits approval and nothing is written to the log
+    `signup.end` is asked, Kevin still awaits approval and nothing is written to the log
     channel."""
     league = await _league(tmp_path)
     await _under_way(league, "PENDING_ADMIN_APPROVAL", "UNENGAGED")
     cached = league.guild.get_channel.side_effect
     league.guild.get_channel.side_effect = (
-        lambda cid: None if int(cid) == KIMI_CHANNEL else cached(cid)
+        lambda cid: None if int(cid) == KEVIN_CHANNEL else cached(cid)
     )
 
     await _recover_wizards(league)

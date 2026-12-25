@@ -34,11 +34,11 @@ LONG_JUSTIFICATION = (
 ) * 6
 
 SAMPLE_DRIVERS = [
-    ("Verstappen", "Apex Racing", "dutch"),
-    ("Hamilton", "Meridian GP", "british"),
+    ("Moretti", "Apex Racing", "dutch"),
+    ("Lavoie", "Meridian GP", "british"),
     (LONG_DRIVER_NAME, "Vanguard Racing", "british"),
-    ("Leclerc", "Solstice Motorsport", "french"),
-    ("Norris", "Ironclad Racing", "british"),
+    ("Cortes", "Solstice Motorsport", "french"),
+    ("Novak", "Ironclad Racing", "british"),
 ]
 
 SAMPLE_ROUNDS = [

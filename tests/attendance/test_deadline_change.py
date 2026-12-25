@@ -3,9 +3,9 @@ the restart, run by jobs of its own — the reserves placed (`distribute`), the 
 taken off (`lock_call`) and the placements announced (`announce`).
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro has Lewis and Max seated at Ferrari (three seats), its check-in channel
-is 603, and round 3's call stands there as message 7001 with its last notice 7002, Lewis having
-accepted and Max not answered. Round 3 is moved to an hour off, so its two-hour check-in deadline
+reading the database: Pro has Liam and Marco seated at Echo (three seats), its check-in channel
+is 603, and round 3's call stands there as message 7001 with its last notice 7002, Liam having
+accepted and Marco not answered. Round 3 is moved to an hour off, so its two-hour check-in deadline
 passed an hour ago; no announcement is recorded and the deadline is not marked as run. Where a
 test needs reserves, Pro gains a Reserve team holding Rhea (user 105) and Sam (user 106).
 
@@ -42,9 +42,9 @@ from tests.support.season_league import (
     AM,
     CALL_MESSAGES,
     DIVISIONS,
-    LEWIS,
-    MAX,
-    MCLAREN,
+    LIAM,
+    MARCO,
+    GOLF,
     PRO,
     SEASON_ID,
     SeasonLeague,
@@ -64,10 +64,10 @@ CALL = CALL_MESSAGES[0]
 #: Pro's Reserve team, and the two reserves seated in it.
 RESERVE_TEAM = 39
 RHEA, SAM = 105, 106
-FERRARI = 31
+ECHO = 31
 #: The seat a row of round 3 records, as `driver_round_attendance.seat_kind` holds it.
 FULL_TIME, RESERVE, NOT_SEATED = "FULL_TIME", "RESERVE", "NOT_SEATED"
-#: A driver placed at Ferrari after round 3's call, who never answered it.
+#: A driver placed at Echo after round 3's call, who never answered it.
 LATE = 109
 
 
@@ -227,7 +227,7 @@ async def _unseat(league: SeasonLeague, user_id: int, state: str) -> None:
 
 
 async def _placed_late(league: SeasonLeague) -> None:
-    """A new driver placed in Ferrari's third seat after round 3's call, with no row for it."""
+    """A new driver placed in Echo's third seat after round 3's call, with no row for it."""
     await league.write(
         "INSERT INTO driver_profiles (id, discord_user_id, current_state, is_test_driver) "
         "VALUES (?, ?, 'ASSIGNED', 0)", LATE - 60, str(LATE),
@@ -238,19 +238,19 @@ async def _placed_late(league: SeasonLeague) -> None:
     )
     await league.write(
         "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
-        "VALUES (?, 3, ?)", FERRARI, LATE - 60,
+        "VALUES (?, 3, ?)", ECHO, LATE - 60,
     )
 
 
 #: Each seat change a T9 case makes, by name.
 _MOVES = {
-    "moved to the Reserve team": lambda league: _seat(league, MAX, RESERVE_TEAM, 3),
-    "promoted": lambda league: _seat(league, RHEA, FERRARI, 3),
-    "sacked": lambda league: _unseat(league, MAX, "NOT_SIGNED_UP"),
-    "released": lambda league: _unseat(league, MAX, "UNASSIGNED"),
-    "moved to another division": lambda league: _seat(league, MAX, MCLAREN, 2, division=AM),
+    "moved to the Reserve team": lambda league: _seat(league, MARCO, RESERVE_TEAM, 3),
+    "promoted": lambda league: _seat(league, RHEA, ECHO, 3),
+    "sacked": lambda league: _unseat(league, MARCO, "NOT_SIGNED_UP"),
+    "released": lambda league: _unseat(league, MARCO, "UNASSIGNED"),
+    "moved to another division": lambda league: _seat(league, MARCO, GOLF, 2, division=AM),
     "moved to the Reserve team, not yet committed": lambda league: _seat(
-        league, MAX, RESERVE_TEAM, 3, committed=False),
+        league, MARCO, RESERVE_TEAM, 3, committed=False),
     "placed after the call": _placed_late,
 }
 
@@ -289,8 +289,8 @@ async def test_the_timer_asks_for_the_deadline_and_the_queue_distributes_locks_a
 
 async def test_the_distribution_reads_the_answers_as_they_stood_at_the_deadline(tmp_path):
     """Q7: Rhea accepted half an hour before the deadline; Sam's acceptance was saved ten minutes
-    after it, before the queue reached the deadline. Rhea is placed at Ferrari, which has a seat
-    free and Max unanswered; Sam is left out, neither placed nor on standby."""
+    after it, before the queue reached the deadline. Rhea is placed at Echo, which has a seat
+    free and Marco unanswered; Sam is left out, neither placed nor on standby."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await _reserves(league, rhea=deadline - timedelta(minutes=30),
@@ -299,7 +299,7 @@ async def test_the_distribution_reads_the_answers_as_they_stood_at_the_deadline(
     await _ask(league)
     await run_queue(league.bot)
 
-    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
     assert await _placement(league, SAM) == (None, 0)
     assert await stopped_job(league.db_path) is None
 
@@ -309,7 +309,7 @@ async def test_placing_the_reserves_cannot_be_discarded(tmp_path):
     the save of its first job, which places the reserves, fails and stops the queue at
     `distribute`. A league admin's Discard on it is refused, saying the reserves of round 3 in Pro
     would never be placed; the queue stays stopped there, Rhea is not placed and the deadline is
-    not marked as run. Once the fault is lifted, a Retry places Rhea at Ferrari, takes the call's
+    not marked as run. Once the fault is lifted, a Retry places Rhea at Echo, takes the call's
     buttons off and posts the announcement."""
     league = await _league(tmp_path)
     await _reserves(league, rhea=_deadline(league) - timedelta(minutes=30),
@@ -334,7 +334,7 @@ async def test_placing_the_reserves_cannot_be_discarded(tmp_path):
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
     assert _edited(league) == [CALL]
     [posted] = _sent(league)
     assert (await _call_row(league))["distribution_msg_id"] == str(posted)
@@ -342,7 +342,7 @@ async def test_placing_the_reserves_cannot_be_discarded(tmp_path):
 
 async def test_a_refused_lock_stops_the_queue_with_the_reserves_placed(tmp_path):
     """Rhea accepted before the deadline. Discord refuses to edit the call: the queue stops at
-    `lock_call`, Rhea already placed at Ferrari and the deadline marked as run, and nothing is
+    `lock_call`, Rhea already placed at Echo and the deadline marked as run, and nothing is
     announced."""
     league = await _league(tmp_path)
     await _reserves(league, rhea=_deadline(league) - timedelta(minutes=30),
@@ -354,7 +354,7 @@ async def test_a_refused_lock_stops_the_queue_with_the_reserves_placed(tmp_path)
 
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "lock_call"
-    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
     assert (await _call_row(league))["deadline_run_at"] is not None
     assert _sent(league) == []
 
@@ -384,7 +384,7 @@ async def test_a_refused_announcement_stops_the_queue_and_a_discard_names_it_lea
 
     assert await stopped_job(league.db_path) is None
     assert "announcement" in league.log()[len(told_before):].lower()
-    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
     row = await _call_row(league)
     assert row["distribution_msg_id"] is None
     assert row["deadline_run_at"] is not None
@@ -425,8 +425,8 @@ async def test_a_call_gone_completes_its_lock_with_a_line(tmp_path):
 
 
 async def test_a_deadline_with_no_call_closes_the_check_in_and_asks_the_clean_up(tmp_path):
-    """Round 3's call is off the record when the deadline is asked; its answers (Lewis
-    accepted, Max not answered) are kept from it. A deadline closes the call standing, and with
+    """Round 3's call is off the record when the deadline is asked; its answers (Liam
+    accepted, Marco not answered) are kept from it. A deadline closes the call standing, and with
     none there is nothing to close: the queue posts nothing in the check-in channel, an
     announcement no call would record and nothing would take down a day after the round, and it
     does not stop. The deadline clears the answers, the log channel saying once that the round
@@ -517,27 +517,27 @@ async def test_a_deadline_missed_asked_by_the_restart_and_its_timer_announces_on
 
 
 @pytest.mark.parametrize("move, after_run, who, kind", [
-    pytest.param("moved to the Reserve team", False, MAX, RESERVE, id="full-timer moved to reserve"),
+    pytest.param("moved to the Reserve team", False, MARCO, RESERVE, id="full-timer moved to reserve"),
     pytest.param("promoted", False, RHEA, FULL_TIME, id="reserve promoted"),
-    pytest.param("sacked", False, MAX, NOT_SEATED, id="sacked"),
-    pytest.param("released", False, MAX, NOT_SEATED, id="released"),
-    pytest.param("moved to another division", False, MAX, NOT_SEATED, id="moved to Am"),
-    pytest.param("moved to the Reserve team, not yet committed", False, MAX, NOT_SEATED,
+    pytest.param("sacked", False, MARCO, NOT_SEATED, id="sacked"),
+    pytest.param("released", False, MARCO, NOT_SEATED, id="released"),
+    pytest.param("moved to another division", False, MARCO, NOT_SEATED, id="moved to Am"),
+    pytest.param("moved to the Reserve team, not yet committed", False, MARCO, NOT_SEATED,
                  id="moved into an uncommitted seat"),
-    pytest.param("moved to the Reserve team", True, MAX, FULL_TIME, id="moved after the run"),
+    pytest.param("moved to the Reserve team", True, MARCO, FULL_TIME, id="moved after the run"),
     pytest.param("placed after the call", False, LATE, None, id="placed late, never answered"),
 ])
 async def test_the_deadline_records_the_seat_each_driver_holds_then(
     tmp_path, move, after_run, who, kind,
 ):
-    """Round 3's call opened Lewis's and Max's rows full-time and Rhea's and Sam's as reserves.
-    Max accepted twenty minutes before the deadline, his answer kept in the round's history,
+    """Round 3's call opened Liam's and Marco's rows full-time and Rhea's and Sam's as reserves.
+    Marco accepted twenty minutes before the deadline, his answer kept in the round's history,
     and Rhea half an hour before it. One seat change is made before the deadline is asked
     (or, in one case, after its run), and the deadline runs.
 
     The deadline records each row with the seat its driver holds then, counting committed
-    placements only: Max moved to the Reserve team is recorded a reserve and placed at Ferrari;
-    Rhea promoted into Ferrari is recorded full-time; Max sacked, released, moved to Am or moved
+    placements only: Marco moved to the Reserve team is recorded a reserve and placed at Echo;
+    Rhea promoted into Echo is recorded full-time; Marco sacked, released, moved to Am or moved
     into a seat not yet committed holds no seat in Pro and is recorded not seated, his row and
     its answers kept; moved into a Reserve-team seat not yet committed, he is neither placed nor
     put on standby and the distribution post does not name him, a placement not yet committed
@@ -550,17 +550,17 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     await league.write(
         "UPDATE driver_round_attendance SET rsvp_status = 'ACCEPTED', accepted_at = ? "
         "WHERE round_id = ? AND driver_profile_id = ?",
-        (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MAX - 60,
+        (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MARCO - 60,
     )
     [max_row] = await league.rows(
         "SELECT id FROM driver_round_attendance WHERE round_id = ? AND driver_profile_id = ?",
-        ROUND_3, MAX - 60,
+        ROUND_3, MARCO - 60,
     )
     await league.write(
         "INSERT INTO check_in_answers (attendance_id, answer, answered_at) "
         "VALUES (?, 'ACCEPTED', ?)", max_row["id"], (deadline - timedelta(minutes=20)).isoformat(),
     )
-    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
+    await _open_as(league, {LIAM: FULL_TIME, MARCO: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
 
     if not after_run:
         await _MOVES[move](league)
@@ -569,7 +569,7 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     if after_run:
         await _MOVES[move](league)
 
-    expected = {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE}
+    expected = {LIAM: FULL_TIME, MARCO: FULL_TIME, RHEA: RESERVE, SAM: RESERVE}
     if kind is not None:
         expected[who] = kind
     assert await _seat_kinds(league) == expected
@@ -580,38 +580,38 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
         "SELECT id FROM check_in_answers WHERE attendance_id = ?", max_row["id"],
     )) == 1
     if (move, after_run) == ("moved to the Reserve team", False):
-        assert await _placement(league, MAX) == (FERRARI, 0)
+        assert await _placement(league, MARCO) == (ECHO, 0)
     if (move, after_run) == ("moved to the Reserve team, not yet committed", False):
-        assert await _placement(league, MAX) == (None, 0)
+        assert await _placement(league, MARCO) == (None, 0)
         [posted] = _sent(league)
-        assert f"<@{MAX}>" not in league.channel(CHECK_IN).messages[posted].content
+        assert f"<@{MARCO}>" not in league.channel(CHECK_IN).messages[posted].content
     assert await stopped_job(league.db_path) is None
 
 
 @pytest.mark.parametrize("promote_rhea", [
-    pytest.param(True, id="Rhea promoted and Lewis moved"),
-    pytest.param(False, id="Lewis moved"),
+    pytest.param(True, id="Rhea promoted and Liam moved"),
+    pytest.param(False, id="Liam moved"),
 ])
 @pytest.mark.parametrize("asker", ["timer", "restart", "advance"])
 async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(
     tmp_path, asker, promote_rhea,
 ):
-    """Rhea and Sam, reserves, accepted round 3's call before its deadline; Lewis accepted and
-    Max did not answer, both at Ferrari, which has a seat empty. The deadline is asked, by its
-    timer, by the restart or by `/test-mode advance`, and before the queue reaches it Lewis is
-    moved to the Reserve team and, in one case, Rhea promoted into Ferrari's empty seat.
+    """Rhea and Sam, reserves, accepted round 3's call before its deadline; Liam accepted and
+    Marco did not answer, both at Echo, which has a seat empty. The deadline is asked, by its
+    timer, by the restart or by `/test-mode advance`, and before the queue reaches it Liam is
+    moved to the Reserve team and, in one case, Rhea promoted into Echo's empty seat.
 
     The deadline goes by the seats as they stood when it was asked: Rhea and Sam are both
-    placed at Ferrari (Max's unanswered seat and the empty one), Lewis is not placed, and every
-    row records the seat held at the ask: Lewis and Max full-time, Rhea and Sam reserves. The
-    post names the two reserves placed at Ferrari and no team still short: at the ask Ferrari
-    had two gaps and two reserves placed in it, where by the seats at the run, with Lewis gone,
+    placed at Echo (Marco's unanswered seat and the empty one), Liam is not placed, and every
+    row records the seat held at the ask: Liam and Marco full-time, Rhea and Sam reserves. The
+    post names the two reserves placed at Echo and no team still short: at the ask Echo
+    had two gaps and two reserves placed in it, where by the seats at the run, with Liam gone,
     it would have three."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await _reserves(league, rhea=deadline - timedelta(minutes=30),
                     sam=deadline - timedelta(minutes=20))
-    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
+    await _open_as(league, {LIAM: FULL_TIME, MARCO: FULL_TIME, RHEA: RESERVE, SAM: RESERVE})
 
     if asker == "timer":
         await _ask(league)
@@ -622,31 +622,31 @@ async def test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due(
 
         await _ask_as_advance(league, 7, ROUND_3, 3)
     if promote_rhea:
-        await _seat(league, RHEA, FERRARI, 3)
-    await _seat(league, LEWIS, RESERVE_TEAM, 3)
+        await _seat(league, RHEA, ECHO, 3)
+    await _seat(league, LIAM, RESERVE_TEAM, 3)
     await run_queue(league.bot)
 
-    assert await _placement(league, RHEA) == (FERRARI, 0)
-    assert await _placement(league, SAM) == (FERRARI, 0)
-    assert await _placement(league, LEWIS) == (None, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
+    assert await _placement(league, SAM) == (ECHO, 0)
+    assert await _placement(league, LIAM) == (None, 0)
     assert await _seat_kinds(league) == {
-        LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE, SAM: RESERVE,
+        LIAM: FULL_TIME, MARCO: FULL_TIME, RHEA: RESERVE, SAM: RESERVE,
     }
     assert await stopped_job(league.db_path) is None
     [posted] = _sent(league)
     assert league.channel(CHECK_IN).messages[posted].content == (
         "📋 **Reserve Distribution Results**\n"
-        f"  <@{RHEA}> → **Scuderia Ferrari**\n"
-        f"  <@{SAM}> → **Scuderia Ferrari**"
+        f"  <@{RHEA}> → **Echo Racing**\n"
+        f"  <@{SAM}> → **Echo Racing**"
     )
 
 
 async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline(tmp_path):
     """Rhea and Sam, reserves, accepted round 3's call before its deadline, and the deadline
-    places both at Ferrari. Discord refuses the announcement, so the queue stops there; Rhea is
-    then promoted into Ferrari's empty seat, Discord is reachable again, and a league admin
-    presses Retry. The announcement names both reserves, Rhea first, each placed at Scuderia
-    Ferrari, as they stood at the deadline, and mentions both."""
+    places both at Echo. Discord refuses the announcement, so the queue stops there; Rhea is
+    then promoted into Echo's empty seat, Discord is reachable again, and a league admin
+    presses Retry. The announcement names both reserves, Rhea first, each placed at Echo
+    Racing, as they stood at the deadline, and mentions both."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
     await _reserves(league, rhea=deadline - timedelta(minutes=30),
@@ -658,7 +658,7 @@ async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadlin
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "announce"
 
-    await _seat(league, RHEA, FERRARI, 3)
+    await _seat(league, RHEA, ECHO, 3)
     checkin.send_fails = None
     await retry_job(league.bot)
 
@@ -666,56 +666,56 @@ async def test_the_announcement_names_the_reserves_by_their_seats_at_the_deadlin
     [posted] = _sent(league)
     assert checkin.messages[posted].content == (
         "📋 **Reserve Distribution Results**\n"
-        f"  <@{RHEA}> → **Scuderia Ferrari**\n"
-        f"  <@{SAM}> → **Scuderia Ferrari**"
+        f"  <@{RHEA}> → **Echo Racing**\n"
+        f"  <@{SAM}> → **Echo Racing**"
     )
 
 
 async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline(tmp_path):
-    """Ferrari has two seats: Lewis holds one and accepted round 3's call; Max holds the other on
+    """Echo has two seats: Liam holds one and accepted round 3's call; Marco holds the other on
     a placement not yet committed, his acceptance given twenty minutes before the deadline while
     he was committed. Rhea, the one reserve and committed, accepted half an hour before it.
 
     A placement not yet committed is no seat for the distribution (attendance spec :77, core
-    spec :383): Max's seat is empty for the round, so Rhea is placed at Ferrari, the post names
-    her there and no team short, and Max is neither placed nor on standby, his row recorded as
+    spec :383): Marco's seat is empty for the round, so Rhea is placed at Echo, the post names
+    her there and no team short, and Marco is neither placed nor on standby, his row recorded as
     holding no seat."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
-    await league.write("UPDATE team_instances SET max_seats = 2 WHERE id = ?", FERRARI)
+    await league.write("UPDATE team_instances SET max_seats = 2 WHERE id = ?", ECHO)
     await _reserves(league, rhea=deadline - timedelta(minutes=30))
     await league.write(
         "UPDATE driver_round_attendance SET rsvp_status = 'ACCEPTED', accepted_at = ? "
         "WHERE round_id = ? AND driver_profile_id = ?",
-        (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MAX - 60,
+        (deadline - timedelta(minutes=20)).isoformat(), ROUND_3, MARCO - 60,
     )
-    await _open_as(league, {LEWIS: FULL_TIME, MAX: FULL_TIME, RHEA: RESERVE})
+    await _open_as(league, {LIAM: FULL_TIME, MARCO: FULL_TIME, RHEA: RESERVE})
     await league.write("UPDATE driver_season_assignments SET committed = 0 "
-                       "WHERE driver_profile_id = ?", MAX - 60)
+                       "WHERE driver_profile_id = ?", MARCO - 60)
 
     await _ask(league)
     await run_queue(league.bot)
 
-    assert await _placement(league, RHEA) == (FERRARI, 0)
-    assert await _placement(league, MAX) == (None, 0)
-    assert (await _seat_kinds(league))[MAX] == NOT_SEATED
+    assert await _placement(league, RHEA) == (ECHO, 0)
+    assert await _placement(league, MARCO) == (None, 0)
+    assert (await _seat_kinds(league))[MARCO] == NOT_SEATED
     assert await stopped_job(league.db_path) is None
     [posted] = _sent(league)
     assert league.channel(CHECK_IN).messages[posted].content == (
         "📋 **Reserve Distribution Results**\n"
-        f"  <@{RHEA}> → **Scuderia Ferrari**"
+        f"  <@{RHEA}> → **Echo Racing**"
     )
 
 
 async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(tmp_path):
-    """The Reserve team has no role, so the league runs without reserves. Lewis accepted round 3's
-    call and Max never answered it, so Ferrari is short, and Lewis's row of the round records a
+    """The Reserve team has no role, so the league runs without reserves. Liam accepted round 3's
+    call and Marco never answered it, so Echo is short, and Liam's row of the round records a
     Reserve seat. The deadline falls and the queue runs it: the call's buttons are taken off, each
     driver's row records the full-time seat they hold, and the call is marked as run at the queue's
     clock. Nothing is posted, neither a placement nor the teams still short, and no announcement is
     recorded."""
     league = await _league(tmp_path, reserves=False)
-    await _open_as(league, {LEWIS: RESERVE})
+    await _open_as(league, {LIAM: RESERVE})
 
     await _ask(league)
     await run_queue(league.bot)
@@ -726,7 +726,7 @@ async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(t
     row = await _call_row(league)
     assert datetime.fromisoformat(row["deadline_run_at"]) == league.clock.now
     assert row["distribution_msg_id"] is None
-    assert await _seat_kinds(league) == {LEWIS: FULL_TIME, MAX: FULL_TIME}
+    assert await _seat_kinds(league) == {LIAM: FULL_TIME, MARCO: FULL_TIME}
 
 
 async def test_a_reserve_role_set_after_the_deadline_fell_changes_nothing_of_it(tmp_path):

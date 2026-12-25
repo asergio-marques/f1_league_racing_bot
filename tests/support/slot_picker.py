@@ -1,7 +1,7 @@
 """A driver's pick on the availability question (#863).
 
 Every driver answers that question on one menu of the league's time slots, `PickAvailabilityView`.
-These give the pick as Discord does, on the leagues of `tests/support/season_league.py` where Kimi
+These give the pick as Discord does, on the leagues of `tests/support/season_league.py` where Kevin
 (`SIGNING_UP`) is part-way through signing up.
 """
 from __future__ import annotations
@@ -25,9 +25,9 @@ async def pick_slots(view: discord.ui.View, press: Any, *slot_ids: str) -> None:
     await menu.callback(press)
 
 
-async def kimi_picks_slots(league: SeasonLeague, *slot_ids: str, view: Any = None,
+async def kevin_picks_slots(league: SeasonLeague, *slot_ids: str, view: Any = None,
                            message: Any = None) -> Any:
-    """Kimi picks the slots *slot_ids* in his signup channel, on *view* where given, else on a
+    """Kevin picks the slots *slot_ids* in his signup channel, on *view* where given, else on a
     menu built for him of the slots frozen into his wizard, and on *message* where given, as the
     question the menu sits on. Gives his press."""
     from leaguebot.signup.services.signup_views import PickAvailabilityView

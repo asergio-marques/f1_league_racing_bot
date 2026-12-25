@@ -153,15 +153,15 @@ async def _seed(tmp_path, divisions):
 #: Two divisions, the second tier created first. Challenger holds the most rounds, one of them a
 #: sprint; Elite seats the most drivers, its reserve among them, and fields the most race teams.
 SEASON = [
-    ("Challenger", 2, ["NORMAL"] * 4 + ["SPRINT"], [("Haas", 2, 1, False)]),
+    ("Challenger", 2, ["NORMAL"] * 4 + ["SPRINT"], [("Foxtrot", 2, 1, False)]),
     (
         "Elite",
         1,
         ["NORMAL"] * 3,
         [
             ("Reserve", 1, 1, True),
-            ("Red Bull", 2, 2, False),
-            ("Ferrari", 3, 1, False),
+            ("India", 2, 2, False),
+            ("Echo", 3, 1, False),
         ],
     ),
 ]
@@ -191,8 +191,8 @@ def _cog(db_path, drawing):
 
 
 async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order(tmp_path):
-    """Each division in tier order, its race teams alphabetically by full name, Ferrari before Red
-    Bull though Red Bull was made first (#909), and the drivers seated in each, a team named by its
+    """Each division in tier order, its race teams alphabetically by full name, Echo before India
+    though India was made first (#909), and the drivers seated in each, a team named by its
     full name: an empty seat is not counted and the reserve team is not handed. What the drawing
     answers is the check's answer, unchanged."""
     from leaguebot.core.services.modules.image_drawing import DivisionTeams, TeamSeats
@@ -205,8 +205,8 @@ async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order
         (
             "lineup_review_problems",
             [
-                DivisionTeams("Elite", (TeamSeats("Ferrari Racing", 1), TeamSeats("Red Bull Racing", 2))),
-                DivisionTeams("Challenger", (TeamSeats("Haas Racing", 1),)),
+                DivisionTeams("Elite", (TeamSeats("Echo Racing", 1), TeamSeats("India Racing", 2))),
+                DivisionTeams("Challenger", (TeamSeats("Foxtrot Racing", 1),)),
             ],
         )
     ]

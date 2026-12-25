@@ -453,7 +453,7 @@ async def _logged(league: SeasonLeague) -> str:
 async def _restyle_league(tmp_path: Any, monkeypatch: Any, *, check_in_on: bool = True,
                           deadline_run: bool = False) -> tuple[SeasonLeague, AsyncMock, Any]:
     """`ongoing_league` with attendance: Pro's round 3 call standing as message 7001 in Pro's
-    check-in channel, Lewis having accepted and Max not yet answered, its deadline run where
+    check-in channel, Liam having accepted and Marco not yet answered, its deadline run where
     *deadline_run*; the check-in picture output *check_in_on*, every other output off; the
     check-in graphic stood in for by a double that records each draw. Gives the league, the
     double and the call."""
@@ -473,7 +473,7 @@ async def test_a_restyle_swaps_the_picture_in_place_keeping_message_embed_and_vi
     tmp_path, monkeypatch, deadline_run,
 ):
     """Pro's round 3 call standing as message 7001 with its picture, before or after its
-    deadline has run, Lewis having accepted and Max not answered, the check-in picture output
+    deadline has run, Liam having accepted and Marco not answered, the check-in picture output
     on, and `/images config time-zone Europe/Lisbon` run. Once the queue has run, the graphic is
     drawn once, for Pro's round 3, and message 7001 is edited once with the new picture as its
     only attachment and nothing else: its embed and its buttons are not touched. Nothing is

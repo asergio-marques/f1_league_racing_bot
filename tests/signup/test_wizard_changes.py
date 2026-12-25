@@ -31,7 +31,7 @@ audit entry beside its line.
 
 The league: `setup_league` at Signups, the signup module on and its window open in the signup
 channel (620), which sits in the category "Signups" (630) with room to spare and the bot allowed
-to manage channels there. Kimi (105) presses Sign Up in it; a channel the bot creates is given the
+to manage channels there. Kevin (105) presses Sign Up in it; a channel the bot creates is given the
 id 6500 and records what it is sent.
 """
 
@@ -61,7 +61,7 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import channel
 from tests.support.season_league import (
-    LEWIS,
+    LIAM,
     SIGNING_UP,
     SIGNUP_CHANNEL,
     SIGNUP_CHANNEL_BASE,
@@ -85,11 +85,11 @@ DELETE_TIMER = "signup_channel_delete"
 CATEGORY = 630
 CATEGORY_NAME = "Signups"
 NEW_CHANNEL = 6500
-#: Kimi's signup channel from an earlier signup, and the one he is filling in now.
+#: Kevin's signup channel from an earlier signup, and the one he is filling in now.
 OLD_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
-KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
-KIMI_LANE = f"channel:{KIMI_CHANNEL}"
-#: A season other than the live one, under which Lewis holds a signup saved after his live one.
+KEVIN_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
+KEVIN_LANE = f"channel:{KEVIN_CHANNEL}"
+#: A season other than the live one, under which Liam holds a signup saved after his live one.
 OTHER_SEASON = 990
 
 
@@ -133,7 +133,7 @@ async def _league(tmp_path: Any, *, manage_channels: bool = True,
         await db.executemany(
             "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
             "VALUES (?, ?, 2, 0)",
-            [("FER", "Scuderia Ferrari"), ("MCL", "McLaren Racing")],
+            [("ECH", "Echo Racing"), ("GLF", "Golf Racing")],
         )
         await db.commit()
     return league
@@ -167,7 +167,7 @@ def _driver(league: SeasonLeague, user_id: int = SIGNING_UP, *, cid: int = SIGNU
 
 
 async def _press_sign_up(league: SeasonLeague) -> Any:
-    """Kimi presses Sign Up in the signup channel; gives his press. The view is handed the change
+    """Kevin presses Sign Up in the signup channel; gives his press. The view is handed the change
     queue when it is built (A23), never reaching it through the bot."""
     from leaguebot.signup.services.signup_views import SignupButtonView
 
@@ -177,12 +177,12 @@ async def _press_sign_up(league: SeasonLeague) -> Any:
 
 
 async def _press_cancel(league: SeasonLeague) -> Any:
-    """Kimi presses Cancel Signup in his signup channel; gives his press. The view is handed his
+    """Kevin presses Cancel Signup in his signup channel; gives his press. The view is handed his
     account and the change queue when it is built (A23), never reaching the queue through the
     bot."""
     from leaguebot.signup.services.signup_views import WithdrawButtonView
 
-    press = _driver(league, cid=KIMI_CHANNEL)
+    press = _driver(league, cid=KEVIN_CHANNEL)
     view = WithdrawButtonView(str(SIGNING_UP), league.bot.change_queue)
     await view.withdraw_button.callback(press)
     return press
@@ -237,7 +237,7 @@ def _in_order(seen: list[str], wanted: list[str]) -> bool:
 
 
 async def test_sign_up_is_acknowledged_and_creates_the_channel_and_welcome_as_jobs(tmp_path):
-    """Kimi, signed up to nothing, presses Sign Up while signups are open and test mode is off,
+    """Kevin, signed up to nothing, presses Sign Up while signups are open and test mode is off,
     so one `signup.start` is asked of the queue. At once he is answered privately that his
     signup is under way, and no channel is created yet. When the queue runs, the `signup.start`
     change's jobs `create_channel`, `start`, `arm_inactivity` and `post_welcome` are done in that
@@ -263,7 +263,7 @@ async def test_sign_up_is_acknowledged_and_creates_the_channel_and_welcome_as_jo
 
 
 async def test_a_member_who_leaves_before_their_channel_is_made_is_dropped_not_stopped(tmp_path):
-    """Kimi presses Sign Up and leaves the server before the queue reaches his signup. The change
+    """Kevin presses Sign Up and leaves the server before the queue reaches his signup. The change
     is found no longer due and dropped: no channel is created, he is not moved, and the league's
     lane is not stopped."""
     league = await _league(tmp_path)
@@ -280,7 +280,7 @@ async def test_a_member_who_leaves_before_their_channel_is_made_is_dropped_not_s
 async def test_a_discarded_channel_creation_leaves_the_driver_free_to_press_sign_up_again(
     tmp_path,
 ):
-    """Discord refuses to create Kimi's channel and an admin discards the job. His status is not
+    """Discord refuses to create Kevin's channel and an admin discards the job. His status is not
     moved (no `start`), no 24 hours are armed and no welcome is posted; he is told to press Sign
     Up again, and pressing it again, once Discord allows, starts his signup."""
     league = await _league(tmp_path)
@@ -311,7 +311,7 @@ async def test_a_discarded_channel_creation_leaves_the_driver_free_to_press_sign
 
 
 async def test_a_discarded_start_posts_no_welcome_and_arms_no_24_hours(tmp_path):
-    """Kimi presses Sign Up; his channel (6500) is made, but the save that starts his signup
+    """Kevin presses Sign Up; his channel (6500) is made, but the save that starts his signup
     fails (the driver profiles refuse the write) and an admin discards that job. The jobs after it
     find they are no longer due (core :130): no 24 hours are armed and neither the welcome nor
     the first question is posted in his channel; he is told his signup was not started and to
@@ -337,7 +337,7 @@ async def test_a_discarded_start_posts_no_welcome_and_arms_no_24_hours(tmp_path)
 
 
 async def test_the_wizard_row_is_saved_with_the_channel_s_mark(tmp_path):
-    """Kimi presses Sign Up and the queue runs. His wizard's row is saved naming the channel
+    """Kevin presses Sign Up and the queue runs. His wizard's row is saved naming the channel
     created (6500), in the save that marks `create_channel` done: once that job is done, the
     row stands."""
     league = await _league(tmp_path)
@@ -354,7 +354,7 @@ async def test_the_wizard_row_is_saved_with_the_channel_s_mark(tmp_path):
 
 
 async def test_a_created_channel_whose_save_failed_is_deleted_before_the_next_try(tmp_path):
-    """Kimi presses Sign Up; Discord creates his channel (6500), but the save that would record
+    """Kevin presses Sign Up; Discord creates his channel (6500), but the save that would record
     it fails (the wizard's table refuses the insert). The queue stops at `create_channel`, no
     wizard row standing. Once the table takes inserts again, Retry first deletes channel 6500,
     then creates a second (6501), which his wizard's row names; only one channel is left."""
@@ -385,7 +385,7 @@ async def test_a_created_channel_whose_save_failed_is_deleted_before_the_next_tr
 
 async def test_sign_up_while_a_close_waits_on_the_queue_is_refused_as_closing(tmp_path):
     """The close time has come and the timer has asked the queue to close the window, which has
-    not yet run. Kimi presses Sign Up: he is told, plainly, that signups are being closed and a
+    not yet run. Kevin presses Sign Up: he is told, plainly, that signups are being closed and a
     new signup cannot start; no `signup.start` change is asked, and when the queue runs no signup
     channel is created and he is not signing up."""
     from leaguebot.signup.services.window_close import close_signups_unattended
@@ -417,7 +417,7 @@ async def test_sign_up_while_a_close_waits_on_the_queue_is_refused_as_closing(tm
 async def test_sign_up_without_manage_channels_or_room_is_refused_naming_the_cause(
     tmp_path, case, named
 ):
-    """Kimi presses Sign Up, but the bot may not create his channel:
+    """Kevin presses Sign Up, but the bot may not create his channel:
 
     - no Manage Channels: the bot lacks the permission in the signup channel's category;
     - the category is full: "Signups" already holds Discord's 50 channels.
@@ -440,7 +440,7 @@ async def test_sign_up_without_manage_channels_or_room_is_refused_naming_the_cau
 
 
 async def test_an_old_channel_is_deleted_before_the_new_one_is_created(tmp_path):
-    """Kimi signed up before and withdrew: he is Not Signed Up, his old signup channel (6405)
+    """Kevin signed up before and withdrew: he is Not Signed Up, his old signup channel (6405)
     still standing and named by his wizard's row. He presses Sign Up and the queue runs: the
     old channel is deleted by `delete_old_channel` before the new one (6500) is created, and
     his wizard's row names the new one."""
@@ -468,7 +468,7 @@ async def test_an_old_channel_is_deleted_before_the_new_one_is_created(tmp_path)
 
 
 async def test_a_discarded_deletion_of_the_earlier_channel_is_named_in_the_reply(tmp_path):
-    """Kimi signed up before and withdrew, his old signup channel (6405) standing. He presses Sign
+    """Kevin signed up before and withdrew, his old signup channel (6405) standing. He presses Sign
     Up, Discord refuses to delete the old channel and an admin discards that job. The new channel
     is created and his signup starts, and the reply says the earlier channel was left standing,
     which the bot will never delete now that his wizard's row names the new one."""
@@ -500,7 +500,7 @@ async def test_a_discarded_deletion_of_the_earlier_channel_is_named_in_the_reply
 
 
 async def test_sign_up_posts_its_welcome_on_the_league_lane(tmp_path):
-    """Kimi presses Sign Up and the queue runs. The `signup.start` change, its welcome in his
+    """Kevin presses Sign Up and the queue runs. The `signup.start` change, its welcome in his
     new channel included, runs on the league lane, not on the lane of the channel it creates."""
     league = await _league(tmp_path)
 
@@ -515,8 +515,8 @@ async def test_sign_up_posts_its_welcome_on_the_league_lane(tmp_path):
 
 
 async def test_sign_up_s_channel_is_seen_only_by_the_driver_and_both_staff_tiers(tmp_path):
-    """Kimi presses Sign Up and the queue runs. His channel is named for him, ending
-    "-signup", and is created hidden from everyone but Kimi, the league's manager role and
+    """Kevin presses Sign Up and the queue runs. His channel is named for him, ending
+    "-signup", and is created hidden from everyone but Kevin, the league's manager role and
     its league admin role, so a league admin without the manager role still sees the signup
     they are entitled to approve (#116)."""
     league = await _league(tmp_path)
@@ -531,8 +531,8 @@ async def test_sign_up_s_channel_is_seen_only_by_the_driver_and_both_staff_tiers
     assert str(created.args[0] if created.args else created.kwargs["name"]).endswith("-signup")
     overwrites = created.kwargs["overwrites"]
     assert overwrites[league.guild.default_role].view_channel is False
-    kimi = [key for key in overwrites if getattr(key, "id", None) == SIGNING_UP]
-    assert kimi and overwrites[kimi[0]].view_channel is True
+    kevin = [key for key in overwrites if getattr(key, "id", None) == SIGNING_UP]
+    assert kevin and overwrites[kevin[0]].view_channel is True
     staff = {roles["manager_role_id"], roles["league_admin_role_id"]} - {None}
     assert staff and staff <= {getattr(key, "id", None) for key in overwrites}
 
@@ -649,7 +649,7 @@ async def test_under_test_mode_the_wizard_asks_nationality_by_the_image_switch(
 async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_reserve_team(
     tmp_path,
 ):
-    """Kimi presses Sign Up and the queue runs. His wizard's row holds the signup configuration
+    """Kevin presses Sign Up and the queue runs. His wizard's row holds the signup configuration
     frozen as it stood when his channel was created, its team buttons the league's full-time
     teams with no reserve team, and his draft already holding his username and server name.
     A manager changing the configuration afterwards leaves the saved snapshot as it was."""
@@ -666,7 +666,7 @@ async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_res
     teams = snapshot.get("team_names") or []
     assert teams and not any("reserve" in str(team).lower() for team in teams)
     draft = json.loads(wizard["draft_answers_json"] or "{}")
-    assert "discord_username" in draft and draft.get("server_display_name") == "Kimi"
+    assert "discord_username" in draft and draft.get("server_display_name") == "Kevin"
 
     await league.write("UPDATE signup_module_settings SET time_image_required = 0")
     assert (await _wizard(league) or {}).get("config_snapshot_json") == wizard[
@@ -685,7 +685,7 @@ async def test_the_first_question_is_nationality_only_where_required_and_a_butto
     tmp_path, nationality, first
 ):
     """The image module's nationality switch (`/images config nationality-toggle`) is on, or
-    off. Kimi presses Sign Up and the queue runs. His welcome, posted in his new channel, asks
+    off. Kevin presses Sign Up and the queue runs. His welcome, posted in his new channel, asks
     nationality first where the switch is on, his wizard at Collecting Nationality and his typing
     left open; otherwise it asks his platform first, his wizard at Collecting Platform, and his
     typing in the channel is taken away, so a stray message cannot be read as an answer to a
@@ -708,7 +708,7 @@ async def test_the_first_question_is_nationality_only_where_required_and_a_butto
 
 
 async def test_sign_up_welcomes_the_driver_by_name_and_writes_its_started_line(tmp_path):
-    """Kimi presses Sign Up and the queue runs. His welcome says "Welcome to the signup wizard,
+    """Kevin presses Sign Up and the queue runs. His welcome says "Welcome to the signup wizard,
     <@105>!", and the log channel carries the signup's "Signup | Started" line naming him."""
     league = await _league(tmp_path)
 
@@ -723,9 +723,9 @@ async def test_sign_up_welcomes_the_driver_by_name_and_writes_its_started_line(t
 
 
 async def test_a_member_s_sign_up_is_audited_as_its_start(tmp_path):
-    """Kimi, signed up to nothing, presses Sign Up while signups are open and test mode is off,
+    """Kevin, signed up to nothing, presses Sign Up while signups are open and test mode is off,
     and the queue runs. One `SIGNUP_START` audit entry is written beside the "Signup | Started"
-    line, Kimi its actor, recording him moved from Not Signed Up to Pending Signup Completion: the
+    line, Kevin its actor, recording him moved from Not Signed Up to Pending Signup Completion: the
     entry the test-mode `/signup start` writes for a fake driver, with the league admin its
     actor."""
     from tests.support.settings_league import audit_rows
@@ -751,7 +751,7 @@ async def test_a_member_s_sign_up_is_audited_as_its_start(tmp_path):
 )
 async def test_a_leftover_sign_up_button_is_refused_once_signups_are_closed(tmp_path, case):
     """A Sign Up button the close could not delete still stands. Signups are now closed, or the
-    signup module is off, and Kimi presses it: he is told "⛔ Signups are closed.", one refusal
+    signup module is off, and Kevin presses it: he is told "⛔ Signups are closed.", one refusal
     line naming him is written, no `signup.start` change is asked, and when the queue runs no
     channel is created and he is not signing up."""
     league = await _league(tmp_path)
@@ -772,7 +772,7 @@ async def test_a_leftover_sign_up_button_is_refused_once_signups_are_closed(tmp_
 
 
 async def test_signing_up_again_disarms_the_abandoned_wizard_s_timers(tmp_path):
-    """Kimi abandoned an earlier signup: he is Not Signed Up, his old channel (6405) standing
+    """Kevin abandoned an earlier signup: he is Not Signed Up, his old channel (6405) standing
     and named by his wizard's row. He presses Sign Up and the queue runs: the old wizard's 24
     hours of inactivity and its channel's deletion are disarmed, so neither fires into the
     signup he has just begun, and fresh 24 hours are armed for it."""
@@ -798,7 +798,7 @@ async def test_signing_up_again_disarms_the_abandoned_wizard_s_timers(tmp_path):
 
 
 async def test_an_abandoned_channel_already_gone_does_not_stop_sign_up(tmp_path):
-    """Kimi abandoned an earlier signup whose channel (6405) was since deleted by hand, though
+    """Kevin abandoned an earlier signup whose channel (6405) was since deleted by hand, though
     his wizard's row still names it. He presses Sign Up and the queue runs: `delete_old_channel`
     completes, finding the channel gone, his new channel (6500) is created and the change is
     done, the league lane not stopped."""
@@ -829,27 +829,27 @@ async def test_an_abandoned_channel_already_gone_does_not_stop_sign_up(tmp_path)
 
 
 async def _mid_signup(tmp_path: Any) -> SeasonLeague:
-    """`_league`, Kimi part-way through signing up (Pending Signup Completion), his signup
+    """`_league`, Kevin part-way through signing up (Pending Signup Completion), his signup
     channel (6405) standing and recording what it is sent and its permission edits."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_SIGNUP_COMPLETION")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
     return league
 
 
 def _told(league: SeasonLeague) -> list[str]:
-    return [text for text in league.channel(KIMI_CHANNEL).texts if "withdrawn" in text.lower()]
+    return [text for text in league.channel(KEVIN_CHANNEL).texts if "withdrawn" in text.lower()]
 
 
 def _locked(league: SeasonLeague) -> bool:
     return any(call.kwargs.get("send_messages") is False
-               for call in league.channel(KIMI_CHANNEL).set_permissions.call_args_list)
+               for call in league.channel(KEVIN_CHANNEL).set_permissions.call_args_list)
 
 
 async def test_a_withdrawal_ends_the_signup_tells_the_driver_and_locks_the_channel_as_jobs(
     tmp_path,
 ):
-    """Kimi presses Cancel Signup part-way through signing up. At once he is answered privately
+    """Kevin presses Cancel Signup part-way through signing up. At once he is answered privately
     that it is under way, and nothing is posted in his channel. When the queue runs he is Not
     Signed Up, his channel is told his signup was withdrawn, his typing there is revoked, and the
     channel's deletion is armed a day after the job ran."""
@@ -858,7 +858,7 @@ async def test_a_withdrawal_ends_the_signup_tells_the_driver_and_locks_the_chann
     press = await _press_cancel(league)
 
     assert acknowledgement(press).startswith("⏳")
-    assert league.channel(KIMI_CHANNEL).texts == []
+    assert league.channel(KEVIN_CHANNEL).texts == []
 
     await run_queue(league.bot)
 
@@ -871,12 +871,12 @@ async def test_a_withdrawal_ends_the_signup_tells_the_driver_and_locks_the_chann
 
 
 async def test_a_refused_closing_notice_stops_the_queue(tmp_path):
-    """Kimi presses Cancel Signup, and Discord refuses every post in his signup channel. When
+    """Kevin presses Cancel Signup, and Discord refuses every post in his signup channel. When
     the queue runs he is Not Signed Up (the league's change is done), but the turns in his
     channel stop at `signup_notice`: no notice, his typing not revoked and no deletion armed.
     The league lane is not stopped."""
     league = await _mid_signup(tmp_path)
-    league.channel(KIMI_CHANNEL).send_fails = http_error(
+    league.channel(KEVIN_CHANNEL).send_fails = http_error(
         discord.Forbidden, status=403, text="Missing Permissions"
     )
 
@@ -884,7 +884,7 @@ async def test_a_refused_closing_notice_stops_the_queue(tmp_path):
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
-    job = await stopped_job(league.db_path, KIMI_LANE)
+    job = await stopped_job(league.db_path, KEVIN_LANE)
     assert job is not None and job["name"] == "signup_notice"
     assert await stopped_job(league.db_path, "league") is None
     assert _told(league) == []
@@ -895,7 +895,7 @@ async def test_a_refused_closing_notice_stops_the_queue(tmp_path):
 async def test_withdraw_changes_the_status_on_the_league_and_the_notice_comes_back_on_the_driver_s_lane(
     tmp_path,
 ):
-    """Kimi presses Cancel Signup and the queue runs. The `signup.end` change that returns him to
+    """Kevin presses Cancel Signup and the queue runs. The `signup.end` change that returns him to
     Not Signed Up runs on the league lane; it asks back a `signup.closing` change, asked after
     it, on the lane of his signup channel, which posts the notice there."""
     league = await _mid_signup(tmp_path)
@@ -905,7 +905,7 @@ async def test_withdraw_changes_the_status_on_the_league_and_the_notice_comes_ba
 
     [end] = await _changes_of(league, END_KIND)
     [closing] = await _changes_of(league, CLOSING_KIND)
-    assert (_lane(end), _lane(closing)) == ("league", KIMI_LANE)
+    assert (_lane(end), _lane(closing)) == ("league", KEVIN_LANE)
     assert end["id"] < closing["id"]
     assert (end["state"], closing["state"]) == ("DONE", "DONE")
     assert len(_told(league)) == 1
@@ -915,7 +915,7 @@ async def test_withdraw_changes_the_status_on_the_league_and_the_notice_comes_ba
 # The signup's expiry (C77)
 # ---------------------------------------------------------------------------
 
-#: A second driver signing up alongside Kimi, active an hour ago.
+#: A second driver signing up alongside Kevin, active an hour ago.
 OTHER = SIGNING_UP + 10
 
 
@@ -954,7 +954,7 @@ async def _recover_wizards(league: SeasonLeague) -> None:
 
 
 async def test_an_expiry_asked_by_its_timer_ends_the_signup(tmp_path):
-    """Kimi is part-way through signing up, last active 24 hours and a minute ago. His 24-hour
+    """Kevin is part-way through signing up, last active 24 hours and a minute ago. His 24-hour
     timer fires: it asks the queue for `signup.end` as the bot, on the league lane, and nothing
     is posted yet. When the queue runs he is Not Signed Up, his channel is told his signup
     expired, his typing there is revoked, the channel's deletion is armed a day after the job
@@ -982,9 +982,9 @@ async def test_an_expiry_asked_by_its_timer_ends_the_signup(tmp_path):
 
 
 async def test_ending_a_signup_cannot_be_discarded(tmp_path):
-    """Kimi is correcting his signup (Pending Driver Correction), last active 24 hours and a
+    """Kevin is correcting his signup (Pending Driver Correction), last active 24 hours and a
     minute ago. His 24-hour timer fires, but the save ending his signup fails, so the league lane
-    stops at `end`. A league admin's Discard on it is refused, saying Kimi's signup would never
+    stops at `end`. A league admin's Discard on it is refused, saying Kevin's signup would never
     end and the season's placements could not be confirmed, with no promise that a restart would
     end it. He is still
     Pending Driver Correction, his channel is not told his signup expired, his typing there is
@@ -1030,9 +1030,9 @@ async def test_ending_a_signup_cannot_be_discarded(tmp_path):
 
 
 async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
-    """Kimi's signup awaits review, his signup channel (6405) standing. Manager 77 has pressed
-    Reject and types the reason, but the save ending Kimi's signup fails, so the league lane stops
-    at `end`. A league admin's Discard on it is refused, saying Kimi would stay awaiting review
+    """Kevin's signup awaits review, his signup channel (6405) standing. Manager 77 has pressed
+    Reject and types the reason, but the save ending Kevin's signup fails, so the league lane stops
+    at `end`. A league admin's Discard on it is refused, saying Kevin would stay awaiting review
     and the season's placements could not be confirmed, with no promise that a restart would end
     it; he still awaits review and the queue stays stopped there."""
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
@@ -1041,15 +1041,15 @@ async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
 
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
     await refuse_the_job(league.db_path, END_KIND, "end", True)
     manager = league._member(REVIEWER)
     manager.bot = False
     press = member_interaction(league.bot, user=manager)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
+    press.channel_id = KEVIN_CHANNEL
     await press.response.defer(ephemeral=True)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": "reject",
         "discord_user_id": str(SIGNING_UP),
         "actor": manager,
@@ -1057,7 +1057,7 @@ async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
         "interaction": press,
         "followup": press.followup,
     }
-    reason = typed_message(league.channel(KIMI_CHANNEL), manager, REASON,
+    reason = typed_message(league.channel(KEVIN_CHANNEL), manager, REASON,
                            created_at=league.clock.now)
     reason.guild = league.guild
     try:
@@ -1082,21 +1082,21 @@ async def test_ending_a_signup_awaiting_review_cannot_be_discarded(tmp_path):
 # A signup whose channel is gone when its review panel is due (#439, slice 8, F1)
 # ---------------------------------------------------------------------------
 
-#: Kimi as the log channel shows him.
-KIMI_NAMED = f"`Kimi` (`<@{SIGNING_UP}>`)"
-#: Kimi as the panel's job names him, carried in the ending's payload; the log channel wraps the
+#: Kevin as the log channel shows him.
+KEVIN_NAMED = f"`Kevin` (`<@{SIGNING_UP}>`)"
+#: Kevin as the panel's job names him, carried in the ending's payload; the log channel wraps the
 #: mention when it writes the line.
-KIMI_NAMED_IN_PAYLOAD = f"`Kimi` (<@{SIGNING_UP}>)"
+KEVIN_NAMED_IN_PAYLOAD = f"`Kevin` (<@{SIGNING_UP}>)"
 #: The line the ending writes in the log channel.
 CHANNEL_GONE_LINE = (
-    f"{KIMI_NAMED} | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup channel was "
+    f"{KEVIN_NAMED} | Signup | Ended\n  channel: <#{KEVIN_CHANNEL}>\n  Their signup channel was "
     "gone when their review panel was due, so their signup ended. They may press Sign Up again "
     "while signups are open."
 )
 
 
 async def _ask_channel_gone(league: SeasonLeague) -> int | None:
-    """Ask the queue, as the bot, to end Kimi's signup because his signup channel (6405) was gone
+    """Ask the queue, as the bot, to end Kevin's signup because his signup channel (6405) was gone
     when his review panel was due, as the panel's job does; gives the change's id, or None where
     it was not due."""
     from leaguebot.framework.models.change import ChangeOrigin
@@ -1104,8 +1104,8 @@ async def _ask_channel_gone(league: SeasonLeague) -> int | None:
 
     return await league.bot.change_queue.ask(
         END_KIND,
-        {"user_id": str(SIGNING_UP), "reason": CHANNEL_GONE, "channel_id": KIMI_CHANNEL,
-         "named": KIMI_NAMED_IN_PAYLOAD},
+        {"user_id": str(SIGNING_UP), "reason": CHANNEL_GONE, "channel_id": KEVIN_CHANNEL,
+         "named": KEVIN_NAMED_IN_PAYLOAD},
         what=f"ending <@{SIGNING_UP}>'s signup, their signup channel being gone",
         origin=ChangeOrigin.BOT,
     )
@@ -1148,13 +1148,13 @@ async def _signed_up_again(league: SeasonLeague) -> None:
 async def test_a_driver_moved_on_before_their_gone_channel_is_found_is_not_ended_again(
     tmp_path, moved_on, state,
 ):
-    """Kimi awaits approval, his signup channel 6405 deleted. Before the ending of his signup for
+    """Kevin awaits approval, his signup channel 6405 deleted. Before the ending of his signup for
     the gone channel is asked, he has withdrawn, or left the server (his wizard's row gone with
     him), or signed up again and is awaiting approval with a new channel 6500. The ending is not
     due: nothing is saved, he stays where he is, and nothing is written to the log channel."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     await moved_on(league)
     wizard = await _wizard(league)
 
@@ -1169,10 +1169,10 @@ async def test_a_driver_moved_on_before_their_gone_channel_is_found_is_not_ended
 
 
 async def test_ending_a_signup_whose_channel_is_gone_cannot_be_discarded(tmp_path):
-    """Kimi awaits approval, his signup channel 6405 deleted, and the ending of his signup for
+    """Kevin awaits approval, his signup channel 6405 deleted, and the ending of his signup for
     the gone channel is asked with his name already found, so its jobs are `end` and, after it,
     `disarm_timers`. Its save
-    fails, stopping the league lane there. A league admin's Discard on it is refused, saying Kimi
+    fails, stopping the league lane there. A league admin's Discard on it is refused, saying Kevin
     would be left awaiting approval with no signup channel and no review panel, and the season's
     placements could not be confirmed; he is still awaiting approval and the queue stays stopped.
     Once the fault is lifted, a Retry ends his signup: he is Not Signed Up, his wizard ended, and
@@ -1180,7 +1180,7 @@ async def test_ending_a_signup_whose_channel_is_gone_cannot_be_discarded(tmp_pat
     signup channel was gone."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     await refuse_the_job(league.db_path, END_KIND, "end", True)
 
     assert await _ask_channel_gone(league) is not None
@@ -1209,13 +1209,13 @@ async def test_ending_a_signup_whose_channel_is_gone_cannot_be_discarded(tmp_pat
 
 
 async def test_a_driver_whose_signup_ended_for_a_gone_channel_may_sign_up_again(tmp_path):
-    """Kimi's signup ended because his signup channel 6405 was gone when his review panel was due;
+    """Kevin's signup ended because his signup channel 6405 was gone when his review panel was due;
     his wizard still names 6405. He presses Sign Up and the queue runs: the old channel is found
     gone, a new channel 6500 is created, he is part-way through signing up in it, and the league
     lane is not stopped."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     await _ask_channel_gone(league)
     await run_queue(league.bot)
     assert await _driver_state(league) == "NOT_SIGNED_UP"
@@ -1236,7 +1236,7 @@ async def test_a_driver_whose_signup_ended_for_a_gone_channel_may_sign_up_again(
 async def test_a_channel_gone_ending_is_not_due_once_the_driver_is_no_longer_signing_up(
     tmp_path, state,
 ):
-    """Kimi's signup has ended: he is Not Signed Up (it expired) or Unassigned (he was approved),
+    """Kevin's signup has ended: he is Not Signed Up (it expired) or Unassigned (he was approved),
     his wizard ended but still naming his signup channel 6405, which is then deleted. The ending
     of his signup for a deleted channel is asked, as the bot sees the channel go. It is not due:
     no change is taken up, he stays where he is, his wizard is untouched and nothing is written
@@ -1253,12 +1253,12 @@ async def test_a_channel_gone_ending_is_not_due_once_the_driver_is_no_longer_sig
         "UPDATE signup_wizard_records SET wizard_state = 'UNENGAGED' WHERE discord_user_id = ?",
         str(SIGNING_UP),
     )
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     wizard = await _wizard(league)
 
     asked = await ask_channel_gone(
-        league.bot.change_queue, user_id=str(SIGNING_UP), channel_id=KIMI_CHANNEL,
-        named=KIMI_NAMED_IN_PAYLOAD, found=DELETED,
+        league.bot.change_queue, user_id=str(SIGNING_UP), channel_id=KEVIN_CHANNEL,
+        named=KEVIN_NAMED_IN_PAYLOAD, found=DELETED,
     )
     await run_queue(league.bot)
 
@@ -1270,7 +1270,7 @@ async def test_a_channel_gone_ending_is_not_due_once_the_driver_is_no_longer_sig
 
 
 async def test_an_answer_typed_before_the_24_hours_counts_though_it_runs_after(tmp_path):
-    """Kimi was last active 23 hours and 59 minutes ago. He types his nationality, which waits
+    """Kevin was last active 23 hours and 59 minutes ago. He types his nationality, which waits
     its turn on his lane; two minutes later, his 24 hours run out and the timer asks for his
     signup's expiry. When the queue runs, after the 24 hours, the answer counts: he is still
     Pending Signup Completion, no expiry notice is posted, his channel is not locked and no
@@ -1280,9 +1280,9 @@ async def test_an_answer_typed_before_the_24_hours_counts_though_it_runs_after(t
 
     league = await _league(tmp_path)
     await _idle(league, SIGNING_UP, league.clock.now - timedelta(hours=23, minutes=59))
-    kimi = league._member(SIGNING_UP)
-    kimi.bot = False
-    answer = typed_message(league.channel(KIMI_CHANNEL), kimi, "British",
+    kevin = league._member(SIGNING_UP)
+    kevin.bot = False
+    answer = typed_message(league.channel(KEVIN_CHANNEL), kevin, "British",
                            created_at=league.clock.now)
     answer.guild = league.guild
     league.bot.wizard_service.get_wizard_by_channel = AsyncMock(
@@ -1305,7 +1305,7 @@ async def test_an_answer_typed_before_the_24_hours_counts_though_it_runs_after(t
 async def test_a_timer_that_fires_before_the_24_hours_since_the_last_answer_ends_nothing(
     tmp_path,
 ):
-    """Kimi answered 23 hours ago, and a timer armed earlier fires now. The expiry it asks is
+    """Kevin answered 23 hours ago, and a timer armed earlier fires now. The expiry it asks is
     found not due: when the queue runs he is still Pending Signup Completion, told nothing, his
     channel not locked and no deletion armed."""
     league = await _league(tmp_path)
@@ -1322,14 +1322,14 @@ async def test_a_timer_that_fires_before_the_24_hours_since_the_last_answer_ends
 
 @pytest.mark.parametrize("naive", [False, True], ids=["with a zone", "without a zone"])
 async def test_a_restart_asks_the_expiry_of_each_lapsed_signup(tmp_path, naive):
-    """The bot starts again, its queue's clock two days ahead of the host's. Kimi was last active
+    """The bot starts again, its queue's clock two days ahead of the host's. Kevin was last active
     25 hours before the queue's clock, a second driver (115) 23 hours before it, both part-way
     through signing up, each time stored with its zone or, as in older rows, without one (read as
     UTC). Recovering the wizards (signup's catch-up, handed the bot and the queue) judges the 24
-    hours by the queue's clock, not the host's: it asks the queue for Kimi's `signup.end` as the
+    hours by the queue's clock, not the host's: it asks the queue for Kevin's `signup.end` as the
     bot, on the league lane, before the queue starts, asks nothing for the second driver, and
     arms no 24-hour timer for either, the second's own timer still standing in the scheduler.
-    When the queue runs Kimi is Not Signed Up and told his signup expired; the second driver is
+    When the queue runs Kevin is Not Signed Up and told his signup expired; the second driver is
     still signing up."""
     league = await _league(tmp_path)
     league.clock.advance(days=2)
@@ -1359,7 +1359,7 @@ async def test_a_restart_asks_the_expiry_of_each_lapsed_signup(tmp_path, naive):
 
 
 async def test_expiry_is_not_due_while_signup_is_off(tmp_path):
-    """Kimi is part-way through signing up, last active 24 hours and a minute ago, and the
+    """Kevin is part-way through signing up, last active 24 hours and a minute ago, and the
     signup module is off. His 24-hour timer fires and the queue runs: the expiry is not due. He
     is still Pending Signup Completion, his channel is not told his signup expired, his typing
     there is not revoked and no deletion of the channel is armed."""
@@ -1380,13 +1380,13 @@ async def test_expiry_is_not_due_while_signup_is_off(tmp_path):
 # A rejection (C78)
 # ---------------------------------------------------------------------------
 
-#: The league manager reviewing Kimi's signup, and the reason they type after Reject.
+#: The league manager reviewing Kevin's signup, and the reason they type after Reject.
 REVIEWER = 77
 REASON = "Lap time not credible"
 
 
 def _rejected(league: SeasonLeague) -> list[str]:
-    return [text for text in league.channel(KIMI_CHANNEL).texts if "rejected" in text.lower()]
+    return [text for text in league.channel(KEVIN_CHANNEL).texts if "rejected" in text.lower()]
 
 
 def _said_to(press: Any) -> str:
@@ -1398,11 +1398,11 @@ def _said_to(press: Any) -> str:
 
 
 async def test_a_reject_reason_is_deleted_and_the_signup_ended_as_jobs(tmp_path):
-    """Kimi's signup awaits approval, his signup channel (6405) standing. Manager 77 has pressed
+    """Kevin's signup awaits approval, his signup channel (6405) standing. Manager 77 has pressed
     Reject on the review panel, which waits for the reason (the press deferred and parked as the
-    button parks it), and types "Lap time not credible" in Kimi's channel. The reason is not
+    button parks it), and types "Lap time not credible" in Kevin's channel. The reason is not
     deleted at once. A `signup.end` change is asked on the league lane through the stored press;
-    when the queue runs Kimi is Not Signed Up, and it asks back a `signup.closing` change on his
+    when the queue runs Kevin is Not Signed Up, and it asks back a `signup.closing` change on his
     lane, whose `delete_reason` deletes the manager's message before `signup_notice` tells the
     channel the signup was rejected, giving the reason. His typing is revoked, the channel's
     deletion armed a day on, and the manager is told the signup was rejected."""
@@ -1412,17 +1412,17 @@ async def test_a_reject_reason_is_deleted_and_the_signup_ended_as_jobs(tmp_path)
 
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
     manager = league._member(REVIEWER)
     manager.bot = False
     press = member_interaction(league.bot, user=manager)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
+    press.channel_id = KEVIN_CHANNEL
     await press.response.defer(ephemeral=True)
     # The acknowledgement of a deferred press is its first follow-up, and editing that message is
     # editing the press's original response, as Discord has it.
     press.followup.send.return_value = MagicMock(edit=press.edit_original_response)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": "reject",
         "discord_user_id": str(SIGNING_UP),
         "actor": manager,
@@ -1430,7 +1430,7 @@ async def test_a_reject_reason_is_deleted_and_the_signup_ended_as_jobs(tmp_path)
         "interaction": press,
         "followup": press.followup,
     }
-    reason = typed_message(league.channel(KIMI_CHANNEL), manager, REASON,
+    reason = typed_message(league.channel(KEVIN_CHANNEL), manager, REASON,
                            created_at=league.clock.now)
     reason.guild = league.guild
     try:
@@ -1446,7 +1446,7 @@ async def test_a_reject_reason_is_deleted_and_the_signup_ended_as_jobs(tmp_path)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
     [closing] = await _changes_of(league, CLOSING_KIND)
-    assert _lane(closing) == KIMI_LANE
+    assert _lane(closing) == KEVIN_LANE
     assert _in_order(await _job_names(league, CLOSING_KIND), ["delete_reason", "signup_notice"])
     assert reason.gone
     told = _rejected(league)
@@ -1466,7 +1466,7 @@ DELETE_KIND = "signup.channel.delete"
 
 
 async def _held_after_signup(league: SeasonLeague, user_id: int = SIGNING_UP,
-                             cid: int = KIMI_CHANNEL) -> Any:
+                             cid: int = KEVIN_CHANNEL) -> Any:
     """Driver *user_id*'s signup has ended (Not Signed Up), their signup channel *cid* held,
     read-only, its wizard's row naming it; gives the channel."""
     await league.write(
@@ -1483,7 +1483,7 @@ async def _held_after_signup(league: SeasonLeague, user_id: int = SIGNING_UP,
 
 
 async def test_the_24_hour_deletion_is_a_job_and_a_refused_one_stops_the_queue(tmp_path):
-    """Kimi's signup ended a day ago and his signup channel (6405) is held. Its 24-hour timer
+    """Kevin's signup ended a day ago and his signup channel (6405) is held. Its 24-hour timer
     fires and asks `signup.channel.delete`; Discord refuses to delete the channel. The turns in
     his channel stop at `delete_channel`, the channel and his wizard's row standing. Once
     Discord allows it, Retry deletes the channel, and the job's record deletes the row."""
@@ -1497,22 +1497,22 @@ async def test_the_24_hour_deletion_is_a_job_and_a_refused_one_stops_the_queue(t
     await _timer_callback(league, DELETE_TIMER)(str(SIGNING_UP))
     await run_queue(league.bot)
 
-    job = await stopped_job(league.db_path, KIMI_LANE)
+    job = await stopped_job(league.db_path, KEVIN_LANE)
     assert job is not None and job["name"] == "delete_channel"
     assert await _wizard(league) is not None
 
     held.delete = AsyncMock(return_value=None)
-    await retry_job(league.bot, lane=KIMI_LANE)
+    await retry_job(league.bot, lane=KEVIN_LANE)
 
     held.delete.assert_awaited_once()
     assert await _wizard(league) is None
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
 
 
 async def test_the_24_hour_deletion_runs_on_the_driver_s_lane_and_a_refusal_stops_only_it(
     tmp_path,
 ):
-    """Kimi's signup channel (6405) is held. Its 24-hour timer fires: the `signup.channel.delete`
+    """Kevin's signup channel (6405) is held. Its 24-hour timer fires: the `signup.channel.delete`
     change is asked as the bot on the lane of his channel, not the league's. Discord refuses the
     deletion: his lane stops, and the league lane does not."""
     league = await _league(tmp_path)
@@ -1524,26 +1524,26 @@ async def test_the_24_hour_deletion_runs_on_the_driver_s_lane_and_a_refusal_stop
     await _timer_callback(league, DELETE_TIMER)(str(SIGNING_UP))
 
     [change] = await _changes_of(league, DELETE_KIND)
-    assert (_lane(change), change["origin"]) == (KIMI_LANE, "BOT")
+    assert (_lane(change), change["origin"]) == (KEVIN_LANE, "BOT")
 
     await run_queue(league.bot)
 
-    assert await stopped_job(league.db_path, KIMI_LANE) is not None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is not None
     assert await stopped_job(league.db_path, "league") is None
-    assert league.channel(KIMI_CHANNEL) is held
+    assert league.channel(KEVIN_CHANNEL) is held
 
 
 async def test_a_held_channel_due_while_down_is_deleted_on_start(tmp_path):
-    """Kimi presses Cancel Signup part-way through signing up and the queue runs: his signup
+    """Kevin presses Cancel Signup part-way through signing up and the queue runs: his signup
     channel (6405) is held for 24 hours. Twenty-three hours on, its deletion is asked early (its
     timer fired before its time) and the queue runs: the deletion is not yet due, and the channel
     and his wizard's row stand. The bot is then down past the 24 hours and starts again, the
     queue's clock 25 hours after the withdrawal: signup's start-up steps, run in its turn of the
-    start-up sweep with signup on, ask `signup.channel.delete` of Kimi's channel, as the bot, on
+    start-up sweep with signup on, ask `signup.channel.delete` of Kevin's channel, as the bot, on
     his channel's lane, and when the queue runs the channel is deleted and his wizard's row with
     it."""
     league = await _mid_signup(tmp_path)
-    held = league.channel(KIMI_CHANNEL)
+    held = league.channel(KEVIN_CHANNEL)
     await _press_cancel(league)
     await run_queue(league.bot)
 
@@ -1560,7 +1560,7 @@ async def test_a_held_channel_due_while_down_is_deleted_on_start(tmp_path):
 
     asked = await _changes_of(league, DELETE_KIND)
     assert len(asked) == asked_before + 1
-    assert (_lane(asked[-1]), asked[-1]["origin"]) == (KIMI_LANE, "BOT")
+    assert (_lane(asked[-1]), asked[-1]["origin"]) == (KEVIN_LANE, "BOT")
 
     await run_queue(league.bot)
 
@@ -1569,13 +1569,13 @@ async def test_a_held_channel_due_while_down_is_deleted_on_start(tmp_path):
 
 
 async def test_a_held_channel_is_deleted_while_signup_is_off(tmp_path):
-    """Kimi presses Cancel Signup part-way through signing up and the queue runs: his signup
+    """Kevin presses Cancel Signup part-way through signing up and the queue runs: his signup
     channel (6405) is told his signup was withdrawn and held for 24 hours. The signup module is
     then switched off. A day on, the channel's deletion timer fires and the queue runs: the
     channel is deleted on time though signup is off, the one piece of signup's work that runs
     while it is off, and nothing more is posted in it first."""
     league = await _mid_signup(tmp_path)
-    held = league.channel(KIMI_CHANNEL)
+    held = league.channel(KEVIN_CHANNEL)
     await _press_cancel(league)
     await run_queue(league.bot)
     posted = list(held.texts)
@@ -1591,7 +1591,7 @@ async def test_a_held_channel_is_deleted_while_signup_is_off(tmp_path):
 
 
 async def test_a_held_channel_due_while_signup_is_off_is_deleted_on_start(tmp_path):
-    """Kimi presses Cancel Signup part-way through signing up and the queue runs: his signup
+    """Kevin presses Cancel Signup part-way through signing up and the queue runs: his signup
     channel (6405) is told his signup was withdrawn and held for 24 hours. The signup module is
     then switched off, and the channel's deletion timer is lost (it never fires). The bot is down
     past the 24 hours and starts again, the queue's clock 25 hours after the withdrawal, signup
@@ -1599,7 +1599,7 @@ async def test_a_held_channel_due_while_signup_is_off_is_deleted_on_start(tmp_pa
     runs the channel is deleted and his wizard's row with it. Nothing more is posted in the
     channel, and the sweep reports no failure to the log channel."""
     league = await _mid_signup(tmp_path)
-    held = league.channel(KIMI_CHANNEL)
+    held = league.channel(KEVIN_CHANNEL)
     await _press_cancel(league)
     await run_queue(league.bot)
     posted = list(held.texts)
@@ -1619,7 +1619,7 @@ CORRECTING = SIGNING_UP + 20
 
 
 async def test_a_restart_while_signup_is_off_ends_releases_and_expires_no_signup(tmp_path):
-    """The signup module is off and the bot starts again. Kimi is part-way through signing up,
+    """The signup module is off and the bot starts again. Kevin is part-way through signing up,
     last active 25 hours ago, and his signup channel (6405) was deleted while the bot was down; a
     second driver (115) is part-way through signing up, last active 25 hours ago, his channel
     standing; a third (125) is parked awaiting a correction choice. Signup's start-up steps run in
@@ -1631,7 +1631,7 @@ async def test_a_restart_while_signup_is_off_ends_releases_and_expires_no_signup
     idle_since = league.clock.now - timedelta(hours=25)
     await _idle(league, SIGNING_UP, idle_since)
     await _idle(league, OTHER, idle_since)
-    league.remove_channel(KIMI_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     await signing_up(league, CORRECTING, state="AWAITING_CORRECTION_PARAMETER")
     await league.write(
         "UPDATE signup_wizard_records SET wizard_state = 'UNENGAGED' WHERE discord_user_id = ?",
@@ -1660,8 +1660,8 @@ async def test_a_restart_while_signup_is_off_ends_releases_and_expires_no_signup
 # ---------------------------------------------------------------------------
 
 MEMBER_LEFT_KIND = "signup.member_left"
-#: A change of the test's own on Kimi's lane, standing for one of his turns.
-KIMI_TURN = "test.kimi_turn"
+#: A change of the test's own on Kevin's lane, standing for one of his turns.
+KEVIN_TURN = "test.kevin_turn"
 
 
 async def _leave(league: SeasonLeague, user_id: int = SIGNING_UP) -> None:
@@ -1673,8 +1673,8 @@ async def _leave(league: SeasonLeague, user_id: int = SIGNING_UP) -> None:
     await cog.on_member_remove(league._member(user_id))
 
 
-async def _kimi_signing_up(db: Any, _payload: dict[str, Any]) -> bool:
-    """The test turn's `conversation_open`: Kimi's wizard is still running."""
+async def _kevin_signing_up(db: Any, _payload: dict[str, Any]) -> bool:
+    """The test turn's `conversation_open`: Kevin's wizard is still running."""
     cursor = await db.execute(
         "SELECT 1 FROM signup_wizard_records WHERE discord_user_id = ? "
         "AND wizard_state != 'UNENGAGED'",
@@ -1684,7 +1684,7 @@ async def _kimi_signing_up(db: Any, _payload: dict[str, Any]) -> bool:
 
 
 def _stuck_turn(league: SeasonLeague) -> list[str]:
-    """Register `KIMI_TURN`, a change of the test's own on Kimi's lane: one job posting in his
+    """Register `KEVIN_TURN`, a change of the test's own on Kevin's lane: one job posting in his
     channel, which Discord refuses, its conversation read from his wizard's row. Gives the list
     each try that reaches Discord is noted in."""
     from leaguebot.framework.models.change import (
@@ -1707,21 +1707,21 @@ def _stuck_turn(league: SeasonLeague) -> list[str]:
         return Verdict.go()
 
     register(league.bot, ChangeType(
-        kind=KIMI_TURN,
+        kind=KEVIN_TURN,
         opening=(PlannedStep("post"),),
         steps={"post": Step("post", StepKind.ACT, act)},
         check=check,
-        key=lambda _payload: KIMI_TURN,
-        doing=lambda _payload: "Posting Kimi's next question",
+        key=lambda _payload: KEVIN_TURN,
+        doing=lambda _payload: "Posting Kevin's next question",
         outcome=lambda _ctx: "Posted.",
-        lane=lambda _payload: KIMI_LANE,
-        conversation_open=_kimi_signing_up,
+        lane=lambda _payload: KEVIN_LANE,
+        conversation_open=_kevin_signing_up,
     ))
     return tries
 
 
 async def test_a_member_leaving_ends_their_signup_and_deletes_the_channel_as_jobs(tmp_path):
-    """Kimi is part-way through signing up when he leaves the server. Nothing is deleted at once:
+    """Kevin is part-way through signing up when he leaves the server. Nothing is deleted at once:
     the listener asks the queue for `signup.member_left` as the bot, on the league lane (a member
     leaving counts as a command, A27). When the queue runs he is Not Signed Up, his signup channel
     is deleted and his wizard's row with it, and the log channel records that he left, naming
@@ -1738,41 +1738,41 @@ async def test_a_member_leaving_ends_their_signup_and_deletes_the_channel_as_job
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
-    assert league.order == [f"delete {KIMI_CHANNEL}"]
+    assert league.order == [f"delete {KEVIN_CHANNEL}"]
     assert await _wizard(league) is None
     assert any("left" in line.lower() and f"<@{SIGNING_UP}>" in line
                for line in league.bot.log_channel.sent)
 
 
 @pytest.mark.parametrize(("state", "record", "named"), [
-    pytest.param("UNASSIGNED", "live", "Lewis Hamilton", id="unassigned"),
-    pytest.param("ASSIGNED", "live", "Lewis Hamilton", id="assigned"),
-    pytest.param("ASSIGNED", None, "Lewis", id="assigned-no-signup-record"),
+    pytest.param("UNASSIGNED", "live", "Liam Lavoie", id="unassigned"),
+    pytest.param("ASSIGNED", "live", "Liam Lavoie", id="assigned"),
+    pytest.param("ASSIGNED", None, "Liam", id="assigned-no-signup-record"),
     pytest.param(
-        "ASSIGNED", "another-season-after", "Lewis Hamilton",
+        "ASSIGNED", "another-season-after", "Liam Lavoie",
         id="assigned-another-season-s-signup-saved-after",
     ),
 ])
 async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
     tmp_path, state, record, named,
 ):
-    """Lewis, approved or placed (*state*), leaves the server. The listener posts nothing itself:
+    """Liam, approved or placed (*state*), leaves the server. The listener posts nothing itself:
     it asks the queue for `signup.member_left`, whose check admits him, and its save writes the
     one line "Driver left server" naming him by the name he signed up under for the live season
-    ("Lewis Hamilton"), even where a signup of his for another season was saved after it under
-    another name, or by his Discord name ("Lewis") where he has no signup record, with his state.
+    ("Liam Lavoie"), even where a signup of his for another season was saved after it under
+    another name, or by his Discord name ("Liam") where he has no signup record, with his state.
     The save is the line alone: he keeps his state, no timer of his is disarmed and no channel is
     deleted."""
     league = await _league(tmp_path)
     await league.write(
-        "UPDATE driver_profiles SET current_state = ? WHERE discord_user_id = ?", state, str(LEWIS)
+        "UPDATE driver_profiles SET current_state = ? WHERE discord_user_id = ?", state, str(LIAM)
     )
     if record is None:
-        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(LEWIS))
+        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(LIAM))
     else:
         await league.write(
-            "UPDATE signup_records SET server_display_name = 'Lewis Hamilton' "
-            "WHERE discord_user_id = ?", str(LEWIS),
+            "UPDATE signup_records SET server_display_name = 'Liam Lavoie' "
+            "WHERE discord_user_id = ?", str(LIAM),
         )
     if record == "another-season-after":
         await league.write(
@@ -1782,11 +1782,11 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
         await league.write(
             "INSERT INTO signup_records (created_at, season_id, discord_user_id, "
             "server_display_name) VALUES ('2026-02-01T00:00:00+00:00', "
-            "?, ?, 'Lewis From Another Season')",
-            OTHER_SEASON, str(LEWIS),
+            "?, ?, 'Liam From Another Season')",
+            OTHER_SEASON, str(LIAM),
         )
 
-    await _leave(league, LEWIS)
+    await _leave(league, LIAM)
 
     assert not any("Driver left server" in line for line in league.bot.log_channel.sent)
 
@@ -1795,17 +1795,17 @@ async def test_a_placed_driver_leaving_writes_the_line_through_the_queue(
     [change] = await _changes_of(league, MEMBER_LEFT_KIND)
     assert (_lane(change), change["state"]) == ("league", "DONE")
     [line] = [line for line in league.bot.log_channel.sent if "Driver left server" in line]
-    assert f"Driver left server: **`{named}`** (`<@{LEWIS}>`) | state: {state}" in line
-    assert await _driver_state(league, LEWIS) == state
+    assert f"Driver left server: **`{named}`** (`<@{LIAM}>`) | state: {state}" in line
+    assert await _driver_state(league, LIAM) == state
     assert [call.args for call in league.bot.scheduler_service.disarm.call_args_list
-            if str(LEWIS) in call.args] == []
+            if str(LIAM) in call.args] == []
     assert league.order == []
 
 
 async def test_a_member_leaving_whose_signup_record_cannot_be_read_stops_the_league_lane(
     tmp_path, monkeypatch
 ):
-    """Kimi, part-way through signing up, leaves the server, and his signup record cannot be read
+    """Kevin, part-way through signing up, leaves the server, and his signup record cannot be read
     for the line's name. The job that reads it stops the league lane, as any job's fault does,
     rather than write the line under his id: he is still Pending Signup Completion, his channel
     stands, and no line says he left."""
@@ -1827,7 +1827,7 @@ async def test_a_member_leaving_whose_signup_record_cannot_be_read_stops_the_lea
 
 
 async def test_a_save_that_fails_keeps_the_driver_s_timers(tmp_path, monkeypatch):
-    """Kimi, part-way through signing up, leaves the server, and the database fails as the
+    """Kevin, part-way through signing up, leaves the server, and the database fails as the
     queue saves his leaving. The save is rolled back whole, so his timers are kept with it: his
     24 hours of inactivity and his channel's deletion are not disarmed, the league lane stops at
     the save's job, he is still Pending Signup Completion and his channel stands (D5: a timer is
@@ -1855,7 +1855,7 @@ async def test_a_save_that_fails_keeps_the_driver_s_timers(tmp_path, monkeypatch
 async def test_a_member_leaving_while_the_queue_is_stopped_keeps_their_channel_until_it_clears(
     tmp_path,
 ):
-    """The league lane is stopped at a job Discord refuses when Kimi, part-way through signing
+    """The league lane is stopped at a job Discord refuses when Kevin, part-way through signing
     up, leaves the server. His leaving waits behind the stop: his signup channel stands, he is
     still Pending Signup Completion and his wizard's row is kept. Once Retry clears the stop, the
     queue runs on: his channel is deleted, he is Not Signed Up and his wizard's row is gone."""
@@ -1876,13 +1876,13 @@ async def test_a_member_leaving_while_the_queue_is_stopped_keeps_their_channel_u
     holder["fail"] = False
     await retry_job(league.bot, lane="league")
 
-    assert league.order == [f"delete {KIMI_CHANNEL}"]
+    assert league.order == [f"delete {KEVIN_CHANNEL}"]
     assert await _driver_state(league) == "NOT_SIGNED_UP"
     assert await _wizard(league) is None
 
 
 async def test_a_member_leaving_ends_the_conversation_its_stopped_turn_left_stopped(tmp_path):
-    """One of Kimi's turns is stopped on his own lane, at a post in his signup channel Discord
+    """One of Kevin's turns is stopped on his own lane, at a post in his signup channel Discord
     refuses, when he leaves the server. The league's `signup.member_left` runs regardless: he is
     Not Signed Up and his channel deleted, and the league lane is not stopped. His stopped turn
     stays stopped, the same job (decision 24, "Left stopped"). An admin's Retry on his lane then
@@ -1893,26 +1893,26 @@ async def test_a_member_leaving_ends_the_conversation_its_stopped_turn_left_stop
     await _idle(league, SIGNING_UP, league.clock.now)
     tries = _stuck_turn(league)
     await league.bot.change_queue.ask(
-        KIMI_TURN, {}, interaction=member_interaction(league.bot), what="Kimi's turn",
+        KEVIN_TURN, {}, interaction=member_interaction(league.bot), what="Kevin's turn",
     )
     await run_queue(league.bot)
-    job = await stopped_job(league.db_path, KIMI_LANE)
+    job = await stopped_job(league.db_path, KEVIN_LANE)
     assert job is not None and job["name"] == "post"
 
     await _leave(league)
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
-    assert league.order == [f"delete {KIMI_CHANNEL}"]
+    assert league.order == [f"delete {KEVIN_CHANNEL}"]
     assert await stopped_job(league.db_path, "league") is None
-    still = await stopped_job(league.db_path, KIMI_LANE)
+    still = await stopped_job(league.db_path, KEVIN_LANE)
     assert still is not None and still["id"] == job["id"]
 
     tried = len(tries)
-    await retry_job(league.bot, lane=KIMI_LANE)
+    await retry_job(league.bot, lane=KEVIN_LANE)
 
     assert len(tries) == tried
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
 
 
 # ---------------------------------------------------------------------------
@@ -1921,7 +1921,7 @@ async def test_a_member_leaving_ends_the_conversation_its_stopped_turn_left_stop
 
 
 async def test_a_withdrawal_disarms_the_signup_s_24_hours_and_writes_one_withdrawn_line(tmp_path):
-    """Kimi presses Cancel Signup part-way through signing up and the queue runs. His 24-hour
+    """Kevin presses Cancel Signup part-way through signing up and the queue runs. His 24-hour
     inactivity timer is disarmed, so it cannot later fire against a driver who has withdrawn,
     and the log channel holds exactly one line saying his signup was withdrawn, naming him."""
     league = await _mid_signup(tmp_path)
@@ -1937,7 +1937,7 @@ async def test_a_withdrawal_disarms_the_signup_s_24_hours_and_writes_one_withdra
 
 
 async def test_a_signup_s_end_looks_the_driver_up_before_its_save_not_in_it(tmp_path, monkeypatch):
-    """Kimi presses Cancel Signup and the queue runs. The driver is named by a job of his own
+    """Kevin presses Cancel Signup and the queue runs. The driver is named by a job of his own
     (`name_driver`) before `end`, with the queue's write lock not held, so the save that ends the
     signup waits on no second connection (architecture.md, "The database"); the line it writes
     still names him."""
@@ -1963,7 +1963,7 @@ async def test_a_signup_s_end_looks_the_driver_up_before_its_save_not_in_it(tmp_
 
 
 async def test_an_expiry_for_a_driver_who_has_since_submitted_changes_nothing(tmp_path):
-    """Kimi was last active 25 hours ago, but has since given his last answer: his signup awaits
+    """Kevin was last active 25 hours ago, but has since given his last answer: his signup awaits
     a manager's approval and his wizard is parked. His 24-hour timer fires and the queue runs.
     He is still Pending Admin Approval: no expiry notice is posted, his channel is not locked and
     no deletion is armed."""
@@ -1991,7 +1991,7 @@ async def test_an_expiry_for_a_driver_who_has_since_submitted_changes_nothing(tm
 async def test_a_restart_asks_no_expiry_of_a_signup_already_ended_or_waiting_on_a_manager(
     tmp_path,
 ):
-    """The bot starts again, a day and more after two signups stopped moving. Kimi's ended
+    """The bot starts again, a day and more after two signups stopped moving. Kevin's ended
     (withdrawn, lapsed or returned by a close): he is Not Signed Up, his wizard parked. The
     second driver (115) gave his last answer and waits on a manager: Pending Admin Approval, his
     wizard parked. Recovering the wizards asks no expiry of either and arms neither's 24-hour
@@ -2015,13 +2015,13 @@ async def test_a_restart_asks_no_expiry_of_a_signup_already_ended_or_waiting_on_
 
     assert await _changes_of(league, END_KIND) == []
     assert _armed(league, INACTIVITY_TIMER) == []
-    assert league.channel(KIMI_CHANNEL).texts == []
+    assert league.channel(KEVIN_CHANNEL).texts == []
     assert league.channel(SIGNUP_CHANNEL_BASE + OTHER).texts == []
 
 
 @pytest.mark.parametrize("state", ["PENDING_ADMIN_APPROVAL", "AWAITING_CORRECTION_PARAMETER"])
 async def test_a_member_leaving_while_waiting_on_a_manager_is_cleaned_up_too(tmp_path, state):
-    """Kimi has given his last answer, his wizard parked, and waits on a manager: his signup is
+    """Kevin has given his last answer, his wizard parked, and waits on a manager: his signup is
     awaiting approval, or a manager has asked him to correct an answer and he has not yet been
     told which. He leaves the server and the queue runs. He is Not Signed Up, his signup channel
     is deleted and his wizard's row with it, as for a driver part-way through the questions."""
@@ -2040,15 +2040,15 @@ async def test_a_member_leaving_while_waiting_on_a_manager_is_cleaned_up_too(tmp
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
-    assert league.order == [f"delete {KIMI_CHANNEL}"]
+    assert league.order == [f"delete {KEVIN_CHANNEL}"]
     assert await _wizard(league) is None
 
 
 @pytest.mark.parametrize("approved", [False, True], ids=["never signed up", "approved"])
 async def test_a_member_leaving_with_no_signup_in_progress_is_left_alone(tmp_path, approved):
-    """A member leaves the server with no signup in progress: Kimi, who never signed up, or a
+    """A member leaves the server with no signup in progress: Kevin, who never signed up, or a
     driver (106) whose signup was approved and who is Unassigned. The listener asks
-    `signup.member_left` all the same. When the queue runs, Kimi's is dropped as no longer due
+    `signup.member_left` all the same. When the queue runs, Kevin's is dropped as no longer due
     and writes no line; the approved driver's is done, and writes only the one "Driver left
     server" line. No driver state is written or changed, no channel is deleted, and no signup
     or wizard row is removed."""
@@ -2129,7 +2129,7 @@ async def _cancel_audits(league: SeasonLeague) -> list[dict[str, Any]]:
 
 
 def _cancelled(league: SeasonLeague) -> list[str]:
-    return [text for text in league.channel(KIMI_CHANNEL).texts if "cancelled" in text.lower()]
+    return [text for text in league.channel(KEVIN_CHANNEL).texts if "cancelled" in text.lower()]
 
 
 def _told_admin(submitted: Any) -> str:
@@ -2157,18 +2157,18 @@ def _refusal_lines(league: SeasonLeague) -> list[str]:
 async def test_a_manager_s_cancellation_ends_the_signup_tells_the_driver_and_holds_the_channel(
     tmp_path, state, reason,
 ):
-    """Kimi's signup is under way at *state*, his signup channel (6405) standing. League manager
-    Admin (77) runs `/signup cancel` of Kimi and submits the form with *reason* (or none). When
-    the queue runs, Kimi is Not Signed Up and his wizard ended; a `signup.end` on the league lane
+    """Kevin's signup is under way at *state*, his signup channel (6405) standing. League manager
+    Admin (77) runs `/signup cancel` of Kevin and submits the form with *reason* (or none). When
+    the queue runs, Kevin is Not Signed Up and his wizard ended; a `signup.end` on the league lane
     asked back a `signup.closing` on his channel's lane; his channel is told once that Admin
     cancelled his signup, with the reason where one was given; his typing there is revoked, the
     channel's deletion armed a day on, and his 24-hour and correction-window timers disarmed. The
-    log channel holds one "Signup | Cancelled" line naming Admin and Kimi (and the reason); one
-    `SIGNUP_CANCEL` audit entry by Admin records Kimi, his state before and Not Signed Up after;
+    log channel holds one "Signup | Cancelled" line naming Admin and Kevin (and the reason); one
+    `SIGNUP_CANCEL` audit entry by Admin records Kevin, his state before and Not Signed Up after;
     and Admin is told the signup was cancelled."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state=state)
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
 
     submitted = await _cancel(league, reason)
     await run_queue(league.bot)
@@ -2177,7 +2177,7 @@ async def test_a_manager_s_cancellation_ends_the_signup_tells_the_driver_and_hol
     assert (await _wizard(league))["wizard_state"] == "UNENGAGED"
     [end] = await _changes_of(league, END_KIND)
     [closing] = await _changes_of(league, CLOSING_KIND)
-    assert (_lane(end), _lane(closing)) == ("league", KIMI_LANE)
+    assert (_lane(end), _lane(closing)) == ("league", KEVIN_LANE)
     assert end["id"] < closing["id"]
     [told] = _cancelled(league)
     assert f"<@{SIGNING_UP}>" in told and "cancelled by **`Admin`**." in told
@@ -2240,14 +2240,14 @@ async def _signup_off_meanwhile(league: SeasonLeague) -> None:
     ],
 )
 async def test_a_cancellation_is_judged_again_when_its_turn_comes(tmp_path, meanwhile, state_after):
-    """Kimi's signup awaits review, his signup channel standing. Admin (77) runs `/signup cancel`
-    of Kimi and submits the form; before the queue runs, another manager approves Kimi
+    """Kevin's signup awaits review, his signup channel standing. Admin (77) runs `/signup cancel`
+    of Kevin and submits the form; before the queue runs, another manager approves Kevin
     (Unassigned), or the signup module is switched off. When the queue runs the cancellation is
-    refused: Admin is told why, one refusal line is written, Kimi stays as the meanwhile left him,
+    refused: Admin is told why, one refusal line is written, Kevin stays as the meanwhile left him,
     his channel is told nothing, and no audit entry is written."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
 
     submitted = await _cancel(league, CANCEL_REASON)
     await meanwhile(league)
@@ -2256,22 +2256,22 @@ async def test_a_cancellation_is_judged_again_when_its_turn_comes(tmp_path, mean
     assert "⛔" in _told_admin(submitted) and "✅" not in _told_admin(submitted)
     assert len(_refusal_lines(league)) == 1
     assert await _driver_state(league) == state_after
-    assert league.channel(KIMI_CHANNEL).texts == []
+    assert league.channel(KEVIN_CHANNEL).texts == []
     assert await _cancel_audits(league) == []
 
 
 async def test_a_cancellation_whose_signup_channel_is_gone_ends_the_signup_and_posts_nothing(
     tmp_path,
 ):
-    """Kimi is part-way through signing up, his wizard naming signup channel 6405, which has been
-    deleted from the server. Admin (77) runs `/signup cancel` of Kimi and submits the form. When
-    the queue runs, Kimi is Not Signed Up, one `SIGNUP_CANCEL` audit entry is written, Admin is
+    """Kevin is part-way through signing up, his wizard naming signup channel 6405, which has been
+    deleted from the server. Admin (77) runs `/signup cancel` of Kevin and submits the form. When
+    the queue runs, Kevin is Not Signed Up, one `SIGNUP_CANCEL` audit entry is written, Admin is
     told the signup was cancelled, no lane is left stopped, and nothing is posted apart from the
     cancellation's line in the log channel: no channel on the server, the interaction channel
-    included, is sent anything, and no channel is created in place of Kimi's."""
+    included, is sent anything, and no channel is created in place of Kevin's."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_SIGNUP_COMPLETION")
-    league.channels.pop(KIMI_CHANNEL)
+    league.channels.pop(KEVIN_CHANNEL)
     sends_before = [event for event in league.events if event[0] == "send"]
     interaction_before = list(league.bot.interaction_channel.sent)
 
@@ -2282,23 +2282,23 @@ async def test_a_cancellation_whose_signup_channel_is_gone_ends_the_signup_and_p
     assert len(await _cancel_audits(league)) == 1
     assert "✅ Signup cancelled." in _told_admin(submitted)
     assert await stopped_job(league.db_path, "league") is None
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
     assert [event for event in league.events if event[0] == "send"] == sends_before
     assert league.bot.interaction_channel.sent == interaction_before
-    assert KIMI_CHANNEL not in league.channels and league.created == []
+    assert KEVIN_CHANNEL not in league.channels and league.created == []
 
 
 async def test_signup_cancel_opens_a_one_field_form_and_asks_nothing_until_it_is_submitted(
     tmp_path,
 ):
-    """Kimi's signup awaits review, his signup channel (6405) standing. League manager Admin (77)
-    runs `/signup cancel` of Kimi and leaves the form unsubmitted. One form opens, holding one
+    """Kevin's signup awaits review, his signup channel (6405) standing. League manager Admin (77)
+    runs `/signup cancel` of Kevin and leaves the form unsubmitted. One form opens, holding one
     field alone: an optional, multi-line reason with a length limit. Nothing is asked of the queue,
-    and once it runs Kimi still awaits review, his channel is told nothing and no line is
+    and once it runs Kevin still awaits review, his channel is told nothing and no line is
     written: closing the form records nothing."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
 
     asked = await _ask_cancel(league)
     await run_queue(league.bot)
@@ -2311,7 +2311,7 @@ async def test_signup_cancel_opens_a_one_field_form_and_asks_nothing_until_it_is
     assert isinstance(form.reason.max_length, int)
     assert await change_rows(league.db_path) == []
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
-    assert league.channel(KIMI_CHANNEL).texts == []
+    assert league.channel(KEVIN_CHANNEL).texts == []
     assert league.bot.log_channel.sent == []
 
 
@@ -2334,7 +2334,7 @@ async def _unassigned(league: SeasonLeague) -> int:
 
 
 async def _assigned(_league: SeasonLeague) -> int:
-    return LEWIS
+    return LIAM
 
 
 @pytest.mark.parametrize(
@@ -2349,8 +2349,8 @@ async def _assigned(_league: SeasonLeague) -> int:
 async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_before_the_form(
     tmp_path, driver, state, names_driver_reject,
 ):
-    """Admin (77) runs `/signup cancel` of a member with no signup under way: Kimi Not Signed Up,
-    or with no driver profile at all; a driver approved and not yet placed (Unassigned); or Lewis,
+    """Admin (77) runs `/signup cancel` of a member with no signup under way: Kevin Not Signed Up,
+    or with no driver profile at all; a driver approved and not yet placed (Unassigned); or Liam,
     placed in a seat (Assigned). No form opens: Admin is told why, the approved-and-unplaced
     driver's refusal pointing to `/driver reject` and the placed driver's not, and naming the driver
     by their mention, which is not in code, so that it shows as the driver; and one refusal line
@@ -2375,8 +2375,8 @@ async def test_a_cancellation_of_a_driver_with_no_signup_in_progress_is_refused_
 
 
 async def _expiry_not_due_ahead(league: SeasonLeague) -> None:
-    """Kimi part-way through signing up, his last answer 24 hours and a minute ago: his timer
-    fires and his expiry, due as it is asked, is queued. Kimi's answer is then saved, so the
+    """Kevin part-way through signing up, his last answer 24 hours and a minute ago: his timer
+    fires and his expiry, due as it is asked, is queued. Kevin's answer is then saved, so the
     expiry will prove not due when its turn comes. The queue is not run."""
     await _idle(league, SIGNING_UP, league.clock.now - timedelta(hours=24, minutes=1))
     await _timer_callback(league, INACTIVITY_TIMER)(str(SIGNING_UP))
@@ -2388,10 +2388,10 @@ async def _expiry_not_due_ahead(league: SeasonLeague) -> None:
 
 
 async def _withdrawal_ahead(league: SeasonLeague) -> None:
-    """Kimi part-way through signing up, his channel standing, presses Cancel Signup. The queue
+    """Kevin part-way through signing up, his channel standing, presses Cancel Signup. The queue
     is not run."""
     await signing_up(league, SIGNING_UP, state="PENDING_SIGNUP_COMPLETION")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
     await _press_cancel(league)
 
 
@@ -2405,14 +2405,14 @@ async def _withdrawal_ahead(league: SeasonLeague) -> None:
 async def test_a_cancellation_asked_behind_an_expiry_that_proves_not_due_still_cancels(
     tmp_path, ahead, cancels,
 ):
-    """Kimi is part-way through signing up and another ending of his signup waits on the queue: his
+    """Kevin is part-way through signing up and another ending of his signup waits on the queue: his
     expiry, asked when his 24 hours ran out but due no longer, an answer of his having been saved
-    since, or his own withdrawal. Admin (77) runs `/signup cancel` of Kimi and submits the form; it
-    is queued, not refused as a repeat of the ending ahead. When the queue runs, Kimi is Not Signed
+    since, or his own withdrawal. Admin (77) runs `/signup cancel` of Kevin and submits the form; it
+    is queued, not refused as a repeat of the ending ahead. When the queue runs, Kevin is Not Signed
     Up. Behind the expiry, which proves not due, the cancellation goes ahead: one
     "Signup | Cancelled" line, one `SIGNUP_CANCEL` audit entry, his channel told once and Admin told
     it was cancelled. Behind the withdrawal, which ends the signup first, the cancellation is
-    refused by its own check as Kimi having no signup in progress: Admin is told so, one refusal
+    refused by its own check as Kevin having no signup in progress: Admin is told so, one refusal
     line is written, and no line, audit entry or notice of a cancellation follows."""
     league = await _league(tmp_path)
     await ahead(league)
@@ -2445,8 +2445,8 @@ async def test_a_cancellation_asked_behind_an_expiry_that_proves_not_due_still_c
 
 
 async def _reject_asked(league: SeasonLeague) -> Any:
-    """Manager 77 has pressed Reject on Kimi's review panel (the press deferred and parked as the
-    button parks it) and types "Lap time not credible" in Kimi's channel, which the review cog
+    """Manager 77 has pressed Reject on Kevin's review panel (the press deferred and parked as the
+    button parks it) and types "Lap time not credible" in Kevin's channel, which the review cog
     hears: a rejection is asked of the queue, which is not run. Gives the stored press."""
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
     from leaguebot.signup.services.signup_views import _PENDING_REASONS
@@ -2456,10 +2456,10 @@ async def _reject_asked(league: SeasonLeague) -> Any:
     manager.bot = False
     press = member_interaction(league.bot, user=manager)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
+    press.channel_id = KEVIN_CHANNEL
     await press.response.defer(ephemeral=True)
     press.followup.send.return_value = MagicMock(edit=press.edit_original_response)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": "reject",
         "discord_user_id": str(SIGNING_UP),
         "actor": manager,
@@ -2467,7 +2467,7 @@ async def _reject_asked(league: SeasonLeague) -> Any:
         "interaction": press,
         "followup": press.followup,
     }
-    reason = typed_message(league.channel(KIMI_CHANNEL), manager, REASON,
+    reason = typed_message(league.channel(KEVIN_CHANNEL), manager, REASON,
                            created_at=league.clock.now)
     reason.guild = league.guild
     try:
@@ -2498,17 +2498,17 @@ async def _signup_audits(league: SeasonLeague) -> list[str]:
 async def test_an_ending_asked_behind_another_that_ends_the_signup_is_refused_at_its_turn(
     tmp_path, first, second, refusal, audited, rejections, withdrawals,
 ):
-    """Kimi's signup awaits review, his signup channel (6405) standing. One ending of it is asked
-    and, before the queue runs, a second: manager 77 rejects it (typing the reason) and Kimi then
-    presses Cancel Signup; or Kimi presses Cancel Signup and 77 then types a Reject reason. The
+    """Kevin's signup awaits review, his signup channel (6405) standing. One ending of it is asked
+    and, before the queue runs, a second: manager 77 rejects it (typing the reason) and Kevin then
+    presses Cancel Signup; or Kevin presses Cancel Signup and 77 then types a Reject reason. The
     second is queued, never answered that it "has already been asked for". When the queue runs the
-    first ends the signup: Kimi is Not Signed Up, his channel gets the first's notice alone
+    first ends the signup: Kevin is Not Signed Up, his channel gets the first's notice alone
     (rejected, or withdrawn), and the first's audit entry alone is written. The second is refused by
-    its own check when its turn comes: Kimi is told his signup has already ended, or 77 that the
+    its own check when its turn comes: Kevin is told his signup has already ended, or 77 that the
     signup has moved on since they pressed Reject."""
     league = await _league(tmp_path)
     await signing_up(league, SIGNING_UP, state="PENDING_ADMIN_APPROVAL")
-    _held(league, KIMI_CHANNEL)
+    _held(league, KEVIN_CHANNEL)
 
     await first(league)
     press = await second(league)
@@ -2524,10 +2524,10 @@ async def test_an_ending_asked_behind_another_that_ends_the_signup_is_refused_at
 
 
 async def test_a_withdrawal_asked_behind_an_expiry_that_proves_not_due_goes_through(tmp_path):
-    """Kimi is part-way through signing up and his 24 hours have run out: his timer fires and his
+    """Kevin is part-way through signing up and his 24 hours have run out: his timer fires and his
     expiry is queued, then an answer of his is saved, so it is due no longer. Before the queue runs
-    Kimi presses Cancel Signup: the withdrawal is queued, never answered that it "has already been
-    asked for". When the queue runs the expiry proves not due and the withdrawal goes ahead: Kimi is
+    Kevin presses Cancel Signup: the withdrawal is queued, never answered that it "has already been
+    asked for". When the queue runs the expiry proves not due and the withdrawal goes ahead: Kevin is
     Not Signed Up, his channel is told once that he withdrew and never that his signup expired, and
     one `SIGNUP_WITHDRAW` audit entry is written."""
     league = await _league(tmp_path)

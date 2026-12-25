@@ -116,7 +116,7 @@ def test_a_position_that_is_not_a_whole_number_is_refused(position):
     assert "Position" in result
 
 
-@pytest.mark.parametrize("driver", ["Lewis", "notamention", "4242", "<@&4242>", ""])
+@pytest.mark.parametrize("driver", ["Liam", "notamention", "4242", "<@&4242>", ""])
 def test_a_driver_that_is_not_a_member_mention_is_refused(driver):
     """A role mention where a member should be is the mistake this catches — the two look
     almost identical and a role would silently become a driver id."""

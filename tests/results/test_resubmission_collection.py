@@ -68,7 +68,7 @@ from tests.support.teams import seed_team_instances
 
 AMENDED_ROUND = 20
 AMEND_CHANNEL = 8200
-QUALI_PASTE = "1, <@102>, FER, Soft, 1:19.000, N/A\n2, <@101>, FER, Soft, 1:19.500, +0.500"
+QUALI_PASTE = "1, <@102>, ECH, Soft, 1:19.000, N/A\n2, <@101>, ECH, Soft, 1:19.500, +0.500"
 
 
 def _paste_for(session: Any) -> str:
@@ -231,8 +231,8 @@ async def test_the_earlier_results_stand_until_the_last_session_is_in(tmp_path, 
 async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_results(
     tmp_path, monkeypatch,
 ):
-    """The stored race has Lewis under team 9999, the wrong team that made the manager
-    resubmit. Alex resubmits both sessions with Lewis under FER: neither paste is refused, and
+    """The stored race has Liam under team 9999, the wrong team that made the manager
+    resubmit. Alex resubmits both sessions with Liam under ECH: neither paste is refused, and
     the swap goes through, since agreement is checked against the resubmission alone."""
     league = await _reviewing(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
@@ -259,8 +259,8 @@ async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_re
 async def test_a_team_disagreement_within_the_resubmission_is_refused(
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
-    """Lewis is a reserve, so no seat pins his team: only the qualifying just typed does, under
-    FER. The race typed with him under MCL is refused, saying where he was recorded, and only
+    """Liam is a reserve, so no seat pins his team: only the qualifying just typed does, under
+    ECH. The race typed with him under GLF is refused, saying where he was recorded, and only
     the qualifying is held. The refusal names that session as the round does (#720): "in
     Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint round."""
     league = await _reviewing(tmp_path, monkeypatch)
@@ -273,17 +273,17 @@ async def test_a_team_disagreement_within_the_resubmission_is_refused(
             division_driver_ids={101, 102}, team_of_role={}, reserve_team_role_id=None,
             driver_team_map={102: 3001}, reserve_driver_ids={101},
             team_names={3001: "Team 3001", 3002: "Team 3002"},
-            team_of_shorthand={"fer": 3001, "mcl": 3002},
+            team_of_shorthand={"ech": 3001, "glf": 3002},
         )),
     )
     await _press_resubmit(league)
     await _type(league, QUALI_PASTE)
 
-    await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, MCL"))
+    await _type(league, RACE_PASTE.replace("<@101>, ECH", "<@101>, GLF"))
 
     refusal = (
         f"Row 2: driver <@101> was recorded under **Team 3001** in {recorded_in} of this round, "
-        "but is submitted here as MCL."
+        "but is submitted here as GLF."
     )
     assert any(refusal in text for text in _texts(league))
     qualifying = get_sessions_for_format(RoundFormat[round_format])[0]

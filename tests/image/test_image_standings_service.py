@@ -66,7 +66,7 @@ def _drivers_drawing(**overrides):
         round_number=4,
         result_status="FINAL",
         snapshots=[_driver(1, 1, 50), _driver(2, 2, 30)],
-        display_names={1: "Verstappen", 2: "Hamilton"},
+        display_names={1: "Moretti", 2: "Lavoie"},
         team_names={1: "Apex Racing", 2: "Meridian GP"},
         movements={1: None, 2: None},
     )
@@ -239,7 +239,7 @@ def test_entries_are_ordered_by_the_position_the_standings_recorded():
 
 def test_a_driver_name_comes_from_the_person_convention():
     drawing = _drivers_drawing()
-    assert [e.driver_name for e in drawing.entries] == ["Verstappen", "Hamilton"]
+    assert [e.driver_name for e in drawing.entries] == ["Moretti", "Lavoie"]
 
 
 def test_the_drivers_graphic_draws_the_team_seating_the_driver_now():
@@ -454,12 +454,12 @@ def test_a_seated_driver_takes_their_seat_ordinal():
         rounds=[RoundHeading(ordinal=1, number="1")],
         round_session_results={1: {"FEATURE_RACE": [_race(501, 10, 1)]}},
         team_seat_assignments={10: {501: 2}},
-        driver_display_names={501: "Verstappen"},
+        driver_display_names={501: "Moretti"},
     )
     cars = drawing.entries[0].cells[1].cars
     assert set(cars) == {2}
     name, sessions = cars[2]
-    assert name == "Verstappen"
+    assert name == "Moretti"
     assert {suffix: cell.text for suffix, cell in sessions.items()} == {
         "sprint_qualifying_result": "",
         "sprint_race_result": "",
@@ -483,13 +483,13 @@ def test_a_non_seated_driver_takes_the_lowest_free_car():
         rounds=[RoundHeading(ordinal=1, number="1")],
         round_session_results={1: {"FEATURE_RACE": [_race(501, 10, 1), _race(999, 10, 2)]}},
         team_seat_assignments={10: {501: 2}},
-        driver_display_names={501: "Verstappen", 999: "Reserve Driver"},
+        driver_display_names={501: "Moretti", 999: "Reserve Driver"},
     )
     cars = drawing.entries[0].cells[1].cars
     # Seat 2 is taken by its seated driver; the non-seated substitute takes car 1, the
     # lowest ordinal no seated driver occupies.
     assert cars[1][0] == "Reserve Driver"
-    assert cars[2][0] == "Verstappen"
+    assert cars[2][0] == "Moretti"
 
 
 def test_a_car_nobody_drove_is_absent_from_the_cells():
@@ -583,7 +583,7 @@ def test_a_constructors_car_carries_the_same_highlight_as_the_drivers_cell():
         rounds=[RoundHeading(ordinal=1, number="1")],
         round_session_results={1: {"FEATURE_RACE": [_race(501, 10, 3, points=15, fl_bonus=2)]}},
         team_seat_assignments={10: {501: 1}},
-        driver_display_names={501: "Verstappen"},
+        driver_display_names={501: "Moretti"},
     )
     _, sessions = drawing.entries[0].cells[1].cars[1]
     cell = sessions["feature_race_result"]
@@ -644,23 +644,23 @@ def test_the_final_sheet_keeps_the_last_round_s_phase():
 
 def test_a_constructors_row_carries_the_shorthand_its_artwork_is_found_by():
     drawing = _constructors_drawing(
-        display_names={10: "Oracle Red Bull Racing"},
-        team_names={10: "Oracle Red Bull Racing"},
-        team_keys={10: "RBR"},
+        display_names={10: "India Motorsport"},
+        team_names={10: "India Motorsport"},
+        team_keys={10: "IND"},
     )
 
-    assert drawing.entries[0].team_name == "Oracle Red Bull Racing"
-    assert drawing.entries[0].team_key == "RBR"
+    assert drawing.entries[0].team_name == "India Motorsport"
+    assert drawing.entries[0].team_key == "IND"
 
 
 def test_a_drivers_row_carries_the_shorthand_of_the_team_seating_the_driver():
     drawing = _drivers_drawing(
-        team_names={1: "Oracle Red Bull Racing", 2: "Meridian GP"},
-        team_keys={1: "RBR", 2: "MER"},
+        team_names={1: "India Motorsport", 2: "Meridian GP"},
+        team_keys={1: "IND", 2: "MER"},
     )
 
     assert [(e.team_name, e.team_key) for e in drawing.entries] == [
-        ("Oracle Red Bull Racing", "RBR"),
+        ("India Motorsport", "IND"),
         ("Meridian GP", "MER"),
     ]
 
@@ -669,8 +669,8 @@ def test_a_drivers_row_carries_the_shorthand_of_the_team_seating_the_driver():
 
 
 def test_a_driver_holding_no_seat_reads_unseated():
-    """Hamilton holds points but no seat of the division, so no team is named for him: his row
-    reads "Unseated" and is marked unseated, with no shorthand, while Verstappen's keeps his
+    """Lavoie holds points but no seat of the division, so no team is named for him: his row
+    reads "Unseated" and is marked unseated, with no shorthand, while Moretti's keeps his
     team; on the constructors graphic every row is a team, and so seated."""
     from leaguebot.core.models.team import UNSEATED_TEAM_NAME
 

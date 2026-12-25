@@ -17,8 +17,8 @@ Three decisions taken while fixing #129, each still pinned by a test below:
 - the mention goes in the driver's signup channel, which is the only place a ping works —
   ``post_log`` renders mentions as plain text by design.
 
-The league: ``setup_league`` at Signups, the signup module on and its window open. Kimi (105) has
-signed up: his signup record is saved under the server name "Kimi", his signup channel (6405)
+The league: ``setup_league`` at Signups, the signup module on and its window open. Kevin (105) has
+signed up: his signup record is saved under the server name "Kevin", his signup channel (6405)
 stands and records what it is sent, and his wizard's row names it. Unless a test says otherwise
 he awaits a correction parameter, the choices posted at manager 77's ("Admin") request. Manager 77
 holds the league's manager role.
@@ -61,19 +61,19 @@ from tests.support.season_league import (
 
 LAPSE_KIND = "signup.correction.lapse"
 CORRECTION_TIMER = "correction_lapse"
-KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
+KEVIN_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
 REVIEWER = 77
 AWAITING = "AWAITING_CORRECTION_PARAMETER"
 
 #: The lapse the correction window records, naming the manager who asked (owner, 2026-09-30,
 #: "Log both as lapses").
 CORRECTION_LAPSE = (
-    "⌛ the correction request for `Kimi`'s signup lapsed unconfirmed "
+    "⌛ the correction request for `Kevin`'s signup lapsed unconfirmed "
     f"(started by `Admin` (`<@{REVIEWER}>`))\n"
-    "  `Kimi` is back in the approval queue; a fresh review panel is in their channel."
+    "  `Kevin` is back in the approval queue; a fresh review panel is in their channel."
 )
 
-#: Kimi's earlier review panel, the correction's field choices, and a question carrying only
+#: Kevin's earlier review panel, the correction's field choices, and a question carrying only
 #: Cancel Signup, standing in his signup channel from earlier.
 EARLIER_PANEL, CHOICES_MESSAGE, CANCEL_ONLY_QUESTION = 7102, 7201, 7103
 
@@ -84,7 +84,7 @@ EARLIER_PANEL, CHOICES_MESSAGE, CANCEL_ONLY_QUESTION = 7102, 7201, 7103
 async def _league(tmp_path: Any, *, state: str = AWAITING,
                   offered_ago: timedelta | None = timedelta(minutes=5),
                   requested_by: int | None = REVIEWER) -> SeasonLeague:
-    """``setup_league`` at Signups, the window open; Kimi at *state*, his wizard unengaged in
+    """``setup_league`` at Signups, the window open; Kevin at *state*, his wizard unengaged in
     his channel and his signup record saved; the correction choices posted *offered_ago*, his
     wizard naming *requested_by* as the manager who asked."""
     os.makedirs(str(tmp_path), exist_ok=True)
@@ -100,7 +100,7 @@ async def _league(tmp_path: Any, *, state: str = AWAITING,
     await league.write(
         "INSERT INTO signup_records (created_at, season_id, discord_user_id, server_display_name, "
         "nationality, platform, platform_id, driver_type) "
-        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'Kimi', 'Finnish', 'Steam', 'kimi7', 'Full-Time Driver')",
+        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'Kevin', 'Finnish', 'Steam', 'kevin7', 'Full-Time Driver')",
         SEASON_ID, str(SIGNING_UP),
     )
     if offered_ago is not None:
@@ -109,16 +109,16 @@ async def _league(tmp_path: Any, *, state: str = AWAITING,
             "WHERE discord_user_id = ?",
             (league.clock.now - offered_ago).isoformat(), str(SIGNING_UP),
         )
-    made = league._recording(channel(KIMI_CHANNEL, league.events))
+    made = league._recording(channel(KEVIN_CHANNEL, league.events))
     made.guild = league.guild
     made.posted = []
     made.set_permissions = AsyncMock()
-    league.channels[KIMI_CHANNEL] = made
+    league.channels[KEVIN_CHANNEL] = made
     return league
 
 
 def _standing_earlier(league: SeasonLeague) -> dict[int, Any]:
-    """Kimi's signup channel holds, from earlier, the review panel with its three buttons, the
+    """Kevin's signup channel holds, from earlier, the review panel with its three buttons, the
     correction's nine field choices and a question carrying only Cancel Signup, and is read back
     as it stands. Gives those three messages by id."""
     from leaguebot.signup.services.signup_views import (
@@ -129,7 +129,7 @@ def _standing_earlier(league: SeasonLeague) -> dict[int, Any]:
     from tests.support.change_queue import posted_earlier, read_back
     from tests.support.season_league import BOT_USER_ID
 
-    chan = league.channel(KIMI_CHANNEL)
+    chan = league.channel(KEVIN_CHANNEL)
     read_back(chan)
     driver = str(SIGNING_UP)
     services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
@@ -154,7 +154,7 @@ def _stripped_once_quietly(message: Any) -> bool:
 
 async def _fire_the_timer(league: SeasonLeague) -> None:
     """The correction's five minutes run out: the callback the builder registered for the
-    ``correction_lapse`` timer is handed Kimi's account."""
+    ``correction_lapse`` timer is handed Kevin's account."""
     [callback] = [call.args[1]
                   for call in league.bot.scheduler_service.register_timer.call_args_list
                   if call.args and call.args[0] == CORRECTION_TIMER]
@@ -189,12 +189,12 @@ async def _draft(league: SeasonLeague) -> dict[str, Any]:
 
 
 def _posted(league: SeasonLeague) -> str:
-    """Everything Kimi's channel was sent, joined."""
-    return "\n".join(league.channel(KIMI_CHANNEL).texts)
+    """Everything Kevin's channel was sent, joined."""
+    return "\n".join(league.channel(KEVIN_CHANNEL).texts)
 
 
 def _panels(league: SeasonLeague) -> list[Any]:
-    return [call for call in league.channel(KIMI_CHANNEL).send.call_args_list
+    return [call for call in league.channel(KEVIN_CHANNEL).send.call_args_list
             if type(call.kwargs.get("view")).__name__ == "AdminReviewView"]
 
 
@@ -202,8 +202,8 @@ def _panels(league: SeasonLeague) -> list[Any]:
 
 
 async def test_request_changes_records_the_requesting_admin(tmp_path):
-    """Kimi awaits approval. Manager 77 presses Request Changes and types the reason in Kimi's
-    channel. When the queue reaches the request, Kimi's wizard names 77 as the manager who
+    """Kevin awaits approval. Manager 77 presses Request Changes and types the reason in Kevin's
+    channel. When the queue reaches the request, Kevin's wizard names 77 as the manager who
     asked, so the lapse can mention him later."""
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
     from leaguebot.signup.services.signup_views import _PENDING_REASONS
@@ -214,13 +214,13 @@ async def test_request_changes_records_the_requesting_admin(tmp_path):
     manager.bot = False
     press = member_interaction(league.bot, user=manager, created_at=league.clock.now)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
+    press.channel_id = KEVIN_CHANNEL
     await press.response.defer(ephemeral=True)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": "request_changes", "discord_user_id": str(SIGNING_UP), "actor": manager,
         "guild": league.guild, "interaction": press, "followup": press.followup,
     }
-    reason = typed_message(league.channel(KIMI_CHANNEL), manager, "Lap time looks wrong",
+    reason = typed_message(league.channel(KEVIN_CHANNEL), manager, "Lap time looks wrong",
                            created_at=league.clock.now)
     reason.guild = league.guild
     try:
@@ -236,8 +236,8 @@ async def test_request_changes_records_the_requesting_admin(tmp_path):
 
 
 async def test_a_restart_returns_the_driver_to_pending_admin_approval(tmp_path):
-    """Kimi's choices were posted five minutes ago and the bot restarts. The restart asks the
-    lapse as the bot on the league lane, posting nothing; when the queue runs Kimi is back
+    """Kevin's choices were posted five minutes ago and the bot restarts. The restart asks the
+    lapse as the bot on the league lane, posting nothing; when the queue runs Kevin is back
     awaiting approval."""
     league = await _league(tmp_path)
 
@@ -253,8 +253,8 @@ async def test_a_restart_returns_the_driver_to_pending_admin_approval(tmp_path):
 
 
 async def test_a_restart_reverts_even_within_the_five_minutes(tmp_path):
-    """Kimi's choices were posted a minute ago and the bot restarts. The release is
-    unconditional, not re-armed for what was left: when the queue runs Kimi is back awaiting
+    """Kevin's choices were posted a minute ago and the bot restarts. The release is
+    unconditional, not re-armed for what was left: when the queue runs Kevin is back awaiting
     approval."""
     league = await _league(tmp_path, offered_ago=timedelta(minutes=1))
 
@@ -265,8 +265,8 @@ async def test_a_restart_reverts_even_within_the_five_minutes(tmp_path):
 
 
 async def test_a_restart_mentions_the_admin_who_requested_the_correction(tmp_path):
-    """Manager 77 asked for a correction of Kimi's signup and the bot restarted before a
-    parameter was chosen. When the queue runs the lapse, 77 is mentioned in Kimi's channel and
+    """Manager 77 asked for a correction of Kevin's signup and the bot restarted before a
+    parameter was chosen. When the queue runs the lapse, 77 is mentioned in Kevin's channel and
     the lapse naming 77 is recorded in the log channel."""
     league = await _league(tmp_path)
 
@@ -279,7 +279,7 @@ async def test_a_restart_mentions_the_admin_who_requested_the_correction(tmp_pat
 
 async def test_a_restart_says_that_the_bot_restarted(tmp_path):
     """The two lapse reasons read differently, so a manager knows which happened: the notice a
-    restart's lapse posts in Kimi's channel says the bot restarted and gives his name in code, and
+    restart's lapse posts in Kevin's channel says the bot restarted and gives his name in code, and
     the log records it as the five minutes' lapse is recorded (owner, 2026-09-30)."""
     league = await _league(tmp_path)
 
@@ -287,12 +287,12 @@ async def test_a_restart_says_that_the_bot_restarted(tmp_path):
     await run_queue(league.bot)
 
     assert "restart" in _posted(league).lower()
-    assert "**`Kimi`** is back in the approval queue." in _posted(league)
+    assert "**`Kevin`** is back in the approval queue." in _posted(league)
     assert CORRECTION_LAPSE in league.log()
 
 
 async def test_a_driver_stranded_before_the_fix_is_released_without_a_mention(tmp_path):
-    """Kimi's wizard names no manager who asked (written before the key existed). The restart's
+    """Kevin's wizard names no manager who asked (written before the key existed). The restart's
     lapse still releases him and posts in his channel, and mentions no one as `<@None>`."""
     league = await _league(tmp_path, requested_by=None)
 
@@ -305,7 +305,7 @@ async def test_a_driver_stranded_before_the_fix_is_released_without_a_mention(tm
 
 
 async def test_a_driver_not_awaiting_a_parameter_is_left_alone(tmp_path):
-    """Kimi awaits approval, not a correction parameter, and the bot restarts. No lapse is
+    """Kevin awaits approval, not a correction parameter, and the bot restarts. No lapse is
     asked and nothing is posted in his channel."""
     league = await _league(tmp_path, state="PENDING_ADMIN_APPROVAL", offered_ago=None)
 
@@ -320,8 +320,8 @@ async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier
     tmp_path,
 ):
     """Without the panel the manager has the driver back but no buttons to act on: the
-    restart's lapse posts one fresh review panel in Kimi's channel. The reposted panel quotes
-    the same answers the first did (#362): it may notify neither everyone nor any role. Kimi's
+    restart's lapse posts one fresh review panel in Kevin's channel. The reposted panel quotes
+    the same answers the first did (#362): it may notify neither everyone nor any role. Kevin's
     channel holds, from earlier, the review panel, the correction's field choices and a question
     carrying only Cancel Signup: the earlier panel and the choices are each edited once to carry
     no buttons, notifying no one, and the question carrying only Cancel Signup is left as it
@@ -345,10 +345,10 @@ async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier
 
 
 async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
-    """Manager 77 asked for a correction of Kimi's signup and chose no parameter within five
-    minutes of the choices appearing. When the timer's lapse runs Kimi is back awaiting review,
-    77 is mentioned in Kimi's channel, the lapse naming 77 is recorded in the log channel, and
-    the choices standing in Kimi's channel are edited once to carry no buttons, notifying no
+    """Manager 77 asked for a correction of Kevin's signup and chose no parameter within five
+    minutes of the choices appearing. When the timer's lapse runs Kevin is back awaiting review,
+    77 is mentioned in Kevin's channel, the lapse naming 77 is recorded in the log channel, and
+    the choices standing in Kevin's channel are edited once to carry no buttons, notifying no
     one."""
     league = await _league(tmp_path)
     earlier = _standing_earlier(league)
@@ -364,8 +364,8 @@ async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
 
 async def test_a_lapse_whose_driver_has_already_moved_on_records_nothing(tmp_path):
     """The five minutes run out and the timer asks the lapse, but before the queue reaches it
-    Kimi's signup moves on (to Pending Driver Correction). When the queue runs the lapse is no
-    longer due: Kimi stays where he is, nothing is posted in his channel and no lapse is
+    Kevin's signup moves on (to Pending Driver Correction). When the queue runs the lapse is no
+    longer due: Kevin stays where he is, nothing is posted in his channel and no lapse is
     recorded."""
     league = await _league(tmp_path)
 
@@ -382,7 +382,7 @@ async def test_a_lapse_whose_driver_has_already_moved_on_records_nothing(tmp_pat
 
 
 async def test_a_lapsed_window_clears_the_correction_state(tmp_path):
-    """Kimi's wizard holds the correction's reason, the manager who asked and the correction
+    """Kevin's wizard holds the correction's reason, the manager who asked and the correction
     flag. Once the timer's lapse runs none of them is left, so a stale reason cannot resurface
     on the manager's next correction."""
     league = await _league(tmp_path)
@@ -406,8 +406,8 @@ async def test_a_lapsed_window_clears_the_correction_state(tmp_path):
 
 
 async def test_the_timeout_does_nothing_while_the_signup_module_is_disabled(tmp_path):
-    """The signup module is turned off and Kimi's five minutes run out. The lapse posts no
-    review panel into a module the league turned off: Kimi stays awaiting a parameter, nothing
+    """The signup module is turned off and Kevin's five minutes run out. The lapse posts no
+    review panel into a module the league turned off: Kevin stays awaiting a parameter, nothing
     is posted in his channel and no lapse line is written (core specification, Modules)."""
     league = await _league(tmp_path)
     await league.switch("signup", False)
@@ -446,7 +446,7 @@ async def _signup_close_press(league: SeasonLeague) -> Any:
 
 
 async def test_the_close_confirmation_counts_a_driver_awaiting_a_correction_parameter(tmp_path):
-    """Kimi awaits a correction parameter and manager 77 runs `/signup close`. Parked alone, he
+    """Kevin awaits a correction parameter and manager 77 runs `/signup close`. Parked alone, he
     used to let the window shut with no confirmation at all: the confirmation counts him among
     the drivers who keep their place, naming him and his channel."""
     league = await _league(tmp_path, offered_ago=None)
@@ -455,12 +455,12 @@ async def test_the_close_confirmation_counts_a_driver_awaiting_a_correction_para
 
     reply = asked.response.send_message.await_args.args[0]
     assert "1 driver(s) awaiting approval or a correction will keep their place" in reply
-    assert f"- `Kimi` — <#{KIMI_CHANNEL}>" in reply
+    assert f"- `Kevin` — <#{KEVIN_CHANNEL}>" in reply
 
 
 async def test_a_close_leaves_a_driver_awaiting_a_correction_parameter_alone(tmp_path):
-    """Kimi awaits a correction parameter; manager 77 runs `/signup close`, presses Confirm
-    Close, and the queue runs the close. Kimi is listed but untouched, like the other two
+    """Kevin awaits a correction parameter; manager 77 runs `/signup close`, presses Confirm
+    Close, and the queue runs the close. Kevin is listed but untouched, like the other two
     review-cycle states beside it: a manager may still press Request Changes after the window
     has shut, so a close-time release would rescue nobody the restart does not (decided
     2026-09-15)."""
@@ -475,20 +475,20 @@ async def test_a_close_leaves_a_driver_awaiting_a_correction_parameter_alone(tmp
 
 
 def _review_panels_standing(league: SeasonLeague) -> list[Any]:
-    """The review panels standing in Kimi's channel, refused posts left out."""
-    return [message for message in league.channel(KIMI_CHANNEL).messages.values()
+    """The review panels standing in Kevin's channel, refused posts left out."""
+    return [message for message in league.channel(KEVIN_CHANNEL).messages.values()
             if type(message.view).__name__ == "AdminReviewView"]
 
 
 async def test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse(tmp_path):
-    """Kimi's correction lapses and Discord refuses the fresh review panel in his channel, so the
-    queue stops at `post_panel`. A league admin's Discard on it is refused, saying Kimi would
+    """Kevin's correction lapses and Discord refuses the fresh review panel in his channel, so the
+    queue stops at `post_panel`. A league admin's Discard on it is refused, saying Kevin would
     wait for approval with no review panel and the season's placements could not be confirmed.
-    Kimi is back awaiting approval, the queue stays stopped there and no lapse is recorded yet.
+    Kevin is back awaiting approval, the queue stays stopped there and no lapse is recorded yet.
     Once Discord takes posts again, a Retry posts one review panel, and the log channel records
-    the lapse naming manager 77 and Kimi and saying a fresh review panel is in his channel."""
+    the lapse naming manager 77 and Kevin and saying a fresh review panel is in his channel."""
     league = await _league(tmp_path)
-    league.channel(KIMI_CHANNEL).fail_when = lambda _content, kwargs: kwargs.get("view") is not None
+    league.channel(KEVIN_CHANNEL).fail_when = lambda _content, kwargs: kwargs.get("view") is not None
 
     await _fire_the_timer(league)
     await run_queue(league.bot)
@@ -506,7 +506,7 @@ async def test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse
     assert await _state(league) == "PENDING_ADMIN_APPROVAL"
     assert CORRECTION_LAPSE.split("\n")[0] not in league.log()
 
-    league.channel(KIMI_CHANNEL).fail_when = None
+    league.channel(KEVIN_CHANNEL).fail_when = None
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
@@ -515,10 +515,10 @@ async def test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse
 
 
 async def test_the_lapse_itself_cannot_be_discarded(tmp_path):
-    """Kimi's correction lapses, but the save returning him to the approval queue fails, so the
-    queue stops at `lapse`. A league admin's Discard on it is refused, saying Kimi would be left
+    """Kevin's correction lapses, but the save returning him to the approval queue fails, so the
+    queue stops at `lapse`. A league admin's Discard on it is refused, saying Kevin would be left
     awaiting a correction nobody can choose and the season's placements could not be confirmed
-    until the bot restarts. Kimi still awaits a correction parameter, nothing is posted in his
+    until the bot restarts. Kevin still awaits a correction parameter, nothing is posted in his
     channel and the queue stays stopped there. Once the fault is lifted, a Retry returns him to
     the approval queue, posts one review panel and records the lapse."""
     league = await _league(tmp_path)
@@ -551,29 +551,29 @@ async def test_the_lapse_itself_cannot_be_discarded(tmp_path):
 
 # ── A lapse whose signup channel is gone (#439, slice 8, F1) ───────────────
 
-#: The line the ending writes in the log channel, naming Kimi and his gone channel.
+#: The line the ending writes in the log channel, naming Kevin and his gone channel.
 CHANNEL_GONE_LINE = (
-    f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KIMI_CHANNEL}>\n  Their signup "
+    f"`Kevin` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KEVIN_CHANNEL}>\n  Their signup "
     "channel was gone when their review panel was due, so their signup ended. They may press "
     "Sign Up again while signups are open."
 )
 #: What the lapse's own record says of a gone channel.
 LAPSE_CHANNEL_GONE = (
-    "`Kimi`'s signup channel was gone, so no fresh review panel could be posted and their signup "
+    "`Kevin`'s signup channel was gone, so no fresh review panel could be posted and their signup "
     "is ended."
 )
 
 
 async def test_a_lapse_whose_channel_is_gone_ends_the_signup(tmp_path):
-    """Manager 77 asked for a correction of Kimi's signup, and Kimi's signup channel 6405 is then
-    deleted. The five minutes run out and the queue runs: the lapse returns Kimi to the approval
+    """Manager 77 asked for a correction of Kevin's signup, and Kevin's signup channel 6405 is then
+    deleted. The five minutes run out and the queue runs: the lapse returns Kevin to the approval
     queue, finds his channel gone, posts nothing and asks the ending of his signup, so he is Not
     Signed Up, his wizard Unengaged. The lapse's record in the log channel says his signup
     channel was gone, so no fresh review panel could be posted and his signup is ended, and the
-    ending is written once, naming Kimi and the channel. The queue is not stopped."""
+    ending is written once, naming Kevin and the channel. The queue is not stopped."""
     league = await _league(tmp_path)
-    gone = league.channel(KIMI_CHANNEL)
-    league.remove_channel(KIMI_CHANNEL)
+    gone = league.channel(KEVIN_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
 
     await _fire_the_timer(league)
     await run_queue(league.bot)
@@ -595,9 +595,9 @@ async def test_a_lapse_whose_channel_is_gone_ends_the_signup(tmp_path):
 async def test_a_lapse_whose_server_is_out_of_cache_stops_rather_than_passing_the_driver_over(
     tmp_path,
 ):
-    """Kimi's correction lapses and the lapse returns him to the approval queue, but when its
+    """Kevin's correction lapses and the lapse returns him to the approval queue, but when its
     notice is due the league's server is missing from the bot's cache, so his channel cannot be
-    looked for. The queue stops at `post_lapse`: Kimi awaits approval, his signup is not ended,
+    looked for. The queue stops at `post_lapse`: Kevin awaits approval, his signup is not ended,
     nothing is posted in his channel and no lapse is recorded yet. Once the server is back, a
     Retry tells his channel the correction lapsed, posts one review panel, and records the lapse
     naming manager 77 and saying a fresh review panel is in his channel."""
@@ -625,11 +625,11 @@ async def test_a_lapse_whose_server_is_out_of_cache_stops_rather_than_passing_th
 
 
 async def test_a_lapse_whose_wizard_names_no_channel_ends_the_signup(tmp_path):
-    """Manager 77 asked for a correction of Kimi's signup, but Kimi's wizard names no signup
+    """Manager 77 asked for a correction of Kevin's signup, but Kevin's wizard names no signup
     channel. The five minutes run out and the queue runs: with nowhere to post a fresh review
     panel, the lapse ends his signup as it does for a gone channel, so he is Not Signed Up and
     not left in Pending Admin Approval, his wizard Unengaged. Nothing is posted in his channel,
-    no record says he is back in the approval queue, and the ending is written once, naming Kimi
+    no record says he is back in the approval queue, and the ending is written once, naming Kevin
     with no channel and saying his signup channel was gone. The queue is not stopped."""
     league = await _league(tmp_path)
     await league.write(
@@ -653,7 +653,7 @@ async def test_a_lapse_whose_wizard_names_no_channel_ends_the_signup(tmp_path):
     assert "back in the approval queue" not in log, log
     assert log.count("| Signup | Ended") == 1, log
     assert log.count(
-        f"`Kimi` (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
+        f"`Kevin` (`<@{SIGNING_UP}>`) | Signup | Ended\n  Their signup channel was gone when their "
         "review panel was due, so their signup ended. They may press Sign Up again while signups "
         "are open."
     ) == 1, log

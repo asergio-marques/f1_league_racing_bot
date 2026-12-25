@@ -63,7 +63,7 @@ from tests.support.season_league import (
 )
 
 
-KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
+KEVIN_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
 REVIEWER = 77
 LAP_TIMES = {"1": "1:30.000", "2": "1:31.500"}
 INACTIVITY_TIMER = "signup_inactivity"
@@ -73,8 +73,8 @@ LABELS = {"reject": "Reject", "request_changes": "Request Changes"}
 
 async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
                   lap_times: dict[str, str] | None = None) -> SeasonLeague:
-    """`setup_league` at Signups, the window open, the driver role (820) set; Kimi at *state*,
-    his wizard unengaged in his signup channel, his signup record saved with *lap_times* (Kimi's
+    """`setup_league` at Signups, the window open, the driver role (820) set; Kevin at *state*,
+    his wizard unengaged in his signup channel, his signup record saved with *lap_times* (Kevin's
     two times unless given); manager 77 holding the manager role."""
     os.makedirs(str(tmp_path), exist_ok=True)
     league = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
@@ -88,15 +88,15 @@ async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
     await league.write(
         "INSERT INTO signup_records (created_at, season_id, discord_user_id, server_display_name, "
         "nationality, platform, platform_id, driver_type, lap_times_json) "
-        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, 'British', 'Steam', 'kimi7', 'Full-Time Driver', ?)",
+        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?, 'British', 'Steam', 'kevin7', 'Full-Time Driver', ?)",
         SEASON_ID, str(SIGNING_UP), str(SIGNING_UP),
         json.dumps(LAP_TIMES if lap_times is None else lap_times),
     )
-    made = league._recording(channel(KIMI_CHANNEL, league.events))
+    made = league._recording(channel(KEVIN_CHANNEL, league.events))
     made.guild = league.guild
     made.posted = []
     made.set_permissions = AsyncMock()
-    league.channels[KIMI_CHANNEL] = made
+    league.channels[KEVIN_CHANNEL] = made
     return league
 
 
@@ -107,18 +107,18 @@ def _manager(league: SeasonLeague) -> Any:
 
 
 def _press(league: SeasonLeague) -> Any:
-    """Manager 77's press in Kimi's signup channel, now."""
+    """Manager 77's press in Kevin's signup channel, now."""
     press = member_interaction(league.bot, user=_manager(league), created_at=league.clock.now)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     return press
 
 
 async def _approve(league: SeasonLeague, *, run: bool = True, on_latest: bool = False) -> Any:
-    """Manager 77 presses Approve on Kimi's review panel, handed the change queue (A23) and the
+    """Manager 77 presses Approve on Kevin's review panel, handed the change queue (A23) and the
     services it reads (#286) when built, and the queue runs unless *run* is false. Where
-    *on_latest* holds, Kimi's row records the fresh panel and 77 presses on that one."""
+    *on_latest* holds, Kevin's row records the fresh panel and 77 presses on that one."""
     from leaguebot.signup.services.signup_views import AdminReviewView
 
     press = _press(league)
@@ -138,13 +138,13 @@ async def _type_reason(league: SeasonLeague, action: str, reason: str,
                        moved_after_ask: str | None = None,
                        replaced: bool = False,
                        on_latest: bool = False) -> Any:
-    """Manager 77 has pressed *action* ("reject" or "request_changes") on Kimi's review panel,
-    the press deferred and parked as the button parks it; where *moved_to* is given Kimi's
+    """Manager 77 has pressed *action* ("reject" or "request_changes") on Kevin's review panel,
+    the press deferred and parked as the button parks it; where *moved_to* is given Kevin's
     signup moves on to that state meanwhile, and where *moved_after_ask* is given it moves on to
     that state only once the queue has accepted the press, before the queue runs. Where
-    *replaced* holds, 77 pressed the earlier panel and a fresh one is recorded on Kimi's row
-    meanwhile; where *on_latest* holds, Kimi's row records the fresh panel and 77 pressed that
-    one. 77 types *reason* in Kimi's channel, the review cog hears it, and the queue runs.
+    *replaced* holds, 77 pressed the earlier panel and a fresh one is recorded on Kevin's row
+    meanwhile; where *on_latest* holds, Kevin's row records the fresh panel and 77 pressed that
+    one. 77 types *reason* in Kevin's channel, the review cog hears it, and the queue runs.
     Gives the stored press."""
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
     from leaguebot.signup.services.signup_views import _PENDING_REASONS
@@ -157,7 +157,7 @@ async def _type_reason(league: SeasonLeague, action: str, reason: str,
         await _panel_recorded(league, FRESH_PANEL)
         _on_panel(press, FRESH_PANEL)
     await press.response.defer(ephemeral=True)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": action,
         "discord_user_id": str(SIGNING_UP),
         "actor": manager,
@@ -172,7 +172,7 @@ async def _type_reason(league: SeasonLeague, action: str, reason: str,
         )
     if replaced:
         await _panel_recorded(league, FRESH_PANEL)
-    message = typed_message(league.channel(KIMI_CHANNEL), manager, reason,
+    message = typed_message(league.channel(KEVIN_CHANNEL), manager, reason,
                             created_at=league.clock.now)
     message.guild = league.guild
     try:
@@ -211,7 +211,7 @@ async def _draft(league: SeasonLeague) -> dict[str, Any]:
 
 
 def _texts(league: SeasonLeague) -> list[str]:
-    return list(league.channel(KIMI_CHANNEL).texts)
+    return list(league.channel(KEVIN_CHANNEL).texts)
 
 
 def _answered(press: Any) -> str:
@@ -239,7 +239,7 @@ async def _closings(league: SeasonLeague) -> list[dict[str, Any]]:
 
 async def test_a_driver_with_no_lap_times_stores_no_seeding_value(tmp_path):
     """A league that asked for no times has nothing to seed from, and storing a zero would seed
-    every driver identically: Kimi's record, holding no lap times, is approved with no total."""
+    every driver identically: Kevin's record, holding no lap times, is approved with no total."""
     league = await _league(tmp_path, lap_times={})
 
     await _approve(league)
@@ -249,7 +249,7 @@ async def test_a_driver_with_no_lap_times_stores_no_seeding_value(tmp_path):
 
 
 async def test_approval_without_a_signup_configuration_does_nothing(tmp_path):
-    """The signup module's configuration is gone when manager 77 presses Approve: Kimi stays
+    """The signup module's configuration is gone when manager 77 presses Approve: Kevin stays
     awaiting approval, holds no role, and nothing is posted in his channel; the manager is told
     it was refused."""
     league = await _league(tmp_path)
@@ -266,9 +266,9 @@ async def test_approval_without_a_signup_configuration_does_nothing(tmp_path):
 
 @pytest.mark.parametrize("why", ["role missing", "member left", "Discord refuses"])
 async def test_a_driver_role_not_granted_is_reported_and_the_approval_stands(tmp_path, why):
-    """The driver role cannot be given: the role has been deleted, Kimi has left the server, or
+    """The driver role cannot be given: the role has been deleted, Kevin has left the server, or
     Discord refuses it. The approval stands, as the core specification's role rules have it:
-    Kimi is Unassigned, his signup record is marked approved, the league lane is not stopped,
+    Kevin is Unassigned, his signup record is marked approved, the league lane is not stopped,
     and both the manager's updated reply and the Approved line in the log channel say the
     driver role could not be granted. A driver who has left the server may come back, and the
     record is the league's either way, so he is approved all the same."""
@@ -294,7 +294,7 @@ async def test_a_driver_role_not_granted_is_reported_and_the_approval_stands(tmp
 
 async def test_a_driver_role_granted_adds_nothing_to_the_approval(tmp_path):
     """Where the role is given there is nothing to report: neither the manager's reply nor the
-    log says a role could not be granted, and the Approved line names the manager and Kimi."""
+    log says a role could not be granted, and the Approved line names the manager and Kevin."""
     league = await _league(tmp_path)
 
     press = await _approve(league)
@@ -315,13 +315,13 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
     panel and the queue runs: Mock Alpha is Unassigned, its signup marked approved, the Approved
     line written naming Mock Alpha by its test name, and no role granted to anyone, while neither the manager's reply nor the log
     channel says a role could not be granted. The window then closes and the season moves to
-    Placements, and McLaren in Am is given a second, free seat; the league admin Admin (77) runs the test-mode `/driver assign` of Mock Alpha, by
-    ID, to McLaren in Am, and the queue runs it: Mock Alpha holds a placement at McLaren in Am,
-    sits in a McLaren seat, and is Assigned."""
+    Placements, and Golf in Am is given a second, free seat; the league admin Admin (77) runs the test-mode `/driver assign` of Mock Alpha, by
+    ID, to Golf in Am, and the queue runs it: Mock Alpha holds a placement at Golf in Am,
+    sits in a Golf seat, and is Assigned."""
     from leaguebot.signup.services.signup_views import AdminReviewView
     from tests.core.test_driver_test_cog import _run_variant
     from tests.signup.test_wizard_changes import MOCK, MOCK_NAME
-    from tests.support.season_league import MCLAREN
+    from tests.support.season_league import GOLF
 
     mock_channel = SIGNUP_CHANNEL_BASE + 99
     league = await _league(tmp_path)
@@ -377,9 +377,9 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
     await league.write("UPDATE signup_module_config SET signups_open = 0")
     await league.write("UPDATE seasons SET stage = 'PLACEMENTS' WHERE id = ?", SEASON_ID)
     await league.write(
-        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 2)", MCLAREN
+        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 2)", GOLF
     )
-    await _run_variant(league, "assign", user=f"<@{MOCK}>", division="Am", team="McLaren")
+    await _run_variant(league, "assign", user=f"<@{MOCK}>", division="Am", team="Golf")
     await run_queue(league.bot)
 
     placed = await league.rows(
@@ -389,7 +389,7 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
         "JOIN team_instances ti ON ti.id = ts.team_instance_id "
         "WHERE dsa.driver_profile_id = ?", profile["id"],
     )
-    assert [(row["division"], row["team"]) for row in placed] == [("Am", "McLaren")]
+    assert [(row["division"], row["team"]) for row in placed] == [("Am", "Golf")]
     [state] = await league.rows(
         "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(MOCK)
     )
@@ -398,7 +398,7 @@ async def test_a_fake_driver_is_approved_with_no_role_and_then_seated_by_driver_
 
 
 async def test_a_league_with_no_driver_role_configured_still_approves(tmp_path):
-    """No driver role is set for the league: Kimi is approved and given no role."""
+    """No driver role is set for the league: Kevin is approved and given no role."""
     league = await _league(tmp_path)
     await league.write("UPDATE server_configs SET driver_role_id = NULL")
 
@@ -410,7 +410,7 @@ async def test_a_league_with_no_driver_role_configured_still_approves(tmp_path):
 
 async def test_approval_cancels_the_inactivity_timeout(tmp_path):
     """The wizard is finished. Left armed, the 24-hour timeout would later close a signup that
-    had already been approved, so the approval disarms Kimi's inactivity timer."""
+    had already been approved, so the approval disarms Kevin's inactivity timer."""
     league = await _league(tmp_path)
 
     await _approve(league)
@@ -419,9 +419,9 @@ async def test_approval_cancels_the_inactivity_timeout(tmp_path):
 
 
 async def test_an_approval_whose_role_job_is_discarded_is_still_recorded(tmp_path, monkeypatch):
-    """Manager 77 approves Kimi and a fault of the bot's own stops the queue at the job that
-    gives the driver role; an admin discards it. Kimi is Unassigned, and the log channel carries
-    the Approved line naming 77 and Kimi all the same, saying the role was not granted."""
+    """Manager 77 approves Kevin and a fault of the bot's own stops the queue at the job that
+    gives the driver role; an admin discards it. Kevin is Unassigned, and the log channel carries
+    the Approved line naming 77 and Kevin all the same, saying the role was not granted."""
     league = await _league(tmp_path)
 
     await _approve(league, run=False)
@@ -447,8 +447,8 @@ async def test_an_approval_whose_role_job_is_discarded_is_still_recorded(tmp_pat
     ],
 )
 async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome, action):
-    """Kimi has left the server. Manager 77's Approve, or the reason 77 types after Reject or
-    Request Changes, is carried out by the queue, and its line names Kimi by mention alone
+    """Kevin has left the server. Manager 77's Approve, or the reason 77 types after Reject or
+    Request Changes, is carried out by the queue, and its line names Kevin by mention alone
     beneath 77's line, never by the raw id beside it (core specification, "The record of what
     changed")."""
     league = await _league(tmp_path)
@@ -470,7 +470,7 @@ async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome
 # ---------------------------------------------------------------------------
 
 async def _hold(league: SeasonLeague, nationality: str | None, given: str | None) -> None:
-    """Kimi's driver profile holds *nationality* (none where None) before his signup is decided,
+    """Kevin's driver profile holds *nationality* (none where None) before his signup is decided,
     and his signup gave *given* (none where None: the league asked no nationality)."""
     await league.write(
         "UPDATE driver_profiles SET nationality = ? WHERE discord_user_id = ?",
@@ -483,7 +483,7 @@ async def _hold(league: SeasonLeague, nationality: str | None, given: str | None
 
 
 async def _nationality(league: SeasonLeague) -> str | None:
-    """The nationality Kimi's driver profile holds."""
+    """The nationality Kevin's driver profile holds."""
     [row] = await league.rows(
         "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP)
     )
@@ -502,10 +502,10 @@ async def _nationality(league: SeasonLeague) -> str | None:
 async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
     tmp_path, held, given, decision, holds
 ):
-    """Kimi's driver profile holds *held* (none, or French) and his signup, awaiting review, gave
+    """Kevin's driver profile holds *held* (none, or French) and his signup, awaiting review, gave
     *given* (British, or none where the league asked no nationality). Manager 77 approves it, or
     rejects it typing "Lap time unverified", and the queue runs. Once approved, the signup's
-    British is Kimi's nationality, whatever he held before; a signup that gave none leaves the
+    British is Kevin's nationality, whatever he held before; a signup that gave none leaves the
     French he held. A rejected signup gives him nothing: he still holds French. Either way his
     signup keeps its own answer."""
     league = await _league(tmp_path)
@@ -533,12 +533,12 @@ async def test_an_approved_signup_s_nationality_becomes_the_driver_s(
     ],
 )
 async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, given, line):
-    """Kimi's driver profile holds *held* (French, none, or British) and his signup gave *given*
+    """Kevin's driver profile holds *held* (French, none, or British) and his signup gave *given*
     (British, or none where the league asked no nationality). Manager 77 approves it and the
-    queue runs. Where the approval changed Kimi's nationality, its one SIGNUP_APPROVE audit
+    queue runs. Where the approval changed Kevin's nationality, its one SIGNUP_APPROVE audit
     entry carries the nationality he held before (none where he held none) and British after,
     and the Approved entry in the log channel states, on the line straight beneath the one
-    naming Kimi, "nationality: British", with what it replaced as "(was French)" or
+    naming Kevin, "nationality: British", with what it replaced as "(was French)" or
     "(was not set)"; no other line of the log states a nationality. Where it changed nothing
     (he already held British, or the signup gave none), the entry carries no nationality and no
     line of the log states one."""
@@ -569,10 +569,10 @@ async def test_an_approval_notes_the_nationality_it_changed(tmp_path, held, give
 
 
 async def test_a_corrected_nationality_is_the_one_the_approval_gives_the_driver(tmp_path):
-    """Kimi holds no nationality. His signup gave British, and a league manager asked him to
+    """Kevin holds no nationality. His signup gave British, and a league manager asked him to
     correct his nationality: he types "German", and the queue runs, so his signup awaits approval
     again, now giving German. Manager 77 approves it on the review panel the correction posted,
-    and the queue runs: Kimi is Unassigned and holds German, the corrected answer, and his one
+    and the queue runs: Kevin is Unassigned and holds German, the corrected answer, and his one
     signup gives German."""
     from tests.signup.test_wizard_commit import FULL_DRAFT, _correcting
     from tests.signup.test_wizard_commit import _type as _driver_types
@@ -596,7 +596,7 @@ async def test_a_corrected_nationality_is_the_one_the_approval_gives_the_driver(
 
 
 async def test_a_rejected_driver_returns_to_not_signed_up(tmp_path):
-    """Manager 77 pressed Reject and types the reason: once the queue runs, Kimi is Not Signed
+    """Manager 77 pressed Reject and types the reason: once the queue runs, Kevin is Not Signed
     Up."""
     league = await _league(tmp_path)
 
@@ -606,7 +606,7 @@ async def test_a_rejected_driver_returns_to_not_signed_up(tmp_path):
 
 
 async def test_rejection_grants_no_role(tmp_path):
-    """Kimi's rejection, once run, grants him no role, though the league has a driver role and
+    """Kevin's rejection, once run, grants him no role, though the league has a driver role and
     his channel is told he was rejected."""
     league = await _league(tmp_path)
 
@@ -618,7 +618,7 @@ async def test_rejection_grants_no_role(tmp_path):
 
 async def test_a_rejection_reason_reaches_the_driver(tmp_path):
     """The driver has to know what to fix before signing up again: the closing notice posted in
-    Kimi's channel gives "Lap time unverified", and names the manager who rejected him, Admin, in
+    Kevin's channel gives "Lap time unverified", and names the manager who rejected him, Admin, in
     code."""
     league = await _league(tmp_path)
 
@@ -629,7 +629,7 @@ async def test_a_rejection_reason_reaches_the_driver(tmp_path):
 
 
 async def test_a_rejection_reason_is_logged(tmp_path):
-    """Manager 77 rejects Kimi as a duplicate entry: the log channel carries a Rejected line
+    """Manager 77 rejects Kevin as a duplicate entry: the log channel carries a Rejected line
     naming 77, with the reason beneath it."""
     league = await _league(tmp_path)
 
@@ -655,10 +655,10 @@ async def test_a_rejection_reason_is_logged(tmp_path):
 async def test_a_signup_still_awaiting_review_is_acted_on_and_nothing_is_refused(
     tmp_path, outcome, on_latest
 ):
-    """Kimi's signup still awaits review when manager 77's Approve, or the reason 77 types after
-    Reject or Request Changes, reaches the queue: the queue acts on it (Kimi Unassigned after
+    """Kevin's signup still awaits review when manager 77's Approve, or the reason 77 types after
+    Reject or Request Changes, reaches the queue: the queue acts on it (Kevin Unassigned after
     Approve, Not Signed Up after Reject, awaiting a correction parameter after Request Changes),
-    and the manager is told of no refusal. *on-latest-panel*: Kimi's row records the fresh panel
+    and the manager is told of no refusal. *on-latest-panel*: Kevin's row records the fresh panel
     a correction posted, and 77 pressed on that panel, the latest: it acts all the same, and 77
     is told ✅."""
     league = await _league(tmp_path)
@@ -683,7 +683,7 @@ async def test_a_signup_still_awaiting_review_is_acted_on_and_nothing_is_refused
 
 
 async def test_requesting_changes_awaits_a_correction_parameter(tmp_path):
-    """Manager 77 pressed Request Changes and types the reason: once the queue runs, Kimi awaits
+    """Manager 77 pressed Request Changes and types the reason: once the queue runs, Kevin awaits
     a correction parameter."""
     league = await _league(tmp_path)
 
@@ -693,7 +693,7 @@ async def test_requesting_changes_awaits_a_correction_parameter(tmp_path):
 
 
 async def test_the_manager_who_asked_is_written_down(tmp_path):
-    """The window outlives the process, so the manager's id is saved on Kimi's wizard: it is
+    """The window outlives the process, so the manager's id is saved on Kevin's wizard: it is
     what lets the lapse mention the right manager."""
     league = await _league(tmp_path)
 
@@ -703,7 +703,7 @@ async def test_the_manager_who_asked_is_written_down(tmp_path):
 
 
 async def test_the_reason_is_saved_alongside_it(tmp_path):
-    """The reason 77 typed, "Wrong platform", is saved on Kimi's wizard beside the manager's
+    """The reason 77 typed, "Wrong platform", is saved on Kevin's wizard beside the manager's
     id, for the re-collection prompt to give."""
     league = await _league(tmp_path)
 
@@ -713,7 +713,7 @@ async def test_the_reason_is_saved_alongside_it(tmp_path):
 
 
 async def test_the_driver_is_prompted_in_their_own_channel(tmp_path):
-    """Once the queue runs, Kimi's own signup channel is told a correction was requested, with
+    """Once the queue runs, Kevin's own signup channel is told a correction was requested, with
     the choices of what to correct."""
     league = await _league(tmp_path)
 
@@ -723,7 +723,7 @@ async def test_the_driver_is_prompted_in_their_own_channel(tmp_path):
 
 
 async def test_a_driver_with_no_wizard_is_left_alone(tmp_path):
-    """Kimi's wizard is gone when manager 77's reason arrives: nothing is asked of him, he stays
+    """Kevin's wizard is gone when manager 77's reason arrives: nothing is asked of him, he stays
     awaiting approval, nothing is posted in his channel, and the manager is told it was refused
     rather than that a correction was requested."""
     league = await _league(tmp_path)
@@ -761,11 +761,11 @@ async def test_a_driver_with_no_wizard_is_left_alone(tmp_path):
 async def test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded(
     tmp_path, action, state
 ):
-    """Manager 77 presses Reject or Request Changes on Kimi's panel; before the reason arrives,
-    another manager approves Kimi, Kimi withdraws, or a correction was already asked for. 77
+    """Manager 77 presses Reject or Request Changes on Kevin's panel; before the reason arrives,
+    another manager approves Kevin, Kevin withdraws, or a correction was already asked for. 77
     types the reason and the queue runs. 77 is told the signup has moved on since they pressed
-    the button, one refusal line names the button and 77, and Kimi is left as he is: his state
-    unchanged, nothing posted in his channel, no closing notice asked. *panel-replaced*: Kimi
+    the button, one refusal line names the button and 77, and Kevin is left as he is: his state
+    unchanged, nothing posted in his channel, no closing notice asked. *panel-replaced*: Kevin
     still awaits approval, but a fresh panel has replaced the one 77 pressed; 77 is told the
     panel has been replaced by a newer one below and nothing was changed, and the line says so."""
     label = LABELS[action]
@@ -796,21 +796,21 @@ async def test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded(
     ids=["reject", "request-changes"],
 )
 async def test_a_reason_typed_after_the_signup_moved_on_is_taken_down(tmp_path, action):
-    """Manager 77 presses Reject or Request Changes on Kimi's panel; Kimi withdraws before the
+    """Manager 77 presses Reject or Request Changes on Kevin's panel; Kevin withdraws before the
     reason arrives. 77 types the reason, is told the signup has moved on, and the queue runs:
-    the reason is deleted from Kimi's channel, where Kimi could otherwise read it."""
+    the reason is deleted from Kevin's channel, where Kevin could otherwise read it."""
     league = await _league(tmp_path)
 
     await _type_reason(league, action, "Lap time could not be verified.",
                        moved_to="NOT_SIGNED_UP")
 
-    standing = [m.content for m in league.channel(KIMI_CHANNEL).posted
+    standing = [m.content for m in league.channel(KEVIN_CHANNEL).posted
                 if getattr(m, "content", None) == "Lap time could not be verified."]
     assert standing == [], standing
 
 
 def _reason_standing(league: SeasonLeague, reason: str) -> list[str]:
-    return [m.content for m in league.channel(KIMI_CHANNEL).posted
+    return [m.content for m in league.channel(KEVIN_CHANNEL).posted
             if getattr(m, "content", None) == reason]
 
 
@@ -822,10 +822,10 @@ def _reason_standing(league: SeasonLeague, reason: str) -> list[str]:
 async def test_a_reason_whose_press_is_refused_as_it_comes_up_to_run_is_taken_down(
     tmp_path, action
 ):
-    """Manager 77 presses Reject or Request Changes on Kimi's panel and types the reason while
-    Kimi is still awaiting review, so the queue accepts the press. Kimi withdraws before the
+    """Manager 77 presses Reject or Request Changes on Kevin's panel and types the reason while
+    Kevin is still awaiting review, so the queue accepts the press. Kevin withdraws before the
     queue reaches it; the press is refused as it comes up to run, 77 is told the signup has moved
-    on, and the reason is deleted from Kimi's channel, where Kimi could otherwise read it."""
+    on, and the reason is deleted from Kevin's channel, where Kevin could otherwise read it."""
     league = await _league(tmp_path)
 
     await _type_reason(league, action, "Lap time could not be verified.",
@@ -845,11 +845,11 @@ async def test_a_reason_whose_press_is_refused_as_it_comes_up_to_run_is_taken_do
 async def test_a_reason_whose_press_is_discarded_at_its_check_is_taken_down(
     tmp_path, monkeypatch, action
 ):
-    """Manager 77 presses Reject or Request Changes on Kimi's panel and types the reason; the
-    queue accepts the press, but reading Kimi's profile raises as the check runs again when the
+    """Manager 77 presses Reject or Request Changes on Kevin's panel and types the reason; the
+    queue accepts the press, but reading Kevin's profile raises as the check runs again when the
     change starts, so the queue
     stops at it. A league admin discards the job before any of it began, and the reason is
-    deleted from Kimi's channel, the change that would have taken it down having never run."""
+    deleted from Kevin's channel, the change that would have taken it down having never run."""
     from leaguebot.core.services.drivers.driver_service import DriverService
 
     league = await _league(tmp_path)
@@ -959,11 +959,11 @@ async def _expired(tmp_path: Any) -> SeasonLeague:
     ],
 )
 async def test_each_signup_decision_writes_an_audit_entry(tmp_path, decide, after, audited):
-    """Kimi's signup is decided by a person: manager 77 approves it, rejects it or asks for
-    changes on his review panel (typing the reason), or picks the field Kimi is to correct; or
-    Kimi withdraws it himself part-way through. Once the queue has run, Kimi is in his new status
-    and exactly one signup audit entry records it: by the person who decided, naming Kimi, his
-    status before and his status after. Kimi's signup expiring after 24 hours idle is the bot's
+    """Kevin's signup is decided by a person: manager 77 approves it, rejects it or asks for
+    changes on his review panel (typing the reason), or picks the field Kevin is to correct; or
+    Kevin withdraws it himself part-way through. Once the queue has run, Kevin is in his new status
+    and exactly one signup audit entry records it: by the person who decided, naming Kevin, his
+    status before and his status after. Kevin's signup expiring after 24 hours idle is the bot's
     doing, not a person's, and writes no signup audit entry."""
     from tests.support.settings_league import audit_rows
 
@@ -988,16 +988,16 @@ async def test_each_signup_decision_writes_an_audit_entry(tmp_path, decide, afte
 # A fake driver's signup is named by its test name (#600)
 # ---------------------------------------------------------------------------
 
-#: Kimi's test name, where a case makes him a fake driver.
-MOCK_KIMI = "Mock Alpha"
+#: Kevin's test name, where a case makes him a fake driver.
+MOCK_KEVIN = "Mock Alpha"
 
 
 async def _as_mock(league: SeasonLeague) -> None:
-    """Kimi made a fake driver called Mock Alpha, no member of the server holding his ID, and the
+    """Kevin made a fake driver called Mock Alpha, no member of the server holding his ID, and the
     server put in test mode."""
     await league.write(
         "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = ? "
-        "WHERE discord_user_id = ?", MOCK_KIMI, str(SIGNING_UP),
+        "WHERE discord_user_id = ?", MOCK_KEVIN, str(SIGNING_UP),
     )
     league.absent.add(SIGNING_UP)
     await league.set_test_mode(True)
@@ -1032,7 +1032,7 @@ async def _mock_field_chosen(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_withdrew(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha part-way through signing up; the league admin Admin (77) presses
+    """Kevin, made Mock Alpha part-way through signing up; the league admin Admin (77) presses
     Cancel Signup on his wizard, the view handed the services that judge who may answer it."""
     from leaguebot.signup.services.signup_views import WithdrawButtonView
     from tests.signup.test_wizard_changes import _mid_signup
@@ -1043,8 +1043,8 @@ async def _mock_withdrew(tmp_path: Any) -> SeasonLeague:
     await _as_mock(league)
     press = member_interaction(league.bot, user=tier_member("admin", member_id=ADMIN_ID))
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     view = WithdrawButtonView(
         str(SIGNING_UP), league.bot.change_queue, league.bot.signup_module_service,
         config=league.bot.config_service, drivers=league.bot.driver_service,
@@ -1055,7 +1055,7 @@ async def _mock_withdrew(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_cancelled(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
+    """Kevin, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
     `/signup cancel` naming his mention and gives the reason "Signed up twice"."""
     from tests.signup.test_signup_test_cog import _run_test_command
     from tests.signup.test_wizard_changes import _submit_cancel
@@ -1087,7 +1087,7 @@ async def _mock_expired(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_cancel_refused_on_the_queue(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
+    """Kevin, made Mock Alpha awaiting review; the league admin Admin (77) runs the test-mode
     `/signup cancel` naming his mention and submits the form, and before the queue runs it his signup
     is approved, so that the queued cancellation is refused as it runs."""
     from tests.signup.test_signup_test_cog import _run_test_command
@@ -1106,7 +1106,7 @@ async def _mock_cancel_refused_on_the_queue(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_rejection_stops_the_lane(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; manager 77 rejects it, typing the reason, and the
+    """Kevin, made Mock Alpha awaiting review; manager 77 rejects it, typing the reason, and the
     save of the job that ends the signup fails, so that the queue stops at it."""
     from leaguebot.signup.services.closing_steps import END
     from leaguebot.signup.services.wizard_changes import END_JOB
@@ -1120,7 +1120,7 @@ async def _mock_rejection_stops_the_lane(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_channel_gone_stops_the_lane(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; his signup channel is deleted, the bot sees it go
+    """Kevin, made Mock Alpha awaiting review; his signup channel is deleted, the bot sees it go
     and asks for his signup's end, and the save of the job that ends it fails, so that the queue
     stops at it. The fault is lifted and a league manager presses Retry."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
@@ -1131,8 +1131,8 @@ async def _mock_channel_gone_stops_the_lane(tmp_path: Any) -> SeasonLeague:
     league = await _league(tmp_path)
     await _as_mock(league)
     await refuse_the_job(league.db_path, END, END_JOB, True)
-    gone = league.channel(KIMI_CHANNEL)
-    league.remove_channel(KIMI_CHANNEL)
+    gone = league.channel(KEVIN_CHANNEL)
+    league.remove_channel(KEVIN_CHANNEL)
     cog = SignupCog.__new__(SignupCog)
     cog.bot = league.bot
     await cog.on_guild_channel_delete(gone)
@@ -1140,12 +1140,12 @@ async def _mock_channel_gone_stops_the_lane(tmp_path: Any) -> SeasonLeague:
     await refuse_the_job(league.db_path, END, END_JOB, False)
     await retry_job(league.bot, lane="league")
     # What the channel was sent before it went stays readable, for the test to read.
-    league.channels[KIMI_CHANNEL] = gone
+    league.channels[KEVIN_CHANNEL] = gone
     return league
 
 
 async def _mock_lapse_stops_the_lane(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting the choice of a field to correct; its five minutes run out
+    """Kevin, made Mock Alpha awaiting the choice of a field to correct; its five minutes run out
     and the timer asks for the lapse, whose job telling his channel the correction lapsed fails
     to be saved as done, so that the queue stops at it. A league admin presses Discard."""
     from leaguebot.signup.services.review_changes import LAPSE, POST_LAPSE
@@ -1163,7 +1163,7 @@ async def _mock_lapse_stops_the_lane(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_stale_press(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review, his wizard past its questions; the league admin
+    """Kevin, made Mock Alpha awaiting review, his wizard past its questions; the league admin
     Admin (77) scrolls up his channel and presses Steam on the platform question, the view handed
     the services that judge who may answer it, and the queue runs."""
     from leaguebot.signup.services.signup_views import PlatformButtonView
@@ -1174,8 +1174,8 @@ async def _mock_stale_press(tmp_path: Any) -> SeasonLeague:
     await _as_mock(league)
     press = member_interaction(league.bot, user=tier_member("admin", member_id=ADMIN_ID))
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     view = PlatformButtonView(
         str(SIGNING_UP), league.bot.change_queue, signup=league.bot.signup_module_service,
         config=league.bot.config_service, drivers=league.bot.driver_service,
@@ -1187,7 +1187,7 @@ async def _mock_stale_press(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_close_discarding(tmp_path: Any, job: str) -> SeasonLeague:
-    """Kimi, made Mock Alpha part-way through signing up, his signup channel standing; manager 77
+    """Kevin, made Mock Alpha part-way through signing up, his signup channel standing; manager 77
     runs `/signup close` and presses Confirm Close, and the save of Mock Alpha's *job* (telling
     his channel signups have closed, locking it, or arming its deletion a day on) fails, so that
     the queue stops at it. A league admin presses Discard."""
@@ -1204,7 +1204,7 @@ async def _mock_close_discarding(tmp_path: Any, job: str) -> SeasonLeague:
 
 
 async def _mock_switch_off_discarding(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha part-way through signing up, his signup channel standing, the window
+    """Kevin, made Mock Alpha part-way through signing up, his signup channel standing, the window
     open and the season in Configuration; manager 77 runs `/module disable signup`, and the save
     of the job telling Mock Alpha's channel signups have closed fails, so that the queue stops at
     it. A league admin presses Discard."""
@@ -1230,7 +1230,7 @@ async def _mock_switch_off_discarding(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_approved(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; manager 77 approves it and the queue runs, closing
+    """Kevin, made Mock Alpha awaiting review; manager 77 approves it and the queue runs, closing
     his signup channel."""
     league = await _league(tmp_path)
     await _as_mock(league)
@@ -1239,7 +1239,7 @@ async def _mock_approved(tmp_path: Any) -> SeasonLeague:
 
 
 async def _mock_approval_role_discarded(tmp_path: Any) -> SeasonLeague:
-    """Kimi, made Mock Alpha awaiting review; manager 77 approves it, and the save of the job
+    """Kevin, made Mock Alpha awaiting review; manager 77 approves it, and the save of the job
     granting the driver role (which grants a fake driver nothing) fails, so that the queue stops
     at it. A league admin presses Discard."""
     from leaguebot.signup.services.review_changes import APPROVE, GRANT_ROLE
@@ -1304,7 +1304,7 @@ _DOING_NAMES_THE_DRIVER = ("signup.closing", "signup.choices", "signup.recollect
 async def test_a_fake_driver_s_signup_is_named_by_its_test_name_and_never_by_its_id(
     tmp_path, decide, logged, posted
 ):
-    """The server is in test mode and Kimi is a fake driver called Mock Alpha, no member of the
+    """The server is in test mode and Kevin is a fake driver called Mock Alpha, no member of the
     server holding his ID. His signup is rejected or sent back for changes by manager 77 (typing
     the reason), the field to correct is picked by 77, a league admin presses Cancel Signup on
     his wizard, the league admin Admin (77) cancels it with the test-mode `/signup cancel` giving
@@ -1313,7 +1313,7 @@ async def test_a_fake_driver_s_signup_is_named_by_its_test_name_and_never_by_its
     ending his signup failing; or his signup channel is deleted and the save of the ending fails,
     a league manager pressing Retry once the fault is lifted; or his correction lapses and its job
     telling his channel fails to be saved, a league admin pressing Discard; or Admin presses Steam
-    on his wizard's platform question after it has been answered; or, Kimi part-way through
+    on his wizard's platform question after it has been answered; or, Kevin part-way through
     signing up, manager 77 closes signups or switches the signup module off, and the job telling
     his channel signups have closed, locking it or arming its deletion fails to be saved, a league
     admin pressing Discard; the queue runs. Each log entry the case names (the refusal, the notice
@@ -1331,23 +1331,23 @@ async def test_a_fake_driver_s_signup_is_named_by_its_test_name_and_never_by_its
     log = league.log().replace("`", "")
     entries = [entry.replace("`", "") for entry in league.bot.log_channel.sent]
     for words in (logged,) if isinstance(logged, str) else logged:
-        assert [entry for entry in entries if words in entry and MOCK_KIMI in entry], log
+        assert [entry for entry in entries if words in entry and MOCK_KEVIN in entry], log
     assert f"<@{SIGNING_UP}>" not in log, log
     texts = _texts(league)
     assert not [text for text in texts if f"<@{SIGNING_UP}>" in text], texts
     if posted is not None:
         [post] = [text for text in texts if posted in text]
-        assert MOCK_KIMI in post, post
+        assert MOCK_KEVIN in post, post
     types = {change_type.kind: change_type for change_type in league.bot.change_queue.types}
     for change in await change_rows(league.db_path):
         doing = types[change["kind"]].doing(json.loads(change["payload"]))
         assert f"<@{SIGNING_UP}>" not in doing, (change["kind"], doing)
         if change["kind"] in _DOING_NAMES_THE_DRIVER:
-            assert MOCK_KIMI in doing, (change["kind"], doing)
+            assert MOCK_KEVIN in doing, (change["kind"], doing)
 
 
 async def test_a_fake_driver_s_approval_with_its_role_job_discarded_notes_no_role(tmp_path):
-    """The server is in test mode and Kimi is a fake driver called Mock Alpha. Manager 77 approves
+    """The server is in test mode and Kevin is a fake driver called Mock Alpha. Manager 77 approves
     his signup, the save of the job granting the driver role fails and stops the queue, and a
     league admin presses Discard. A fake driver is never granted a role, so neither the
     "Approved" line nor the reply to 77 says the driver role could not be granted: the line names

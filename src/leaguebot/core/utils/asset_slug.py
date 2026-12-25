@@ -21,9 +21,9 @@ def normalise(text: str) -> str:
     that is neither a letter nor a digit with a single underscore, strip leading and
     trailing underscores.
 
-        ``Red Bull Racing`` → ``red_bull_racing``
-        ``São Paulo``       → ``sao_paulo``
-        ``Emilia-Romagna``  → ``emilia_romagna``
+        ``India Motorsport`` → ``india_motorsport``
+        ``São Paulo``        → ``sao_paulo``
+        ``Emilia-Romagna``   → ``emilia_romagna``
 
     Total and pure: any string in, a string out. A datum of nothing but punctuation
     normalises to the empty string, which resolves to no file — handled by the caller as

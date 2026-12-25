@@ -1,6 +1,6 @@
 """A name written before its member's mention is written in code (#901).
 
-`_lewis_ (<@42>)` shows as an italic "lewis", and a manager then searches for the wrong name.
+`_liam_ (<@42>)` shows as an italic "liam", and a manager then searches for the wrong name.
 `member_named` forms the pair with the name in code; a pair formed by hand is the way back to the
 bare name (the core specification's "The record of what changed").
 """

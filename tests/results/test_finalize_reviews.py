@@ -71,10 +71,10 @@ from tests.support.review_league import (
     APPROVAL,
     HEADING,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     NOW,
     OLD_RESULTS,
     PROMPT,
@@ -197,7 +197,7 @@ async def _make_db(
 #
 # Stage one is the change `results.reports.approve`, asked as the review's Approve control asks
 # it and carried out by the queue's real change types on `tests.support.review_league`'s league:
-# round 3 of division 11 (Pro), Lewis (101) and Max (102) in its Feature Race, its results and
+# round 3 of division 11 (Pro), Liam (101) and Marco (102) in its Feature Race, its results and
 # standings posted provisionally, its review prompt standing in the submission channel.
 
 REPORTS = "results.reports.approve"
@@ -255,17 +255,17 @@ async def _nothing_approved(league: ReviewLeague) -> None:
 
 
 async def test_staged_penalties_are_applied(tmp_path):
-    """A 5-second penalty staged for Lewis produces one penalty record, on his race result. This
+    """A 5-second penalty staged for Liam produces one penalty record, on his race result. This
     is the ordinary first pass, which an amendment's rewriting of the record leaves untouched."""
     league = await review_league(tmp_path)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) is None
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 5000
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 5000
     [record] = await penalty_records(league.db_path)
     assert record["race_result_id"] == await one(
-        league.db_path, "SELECT id FROM race_session_results WHERE driver_user_id = ?", LEWIS,
+        league.db_path, "SELECT id FROM race_session_results WHERE driver_user_id = ?", LIAM,
     )
 
 
@@ -275,7 +275,7 @@ async def test_a_settled_round_is_not_reopened_by_a_stale_press(tmp_path, status
     closed, and an unguarded write would strand the season."""
     league = await review_league(tmp_path, round_status=status)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await round_status(league.db_path) == status
     assert await penalty_records(league.db_path) == []
@@ -289,7 +289,7 @@ async def test_the_reports_are_not_approved_while_the_results_are_being_resubmit
     league = await review_league(tmp_path)
     await _set(league.db_path, "UPDATE round_submission_channels SET resubmitting = 1")
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     _refused_on_the_queue(league, interaction, "being resubmitted")
     await _nothing_approved(league)
@@ -305,7 +305,7 @@ async def test_the_reports_are_not_approved_a_second_time(tmp_path):
         tmp_path, attendance=True, round_status="AWAITING_APPEAL_VERDICTS",
     )
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     _refused_on_the_queue(league, interaction, "already been approved")
     await _nothing_approved(league)
@@ -334,10 +334,10 @@ async def test_a_second_press_while_the_first_is_approving_is_refused(tmp_path):
     from leaguebot.results.services.review.review_state import _BEING_APPROVED
 
     league = await review_league(tmp_path)
-    await _ask_reports(league, staged=[league_penalty(LEWIS)])
-    while_queued = await _ask_reports(league, staged=[league_penalty(LEWIS)])
+    await _ask_reports(league, staged=[league_penalty(LIAM)])
+    while_queued = await _ask_reports(league, staged=[league_penalty(LIAM)])
     await run_until_done(league, "names")
-    while_running = await _ask_reports(league, staged=[league_penalty(LEWIS)])
+    while_running = await _ask_reports(league, staged=[league_penalty(LIAM)])
     await run_queue(league.bot)
 
     for interaction in (while_queued, while_running):
@@ -395,7 +395,7 @@ async def test_a_take_down_that_fails_still_opens_the_appeals(tmp_path):
 async def test_the_results_are_reposted_as_post_race_penalty_results(tmp_path):
     league = await review_league(tmp_path)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     posted = league.channel(RESULTS_CHANNEL).messages
     assert any("Post-Race Penalty Results" in str(posted[mid].content)
@@ -406,7 +406,7 @@ async def test_the_results_are_reposted_as_post_race_penalty_results(tmp_path):
 async def test_the_approval_is_logged_with_its_penalty_count(tmp_path):
     league = await review_league(tmp_path)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS), league_penalty(MAX)])
+    await _approve_reports(league, staged=[league_penalty(LIAM), league_penalty(MARCO)])
 
     assert "PENALTY_REVIEW_APPROVED" in league.log()
     assert "penalties: 2" in league.log()
@@ -433,7 +433,7 @@ async def test_a_failing_audit_log_does_not_stop_the_review(tmp_path):
 async def test_applied_penalties_are_announced(tmp_path):
     league = await review_league(tmp_path)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     (record,) = await penalty_records(league.db_path)
     assert record["announcement_message_id"] is not None
@@ -447,7 +447,7 @@ async def test_a_failed_announcement_does_not_stop_the_review(tmp_path):
     league = await review_league(tmp_path)
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content != HEADING
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "announce_verdict"
     await discard_job(league.bot)
     await run_queue(league.bot)
@@ -488,7 +488,7 @@ async def test_an_appeals_review_that_cannot_be_posted_is_reported(tmp_path):
     league = await review_league(tmp_path)
     league.channel(SUBMISSION_CHANNEL).fail_when = is_appeals_prompt
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "post_appeals_prompt"
     await discard_job(league.bot)
 
@@ -584,19 +584,19 @@ async def test_without_a_guild_the_sheet_is_asked_for_and_the_queue_stops_but_po
 
 
 async def test_incomplete_sanctions_are_told_to_the_approving_manager(tmp_path):
-    """#239. The approval used to report nothing of a sanction that did not apply. Max's
+    """#239. The approval used to report nothing of a sanction that did not apply. Marco's
     autoreserve does not apply and stops the queue; once a league admin discards it, Alex's reply
-    names Max's sanction as not applied, with the `/attendance sync` that finishes it."""
+    names Marco's sanction as not applied, with the `/attendance sync` that finishes it."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {MAX_PROFILE: RuntimeError("no Reserve team")}
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {MARCO_PROFILE: RuntimeError("no Reserve team")}
 
     interaction = await _approve_reports(league)
     assert await stopped_at(league) == "apply_sanction"
     await discard_job(league.bot)
 
     told = updated_reply(interaction)
-    assert f"<@{MAX}>" in told or "Max" in told
+    assert f"<@{MARCO}>" in told or "Marco" in told
     assert "/attendance sync" in told
 
 
@@ -605,8 +605,8 @@ async def test_a_sanction_run_that_raises_reaches_the_log_channel(tmp_path):
     sanction that raises stops the queue, the stop notice reaching the log channel; once a league
     admin discards it, the approval's line names it with `/attendance sync`."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {MAX_PROFILE: RuntimeError("database is locked")}
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {MARCO_PROFILE: RuntimeError("database is locked")}
 
     await _approve_reports(league)
     assert await stopped_at(league) == "apply_sanction"
@@ -618,7 +618,7 @@ async def test_a_sanction_run_that_raises_reaches_the_log_channel(tmp_path):
 
 async def test_a_clean_sanction_run_tells_the_manager_nothing_more(tmp_path):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
 
     interaction = await _approve_reports(league)
 
@@ -700,16 +700,16 @@ async def test_approving_appeals_marks_the_drivers_who_raced(tmp_path):
     """Where the former-driver flag is set, and the only place the first pass sets it (#216).
 
     The round becomes FINAL here, so this is the moment its results stop being provisional.
-    Max's only entry is a did-not-start, so he did not race it.
+    Marco's only entry is a did-not-start, so he did not race it.
     """
     league = await _appeals_league(tmp_path)
     await _set(league.db_path,
-               "UPDATE race_session_results SET outcome = 'DNS' WHERE driver_user_id = ?", MAX)
+               "UPDATE race_session_results SET outcome = 'DNS' WHERE driver_user_id = ?", MARCO)
 
     await _approve_appeals(league)
 
-    assert await _profile_former(league.db_path, LEWIS_PROFILE) == 1
-    assert await _profile_former(league.db_path, MAX_PROFILE) == 0
+    assert await _profile_former(league.db_path, LIAM_PROFILE) == 1
+    assert await _profile_former(league.db_path, MARCO_PROFILE) == 0
 
 
 async def test_a_cancelled_round_marks_nobody(tmp_path):
@@ -718,7 +718,7 @@ async def test_a_cancelled_round_marks_nobody(tmp_path):
 
     await _approve_appeals(league)
 
-    assert await _profile_former(league.db_path, LEWIS_PROFILE) == 0
+    assert await _profile_former(league.db_path, LIAM_PROFILE) == 0
 
 
 async def test_a_cancelled_round_is_not_raised_to_final(tmp_path):
@@ -775,9 +775,9 @@ async def test_the_results_are_reposted_as_final(tmp_path):
 async def test_upheld_corrections_are_applied_and_recorded(tmp_path):
     league = await _appeals_league(tmp_path)
 
-    await _approve_appeals(league, staged=[league_penalty(LEWIS)])
+    await _approve_appeals(league, staged=[league_penalty(LIAM)])
 
-    assert (await race_rows(league.db_path))[LEWIS]["appeal_time_penalties_ms"] == 5000
+    assert (await race_rows(league.db_path))[LIAM]["appeal_time_penalties_ms"] == 5000
     async with get_connection(league.db_path) as db:
         cursor = await db.execute(
             "SELECT status, penalty_type, time_seconds, description, submitted_by "
@@ -791,10 +791,10 @@ async def test_upheld_corrections_are_applied_and_recorded(tmp_path):
 async def test_upheld_corrections_are_announced(tmp_path):
     league = await _appeals_league(tmp_path)
 
-    await _approve_appeals(league, staged=[league_penalty(LEWIS)])
+    await _approve_appeals(league, staged=[league_penalty(LIAM)])
 
     (verdict,) = _verdicts(league)
-    assert f"<@{LEWIS}>" in str(league.channel(VERDICTS_CHANNEL).messages[verdict].content)
+    assert f"<@{LIAM}>" in str(league.channel(VERDICTS_CHANNEL).messages[verdict].content)
 
 
 async def test_a_failed_appeal_announcement_does_not_un_approve_them(tmp_path):
@@ -804,7 +804,7 @@ async def test_a_failed_appeal_announcement_does_not_un_approve_them(tmp_path):
     # The heading goes first and is a job of its own (owner, Gate 2): only the verdict is refused.
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content != HEADING
 
-    await _approve_appeals(league, staged=[league_penalty(LEWIS)])
+    await _approve_appeals(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "announce_verdict"
     assert await round_status(league.db_path) == "FINAL"
     await discard_job(league.bot)
@@ -835,10 +835,10 @@ async def test_a_second_appeals_approval_while_the_first_runs_is_refused(tmp_pat
     from leaguebot.results.services.review.review_state import _APPEALS_BEING_APPROVED
 
     league = await _appeals_league(tmp_path)
-    await _ask_appeals(league, staged=[league_penalty(LEWIS)])
-    while_queued = await _ask_appeals(league, staged=[league_penalty(LEWIS)])
+    await _ask_appeals(league, staged=[league_penalty(LIAM)])
+    while_queued = await _ask_appeals(league, staged=[league_penalty(LIAM)])
     await run_until_done(league, "names")
-    while_running = await _ask_appeals(league, staged=[league_penalty(LEWIS)])
+    while_running = await _ask_appeals(league, staged=[league_penalty(LIAM)])
     await run_queue(league.bot)
 
     for interaction in (while_queued, while_running):
@@ -854,10 +854,10 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
     stopped before it, or *stopped* itself at the final results Discord refuses."""
     if how == "queued":
         await block_queue(league)
-        await _ask_appeals(league, staged=[league_penalty(LEWIS)])
+        await _ask_appeals(league, staged=[league_penalty(LIAM)])
     else:
         league.channel(RESULTS_CHANNEL).send_fails = http_error(text="Discord is down")
-        await _approve_appeals(league, staged=[league_penalty(LEWIS)])
+        await _approve_appeals(league, staged=[league_penalty(LIAM)])
         assert await stopped_at(league) == "post_session_results"
 
 
@@ -899,7 +899,7 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
         round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=SUBMISSION_CHANNEL,
         session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
         bot=league.bot,
-        queue=league.bot.change_queue, server_config=league.bot.config_service.get_server_config, router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path), staged_appeals=[league_penalty(LEWIS)],
+        queue=league.bot.change_queue, server_config=league.bot.config_service.get_server_config, router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path), staged_appeals=[league_penalty(LIAM)],
         appeals_prompt_message_id=APPEALS_PROMPT, round_number=3, division_name="Pro",
     )
     assert await _appeals_review_moved_on(state) is None
@@ -963,7 +963,7 @@ STAGE = "results.review.stage"
 
 
 def _appeals_review(league: ReviewLeague) -> Any:
-    """Round 3's appeals review (Pro) as the appeals prompt holds it, Lewis's correction staged."""
+    """Round 3's appeals review (Pro) as the appeals prompt holds it, Liam's correction staged."""
     from leaguebot.results.services.review.review_state import PenaltyReviewState
 
     return PenaltyReviewState(
@@ -972,7 +972,7 @@ def _appeals_review(league: ReviewLeague) -> Any:
         bot=league.bot, queue=league.bot.change_queue,
         server_config=league.bot.config_service.get_server_config,
         router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
-        staged_appeals=[league_penalty(LEWIS)], appeals_prompt_message_id=APPEALS_PROMPT,
+        staged_appeals=[league_penalty(LIAM)], appeals_prompt_message_id=APPEALS_PROMPT,
         round_number=3, division_name="Pro",
     )
 
@@ -1034,7 +1034,7 @@ async def _approve_on_the_question(league: ReviewLeague, channel_id: int) -> Any
 
 async def test_an_approval_refused_at_approve_leaves_the_round_awaiting_its_verdicts(tmp_path):
     """**S2-4.** Round 2 of Pro is being amended, so round 3's appeals cannot be approved. Alex has
-    Lewis's correction staged on round 3's appeals review and presses "🗑️ Clear and proceed with
+    Liam's correction staged on round 3's appeals review and presses "🗑️ Clear and proceed with
     no corrections": the list is cleared and the approval question is posted, nothing yet asked of
     the appeals. Alex presses Approve on the question: the approval is refused as it is asked, the
     refusal recorded naming Alex; no approval is queued and the round still awaits its appeal
@@ -1059,7 +1059,7 @@ async def test_an_approval_refused_at_approve_leaves_the_round_awaiting_its_verd
 
 
 async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_final(tmp_path):
-    """**S2-3, S2-6.** Alex has Lewis's correction staged on round 3's appeals review (Pro) and
+    """**S2-3, S2-6.** Alex has Liam's correction staged on round 3's appeals review (Pro) and
     presses "🗑️ Clear and proceed with no corrections". The clear is a staging of its own on the
     round's lane, as Alex's, and nothing is cleared at the press. The queue runs: the staged list
     is emptied, then the approval question is posted in the submission channel; nothing is
@@ -1071,7 +1071,7 @@ async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_f
     await _clear_and_proceed(league, state)
     (clear,) = await changes_of(league.db_path, STAGE)
     assert (clear["origin"], clear["actor_id"]) == ("MEMBER", STEWARD)
-    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS], "cleared at the press"
+    assert [p.driver_user_id for p in state.staged_appeals] == [LIAM], "cleared at the press"
 
     await run_queue(league.bot)
 
@@ -1093,7 +1093,7 @@ async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_f
 
 async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commits_it(tmp_path):
     """**S2-4, S2-6; c1 of #783.** Round 3's amendment (Pro) is at its appeals stage in the
-    amendment channel, Lewis's correction staged. Alex presses No Changes / Confirm and "🗑️ Clear
+    amendment channel, Liam's correction staged. Alex presses No Changes / Confirm and "🗑️ Clear
     and proceed with no corrections": the queue runs, the staged list is emptied and the
     amendment's approval question is posted in the amendment channel; the amendment is not yet
     committed. Alex presses Approve on the question, and the amendment is committed with no
@@ -1107,7 +1107,7 @@ async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commit
         bot=league.bot, queue=league.bot.change_queue,
         server_config=league.bot.config_service.get_server_config,
         router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
-        staged_appeals=[league_penalty(LEWIS)], appeals_prompt_message_id=AMEND_APPEALS_PROMPT,
+        staged_appeals=[league_penalty(LIAM)], appeals_prompt_message_id=AMEND_APPEALS_PROMPT,
         round_number=3, division_name="Pro", is_amendment=True,
     )
 
@@ -1171,7 +1171,7 @@ async def _results_post_discarded(league: ReviewLeague, approve: Any) -> Any:
     """Discord refuses round 3's results; the approval stops at the post, and a league admin
     discards it. Gives Alex's interaction."""
     league.channel(RESULTS_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
-    interaction = await approve(league, staged=[league_penalty(LEWIS)])
+    interaction = await approve(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "post_session_results"
     await discard_job(league.bot)
     assert await stopped_at(league) is None
@@ -1184,7 +1184,7 @@ async def test_a_missing_guild_is_reported_rather_than_skipped(tmp_path):
     league = await review_league(tmp_path)
     league.bot.get_guild = MagicMock(return_value=None)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) is not None
     await _discard_until_clear(league)
 
@@ -1229,7 +1229,7 @@ async def test_a_log_channel_that_refuses_still_tells_the_manager(tmp_path):
     league = await review_league(tmp_path)
     league.bot.log_channel.send = AsyncMock(side_effect=RuntimeError("no log channel"))
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) is None
     assert "Round 3's reports are approved" in updated_reply(interaction)
@@ -1238,7 +1238,7 @@ async def test_a_log_channel_that_refuses_still_tells_the_manager(tmp_path):
 async def test_a_reply_that_fails_does_not_stop_the_approval(tmp_path):
     """The manager may have dismissed the interaction; the approval still stands."""
     league = await review_league(tmp_path)
-    interaction = await _ask_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _ask_reports(league, staged=[league_penalty(LIAM)])
     interaction.edit_original_response = AsyncMock(side_effect=RuntimeError("unknown webhook"))
     interaction.followup.send = AsyncMock(side_effect=RuntimeError("unknown webhook"))
 
@@ -1255,11 +1255,11 @@ async def test_a_reply_that_fails_does_not_stop_the_approval(tmp_path):
 
 
 async def _verdict_discarded(league: ReviewLeague, approve: Any) -> Any:
-    """Discord refuses Lewis's verdict; the approval stops at it, and a league admin discards it.
+    """Discord refuses Liam's verdict; the approval stops at it, and a league admin discards it.
     Gives Alex's interaction."""
     # The heading goes first and is a job of its own (owner, Gate 2): only the verdict is refused.
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content != HEADING
-    interaction = await approve(league, staged=[league_penalty(LEWIS)])
+    interaction = await approve(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "announce_verdict"
     await discard_job(league.bot)
     assert await stopped_at(league) is None
@@ -1271,10 +1271,10 @@ async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
 
     interaction = await _verdict_discarded(league, _approve_reports)
 
-    assert f"<@{LEWIS}>" in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
+    assert f"<@{LIAM}>" in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
     said = updated_reply(interaction)
     assert "⚠️" in said
-    assert "Lewis" in said or f"<@{LEWIS}>" in said
+    assert "Liam" in said or f"<@{LIAM}>" in said
 
 
 async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
@@ -1294,7 +1294,7 @@ async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tm
     is `| Success`, so `| Incomplete` cannot be the answer to everything."""
     league = await review_league(tmp_path)
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) is None
     assert "PENALTY_REVIEW_APPROVED | Success" in league.log()
@@ -1307,7 +1307,7 @@ async def test_an_appeal_verdict_that_was_not_announced_is_reported(tmp_path):
 
     await _verdict_discarded(league, _approve_appeals)
 
-    assert f"<@{LEWIS}>" in _after(league.log(), "APPEALS_REVIEW_APPROVED | Incomplete")
+    assert f"<@{LIAM}>" in _after(league.log(), "APPEALS_REVIEW_APPROVED | Incomplete")
 
 
 async def test_attendance_that_was_not_recorded_is_reported(tmp_path):
@@ -1318,7 +1318,7 @@ async def test_attendance_that_was_not_recorded_is_reported(tmp_path):
     league = await review_league(tmp_path, attendance=True)
     league.attendance.record_fails = RuntimeError("disk is full")
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == "apply"
     assert await penalty_records(league.db_path) == []
     assert await one(league.db_path, "SELECT COUNT(*) FROM attendance_recorded") == 0
@@ -1335,7 +1335,7 @@ async def test_a_posting_step_that_fails_is_not_reported_as_a_record_failure(tmp
     league = await review_league(tmp_path, attendance=True)
     league.attendance.sheet_fails = [StepFailedOnDiscord("no attendance channel")]
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) == "attendance_sheet"
     assert league.attendance._calls("record_on") == [("record_on", ROUND_ID, DIVISION_ID)]
@@ -1347,12 +1347,12 @@ async def test_the_sanctions_are_not_run_on_a_record_known_to_be_wrong(tmp_path)
     record that cannot be written stops the approval at its save, and no driver is checked
     against a threshold."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     owed = AsyncMock(wraps=league.attendance.sanction_candidates)
     league.attendance.sanction_candidates = owed
     league.attendance.record_fails = RuntimeError("disk is full")
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) == "apply"
     owed.assert_not_awaited()
@@ -1361,16 +1361,16 @@ async def test_the_sanctions_are_not_run_on_a_record_known_to_be_wrong(tmp_path)
 
 async def test_the_sanctions_still_run_when_the_record_is_sound(tmp_path):
     """The counterpart: a sheet that could not be posted delays the sanctions behind it, never
-    skips them. Once a league admin discards the sheet, Max's autoreserve is applied."""
+    skips them. Once a league admin discards the sheet, Marco's autoreserve is applied."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     league.attendance.sheet_fails = [StepFailedOnDiscord("no attendance channel")]
 
     await _approve_reports(league)
     assert await stopped_at(league) == "attendance_sheet"
     await discard_job(league.bot)
 
-    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MAX_PROFILE)]
+    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
 
 
 # ---------------------------------------------------------------------------
@@ -1410,13 +1410,13 @@ async def _amend_round_two(db_path, *, division_id=DIVISION_ID, ended=False):
 
 
 async def test_the_reports_are_not_approved_while_another_round_is_amended(tmp_path):
-    """Round 2 of Pro is being amended. Alex presses Approve on round 3's review with Lewis's
+    """Round 2 of Pro is being amended. Alex presses Approve on round 3's review with Liam's
     penalty staged: refused as it is asked, saying where and when to approve again, the refusal
     recorded, and nothing applied or posted."""
     league = await review_league(tmp_path)
     await _amend_round_two(league.db_path)
 
-    interaction = await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     refusal = acknowledgement(interaction)
     assert f"Round 2 of this division is being amended in <#{AMEND_CHANNEL}>" in refusal
@@ -1443,10 +1443,10 @@ async def test_the_reports_are_approved_once_the_amendment_has_ended(tmp_path):
     """Refused, the review stands; pressed again after the amendment, it goes through."""
     league = await review_league(tmp_path)
     await _amend_round_two(league.db_path)
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
     await _set(league.db_path, "DELETE FROM round_amend_channels")
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert len(await penalty_records(league.db_path)) == 1
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
@@ -1465,7 +1465,7 @@ async def test_an_amendment_elsewhere_or_ended_holds_nothing(tmp_path, where):
     else:
         await _amend_round_two(league.db_path, division_id=12)
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert len(await penalty_records(league.db_path)) == 1
 
@@ -1527,7 +1527,7 @@ async def test_an_ended_amendment_or_another_season_leaves_the_season_free(tmp_p
 # The stages of `/results rounds amend` after its classification stage are the changes
 # `results.amendment.reports.approve` and `results.amendment.appeals.approve`, asked here as their
 # Approve controls ask them, by Alex, on `test_amendment_stage_changes.py`'s league: round 3 of Pro,
-# FINAL, under an amendment of its Feature Race, Max holding a report from the round's review.
+# FINAL, under an amendment of its Feature Race, Marco holding a report from the round's review.
 #
 # These let the stage's save write for real and count rows, because that is the only thing that
 # catches the defect they were written for (#345): applying a penalty only ever inserts, and adds to
@@ -1540,9 +1540,9 @@ AMEND_APPEALS = "results.amendment.appeals.approve"
 
 async def _ask_amend_reports(league: ReviewLeague, *, staged: Any = None,
                              sessions: tuple[str, ...] = ("FEATURE_RACE",)) -> Any:
-    """Alex presses Approve on the amendment's report stage, Lewis's 5-second report kept (or
+    """Alex presses Approve on the amendment's report stage, Liam's 5-second report kept (or
     *staged*); the queue is not yet run. Gives Alex's interaction."""
-    staged = [league_penalty(LEWIS)] if staged is None else staged
+    staged = [league_penalty(LIAM)] if staged is None else staged
     interaction = member_interaction(league.bot, user=_alex())
     await league.bot.change_queue.ask(
         AMEND_REPORTS,
@@ -1595,7 +1595,7 @@ async def _amend_appeals(league: ReviewLeague, **payload: Any) -> Any:
     return interaction
 
 
-def _correction(driver: int = MAX, seconds: int = 10) -> StagedPenalty:
+def _correction(driver: int = MARCO, seconds: int = 10) -> StagedPenalty:
     """An upheld appeal's correction: *seconds* added to *driver*'s Feature Race time."""
     return StagedPenalty(
         driver_user_id=driver,
@@ -1607,10 +1607,10 @@ def _correction(driver: int = MAX, seconds: int = 10) -> StagedPenalty:
     )
 
 
-async def _lewis_row(league: ReviewLeague) -> int:
+async def _liam_row(league: ReviewLeague) -> int:
     return await one(
         league.db_path,
-        "SELECT id FROM race_session_results WHERE driver_user_id = ?", LEWIS,
+        "SELECT id FROM race_session_results WHERE driver_user_id = ?", LIAM,
     )
 
 
@@ -1626,8 +1626,8 @@ async def _seed_record(league: ReviewLeague, result_id: int, *, column: str = "r
 
 
 async def _seed_session(league: ReviewLeague, session_type: str, *, ms: int = 0) -> int:
-    """Another session of round 3 with Lewis in it, carrying *ms* of post-race penalties. Gives
-    Lewis's result row."""
+    """Another session of round 3 with Liam in it, carrying *ms* of post-race penalties. Gives
+    Liam's result row."""
     table = ("qualifying_session_results" if session_type.endswith("QUALIFYING")
              else "race_session_results")
     async with get_connection(league.db_path) as db:
@@ -1641,7 +1641,7 @@ async def _seed_session(league: ReviewLeague, session_type: str, *, ms: int = 0)
         cursor = await db.execute(
             f"INSERT INTO {table} (session_result_id, driver_user_id, team_instance_id, "
             f"finishing_position{extra}) VALUES (?, ?, 3001, 1{values})",
-            (session.lastrowid, LEWIS, ms) if extra else (session.lastrowid, LEWIS),
+            (session.lastrowid, LIAM, ms) if extra else (session.lastrowid, LIAM),
         )
         await db.commit()
     return cursor.lastrowid
@@ -1665,22 +1665,22 @@ async def test_an_amendments_report_stage_takes_its_controls_down(tmp_path):
 
 
 async def test_an_amendment_does_not_duplicate_the_rounds_penalty_records(tmp_path):
-    """**The defect the independent review found.** Lewis's 5-second report from the round's review
+    """**The defect the independent review found.** Liam's 5-second report from the round's review
     still stands when the amendment's report stage approves it again: one record, five seconds."""
     league = await amend_league(tmp_path)
-    await _seed_record(league, await _lewis_row(league))
+    await _seed_record(league, await _liam_row(league))
 
     await _amend_reports(league)
 
     assert await stopped_at(league) is None
-    lewis = [r for r in await penalty_records(league.db_path)
-             if r["race_result_id"] == await _lewis_row(league)]
-    assert len(lewis) == 1
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 5000
+    liam = [r for r in await penalty_records(league.db_path)
+             if r["race_result_id"] == await _liam_row(league)]
+    assert len(liam) == 1
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 5000
 
 
 async def test_a_report_removed_in_stage_two_is_removed_from_the_record(tmp_path):
-    """Delete-and-rewrite is what makes the stage editable at all: Max's report, removed from the
+    """Delete-and-rewrite is what makes the stage editable at all: Marco's report, removed from the
     stage, is gone from the record once the stage is approved with nothing staged."""
     league = await amend_league(tmp_path)
 
@@ -1692,9 +1692,9 @@ async def test_a_report_removed_in_stage_two_is_removed_from_the_record(tmp_path
 
 async def test_an_amendment_does_not_post_the_attendance_sheet_itself(tmp_path):
     """The sheet and the sanctions belong to the amendment's last stage (#345): the report stage,
-    attendance on and Max over a threshold, posts no sheet and applies no sanction."""
+    attendance on and Marco over a threshold, posts no sheet and applies no sanction."""
     league = await amend_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
 
     await _amend_reports(league)
 
@@ -1726,7 +1726,7 @@ async def test_an_amendment_announces_each_appeal_verdict_once(tmp_path):
 
 
 async def test_an_amendment_does_not_double_an_unamended_sessions_penalties(tmp_path):
-    """**The worst defect any review of this change found.** Lewis's 5 seconds in the Sprint Race,
+    """**The worst defect any review of this change found.** Liam's 5 seconds in the Sprint Race,
     a session the amendment did not re-enter, stay 5 seconds when the Feature Race is amended."""
     league = await amend_league(tmp_path)
     await _seed_session(league, "SPRINT_RACE", ms=5000)
@@ -1754,7 +1754,7 @@ async def test_the_other_sessions_verdict_records_survive_an_amendment(tmp_path)
 
 async def test_the_report_stage_rewrites_every_amended_session_and_no_other(tmp_path):
     """The amendment re-entered the Feature Qualifying and the Feature Race; its review keeps
-    Lewis's race report and drops his qualifying disqualification. The Sprint Race, not amended,
+    Liam's race report and drops his qualifying disqualification. The Sprint Race, not amended,
     keeps its report."""
     league = await amend_league(tmp_path)
     await _set(league.db_path, "UPDATE round_amend_channels SET session_types = "
@@ -1777,7 +1777,7 @@ async def test_a_stage_of_an_amendment_no_longer_open_changes_nothing(tmp_path):
 
     assert "no longer open" in acknowledgement(interaction)
     assert await _descriptions(league) == ["Corner cutting"]
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 0
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 0
 
 
 async def test_the_appeal_stage_of_an_amendment_no_longer_open_changes_nothing(tmp_path):
@@ -1793,10 +1793,10 @@ async def test_the_appeal_stage_of_an_amendment_no_longer_open_changes_nothing(t
 
 
 async def test_a_kept_report_keeps_its_author_and_its_time(tmp_path):
-    """**A verdict follows its driver with its justification, its author and its time.** Lewis's
+    """**A verdict follows its driver with its justification, its author and its time.** Liam's
     report, decided by 4242 on 1 February, is written back so, not stamped with Alex and now."""
     league = await amend_league(tmp_path)
-    kept = league_penalty(LEWIS)
+    kept = league_penalty(LIAM)
     kept.decided_by = "4242"
     kept.decided_at = "2026-02-01T20:00:00"
 
@@ -1858,16 +1858,16 @@ async def test_a_fresh_appeal_is_stamped_in_utc(tmp_path):
 
 
 async def test_a_committed_amendment_marks_the_drivers_who_raced(tmp_path):
-    """The appeals stage settles the former-driver flag, the round already FINAL (#216): Lewis
-    raced it, and Max, a did-not-start, did not."""
+    """The appeals stage settles the former-driver flag, the round already FINAL (#216): Liam
+    raced it, and Marco, a did-not-start, did not."""
     league = await amend_league(tmp_path, reports_approved=True)
     await _set(league.db_path,
-               "UPDATE race_session_results SET outcome = 'DNS' WHERE driver_user_id = ?", MAX)
+               "UPDATE race_session_results SET outcome = 'DNS' WHERE driver_user_id = ?", MARCO)
 
     await _amend_appeals(league)
 
-    assert await _profile_former(league.db_path, LEWIS_PROFILE) == 1
-    assert await _profile_former(league.db_path, MAX_PROFILE) == 0
+    assert await _profile_former(league.db_path, LIAM_PROFILE) == 1
+    assert await _profile_former(league.db_path, MARCO_PROFILE) == 0
 
 
 async def test_a_committed_amendment_clears_a_driver_it_struck_out(tmp_path):
@@ -1882,7 +1882,7 @@ async def test_a_committed_amendment_clears_a_driver_it_struck_out(tmp_path):
 
     await _amend_appeals(league)
 
-    assert await _profile_former(league.db_path, LEWIS_PROFILE) == 1
+    assert await _profile_former(league.db_path, LIAM_PROFILE) == 1
     assert await _profile_former(league.db_path, 33) == 0, "a driver struck out kept their flag"
 
 
@@ -1917,11 +1917,11 @@ async def test_each_approve_control_of_an_amendment_asks_its_stage_of_the_queue(
     tmp_path, stage, kind
 ):
     """Alex, a league manager, presses Approve on the report stage of round 3 (Pro)'s amendment,
-    Lewis's 5-second report staged, or on its appeals stage, a 10-second correction for Max staged.
+    Liam's 5-second report staged, or on its appeals stage, a 10-second correction for Marco staged.
     The press asks the queue for that stage's change, with the round, the division, the amended
     sessions and what is staged in its payload, and Alex is answered at once that it is under way,
     with its job number. The report stage's Approve is pressed on its approval message, and carries
-    the upheld appeal the race already has, Max's 10 seconds, on to the appeals stage (#946)."""
+    the upheld appeal the race already has, Marco's 10 seconds, on to the appeals stage (#946)."""
     from leaguebot.results.services.review.penalty_review_views import ApprovalView
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import PenaltyReviewState
@@ -1934,12 +1934,12 @@ async def test_each_approve_control_of_an_amendment_asks_its_stage_of_the_queue(
         queue=league.bot.change_queue, server_config=league.bot.config_service.get_server_config, router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path), round_number=3, division_name="Pro", is_amendment=True,
     )
     if stage == "reports":
-        state.staged = [league_penalty(LEWIS)]
+        state.staged = [league_penalty(LIAM)]
         state.staged_appeals = [_correction()]
         state.prompt_message_id = AMEND_PROMPT
         state.approval_message_id = AMEND_APPROVAL
         view: Any = ApprovalView(state=state)
-        staged = [league_penalty(LEWIS).to_payload()]
+        staged = [league_penalty(LIAM).to_payload()]
     else:
         state.staged_appeals = [_correction()]
         state.appeals_prompt_message_id = AMEND_APPEALS_PROMPT
@@ -2036,7 +2036,7 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(tmp_pa
     if case == "a-first-pass-refusal":
         league = await review_league(tmp_path)
         await _set(league.db_path, "UPDATE round_submission_channels SET resubmitting = 1")
-        await _ask_reports(league, staged=[league_penalty(LEWIS)])
+        await _ask_reports(league, staged=[league_penalty(LIAM)])
     else:
         league = await amend_league(tmp_path,
                                     reports_approved=case != "report-stage-not-open")
@@ -2084,10 +2084,10 @@ async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token
     the approval's line reads "`Alex` (<@77>) | <TOKEN> | Success"."""
     if stage == "reports":
         league = await review_league(tmp_path)
-        await _approve_reports(league, staged=[league_penalty(LEWIS)])
+        await _approve_reports(league, staged=[league_penalty(LIAM)])
     else:
         league = await _appeals_league(tmp_path)
-        await _approve_appeals(league, staged=[league_penalty(LEWIS)])
+        await _approve_appeals(league, staged=[league_penalty(LIAM)])
 
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | Success")
 
@@ -2101,21 +2101,21 @@ async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token
     ],
 )
 async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_path, discarded):
-    """Alex's approval of round 3 (Pro)'s reports, one penalty staged and attendance on with Max
-    owed an autoreserve, stops at the results post, Lewis's verdict or Max's sanction, and a
+    """Alex's approval of round 3 (Pro)'s reports, one penalty staged and attendance on with Marco
+    owed an autoreserve, stops at the results post, Liam's verdict or Marco's sanction, and a
     league admin discards it. The approval's line names Alex, who pressed, not the admin:
     "`Alex` (<@77>) | PENALTY_REVIEW_APPROVED | Incomplete"."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [league_candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     if discarded == "post_session_results":
         league.channel(RESULTS_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
     elif discarded == "announce_verdict":
         # The heading goes first and is a job of its own (owner, Gate 2): only the verdict fails.
         league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content != HEADING
     else:
-        league.attendance.apply_fails = {MAX_PROFILE: RuntimeError("no Reserve team")}
+        league.attendance.apply_fails = {MARCO_PROFILE: RuntimeError("no Reserve team")}
 
-    await _approve_reports(league, staged=[league_penalty(LEWIS)])
+    await _approve_reports(league, staged=[league_penalty(LIAM)])
     assert await stopped_at(league) == discarded
     await discard_job(league.bot)
     assert await stopped_at(league) is None
@@ -2126,11 +2126,11 @@ async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_
 
 
 async def test_an_approval_with_penalties_writes_one_line(tmp_path):
-    """Alex approves round 3 (Pro)'s reports with Lewis disqualified from the Feature Race, the
+    """Alex approves round 3 (Pro)'s reports with Liam disqualified from the Feature Race, the
     penalty applied for real: the log channel gets the approval's one line, written as it
     closes, which counts the penalty, and no PENALTIES_APPLIED line beside it."""
     dsq = StagedPenalty(
-        driver_user_id=LEWIS,
+        driver_user_id=LIAM,
         session_type=SessionType.FEATURE_RACE,
         penalty_type="DSQ",
         penalty_seconds=None,
@@ -2148,7 +2148,7 @@ async def test_an_approval_with_penalties_writes_one_line(tmp_path):
 
 
 async def _amendment_stage(tmp_path: Any, token: str, outcome: str) -> ReviewLeague:
-    """Alex takes round 3 (Pro)'s amendment through one stage, Lewis's report staged: the report
+    """Alex takes round 3 (Pro)'s amendment through one stage, Liam's report staged: the report
     stage approved, or the appeals stage approved, cleanly or with its results post refused and
     discarded by a league admin."""
     if token == "AMEND_STAGE_2":
@@ -2205,8 +2205,8 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     tmp_path, token, carries, round_format, session,
 ):
     """The line of the stage that applied the verdicts says what was applied. Alex approves the
-    report stage of round 3 (Pro)'s amendment with +5s for Lewis (101) in the race, or its
-    appeals stage with a +10s correction for Max (102); or approves the appeals of round 3 (Pro),
+    report stage of round 3 (Pro)'s amendment with +5s for Liam (101) in the race, or its
+    appeals stage with a +10s correction for Marco (102); or approves the appeals of round 3 (Pro),
     not an amendment, with that correction. Round 3 is a normal round or a sprint round. The
     stage's one line names the penalty or correction, the driver and the session as the round
     names it, "in Race" on a normal round and "in Feature Race" on a sprint round, not

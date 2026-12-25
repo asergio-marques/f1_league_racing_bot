@@ -29,8 +29,8 @@ a second resubmission over the first.
 `results.resubmission.start` with its interaction, acknowledged privately as under way; its jobs
 flag the channel, take the prompt and the approval message down, and post the announcement with
 its Cancel button. These cases press the button on round 3 of Pro, its review prompt posted
-through the queue on `test_review_open_change.py`'s league (its Feature Race won by Lewis ahead
-of Max, its review open in submission channel 702), run the queue, and read what it did; the
+through the queue on `test_review_open_change.py`'s league (its Feature Race won by Liam ahead
+of Marco, its review open in submission channel 702), run the queue, and read what it did; the
 resubmission's pastes are `test_resubmission_changes.py`'s and `test_resubmission_collection.py`'s.
 """
 from __future__ import annotations

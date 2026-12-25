@@ -175,9 +175,9 @@ async def test_a_server_display_name_is_cleaned_before_it_is_drawn(db_path):
     from unittest.mock import MagicMock
 
     guild = MagicMock()
-    guild.get_member = lambda _uid: SimpleNamespace(display_name="Max \U0001F3CE\uFE0F Racer")
+    guild.get_member = lambda _uid: SimpleNamespace(display_name="Marco \U0001F3CE\uFE0F Racer")
 
     names = await read_driver_names(db_path, _hook(db_path), guild, [USER])
 
-    assert names[USER] == "Max Racer"
+    assert names[USER] == "Marco Racer"
 

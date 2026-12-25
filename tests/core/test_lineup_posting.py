@@ -420,9 +420,9 @@ async def _review_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tup
     """Round 3's penalty review in Pro, attendance on with its real hook, the real placement
     service and the real lineup poster handed *drawing* (roles granted and revoked by doubles on
     the real team-role service), Pro's lineup channel and attendance channel set. Pro sets an
-    autoreserve threshold of one point and has a Reserve team with a free seat; Lewis, raced round
+    autoreserve threshold of one point and has a Reserve team with a free seat; Liam, raced round
     4 without an RSVP, is on the threshold. Alex approves round 3's reports with a penalty for
-    Lewis: he is moved to the Reserve team, and the review's own job posts Pro's lineup. Returns
+    Liam: he is moved to the Reserve team, and the review's own job posts Pro's lineup. Returns
     the league and Alex's interaction."""
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
     from leaguebot.framework.db.database import get_connection
@@ -430,9 +430,9 @@ async def _review_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tup
     from leaguebot.core.services.drivers.placement_service import PlacementService
     from leaguebot.core.services.drivers.team_role_service import TeamRoleService
     from leaguebot.core.services.drivers.template_capacity_service import TemplateCapacityService
-    from tests.results.test_report_approval_change import _approve, _lewis_owed_an_autoreserve
+    from tests.results.test_report_approval_change import _approve, _liam_owed_an_autoreserve
     from tests.support.change_queue import set_user
-    from tests.support.review_league import DIVISION_ID, LEWIS, channel, penalty, review_league
+    from tests.support.review_league import DIVISION_ID, LIAM, channel, penalty, review_league
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
@@ -462,7 +462,7 @@ async def _review_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tup
         )
 
     league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
-    await _lewis_owed_an_autoreserve(league)
+    await _liam_owed_an_autoreserve(league)
     for channel_id in (REVIEW_ATTENDANCE, REVIEW_LINEUP):
         league.channels[channel_id] = channel(channel_id, league.events)
         league.channels[channel_id].guild = league.guild
@@ -478,7 +478,7 @@ async def _review_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tup
         await db.commit()
     set_user(league.bot, MagicMock(id=9000))
     league.bot.user.__str__.return_value = "LeagueBot"
-    return league, await _approve(league, staged=[penalty(LEWIS)])
+    return league, await _approve(league, staged=[penalty(LIAM)])
 
 
 #: Pro's attendance and lineup channels in the review's league.
@@ -500,7 +500,7 @@ async def _placements_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) ->
 
 
 async def _placements_confirmed(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tuple[Any, Any]:
-    """Season 3 ongoing and placing drivers mid-season, Max (Pro) and Charles (Am) placed and not
+    """Season 3 ongoing and placing drivers mid-season, Marco (Pro) and Conor (Am) placed and not
     yet committed, with *drawing* the one the builder handed placement; the admin (77) presses ✅
     Confirm placements on a mid-season `/season placements-review`: the confirmation's own job
     posts Pro's and Am's lineups. Returns the league and the admin's press."""

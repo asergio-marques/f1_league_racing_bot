@@ -95,61 +95,61 @@ async def test_a_driver_holds_the_roles_their_standing_entitles_them_to(
     assert await PlacementService(db_path).driver_role_ids(pid) == expected
 
 
-async def _lewis_reassigned(tmp_path, *, left: bool = False):
-    """The season in Placements; Lewis (101), Assigned, his seat in Pro at Ferrari confirmed, holds
-    the driver, Pro and Ferrari roles. The league manager runs `/driver reassign` of Lewis onto
+async def _liam_reassigned(tmp_path, *, left: bool = False):
+    """The season in Placements; Liam (101), Assigned, his seat in Pro at Echo confirmed, holds
+    the driver, Pro and Echo roles. The league manager runs `/driver reassign` of Liam onto
     9001, and the queue runs it; where *left*, 101 has left the server first. Gives the league and
     the reply."""
     from tests.core.test_driver_reassign import _ask_reassign, _NEW, _queue_league
     from tests.support.change_queue import run_queue
     from tests.support.season_league import (
-        DRIVER_ROLE, FERRARI_ROLE, LEWIS, PRO_ROLE, profile_id,
+        DRIVER_ROLE, ECHO_ROLE, LIAM, PRO_ROLE, profile_id,
     )
 
     league = await _queue_league(tmp_path)
     await league.write(
-        "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", profile_id(LEWIS)
+        "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", profile_id(LIAM)
     )
     await league.write(
         "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = ?",
-        profile_id(LEWIS),
+        profile_id(LIAM),
     )
-    league.roles_held[LEWIS] = {DRIVER_ROLE, PRO_ROLE, FERRARI_ROLE}
+    league.roles_held[LIAM] = {DRIVER_ROLE, PRO_ROLE, ECHO_ROLE}
     league.bot.image_drawing.discard_portraits = AsyncMock(return_value=0)
     if left:
-        league.absent.add(LEWIS)
-    asked = await _ask_reassign(league, LEWIS, _NEW)
+        league.absent.add(LIAM)
+    asked = await _ask_reassign(league, LIAM, _NEW)
     await run_queue(league.bot)
     return league, asked
 
 
 async def test_the_roles_move_from_the_replaced_account_to_the_current_one(tmp_path):
-    """E22 through `/driver reassign`. Lewis (101), Assigned, his seat in Pro at Ferrari confirmed,
-    holds the driver, Pro and Ferrari roles; he is reassigned onto 9001. Every role his standing
+    """E22 through `/driver reassign`. Liam (101), Assigned, his seat in Pro at Echo confirmed,
+    holds the driver, Pro and Echo roles; he is reassigned onto 9001. Every role his standing
     entitles him to is taken from 101 and given to 9001, and the reply is today's success alone."""
     from tests.core.test_driver_reassign import _NEW
-    from tests.support.season_league import DRIVER_ROLE, FERRARI_ROLE, LEWIS, PRO_ROLE
+    from tests.support.season_league import DRIVER_ROLE, ECHO_ROLE, LIAM, PRO_ROLE
     from tests.support.settings_league import last_said
 
-    league, asked = await _lewis_reassigned(tmp_path)
+    league, asked = await _liam_reassigned(tmp_path)
 
-    expected = {DRIVER_ROLE, PRO_ROLE, FERRARI_ROLE}
-    assert set(league.revoked[LEWIS]) == expected
+    expected = {DRIVER_ROLE, PRO_ROLE, ECHO_ROLE}
+    assert set(league.revoked[LIAM]) == expected
     assert set(league.granted[_NEW]) == expected
     assert "⚠️" not in last_said(asked)
 
 
 async def test_a_replaced_account_that_has_left_is_skipped_quietly(tmp_path):
-    """E21 through `/driver reassign`. Lewis (101), Assigned, his seat in Pro at Ferrari confirmed,
-    has left the server when he is reassigned onto 9001. The driver, Pro and Ferrari roles are given
+    """E21 through `/driver reassign`. Liam (101), Assigned, his seat in Pro at Echo confirmed,
+    has left the server when he is reassigned onto 9001. The driver, Pro and Echo roles are given
     to 9001 from the league's record; nothing is taken from 101, and nothing is reported as not
     done."""
     from tests.core.test_driver_reassign import _NEW
-    from tests.support.season_league import DRIVER_ROLE, FERRARI_ROLE, LEWIS, PRO_ROLE
+    from tests.support.season_league import DRIVER_ROLE, ECHO_ROLE, LIAM, PRO_ROLE
     from tests.support.settings_league import last_said
 
-    league, asked = await _lewis_reassigned(tmp_path, left=True)
+    league, asked = await _liam_reassigned(tmp_path, left=True)
 
-    assert set(league.granted[_NEW]) == {DRIVER_ROLE, PRO_ROLE, FERRARI_ROLE}
-    assert LEWIS not in league.revoked
+    assert set(league.granted[_NEW]) == {DRIVER_ROLE, PRO_ROLE, ECHO_ROLE}
+    assert LIAM not in league.revoked
     assert "⚠️" not in last_said(asked)

@@ -588,12 +588,12 @@ def test_a_car_someone_drove_is_filled():
     heading = RoundHeading(ordinal=1, number="1")
     sessions = {suffix: CellValue() for suffix in _CELL_SUFFIXES}
     sessions["feature_race_result"] = CellValue(text="1")
-    cells = RoundCells(cars={1: ("Verstappen", sessions)})
+    cells = RoundCells(cars={1: ("Moretti", sessions)})
     entry = _entry(1, driver_name=None, cells={1: cells})
     spec = build_fill_spec(
         _drawing([entry], rounds=[heading], template_key=CONSTRUCTORS_TEMPLATE_KEY), root
     )
-    assert spec.text["row_1_round_1_driver_1_name"] == "Verstappen"
+    assert spec.text["row_1_round_1_driver_1_name"] == "Moretti"
     assert spec.text["row_1_round_1_driver_1_feature_race_result"] == "1"
 
 
@@ -601,7 +601,7 @@ def test_a_car_nobody_drove_is_trimmed_silently():
     root = _grid_template(1, 1, drivers=False, cars=2)
     heading = RoundHeading(ordinal=1, number="1")
     sessions = {suffix: "" for suffix in _CELL_SUFFIXES}
-    cells = RoundCells(cars={1: ("Verstappen", sessions)})  # car 2 never allocated
+    cells = RoundCells(cars={1: ("Moretti", sessions)})  # car 2 never allocated
     entry = _entry(1, driver_name=None, cells={1: cells})
     spec = build_fill_spec(
         _drawing([entry], rounds=[heading], template_key=CONSTRUCTORS_TEMPLATE_KEY), root
@@ -635,7 +635,7 @@ def test_a_car_beyond_the_teams_own_configured_seats_is_trimmed_even_when_alloca
     heading = RoundHeading(ordinal=1, number="1")
     sessions_1 = {suffix: "" for suffix in _CELL_SUFFIXES}
     sessions_2 = {suffix: "" for suffix in _CELL_SUFFIXES}
-    cells = RoundCells(cars={1: ("Verstappen", sessions_1), 2: ("Substitute", sessions_2)})
+    cells = RoundCells(cars={1: ("Moretti", sessions_1), 2: ("Substitute", sessions_2)})
     entry = _entry(1, driver_name=None, cells={1: cells})
     spec = build_fill_spec(
         _drawing(
@@ -646,7 +646,7 @@ def test_a_car_beyond_the_teams_own_configured_seats_is_trimmed_even_when_alloca
         ),
         root,
     )
-    assert spec.text["row_1_round_1_driver_1_name"] == "Verstappen"
+    assert spec.text["row_1_round_1_driver_1_name"] == "Moretti"
     assert "row_1_round_1_driver_2_group" in spec.remove
     assert "row_1_round_1_driver_2_name" not in spec.text
 
@@ -840,7 +840,7 @@ def test_a_constructors_car_is_highlighted_by_the_same_rules():
     sessions["feature_race_result"] = CellValue(
         text="1", highlight=HIGHLIGHT_P1, fastest_lap=True
     )
-    entry = _entry(1, driver_name=None, cells={1: RoundCells(cars={1: ("Verstappen", sessions)})})
+    entry = _entry(1, driver_name=None, cells={1: RoundCells(cars={1: ("Moretti", sessions)})})
     spec = build_fill_spec(
         _drawing([entry], rounds=[heading], template_key=CONSTRUCTORS_TEMPLATE_KEY), root
     )

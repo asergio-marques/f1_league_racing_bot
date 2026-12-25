@@ -107,11 +107,11 @@ def test_one_driver_against_a_ten_row_template_draws_with_no_error():
         division_name="D",
         round_number=3,
         records=_records((1, 5, {}, False)),
-        display_names={1: "Ayrton"},
+        display_names={1: "Adam"},
         nationalities={1: "British"},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=10))
-    assert spec.text["row_1_driver_name"] == "Ayrton"
+    assert spec.text["row_1_driver_name"] == "Adam"
     assert "row_10_group" in spec.remove
     assert spec.empty == []
 
@@ -688,10 +688,10 @@ def test_a_row_carries_the_shorthand_its_team_s_artwork_is_found_by():
         division_name="D",
         round_number=3,
         records=_records((1, 5, {}, False)),
-        display_names={1: "Ayrton"},
-        team_names={1: "Oracle Red Bull Racing"},
-        team_keys={1: "RBR"},
+        display_names={1: "Adam"},
+        team_names={1: "India Motorsport"},
+        team_keys={1: "IND"},
     )
 
-    assert drawing.entries[0].team_name == "Oracle Red Bull Racing"
-    assert drawing.entries[0].team_key == "RBR"
+    assert drawing.entries[0].team_name == "India Motorsport"
+    assert drawing.entries[0].team_key == "IND"

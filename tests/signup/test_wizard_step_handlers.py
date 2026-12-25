@@ -219,8 +219,8 @@ def test_more_than_three_preferred_teams_is_refused(wizard):
 
 
 def test_an_unknown_team_is_refused_listing_the_valid_ones(wizard):
-    reply = _refused(_judge(wizard, "PREFERRED_TEAMS", "Alpha Racing, Ferrari"))
-    assert "Ferrari" in reply
+    reply = _refused(_judge(wizard, "PREFERRED_TEAMS", "Alpha Racing, Echo"))
+    assert "Echo" in reply
     assert "Alpha Racing" in reply
 
 
@@ -247,8 +247,8 @@ def test_a_preferred_team_is_recorded_by_its_full_name_however_it_was_typed(wiza
 def test_a_preferred_teammate_is_stored_as_typed(wizard):
     """A fake driver's teammate is typed, and kept as typed: it is free text, since a fake driver
     is no member of the server and may name another who is none. A real driver picks theirs."""
-    answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "Lewis", fake=True))
-    assert answers["preferred_teammate"] == "Lewis"
+    answers = _accepted(_judge(wizard, "PREFERRED_TEAMMATE", "Liam", fake=True))
+    assert answers["preferred_teammate"] == "Liam"
 
 
 def test_no_preference_for_a_teammate_stores_nothing(wizard):
@@ -373,7 +373,7 @@ _REFUSED_ANSWERS = [
     ("AVAILABILITY", "Availability", "one", False),
     ("DRIVER_TYPE", "Driver Type", "Pro", False),
     ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Beta, Gamma, Delta", False),
-    ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Ferrari", False),
+    ("PREFERRED_TEAMS", "Preferred Teams", "Alpha, Echo", False),
     ("LAP_TIME", "Lap Times", "1:23.456", True),
     ("LAP_TIME", "Lap Times", "fast", False),
     ("NOTES", "Notes", "x" * 51, False),
@@ -428,11 +428,11 @@ _ACCEPTED_ANSWERS = [
     "state,typed",
     [
         *_ACCEPTED_ANSWERS,
-        pytest.param("PREFERRED_TEAMMATE", "Max"),
+        pytest.param("PREFERRED_TEAMMATE", "Marco"),
         pytest.param("PREFERRED_TEAMMATE", "No preference"),
     ],
     ids=[f"{row[0].lower()}: {row[1]}" for row in _ACCEPTED_ANSWERS]
-        + ["preferred_teammate: Max", "preferred_teammate: No preference"],
+        + ["preferred_teammate: Marco", "preferred_teammate: No preference"],
 )
 def test_a_typed_answer_accepted_writes_no_line(wizard, state, typed):
     """A typed answer is a message, not a command, button or form, so an accepted one is no

@@ -105,7 +105,7 @@ def stub_image_path(monkeypatch, tmp_path):
         )
 
     async def _team(*_args, **_kwargs):
-        return "Red Bull"
+        return "India Motorsport"
 
     from leaguebot.image.services.aspects import image_verdict_post
 
@@ -133,7 +133,7 @@ async def _send(channel, *, kind=VerdictKind.PENALTY, **overrides):
         penalty_description="5 seconds added",
         description_text="Contact at turn four.",
         justification_text="Video evidence reviewed.",
-        team_name="Red Bull",
+        team_name="India Motorsport",
     )
     values.update(overrides)
     with in_a_job():

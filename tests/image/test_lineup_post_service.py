@@ -68,10 +68,10 @@ def test_team_lineup_does_not_ask_for_missing_portraits():
 
 
 async def test_the_picture_and_the_text_list_the_teams_in_one_order(tmp_path):
-    """Season 1 is active and its division Pro holds Merc, "Mercedes", made first, and Sauber,
-    "Kick Sauber", a driver in each. The teams the lineup picture draws, the lines of the lineup
-    posted as text and the division's teams as `get_division_teams` gives them all run Kick Sauber,
-    then Mercedes, so a picture that falls back to text moves no team."""
+    """Season 1 is active and its division Pro holds Hotel, "Hotel Racing", made first, and Juliett,
+    "GP Juliett", a driver in each. The teams the lineup picture draws, the lines of the lineup
+    posted as text and the division's teams as `get_division_teams` gives them all run GP Juliett,
+    then Hotel Racing, so a picture that falls back to text moves no team."""
     from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.framework.db.database import get_connection
     from leaguebot.image.services.aspects.image_lineup_post import seated_teams
@@ -82,10 +82,10 @@ async def test_the_picture_and_the_text_list_the_teams_in_one_order(tmp_path):
 
     db_path = await _make_db(
         tmp_path,
-        drivers=(("Merc", False, 101, False, None), ("Sauber", False, 201, False, None)),
+        drivers=(("Hotel", False, 101, False, None), ("Juliett", False, 201, False, None)),
     )
     async with get_connection(db_path) as db:
-        for shorthand, full_name in (("Merc", "Mercedes"), ("Sauber", "Kick Sauber")):
+        for shorthand, full_name in (("Hotel", "Hotel Racing"), ("Juliett", "GP Juliett")):
             await db.execute(
                 "UPDATE team_instances SET full_name = ? WHERE name = ?", (full_name, shorthand)
             )
@@ -98,6 +98,6 @@ async def test_the_picture_and_the_text_list_the_teams_in_one_order(tmp_path):
     await _refresh(db_path, _guild(channel=channel))
     listed = await TeamService(db_path).get_division_teams(DIVISION_ID)
 
-    assert _embed(channel).description == "**Kick Sauber**: <@201>\n**Mercedes**: <@101>"
-    assert [team.full_name for team in drawn] == ["Kick Sauber", "Mercedes"]
-    assert [team["full_name"] for team in listed] == ["Kick Sauber", "Mercedes"]
+    assert _embed(channel).description == "**GP Juliett**: <@201>\n**Hotel Racing**: <@101>"
+    assert [team.full_name for team in drawn] == ["GP Juliett", "Hotel Racing"]
+    assert [team["full_name"] for team in listed] == ["GP Juliett", "Hotel Racing"]

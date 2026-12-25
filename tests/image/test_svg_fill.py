@@ -408,11 +408,11 @@ def test_invariant_9_over_long_single_line_field_is_reduced_not_cut():
 
 def test_invariant_9_short_name_within_the_bound_is_untouched():
     root = _doc(NAME_DOC)
-    result = fill(FillSpec(root=root, text={"driver_1": "Verstappen"}))
+    result = fill(FillSpec(root=root, text={"driver_1": "Moretti"}))
 
     element = FieldIndex(root).resolve("driver_1")
     assert _non_font_notices(result) == []
-    assert element.text == "Verstappen"
+    assert element.text == "Moretti"
     # A bounded field that fits keeps the size and the baseline the template drew, so
     # bounding a field that never overflows moves nothing on the graphic.
     assert "font-size:18px" in element.get("style")

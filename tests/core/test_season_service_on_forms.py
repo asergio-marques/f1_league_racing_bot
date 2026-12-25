@@ -120,7 +120,7 @@ async def test_sessions_are_replaced_not_added_on_the_save_handed(tmp_path):
 
 
 async def test_placements_are_committed_on_the_save_handed(tmp_path):
-    """Lewis and Max are placed in Pro, neither committed. Committing the season's placements on
+    """Liam and Marco are placed in Pro, neither committed. Committing the season's placements on
     a connection marks both committed and answers 2; nothing of it outlasts a rollback."""
     from leaguebot.core.services.seasons.season_service import commit_placements_on
 

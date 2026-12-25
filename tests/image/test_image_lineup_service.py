@@ -90,13 +90,13 @@ def test_a_blank_link_is_skipped():
 
 def test_seats_are_drawn_in_ascending_seat_number():
     """A reserve seat vacated and reused draws in its seat's place, not last."""
-    team = _team("Red Bull", [_seat(3, "c"), _seat(1, "a"), _seat(2, "b")])
+    team = _team("India", [_seat(3, "c"), _seat(1, "a"), _seat(2, "b")])
     seats = _draw([team]).teams[0].seats
     assert [s.seat_number for s in seats] == [1, 2, 3]
 
 
 def test_an_unoccupied_seat_is_resolved_not_omitted():
-    team = _team("Red Bull", [_seat(1, "a"), _seat(2)])
+    team = _team("India", [_seat(1, "a"), _seat(2)])
     seats = _draw([team]).teams[0].seats
     assert len(seats) == 2
     assert seats[1].occupied is False
@@ -106,13 +106,13 @@ def test_an_unoccupied_seat_is_resolved_not_omitted():
 
 
 def test_a_team_that_seats_nobody_is_kept_with_every_seat_unoccupied():
-    drawing = _draw([_team("Haas", [_seat(1), _seat(2)])])
+    drawing = _draw([_team("Foxtrot", [_seat(1), _seat(2)])])
     assert len(drawing.teams) == 1
     assert drawing.teams[0].occupied_count == 0
 
 
 def test_the_portrait_is_keyed_on_the_user_id_not_the_name():
-    seat = _draw([_team("Red Bull", [_seat(1, "424242", server_display_name="Max")])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "424242", server_display_name="Marco")])]).teams[0].seats[0]
     assert seat.portrait_datum == "424242"
 
 
@@ -123,19 +123,19 @@ def test_a_team_takes_the_ordinal_of_its_position():
     """FR-006: the block a team fills is where it stands in the division's list."""
     drawing = _draw(
         [
-            _team("Red Bull", [_seat(1, "a")]),
-            _team("Haas", [_seat(1, "b")]),
-            _team("Alpine", [_seat(1, "c")]),
+            _team("India", [_seat(1, "a")]),
+            _team("Foxtrot", [_seat(1, "b")]),
+            _team("Delta", [_seat(1, "c")]),
         ]
     )
     assert [t.ordinal for t in drawing.teams] == [1, 2, 3]
-    assert [t.display_name for t in drawing.teams] == ["Red Bull", "Haas", "Alpine"]
+    assert [t.display_name for t in drawing.teams] == ["India", "Foxtrot", "Delta"]
 
 
 def test_the_name_is_carried_for_the_badge_and_not_for_a_field():
     """FR-026: the name reaches the module as a filename and in no other way."""
-    drawing = _draw([_team("Force India (B)", [_seat(1, "a")])])
-    assert drawing.teams[0].image_datum == "Force India (B)"
+    drawing = _draw([_team("Echo Racing (B)", [_seat(1, "a")])])
+    assert drawing.teams[0].image_datum == "Echo Racing (B)"
     assert drawing.teams[0].ordinal == 1
 
 
@@ -147,7 +147,7 @@ def test_two_teams_normalising_alike_are_no_longer_fatal():
     refusing the graphic would punish the wrong occasion.
     """
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a")]), _team("Red  Bull!", [_seat(1, "b")])]
+        [_team("Golf GP", [_seat(1, "a")]), _team("Golf  GP!", [_seat(1, "b")])]
     )
     assert [t.ordinal for t in drawing.teams] == [1, 2]
 
@@ -163,7 +163,7 @@ def test_a_team_normalising_to_the_reserved_word_or_nothing_is_no_longer_fatal(n
 
 def test_a_division_with_reserve_drivers_carries_the_block():
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a")]), _team("Reserve", [_seat(1, "r")], True)]
+        [_team("India", [_seat(1, "a")]), _team("Reserve", [_seat(1, "r")], True)]
     )
     assert drawing.reserve is not None
     assert drawing.reserve.is_reserve is True
@@ -172,7 +172,7 @@ def test_a_division_with_reserve_drivers_carries_the_block():
 def test_a_division_with_no_reserve_driver_carries_no_block():
     """This is what removes `reserve_group` in its entirety (FR-004)."""
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a")]), _team("Reserve", [], True)]
+        [_team("India", [_seat(1, "a")]), _team("Reserve", [], True)]
     )
     assert drawing.reserve is None
 
@@ -180,7 +180,7 @@ def test_a_division_with_no_reserve_driver_carries_no_block():
 def test_the_reserve_team_occupies_no_ordinal():
     """FR-005: it is a singleton and is never addressed as `team_<x>_`."""
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a")]), _team("Reserve", [_seat(1, "r")], True)]
+        [_team("India", [_seat(1, "a")]), _team("Reserve", [_seat(1, "r")], True)]
     )
     assert [t.ordinal for t in drawing.teams] == [1]
     assert drawing.reserve.ordinal == 0
@@ -191,13 +191,13 @@ def test_the_reserve_does_not_consume_a_position():
     drawing = _draw(
         [
             _team("Reserve", [_seat(1, "r")], True),
-            _team("Red Bull", [_seat(1, "a")]),
-            _team("Haas", [_seat(1, "b")]),
+            _team("India", [_seat(1, "a")]),
+            _team("Foxtrot", [_seat(1, "b")]),
         ]
     )
     assert [(t.ordinal, t.display_name) for t in drawing.teams] == [
-        (1, "Red Bull"),
-        (2, "Haas"),
+        (1, "India"),
+        (2, "Foxtrot"),
     ]
 
 
@@ -210,26 +210,26 @@ def test_a_recorded_nationality_becomes_the_country_flag_datum():
     One flag directory serves a driver and a round alike, so both must ask it for
     the same filename.
     """
-    seat = _draw([_team("Red Bull", [_seat(1, "a", nationality="Dutch")])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "a", nationality="Dutch")])]).teams[0].seats[0]
     assert seat.flag_datum == "Netherlands"
 
 
 def test_the_country_datum_uses_the_track_registry_spelling():
     """``British`` yields the spelling ``tracks.country`` holds, so that a British
     driver and the British Grand Prix resolve one file (research R-001)."""
-    seat = _draw([_team("Red Bull", [_seat(1, "a", nationality="British")])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "a", nationality="British")])]).teams[0].seats[0]
     assert seat.flag_datum == "United Kingdom"
 
 
 def test_other_is_a_datum_like_any_other():
     """``Other`` is not a country and gains none; it is carried through."""
-    seat = _draw([_team("Red Bull", [_seat(1, "a", nationality="Other")])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "a", nationality="Other")])]).teams[0].seats[0]
     assert seat.flag_datum == "Other"
     assert seat.flag_missing is False
 
 
 def test_a_missing_nationality_is_reportable_while_the_league_collects_it():
-    seat = _draw([_team("Red Bull", [_seat(1, "a", nationality=None)])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "a", nationality=None)])]).teams[0].seats[0]
     assert seat.flag_datum is None
     assert seat.flag_missing is True
 
@@ -237,7 +237,7 @@ def test_a_missing_nationality_is_reportable_while_the_league_collects_it():
 def test_a_missing_nationality_is_not_reportable_when_collection_is_off():
     """XIV.4, v4.3.0 — a configured absence raises no notice."""
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a", nationality=None)])],
+        [_team("India", [_seat(1, "a", nationality=None)])],
         nationality_collected=False,
     )
     assert drawing.teams[0].seats[0].flag_missing is False
@@ -291,13 +291,13 @@ def test_more_teams_than_blocks_is_fatal_and_names_the_teams():
 
 
 def test_more_drivers_than_slots_is_fatal_and_names_the_drivers():
-    """FR-012. The drivers, not the seats: a driver is what would be dropped. Red Bull seats Ann,
+    """FR-012. The drivers, not the seats: a driver is what would be dropped. India seats Ann,
     Ben and "C`al" and the template draws two: the refusal names C`al as he writes it, in code
     his own backtick does not break."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a"), _seat(2, "b"), _seat(3, "c")])],
+        [_team("India", [_seat(1, "a"), _seat(2, "b"), _seat(3, "c")])],
         display_names={"a": "Ann", "b": "Ben", "c": "C`al"},
     )
     with pytest.raises(LineupDataError) as exc:
@@ -315,7 +315,7 @@ def test_configured_seats_beyond_the_block_are_not_fatal_while_nobody_fills_them
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw(
-        [_team("Red Bull", [_seat(1, "a"), _seat(2, "b"), _seat(3)])],
+        [_team("India", [_seat(1, "a"), _seat(2, "b"), _seat(3)])],
         display_names={"a": "Ann", "b": "Ben"},
     )
     spec = build_fill_spec(drawing, _tpl(blocks=1, seats=2))
@@ -328,10 +328,10 @@ def test_a_division_of_fewer_teams_draws_without_error():
     """FR-016: the ordinary case of a league whose divisions differ in size."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
-    drawing = _draw([_team("Red Bull", [_seat(1, "a")])])
+    drawing = _draw([_team("India", [_seat(1, "a")])])
     spec = build_fill_spec(drawing, _tpl(blocks=4, seats=2))
 
-    assert spec.text["team_1_name"] == "Red Bull"
+    assert spec.text["team_1_name"] == "India"
     for ordinal in (2, 3, 4):
         assert f"team_{ordinal}_group" in spec.remove
 
@@ -373,7 +373,7 @@ def test_a_driver_created_by_test_mode_is_drawn_by_its_mock_name():
         test_display_name="Mock Driver",
         nationality=None,
     )
-    drawing = _draw([_team("Haas", [seat])])
+    drawing = _draw([_team("Foxtrot", [seat])])
     spec = build_fill_spec(drawing, _tpl(blocks=2, seats=1))
 
     assert spec.text["team_1_driver_1_name"] == "Mock Driver"
@@ -392,7 +392,7 @@ def test_a_division_seated_wholly_by_mock_drivers_has_seated_drivers():
             nationality=None,
         )
 
-    drawing = _draw([_team("Haas", [mock(1), mock(2)])])
+    drawing = _draw([_team("Foxtrot", [mock(1), mock(2)])])
 
     assert drawing.teams[0].occupied_count == 2
     assert [s.occupied for s in drawing.teams[0].seats] == [True, True]
@@ -404,15 +404,15 @@ def test_a_division_seated_wholly_by_mock_drivers_has_seated_drivers():
 @pytest.mark.parametrize(
     "display_name, drawn",
     [
-        ("Max \U0001F3CE\uFE0F Racer", "Max Racer"),
-        ("_Max_", "Max"),
-        ("**Max** Racer", "Max Racer"),
-        ("@everyone Max", "Max"),
+        ("Marco \U0001F3CE\uFE0F Racer", "Marco Racer"),
+        ("_Marco_", "Marco"),
+        ("**Marco** Racer", "Marco Racer"),
+        ("@everyone Marco", "Marco"),
     ],
 )
 def test_a_display_name_is_drawn_without_its_emoji_and_markup(display_name, drawn):
     """The league cannot control a member's display name, so it is cleaned rather than
-    refused. The Pi drew `Max   Racer` for the first."""
+    refused. The Pi drew `Marco   Racer` for the first."""
     assert resolve_driver_name(discord_user_id="7", display_name=display_name) == drawn
 
 
@@ -423,9 +423,9 @@ def test_a_display_name_left_empty_falls_through_to_the_next_link():
             discord_user_id="7",
             display_name="\U0001F3CE\uFE0F\U0001F3C1",
             signup_display_name="\U0001F3CE\uFE0F",
-            signup_username="maxracer",
+            signup_username="marcoracer",
         )
-        == "maxracer"
+        == "marcoracer"
     )
 
 
@@ -437,14 +437,14 @@ def test_a_name_that_cleans_to_nothing_everywhere_falls_to_the_user_id():
 
 
 def test_a_team_is_drawn_by_its_full_name_and_found_by_its_shorthand():
-    drawing = _draw([NS(name="RBR", full_name="Oracle Red Bull Racing", is_reserve=False, seats=[])])
+    drawing = _draw([NS(name="IND", full_name="India Motorsport", is_reserve=False, seats=[])])
 
-    assert drawing.teams[0].display_name == "Oracle Red Bull Racing"
-    assert drawing.teams[0].image_datum == "RBR"
+    assert drawing.teams[0].display_name == "India Motorsport"
+    assert drawing.teams[0].image_datum == "IND"
 
 
 def test_a_team_with_no_full_name_is_drawn_by_its_shorthand():
-    drawing = _draw([_team("RBR", [])])
+    drawing = _draw([_team("IND", [])])
 
-    assert drawing.teams[0].display_name == "RBR"
-    assert drawing.teams[0].image_datum == "RBR"
+    assert drawing.teams[0].display_name == "IND"
+    assert drawing.teams[0].image_datum == "IND"

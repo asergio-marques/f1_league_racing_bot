@@ -264,10 +264,10 @@
 - The bot shall read the inputs of the league manager to create the data entry for the results of the session. The expected format depends on the type of session, but will always require Position, Driver, and Team.
 - For the driver column, a driver of the round's lineup must be tagged: one who held a committed placement in the division when the round started (core specification, "Rounds"), by either of their accounts. If the driver is not in the lineup, or if there is no driver tagged at all, then the input will fail. Decided 2026-12-25 (#947).
     - The lineup alone decides, for a first submission, a resubmission and an amendment alike; the seats held when the paste is read are not. A driver sacked, released or moved since the round started shall be accepted, under the team they held then, or under any team but the reserve team where they were a reserve then, whether or not the round's results already record them. A driver seated only after the round started shall be refused.
-    - A refusal shall say the driver is judged as the round started, naming a team by its full name: "driver <@…> held no confirmed seat in this division when the round started.", or, for a driver entered under another team, "driver <@…> submitted as RBR but held a seat in **Scuderia Ferrari** when the round started."
+    - A refusal shall say the driver is judged as the round started, naming a team by its full name: "driver <@…> held no confirmed seat in this division when the round started.", or, for a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."
 - For the team column, the team's shorthand must be typed. Decided 2026-09-22 (#381): a team is named by its shorthand and by nothing else, a role being only what its drivers are granted. A role mention in the column, like "@everyone", a mention of a member or a Discord ID typed out, shall be refused saying what it is and that a team is named by its shorthand.
     - The shorthand shall be read without regard to case, as naming the team of the division that holds it, and the result shall be recorded against that team. A team whose shorthand or role is changed shall keep every result recorded before the change (#375).
-    - A team holding no role shall not be named at all, as it never has been: its drivers are outside the division's submission on the same terms. The role is read as it stands when the paste is read, and a driver of the lineup whose team holds none shall be refused as "driver <@…> held a seat in **Scuderia Ferrari** when the round started, but that team has no role, so it cannot be entered."
+    - A team holding no role shall not be named at all, as it never has been: its drivers are outside the division's submission on the same terms. The role is read as it stands when the paste is read, and a driver of the lineup whose team holds none shall be refused as "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
 - The team tagged in the Team column shall never be the reserve team. A reserve stands in for a team's car and is recorded under that team; the reserve team fields no cars of its own.
 - No more than two drivers shall be recorded under any one team within a single session, counting a reserve standing in for that team against its two.
 - If the results input for any session within a round are not valid, then they shall be requested once more.
@@ -297,12 +297,12 @@
 #### Sprint Quali and Feature 
 - The expected format for qualifying results is "Position, Driver, Team, Tyre, Best Lap, Gap", with each line representing a different player's result.
     - An example input would be:
-        1, @Just Some Guy, @Mercedes-AMG Petronas F1 Team, Soft, 1:11.606, N/A
-        2, @Yet Another Guy, @Oracle Red Bull Racing, Soft, 1:11.645, +0.039
-        3, @Making Up Stuff, @Stake F1 Team Kick Sauber, Soft, 1:11.808, +0.202
-        4, @Running Out Of Ideas, @Oracle Red Bull Racing, Soft, 1:11.839, +0.233
-        5, @Last One, @Scuderia Ferrari HP, Medium, 1:11.962, +0.356
-        6, @REALLY The Last One, @Atlassian Williams Racing, N/A, N/A, N/A
+        1, @Just Some Guy, HTL, Soft, 1:11.606, N/A
+        2, @Yet Another Guy, IND, Soft, 1:11.645, +0.039
+        3, @Making Up Stuff, JLT, Soft, 1:11.808, +0.202
+        4, @Running Out Of Ideas, IND, Soft, 1:11.839, +0.233
+        5, @Last One, ECH, Medium, 1:11.962, +0.356
+        6, @REALLY The Last One, KLO, N/A, N/A, N/A
 - Qualifying results are considered valid if the expected format is met for all of the lines, and if they meet ALL of the following criteria:
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: those that set a valid lap first, then DNF, then DNS, then DSQ;
@@ -332,12 +332,12 @@
 #### Sprint Race and Feature Race
 - The expected format for Race results is "Position, Driver, Team, Total Time, Fastest Lap, Time Penalties", with each line representing a different player's result.
     - An example input would be:
-        1, @Just Some Guy, @Mercedes-AMG Petronas F1 Team, 46:23.569, 1:14.523, 0.000
-        2, @Yet Another Guy, @Oracle Red Bull Racing, +5.321, 1:14.232, 3.000
-        3, @Making Up Stuff, @Stake F1 Team Kick Sauber, +1:09.321, 1:14.332, 13.000
-        4, @Running Out Of Ideas, @Oracle Red Bull Racing, +1 Lap, 1:14.300, 0.000
-        5, @Last One, @Scuderia Ferrari HP, DNF, 1:15.098, 10.000
-        6, @REALLY The Last One, @Atlassian Williams Racing, DSQ, N/A, 0.000
+        1, @Just Some Guy, HTL, 46:23.569, 1:14.523, 0.000
+        2, @Yet Another Guy, IND, +5.321, 1:14.232, 3.000
+        3, @Making Up Stuff, JLT, +1:09.321, 1:14.332, 13.000
+        4, @Running Out Of Ideas, IND, +1 Lap, 1:14.300, 0.000
+        5, @Last One, ECH, DNF, 1:15.098, 10.000
+        6, @REALLY The Last One, KLO, DSQ, N/A, 0.000
 - Race results are considered valid if the expected format is met for all of the line, and if they meet ALL of the following criteria:
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: finishers on the lead lap first, then lapped drivers, then DNF, then DNS, then DSQ;

@@ -21,9 +21,9 @@ and refuses when the lookup finds nothing rather than acting on `None`.
 
 **On the change queue (#439, slice 6b, C86).** The panel is handed the change queue when it is
 built (A23), and a press asks `signup.correction.choose` of it, acknowledged privately and the
-acknowledgement updated with its outcome; the choice's work (Kimi's state, the re-collect prompt)
+acknowledgement updated with its outcome; the choice's work (Kevin's state, the re-collect prompt)
 is done when the queue reaches it. These tests drive the panel through a real queue: the league is
-`tests/signup/test_review_changes.py`'s, Kimi (105) awaiting a correction parameter, the choices
+`tests/signup/test_review_changes.py`'s, Kevin (105) awaiting a correction parameter, the choices
 posted a minute ago at manager 77's request, in his signup channel (6405).
 
 Its class docstring still says "Restricted to tier-2 role or Manage Guild permission". The
@@ -44,8 +44,8 @@ import pytest
 from leaguebot.signup.services.signup_views import CorrectionParameterView
 from tests.signup.test_review_changes import (
     CHOOSE_KIND,
-    KIMI_CHANNEL,
-    KIMI_LANE,
+    KEVIN_CHANNEL,
+    KEVIN_LANE,
     RECOLLECT_KIND,
     REVIEWER,
     _answered,
@@ -81,7 +81,7 @@ NO_WIZARD_CHANNEL = 6499
 
 _ENDED = "This correction request has ended. Nothing was changed."
 
-#: The message in Kimi's signup channel carrying the correction's nine field choices.
+#: The message in Kevin's signup channel carrying the correction's nine field choices.
 CHOICES_MESSAGE = 7201
 
 
@@ -91,13 +91,13 @@ CHOICES_MESSAGE = 7201
 
 
 async def _awaiting(tmp_path: Any, **kwargs: Any) -> SeasonLeague:
-    """Kimi awaiting a correction parameter, the choices posted a minute ago by 77."""
+    """Kevin awaiting a correction parameter, the choices posted a minute ago by 77."""
     kwargs.setdefault("state", "AWAITING_CORRECTION_PARAMETER")
     kwargs.setdefault("offered_ago", timedelta(minutes=1))
     return await _league(tmp_path, **kwargs)
 
 
-def _pressed_by(league: SeasonLeague, user_id: int, *, channel_id: int = KIMI_CHANNEL) -> Any:
+def _pressed_by(league: SeasonLeague, user_id: int, *, channel_id: int = KEVIN_CHANNEL) -> Any:
     """A press by *user_id* in *channel_id*, now."""
     who = _manager(league) if user_id == REVIEWER else league._member(user_id)
     press = member_interaction(league.bot, user=who, created_at=league.clock.now)
@@ -113,7 +113,7 @@ async def _choose(
     *,
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
-    channel_id: int = KIMI_CHANNEL,
+    channel_id: int = KEVIN_CHANNEL,
     message: Any = None,
 ) -> Any:
     """*by* presses *label* on a panel built for *driver* (none: a panel rebuilt at a restart),
@@ -184,16 +184,16 @@ async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     """The nine callbacks are built in a loop. A loop variable captured by reference would
     give every button the *last* parameter, so pressing "Nationality" would ask the driver
     to re-enter their notes — and nothing else in the suite would notice. Manager 77 presses
-    *label* on the correction's choices standing in Kimi's signup channel; once the queue runs,
-    Kimi's wizard is at the step that re-collects that answer, and the choices' message has been
+    *label* on the correction's choices standing in Kevin's signup channel; once the queue runs,
+    Kevin's wizard is at the step that re-collects that answer, and the choices' message has been
     edited once to carry no buttons, notifying no one."""
     from tests.support.change_queue import posted_earlier
     from tests.support.season_league import BOT_USER_ID
 
     league = await _awaiting(tmp_path)
     choices = posted_earlier(
-        league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
-        content="Which answer should Kimi give again?",
+        league.channel(KEVIN_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
+        content="Which answer should Kevin give again?",
         view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
                                      **correction_services(league.bot)),
     )
@@ -218,10 +218,10 @@ async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
 async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again(
     tmp_path, refusal, warned, gone,
 ):
-    """Kimi awaits a correction parameter, the nine field choices standing in his signup channel
+    """Kevin awaits a correction parameter, the nine field choices standing in his signup channel
     with their buttons. Manager 77 presses "Platform" on them and the queue runs; Discord refuses
     the edit that would take the choices' buttons off (403), or finds the choices already gone
-    (404). The choice stands all the same: Kimi is Pending Driver Correction, his wizard asks his
+    (404). The choice stands all the same: Kevin is Pending Driver Correction, his wizard asks his
     platform again, the prompt to re-submit it is posted in his channel, and the turns in his
     channel are not stopped. Where the edit is refused, the log channel has one ⚠️ line under
     Signup naming his signup channel; where the choices are already gone, one line under Signup
@@ -231,8 +231,8 @@ async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still
 
     league = await _awaiting(tmp_path)
     choices = posted_earlier(
-        league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
-        content="Which answer should Kimi give again?",
+        league.channel(KEVIN_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
+        content="Which answer should Kevin give again?",
         view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
                                      **correction_services(league.bot)),
         edit_fails=refusal,
@@ -244,10 +244,10 @@ async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still
     assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
     assert (await _wizard(league))["wizard_state"] == "COLLECTING_PLATFORM"
     assert any("re-submit" in text.lower() for text in _texts(league))
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
     choices.edit.assert_awaited_once()
     about = [line for line in league.log().splitlines()
-             if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line]
+             if f"<#{KEVIN_CHANNEL}>" in line and " | Signup | " in line]
     assert (len([line for line in about if "⚠️" in line]),
             len([line for line in about if "already gone" in line])) == (warned, gone), league.log()
 
@@ -273,7 +273,7 @@ async def test_the_driver_is_told_which_answer_to_give_again(tmp_path, label, ke
 async def test_a_driver_cannot_choose_which_of_their_own_answers_to_re_open(tmp_path):
     """The panel lands in the driver's own channel, and re-opening an answer lets them
     change it. The check is easy to assume has already happened — a manager pressed a
-    button to get here — but a different person can press this one. Kimi himself presses
+    button to get here — but a different person can press this one. Kevin himself presses
     Nationality: he is told he has insufficient permissions, the refusal is recorded in the
     log channel, no choice is asked of the queue, and he still awaits a correction parameter."""
     league = await _awaiting(tmp_path)
@@ -288,9 +288,9 @@ async def test_a_driver_cannot_choose_which_of_their_own_answers_to_re_open(tmp_
 
 
 async def test_a_choice_pressed_after_the_request_ended_is_refused_and_recorded(tmp_path):
-    """Manager 77 presses "Platform" on Kimi's correction panel after the request has ended:
+    """Manager 77 presses "Platform" on Kevin's correction panel after the request has ended:
     its five minutes lapsed, another parameter was already chosen, or the signup was approved
-    or rejected — Kimi is back awaiting approval. The press answers "⛔ This correction request
+    or rejected — Kevin is back awaiting approval. The press answers "⛔ This correction request
     has ended. Nothing was changed.", records the refusal in the log channel, never says it is
     re-collecting anything (D2), and nothing is re-collected."""
     league = await _league(tmp_path, state="PENDING_ADMIN_APPROVAL")
@@ -307,11 +307,11 @@ async def test_a_choice_pressed_after_the_request_ended_is_refused_and_recorded(
 
 
 async def test_a_choice_that_loses_the_race_to_the_request_ending_is_refused(tmp_path):
-    """Manager 77 presses "Platform" on Kimi's correction panel while the request is still
+    """Manager 77 presses "Platform" on Kevin's correction panel while the request is still
     open, and the choice is asked of the queue; before the queue reaches it the request ends
-    (Kimi is returned to awaiting approval, as the lapse returns him). The choice is judged
+    (Kevin is returned to awaiting approval, as the lapse returns him). The choice is judged
     again when it runs: the press answers "⛔ This correction request has ended. Nothing was
-    changed.", and Kimi's signup is left as it was: still awaiting approval, his wizard not
+    changed.", and Kevin's signup is left as it was: still awaiting approval, his wizard not
     moved to any re-collecting step, and no prompt to re-submit asked of his lane."""
     league = await _awaiting(tmp_path)
 
@@ -331,8 +331,8 @@ async def test_a_choice_that_loses_the_race_to_the_request_ending_is_refused(tmp
 
 
 async def test_a_choice_writes_one_line_naming_the_parameter(tmp_path):
-    """Manager 77 presses "Platform" on Kimi's correction panel while the request is still
-    open. Once the queue runs, Kimi is sent back to the platform question, and one line records
+    """Manager 77 presses "Platform" on Kevin's correction panel while the request is still
+    open. Once the queue runs, Kevin is sent back to the platform question, and one line records
     the choice, naming the manager, the button and whose signup review it sits on, and the
     answer by its button's label, as the "Correction submitted" line names it (owner,
     2026-10-01, Gate 3)."""
@@ -345,7 +345,7 @@ async def test_a_choice_writes_one_line_naming_the_parameter(tmp_path):
              if "Correction requested: Platform" in line]
     assert len(lines) == 1, league.log()
     assert f"<@{REVIEWER}>" in lines[0]
-    assert "the “Platform” button of `Kimi`'s signup review" in lines[0], lines[0]
+    assert "the “Platform” button of `Kevin`'s signup review" in lines[0], lines[0]
 
 
 # ---------------------------------------------------------------------------
@@ -355,8 +355,8 @@ async def test_a_choice_writes_one_line_naming_the_parameter(tmp_path):
 
 async def test_a_panel_rebuilt_after_a_restart_finds_its_driver(tmp_path):
     """The five-minute window can outlive a restart, so the panel has to work without the
-    driver it was built with: a panel rebuilt with no driver, pressed in Kimi's channel, finds
-    Kimi by the channel's wizard, and once the queue runs his platform is re-collected."""
+    driver it was built with: a panel rebuilt with no driver, pressed in Kevin's channel, finds
+    Kevin by the channel's wizard, and once the queue runs his platform is re-collected."""
     league = await _awaiting(tmp_path)
 
     await _choose(league, "Platform", driver=None)
@@ -385,8 +385,8 @@ async def test_a_panel_whose_channel_has_no_wizard_refuses(tmp_path):
 async def test_a_stored_driver_is_preferred_over_the_lookup(tmp_path):
     """While the process that posted the panel is still alive there is no need to ask the
     database, and asking would make the panel depend on a wizard row that a withdrawal may
-    already have removed. A panel built for Kimi, pressed where no wizard row names the
-    channel, still asks Kimi's choice of the queue."""
+    already have removed. A panel built for Kevin, pressed where no wizard row names the
+    channel, still asks Kevin's choice of the queue."""
     league = await _awaiting(tmp_path)
 
     press = await _choose(league, "Notes", channel_id=NO_WIZARD_CHANNEL)

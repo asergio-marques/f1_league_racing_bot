@@ -19,7 +19,7 @@ from leaguebot.core.services.drivers.team_service import TeamReference
 from tests.support.undecorate import undecorate
 
 MANAGER_ID = 4242
-TEAM = {"id": 5, "name": "rbr", "full_name": "Oracle Red Bull Racing", "role_id": 111,
+TEAM = {"id": 5, "name": "ind", "full_name": "India Motorsport", "role_id": 111,
         "is_reserve": False}
 
 #: The marks a reply may open with, which the refusal line leaves out of its reason.
@@ -94,7 +94,7 @@ _CASES = {
     ),
     "modify season done": (
         "`/team modify`", "team modify",
-        lambda cog, i: undecorate(TeamCog.team_modify)(cog, i, "rbr"),
+        lambda cog, i: undecorate(TeamCog.team_modify)(cog, i, "ind"),
         _DONE, "Every division of Season 3 is done",
     ),
     "modify unknown team": (

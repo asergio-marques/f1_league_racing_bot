@@ -214,7 +214,7 @@ async def test_a_division_with_no_standings_channel_set_posts_no_opening_standin
 # ID recorded").
 
 
-def _lewis(round_id: int, division_id: int):
+def _liam(round_id: int, division_id: int):
     from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot
 
     return DriverStandingsSnapshot(
@@ -228,7 +228,7 @@ def _final_inputs(round_id: int, division_id: int):
     return (
         patch(
             "leaguebot.results.services.publishing.results_post_service.driver_standings_for_display",
-            AsyncMock(return_value=[_lewis(round_id, division_id)]),
+            AsyncMock(return_value=[_liam(round_id, division_id)]),
         ),
         patch(
             "leaguebot.results.services.standings.standings_service.compute_team_standings",

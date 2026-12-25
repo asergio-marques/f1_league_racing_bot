@@ -89,7 +89,7 @@ async def _insert_submission_channel(db_path: str, round_id: int, channel_id: in
 # Approving a round's reports and its appeals are changes on the queue
 # (`results.reports.approve`, `results.appeals.approve`), asked as the review's Approve controls
 # ask them and carried out by running the queue. These run on the review league of
-# `tests.support.review_league`: round 3 of division 11 (Pro), Lewis (101) and Max (102) in its
+# `tests.support.review_league`: round 3 of division 11 (Pro), Liam (101) and Marco (102) in its
 # Feature Race, its submission channel open, and round 4 already final.
 # ---------------------------------------------------------------------------
 
@@ -175,11 +175,11 @@ async def test_a_penalty_review_cannot_reopen_a_round_that_has_ended(tmp_path):
     applied.
     """
     from tests.support.review_league import (
-        LEWIS, penalty, penalty_records, review_league, round_status,
+        LIAM, penalty, penalty_records, review_league, round_status,
     )
 
     league = await review_league(tmp_path, round_status="FINAL", other_division=False)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
 
     assert await round_status(league.db_path) == "FINAL"
     assert await penalty_records(league.db_path) == []

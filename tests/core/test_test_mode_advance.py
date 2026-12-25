@@ -1494,7 +1494,7 @@ async def test_an_advanced_deadline_places_the_reserves_on_every_answer_held(tmp
     from datetime import timedelta as delta
 
     from tests.attendance.test_deadline_change import (
-        FERRARI,
+        ECHO,
         RHEA,
         ROUND_3,
         SAM,
@@ -1512,7 +1512,7 @@ async def test_an_advanced_deadline_places_the_reserves_on_every_answer_held(tmp
     await _ask_as_advance(league, 7, ROUND_3, 3)
     await run_queue(league.bot)
 
-    assert await _placement(league, RHEA) == (FERRARI, 0)
+    assert await _placement(league, RHEA) == (ECHO, 0)
     assert await _placement(league, SAM) != (None, 0)
 
 

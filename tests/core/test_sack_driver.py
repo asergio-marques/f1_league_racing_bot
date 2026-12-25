@@ -39,7 +39,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.core.services.drivers.placement_service import PlacementService
-from tests.core.test_driver_move import _NOW, _end_the_races, _unconfirm_lewis
+from tests.core.test_driver_move import _NOW, _end_the_races, _unconfirm_liam
 from tests.support.teams import seed_team_instances
 
 
@@ -512,18 +512,18 @@ async def test_sack_on_reads_the_roles_before_it_frees_the_seats(tmp_path):
 # stopping the lane (architecture.md, "A job that fails stops its lane"), a role Discord refuses
 # being reported in the reply and the line; then the lineup of each division left is posted.
 # These run on `ongoing_league`'s season (see `test_driver_move`'s section of the same name),
-# the league's driver role (820) configured and held by Lewis and Max beside Pro's and Ferrari's.
+# the league's driver role (820) configured and held by Liam and Marco beside Pro's and Echo's.
 
 
 async def _ongoing_sack(tmp_path):
-    """`ongoing_league`'s season, the driver role configured, and Lewis and Max holding it with
-    Pro's role and Ferrari's."""
+    """`ongoing_league`'s season, the driver role configured, and Liam and Marco holding it with
+    Pro's role and Echo's."""
     from tests.core.test_driver_move import _ongoing
-    from tests.support.season_league import DRIVER_ROLE as LEAGUE_DRIVER_ROLE, LEWIS, MAX
+    from tests.support.season_league import DRIVER_ROLE as LEAGUE_DRIVER_ROLE, LIAM, MARCO
 
     league = await _ongoing(tmp_path)
     await league.write("UPDATE server_configs SET driver_role_id = ?", LEAGUE_DRIVER_ROLE)
-    for user_id in (LEWIS, MAX):
+    for user_id in (LIAM, MARCO):
         league.roles_held[user_id].add(LEAGUE_DRIVER_ROLE)
     return league
 
@@ -588,37 +588,37 @@ async def test_a_driver_sack_and_its_audit_entry_and_line_are_one_save_then_role
     tmp_path,
 ):
     """The core specification's sacking and its record of what changed. The season is ongoing;
-    Lewis sits at Ferrari in Pro, confirmed, holding Pro's role, Ferrari's and the driver role.
-    The league admin Admin (77) runs `/driver sack` of Lewis. They are answered at once with the
-    queue's acknowledgement, "Sacking **`Lewis`**", naming its first job, and nothing is saved, no
+    Liam sits at Echo in Pro, confirmed, holding Pro's role, Echo's and the driver role.
+    The league admin Admin (77) runs `/driver sack` of Liam. They are answered at once with the
+    queue's acknowledgement, "Sacking **`Liam`**", naming its first job, and nothing is saved, no
     role touched and no lineup posted until the queue runs the change, of kind `core.driver_sack`.
-    Once it has, Lewis holds no seat and is at Not Signed Up, every other driver where they sat;
+    Once it has, Liam holds no seat and is at Not Signed Up, every other driver where they sat;
     one audit entry, `DRIVER_SACK`, by Admin, stamped with the queue's clock, records him Assigned
     in Pro before and Not Signed Up after, each value JSON with its keys sorted; the log channel
-    holds today's success line once; Lewis has Pro's role, Ferrari's and the driver role taken;
+    holds today's success line once; Liam has Pro's role, Echo's and the driver role taken;
     Pro's lineup is posted once in its lineup channel and Am's not at all; and the
     acknowledgement is updated to today's reply, word for word."""
     from tests.core.test_driver_move import _STANDING, _seated
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import (
-        AM, DIVISIONS, DRIVER_ROLE as LEAGUE_DRIVER_ROLE, FERRARI_ROLE, LEWIS, PRO, PRO_ROLE,
+        AM, DIVISIONS, DRIVER_ROLE as LEAGUE_DRIVER_ROLE, ECHO_ROLE, LIAM, PRO, PRO_ROLE,
     )
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
     from tests.support.setup_rounds import acknowledged
 
     league = await _ongoing_sack(tmp_path)
-    asked = await _ask_sack(league, LEWIS)
+    asked = await _ask_sack(league, LIAM)
 
     first_job = (await step_rows(league.db_path))[0]["id"]
-    assert said(asked)[0] == f"{acknowledged(_sacking('Lewis'))} It begins with job #{first_job}."
+    assert said(asked)[0] == f"{acknowledged(_sacking('Liam'))} It begins with job #{first_job}."
     assert [row["kind"] for row in await change_rows(league.db_path)] == ["core.driver_sack"]
     assert await _seated(league) == _STANDING
     assert league.revoked == {} and league.granted == {}
     assert league.texts(DIVISIONS[PRO][3].lineup) == []
     await run_queue(league.bot)
 
-    assert await _seated(league) == {k: v for k, v in _STANDING.items() if k != LEWIS}
-    assert await _state(league, LEWIS) == DriverState.NOT_SIGNED_UP.value
+    assert await _seated(league) == {k: v for k, v in _STANDING.items() if k != LIAM}
+    assert await _state(league, LIAM) == DriverState.NOT_SIGNED_UP.value
     [entry] = [
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_SACK"
     ]
@@ -633,83 +633,83 @@ async def test_a_driver_sack_and_its_audit_entry_and_line_are_one_save_then_role
         json.dumps(entry["new_value"], sort_keys=True),
     )
     assert entry["timestamp"] == league.clock.now.isoformat()
-    assert _sack_lines(await log_lines(league)) == [_sack_line("Lewis", LEWIS)]
-    assert sorted(league.revoked[LEWIS]) == [PRO_ROLE, FERRARI_ROLE, LEAGUE_DRIVER_ROLE]
-    assert LEWIS not in league.granted
+    assert _sack_lines(await log_lines(league)) == [_sack_line("Liam", LIAM)]
+    assert sorted(league.revoked[LIAM]) == [PRO_ROLE, ECHO_ROLE, LEAGUE_DRIVER_ROLE]
+    assert LIAM not in league.granted
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert league.texts(DIVISIONS[AM][3].lineup) == []
-    assert last_said(asked) == _sacked("Lewis")
+    assert last_said(asked) == _sacked("Liam")
 
 
 async def test_the_roles_go_after_the_sack_is_saved_and_a_refused_one_is_reported(tmp_path):
     """The sack is saved before any role is taken, and a role Discord refuses ends its own step
     rather than stopping the lane (architecture.md, "A job that fails stops its lane"). The season
-    is ongoing; Lewis and Max sit at Ferrari in Pro. The league admin runs `/driver sack` of Lewis,
-    then of Max, before the queue runs; Discord refuses to take any role from Lewis (403 Missing
-    Permissions). The queue runs both. Lewis's sack stands, saved before his roles were asked of
+    is ongoing; Liam and Marco sit at Echo in Pro. The league admin runs `/driver sack` of Liam,
+    then of Marco, before the queue runs; Discord refuses to take any role from Liam (403 Missing
+    Permissions). The queue runs both. Liam's sack stands, saved before his roles were asked of
     Discord: he holds no seat and is at Not Signed Up, and he still holds every role. His reply
-    drops today's claim that every role went, reading "✅ **`Lewis`** has been sacked. Season
+    drops today's claim that every role went, reading "✅ **`Liam`** has been sacked. Season
     assignments removed.", then "⚠️ Done, but on Discord:" and a bullet naming the roles refused,
     then the kind of fault in plain words: "the roles <@&801>, <@&811> and <@&820> could not be
     taken from <@101>: Discord refused or failed a request from the bot"; his success line carries a
     "not done:" line in the same words, its mentions written in code as the log channel writes every
-    mention. The lane is not stopped, and Max's sack, asked after, is made in full: his three roles
+    mention. The lane is not stopped, and Marco's sack, asked after, is made in full: his three roles
     taken, his reply today's alone."""
     import discord
 
     from tests.core.test_driver_move import _as_logged, _seated
     from tests.support.change_queue import http_error, run_queue, stopped_job
     from tests.support.season_league import (
-        DRIVER_ROLE as LEAGUE_DRIVER_ROLE, FERRARI_ROLE, LEWIS, MAX, PRO_ROLE,
+        DRIVER_ROLE as LEAGUE_DRIVER_ROLE, ECHO_ROLE, LIAM, MARCO, PRO_ROLE,
     )
     from tests.support.settings_league import last_said, log_lines
 
     league = await _ongoing_sack(tmp_path)
-    league.revoke_fails[LEWIS] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
-    lewis = await _ask_sack(league, LEWIS)
-    max_ = await _ask_sack(league, MAX)
+    league.revoke_fails[LIAM] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    liam = await _ask_sack(league, LIAM)
+    max_ = await _ask_sack(league, MARCO)
     await run_queue(league.bot)
 
     problem = (
-        f"the roles <@&{PRO_ROLE}>, <@&{FERRARI_ROLE}> and <@&{LEAGUE_DRIVER_ROLE}> could not be "
-        f"taken from <@{LEWIS}>: Discord refused or failed a request from the bot"
+        f"the roles <@&{PRO_ROLE}>, <@&{ECHO_ROLE}> and <@&{LEAGUE_DRIVER_ROLE}> could not be "
+        f"taken from <@{LIAM}>: Discord refused or failed a request from the bot"
     )
     seated = await _seated(league)
-    assert LEWIS not in seated and MAX not in seated
-    assert await _state(league, LEWIS) == DriverState.NOT_SIGNED_UP.value
-    assert league.roles_held[LEWIS] == {PRO_ROLE, FERRARI_ROLE, LEAGUE_DRIVER_ROLE}
-    assert last_said(lewis) == (
-        "✅ **`Lewis`** has been sacked. Season assignments removed.\n"
+    assert LIAM not in seated and MARCO not in seated
+    assert await _state(league, LIAM) == DriverState.NOT_SIGNED_UP.value
+    assert league.roles_held[LIAM] == {PRO_ROLE, ECHO_ROLE, LEAGUE_DRIVER_ROLE}
+    assert last_said(liam) == (
+        "✅ **`Liam`** has been sacked. Season assignments removed.\n"
         f"⚠️ Done, but on Discord:\n- {problem}"
     )
     assert _sack_lines(await log_lines(league)) == [
-        f"{_sack_line('Lewis', LEWIS)}\n  not done: {_as_logged(problem)}", _sack_line("Max", MAX),
+        f"{_sack_line('Liam', LIAM)}\n  not done: {_as_logged(problem)}", _sack_line("Marco", MARCO),
     ]
     assert await stopped_job(league.db_path) is None
-    assert sorted(league.revoked[MAX]) == [PRO_ROLE, FERRARI_ROLE, LEAGUE_DRIVER_ROLE]
-    assert last_said(max_) == _sacked("Max")
+    assert sorted(league.revoked[MARCO]) == [PRO_ROLE, ECHO_ROLE, LEAGUE_DRIVER_ROLE]
+    assert last_said(max_) == _sacked("Marco")
 
 
 async def test_a_failed_driver_sack_sacks_nothing(tmp_path):
-    """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver sack`
-    of Lewis, and as the queue runs it the database fails writing the audit entry. Nothing of the
+    """The season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver sack`
+    of Liam, and as the queue runs it the database fails writing the audit entry. Nothing of the
     sack is saved, the sack, its audit entry and its line being one save: every driver sits where
-    they sat, Lewis still Assigned, no audit entry is written, the log channel holds no success
+    they sat, Liam still Assigned, no audit entry is written, the log channel holds no success
     line, no role is touched on Discord and no lineup posted. The league's lane stops at the job.
-    Once a league admin discards the stopped job, the reply says "Nobody was sacked: **`Lewis`**
+    Once a league admin discards the stopped job, the reply says "Nobody was sacked: **`Liam`**
     keeps their seats. Run `/driver sack` again."; and the lane is clear."""
     from tests.core.test_driver_move import _STANDING, _seated
     from tests.support.change_queue import discard_job, run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import DIVISIONS, LIAM, PRO
     from tests.support.settings_league import audit_rows, fault_in, last_said, log_lines
 
     league = await _ongoing_sack(tmp_path)
-    asked = await _ask_sack(league, LEWIS)
+    asked = await _ask_sack(league, LIAM)
     with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
         await run_queue(league.bot)
 
     assert await _seated(league) == _STANDING
-    assert await _state(league, LEWIS) == DriverState.ASSIGNED.value
+    assert await _state(league, LIAM) == DriverState.ASSIGNED.value
     assert await audit_rows(league.db_path) == []
     assert not any("| Success" in line for line in await log_lines(league))
     assert league.revoked == {} and league.granted == {}
@@ -719,49 +719,49 @@ async def test_a_failed_driver_sack_sacks_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nobody was sacked: **`Lewis`** keeps their seats. Run `/driver sack` again."
+        "Nobody was sacked: **`Liam`** keeps their seats. Run `/driver sack` again."
     )
     assert await stopped_job(league.db_path) is None
 
 
 @pytest.mark.parametrize(
-    "meanwhile, reply, lewis_after",
+    "meanwhile, reply, liam_after",
     [
         pytest.param(
             _end_the_races,
             "⛔ `/driver sack` is available only while the season is ongoing.",
-            ("Pro", "Ferrari", True), id="the-races-ended",
+            ("Pro", "Echo", True), id="the-races-ended",
         ),
         pytest.param(
-            _unconfirm_lewis,
+            _unconfirm_liam,
             "⛔ Only a driver whose placement is confirmed can be sacked. Remove an unconfirmed "
             "placement with `/driver unassign`, and turn down an Unassigned driver with "
             "`/driver reject`.",
-            ("Pro", "Ferrari", False), id="the-placement-unconfirmed",
+            ("Pro", "Echo", False), id="the-placement-unconfirmed",
         ),
     ],
 )
-async def test_a_driver_sack_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, lewis_after):
-    """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver sack`
-    of Lewis and is acknowledged; before the queue runs it, the season's races end (Pending
-    completion), or Lewis's placement in Pro is made unconfirmed. The queue runs. The sack is
+async def test_a_driver_sack_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, liam_after):
+    """The season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver sack`
+    of Liam and is acknowledged; before the queue runs it, the season's races end (Pending
+    completion), or Liam's placement in Pro is made unconfirmed. The queue runs. The sack is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
-    them. Lewis's Pro placement stands as the meanwhile left it, he is still Assigned, no audit
+    them. Liam's Pro placement stands as the meanwhile left it, he is still Assigned, no audit
     entry is written, the log channel holds the refusal alone, no role is touched, no lineup
     posted, and the queue is not stopped."""
     from tests.core.test_driver_move import _seated
     from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import DIVISIONS, LIAM, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _ongoing_sack(tmp_path)
-    refused = await _ask_sack(league, LEWIS)
+    refused = await _ask_sack(league, LIAM)
     await meanwhile(league)
     await run_queue(league.bot)
 
     assert last_said(refused) == reply
-    assert (await _seated(league))[LEWIS] == lewis_after
-    assert await _state(league, LEWIS) == DriverState.ASSIGNED.value
+    assert (await _seated(league))[LIAM] == liam_after
+    assert await _state(league, LIAM) == DriverState.ASSIGNED.value
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_sack_refusal(reply)]
     assert league.revoked == {} and league.granted == {}
@@ -770,17 +770,17 @@ async def test_a_driver_sack_is_judged_again_as_it_starts(tmp_path, meanwhile, r
 
 
 async def test_a_driver_sack_is_refused_at_the_ask(tmp_path):
-    """The core specification's sacking. The season is ongoing; Lewis sits at Ferrari in Pro,
-    his placement unconfirmed. The league admin runs `/driver sack` of Lewis. They are refused at
+    """The core specification's sacking. The season is ongoing; Liam sits at Echo in Pro,
+    his placement unconfirmed. The league admin runs `/driver sack` of Liam. They are refused at
     once, in today's words: "Only a driver whose placement is confirmed can be sacked. Remove an
     unconfirmed placement with `/driver unassign`, and turn down an Unassigned driver with
     `/driver reject`.", and the log channel takes the refusal as its one line. Nothing is asked
-    of the queue, Lewis keeps his seat and is still Assigned, no audit entry is written and no
+    of the queue, Liam keeps his seat and is still Assigned, no audit entry is written and no
     role touched. Takes the place of `test_driver_cog_refusals.py`'s "sack refused by the
     service" case, which mocked the service."""
-    from tests.core.test_driver_move import _seated, _unconfirm_lewis
+    from tests.core.test_driver_move import _seated, _unconfirm_liam
     from tests.support.change_queue import change_rows
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
     reply = (
@@ -789,14 +789,14 @@ async def test_a_driver_sack_is_refused_at_the_ask(tmp_path):
         "`/driver reject`."
     )
     league = await _ongoing_sack(tmp_path)
-    await _unconfirm_lewis(league)
-    asked = await _ask_sack(league, LEWIS)
+    await _unconfirm_liam(league)
+    asked = await _ask_sack(league, LIAM)
 
     assert last_said(asked) == reply
     assert await log_lines(league) == [_sack_refusal(reply)]
     assert await change_rows(league.db_path) == []
-    assert (await _seated(league))[LEWIS] == ("Pro", "Ferrari", False)
-    assert await _state(league, LEWIS) == DriverState.ASSIGNED.value
+    assert (await _seated(league))[LIAM] == ("Pro", "Echo", False)
+    assert await _state(league, LIAM) == DriverState.ASSIGNED.value
     assert await audit_rows(league.db_path) == []
     assert league.revoked == {} and league.granted == {}
 
@@ -804,54 +804,54 @@ async def test_a_driver_sack_is_refused_at_the_ask(tmp_path):
 async def test_a_driver_sack_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
-    season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver sack` of Lewis
+    season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver sack` of Liam
     and is acknowledged; before the queue runs it, they run it again. The second is refused at
     once, in the queue's words, and the log channel takes that refusal as a line; only the one
-    change is queued. The queue runs it: Lewis is at Not Signed Up, with one audit entry, and the
+    change is queued. The queue runs it: Liam is at Not Signed Up, with one audit entry, and the
     log channel holds the refusal and then the success line."""
     from tests.support.change_queue import change_rows, run_queue
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
     from tests.support.settings_league import audit_rows, log_lines, said
     from tests.support.setup_rounds import acknowledged, repeated
 
     league = await _ongoing_sack(tmp_path)
-    first, repeat = await _ask_sack(league, LEWIS), await _ask_sack(league, LEWIS)
+    first, repeat = await _ask_sack(league, LIAM), await _ask_sack(league, LIAM)
 
-    assert said(first)[0].startswith(acknowledged(_sacking("Lewis")))
-    assert said(repeat) == [repeated(_sacking("Lewis"))]
+    assert said(first)[0].startswith(acknowledged(_sacking("Liam")))
+    assert said(repeat) == [repeated(_sacking("Liam"))]
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert await _state(league, LEWIS) == DriverState.NOT_SIGNED_UP.value
+    assert await _state(league, LIAM) == DriverState.NOT_SIGNED_UP.value
     assert len([
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_SACK"
     ]) == 1
     assert _sack_lines(await log_lines(league)) == [
-        _sack_refusal(repeated(_sacking("Lewis"))), _sack_line("Lewis", LEWIS),
+        _sack_refusal(repeated(_sacking("Liam"))), _sack_line("Liam", LIAM),
     ]
 
 
 async def test_a_driver_who_left_the_server_before_the_sack_runs_is_still_sacked(tmp_path):
     """Refusing would leave a departed driver holding a seat nobody could free. The season is
-    ongoing; Lewis sits at Ferrari in Pro, holding Pro's role, Ferrari's and the driver role. The
-    league admin runs `/driver sack` of Lewis, and Lewis leaves the server before the queue runs
-    it. The sack is saved: Lewis holds no seat and is at Not Signed Up, and the log channel holds
+    ongoing; Liam sits at Echo in Pro, holding Pro's role, Echo's and the driver role. The
+    league admin runs `/driver sack` of Liam, and Liam leaves the server before the queue runs
+    it. The sack is saved: Liam holds no seat and is at Not Signed Up, and the log channel holds
     today's success line alone. No role is asked of Discord for him, and his reply is today's, word
     for word. Pro's lineup is posted once, and the lane is not stopped."""
     from tests.core.test_driver_move import _seated
     from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import DIVISIONS, LIAM, PRO
     from tests.support.settings_league import last_said, log_lines
 
     league = await _ongoing_sack(tmp_path)
-    asked = await _ask_sack(league, LEWIS)
-    league.absent.add(LEWIS)
+    asked = await _ask_sack(league, LIAM)
+    league.absent.add(LIAM)
     await run_queue(league.bot)
 
-    assert LEWIS not in await _seated(league)
-    assert await _state(league, LEWIS) == DriverState.NOT_SIGNED_UP.value
-    assert _sack_lines(await log_lines(league)) == [_sack_line("Lewis", LEWIS)]
-    assert LEWIS not in league.revoked
-    assert last_said(asked) == _sacked("Lewis")
+    assert LIAM not in await _seated(league)
+    assert await _state(league, LIAM) == DriverState.NOT_SIGNED_UP.value
+    assert _sack_lines(await log_lines(league)) == [_sack_line("Liam", LIAM)]
+    assert LIAM not in league.revoked
+    assert last_said(asked) == _sacked("Liam")
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert await stopped_job(league.db_path) is None

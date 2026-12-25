@@ -105,7 +105,7 @@ async def test_a_deadline_marked_run_is_not_run_again_whatever_became_of_its_ann
 
 # ---------------------------------------------------------------------------
 # Twice asked, and past the deadline with no call standing (owner, 2026-10-09: "Past the
-# deadline, nothing counts"). Pro's round 3 holds Lewis's acceptance and Max's NO_RSVP; where no
+# deadline, nothing counts"). Pro's round 3 holds Liam's acceptance and Marco's NO_RSVP; where no
 # call stands, its record is taken off and the answers are those kept from an earlier call.
 # ---------------------------------------------------------------------------
 

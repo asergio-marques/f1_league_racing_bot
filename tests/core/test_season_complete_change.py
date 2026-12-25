@@ -16,7 +16,7 @@ deleted. Every failure stops the queue; a Discard is named in the reply and the 
 Every test drives the real cog and the real queue through `tests/support/season_league.py`'s
 `pending_completion_league`, with "now" pinned: every round final and both divisions finished,
 results accepted for Pro's rounds 1 and 2 and Am's round 1, the members holding their division, team
-and driver roles, Lewis a former driver.
+and driver roles, Liam a former driver.
 """
 from __future__ import annotations
 
@@ -52,14 +52,14 @@ from tests.support.change_queue import (
 from tests.support.season_league import (
     AM,
     AM_ROLE,
-    CHARLES,
+    CONOR,
     DIVISIONS,
     DRIVER_ROLE,
-    FERRARI_ROLE,
-    LEWIS,
-    MAX,
-    MCLAREN,
-    MCLAREN_ROLE,
+    ECHO_ROLE,
+    LIAM,
+    MARCO,
+    GOLF,
+    GOLF_ROLE,
     PRO,
     PRO_ROLE,
     SEASON_ABORT_KIND,
@@ -601,15 +601,15 @@ async def test_a_role_discord_will_not_take_back_stops_the_queue_and_once_discar
     tmp_path,
 ):
     league = await pending_completion_league(tmp_path)
-    league.revoke_fails[LEWIS] = _forbidden()
+    league.revoke_fails[LIAM] = _forbidden()
     interaction = await _asked(league)
 
     await run_queue(league.bot)
-    assert await _stopped_at(league) == ("revoke_roles", LEWIS)
+    assert await _stopped_at(league) == ("revoke_roles", LIAM)
     assert await _status(league) == "ACTIVE"
     assert await _history(league) == []
 
-    del league.revoke_fails[LEWIS]
+    del league.revoke_fails[LIAM]
     await discard_job(league.bot)
     assert await _status(league) == "COMPLETED"
     assert ROLES_KEPT in _not_done(reply(interaction))
@@ -637,7 +637,7 @@ async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp
 
 
 #: The season end's jobs a module defines: the job, and the name the log channel's notice gives it
-#: when it stops the queue, as it always has. Kimi (105) is signing up; Pro's round 4 had its
+#: when it stops the queue, as it always has. Kevin (105) is signing up; Pro's round 4 had its
 #: Phase 2 forecast posted (message 8002) under test mode.
 _MODULE_JOBS = [
     pytest.param("signup_notice", f"telling <@{SIGNING_UP}> that their signup has closed",
@@ -653,7 +653,7 @@ _MODULE_JOBS = [
 async def test_a_module_s_job_of_the_season_s_end_is_named_as_today_when_it_stops_the_queue(
     tmp_path, job, name,
 ):
-    """Every round final, test mode on, weather on; Kimi (105) part-way through signing up, and
+    """Every round final, test mode on, weather on; Kevin (105) part-way through signing up, and
     Pro's round 4 Phase 2 forecast posted (message 8002) under test mode. The season is completed
     and the save of one job a module defines for it fails, so the queue stops at it: the log
     channel's notice that the queue stopped names the job word for word as it always has."""
@@ -686,12 +686,12 @@ _END_SAVES = [
 async def test_a_module_s_part_of_each_end_save_runs_on_that_save_s_connection(
     tmp_path, kind, standing,
 ):
-    """Kimi (105) part-way through signing up. A further module signs up to the drivers a season's
+    """Kevin (105) part-way through signing up. A further module signs up to the drivers a season's
     end returns, and the season is completed (every
     round final), cancelled (ongoing), or cancelled in Placements, before it was raced. The part for the drivers returned
     is called once, in `end`, with that save's own connection and the drivers the pass returned,
-    Kimi among them: on that connection Kimi's signup has already ended and the season is not yet
-    archived or deleted, while another connection still reads Kimi as signing up. What it writes on
+    Kevin among them: on that connection Kevin's signup has already ended and the season is not yet
+    archived or deleted, while another connection still reads Kevin as signing up. What it writes on
     its connection is unseen elsewhere while `end` stands open, and is saved with that save."""
     from leaguebot.framework.db.database import get_connection
     from tests.support.season_league import cancel_season, ongoing_league, setup_league
@@ -800,18 +800,18 @@ async def test_the_history_asks_each_driver_s_standing_inside_the_end_save(tmp_p
 ])
 async def test_the_history_holds_each_driver_s_final_standing_as_the_bot_is_built(tmp_path, kind):
     """The season is completed (every round final, results accepted for Pro's rounds 1 and 2,
-    Lewis then Max at 25 and 18 points, and Am's round 1, Charles alone at 25) or cancelled
-    (ongoing, results accepted for Pro's round 1 alone, Lewis then Max at 25 and 18), on the bot as
+    Liam then Marco at 25 and 18 points, and Am's round 1, Conor alone at 25) or cancelled
+    (ongoing, results accepted for Pro's round 1 alone, Liam then Marco at 25 and 18), on the bot as
     it is built, no further module answering. Every driver is a former driver, so that the
     driver pass keeps their history. Each driver's history entry for season 3 states
-    their final position and points and their gap to the division's winner: Lewis first on 25,
-    no gap; Max second on 18, 7 behind; Charles, in Am, first on 25, no gap where Am has results,
+    their final position and points and their gap to the division's winner: Liam first on 25,
+    no gap; Marco second on 18, 7 behind; Conor, in Am, first on 25, no gap where Am has results,
     and no position, no points and no gap where it has none."""
     from tests.support.season_league import cancel_season, ongoing_league
 
     if kind == SEASON_COMPLETE_KIND:
         league = await pending_completion_league(tmp_path)
-        charles = (1, 25, 0)
+        conor = (1, 25, 0)
     else:
         league = await ongoing_league(tmp_path)
         await league.write(
@@ -820,14 +820,14 @@ async def test_the_history_holds_each_driver_s_final_standing_as_the_bot_is_buil
             "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', 77, '2026-01-01T00:00:00+00:00')",
             round_id(PRO, 1), PRO,
         )
-        for position, user_id in enumerate((LEWIS, MAX), start=1):
+        for position, user_id in enumerate((LIAM, MARCO), start=1):
             await league.write(
                 "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
                 "driver_profile_id, standing_position, total_points) VALUES (?, ?, ?, "
                 "(SELECT driver_profile_id FROM driver_accounts WHERE discord_user_id = ?), ?, ?)",
                 round_id(PRO, 1), PRO, user_id, str(user_id), position, (25, 18)[position - 1],
             )
-        charles = (0, 0, 0)
+        conor = (0, 0, 0)
     await league.write("UPDATE driver_profiles SET former_driver = 1")
     if kind == SEASON_COMPLETE_KIND:
         await _asked(league)
@@ -846,9 +846,9 @@ async def test_the_history_holds_each_driver_s_final_standing_as_the_bot_is_buil
         for row in rows
     }
     assert held == {
-        (str(LEWIS), "Pro"): (1, 25, 0),
-        (str(MAX), "Pro"): (2, 18, 7),
-        (str(CHARLES), "Am"): charles,
+        (str(LIAM), "Pro"): (1, 25, 0),
+        (str(MARCO), "Pro"): (2, 18, 7),
+        (str(CONOR), "Am"): conor,
     }
 
 
@@ -857,7 +857,7 @@ async def test_a_stop_part_way_is_finished_on_restart_and_posts_no_final_classif
 ):
     league = await pending_completion_league(tmp_path, attendance=True)
     await _asked(league)
-    await _run_through(league, "revoke_roles", MAX)
+    await _run_through(league, "revoke_roles", MARCO)
     posted = {cid: len(league.texts(cid))
               for cid in (PRO_CH.standings, PRO_CH.attendance, AM_CH.standings, AM_CH.attendance)}
     assert all(posted.values()), posted
@@ -866,9 +866,9 @@ async def test_a_stop_part_way_is_finished_on_restart_and_posts_no_final_classif
     await run_queue(league.bot)
 
     assert {cid: len(league.texts(cid)) for cid in posted} == posted
-    for user_id, roles in ((LEWIS, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (MAX, {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}),
-                           (CHARLES, {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE})):
+    for user_id, roles in ((LIAM, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (MARCO, {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}),
+                           (CONOR, {AM_ROLE, GOLF_ROLE, DRIVER_ROLE})):
         assert set(league.revoked[user_id]) == roles
     assert await _status(league) == "COMPLETED"
     assert len(_success_lines(league)) == 1
@@ -911,14 +911,14 @@ async def test_the_history_the_driver_pass_and_the_archive_are_saved_together_or
         await run_queue(league.bot)
         assert await _stopped_at(league) == ("end", None)
     assert await _history(league) == []
-    for user_id in (LEWIS, MAX, CHARLES):
+    for user_id in (LIAM, MARCO, CONOR):
         assert await driver_state(league, user_id) == "ASSIGNED"
     assert await _status(league) == "ACTIVE"
 
     await retry_job(league.bot)
     assert ("101", "Pro", 0) in await _history(league)
-    assert await driver_state(league, LEWIS) == "NOT_SIGNED_UP"
-    assert await driver_state(league, MAX) is None
+    assert await driver_state(league, LIAM) == "NOT_SIGNED_UP"
+    assert await driver_state(league, MARCO) is None
     assert await _status(league) == "COMPLETED"
 
 
@@ -1087,8 +1087,8 @@ async def test_the_jobs_run_in_order(tmp_path):
     jobs = [pair for pair in await _names(league) if pair[0] != "close_window"]
     assert jobs[:5] == [("settle", None), ("final_standings", PRO), ("final_sheet", PRO),
                         ("final_standings", AM), ("final_sheet", AM)]
-    assert jobs[5:8] == [("revoke_roles", LEWIS), ("revoke_roles", MAX),
-                         ("revoke_roles", CHARLES)]
+    assert jobs[5:8] == [("revoke_roles", LIAM), ("revoke_roles", MARCO),
+                         ("revoke_roles", CONOR)]
     assert jobs[8:10] == [("flush_forecasts", None), ("end", None)]
     assert names[-3:] == ["discard_portraits", "discard_backup", "close"]
     between = names[names.index("end") + 1:names.index("discard_portraits")]
@@ -1123,14 +1123,14 @@ async def test_a_stale_division_is_finished_in_the_first_save_and_the_season_mov
 
 
 async def test_a_season_in_an_ongoing_stage_with_every_division_done_is_wound_down_first(tmp_path):
-    """The season Ongoing placements with every division done, Max's placement pending, and
+    """The season Ongoing placements with every division done, Marco's placement pending, and
     signups shut. Admin 77 completes it: the first settle finds it still ongoing and winds it down
     first (signup's close of the window, dropped as there is nothing to close, then the turn-down
     save), then settles again; nothing is left pending and the season is completed."""
     league = await pending_completion_league(tmp_path, stage="ONGOING_PLACEMENTS")
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id IN "
-        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)", str(MAX),
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)", str(MARCO),
     )
     await _asked(league)
 
@@ -1146,19 +1146,19 @@ async def test_a_season_in_an_ongoing_stage_with_every_division_done_is_wound_do
 
 
 async def test_every_audit_row_of_one_save_has_the_queues_time(tmp_path):
-    """The season Ongoing placements with every division done and Max's placement pending, the
-    queue's clock moved two days past the host's. Admin 77 completes it: the wind-down turns Max's
+    """The season Ongoing placements with every division done and Marco's placement pending, the
+    queue's clock moved two days past the host's. Admin 77 completes it: the wind-down turns Marco's
     placement down and the end save runs the driver pass. Every audit row the completion writes,
     the turn-down's and the driver pass's among them, carries the queue's time in ISO 8601 with
-    its UTC offset, never SQLite's clock. The turn-down's row, by the system, holds as JSON Max's
+    its UTC offset, never SQLite's clock. The turn-down's row, by the system, holds as JSON Marco's
     state by his profile id before, and the state he is turned down to after."""
     league = await pending_completion_league(tmp_path, stage="ONGOING_PLACEMENTS")
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id IN "
-        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)", str(MAX),
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)", str(MARCO),
     )
-    [max_profile] = await league.rows(
-        "SELECT id FROM driver_profiles WHERE discord_user_id = ?", str(MAX)
+    [marco_profile] = await league.rows(
+        "SELECT id FROM driver_profiles WHERE discord_user_id = ?", str(MARCO)
     )
     before = await league.rows("SELECT COALESCE(MAX(id), 0) AS last FROM audit_entries")
     league.clock.advance(days=2)
@@ -1178,7 +1178,7 @@ async def test_every_audit_row_of_one_save_has_the_queues_time(tmp_path):
         "WHERE change_type = 'PENDING_PLACEMENTS_TURNED_DOWN'"
     )
     assert (turned_down["actor_name"], turned_down["old_value"], turned_down["new_value"]) == (
-        "system", json.dumps({str(max_profile["id"]): "ASSIGNED"}), '{"state": "NOT_SIGNED_UP"}'
+        "system", json.dumps({str(marco_profile["id"]): "ASSIGNED"}), '{"state": "NOT_SIGNED_UP"}'
     )
 
 
@@ -1229,7 +1229,7 @@ async def test_a_discarded_end_save_completes_nothing_and_says_to_run_it_again(t
     assert _closing_lines(league) == []
     assert await _status(league) == "ACTIVE"
     assert await _history(league) == []
-    assert await driver_state(league, MAX) == "ASSIGNED"
+    assert await driver_state(league, MARCO) == "ASSIGNED"
 
 
 async def test_each_division_s_final_classification_is_drawn_against_its_last_round_with_results(
@@ -1273,20 +1273,20 @@ async def test_a_division_that_ran_no_round_gets_no_final_classification(tmp_pat
     assert ("final_standings", AM) not in await _names(league)
     assert ("final_standings", PRO) in await _names(league)
     assert league.texts(AM_CH.standings) == []
-    assert AM_ROLE in league.revoked[CHARLES]
+    assert AM_ROLE in league.revoked[CONOR]
     assert await _status(league) == "COMPLETED"
 
 
 async def test_a_cancelled_division_gets_no_final_classification(tmp_path):
-    """Results and attendance on; Am cancelled, Charles a former driver. Am gets no final
-    standings and no final sheet, and nothing is posted in its channels, while Charles still
+    """Results and attendance on; Am cancelled, Conor a former driver. Am gets no final
+    standings and no final sheet, and nothing is posted in its channels, while Conor still
     loses his roles, Am's history is written and the season is completed. The final round read
     hook is asked for Pro's round alone: a cancelled division is left out before any module is
     asked (decided 2026-10-09)."""
     league = await pending_completion_league(tmp_path, attendance=True)
     await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", AM)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
-                       str(CHARLES))
+                       str(CONOR))
     asked: list[int] = []
 
     async def watching(_db: Any, division_id: int) -> None:
@@ -1302,7 +1302,7 @@ async def test_a_cancelled_division_gets_no_final_classification(tmp_path):
     names = await _names(league)
     assert ("final_standings", AM) not in names and ("final_sheet", AM) not in names
     assert league.texts(AM_CH.standings) == [] and league.texts(AM_CH.attendance) == []
-    assert {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE} <= set(league.revoked[CHARLES])
+    assert {AM_ROLE, GOLF_ROLE, DRIVER_ROLE} <= set(league.revoked[CONOR])
     assert ("103", "Am", 1) in await _history(league)
     assert await _status(league) == "COMPLETED"
 
@@ -1433,9 +1433,9 @@ async def test_every_real_driver_of_the_season_loses_their_roles_and_a_test_driv
 
     await run_queue(league.bot)
 
-    assert set(league.revoked[LEWIS]) == {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}
-    assert set(league.revoked[MAX]) == {PRO_ROLE, FERRARI_ROLE, DRIVER_ROLE}
-    assert set(league.revoked[CHARLES]) == {AM_ROLE, MCLAREN_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[LIAM]) == {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[MARCO]) == {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
+    assert set(league.revoked[CONOR]) == {AM_ROLE, GOLF_ROLE, DRIVER_ROLE}
     assert TEST_DRIVER not in league.revoked
     assert ("revoke_roles", TEST_DRIVER) not in await _names(league)
 
@@ -1455,15 +1455,15 @@ async def test_a_driver_approved_but_never_placed_loses_the_driver_role(tmp_path
 
 async def test_a_driver_who_left_the_server_and_a_role_deleted_are_passed_over(tmp_path):
     league = await pending_completion_league(tmp_path)
-    league.absent.add(MAX)
-    league.roles_gone.add(FERRARI_ROLE)
+    league.absent.add(MARCO)
+    league.roles_gone.add(ECHO_ROLE)
     await _asked(league)
 
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert MAX not in league.revoked
-    assert set(league.revoked[LEWIS]) == {PRO_ROLE, DRIVER_ROLE}
+    assert MARCO not in league.revoked
+    assert set(league.revoked[LIAM]) == {PRO_ROLE, DRIVER_ROLE}
     assert await _status(league) == "COMPLETED"
     assert len(_success_lines(league)) == 1
 
@@ -1471,7 +1471,7 @@ async def test_a_driver_who_left_the_server_and_a_role_deleted_are_passed_over(t
 async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_pass(tmp_path):
     """The signup window open and the completion queued. Run as far as `post_closed`, whose
     record writes the window's close, the window is closed while the season is still active,
-    no history written and Max still assigned: the driver pass has not yet run. Driver 105,
+    no history written and Marco still assigned: the driver pass has not yet run. Driver 105,
     still filling in the wizard, is returned by the close. The window's close is audited once,
     by the system, from "open" to "closed" as JSON, and its one "🔒 Signups closed as the season
     ended" line written in that
@@ -1499,7 +1499,7 @@ async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_
     ], line
     assert not await window_open(league)
     assert await _history(league) == []
-    assert await driver_state(league, MAX) == "ASSIGNED"
+    assert await driver_state(league, MARCO) == "ASSIGNED"
     assert await _status(league) == "ACTIVE"
 
     await run_queue(league.bot)
@@ -1512,13 +1512,13 @@ async def test_the_driver_pass_returns_the_drivers_and_deletes_those_who_never_r
 
     await run_queue(league.bot)
 
-    assert await driver_state(league, LEWIS) == "NOT_SIGNED_UP"
-    assert await driver_state(league, MAX) is None
+    assert await driver_state(league, LIAM) == "NOT_SIGNED_UP"
+    assert await driver_state(league, MARCO) is None
     assert await league.rows(
-        "SELECT * FROM driver_season_assignments WHERE driver_profile_id = ?", MAX - 60
+        "SELECT * FROM driver_season_assignments WHERE driver_profile_id = ?", MARCO - 60
     ) == []
-    assert not [row for row in await _history(league) if row[0] == str(MAX)]
-    assert await league.rows("SELECT * FROM signup_records WHERE discord_user_id = ?", str(MAX))
+    assert not [row for row in await _history(league) if row[0] == str(MARCO)]
+    assert await league.rows("SELECT * FROM signup_records WHERE discord_user_id = ?", str(MARCO))
     assert await league.rows("SELECT * FROM audit_entries WHERE change_type = 'DRIVER_PASS'")
     assert await _status(league) == "COMPLETED"
 
@@ -1526,7 +1526,7 @@ async def test_the_driver_pass_returns_the_drivers_and_deletes_those_who_never_r
 async def test_a_history_entry_is_written_for_every_division_each_driver_took_part_in(tmp_path):
     league = await pending_completion_league(tmp_path)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
-                       str(CHARLES))
+                       str(CONOR))
     await _asked(league)
 
     await run_queue(league.bot)
@@ -1538,7 +1538,7 @@ async def test_a_history_entry_is_written_for_every_division_each_driver_took_pa
 
 
 async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archived(tmp_path):
-    """Test mode is on and its fake driver seated at McLaren; the season's archive fails on the
+    """Test mode is on and its fake driver seated at Golf; the season's archive fails on the
     end save, which leaves the fake driver and the flag as they were. Retried, the flag is off and
     the season archived, and the fake driver is kept: Not Signed Up, their history entry linked to
     them and their seat in the completed season still theirs."""
@@ -1570,7 +1570,7 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
         "WHERE dsa.driver_profile_id = ? AND dsa.season_id = ?",
         profile_id(TEST_DRIVER), SEASON_ID,
     )
-    assert [row["team_instance_id"] for row in seats] == [MCLAREN]
+    assert [row["team_instance_id"] for row in seats] == [GOLF]
     config = await league.rows("SELECT test_mode_active FROM server_configs")
     assert config[0]["test_mode_active"] == 0
     assert await _status(league) == "COMPLETED"
@@ -1580,10 +1580,10 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):
-    """Test mode is on, the signup window open and its fake driver Tester seated at McLaren,
+    """Test mode is on, the signup window open and its fake driver Tester seated at Golf,
     signed up for the season; the season completes, which closes the window and switches test
     mode off. A new season is set up, test mode turned on again and the window opened: the
-    roster's listing shows Tester, Not Signed Up and holding no seat, the McLaren seat of the
+    roster's listing shows Tester, Not Signed Up and holding no seat, the Golf seat of the
     finished season staying that season's record alone, and the test-mode `/signup start` naming
     Tester by ID, run through the queue, starts Tester's signup: `signup.start` ran to its end and
     Tester is at Pending Signup Completion."""
@@ -1660,7 +1660,7 @@ async def test_the_portraits_of_the_drivers_deleted_are_discarded_after_the_save
     assert len(calls) == 1
     status, accounts = calls[0]
     assert status == "COMPLETED"
-    assert str(MAX) in accounts and str(CHARLES) in accounts
+    assert str(MARCO) in accounts and str(CONOR) in accounts
     names = [name for name, _key in await _names(league)]
     assert names.index("end") < names.index("discard_portraits")
 
@@ -1851,8 +1851,8 @@ async def test_a_driver_returned_by_the_window_s_close_is_told_before_their_chan
 
 
 async def test_a_season_end_notice_mentions_only_the_driver(tmp_path):
-    """Kimi is part-way through signing up when the season is completed. When the queue runs, his
-    signup channel is told the season has ended in one post that may notify Kimi alone, never a
+    """Kevin is part-way through signing up when the season is completed. When the queue runs, his
+    signup channel is told the season has ended in one post that may notify Kevin alone, never a
     role or @everyone, his inactivity timer is disarmed, and his channel's deletion is armed 24
     hours after the queue's clock."""
     from datetime import timedelta
@@ -2696,18 +2696,18 @@ async def _in_review_with_no_channel(league: Any) -> None:
 async def test_a_completion_with_a_discard_and_a_driver_with_no_channel_left_reads_incomplete(
     tmp_path,
 ):
-    """Driver 105, in review, has no signup channel left, and Discord refuses to take Lewis's
+    """Driver 105, in review, has no signup channel left, and Discord refuses to take Liam's
     roles back, which a league admin discards. The closing line reads "| Incomplete", with both
     beneath it under `not done:`; the reply's "Not everything could be done" section holds
     both."""
     league = await pending_completion_league(tmp_path)
     await _in_review_with_no_channel(league)
-    league.revoke_fails[LEWIS] = _forbidden()
+    league.revoke_fails[LIAM] = _forbidden()
     interaction = await _asked(league)
     await run_queue(league.bot)
-    assert await _stopped_at(league) == ("revoke_roles", LEWIS)
+    assert await _stopped_at(league) == ("revoke_roles", LIAM)
 
-    del league.revoke_fails[LEWIS]
+    del league.revoke_fails[LIAM]
     await discard_job(league.bot)
 
     [line] = _closing_lines(league)

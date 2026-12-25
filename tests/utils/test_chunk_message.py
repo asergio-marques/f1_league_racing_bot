@@ -20,7 +20,7 @@ def test_records_are_divided_only_between_records():
         f"**#{n}** **Driver {n}** (`{100000 + n}`)\n"
         f"  Platform: Steam | Type: Full time | Lap total: 1:23.456\n"
         f"  Available: {', '.join(['Saturday 20:00 UTC'] * 5)}\n"
-        f"  Teams: Ferrari, McLaren | Teammate: Driver {n + 1}"
+        f"  Teams: Echo, Golf | Teammate: Driver {n + 1}"
         for n in range(1, 13)
     ]
     content = "\n\n".join(records)

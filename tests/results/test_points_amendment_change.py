@@ -57,10 +57,10 @@ from tests.support.points_league import (
     PRO_RESULTS,
     PRO_STANDINGS,
     PRO_VERDICTS,
-    MAX,
-    MAX_PROFILE,
-    LEWIS,
-    LEWIS_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
     NOW,
     ask_approval,
     audit_rows,
@@ -1038,7 +1038,7 @@ async def test_the_points_rescoring_standings_and_attendance_are_saved_in_one_sa
     assert any(call[0] == "recalculate_on" for call in league.attendance.calls)
     assert await points_state(league) == before
     assert await _saved(league) == saved
-    assert await race_points(league, PRO, 1) == {LEWIS: 25, MAX: 18}
+    assert await race_points(league, PRO, 1) == {LIAM: 25, MARCO: 18}
 
 
 async def test_the_approval_is_audited_with_every_value_changed(tmp_path):
@@ -1259,7 +1259,7 @@ async def test_a_stop_after_the_save_finishes_the_reposts_on_restart_and_records
     assert len(_success_lines(league)) == 1
     assert len(await audit_rows(league, "POINTS_AMENDMENT_APPROVED")) == 1
     assert (await points_state(league))["points"] == APPROVED_TABLE
-    assert await race_points(league, PRO, 1) == {LEWIS: 26, MAX: 18}
+    assert await race_points(league, PRO, 1) == {LIAM: 26, MARCO: 18}
     assert acknowledgement(press).startswith("⏳ Approving season 1's points amendment.")
 
 
@@ -1278,8 +1278,8 @@ async def test_a_stop_before_the_save_applies_the_points_once_on_restart(tmp_pat
     state = await points_state(league)
     assert state["points"] == APPROVED_TABLE
     assert state["mode"][0][0] == 0
-    assert await race_points(league, PRO, 1) == {LEWIS: 26, MAX: 18}
-    assert await race_points(league, AM, 3) == {LEWIS: 26, MAX: 18}
+    assert await race_points(league, PRO, 1) == {LIAM: 26, MARCO: 18}
+    assert await race_points(league, AM, 3) == {LIAM: 26, MARCO: 18}
     assert len(await audit_rows(league, "POINTS_AMENDMENT_APPROVED")) == 1
     assert len(_success_lines(league)) == 1
 
@@ -1323,12 +1323,12 @@ async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_
 ):
     """Results spec, points amendment: every division's attendance sheet and sanctions go before
     any division's reposts, so that a sack reaching another division lands before its tables are
-    drawn. Attendance on, Pro and Am, Max owed an autoreserve. The save recalculates each
-    division's attendance at its round 2; every sheet, Pro's redrawn after Max's sanction
-    included, the job working out each division's sanctions and Max's sanction come before the
+    drawn. Attendance on, Pro and Am, Marco owed an autoreserve. The save recalculates each
+    division's attendance at its round 2; every sheet, Pro's redrawn after Marco's sanction
+    included, the job working out each division's sanctions and Marco's sanction come before the
     first results or standings repost of either division, at round 2."""
     league = await points_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
 
     press = await press_approve(league)
     await run_queue(league.bot)
@@ -1336,7 +1336,7 @@ async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_
     recalculated = [call for call in league.attendance.calls if call[0] == "recalculate_on"]
     assert recalculated == [("recalculate_on", round_id(PRO, LATEST), PRO),
                             ("recalculate_on", round_id(AM, LATEST), AM)]
-    # Pro's sheet, Pro's again after Max's sanction, then Am's.
+    # Pro's sheet, Pro's again after Marco's sanction, then Am's.
     assert [call for call in league.attendance.calls if call[0] == "post_sheet"] == [
         ("post_sheet", PRO, False), ("post_sheet", PRO, False), ("post_sheet", AM, False),
     ]
@@ -1360,55 +1360,55 @@ async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_
 async def test_a_sanction_that_does_not_apply_stops_the_queue_and_once_discarded_is_named_with_attendance_sync(
     tmp_path,
 ):
-    """Max and Lewis are owed an autoreserve in Pro; Max's cannot be applied. The queue stops at
-    it, Lewis's waiting; a league admin discards it, Lewis's applies, and the reply and the
-    `| Incomplete` line name Max's sanction with the `/attendance sync` command."""
+    """Marco and Liam are owed an autoreserve in Pro; Marco's cannot be applied. The queue stops at
+    it, Liam's waiting; a league admin discards it, Liam's applies, and the reply and the
+    `| Incomplete` line name Marco's sanction with the `/attendance sync` command."""
     league = await _attendance_league(
-        tmp_path, candidate(MAX_PROFILE, MAX), candidate(LEWIS_PROFILE, LEWIS),
+        tmp_path, candidate(MARCO_PROFILE, MARCO), candidate(LIAM_PROFILE, LIAM),
     )
-    league.attendance.apply_fails[MAX_PROFILE] = http_error(status=403, text="Missing Access")
+    league.attendance.apply_fails[MARCO_PROFILE] = http_error(status=403, text="Missing Access")
 
     press = await press_approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "apply_sanction"
-    assert ("apply_sanction", LEWIS_PROFILE) not in league.attendance.calls
+    assert ("apply_sanction", LIAM_PROFILE) not in league.attendance.calls
     await discard_job(league.bot)
 
-    assert ("apply_sanction", LEWIS_PROFILE) in league.attendance.calls
-    assert league.attendance.applied == {LEWIS_PROFILE}
+    assert ("apply_sanction", LIAM_PROFILE) in league.attendance.calls
+    assert league.attendance.applied == {LIAM_PROFILE}
     named = (
-        f"⚠️ The autoreserve of <@{MAX}> was not applied. Repair the cause, then run "
+        f"⚠️ The autoreserve of <@{MARCO}> was not applied. Repair the cause, then run "
         f"`/attendance sync division:Pro round:{LATEST}`."
     )
     reply = updated_reply(press)
     assert APPROVED_BUT in reply
     assert named in reply
     lines = _incomplete_lines(league)
-    assert len(lines) == 1 and named.replace(f"<@{MAX}>", f"`<@{MAX}>`") in lines[0]
+    assert len(lines) == 1 and named.replace(f"<@{MARCO}>", f"`<@{MARCO}>`") in lines[0]
     assert _success_lines(league) == []
 
 
 async def test_a_clean_sanctions_run_adds_nothing_to_the_reply(tmp_path):
-    """Max is owed an autoreserve in Pro and it applies and is announced: the reply is today's
+    """Marco is owed an autoreserve in Pro and it applies and is announced: the reply is today's
     success text alone, and one success line is written, no `Incomplete`."""
-    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
 
     press = await press_approve(league)
     await run_queue(league.bot)
 
-    assert league.attendance.applied == {MAX_PROFILE}
-    assert ("announce_sanction", MAX_PROFILE) in league.attendance.calls
+    assert league.attendance.applied == {MARCO_PROFILE}
+    assert ("announce_sanction", MARCO_PROFILE) in league.attendance.calls
     assert updated_reply(press) == SUCCESS
     assert len(_success_lines(league)) == 1
     assert _incomplete_lines(league) == []
 
 
 async def test_attendance_off_posts_no_sheet_and_applies_no_sanction(tmp_path):
-    """Attendance off, Max over a threshold as the double sees it: no sheet is posted, no
+    """Attendance off, Marco over a threshold as the double sees it: no sheet is posted, no
     sanction applied or announced, and the approval succeeds."""
     league = await points_league(tmp_path, other_division=False)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
 
     press = await press_approve(league)
     await run_queue(league.bot)
@@ -1422,10 +1422,10 @@ async def test_attendance_off_posts_no_sheet_and_applies_no_sanction(tmp_path):
 async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_latest_round(
     tmp_path,
 ):
-    """Pro alone, attendance on with no threshold, through attendance's own hook. Lewis and Max
+    """Pro alone, attendance on with no threshold, through attendance's own hook. Liam and Marco
     hold seats in Pro and are both recorded as having attended round 2, its latest approved round,
-    with no attendance points; Max holds no result in round 2. A points amendment raising P1 to
-    26 is approved: the win pays 26, and Max is still recorded as attending round 2 with no
+    with no attendance points; Marco holds no result in round 2. A points amendment raising P1 to
+    26 is approved: the win pays 26, and Marco is still recorded as attending round 2 with no
     points, a points amendment changing nobody's attendance."""
     from leaguebot.attendance.services.hooks.attendance_after_review import (
         AttendanceAfterReview,
@@ -1436,7 +1436,7 @@ async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_lates
                          cancelled_division=False)
     async with get_connection(path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = NULL")
-        for number, profile in enumerate((LEWIS_PROFILE, MAX_PROFILE), start=1):
+        for number, profile in enumerate((LIAM_PROFILE, MARCO_PROFILE), start=1):
             seat = await db.execute(
                 "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
                 "VALUES (?, ?, ?)",
@@ -1455,7 +1455,7 @@ async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_lates
             )
         await db.execute(
             "DELETE FROM race_session_results WHERE session_result_id = ? AND driver_user_id = ?",
-            (session_id(PRO, 2), MAX),
+            (session_id(PRO, 2), MARCO),
         )
         await db.commit()
     bot = await _bot_recording_reposts(
@@ -1464,12 +1464,12 @@ async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_lates
 
     await _approve(path, SEASON_ID, bot)
 
-    assert (await _race_points(path, session_id(PRO, 2)))[LEWIS][0] == 26
+    assert (await _race_points(path, session_id(PRO, 2)))[LIAM][0] == 26
     async with get_connection(path) as db:
         cursor = await db.execute(
             "SELECT attended, points_awarded FROM driver_round_attendance "
             "WHERE round_id = ? AND driver_profile_id = ?",
-            (round_id(PRO, 2), MAX_PROFILE),
+            (round_id(PRO, 2), MARCO_PROFILE),
         )
         row = await cursor.fetchone()
     assert (row["attended"], row["points_awarded"]) == (1, 0)
@@ -1494,13 +1494,13 @@ BANNERS_STANDING = [
 async def test_the_sanction_cards_go_beneath_the_round_s_banner_only_where_it_stands_last(
     tmp_path, banners, raised,
 ):
-    """Max's autoreserve falls due at Pro's round 2, whose verdicts channel is 704, and the
+    """Marco's autoreserve falls due at Pro's round 2, whose verdicts channel is 704, and the
     banners of *banners* are recorded. Where round 2's banner is the last recorded in 704, his
     card goes beneath it and no heading is planned. Where a later banner of round 1 stands below
     it in 704, or round 2's banner is in a channel Pro no longer uses, one heading over round 2 is
     planned ahead of his card and posted in 704. Either way every banner in 704 stands and the
     approval succeeds."""
-    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
     for number, channel, banner in banners:
         await write(
             league,
@@ -1534,12 +1534,12 @@ async def test_the_sanction_cards_go_beneath_the_round_s_banner_only_where_it_st
 async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmarked(
     tmp_path, discarded,
 ):
-    """Max's autoreserve falls due at Pro's round 2, whose banner in 704 has a later banner of
+    """Marco's autoreserve falls due at Pro's round 2, whose banner in 704 has a later banner of
     round 1 standing below it, so one heading over round 2 is planned ahead of his card. Where 704
     refuses the heading and a league admin discards it, the card is still announced, and neither
     old banner is noted as heading a sanction card. Where the heading posts, the heading's
     own banner is noted, and neither old banner."""
-    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
     old_banners = [(LATEST, 8990), (1, 8995)]
     for number, banner in old_banners:
         await write(
@@ -1558,7 +1558,7 @@ async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmark
         assert await stopped_at(league) == "announce_heading"
         await discard_job(league.bot)
 
-    assert ("announce_sanction", MAX_PROFILE) in league.attendance.calls
+    assert ("announce_sanction", MARCO_PROFILE) in league.attendance.calls
     async with get_connection(league.db_path) as db:
         cursor = await db.execute(
             "SELECT message_id, heads_sanctions FROM verdict_banner_messages ORDER BY id"
@@ -1573,10 +1573,10 @@ async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmark
 async def test_the_sanction_cards_raise_a_heading_only_where_the_round_has_none_and_it_stops_the_queue(
     tmp_path,
 ):
-    """No banner is recorded for Pro's round 2. One heading is planned, ahead of Max's card; the
+    """No banner is recorded for Pro's round 2. One heading is planned, ahead of Marco's card; the
     verdicts channel refuses it once, which stops the queue with the card waiting. A league
     admin discards it: the card goes out beneath none, and the reply names the heading."""
-    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
     _refuse_send(league, PRO_VERDICTS, 1)
 
     press = await press_approve(league)
@@ -1587,11 +1587,11 @@ async def test_the_sanction_cards_raise_a_heading_only_where_the_round_has_none_
     assert names.count("announce_heading") == 1
     assert names.index("announce_heading") < names.index("announce_sanction")
     assert await stopped_at(league) == "announce_heading"
-    assert ("announce_sanction", MAX_PROFILE) not in league.attendance.calls
+    assert ("announce_sanction", MARCO_PROFILE) not in league.attendance.calls
 
     await discard_job(league.bot)
 
-    assert ("announce_sanction", MAX_PROFILE) in league.attendance.calls
+    assert ("announce_sanction", MARCO_PROFILE) in league.attendance.calls
     named = (
         f"⚠️ The heading over round {LATEST}'s attendance sanctions was not posted: their cards "
         "stand beneath none."
@@ -1606,7 +1606,7 @@ async def test_a_discarded_sanctions_plan_makes_the_approval_incomplete_and_name
     """Citation c1: the drivers owed a sanction cannot be read, so the queue stops at the job
     working them out; a league admin discards it. The reply and the `| Incomplete` line name it
     with `/attendance sync`; no success line, and no sanction applied."""
-    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
     league.attendance.candidates_fail = RuntimeError("the drivers owed could not be read")
 
     press = await press_approve(league)
@@ -2112,7 +2112,7 @@ _WINNER, _RUNNER_UP, _THIRD = 1001, 1002, 1003
 #: The teams every seeded division fields, two drivers to a team as a league runs them:
 #: the winner and the runner-up drive for the first, third and the fourth driver for the
 #: second, and a fifth driver for the third. ``(shorthand, full name)``.
-_TEAMS = (("RBR", "Red Bull Racing"), ("FER", "Ferrari"), ("MCL", "McLaren"))
+_TEAMS = (("IND", "India Motorsport"), ("ECH", "Echo"), ("GLF", "Golf"))
 
 
 def _team_of(driver: int) -> int:
@@ -2331,8 +2331,8 @@ async def _approve_raised_win(path: str, season_id: int, reposted: list[tuple] |
 
 
 async def test_an_approved_amendment_rescores_every_raced_session(tmp_path):
-    """P1 raised from 25 to 26 and approved: Lewis's win is worth 26 in every raced round of
-    Pro and of Am, and Max keeps his 18."""
+    """P1 raised from 25 to 26 and approved: Liam's win is worth 26 in every raced round of
+    Pro and of Am, and Marco keeps his 18."""
     league = await points_league(tmp_path)
 
     await press_approve(league)
@@ -2340,7 +2340,7 @@ async def test_an_approved_amendment_rescores_every_raced_session(tmp_path):
 
     for division_id in (PRO, AM):
         for number in (1, 2, 3):
-            assert await race_points(league, division_id, number) == {LEWIS: 26, MAX: 18}
+            assert await race_points(league, division_id, number) == {LIAM: 26, MARCO: 18}
 
 
 async def test_an_approved_amendment_moves_the_standings(db_path):
@@ -2366,8 +2366,8 @@ async def test_an_approved_amendment_reposts_every_standings_with_the_new_points
     """What the owner asked for at Gate 1: every standings, of every division, reposted with
     the new totals, and none for a round not yet raced.
 
-    Each post carries both championships. The winner and the runner-up drive for Red Bull
-    Racing, which the old table gave 43 a round and the new one 48.
+    Each post carries both championships. The winner and the runner-up drive for India
+    Motorsport, which the old table gave 43 a round and the new one 48.
     """
     path, season_id = db_path
     await _seed_points_config(path, season_id)
@@ -2384,7 +2384,7 @@ async def test_an_approved_amendment_reposts_every_standings_with_the_new_points
             posts = _posts(reposted, standings_channel, round_number)
             assert posts, f"round {round_number} standings were not reposted to {standings_channel}"
             assert f"<@{winner}> — **{total} pts**" in posts[-1], posts[-1]
-            assert f"1. Red Bull Racing — **{team_total} pts**" in posts[-1], posts[-1]
+            assert f"1. India Motorsport — **{team_total} pts**" in posts[-1], posts[-1]
         assert not _posts(reposted, standings_channel, 3), (
             "standings were posted for a round that has not been raced"
         )

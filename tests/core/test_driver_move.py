@@ -289,32 +289,32 @@ async def test_a_move_from_a_division_the_driver_does_not_sit_in_is_refused(db_p
 # rather than stopping the lane (architecture.md, "A job that fails stops its lane"), a role
 # Discord refuses being reported in the reply and the line; then the lineup of each division
 # touched is posted. These run on `ongoing_league`'s season: Pro (role 801, lineup channel 600)
-# holds Lewis (101) and Max (102) at Ferrari (role 811), Am (role 802, lineup channel 700) holds
-# Charles (103) at McLaren (role 812, one seat of three taken), every placement confirmed; Lewis
-# and Max hold Pro's role and Ferrari's on the server.
+# holds Liam (101) and Marco (102) at Echo (role 811), Am (role 802, lineup channel 700) holds
+# Conor (103) at Golf (role 812, one seat of three taken), every placement confirmed; Liam
+# and Marco hold Pro's role and Echo's on the server.
 
 #: The command as the log channel names it in a refusal.
 _MOVE = "`/driver move`"
 
 
 async def _ongoing(tmp_path):
-    """`ongoing_league`'s season, Lewis and Max holding Pro's role and Ferrari's on the server,
-    and McLaren's second and third seats free."""
+    """`ongoing_league`'s season, Liam and Marco holding Pro's role and Echo's on the server,
+    and Golf's second and third seats free."""
     from tests.support.season_league import (
-        FERRARI_ROLE, LEWIS, MAX, MCLAREN, PRO_ROLE, ongoing_league,
+        ECHO_ROLE, LIAM, MARCO, GOLF, PRO_ROLE, ongoing_league,
     )
 
     league = await ongoing_league(tmp_path)
-    for user_id in (LEWIS, MAX):
-        league.roles_held[user_id] = {PRO_ROLE, FERRARI_ROLE}
+    for user_id in (LIAM, MARCO):
+        league.roles_held[user_id] = {PRO_ROLE, ECHO_ROLE}
     for seat in (2, 3):
         await league.write(
-            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)", MCLAREN, seat
+            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)", GOLF, seat
         )
     return league
 
 
-async def _ask_move(league, user_id, from_division="Pro", team="McLaren", to_division="Am"):
+async def _ask_move(league, user_id, from_division="Pro", team="Golf", to_division="Am"):
     """`/driver move` of the driver *user_id* from *from_division* into *team* of *to_division*,
     as the league admin Admin (77) runs it: the interaction. The queue is not run."""
     from leaguebot.core.cogs.driver_cog import DriverCog
@@ -347,8 +347,8 @@ async def _seated(league):
     return {int(r["user_id"]): (r["division"], r["team"], bool(r["committed"])) for r in rows}
 
 
-async def _lewis_seats(league):
-    """Where Lewis sits: (division, team, whether confirmed), in division order."""
+async def _liam_seats(league):
+    """Where Liam sits: (division, team, whether confirmed), in division order."""
     rows = await league.rows(
         "SELECT d.name AS division, ti.name AS team, dsa.committed "
         "FROM driver_season_assignments dsa "
@@ -361,13 +361,13 @@ async def _lewis_seats(league):
 
 
 #: Where every driver sits before anything is moved.
-_STANDING = {101: ("Pro", "Ferrari", True), 102: ("Pro", "Ferrari", True),
-             103: ("Am", "McLaren", True)}
+_STANDING = {101: ("Pro", "Echo", True), 102: ("Pro", "Echo", True),
+             103: ("Am", "Golf", True)}
 
 _ADMIN = "`Admin` (`<@77>`)"
 
 
-def _moving(name: str, team: str = "McLaren F1 Team", division: str = "Am") -> str:
+def _moving(name: str, team: str = "Golf GP", division: str = "Am") -> str:
     """How the queue words `/driver move` of *name* into *team* of *division*."""
     return f"Moving **`{name}`** to **{team}** in **{division}**"
 
@@ -375,7 +375,7 @@ def _moving(name: str, team: str = "McLaren F1 Team", division: str = "Am") -> s
 def _moved(name: str) -> str:
     """`/driver move`'s reply once saved, word for word, as today."""
     return (
-        f"✅ Moved **`{name}`** from **Scuderia Ferrari** in **Pro** to **McLaren F1 Team** in "
+        f"✅ Moved **`{name}`** from **Echo Racing** in **Pro** to **Golf GP** in "
         "**Am**."
     )
 
@@ -386,8 +386,8 @@ def _move_line(name: str, user_id: int) -> str:
     return (
         f"{_ADMIN} | /driver move | Success\n"
         f"  user: `{name}` (`<@{user_id}>`)\n"
-        "  from: Scuderia Ferrari, Pro\n"
-        "  to: McLaren F1 Team, Am"
+        "  from: Echo Racing, Pro\n"
+        "  to: Golf GP, Am"
     )
 
 
@@ -412,28 +412,28 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
     tmp_path,
 ):
     """The core specification's placements and its record of what changed. The season is
-    ongoing; Lewis sits at Ferrari in Pro, holding Pro's role and Ferrari's. The league admin
-    Admin (77) runs `/driver move` of Lewis from Pro into McLaren in Am. They are answered at once
-    with the queue's acknowledgement, "Moving **`Lewis`** to **McLaren F1 Team** in **Am**", naming
+    ongoing; Liam sits at Echo in Pro, holding Pro's role and Echo's. The league admin
+    Admin (77) runs `/driver move` of Liam from Pro into Golf in Am. They are answered at once
+    with the queue's acknowledgement, "Moving **`Liam`** to **Golf GP** in **Am**", naming
     its first job, and nothing is moved, no role touched and no lineup posted until the queue runs
-    the change, of kind `core.driver_move`. Once it has, Lewis sits at McLaren in Am, still
+    the change, of kind `core.driver_move`. Once it has, Liam sits at Golf in Am, still
     confirmed, and every other driver where they sat; one audit entry, `DRIVER_MOVE`, by Admin, on
-    Am, stamped with the queue's clock, records Pro and Ferrari before and Am and McLaren after;
-    the log channel holds today's success line once; Lewis has Pro's role and Ferrari's taken and
-    Am's and McLaren's given; the lineups of Pro and of Am are each posted once in their lineup
+    Am, stamped with the queue's clock, records Pro and Echo before and Am and Golf after;
+    the log channel holds today's success line once; Liam has Pro's role and Echo's taken and
+    Am's and Golf's given; the lineups of Pro and of Am are each posted once in their lineup
     channel; and the acknowledgement is updated to today's reply, word for word."""
     from tests.support.change_queue import change_rows, run_queue, step_rows
     from tests.support.season_league import (
-        AM, AM_ROLE, DIVISIONS, FERRARI_ROLE, LEWIS, MCLAREN_ROLE, PRO, PRO_ROLE,
+        AM, AM_ROLE, DIVISIONS, ECHO_ROLE, LIAM, GOLF_ROLE, PRO, PRO_ROLE,
     )
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
     from tests.support.setup_rounds import acknowledged
 
     league = await _ongoing(tmp_path)
-    asked = await _ask_move(league, LEWIS)
+    asked = await _ask_move(league, LIAM)
 
     first_job = (await step_rows(league.db_path))[0]["id"]
-    assert said(asked)[0] == f"{acknowledged(_moving('Lewis'))} It begins with job #{first_job}."
+    assert said(asked)[0] == f"{acknowledged(_moving('Liam'))} It begins with job #{first_job}."
     assert [row["kind"] for row in await change_rows(league.db_path)] == ["core.driver_move"]
     assert await _seated(league) == _STANDING
     assert league.revoked == {} and league.granted == {}
@@ -441,85 +441,85 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     await run_queue(league.bot)
 
-    assert await _seated(league) == {**_STANDING, LEWIS: ("Am", "McLaren", True)}
+    assert await _seated(league) == {**_STANDING, LIAM: ("Am", "Golf", True)}
     [entry] = [
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_MOVE"
     ]
     assert (entry["change_type"], entry["actor_id"], entry["division_id"]) == (
         "DRIVER_MOVE", 77, AM
     )
-    assert entry["old_value"] == {"division": "Pro", "team": "Ferrari"}
-    assert entry["new_value"] == {"division": "Am", "team": "McLaren"}
+    assert entry["old_value"] == {"division": "Pro", "team": "Echo"}
+    assert entry["new_value"] == {"division": "Am", "team": "Golf"}
     assert entry["timestamp"] == league.clock.now.isoformat()
-    assert _move_lines(await log_lines(league)) == [_move_line("Lewis", LEWIS)]
-    assert sorted(league.revoked[LEWIS]) == [PRO_ROLE, FERRARI_ROLE]
-    assert sorted(league.granted[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
+    assert _move_lines(await log_lines(league)) == [_move_line("Liam", LIAM)]
+    assert sorted(league.revoked[LIAM]) == [PRO_ROLE, ECHO_ROLE]
+    assert sorted(league.granted[LIAM]) == [AM_ROLE, GOLF_ROLE]
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
-    assert last_said(asked) == _moved("Lewis")
+    assert last_said(asked) == _moved("Liam")
 
 
 async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
     """architecture.md, "A job that fails stops its lane": a member's roles moved after their
-    driver's change end on a fault rather than stopping the lane. The season is ongoing; Lewis and
-    Max sit at Ferrari in Pro. The league admin runs `/driver move` of Lewis into McLaren in Am,
-    then of Max likewise, before the queue runs; Discord refuses to give Lewis any role (403
-    Missing Permissions). The queue runs both. Lewis's move stands, saved before his roles were
-    asked of Discord: he sits at McLaren in Am, his Pro and Ferrari roles are taken, and nothing
+    driver's change end on a fault rather than stopping the lane. The season is ongoing; Liam and
+    Marco sit at Echo in Pro. The league admin runs `/driver move` of Liam into Golf in Am,
+    then of Marco likewise, before the queue runs; Discord refuses to give Liam any role (403
+    Missing Permissions). The queue runs both. Liam's move stands, saved before his roles were
+    asked of Discord: he sits at Golf in Am, his Pro and Echo roles are taken, and nothing
     is given him. His reply is today's, then "⚠️ Done, but on Discord:" and a bullet naming the
-    roles refused, Am's and McLaren's, then the kind of fault in plain words, never Discord's own:
+    roles refused, Am's and Golf's, then the kind of fault in plain words, never Discord's own:
     "the roles <@&802> and <@&812> could not be given to <@101>: Discord refused or failed a
     request from the bot"; his success line carries a "not done:" line in the same words, its
     mentions written in code as the log channel writes every mention. The lane is not stopped,
-    and Max's move, asked after, is made in full: he sits at McLaren in Am, given Am's and
-    McLaren's roles, his reply today's alone."""
+    and Marco's move, asked after, is made in full: he sits at Golf in Am, given Am's and
+    Golf's roles, his reply today's alone."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
     from tests.support.season_league import (
-        AM_ROLE, FERRARI_ROLE, LEWIS, MAX, MCLAREN_ROLE, PRO_ROLE,
+        AM_ROLE, ECHO_ROLE, LIAM, MARCO, GOLF_ROLE, PRO_ROLE,
     )
     from tests.support.settings_league import last_said, log_lines
 
     league = await _ongoing(tmp_path)
     refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
-    league.grant_fails[LEWIS] = refused
-    lewis = await _ask_move(league, LEWIS)
-    max_ = await _ask_move(league, MAX)
+    league.grant_fails[LIAM] = refused
+    liam = await _ask_move(league, LIAM)
+    max_ = await _ask_move(league, MARCO)
     await run_queue(league.bot)
 
     problem = (
-        f"the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could not be given to <@{LEWIS}>: "
+        f"the roles <@&{AM_ROLE}> and <@&{GOLF_ROLE}> could not be given to <@{LIAM}>: "
         "Discord refused or failed a request from the bot"
     )
     assert await _seated(league) == {
-        **_STANDING, LEWIS: ("Am", "McLaren", True), MAX: ("Am", "McLaren", True),
+        **_STANDING, LIAM: ("Am", "Golf", True), MARCO: ("Am", "Golf", True),
     }
-    assert sorted(league.revoked[LEWIS]) == [PRO_ROLE, FERRARI_ROLE]
-    assert LEWIS not in league.granted
-    assert last_said(lewis) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n- {problem}"
+    assert sorted(league.revoked[LIAM]) == [PRO_ROLE, ECHO_ROLE]
+    assert LIAM not in league.granted
+    assert last_said(liam) == f"{_moved('Liam')}\n⚠️ Done, but on Discord:\n- {problem}"
     assert _move_lines(await log_lines(league)) == [
-        f"{_move_line('Lewis', LEWIS)}\n  not done: {_as_logged(problem)}", _move_line("Max", MAX),
+        f"{_move_line('Liam', LIAM)}\n  not done: {_as_logged(problem)}", _move_line("Marco", MARCO),
     ]
     assert await stopped_job(league.db_path) is None
-    assert sorted(league.granted[MAX]) == [AM_ROLE, MCLAREN_ROLE]
-    assert last_said(max_) == _moved("Max")
+    assert sorted(league.granted[MARCO]) == [AM_ROLE, GOLF_ROLE]
+    assert last_said(max_) == _moved("Marco")
 
 
 async def test_a_failed_driver_move_moves_nothing(tmp_path):
-    """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move`
-    of Lewis into McLaren in Am, and as the queue runs it the database fails writing the audit
+    """The season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move`
+    of Liam into Golf in Am, and as the queue runs it the database fails writing the audit
     entry. Nothing of the move is saved, the move, its audit entry and its line being one save:
     every driver sits where they sat, no audit entry is written, the log channel holds no success
     line, no role is touched on Discord and no lineup posted. The league's lane stops at the job.
-    Once a league admin discards the stopped job, the reply says "Nothing was moved: **`Lewis`**
+    Once a league admin discards the stopped job, the reply says "Nothing was moved: **`Liam`**
     stays where they were. Run `/driver move` again."; and the lane is clear."""
     from tests.support.change_queue import discard_job, run_queue, stopped_job
-    from tests.support.season_league import AM, DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import AM, DIVISIONS, LIAM, PRO
     from tests.support.settings_league import audit_rows, fault_in, last_said, log_lines
 
     league = await _ongoing(tmp_path)
-    asked = await _ask_move(league, LEWIS)
+    asked = await _ask_move(league, LIAM)
     with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
         await run_queue(league.bot)
 
@@ -534,19 +534,19 @@ async def test_a_failed_driver_move_moves_nothing(tmp_path):
     await discard_job(league.bot)
 
     assert last_said(asked) == (
-        "Nothing was moved: **`Lewis`** stays where they were. Run `/driver move` again."
+        "Nothing was moved: **`Liam`** stays where they were. Run `/driver move` again."
     )
     assert await stopped_job(league.db_path) is None
 
 
 async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_named(tmp_path):
     """The core specification's "How a change is carried out": a post Discord refuses stops the
-    queue, and one a league admin discards is left unposted. The season is ongoing; Lewis sits at
-    Ferrari in Pro, holding Pro's role and Ferrari's. Discord refuses every post in Am's lineup
-    channel (403 Missing Access). The league admin runs `/driver move` of Lewis into McLaren in
-    Am, and the queue runs it. The move is saved and his roles moved: he sits at McLaren in Am,
-    Pro's and Ferrari's roles taken and Am's and McLaren's given; but the league's lane stops at
-    Am's lineup, nothing posted there. A league admin discards the stopped job. Lewis's move
+    queue, and one a league admin discards is left unposted. The season is ongoing; Liam sits at
+    Echo in Pro, holding Pro's role and Echo's. Discord refuses every post in Am's lineup
+    channel (403 Missing Access). The league admin runs `/driver move` of Liam into Golf in
+    Am, and the queue runs it. The move is saved and his roles moved: he sits at Golf in Am,
+    Pro's and Echo's roles taken and Am's and Golf's given; but the league's lane stops at
+    Am's lineup, nothing posted there. A league admin discards the stopped job. Liam's move
     stands; the reply is today's, then "⚠️ Done, but on Discord:" and a bullet, "**Am** — its
     lineup could not be posted. No command posts it again; it is posted with the next change to
     its drivers."; the log channel's success line carries a "not done:" line in the same words;
@@ -555,7 +555,7 @@ async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_nam
 
     from tests.support.change_queue import discard_job, http_error, run_queue, stopped_job
     from tests.support.season_league import (
-        AM, AM_ROLE, DIVISIONS, FERRARI_ROLE, LEWIS, MCLAREN_ROLE, PRO, PRO_ROLE,
+        AM, AM_ROLE, DIVISIONS, ECHO_ROLE, LIAM, GOLF_ROLE, PRO, PRO_ROLE,
     )
     from tests.support.settings_league import last_said, log_lines
 
@@ -563,12 +563,12 @@ async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_nam
     league.channel(DIVISIONS[AM][3].lineup).send_fails = http_error(
         discord.Forbidden, status=403, text="Missing Access"
     )
-    asked = await _ask_move(league, LEWIS)
+    asked = await _ask_move(league, LIAM)
     await run_queue(league.bot)
 
-    assert await _seated(league) == {**_STANDING, LEWIS: ("Am", "McLaren", True)}
-    assert sorted(league.revoked[LEWIS]) == [PRO_ROLE, FERRARI_ROLE]
-    assert sorted(league.granted[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
+    assert await _seated(league) == {**_STANDING, LIAM: ("Am", "Golf", True)}
+    assert sorted(league.revoked[LIAM]) == [PRO_ROLE, ECHO_ROLE]
+    assert sorted(league.granted[LIAM]) == [AM_ROLE, GOLF_ROLE]
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     assert await stopped_job(league.db_path) is not None
 
@@ -578,10 +578,10 @@ async def test_a_lineup_discord_refuses_stops_the_move_and_once_discarded_is_nam
         "**Am** — its lineup could not be posted. No command posts it again; it is posted with "
         "the next change to its drivers."
     )
-    assert await _seated(league) == {**_STANDING, LEWIS: ("Am", "McLaren", True)}
-    assert last_said(asked) == f"{_moved('Lewis')}\n⚠️ Done, but on Discord:\n- {unposted}"
+    assert await _seated(league) == {**_STANDING, LIAM: ("Am", "Golf", True)}
+    assert last_said(asked) == f"{_moved('Liam')}\n⚠️ Done, but on Discord:\n- {unposted}"
     assert [line for line in await log_lines(league) if "| /driver move | Success" in line] == [
-        f"{_move_line('Lewis', LEWIS)}\n  not done: {unposted}"
+        f"{_move_line('Liam', LIAM)}\n  not done: {unposted}"
     ]
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert league.texts(DIVISIONS[AM][3].lineup) == []
@@ -592,14 +592,14 @@ async def _end_the_races(league):
     await league.write("UPDATE seasons SET stage = 'PENDING_COMPLETION'")
 
 
-async def _unconfirm_lewis(league):
+async def _unconfirm_liam(league):
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id = 41"
     )
 
 
-async def _seat_lewis_in_am(league):
-    """Lewis takes McLaren's third seat in Am as well, as a release-and-move would leave him."""
+async def _seat_liam_in_am(league):
+    """Liam takes Golf's third seat in Am as well, as a release-and-move would leave him."""
     await league.write(
         "UPDATE team_seats SET driver_profile_id = 41 WHERE team_instance_id = 32 "
         "AND seat_number = 3"
@@ -611,8 +611,8 @@ async def _seat_lewis_in_am(league):
     )
 
 
-async def _fill_mclaren(league):
-    """Two more drivers, 105 and 106, take McLaren's free seats in Am, its second and third, each
+async def _fill_golf(league):
+    """Two more drivers, 105 and 106, take Golf's free seats in Am, its second and third, each
     confirmed, as other moves or assignments run first would leave it."""
     for user_id, seat in ((105, 2), (106, 3)):
         profile = user_id - 60
@@ -632,50 +632,50 @@ async def _fill_mclaren(league):
 
 
 @pytest.mark.parametrize(
-    "meanwhile, reply, lewis_after",
+    "meanwhile, reply, liam_after",
     [
         pytest.param(
             _end_the_races, "⛔ `/driver move` is available only while the season is ongoing.",
-            [("Pro", "Ferrari", True)], id="the-races-ended",
+            [("Pro", "Echo", True)], id="the-races-ended",
         ),
         pytest.param(
-            _unconfirm_lewis,
+            _unconfirm_liam,
             "⛔ That placement is not yet confirmed. Change it with `/driver unassign` and "
             "`/driver assign`.",
-            [("Pro", "Ferrari", False)], id="the-placement-unconfirmed",
+            [("Pro", "Echo", False)], id="the-placement-unconfirmed",
         ),
         pytest.param(
-            _seat_lewis_in_am,
+            _seat_liam_in_am,
             "⛔ Driver already holds a seat in the division they would move into.",
-            [("Pro", "Ferrari", True), ("Am", "McLaren", True)],
+            [("Pro", "Echo", True), ("Am", "Golf", True)],
             id="a-seat-taken-in-the-division-moved-into",
         ),
         pytest.param(
-            _fill_mclaren, "⛔ **McLaren F1 Team** in this division has no available seats.",
-            [("Pro", "Ferrari", True)], id="the-team-moved-into-filled",
+            _fill_golf, "⛔ **Golf GP** in this division has no available seats.",
+            [("Pro", "Echo", True)], id="the-team-moved-into-filled",
         ),
     ],
 )
-async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, lewis_after):
-    """The season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move` of
-    Lewis into McLaren in Am and is acknowledged; before the queue runs it, the season's races end
-    (Pending completion), Lewis's placement in Pro is made unconfirmed, Lewis takes a seat in Am as
-    well, or two other drivers take McLaren's two free seats in Am. The queue runs. The move is
+async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, liam_after):
+    """The season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move` of
+    Liam into Golf in Am and is acknowledged; before the queue runs it, the season's races end
+    (Pending completion), Liam's placement in Pro is made unconfirmed, Liam takes a seat in Am as
+    well, or two other drivers take Golf's two free seats in Am. The queue runs. The move is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
-    them. Lewis's seats, in division order, stand as the meanwhile left them, no audit entry is
+    them. Liam's seats, in division order, stand as the meanwhile left them, no audit entry is
     written, the log channel holds the refusal alone, no role is touched, no lineup posted, and the
     queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import AM, DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import AM, DIVISIONS, LIAM, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _ongoing(tmp_path)
-    refused = await _ask_move(league, LEWIS)
+    refused = await _ask_move(league, LIAM)
     await meanwhile(league)
     await run_queue(league.bot)
 
     assert last_said(refused) == reply
-    assert await _lewis_seats(league) == lewis_after
+    assert await _liam_seats(league) == liam_after
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_refusal(reply)]
     assert league.revoked == {} and league.granted == {}
@@ -688,22 +688,22 @@ async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, r
     "setup, mover, team, to_division, reply",
     [
         pytest.param(
-            _unconfirm_lewis, 101, "McLaren", "Am",
+            _unconfirm_liam, 101, "Golf", "Am",
             "⛔ That placement is not yet confirmed. Change it with `/driver unassign` and "
             "`/driver assign`.",
             id="an-unconfirmed-placement",
         ),
         pytest.param(
-            _seat_lewis_in_am, 101, "McLaren", "Am",
+            _seat_liam_in_am, 101, "Golf", "Am",
             "⛔ Driver already holds a seat in the division they would move into.",
             id="a-seat-held-in-the-division-moved-into",
         ),
         pytest.param(
-            None, 101, "Ferrari", None, "⛔ Driver already sits in **Scuderia Ferrari** in this division.",
+            None, 101, "Echo", None, "⛔ Driver already sits in **Echo Racing** in this division.",
             id="the-team-already-sat-in",
         ),
         pytest.param(
-            None, 103, "Ferrari", "Pro", "⛔ **Scuderia Ferrari** in this division has no available seats.",
+            None, 103, "Echo", "Pro", "⛔ **Echo Racing** in this division has no available seats.",
             id="a-full-team",
         ),
     ],
@@ -711,11 +711,11 @@ async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, r
 async def test_a_driver_move_is_refused_at_the_ask(
     tmp_path, setup, mover, team, to_division, reply
 ):
-    """The core specification's placements. The season is ongoing; Lewis and Max sit at Ferrari
-    in Pro, its two seats, and Charles at McLaren in Am. The league admin runs `/driver move` that
-    cannot be done: of Lewis from Pro into McLaren in Am, his Pro placement unconfirmed, or while
-    he holds a seat in Am as well; of Lewis from Pro into Ferrari, where he sits; or of Charles
-    from Am into Ferrari in Pro, which is full. They are refused at once, in today's words, and
+    """The core specification's placements. The season is ongoing; Liam and Marco sit at Echo
+    in Pro, its two seats, and Conor at Golf in Am. The league admin runs `/driver move` that
+    cannot be done: of Liam from Pro into Golf in Am, his Pro placement unconfirmed, or while
+    he holds a seat in Am as well; of Liam from Pro into Echo, where he sits; or of Conor
+    from Am into Echo in Pro, which is full. They are refused at once, in today's words, and
     the log channel takes the refusal as its one line. Nothing is asked of the queue, every
     driver sits where they sat, no audit entry is written and no role touched. Takes the place of
     `test_driver_cog_refusals.py`'s "move refused by the service" case, which mocked the
@@ -741,30 +741,30 @@ async def test_a_driver_move_is_refused_at_the_ask(
 async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
-    season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move` of Lewis
-    into McLaren in Am and is acknowledged; before the queue runs it, they run it again. The
+    season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move` of Liam
+    into Golf in Am and is acknowledged; before the queue runs it, they run it again. The
     second is refused at once, in the queue's words, and the log channel takes that refusal as a
-    line; only the one change is queued. The queue runs it: Lewis sits at McLaren in Am, with one
+    line; only the one change is queued. The queue runs it: Liam sits at Golf in Am, with one
     audit entry, and the log channel holds the refusal and then the success line."""
     from tests.support.change_queue import change_rows, run_queue
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
     from tests.support.settings_league import audit_rows, log_lines, said
     from tests.support.setup_rounds import acknowledged, repeated
 
     league = await _ongoing(tmp_path)
-    first, repeat = await _ask_move(league, LEWIS), await _ask_move(league, LEWIS)
+    first, repeat = await _ask_move(league, LIAM), await _ask_move(league, LIAM)
 
-    assert said(first)[0].startswith(acknowledged(_moving("Lewis")))
-    assert said(repeat) == [repeated(_moving("Lewis"))]
+    assert said(first)[0].startswith(acknowledged(_moving("Liam")))
+    assert said(repeat) == [repeated(_moving("Liam"))]
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert (await _seated(league))[LEWIS] == ("Am", "McLaren", True)
+    assert (await _seated(league))[LIAM] == ("Am", "Golf", True)
     assert len([
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_MOVE"
     ]) == 1
     assert _move_lines(await log_lines(league)) == [
-        _refusal(repeated(_moving("Lewis"))), _move_line("Lewis", LEWIS),
+        _refusal(repeated(_moving("Liam"))), _move_line("Liam", LIAM),
     ]
 
 
@@ -772,25 +772,25 @@ async def test_a_driver_who_left_the_server_before_the_move_runs_is_moved_withou
     tmp_path,
 ):
     """The move is the league's record; a member Discord cannot find has no roles to move. The
-    season is ongoing; Lewis sits at Ferrari in Pro. The league admin runs `/driver move` of Lewis
-    into McLaren in Am, and Lewis leaves the server before the queue runs it. The move is saved:
-    Lewis sits at McLaren in Am, still confirmed, and the log channel holds today's success line
+    season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move` of Liam
+    into Golf in Am, and Liam leaves the server before the queue runs it. The move is saved:
+    Liam sits at Golf in Am, still confirmed, and the log channel holds today's success line
     alone. No role is taken from him or given him, and nothing is reported of his roles: his
     reply is today's, word for word. The lineups of Pro and of Am are each posted once, and the
     lane is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import AM, DIVISIONS, LEWIS, PRO
+    from tests.support.season_league import AM, DIVISIONS, LIAM, PRO
     from tests.support.settings_league import last_said, log_lines
 
     league = await _ongoing(tmp_path)
-    asked = await _ask_move(league, LEWIS)
-    league.absent.add(LEWIS)
+    asked = await _ask_move(league, LIAM)
+    league.absent.add(LIAM)
     await run_queue(league.bot)
 
-    assert await _seated(league) == {**_STANDING, LEWIS: ("Am", "McLaren", True)}
-    assert _move_lines(await log_lines(league)) == [_move_line("Lewis", LEWIS)]
-    assert LEWIS not in league.revoked and LEWIS not in league.granted
-    assert last_said(asked) == _moved("Lewis")
+    assert await _seated(league) == {**_STANDING, LIAM: ("Am", "Golf", True)}
+    assert _move_lines(await log_lines(league)) == [_move_line("Liam", LIAM)]
+    assert LIAM not in league.revoked and LIAM not in league.granted
+    assert last_said(asked) == _moved("Liam")
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
     assert await stopped_job(league.db_path) is None

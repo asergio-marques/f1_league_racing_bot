@@ -1646,9 +1646,9 @@ class TestAttendancePreview:
         point, below the pair short of the limit, and are ordered one way by team (Zed first) and
         the other way by name (Abe first). Once with
         Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
-        Williams, its second driver renamed Zed and three more seated drivers given it, Williams
+        Tango, its second driver renamed Zed and three more seated drivers given it, Tango
         3 to 5: Abe, the reserve distributed into round 2, has an empty round 1 cell and carries
-        the no-show penalty of 1 in round 2, level with Zed of Williams, and the reserve team
+        the no-show penalty of 1 in round 2, level with Zed of Tango, and the reserve team
         ranks after every named team, whatever its name, so Zed is drawn directly before Abe
         though both team and name would put Abe first."""
         from pathlib import Path
@@ -1732,7 +1732,7 @@ class TestAttendancePreview:
                         "INSERT INTO signup_records (created_at, discord_user_id, "
                         "server_display_name, discord_username, nationality) "
                         "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
-                        (str(user_id), f"Williams {seat_number}"),
+                        (str(user_id), f"Tango {seat_number}"),
                     )
                     await db.execute(
                         "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
@@ -1749,7 +1749,7 @@ class TestAttendancePreview:
                     (cursor.lastrowid,),
                 )
                 await db.execute(
-                    "UPDATE team_instances SET name = 'Williams', full_name = 'Williams' "
+                    "UPDATE team_instances SET name = 'Tango', full_name = 'Tango' "
                     "WHERE name = 'Redline'"
                 )
                 await db.execute(
@@ -1793,7 +1793,7 @@ class TestAttendancePreview:
                 (a[2:], b[2:]) for a, b in level
             ]
         if case == "reserve-against-name":
-            assert (("williams", "zed"), ("reserve", "abe")) in [
+            assert (("tango", "zed"), ("reserve", "abe")) in [
                 (a[2:], b[2:]) for a, b in level
             ]
             (abe,) = [n for n in range(1, len(rows) + 1) if rows[n - 1][3] == "abe"]

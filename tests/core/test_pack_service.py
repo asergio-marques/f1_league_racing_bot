@@ -75,8 +75,8 @@ async def _seed(db_path: str, *, stage: str = "COMPLETED", test_mode: int = 0) -
                 season_number, division_name) VALUES ('900', 1, 1, 'Pro');
             INSERT INTO driver_portraits (discord_user_id, avatar_key)
             VALUES ('900', 'abc');
-            INSERT INTO default_teams (name, full_name) VALUES ('Ferrari', 'Ferrari');
-            INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES ('Ferrari', 70, '2031-03-04T05:06:07+00:00');
+            INSERT INTO default_teams (name, full_name) VALUES ('Echo', 'Echo');
+            INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES ('Echo', 70, '2031-03-04T05:06:07+00:00');
             INSERT INTO points_config_store (config_name) VALUES ('standard');
             INSERT INTO signup_module_config (id, signup_channel_id,
                 signup_button_message_id, signup_closed_message_id,
@@ -465,14 +465,14 @@ async def test_pack_keeps_the_past_season_whole(db_path):
 
 
 async def test_pack_keeps_the_teams_points_and_module_settings(db_path):
-    """The server's team list travels with the league: Ferrari, and the Reserve team a new
+    """The server's team list travels with the league: Echo, and the Reserve team a new
     database holds."""
     await _seed(db_path)
 
     await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
 
     teams = await _all(db_path, "SELECT name FROM default_teams ORDER BY name")
-    assert [row["name"] for row in teams] == ["Ferrari", "Reserve"]
+    assert [row["name"] for row in teams] == ["Echo", "Reserve"]
     assert await _count(db_path, "points_config_store") == 1
     row = await _one(db_path, "SELECT * FROM server_configs")
     assert (row["weather_module_enabled"], row["signup_module_enabled"]) == (1, 1)
@@ -523,7 +523,7 @@ async def test_pack_is_audited_with_every_setting_and_role_it_cleared(
         "driver_role_id": 6,
         "hub_channel_id": 7,
         "signup_channel_id": signup_channel,
-        "team_roles": {"Ferrari": 70},
+        "team_roles": {"Echo": 70},
     }
     assert json.loads(row["new_value"]) == {
         "server_id": None,

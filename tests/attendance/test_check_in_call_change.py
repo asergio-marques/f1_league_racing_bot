@@ -2,8 +2,8 @@
 or `/attendance post-check-in`, posted and recorded by the call's own jobs.
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro (role 801) has Lewis and Max seated at Ferrari, its check-in channel is
-603, and round 3's call already stands there as messages 7001 to 7003, Lewis having accepted.
+reading the database: Pro (role 801) has Liam and Marco seated at Echo, its check-in channel is
+603, and round 3's call already stands there as messages 7001 to 7003, Liam having accepted.
 Pro's round 4 is moved to three days off, past the moment its call falls due (five days before)
 and before its check-in deadline (two hours before), with no call posted for it yet. A test asks
 the call of the queue as its timer does, as the bot (`ask_check_in_call`), and runs the queue.
@@ -40,8 +40,8 @@ from tests.support.mentions import NOBODY, notified
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     PRO,
     SeasonLeague,
     attendance_from_the_database,
@@ -170,7 +170,7 @@ async def test_the_call_s_record_saves_its_message_and_the_no_rsvp_rows_with_its
     [row] = await _call_record(league)
     assert (row["message_id"], row["channel_id"]) == (str(posted), str(CHECK_IN))
     assert datetime.fromisoformat(row["posted_at"]) == league.clock.now
-    assert await _answers(league) == {profile_id(LEWIS): "NO_RSVP", profile_id(MAX): "NO_RSVP"}
+    assert await _answers(league) == {profile_id(LIAM): "NO_RSVP", profile_id(MARCO): "NO_RSVP"}
     [change] = await _call_changes(league)
     [post] = [step for step in await step_rows(league.db_path, change["id"])
               if step["name"] == "post_call"]
@@ -316,8 +316,8 @@ async def test_a_call_whose_record_fails_removes_its_copy_before_the_next_try(tm
 
 
 async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it(tmp_path):
-    """Round 3's call stands (7001 to 7003, Lewis accepted). A call asked to replace it is posted
-    first; then each of the earlier call's three messages is deleted by a job of its own. Lewis's
+    """Round 3's call stands (7001 to 7003, Liam accepted). A call asked to replace it is posted
+    first; then each of the earlier call's three messages is deleted by a job of its own. Liam's
     answer carries over, and the new call is the one recorded."""
     league = await _call_league(tmp_path)
 
@@ -335,7 +335,7 @@ async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_afte
     assert names.index("delete_earlier") > names.index("post_call")
     [row] = await _call_record(league, ROUND_3)
     assert row["message_id"] == str(posted)
-    assert (await _answers(league, ROUND_3))[profile_id(LEWIS)] == "ACCEPTED"
+    assert (await _answers(league, ROUND_3))[profile_id(LIAM)] == "ACCEPTED"
 
 
 #: Pro's Reserve team, made by `_to_pro_s_reserve_team`.
@@ -366,39 +366,39 @@ async def _seat_kinds(league: SeasonLeague, round_: int = ROUND_4) -> dict[int, 
 
 
 async def test_a_call_opens_each_driver_s_row_with_the_seat_they_hold(tmp_path):
-    """The Reserve team has a role. Max sits in Pro's Reserve team, Lewis at Ferrari. Round 4's call opens Lewis's row as
-    full-time and Max's as reserve. Lewis is then moved to the Reserve team and the call reposted
-    before its deadline: Lewis's row is kept with the seat it was opened with, which only the
+    """The Reserve team has a role. Marco sits in Pro's Reserve team, Liam at Echo. Round 4's call opens Liam's row as
+    full-time and Marco's as reserve. Liam is then moved to the Reserve team and the call reposted
+    before its deadline: Liam's row is kept with the seat it was opened with, which only the
     deadline takes again."""
     league = await _call_league(tmp_path)
     await reserve_team_has_a_role(league.db_path)
-    await _to_pro_s_reserve_team(league, MAX)
+    await _to_pro_s_reserve_team(league, MARCO)
 
     await _ask(league)
     await run_queue(league.bot)
 
-    assert await _seat_kinds(league) == {profile_id(LEWIS): "FULL_TIME",
-                                         profile_id(MAX): "RESERVE"}
+    assert await _seat_kinds(league) == {profile_id(LIAM): "FULL_TIME",
+                                         profile_id(MARCO): "RESERVE"}
 
-    await _to_pro_s_reserve_team(league, LEWIS)
+    await _to_pro_s_reserve_team(league, LIAM)
     await _ask(league, replacing=True)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert len(_sent(league)) == 2
-    assert await _seat_kinds(league) == {profile_id(LEWIS): "FULL_TIME",
-                                         profile_id(MAX): "RESERVE"}
+    assert await _seat_kinds(league) == {profile_id(LIAM): "FULL_TIME",
+                                         profile_id(MARCO): "RESERVE"}
 
 
 async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tmp_path):
-    """Round 4 is an hour off, inside its two-hour deadline, and Lewis's answer to an earlier call
+    """Round 4 is an hour off, inside its two-hour deadline, and Liam's answer to an earlier call
     is kept. The call is not posted: a job gives it up, closing the round's check-in, clearing
     the answers and telling the log channel that the round counts nothing against anyone."""
     league = await _call_league(tmp_path)
     await _round_4_in(league, timedelta(hours=1))
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
-        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')", ROUND_4, PRO, profile_id(LEWIS),
+        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')", ROUND_4, PRO, profile_id(LIAM),
     )
 
     await _ask(league)

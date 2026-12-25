@@ -321,7 +321,7 @@ GROUPED = (
     "Font substituted ×25",
     "- Formula1 Display was unavailable, so a substitute was drawn (×25)",
     "Artwork not supplied by the league",
-    "- `team_badge_1` — the directory's fallback was drawn for “Williams”",
+    "- `team_badge_1` — the directory's fallback was drawn for “Kilo”",
 )
 
 

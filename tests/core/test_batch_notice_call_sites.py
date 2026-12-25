@@ -186,10 +186,10 @@ def _assert_brackets_the_republication(league) -> int:
 
 async def test_a_report_approval_s_notice_brackets_its_republication(tmp_path):
     """Round 3 of Pro awaits its report verdicts; a league manager approves a 5-second penalty
-    for Lewis, and the queue runs."""
+    for Liam, and the queue runs."""
     from tests.support.change_queue import member_interaction, run_queue, tier_member
     from tests.support.review_league import (
-        DIVISION_ID, LEWIS, PROMPT, ROUND_ID, penalty, review_league, stopped_at,
+        DIVISION_ID, LIAM, PROMPT, ROUND_ID, penalty, review_league, stopped_at,
     )
 
     league = await review_league(tmp_path)
@@ -197,7 +197,7 @@ async def test_a_report_approval_s_notice_brackets_its_republication(tmp_path):
         "results.reports.approve",
         {
             "round_id": ROUND_ID, "division_id": DIVISION_ID,
-            "staged": [penalty(LEWIS).to_payload()], "pardons": [],
+            "staged": [penalty(LIAM).to_payload()], "pardons": [],
             "prompt_message_id": PROMPT, "approval_message_id": None,
         },
         interaction=member_interaction(league.bot, user=tier_member("manager")),
@@ -213,12 +213,12 @@ async def test_an_appeals_approval_s_notice_brackets_its_republication_and_goes_
     tmp_path,
 ):
     """The ordering rule. Round 3 of Pro awaits its appeal verdicts; a league manager approves a
-    correction for Lewis, and the queue runs. The notice is deleted before the submission
+    correction for Liam, and the queue runs. The notice is deleted before the submission
     channel it sits in, which the approval deletes last: deleted after, it would be swallowed as
     a `NotFound` and leave the notice standing until Discord caught up."""
     from tests.support.change_queue import member_interaction, run_queue, tier_member
     from tests.support.review_league import (
-        DIVISION_ID, LEWIS, ROUND_ID, SUBMISSION_CHANNEL, penalty, review_league, stopped_at,
+        DIVISION_ID, LIAM, ROUND_ID, SUBMISSION_CHANNEL, penalty, review_league, stopped_at,
     )
 
     league = await review_league(
@@ -230,7 +230,7 @@ async def test_an_appeals_approval_s_notice_brackets_its_republication_and_goes_
         "results.appeals.approve",
         {
             "round_id": ROUND_ID, "division_id": DIVISION_ID,
-            "staged": [penalty(LEWIS).to_payload()],
+            "staged": [penalty(LIAM).to_payload()],
             "appeals_prompt_message_id": APPEALS_PROMPT,
         },
         interaction=member_interaction(league.bot, user=tier_member("manager")),
