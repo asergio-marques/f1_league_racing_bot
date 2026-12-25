@@ -221,7 +221,8 @@ def redraw_steps(
     standings and that of the opening classification, each due only while results is on and asking
     no aspect gate, and the deletion of an old message either hands back. The builder hands in the
     image module's *drawing*, the *modules* service (the switch) and the hook that resolves driver
-    names."""
+    names. The opening classification's step carries no `not_done`: core names its discard from the
+    payload, and the not-held ending would name it twice."""
 
     async def results_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

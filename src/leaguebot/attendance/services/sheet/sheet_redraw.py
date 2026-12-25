@@ -112,7 +112,8 @@ def redraw_steps(
     """The steps `redraw_on` plans, by name, for `cancellation_steps`: the repost of the latest
     sheet and that of the opening sheet, each due only while attendance is on and asking no aspect
     gate. The builder hands in the *modules* service (the switch), the image module's *drawing* and
-    the hook that resolves driver names."""
+    the hook that resolves driver names. The opening sheet's step carries no `not_done`: core names
+    its discard from the payload, and the not-held ending would name it twice."""
 
     async def run_opening(ctx: StepContext) -> StepResult:
         return await sheet_posting.post_opening(ctx, drawing, driver_names_read)
