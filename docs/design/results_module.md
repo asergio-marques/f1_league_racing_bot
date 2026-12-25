@@ -317,17 +317,19 @@ The code gives a results change one of three lanes:
   choice, a staging and the approval question of the amendment's review, a stage's prompt, and the
   closing of an amendment that ends itself.
 
-The new lineup is on the league lane so that it is taken in order with the changes of seat. A paste's
-turn is on the round's lane, so it is judged by the lineup saved when it runs: one made past a new
-start while the league lane is stopped is judged by the first lineup, a refusal being seen and Retry
-clearing it. A new lineup can also be taken between a paste's judging and its session's save, most
-plainly while the points configuration is being chosen, so where the lineup no longer holds the
-session's drivers under the teams they were judged by, the save asks the league lane to put them
-back (`restore_to_lineup_on`), the lineup being core's and no conversation's to write. A paste
-judged before that restore runs may be refused a driver it is about to restore, which is seen and
-cleared by pasting again; the cross-session check keeps a driver from a second team meanwhile.
-*Rejected:* refusing the save so that the paste is sent again, which refuses a paste already
-accepted.
+The new lineup is on the league lane so that it is taken in order with the changes of seat. A
+paste's turn is on the round's lane, so it is judged by the lineup saved when it runs: one made past
+a new start while the league lane is stopped is judged by the first lineup. A driver seated in
+between is then refused, which is seen, and the paste can be sent again once Retry has saved the new
+lineup; a driver who lost their seat in between is accepted with no sign, and, being entered in a
+session by then, keeps their place when the lineup is saved. A new lineup can also be taken between
+a paste's judging and its session's save, most plainly while the points configuration is being
+chosen, so where the lineup no longer holds the session's drivers under the teams they were judged
+by, the save asks the league lane to put them back (`restore_to_lineup_on`), the lineup being core's
+and no conversation's to write. A paste judged before that restore runs may be refused a driver it
+is about to restore, which is seen and cleared by pasting again; the cross-session check keeps a
+driver from a second team meanwhile. *Rejected:* refusing the save so that the paste is sent again,
+which refuses a paste already accepted.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
