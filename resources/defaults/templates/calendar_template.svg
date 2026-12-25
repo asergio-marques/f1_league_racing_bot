@@ -141,7 +141,7 @@
        16 px would survive the cut. -->
   <!--  round 1  -->
   <g id="round_1_group" inkscape:label="round_1_group">
-    <rect x="48" y="252" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="252.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="278">ROUND</text>
     <text id="round_1_number" inkscape:label="round_1_number" class="rnum" x="158" y="278" style="font-variant-numeric:tabular-nums">1</text>
     <text id="round_1_format" inkscape:label="round_1_format" class="rfmt" x="200" y="278">FORMAT</text>
@@ -161,7 +161,7 @@
 
   <!--  round 2  -->
   <g id="round_2_group" inkscape:label="round_2_group">
-    <rect x="772" y="252" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="252.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="278">ROUND</text>
     <text id="round_2_number" inkscape:label="round_2_number" class="rnum" x="882" y="278" style="font-variant-numeric:tabular-nums">2</text>
     <text id="round_2_format" inkscape:label="round_2_format" class="rfmt" x="924" y="278">FORMAT</text>
@@ -181,7 +181,7 @@
 
   <!--  round 3  -->
   <g id="round_3_group" inkscape:label="round_3_group">
-    <rect x="48" y="420" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="420.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="446">ROUND</text>
     <text id="round_3_number" inkscape:label="round_3_number" class="rnum" x="158" y="446" style="font-variant-numeric:tabular-nums">3</text>
     <text id="round_3_format" inkscape:label="round_3_format" class="rfmt" x="200" y="446">FORMAT</text>
@@ -201,7 +201,7 @@
 
   <!--  round 4  -->
   <g id="round_4_group" inkscape:label="round_4_group">
-    <rect x="772" y="420" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="420.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="446">ROUND</text>
     <text id="round_4_number" inkscape:label="round_4_number" class="rnum" x="882" y="446" style="font-variant-numeric:tabular-nums">4</text>
     <text id="round_4_format" inkscape:label="round_4_format" class="rfmt" x="924" y="446">FORMAT</text>
@@ -221,7 +221,7 @@
 
   <!--  round 5  -->
   <g id="round_5_group" inkscape:label="round_5_group">
-    <rect x="48" y="588" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="588.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="614">ROUND</text>
     <text id="round_5_number" inkscape:label="round_5_number" class="rnum" x="158" y="614" style="font-variant-numeric:tabular-nums">5</text>
     <text id="round_5_format" inkscape:label="round_5_format" class="rfmt" x="200" y="614">FORMAT</text>
@@ -241,7 +241,7 @@
 
   <!--  round 6  -->
   <g id="round_6_group" inkscape:label="round_6_group">
-    <rect x="772" y="588" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="588.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="614">ROUND</text>
     <text id="round_6_number" inkscape:label="round_6_number" class="rnum" x="882" y="614" style="font-variant-numeric:tabular-nums">6</text>
     <text id="round_6_format" inkscape:label="round_6_format" class="rfmt" x="924" y="614">FORMAT</text>
@@ -261,7 +261,7 @@
 
   <!--  round 7  -->
   <g id="round_7_group" inkscape:label="round_7_group">
-    <rect x="48" y="756" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="756.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="782">ROUND</text>
     <text id="round_7_number" inkscape:label="round_7_number" class="rnum" x="158" y="782" style="font-variant-numeric:tabular-nums">7</text>
     <text id="round_7_format" inkscape:label="round_7_format" class="rfmt" x="200" y="782">FORMAT</text>
@@ -281,7 +281,7 @@
 
   <!--  round 8  -->
   <g id="round_8_group" inkscape:label="round_8_group">
-    <rect x="772" y="756" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="756.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="782">ROUND</text>
     <text id="round_8_number" inkscape:label="round_8_number" class="rnum" x="882" y="782" style="font-variant-numeric:tabular-nums">8</text>
     <text id="round_8_format" inkscape:label="round_8_format" class="rfmt" x="924" y="782">FORMAT</text>
@@ -301,7 +301,7 @@
 
   <!--  round 9  -->
   <g id="round_9_group" inkscape:label="round_9_group">
-    <rect x="48" y="924" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="924.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="950">ROUND</text>
     <text id="round_9_number" inkscape:label="round_9_number" class="rnum" x="158" y="950" style="font-variant-numeric:tabular-nums">9</text>
     <text id="round_9_format" inkscape:label="round_9_format" class="rfmt" x="200" y="950">FORMAT</text>
@@ -321,7 +321,7 @@
 
   <!--  round 10  -->
   <g id="round_10_group" inkscape:label="round_10_group">
-    <rect x="772" y="924" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="924.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="950">ROUND</text>
     <text id="round_10_number" inkscape:label="round_10_number" class="rnum" x="882" y="950" style="font-variant-numeric:tabular-nums">10</text>
     <text id="round_10_format" inkscape:label="round_10_format" class="rfmt" x="924" y="950">FORMAT</text>
@@ -341,7 +341,7 @@
 
   <!--  round 11  -->
   <g id="round_11_group" inkscape:label="round_11_group">
-    <rect x="48" y="1092" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="48.5" y="1092.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="68" y="1118">ROUND</text>
     <text id="round_11_number" inkscape:label="round_11_number" class="rnum" x="158" y="1118" style="font-variant-numeric:tabular-nums">11</text>
     <text id="round_11_format" inkscape:label="round_11_format" class="rfmt" x="200" y="1118">FORMAT</text>
@@ -361,7 +361,7 @@
 
   <!--  round 12  -->
   <g id="round_12_group" inkscape:label="round_12_group">
-    <rect x="772" y="1092" width="676" height="152" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
+    <rect x="772.5" y="1092.5" width="675" height="151" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="rlbl" x="792" y="1118">ROUND</text>
     <text id="round_12_number" inkscape:label="round_12_number" class="rnum" x="882" y="1118" style="font-variant-numeric:tabular-nums">12</text>
     <text id="round_12_format" inkscape:label="round_12_format" class="rfmt" x="924" y="1118">FORMAT</text>

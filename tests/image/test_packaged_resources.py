@@ -371,7 +371,7 @@ def test_the_calendar_cards_tile_without_overlapping():
     cards = sorted(
         (float(rect.get("y")), float(rect.get("height")))
         for rect in root.iter(f"{{{SVG_NS}}}rect")
-        if rect.get("width") == "676" and rect.get("height") not in (None, "0")
+        if rect.get("width") == "675" and rect.get("height") not in (None, "0")
         and not (rect.getparent().get("id") or "").endswith("_cancelled")
     )
     assert cards, "the shipped calendar declares no round card"
@@ -409,6 +409,38 @@ def test_the_last_calendar_crop_point_sits_at_the_declared_height():
     )
     assert crops, "the shipped calendar declares no crop point"
     assert crops[-1] == declared
+
+
+def test_nothing_on_the_calendar_crosses_a_crop_point():
+    """A shape reaching over a round's crop point leaves its top edge on the last pixel row of
+    every calendar cut there (#919). A border is drawn half to each side of the edge it
+    follows, so half its width counts as part of the shape."""
+    root = etree.parse(str(RESOURCES / "templates" / f"{CALENDAR}.svg")).getroot()
+    cuts = {
+        float(node.get("y"))
+        for node in root.xpath('//*[contains(@id, "_vertical_crop_point")]')
+    }
+    assert cuts, "the shipped calendar declares no crop point"
+
+    shapes = []
+    for shape in root.iter(f"{{{SVG_NS}}}rect", f"{{{SVG_NS}}}line"):
+        if "_vertical_crop_point" in (shape.get("id") or ""):
+            continue
+        if shape.get("height") == root.get("height"):
+            continue  # the background, which the crop shortens to the cut
+        if shape.tag == f"{{{SVG_NS}}}line":
+            top, bottom = sorted((float(shape.get("y1")), float(shape.get("y2"))))
+        else:
+            top = float(shape.get("y"))
+            bottom = top + float(shape.get("height"))
+        border = float(shape.get("stroke-width", "1")) / 2 if shape.get("stroke") else 0.0
+        shapes.append((top - border, bottom + border))
+    assert shapes, "the shipped calendar draws no shape"
+
+    crossing = [
+        (top, bottom, cut) for top, bottom in shapes for cut in sorted(cuts) if top < cut < bottom
+    ]
+    assert crossing == []
 
 
 def test_the_calendar_background_covers_the_canvas():
