@@ -87,9 +87,9 @@ every division before it records the season's end (`cancellation_changes`, `seas
 2. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
    **Expect:**
-   - **Reply:** `✅ Season cancelled.`, followed, where a calendar drew with notices, by a blank line
-     and a `⚠️ **Image notices**` section naming each calendar with its notices, and last, after a
-     blank line, the reload notice, the cancellation having swapped `/driver` and `/signup` back:
+   - **Reply:** `✅ Season cancelled.`, followed, where a picture drew with notices, by a blank line
+     and a `⚠️ **Image notices**` section naming each attendance sheet, standings table and calendar
+     with its notices, and last, after a blank line, the reload notice, the cancellation having swapped `/driver` and `/signup` back:
      ```
      🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
      ```
@@ -112,8 +112,14 @@ every division before it records the season's end (`cancellation_changes`, `seas
        ```
      - `#dN-calendar`: the division's calendar, posted again as a picture with every round covered
        by its cancellation overlay, and the calendar posted at the base's approval deleted.
-     - Nothing in `#dN-lineup`, `#dN-standings` or `#dN-attendance`: no round has been raced, so
-       neither the standings nor the attendance sheet is posted again.
+     - `#dN-attendance`: the opening attendance sheet, posted again as a picture, no round having
+       been scored: every racing driver on zero, the **heading of every round veiled**, a dark panel
+       with a red cross over its number and flag; then the sheet posted at the base's approval
+       deleted.
+     - `#dN-standings`: the opening classification, posted again as two pictures, drivers then
+       teams, no round having been raced: all on zero, the heading of every round veiled in both in
+       the same way; then the two posted at the base's approval deleted. No notice.
+     - Nothing in `#dN-lineup`.
    - **Roles:** none taken. Fake drivers hold none.
    - **Log:** `<you> | /season cancel | Success`, and nothing beneath it: no check-in call stood.
    - **Test mode is off**, and every fake driver kept, at Not Signed Up, hidden while it is off.
@@ -245,8 +251,8 @@ server it is given on once the claim is free.
      step 5's review, whose `review_expiry` timer is then still armed. Any other number names
      jobs that outlived the season. The results module's sweep of lapsed amendments is kept and not
      counted.
-   - **Nothing in Discord changed.** Every post stands: the lineups, standings and attendance
-     sheets `00-base.md` step 33 posted, the cancellation notices and calendars of step 2,
+   - **Nothing in Discord changed.** Every post stands: the lineups `00-base.md` step 33 posted,
+     the cancellation notices, standings, attendance sheets and calendars of step 2,
      and the `🔒 Signups are now closed.` notice in `#signup`. The pack changes the database alone.
 
 ### Claiming the server again
@@ -345,8 +351,8 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       signed up through the wizard. Where a channel could not be cleaned, `These could not be cleaned:` and a
       line `- <fault>` for each follow.
     - **Discord:** every message **of the bot's** is deleted from the channels it posts to, in
-      every season: the lineups, calendars, standings and attendance sheets of `00-base.md`
-      step 33, the cancellation notices of step 2, the closed notice in `#signup`, and every line in `#bot-log`. A message of
+      every season: the lineups of `00-base.md` step 33, the cancellation notices, calendars,
+      standings and attendance sheets of step 2, the closed notice in `#signup`, and every line in `#bot-log`. A message of
       anybody else's is left where it is. No channel is deleted.
     - **Log**, once the clean-up ends, in `#bot-log`, the one message of the bot's left there:
       ```
