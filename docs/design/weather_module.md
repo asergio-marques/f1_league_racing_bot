@@ -29,18 +29,17 @@ declared in `framework/db/migrations/001_baseline.sql`.
 | `weather_pipeline_config` | the league's three horizons (`phase_1_days`, `phase_2_days`, `phase_3_hours`) | `CHECK (id = 1)`; every value `NOT NULL` with the packaged default as its column default |
 
 A withdrawn draw is not deleted: its row is kept as `INVALIDATED` beside the standing one, which is
-why the unique index is partial.
+why the unique index is partial. The ordering of the three horizons (a phase 1 further out than
+phase 2, and phase 2 further out than phase 3) is a rule between settings, so it is judged by the
+setting's check (`weather_settings`, through `deadline_refusal`), at the ask and again as the change
+starts, and not by the write or the schema (`architecture.md`, "The database": a rule that compares
+one setting with another).
 
 **The invalidation notice is recorded with the forecasts.** It is a row of `forecast_messages` of
 its own kind (`INVALIDATION_NOTICE`, in `forecast_kinds`), beside the mystery round's notice, so
 that every path taking a round's forecasts down covers it: the clean-up, its recovery and advance,
 a cancellation, the switch-off, the test-mode flush and the season's end. *Rejected:* a table of
-its own, which would need each of those paths written a second time. The ordering of the three horizons (a phase 1 further out than
-phase 2, and phase 2 further out than phase 3) is a rule between settings, so it is judged by the
-setting's check (`weather_settings`, through `deadline_refusal`), at the ask and again as the change
-starts, and not by
-the write or the schema (`architecture.md`, "The database": a rule that compares one setting with
-another).
+its own, which would need each of those paths written a second time.
 
 **A phase's status is an enum, and the schema repeats it.** `PhaseResultStatus`
 (`weather/models/forecast.py`) holds `ACTIVE` and `INVALIDATED`, and the schema carries it as a
