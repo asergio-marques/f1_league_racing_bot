@@ -336,7 +336,7 @@ class NestedSpec:
     """A collection inside a member of another, discriminated by an ordinal (XIV.11).
 
     ``team_<x>_driver_<y>_name`` is one: the seats of a team. The parent supplies the
-    stem — ``team_red_bull`` or ``reserve`` — and this supplies ``_driver_<y>_<field>``.
+    stem — ``team_golf_gp`` or ``reserve`` — and this supplies ``_driver_<y>_<field>``.
 
     **Capacity has two sources**, as :class:`RowSpec`'s has. The seats of a team are fixed
     by the *data* (a team's configured seat count); the seats of a reserve team are fixed
@@ -440,15 +440,15 @@ class NestedSpec:
         return ids
 
     def member_id(self, stem: str, index: int) -> str:
-        """``team_red_bull_driver_2`` — the member itself."""
+        """``team_golf_gp_driver_2`` — the member itself."""
         return f"{stem}_{self.prefix}_{index}"
 
     def field_id(self, stem: str, index: int, suffix: str) -> str:
-        """``team_red_bull_driver_2_name`` — one field of one member."""
+        """``team_golf_gp_driver_2_name`` — one field of one member."""
         return f"{stem}_{self.prefix}_{index}_{suffix}"
 
     def group_id(self, stem: str, index: int) -> str:
-        """``team_red_bull_driver_2_group`` (XIV.2)."""
+        """``team_golf_gp_driver_2_group`` (XIV.2)."""
         return f"{stem}_{self.prefix}_{index}_group"
 
     def mandatory_ids(self, stem: str, count: int) -> set[str]:

@@ -21,7 +21,7 @@ def normalise(text: str) -> str:
     that is neither a letter nor a digit with a single underscore, strip leading and
     trailing underscores.
 
-        ``Red Bull Racing`` → ``red_bull_racing``
+        ``India Motorsport`` → ``india_motorsport``
         ``São Paulo``       → ``sao_paulo``
         ``Emilia-Romagna``  → ``emilia_romagna``
 

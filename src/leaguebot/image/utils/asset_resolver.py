@@ -24,7 +24,7 @@ ASSET_EXTENSION = ".svg"
 
 
 def filename_for(datum: str) -> str:
-    """The filename a datum resolves to — ``red_bull_racing.svg``."""
+    """The filename a datum resolves to — ``india_motorsport.svg``."""
     return f"{normalise(datum)}{ASSET_EXTENSION}"
 
 

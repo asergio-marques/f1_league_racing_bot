@@ -131,7 +131,7 @@ def validate_team_name(
     7. not the normalised shorthand of another team in the scope;
     8. not the full name of another team (*full_names*): a name read in a post would otherwise
        name a different team than the one whose shorthand it is. Compared as two full names are,
-       by ``full_name_key``: trimmed, composed and ignoring case, so "Red-Bull" beside "Red Bull"
+       by ``full_name_key``: trimmed, composed and ignoring case, so "Golf-GP" beside "Golf GP"
        is another name.
 
     The normalised shorthand is the filename under which every graphic that draws a team
@@ -236,7 +236,7 @@ def validate_full_name(
     2. at most ``FULL_NAME_MAX`` characters;
     3. the character rule: only letters, digits, spaces, ``_`` and ``-``, and one letter or
        digit at least;
-    4. no underscore formatting (``NAME``): ``__Red Bull__`` passes the character rule yet
+    4. no underscore formatting (``NAME``): ``__Golf GP__`` passes the character rule yet
        Discord shows it underlined;
     5. not ``UNSEATED_TEAM_NAME``, in any case, which is what the standings and the attendance
        sheet show for a driver holding no seat. A name merely containing that word is a name;

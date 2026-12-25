@@ -12,7 +12,7 @@ def team_choices(teams, current: str | None, *, include_reserve: bool) -> list:
     """The teams *current* could be the start of, as autocomplete choices.
 
     A team is typed by its **shorthand**, so that is what each choice sends. It is
-    offered under both its names — "RBR — Oracle Red Bull Racing" — and matched against either,
+    offered under both its names — "IND — India Motorsport" — and matched against either,
     so a manager who remembers only the full name still finds the team. *teams* are mappings
     carrying ``name`` (the shorthand), ``full_name`` and ``is_reserve``, in the order to offer
     them. The Reserve team is left out where the command refuses it.
