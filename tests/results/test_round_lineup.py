@@ -599,6 +599,50 @@ async def test_a_postponed_round_keeps_the_drivers_of_a_session_already_entered(
     assert await _entered(league, "FEATURE_RACE") == {LEWIS: FERRARI, MAX: FERRARI, OSCAR: RBR}
 
 
+@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
+async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared(
+    tmp_path, monkeypatch,
+):
+    """Round 3's qualifying is entered with Lewis and Max at Ferrari, and the round is then moved a
+    week on. Lewis moves to RBR, Max and Nico are sacked, and Oscar is seated at RBR. The bot
+    restarts mid-submission: the qualifying is cleared and the submission opened afresh, the first
+    lineup standing. As the new start comes Lewis and Max keep their places at Ferrari, Oscar is in
+    the lineup and Nico is not; and so again when the round, with nothing entered since, is moved a
+    second week on and that start comes. The qualifying pasted again with Lewis and Max at Ferrari
+    is accepted."""
+    from leaguebot.results.wiring import start_up_steps
+
+    league = await _started(tmp_path, monkeypatch)
+    qualifying = _qualifying((LEWIS, "Ferrari"), (MAX, "Ferrari"))
+    await _type(league, league.submission, qualifying)
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: FERRARI, MAX: FERRARI}
+    await _postponed(league)
+    for change in (_moved(LEWIS, "RBR"), _sacked(MAX), _sacked(NICO), _seated(OSCAR, "RBR")):
+        await change(league)
+
+    await dict(start_up_steps(league.bot))["orphaned submission channels"]()
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is None
+    assert await _entered(league, "FEATURE_QUALIFYING") == {}
+    [_, league.submission] = league.created
+    league.channel(league.submission).posted = []
+    assert await _lineup(league) == FIRST_LINEUP
+
+    kept = {LEWIS: "Ferrari", MAX: "Ferrari", OSCAR: "RBR"}
+    await _new_start_comes(league, monkeypatch)
+    await run_queue(league.bot)
+    assert await _lineup(league) == kept
+
+    await _postponed(league)
+    await _new_start_comes(league, monkeypatch)
+    await run_queue(league.bot)
+    assert len(await _lineup_changes(league)) == 2
+    assert await _lineup(league) == kept
+
+    await _type(league, league.submission, qualifying)
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: FERRARI, MAX: FERRARI}
+
+
 async def _opened_early(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     league = await _round_3_to_start(tmp_path)
     await _start_passed(league, days=-7)
