@@ -329,7 +329,6 @@ def test_abort_and_cancel_describe_when_each_ends_a_season(command, description)
     assert len(description) <= 100
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_season_cancel_run_again_replaces_the_older_panel(tmp_path):
     """Season 3 is being raced. The admin runs /season cancel, then Sam does, neither
     answering: the admin's panel closes in place saying a newer confirmation has replaced it, and

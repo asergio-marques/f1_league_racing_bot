@@ -647,6 +647,7 @@ class RoundCog(commands.Cog):
             confirm_label=f"\U0001f5d1\ufe0f Cancel round {round_number}",
             kept_text=f"\u21a9\ufe0f Kept. Round {round_number} still stands.",
             not_done_detail=_CANCEL_NOT_DONE_DETAIL,
+            about=f"{ROUND_CANCEL}:{rnd.id}",
         )
         await interaction.response.send_message(
             f"\u26a0\ufe0f Cancel round {round_number} of **{div.name}**"
@@ -814,6 +815,9 @@ class _ConfirmView(ConfirmOrKeepView):
                 else "\u21a9\ufe0f Kept. The round is unchanged."
             ),
             not_done_detail=_AMEND_LAPSE_DETAIL,
+            # The changes asked are part of the thing: two amendments of one round asking for
+            # different changes are each to be confirmed.
+            about=f"round.amend:{round_id}:{sorted(amendments, key=lambda each: each[0])!r}",
         )
         self._cog = cog
         self._round_id = round_id

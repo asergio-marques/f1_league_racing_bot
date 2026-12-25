@@ -917,7 +917,6 @@ async def _two_round_cancels(tmp_path, first: int, second: int, *, second_user=N
     return offered
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_round_cancel_run_again_for_the_same_round_replaces_the_older_panel(tmp_path):
     """The admin runs /round cancel on round 5, then Sam does, neither answering: the admin's
     panel closes in place saying a newer confirmation has replaced it, and Sam's stays live."""

@@ -135,6 +135,7 @@ class _ConfirmDisableResultsView(AskOnConfirmView):
             ask_what=_RESULTS_OFF,
             question_kind=module_off("results"),
             payload={"cascade_attendance": cascade_attendance},
+            about=module_off("results"),
             confirm_label=(
                 "🔌 Disable both" if cascade_attendance else "🔌 Disable and delete the results"
             ),

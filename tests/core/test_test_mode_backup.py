@@ -823,7 +823,6 @@ async def test_the_jobstore_path_is_asked_of_the_scheduler(live):
     assert bs.backup_path(moved).is_file()
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_restore_asked_again_replaces_the_older_panel(live):
     """A backup is saved. The maintainer runs `/test-mode backup restore`, then Sam does,
     neither answering: the maintainer's panel closes in place saying a newer confirmation has

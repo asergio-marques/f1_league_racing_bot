@@ -1035,6 +1035,7 @@ class _ConfirmRestoreView(ConfirmOrKeepView):
             confirm_label="♻️ Restore",
             kept_text="↩️ Kept. Nothing has been changed.",
             not_done_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
+            about="test-mode.backup.restore",
         )
         self._cog = cog
 
@@ -1129,6 +1130,8 @@ class _ConfirmPurgeView(AskOnConfirmView):
             refusal_what=_PURGE,
             question_kind=_PURGE_KIND,
             payload={"channel_ids": channel_ids, "channel": channel},
+            # A purge of one channel and a purge of every channel are two things.
+            about=f"{_PURGE_KIND}:{channel}",
             confirm_label="🗑️ Delete the old messages",
             kept_text="↩️ Kept. Nothing has been deleted.",
             not_done_detail=f"Nothing was deleted. Run {_PURGE} again to clear the bot's old posts.",

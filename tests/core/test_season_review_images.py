@@ -587,9 +587,6 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
         ),
         pytest.param(
             "replaced", REPLACED_PANEL, id="replaced",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#922: a second confirmation leaves the first one live"
-            ),
         ),
     ],
 )

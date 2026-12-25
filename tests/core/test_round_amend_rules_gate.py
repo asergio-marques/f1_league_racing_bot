@@ -1384,7 +1384,6 @@ async def _amend_panel(cog, *, user=None, **changes):
     {"track": NEW_TRACK},
     {"track": NEW_TRACK, "scheduled_at": _as_typed(_IN_A_MONTH + timedelta(days=1))},
 ], ids=["one_change", "two_changes"])
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_the_same_amendment_asked_again_replaces_the_older_panel(tmp_path, changes):
     """Round 1 is a month out. The manager runs /round amend on it, then another manager, Sam,
     does, asking for exactly the same change, a new track, or a new track and time: the first panel

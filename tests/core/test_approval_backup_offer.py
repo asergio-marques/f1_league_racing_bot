@@ -783,7 +783,6 @@ async def test_a_backup_stopped_by_a_fault_is_recorded_and_the_approval_goes_on(
     assert type(error).__name__ not in lines[0], lines[0]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_backup_question_asked_again_for_the_season_replaces_the_older_and_approves_nothing():
     """Alex approves test-mode season 7 and is asked about a backup; before it is answered, Sam's
     approval of the same season asks it again. Alex's question closes in place saying a newer

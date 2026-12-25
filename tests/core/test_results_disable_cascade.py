@@ -548,7 +548,6 @@ async def test_the_results_disable_hands_every_switched_on_module_to_the_table(
     assert "signup" not in enabled
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_results_disable_asked_again_replaces_the_older_panel(tmp_path):
     """Attendance is on beside results. The admin asks for the results module to be disabled,
     then Sam does, neither answering: the admin's panel closes in place saying a newer confirmation

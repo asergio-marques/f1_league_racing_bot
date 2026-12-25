@@ -1644,8 +1644,7 @@ async def test_a_division_cancelled_as_typed_in_another_case_is_named_as_it_is_n
 
 
 @pytest.mark.parametrize("second", [
-    pytest.param("Pro", marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param("Pro"),
     "Am",
 ])
 async def test_a_division_cancel_run_again_replaces_only_the_same_division_s_panel(

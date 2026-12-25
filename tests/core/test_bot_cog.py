@@ -3410,7 +3410,6 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     assert await _pending_rows(db_path) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_bot_pack_run_again_replaces_the_older_panel(tmp_path):
     """The bot serves the league on server 4242. The admin runs /bot pack, then Sam does,
     neither answering: the admin's panel closes in place saying a newer confirmation has replaced
@@ -3436,7 +3435,6 @@ async def test_a_bot_pack_run_again_replaces_the_older_panel(tmp_path):
 
 
 @pytest.mark.parametrize("configured", [True, False], ids=["configured", "no_configuration"])
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_factory_reset_run_again_replaces_the_older_panel(tmp_path, caplog, configured):
     """The server's owner (admin, id 77) runs /bot factory-reset twice, answering neither: the
     first panel closes in place saying a newer confirmation has replaced it, the second stays

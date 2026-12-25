@@ -422,10 +422,8 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
 
 
 @pytest.mark.parametrize("named,again", [
-    pytest.param(None, None, id="every_channel", marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
-    pytest.param("hub", "hub", id="one_channel", marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param(None, None, id="every_channel"),
+    pytest.param("hub", "hub", id="one_channel"),
     pytest.param("hub", None, id="one_channel_then_every"),
     pytest.param("hub", "interaction", id="another_channel"),
 ])

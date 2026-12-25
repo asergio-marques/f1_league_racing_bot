@@ -71,6 +71,7 @@ from leaguebot.framework.utils.interaction_errors import describe, describe_faul
 from leaguebot.framework.utils.league_server import admits, guild_of
 from leaguebot.framework.utils.log_lines import (
     abandoned_line,
+    replaced_line,
     lane_name,
     refuse,
     reply_reasons,
@@ -154,7 +155,8 @@ class _ConfirmFactoryResetView(ConfirmOrKeepView):
     erases nothing.
 
     Where no server configuration exists (the bot was packed, or never set up) there is no log
-    channel of the league's to record a cancel or a lapse in: the host's log alone does.
+    channel of the league's to record a cancel, a lapse or a replacement in: the host's log
+    alone does.
     """
 
     def __init__(self, *, cog: BotCog, **kwargs: Any) -> None:
@@ -192,6 +194,12 @@ class _ConfirmFactoryResetView(ConfirmOrKeepView):
             self._on_the_host(abandoned_line(self._named, self._what, lapsed=True))
             return
         await super()._record_lapse()
+
+    async def _record_replaced(self, by: str) -> None:
+        if await self._cog.bot.config_service.get_server_config() is None:
+            self._on_the_host(replaced_line(self._named, self._what, by=by))
+            return
+        await super()._record_replaced(by)
 
     @staticmethod
     def _on_the_host(line: str) -> None:
@@ -601,6 +609,7 @@ class BotCog(commands.Cog):
             confirm_label="📦 Pack",
             kept_text="↩️ Kept. The bot still serves this server.",
             not_done_detail="Nothing was cleared. Run `/bot pack` again to start over.",
+            about="bot.pack",
         )
         await _offer_panel(
             interaction,
@@ -732,6 +741,7 @@ class BotCog(commands.Cog):
             confirm_label="💥 Erase everything",
             kept_text="↩️ Kept. Nothing was erased.",
             not_done_detail="Nothing was erased. Run `/bot factory-reset` again to start over.",
+            about="bot.factory-reset",
         )
         await _offer_panel(
             interaction,

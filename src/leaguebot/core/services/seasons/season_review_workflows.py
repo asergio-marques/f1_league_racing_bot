@@ -68,7 +68,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import report_failure
 from leaguebot.framework.utils.league_bot import bot_of
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import record_abandoned, refuse, replaced_line
 from leaguebot.framework.utils.member_names import interaction_member
 
 __all__ = [
@@ -316,6 +316,10 @@ class BackupBeforeApprovalView(OneShotView):
     answered, with no buttons left, and the review's expiry is said in the question itself. A save
     closes the view only once it has been taken, so the approval is never asked to go on ahead of
     a backup it is waiting for.
+
+    **One question is open on a season** (*season_id*). A newer one closes it unanswered, so that
+    its approval stops with nothing saved and the review standing, and the log names it as the
+    backup question, the review itself not being replaced.
     """
 
     #: The save button as the log channel names it.
@@ -330,6 +334,7 @@ class BackupBeforeApprovalView(OneShotView):
         change_queue: ChangeQueue,
         output_router: OutputRouter,
         member: discord.abc.User,
+        season_id: int,
     ) -> None:
         super().__init__(
             change_queue=change_queue,
@@ -339,11 +344,17 @@ class BackupBeforeApprovalView(OneShotView):
             lapse_detail=_EXPIRED_DETAIL,
             lapse_text=_EXPIRED,
             timeout=timeout,
+            about=f"season.backup-question:{season_id}",
         )
         self._router = output_router
         self._scheduler_service = scheduler_service
         self._db_path = db_path
         self.answer: str | None = None
+
+    async def _record_replaced(self, by: str) -> None:
+        await self._router.post_log(
+            replaced_line(self._named, f"the backup question of {_APPROVAL}", by=by)
+        )
 
     @discord.ui.button(label="\U0001f4be Save, then approve", style=discord.ButtonStyle.primary)
     async def save(
@@ -437,6 +448,7 @@ async def offer_backup_before_approving(
     interaction: discord.Interaction,
     *,
     deadline: datetime,
+    season_id: int,
     config_service: ConfigService,
     db_path: str,
     change_queue: ChangeQueue,
@@ -462,6 +474,9 @@ async def offer_backup_before_approving(
     lapse, with the reply's own words beneath. The question says its cancel and its expiry in
     itself, closed in place with no buttons left (`BackupBeforeApprovalView`), and sends no reply
     beside it.
+
+    A question that a newer one of season *season_id* replaces is left unanswered: the approval
+    stops there and the review stands, and the question and the log say it was replaced.
     """
     config = await config_service.get_server_config()
     if config is None or not getattr(config, "test_mode_active", False):
@@ -495,6 +510,7 @@ async def offer_backup_before_approving(
         change_queue=change_queue,
         output_router=output_router,
         member=interaction.user,
+        season_id=season_id,
     )
     question = await interaction.followup.send(
         f"\U0001f4be **Save the databases before approving?**\n"
@@ -510,7 +526,8 @@ async def offer_backup_before_approving(
     await view.wait()
 
     if view.answer is None:
-        # The question has said so itself, and the log holds its lapse (`OneShotView.on_timeout`).
+        # The question has said so itself, and the log holds its lapse (`OneShotView.on_timeout`)
+        # or that a newer question replaced it (`_record_replaced`).
         return False
     if view.answer == "cancel":
         await _record_backup_question_ended(
@@ -825,6 +842,7 @@ async def approve_season(
     if deadline is not None and not await offer_backup_before_approving(
         interaction,
         deadline=deadline,
+        season_id=season.id,
         config_service=config_service,
         db_path=db_path,
         change_queue=change_queue,
