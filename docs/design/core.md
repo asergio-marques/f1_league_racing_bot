@@ -211,12 +211,13 @@ by id, so the order is the same however the rows are read.
 
 **One order of teams.** Core's readers hand teams back in the order `team_order_key`
 (`team_service`) sets, which is core_specification.md's "Teams elsewhere", so a caller lists what
-it is given. Attendance, where it orders rows of its own by team, sorts by the same key. The
-exception is `division_team_references`, a look-up that nothing lists as it comes. *Rejected:* a
-sort in SQL, whose `NOCASE` folds only ASCII, so that accented names would stand in another order;
-the order the teams were added, which a manager cannot read a team's place from; and each reader
-sorting for itself, which lets one list be ordered two ways, as a picture and the text it falls
-back to.
+it is given. Attendance's last check-in reminder and its line of teams still short, which it
+orders itself, sort by the same key; the standings, the attendance sheets and the reserve
+distribution's tie-break keep orders of their own. The exception among core's readers is
+`division_team_references`, a look-up that nothing lists as it comes. *Rejected:* a sort in SQL,
+whose `NOCASE` folds only ASCII, so that accented names would stand in another order; the order
+the teams were added, which a manager cannot read a team's place from; and each reader sorting
+for itself, which lets one list be ordered two ways, as a picture and the text it falls back to.
 
 **Core's other private confirmations are shared panels, bar one** (`framework.md`, "Posting to
 Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as

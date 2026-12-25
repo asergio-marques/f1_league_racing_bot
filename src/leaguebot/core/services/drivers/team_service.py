@@ -203,9 +203,11 @@ def full_name_key(full_name: str) -> str:
 def team_order_key(
     is_reserve: bool | int | None, full_name: str | None, shorthand: str | None
 ) -> tuple[bool, bool, str, str]:
-    """The key every list of teams is sorted by: the reserve team last, then the full name
-    ignoring case (`full_name_key`), then the shorthand as the last tiebreak. A missing team, a
-    placement with no seat whose fields are all None, sorts first.
+    """The key core's lists of a division's teams or the server's are sorted by, and the lists
+    a caller orders to match them: the reserve team last, then the full name ignoring case
+    (`full_name_key`), then the shorthand as the last tiebreak. A missing team, a placement with
+    no seat whose fields are all None, sorts first. The standings and the attendance sheets keep
+    orders of their own.
 
     The sort is done here and never in SQL: SQLite's ``NOCASE`` folds only ASCII, and a team's
     name may hold accented letters.
