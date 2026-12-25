@@ -341,7 +341,9 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     round started (#947) and naming the session as round 3 names it,
     "session Race failed validation" on a normal round and "session Feature Race failed
     validation" on a sprint round, never the stored code (#720), and the channel is deleted and
-    its row closed."""
+    its row closed. The refusal going with its channel, the interaction channel is sent one
+    message: round 3 of Pro's amendment by Alex was refused, nothing was changed, to re-run
+    `/results rounds amend`, and the same reason (#949)."""
     league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
 
@@ -358,6 +360,13 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     assert _deleted(league)
     [row] = await _amendment_rows(league)
     assert row["closed_at"] is not None
+    assert len(league.bot.interaction_channel.sent) == 1, league.bot.interaction_channel.sent
+    told = _told(league)
+    assert told.startswith(
+        f"❌ Round 3 (Pro)'s amendment by <@{MEMBER_ID}> was refused, and nothing was changed. "
+        f"Re-run `/results rounds amend` to try again. Reason: session {named} failed validation: "
+    ), told
+    assert "<@103> held no confirmed seat in this division when the round started." in told, told
 
 
 #: The amended Feature Race, Max ahead, with Max's Fastest Lap given as N/A.
@@ -392,7 +401,8 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     refused for Alex, giving the override as the reason (results :358, :478; #769). The reason
     names the session as round 3 names it, "session Race: FL override …" on a normal round and
     "session Feature Race: FL override …" on a sprint round, never the stored code (#720). Both
-    the channel and the log line give the driver's name in code."""
+    the channel and the log line give the driver's name in code. The interaction channel is sent
+    one message, ending with the reason the log line gives (#949)."""
     league = await _league(tmp_path, monkeypatch, round_format=round_format)
     known = league.guild.get_member.side_effect
     league.guild.get_member.side_effect = lambda user_id: (
@@ -412,6 +422,8 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     assert f"session {named}: FL override {in_log}" in refusals[0]
     assert "FEATURE_RACE" not in refusals[0]
     assert "AMEND_REJECTED" not in league.log()
+    assert len(league.bot.interaction_channel.sent) == 1, league.bot.interaction_channel.sent
+    assert _told(league).endswith(f" Reason: session {named}: FL override {in_log}"), _told(league)
 
 
 @pytest.mark.parametrize("session, paste, reason", [

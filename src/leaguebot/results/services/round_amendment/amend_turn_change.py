@@ -18,6 +18,8 @@ is what ends the conversation. It asks, as a follow-on of its own save, `results
 which deletes the channel on the amendment's lane: the amendment ending itself, a deletion
 Discord refuses stops its own lane and not the league's. The row stays, closed, as it does where
 a channel could not be deleted: restart recovery and the next amendment of the round find it so.
+The refusal said in the channel goes with it, so the interaction channel is told of it once the
+channel is deleted (#949).
 
 A message typed while a turn waits in the channel is turned away at once, with a note and a line
 in the log (results spec, Submitting round results). Only the member who opened the amendment is
@@ -52,6 +54,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    TakenDown,
 )
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.services.seasons.season_service import RoundFacts, round_facts_on
@@ -78,6 +81,7 @@ from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
     DELETE_MESSAGE,
     NAMES,
+    channel_taken_down,
     delete_message_step,
     display_names,
     posting_steps,
@@ -156,6 +160,17 @@ class _Amendment:
     @property
     def season_number(self) -> int:
         return self.round.season_number
+
+
+def _refusal_told(row: _Amendment, reason: str) -> str:
+    """The line the interaction channel is told of a refused amendment, whose channel is deleted
+    with the refusal said in it (#949). It names the opener; `channel.tell`, which posts it,
+    pings nobody."""
+    return (
+        f"❌ Round {row.round_number} ({row.division_name})'s amendment by <@{row.started_by}> "
+        "was refused, and nothing was changed. "
+        f"{amendment_writes.AMENDMENT_RE_RUN} Reason: {reason}"
+    )
 
 
 async def _amendment_from(
@@ -334,7 +349,7 @@ def turn_steps(
                     PlannedStep(POST, {"channel_id": channel_id, "text": reply}),
                     PlannedStep(END_AMENDMENT, {
                         "channel_id": channel_id, "amend_id": row.amend_id,
-                        "round_id": round_id,
+                        "round_id": round_id, "told": _refusal_told(row, reason),
                     }),
                     *clear,
                 ),
@@ -478,13 +493,15 @@ def turn_steps(
 
     async def end_amendment(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Drop the drafts and close the amendment's row, which ends the conversation, and ask
-        the channel's deletion on the amendment's lane. Nothing was written to the round."""
+        the channel's deletion on the amendment's lane, handing it the ending's ``farewell`` and
+        ``told``. Nothing was written to the round."""
         payload = ctx.step_payload
         amend_id = int(payload["amend_id"])
         channel_id = int(payload["channel_id"])
         closing: dict[str, Any] = {"channel_id": channel_id, "round_id": payload.get("round_id")}
-        if payload.get("farewell"):
-            closing["farewell"] = payload["farewell"]
+        for carried in ("farewell", "told"):
+            if payload.get(carried):
+                closing[carried] = payload[carried]
         await db.execute("DELETE FROM amend_drafts WHERE amend_id = ?", (amend_id,))
         await db.execute(
             "UPDATE round_amend_channels SET closed_at = ? WHERE id = ? AND closed_at IS NULL",
@@ -685,10 +702,10 @@ def amend_stage_one_change(
     A driver carrying a verdict missing from a corrected classification refuses the amendment
     (`AmendmentWouldOrphanVerdictError`): the save is undone to where it began, the refusal is logged and
     said in the channel (by the amendment's lane, ahead of the channel's deletion), and the whole
-    amendment ends as a refused paste ends it. Any other
-    fault leaves the save unwritten and stops the league's queue; the drafts stay, so a Retry
-    records them. The drafts are kept once recorded: the amendment expects its next session by
-    them.
+    amendment ends as a refused paste ends it, the interaction channel told of it once the channel
+    is deleted. Any other fault leaves the save unwritten and stops the league's queue; the drafts
+    stay, so a Retry records them. The drafts are kept once recorded: the amendment expects its
+    next session by them.
     """
     steps = turn_steps(queue, server_config, teams, router, now=now, arm_once=arm_once)
 
@@ -742,7 +759,7 @@ def amend_stage_one_change(
                 then=(
                     PlannedStep(END_AMENDMENT, {
                         "channel_id": channel_id, "amend_id": amend_id, "round_id": round_id,
-                        "farewell": f"❌ {exc}",
+                        "farewell": f"❌ {exc}", "told": _refusal_told(row, str(exc)),
                     }),
                 ),
             )
@@ -812,7 +829,10 @@ def amend_close_change() -> ChangeType:
 
     The payload is ``channel_id`` and ``round_id``, and a ``farewell`` where the ending has a
     line to say first (stage one's refusal): posted ahead of the deletion, so a refusal of that post
-    stops this lane and not the league's. The amendment's row stays, closed, which is
+    stops this lane and not the league's. A refusal also carries ``told``, the line the
+    interaction channel is told once the channel is deleted, the refusal said in it gone with it
+    (`reply_taken_down`, #949): nothing is told while the channel stands, its deletion stopped or
+    discarded. The amendment's row stays, closed, which is
     what restart recovery and the next amendment of the round look for. The conversation stands
     while the row names the channel, closed or not: the deletion is the ending's own, and needs
     only its channel to stand.
@@ -852,6 +872,15 @@ def amend_close_change() -> ChangeType:
     def outcome(_ctx: OutcomeContext) -> str:
         return ""
 
+    def reply_taken_down(ctx: OutcomeContext) -> TakenDown | None:
+        """The channel deleted and the line to tell in place of the refusal said in it, None
+        while the channel stands or where the ending has no such line."""
+        channel_id = channel_taken_down(ctx)
+        told = ctx.payload.get("told")
+        if channel_id is None or not told:
+            return None
+        return TakenDown(channel_id, str(told))
+
     return ChangeType(
         kind=CLOSE_KIND,
         opening=(),
@@ -867,4 +896,5 @@ def amend_close_change() -> ChangeType:
         lane=_lane,
         conversation_open=conversation_open,
         writes=(),
+        reply_taken_down=reply_taken_down,
     )

@@ -216,11 +216,11 @@ The stop notice's buttons are one persistent view, `QueueStopView`, registered a
 A message typed into a conversation's channel is answered through `typed_turns`. A line told to a
 channel as a change of its own is `channel.tell` (`channel_tell_change`); a line longer than a
 message holds is posted in parts, and where one part fails the retry sends what is left. It is also
-how the queue tells the interaction channel the outcome of a change that deleted its own reply's
-channel (`ChangeType.reply_taken_down`; `architecture.md`, "How a change is carried out"). The press
-of a change that deleted the channel it stood in is not followed up on: where the log channel fails,
-neither the stop notice nor the delivery of a job's lines falls back on a follow-up to the press
-(`_answerable_in_place`), which could only fail.
+how the queue tells the interaction channel the outcome of a change that deleted the channel its
+reply, or its message to the member, stood in (`ChangeType.reply_taken_down`; `architecture.md`,
+"How a change is carried out"). The press of a change that deleted the channel it stood in is not
+followed up on: where the log channel fails, neither the stop notice nor the delivery of a job's
+lines falls back on a follow-up to the press (`_answerable_in_place`), which could only fail.
 
 ### The standstill
 

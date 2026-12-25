@@ -525,9 +525,10 @@ would make the file's write wait on a record of it.
   channel and the line to tell instead). The queue leaves such a reply alone, at the end and at a
   stop alike, rather than edit a message that went with its channel and log the refusal as a
   fault, and where the reply cannot be updated otherwise it asks the interaction channel to be
-  told the line as a follow-on, `channel.tell`, in the save that marks the change done. The queue
-  stays blind to the modules: it reads the hook and the interaction channel in the settings' own
-  protocol, and knows nothing of the change that answered.
+  told the line as a follow-on, `channel.tell`, in the save that marks the change done. A change
+  holding no reply may give the hook too, where it deletes the channel its message to the member
+  stood in. The queue stays blind to the modules: it reads the hook and the interaction channel in
+  the settings' own protocol, and knows nothing of the change that answered.
 - **Checked before it is queued, and again before it runs.** Whatever can be checked is checked (the
   channel exists, the bot may post there, the text fits, the change is allowed in the season's
   current stage): once when it is asked for, and again when the worker takes it up, since changes
