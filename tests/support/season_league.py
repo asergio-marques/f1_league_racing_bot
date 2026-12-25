@@ -1313,7 +1313,8 @@ async def posted_forecast(league: SeasonLeague, round_: int, phase: int, message
     """Phase *phase*'s forecast for round *round_* was posted as *message_id* in its division's
     forecast channel, and the phase is marked performed; Discord refuses to delete the message
     while its id is in `league.undeletable`. Phase 0 is a mystery round's notice: the round is
-    made a mystery round, its notice marked given.
+    made a mystery round, its notice marked given. Kind 4 is the notice that the round's forecasts
+    no longer stand: it marks no phase performed and leaves the round as it is.
 
     The record names the channel it was posted in, as every forecast's does once
     `forecast_messages` carries its channel (#439, slice 6b); until then it is written without."""
@@ -1332,9 +1333,11 @@ async def posted_forecast(league: SeasonLeague, round_: int, phase: int, message
             "posted_at) VALUES (?, ?, ?, ?, ?)",
             round_, division, phase, message_id, league.clock.now.isoformat(),
         )
-    await league.write(_PHASE_DONE[phase], round_)
+    if phase in _PHASE_DONE:
+        await league.write(_PHASE_DONE[phase], round_)
     forecast = league.channel(DIVISIONS[division][3].forecast)
-    forecast.seed(message_id, f"Phase {phase} forecast")
+    forecast.seed(message_id, "Weather Forecast Invalidated" if phase == 4
+                  else f"Phase {phase} forecast")
     _refusing_delete(league, forecast.messages[message_id])
 
 

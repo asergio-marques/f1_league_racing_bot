@@ -581,14 +581,31 @@ async def test_a_withdrawn_forecast_discord_will_not_delete_stops_the_queue_keep
     assert "8001" in bullet
 
 
-#: The invalidation notice's words after any role mention, as they have always read.
-INVALIDATION_NOTICE = (
-    "⚠️ **Weather Forecast Invalidated**\nThe configuration for **Silverstone** has been "
-    "amended by an admin. All previously published forecasts for this round have been "
-    "invalidated. An updated forecast will be posted automatically."
-)
+#: The invalidation notice's last line where an updated forecast will follow, and where the round
+#: is a mystery round now and none will.
+UPDATE_FOLLOWS = "An updated forecast will be posted automatically."
+NO_UPDATE_FOLLOWS = "It is now a mystery round, so no updated forecast will be posted."
+SUZUKA = "Suzuka International Racing Course"
 
 
+def _invalidation(round_: str, *changes: str, follows: str | None = UPDATE_FOLLOWS) -> str:
+    """The invalidation notice's words after any role mention: the round as it stands after the
+    amendment (*round_*), a line for each thing changed, and the line saying what *follows*, left
+    out where nothing does."""
+    return "\n".join([
+        "⚠️ **Weather Forecast Invalidated**",
+        f"{round_} has been amended, and the forecasts posted for it no longer stand.",
+        *changes, *([follows] if follows else []),
+    ])
+
+
+def _date_line(old: datetime, new: datetime) -> str:
+    """The invalidation notice's line for a round moved from *old* to *new*."""
+    return f"**Date:** {discord_ts(old)} → {discord_ts(new)}"
+
+
+@pytest.mark.xfail(strict=True, reason="#917: the notice names neither the round nor the change, "
+                                       "and is not recorded")
 @pytest.mark.parametrize("role, mention, allowed, pictures", [
     pytest.param(PRO_ROLE, f"<@&{PRO_ROLE}> ",
                  {"everyone": False, "users": set(), "roles": {PRO_ROLE}}, False, id="role set"),
@@ -603,11 +620,12 @@ async def test_the_invalidation_notice_notifies_the_division_s_role(
     """Weather on; round 3, at Silverstone, has its posted phase 1 forecast withdrawn by moving
     the round ninety-one days on. The notice in Pro's forecast channel that the forecasts no
     longer stand begins with Pro's role mention and notifies that role alone, no member and not
-    everyone, its words after the mention as they always were and naming the track. Where Pro
-    has no role set (0), the notice mentions no role, never `<@&0>`, and notifies nobody. Where
-    forecasts are posted as pictures (images on, the forecast picture drawing stood in to hand
-    back a PNG should anything draw one; no forecast is posted again), the notice is still text
-    alone, carrying no file."""
+    everyone. Its words after the mention name the round and its circuit, the date alone as what
+    changed, old and new, and say an updated forecast follows; its message and Pro's forecast
+    channel are recorded as the round's one standing notice. Where Pro has no role set (0), the
+    notice mentions no role, never `<@&0>`, and notifies nobody. Where forecasts are posted as
+    pictures (images on, the forecast picture drawing stood in to hand back a PNG should anything
+    draw one; no forecast is posted again), the notice is still text alone, carrying no file."""
     league = await ongoing_league(tmp_path, weather=True, images=pictures, horizons=HORIZONS)
     if pictures:
         monkeypatch.setattr(league.bot.image_drawing, "attach_forecast", AsyncMock(
@@ -616,15 +634,290 @@ async def test_the_invalidation_notice_notifies_the_division_s_role(
         )
     await league.write("UPDATE divisions SET mention_role_id = ? WHERE id = ?", role, PRO)
     await posted_forecast(league, R3, 1, 8001)
+    was = await _moment(league)
     await _amended(league, scheduled_at=_at(league, days=91))
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    assert league.texts(PRO_CH.forecast) == [mention + INVALIDATION_NOTICE]
+    assert league.texts(PRO_CH.forecast) == [mention + _invalidation(
+        "Round 3 (Silverstone)", _date_line(was, _when(league, days=91)))]
     assert league.channel(PRO_CH.forecast).files == [None]
     [call] = league.channel(PRO_CH.forecast).send.await_args_list
     assert notified(call.kwargs.get("allowed_mentions")) == allowed
+    [notice] = [mid for kind, mid in _forecast_events(league) if kind == "send"]
+    assert await league.rows(
+        "SELECT phase_number, message_id, channel_id FROM forecast_messages WHERE round_id = ?", R3
+    ) == [{"phase_number": 4, "message_id": notice, "channel_id": PRO_CH.forecast}]
+
+
+@pytest.mark.xfail(strict=True, reason="#917: the notice names neither the round nor the change")
+@pytest.mark.parametrize("track, sprint, days, number", [
+    pytest.param(True, False, 91, 3, id="track and date"),
+    pytest.param(False, True, 91, 3, id="format and date"),
+    pytest.param(True, True, 91, 3, id="track, date and format"),
+    pytest.param(False, False, 121, 4, id="moved past round 4, which renumbers it"),
+])
+async def test_the_invalidation_notice_names_the_round_and_each_thing_changed(
+    tmp_path, track, sprint, days, number,
+):
+    """Weather on; Pro's round 3, a Normal round at Silverstone ninety days out, has its phase 1
+    forecast posted. One amendment moves it to ninety-one days out and to Suzuka, or makes it a
+    Sprint round, or both; or moves it alone, past round 4, so that it becomes round 4. The notice
+    in Pro's forecast channel names the round by the number and the circuit it has after the
+    amendment, then lists only what changed, each old and new: the track, the date, the format."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 1, 8001)
+    was = await _moment(league)
+    fields = {**({"track": SUZUKA} if track else {}), **({"format": "SPRINT"} if sprint else {})}
+    await _amended(league, scheduled_at=_at(league, days=days), **fields)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert (await _numbers(league))[R3] == number
+    changes = [
+        *([f"**Track:** Silverstone → {SUZUKA}"] if track else []),
+        _date_line(was, _when(league, days=days)),
+        *(["**Format:** Normal → Sprint"] if sprint else []),
+    ]
+    assert league.texts(PRO_CH.forecast) == [f"<@&{PRO_ROLE}> " + _invalidation(
+        f"Round {number} ({SUZUKA if track else 'Silverstone'})", *changes)]
+
+
+@pytest.mark.xfail(strict=True, reason="#917: the notice always promises an updated forecast")
+@pytest.mark.parametrize("why", ["made a mystery round", "race passed"])
+async def test_the_invalidation_notice_promises_no_updated_forecast_where_none_will_follow(
+    tmp_path, why,
+):
+    """Weather on; Pro's round 3, a Normal round at Silverstone ninety days out, has its phase 1
+    forecast posted. Made a mystery round, its notice shows the change of format alone, with no
+    line for the track it no longer names, and says that no updated forecast will be posted.
+    Moved a day later instead, and the amendment left waiting once the round is armed again until
+    that race has passed, its notice names the round and its date and ends there, promising
+    nothing."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 1, 8001)
+    if why == "made a mystery round":
+        await _amended(league, format="MYSTERY")
+        said = _invalidation("Round 3 (Mystery)", "**Format:** Normal → Mystery",
+                             follows=NO_UPDATE_FOLLOWS)
+    else:
+        moved = _when(league, days=91)
+        said = _invalidation("Round 3 (Silverstone)", _date_line(await _moment(league), moved),
+                             follows=None)
+        await _amended(league, scheduled_at=_at(league, days=91))
+        await _run_through(league, "arm")
+        league.clock.advance(days=92)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert league.texts(PRO_CH.forecast) == [f"<@&{PRO_ROLE}> {said}"]
+
+
+@pytest.mark.xfail(strict=True, reason="#917: the save keeps no record of what changed")
+async def test_an_amendment_saved_before_the_update_posts_its_notice_with_no_change_lines(tmp_path):
+    """Weather on; Pro's round 3 has its phase 1 forecast posted and is moved a day later. The bot
+    is updated once the amendment is saved: the save kept nothing of what changed, as the bot
+    before the update kept it. The amendment runs on to its end, nothing raising, and its notice
+    names the round and says an updated forecast follows, with no line of what changed."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 1, 8001)
+    await _amended(league, scheduled_at=_at(league, days=91))
+    await _run_through(league, "apply")
+    saved = dict((await _job(league, "apply"))["result"])
+    del saved["changed"]
+    await league.write("UPDATE queued_change_steps SET result = ? WHERE change_id = ? AND name = ?",
+                       json.dumps(saved), (await _change(league))["id"], "apply")
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert (await _change(league))["state"] == "DONE"
+    assert league.texts(PRO_CH.forecast) == [
+        f"<@&{PRO_ROLE}> " + _invalidation("Round 3 (Silverstone)")]
+
+
+@pytest.mark.xfail(strict=True, reason="#917: the notice is not recorded")
+async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is_posted_again(
+    tmp_path,
+):
+    """Weather on; round 3's posted phase 1 forecast is withdrawn by moving the round. The notice
+    is sent and recording it fails: the queue stops at the notice, its message standing. Retried
+    once the record can be saved, that message is deleted before the notice is posted again, and
+    the one now standing is the one recorded."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 1, 8001)
+    await league.write(
+        "CREATE TRIGGER refuse_forecast_row BEFORE INSERT ON forecast_messages "
+        "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+    )
+    await _amended(league, scheduled_at=_at(league, days=91))
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "notify_invalidation"
+    [_, (kind, copy)] = _forecast_events(league)
+    assert kind == "send"
+
+    await league.write("DROP TRIGGER refuse_forecast_row")
+    await retry_job(league.bot)
+
+    assert await _stopped_at(league) is None
+    [removed, (kind, notice)] = _forecast_events(league)[2:]
+    assert removed == ("delete", copy) and kind == "send"
+    assert list(league.channel(PRO_CH.forecast).messages) == [notice]
+    assert await _forecasts(league) == {4: notice}
+
+
+@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor replaced")
+@pytest.mark.parametrize("fields, changes", [
+    pytest.param({"track": SUZUKA}, [f"**Track:** Silverstone → {SUZUKA}"], id="its track changed"),
+    pytest.param({"track": SUZUKA, "format": "NORMAL"},
+                 [f"**Track:** not set → {SUZUKA}", "**Format:** Mystery → Normal"],
+                 id="a mystery round made a Normal round"),
+])
+async def test_a_round_amended_again_while_its_invalidation_notice_stands_replaces_the_notice(
+    tmp_path, fields, changes,
+):
+    """Weather on; Pro's round 3 is ninety days out, its forecasts withdrawn by an earlier
+    amendment whose notice (message 8004) still stands, no new forecast being out. It is amended
+    again: from Silverstone to Suzuka, or, having been made a mystery round, which names no
+    circuit, to a Normal round at Suzuka. A new notice names this latest change alone, a circuit
+    the round did not have as "not set", and notifies Pro's role again; once it is up the old one
+    is deleted, and the new one is the one recorded."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    if "format" in fields:
+        await league.write(
+            "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+    await posted_forecast(league, R3, 4, 8004)
+    await _amended(league, **fields)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    [(kind, notice), deleted] = _forecast_events(league)
+    assert kind == "send" and deleted == ("delete", 8004)
+    assert league.texts(PRO_CH.forecast) == [
+        f"<@&{PRO_ROLE}> " + _invalidation(f"Round 3 ({SUZUKA})", *changes)]
+    [sent] = league.channel(PRO_CH.forecast).send.await_args_list
+    assert notified(sent.kwargs.get("allowed_mentions")) == {
+        "everyone": False, "users": set(), "roles": {PRO_ROLE}}
+    assert await _forecasts(league) == {4: notice}
+
+
+@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor replaced")
+async def test_a_second_invalidation_notice_discord_refuses_leaves_the_first_standing(tmp_path):
+    """Weather on; Pro's round 3 has an earlier amendment's notice (message 8004) standing and no
+    forecast. It is moved to Suzuka, and Discord refuses the new notice: the queue stops there,
+    8004 still up with its record. Retried once Discord accepts, the new notice is posted and only
+    then 8004 deleted."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 4, 8004)
+    league.channel(PRO_CH.forecast).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Access"
+    )
+    await _amended(league, track=SUZUKA)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "notify_invalidation"
+    assert _forecast_events(league) == []
+    assert 8004 in league.channel(PRO_CH.forecast).messages
+    assert await _forecasts(league) == {4: 8004}
+
+    league.channel(PRO_CH.forecast).send_fails = None
+    await retry_job(league.bot)
+
+    assert await _stopped_at(league) is None
+    [(kind, notice), deleted] = _forecast_events(league)
+    assert kind == "send" and deleted == ("delete", 8004)
+    assert await _forecasts(league) == {4: notice}
+
+
+@pytest.mark.xfail(strict=True, reason="#917: no invalidation notice can be recorded as standing")
+@pytest.mark.parametrize("case", ["a forecast stands beside the notice", "nothing changed"])
+async def test_no_second_invalidation_notice_is_posted_where_nothing_new_was_withdrawn(
+    tmp_path, case,
+):
+    """Weather on; Pro's round 3 has an earlier amendment's notice (message 8004) standing. Either
+    its phase 1 forecast (message 8001) is up beside it, a league admin having discarded the
+    notice's deletion, and the round, three days out, is moved to four days out, which withdraws
+    nothing; or no forecast is up and the round is amended to Suzuka, which another amendment has
+    made its circuit by the time this one runs, so that it changes nothing. No notice is posted,
+    and what stood still stands with its record."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 4, 8004)
+    standing = {4: 8004}
+    if case == "nothing changed":
+        await _amended(league, track=SUZUKA)
+        await league.write("UPDATE rounds SET track_name = ? WHERE id = ?", SUZUKA, R3)
+    else:
+        await _place_r3(league, days=3)
+        await posted_forecast(league, R3, 1, 8001)
+        standing[1] = 8001
+        await _amended(league, scheduled_at=_at(league, days=4))
+
+    await run_queue(league.bot)
+
+    assert (await _change(league))["state"] == "DONE"
+    assert _forecast_events(league) == []
+    assert await _forecasts(league) == standing
+
+
+@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor deleted")
+@pytest.mark.parametrize("which, job, name", [
+    pytest.param("replaced", "delete_forecast_part",
+                 "deleting the earlier invalidation notice of **Pro**",
+                 id="replaced by a second notice"),
+    pytest.param("updated", "delete_forecast",
+                 "deleting the invalidation notice of round 3 in **Pro**",
+                 id="its updated forecast up"),
+])
+async def test_an_invalidation_notice_an_amendment_cannot_delete_stops_the_queue_by_its_name(
+    tmp_path, which, job, name,
+):
+    """Weather on; Pro's round 3, at Silverstone Circuit, has an earlier amendment's notice
+    (message 8004) standing and no forecast, and is brought forward to three days out, so that a
+    second notice replaces 8004 and phase 1 is then drawn and posted at once, which takes the
+    second notice down. Discord refuses to delete 8004, or refuses to delete the second notice:
+    the queue stops, the log channel naming the job by the invalidation notice, which still
+    stands. A league admin discards it: the amendment's reply names the invalidation notice for
+    deletion by hand, with its link. Neither calls it a phase, a withdrawn forecast or a part of
+    anything."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", R3)
+    for session in ("SHORT_QUALIFYING", "LONG_RACE"):
+        await league.write("INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
+                           R3, session)
+    await posted_forecast(league, R3, 4, 8004)
+    refused = 8004
+    press = await _amended(league, scheduled_at=_at(league, days=3))
+    if which == "updated":
+        await _run_through(league, "delete_forecast_part")
+        refused = (await _forecasts(league))[4]
+        _refusing_delete(league, league.channel(PRO_CH.forecast).messages[refused])
+    league.undeletable.add(refused)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == job
+    assert refused in league.channel(PRO_CH.forecast).messages
+    if which == "updated":
+        assert (await _forecasts(league))[4] == refused
+    [stopped] = _stop_notices(league)
+    assert name in stopped
+
+    await discard_job(league.bot)
+
+    assert (await _change(league))["state"] == "DONE"
+    outcome = _outcome(press)
+    named = ("**Pro** — forecast channel: the invalidation notice could not be deleted, and a "
+             "league admin discarded it; delete it by hand (")
+    [bullet] = [line for line in outcome.splitlines() if named in line]
+    assert str(refused) in bullet
+    for wrong in ("Phase 4", "withdrawn", "a part of"):
+        assert wrong not in stopped and wrong not in outcome
 
 
 async def test_an_invalidation_notice_discord_refuses_stops_the_queue(tmp_path):
@@ -970,8 +1263,14 @@ async def test_a_round_gone_when_the_amendment_runs_is_refused(tmp_path):
 
 
 @pytest.mark.parametrize("weather, attendance", [
-    pytest.param(True, True),
-    pytest.param(True, False),
+    pytest.param(True, True,
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#917: the invalidation notice is not deleted once "
+                     "the updated forecast is up"))),
+    pytest.param(True, False,
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#917: the invalidation notice is not deleted once "
+                     "the updated forecast is up"))),
     pytest.param(False, True),
     pytest.param(False, False),
 ], ids=["weather and attendance on", "weather on", "attendance on", "both off"])
@@ -980,9 +1279,11 @@ async def test_the_jobs_run_in_today_s_order(tmp_path, phases, reposts, weather,
     never ran. The round is brought forward to three days out: phase 1 is now due and was never
     drawn, phase 2 is ahead again and withdrawn, and the call's window has passed, so the call is
     posted again. The jobs run in today's order, phase 1 drawn and its forecast posted by jobs of
-    the amendment's own after its `rerun_phase`; a module off drops its own (the forecast's
-    deletion runs whatever weather's state). Whatever the modules, the round list is read after
-    them, then Pro's calendar is posted again and the old one deleted, the last jobs of all."""
+    the amendment's own after its `rerun_phase`, and the invalidation notice the amendment posted
+    deleted last of weather's, its updated forecast being up; a module off drops its own (the
+    withdrawn forecast's deletion runs whatever weather's state). Whatever the modules, the round
+    list is read after them, then Pro's calendar is posted again and the old one deleted, the last
+    jobs of all."""
     league = await ongoing_league(tmp_path, weather=weather, attendance=attendance,
                                   horizons=HORIZONS)
     await _no_last_notice(league)
@@ -997,7 +1298,8 @@ async def test_the_jobs_run_in_today_s_order(tmp_path, phases, reposts, weather,
         expected += ["take_down_call", "post_call"]
     expected += ["delete_forecast"]
     if weather:
-        expected += ["notify_invalidation", "rerun_phase", "draw_forecast", "post_forecast"]
+        expected += ["notify_invalidation", "rerun_phase", "draw_forecast", "post_forecast",
+                     "delete_forecast"]
     expected += ["close", "post_calendar", "delete_replaced"]
     assert await _ran(league) == expected
     assert league.armed == [("weather" if weather else "results", [R3])] + (
@@ -3161,6 +3463,14 @@ _UNDONE_STEPS = [
         id="delete-superseded-forecast-with-no-link",
     ),
     pytest.param(
+        [("delete_forecast", {},
+          {**_GONE, "phase": 4, "guild_id": 5, "channel_id": 6, "message_id": 7})],
+        [("forecast channel", "the invalidation notice could not be deleted, and a league admin "
+          f"discarded it; delete it by hand ({_LINK})")],
+        id="delete-invalidation-notice",
+        marks=pytest.mark.xfail(strict=True, reason="#917: the notice is named as a phase"),
+    ),
+    pytest.param(
         [("delete_forecast", {"clean_up": True},
           {**_GONE, "phase": 3, "guild_id": 5, "channel_id": 6, "message_id": 7})],
         [("forecast channel", "the Phase 3 forecast could not be deleted a day after the round, "
@@ -3222,6 +3532,13 @@ _UNDONE_STEPS = [
           "deleted a day after the round, and a league admin discarded it; they are deleted when "
           "the bot next starts")],
         id="clean-up-mystery-notice-and-a-forecast",
+    ),
+    pytest.param(
+        [("clean_up_forecast", {"standing": [4]}, _GONE)],
+        [("forecast channel", "the invalidation notice was not deleted a day after the round, and "
+          "a league admin discarded it; it is deleted when the bot next starts")],
+        id="clean-up-invalidation-notice",
+        marks=pytest.mark.xfail(strict=True, reason="#917: the notice is named as a phase"),
     ),
     pytest.param(
         [("clean_up_check_in", {}, _GONE)],

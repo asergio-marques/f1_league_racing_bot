@@ -275,15 +275,18 @@ async def test_only_what_is_standing_is_cleaned(tmp_path):
 
 @pytest.mark.parametrize(
     "phases",
-    [(2,), (1,), (1, 2)],
-    ids=["phase-3-never-posted", "phase-2-never-posted", "phases-1-and-2-standing"],
+    [(2,), (1,), (1, 2), pytest.param((4,), marks=pytest.mark.xfail(
+        strict=True, reason="#917: no invalidation notice can be recorded as standing"))],
+    ids=["phase-3-never-posted", "phase-2-never-posted", "phases-1-and-2-standing",
+         "invalidation-notice-alone"],
 )
 async def test_a_round_a_day_past_with_an_earlier_phase_standing_has_its_forecast_cleanup_run(
     tmp_path, phases
 ):
     """A day after the race the clean-up deletes whichever of Phases 1 to 3 is still recorded
     (owner, 2026-10-12): Phase 2 where Phase 3 never posted, Phase 1 where Phase 2 never did
-    either, or both where Phase 1's supersession was never carried out. The catch-up asks it."""
+    either, or both where Phase 1's supersession was never carried out; or the notice that the
+    round's forecasts no longer stand, where no forecast followed it. The catch-up asks it."""
     db_path = await _make_db(tmp_path, phases=phases)
 
     assert await _recover(_bot(db_path)) == ([ROUND_ID], [ROUND_ID])

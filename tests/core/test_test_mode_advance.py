@@ -769,11 +769,13 @@ CLEANUPS_ASKED = [
 ]
 
 
+@pytest.mark.xfail(strict=True, reason="#917: a clean-up does not take in the invalidation notice")
 async def test_an_advanced_forecast_cleanup_is_asked_of_the_change_queue(tmp_path):
     """The forecast cleanup (8) of round 3 of Division 1 is next, no forecast row standing. It
     is asked of the change queue as a `weather.forecast.clean_up` of the round, replying
     '🧹 The **forecast cleanup** for **Division 1** — **Round 3** is on the change queue: …',
-    the forecast it deletes named "the forecast". The check-in cleanup (9) is pinned by
+    the forecast it deletes named "the forecast". It asks for the mystery round notice, Phases 1
+    to 3 and the invalidation notice (kind 4) alike. The check-in cleanup (9) is pinned by
     `test_advancing_a_check_in_step_replies_on_the_change_queue`."""
     cog = _make_cog(await _make_db(tmp_path))
     interaction = _interaction()
@@ -782,7 +784,7 @@ async def test_an_advanced_forecast_cleanup_is_asked_of_the_change_queue(tmp_pat
 
     assert _asked(cog) == [(
         FORECAST_CLEAN_UP,
-        {"round_id": ROUND_ID, "phases": [0, 1, 2, 3], "clean_up": True, "standing": [],
+        {"round_id": ROUND_ID, "phases": [0, 1, 2, 3, 4], "clean_up": True, "standing": [],
          "division_name": "Division 1", "round_number": 3},
         "deleting the forecast of round 3 in **Division 1** a day after it",
         ChangeOrigin.BOT,
