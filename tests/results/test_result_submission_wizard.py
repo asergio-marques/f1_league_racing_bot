@@ -764,7 +764,6 @@ def _refusal_posts(league: SeasonLeague) -> list[str]:
     return [text for text in league.texts(SUBMISSION_CHANNEL) if not text.startswith("📋 Submit **")]
 
 
-@pytest.mark.xfail(strict=True, reason="#975: a refusal is one message, whatever its length")
 @pytest.mark.parametrize("paste, mistakes", [
     pytest.param(MANY_OUTSIDERS, OUTSIDER_MISTAKES, id="drivers from outside the division"),
     pytest.param(
@@ -799,7 +798,6 @@ async def test_a_refusal_too_long_for_one_message_is_sent_whole(
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
-@pytest.mark.xfail(strict=True, reason="#975: a refusal is one message, whatever its length")
 async def test_a_long_refusal_stopped_part_way_posts_only_the_rest_on_a_retry(
     tmp_path, monkeypatch,
 ):

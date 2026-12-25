@@ -10,8 +10,8 @@ A league manager's message in a round's open submission channel is marked ⏳ at
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
-answered with its errors, logged as rejected (results spec, Submitting round results) and the
-session asked for again; so is one whose round was cancelled or whose fastest-lap override is not
+answered with its errors, a long list divided between them and each message a job of its own, logged
+as rejected (results spec, Submitting round results) and the session asked for again; so is one whose round was cancelled or whose fastest-lap override is not
 among the finishers, and every paste held back or refused at its save is logged the same way,
 with a `reason:` line (results spec, Submitting round results). An accepted one is held back
 while another round of the division is being amended, or the submission has been closed by a
@@ -110,9 +110,10 @@ from leaguebot.results.services.submission.submission_steps import (
     post_step,
     take_down_choice_step,
 )
-from leaguebot.results.utils import results_formatter
+from leaguebot.results.utils import mistake_list, results_formatter
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.utils.messages import chunk_message
 
 KIND = "results.submission.turn"
 CONFIG_KIND = "results.submission.config"
@@ -478,11 +479,15 @@ def turn_steps(
         if fl_refusal is not None:
             errors.insert(0, fl_refusal)
         if errors:
+            if len(errors) > 1:
+                errors = [mistake_list.on_one_line(e) for e in errors]
             error_list = "\n".join(f"- {e}" for e in errors)
+            said = f"❌ Validation failed:\n{error_list}\nPlease correct and resubmit."
             return StepResult(
                 result={"refused": "validation"}, lines=(refused(),),
+                # A job per message (#975): a retry never repeats one already posted.
                 then=(
-                    _say(channel_id, f"❌ Validation failed:\n{error_list}\nPlease correct and resubmit."),
+                    *(_say(channel_id, part) for part in chunk_message(said)),
                     again, *clear,
                 ),
             )
