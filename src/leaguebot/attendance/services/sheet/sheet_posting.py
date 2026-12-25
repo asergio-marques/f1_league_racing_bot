@@ -162,6 +162,7 @@ async def _opening_round(db_path: str, division_id: int):
 async def post_opening_sheet(
     bot: Any, guild: Any, db_path: str, division_id: int, *, as_text: bool = False,
     drawing: ImageDrawing | None = None, driver_names_read: AwaitedHook | None = None,
+    season_cancelled: bool = False,
 ) -> dict[str, Any]:
     """Post one division's opening attendance sheet, raising where it cannot be posted, and
     give the job its result (`attendance_sheet.sheet_result`).
@@ -170,8 +171,8 @@ async def post_opening_sheet(
     its failure naming `/attendance channel attendance`, and so does one given a channel the
     guild no longer holds. The opening sheet takes the division's live slot, which the job saves
     with its mark (`attendance_sheet.record_sheet_on`) and replaces by a job of its own.
-    *as_text* leaves the graphic out, which is how a job retries; *drawing* is
-    `attendance_sheet.post_attendance_sheet`'s.
+    *as_text* leaves the graphic out, which is how a job retries; *drawing* and
+    *season_cancelled* are `attendance_sheet.post_attendance_sheet`'s.
     """
     opener = await _opening_round(db_path, division_id)
     if opener is None:
@@ -186,7 +187,38 @@ async def post_opening_sheet(
         as_text=as_text,
         drawing=drawing,
         driver_names_read=driver_names_read,
+        season_cancelled=season_cancelled,
     ))
+
+
+async def post_opening(
+    ctx: StepContext, drawing: ImageDrawing | None, driver_names_read: AwaitedHook | None
+) -> StepResult:
+    """Run a job that posts the opening sheet of the division its step names (`division_id`,
+    `division_name`), and give it its result: the sheet posted, to record as the division's live
+    sheet, the deletion of the one it replaces, and the job's log lines and picture notices.
+
+    It posts as :func:`post_opening_sheet` does, the picture where *drawing* (the image module's)
+    has one and as text on a later try, and raises for the queue to stop on."""
+    try:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
+    except StepFailedOnDiscord as stop:
+        raise _sheet_pictures(ctx).carried_by(stop) from stop.__cause__
+    guild = await require_guild(ctx.bot)
+    try:
+        result = await post_opening_sheet(
+            ctx.bot, guild, ctx.db_path, int(ctx.step_payload["division_id"]),
+            as_text=ctx.tries > 0, drawing=drawing, driver_names_read=driver_names_read,
+            season_cancelled=ctx.kind == SEASON_CANCEL,
+        )
+    except StepFailedOnDiscord as stop:
+        raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
+    then = _sheet_replaced(result, str(ctx.step_payload.get("division_name", "the division")))
+    drawn = _sheet_pictures(ctx, attendance_sheet.sheet_lines(result))
+    return StepResult(
+        result=_posted_result(result, drawn), then=then, lines=drawn.lines,
+        linked=drawn.linked,
+    )
 
 
 async def placements_confirmed_on(
@@ -211,24 +243,7 @@ def opening_steps(
     for the picture."""
 
     async def run(ctx: StepContext) -> StepResult:
-        try:
-            await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        except StepFailedOnDiscord as stop:
-            raise _sheet_pictures(ctx).carried_by(stop) from stop.__cause__
-        guild = await require_guild(ctx.bot)
-        try:
-            result = await post_opening_sheet(
-                ctx.bot, guild, ctx.db_path, int(ctx.step_payload["division_id"]),
-                as_text=ctx.tries > 0, drawing=drawing, driver_names_read=driver_names_read,
-            )
-        except StepFailedOnDiscord as stop:
-            raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
-        then = _sheet_replaced(result, str(ctx.step_payload.get("division_name", "the division")))
-        drawn = _sheet_pictures(ctx, attendance_sheet.sheet_lines(result))
-        return StepResult(
-            result=_posted_result(result, drawn), then=then, lines=drawn.lines,
-            linked=drawn.linked,
-        )
+        return await post_opening(ctx, drawing, driver_names_read)
 
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         await attendance_sheet.record_sheet_on(db, int(ctx.step_payload["division_id"]),
