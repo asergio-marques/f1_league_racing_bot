@@ -9,7 +9,9 @@ to the top ten), on a database built by the migrations.
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -285,10 +287,25 @@ async def test_the_modification_store_diff_lists_each_staged_change(tmp_path, st
     each staged value is one change, counted in the singular for one, named "Standard, Feature
     Race, ..." and shown from what to what, a value one side lacks shown as "none"; positions
     come in order, then the fastest-lap bonus, then its position limit, every one of which
-    Approve installs."""
-    from leaguebot.results.services.points.amendment_mode_service import get_modification_store_diff
+    Approve installs. The season has no divisions and its channels are said to be sound, so the
+    panel holds the changes alone."""
+    from leaguebot.results.services.points import amendment_mode_service
+    from leaguebot.results.services.points.points_amendment_faults import (
+        ApprovalFaultKind,
+        ApprovalFaults,
+    )
 
     db_path = await _season(tmp_path, amend=True, staged=staging.startswith("P1 at 26"))
     await _stage_for_the_diff(db_path, staging)
 
-    assert await get_modification_store_diff(db_path, SEASON_ID) == expected
+    with patch.object(
+        amendment_mode_service, "approval_faults",
+        AsyncMock(return_value=ApprovalFaults((), ApprovalFaultKind.CHANNELS)),
+    ):
+        panel = await amendment_mode_service.review_panel(
+            db_path, SimpleNamespace(id=SEASON_ID), bot=MagicMock(), module_service=MagicMock(),
+            attendance=MagicMock(), drawing=MagicMock(),
+        )
+
+    assert panel is not None
+    assert panel.text == expected
