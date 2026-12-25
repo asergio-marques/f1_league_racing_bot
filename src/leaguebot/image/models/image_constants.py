@@ -77,6 +77,21 @@ TEMPLATE_LABELS: dict[str, str] = {
 }
 
 
+def template_words(template_key: str) -> str:
+    """The template as a league reads it, "the calendar template", for a message that names one
+    in a sentence: no message carries the template's internal key (image specification, the
+    notices of a generation). A label of two parts is turned about as a league says it, "the race
+    results template" and "the drivers' standings template", not "the results — race template"."""
+    label = TEMPLATE_LABELS.get(template_key)
+    if label is None:
+        return "the template"
+    group, dash, part = label.lower().partition(" — ")
+    if not dash:
+        return f"the {group} template"
+    possessive = "'" if group == "standings" else ""
+    return f"the {part}{possessive} {group} template"
+
+
 # ── Aspects ───────────────────────────────────────────────────────────────
 
 #: The eight toggleable aspects, in report order.

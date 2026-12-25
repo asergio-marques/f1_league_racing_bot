@@ -612,6 +612,25 @@ def test_every_template_label_is_unique():
     assert len(set(TEMPLATE_LABELS.values())) == len(TEMPLATE_LABELS) == 16
 
 
+@pytest.mark.parametrize(
+    ("template_key", "words"),
+    [
+        ("attendance_template", "the attendance sheet template"),
+        ("results_race_template", "the race results template"),
+        ("standings_drivers_template", "the drivers' standings template"),
+        ("weather_p2_sprint_template", "the phase 2 (sprint) weather template"),
+        ("no_such_template", "the template"),
+    ],
+    ids=["plain", "results", "standings", "weather", "unknown"],
+)
+def test_a_template_is_named_in_the_leagues_words(template_key, words):
+    """How a sentence names a template, never by its key: a label of two parts is turned about,
+    and a key the bot does not know is not shown either."""
+    from leaguebot.image.models.image_constants import template_words
+
+    assert template_words(template_key) == words
+
+
 # ── Invariant 3: declared depth (T030, FR-028b, SC-009) ───────────────────
 
 
