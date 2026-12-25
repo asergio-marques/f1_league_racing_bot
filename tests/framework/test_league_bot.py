@@ -373,8 +373,9 @@ def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
     correction's choice, the commit of a signup, and the ending of one, a re-armed round's reserve
     placement and the marking of its check-in over, the ending of a round whose every session was
     entered as not held, and the taking again of a postponed round's lineup at its new start,
-    without which its results would be judged by the wrong seats (#947; owner, 2026-12-25). Every other job a league admin may discard, the judging and the
-    arming of a round's timed work again among them, which `/round rearm` puts right (#718)."""
+    without which its results would be judged by the wrong seats (#947; owner, 2026-12-25). Every
+    other job a league admin may discard, the judging and the arming of a round's timed work again
+    among them, which `/round rearm` puts right (#718)."""
     from leaguebot.__main__ import _sign_up_to_amendments, register_change_types
 
     bot = MagicMock()

@@ -227,7 +227,8 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
 ):
     """The admin pastes a qualifying naming Charles, who races in Am. When its turn comes nothing
     is saved, the channel is told he held no confirmed seat in this division when the round
-    started (#947), the qualifying is asked for again, and the rejected input is logged (results spec :257)."""
+    started (#947), the qualifying is asked for again, and the rejected input is logged (results
+    spec :257)."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, OUTSIDER_PASTE)

@@ -30,6 +30,7 @@ from tests.results.test_submission_open_change import (
     _catch_up,
     _fire_job,
     _league,
+    _lineup,
     _start_passed,
 )
 from tests.support.change_queue import (
@@ -188,18 +189,6 @@ def _moved(user: int, team: str) -> Change:
 
 async def _ferrari_loses_its_role(league: SeasonLeague) -> None:
     await league.write("DELETE FROM team_role_configs WHERE team_name = 'Ferrari'")
-
-
-async def _lineup(league: SeasonLeague) -> dict[int, str]:
-    """Round 3's lineup: each driver's account and the team it gives them."""
-    return {
-        int(row["account"]): row["team"]
-        for row in await league.rows(
-            "SELECT dp.discord_user_id AS account, ti.name AS team FROM round_lineups rl "
-            "JOIN driver_profiles dp ON dp.id = rl.driver_profile_id "
-            "JOIN team_instances ti ON ti.id = rl.team_instance_id WHERE rl.round_id = ?", ROUND_3,
-        )
-    }
 
 
 async def _lineup_changes(league: SeasonLeague) -> list[dict[str, Any]]:
