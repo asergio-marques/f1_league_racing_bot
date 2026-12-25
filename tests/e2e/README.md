@@ -26,13 +26,13 @@ read-only helper bot, the logs and the reports kept on the host in `~/e2e-tests/
 |---|---|
 | [00-base.md](00-base.md) | Builds the base from no database file: the server's roles and channels, every module on, teams, and a two-division test season taken through its signup window — fake drivers signed up in bulk, then seated with one `/driver assign-bulk` — with its calendar, approved. Saves that state as a **locked backup**, then previews every picture kind once, as a league setting up its first season would. |
 | [01-calendar-changes.md](01-calendar-changes.md) | Changes the calendar mid-season: rounds amended before and after their work begins, a calendar channel moved, rounds and then a division cancelled. |
-| [02-points-and-syncs.md](02-points-and-syncs.md) | Works the points configurations, a mid-season amendment of the season's points, the results and standings syncs, what a standings channel keeps, and a standings channel moved. |
+| [02-points-and-syncs.md](02-points-and-syncs.md) | Works the points configurations, a mid-season amendment of the season's points, a round called off with standings up, and a standings channel moved. |
 | [03-modules-off-and-on.md](03-modules-off-and-on.md) | Switches the modules off mid-season and on again once the season is cancelled, checking what each keeps. |
 | [04-settings-and-teams.md](04-settings-and-teams.md) | Works the bot's own settings and the teams, then, the season cancelled, the team list and the signup settings a season fixes. |
 | [05-image-config.md](05-image-config.md) | Works the image configuration (templates, asset folders, outputs, colours and driver portraits), checking each change by preview. |
 | [06-signup-and-drivers.md](06-signup-and-drivers.md) | Opens signups mid-season, takes fake drivers through the real wizard with a league admin answering for them, reviews and seats them, and works `/driver sack`, `/driver move` and a pasted list of further seats. |
 | [07-endings-and-a-new-league.md](07-endings-and-a-new-league.md) | Ends seasons short of completion, packs the bot and factory-resets it; then, from that fresh install, sets up a second league with no signup module and no reserves, its reviews refused once stale and a driver seated in two divisions. **It erases everything.** |
-| [08-full-season.md](08-full-season.md) | Runs the season to completion: every forecast, check-in, submission, penalty and appeal of three rounds in two divisions, a driver racing in both, the attendance thresholds crossed, an amendment, and the completion. |
+| [08-full-season.md](08-full-season.md) | Runs the season to completion: every forecast, check-in, submission, penalty and appeal of three rounds in two divisions, a driver racing in both, the attendance thresholds crossed, the results and standings syncs, what a standings channel keeps, an amendment, and the completion. |
 
 Run **`00-base.md` first**, from no database file. It fixes, in its **Fixture** table, every
 name and value the other specs reuse: channels, roles, divisions, teams and drivers.

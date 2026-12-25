@@ -1873,6 +1873,82 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
     **Expect:** as step 31, for round 2: Division 2's Phase 3 message deleted, and `#d2-rsvp`
     emptied.
 
+### The syncs, and what a standings channel keeps
+
+Both divisions now hold two final rounds, and the season is still being raced, which the two syncs
+need: once every division's last round is final, both are refused.
+
+`/results rounds sync` posts a division's results again, every session of every round with
+results, in round order; `/results standings sync` works each round's standings out again from
+its results and posts them. Each new message is posted before the one it replaces is deleted.
+
+59. **Do:** `/results rounds sync division:Division 1`
+
+    **Expect:**
+    - **Reply:** `✅ Results for all rounds in **Division 1** synced to the results channel.`,
+      followed, where a table drew with notices, by a blank line and a `⚠️ **Image notices**`
+      section naming each picture, a *see them in the log* link and its notices beneath.
+    - **Posts** (`#d1-results`): both rounds' pictures again, in round order, Round 1's two and
+      then Round 2's four, each `Final Results`, and the six before them deleted. Nothing in
+      `#d1-standings`: the standings are the other sync's.
+    - **Log:**
+      ```
+      <you> | /results rounds sync | Success
+        division: Division 1
+      ```
+
+60. **Do:** `/results standings sync division:division 1`, the name in lower case.
+
+    **Expect:** the name is matched whatever its case, and given back as the season holds it.
+    - **Reply:** `✅ Standings for **Division 1** synced to the standings channel.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
+    - **Posts** (`#d1-standings`): both rounds' standings again, in round order, drivers and teams
+      for each, `Final Results`: Round 1's as step 21 left them (Kevin Keller 34, Hiro Hayashi
+      30), then Round 2's as step 46 left them (Kevin Keller 80, Hiro Hayashi 72); the four before
+      them deleted. The opening classification stands where it was, above them. Nothing in
+      `#d1-results`.
+    - **Log:**
+      ```
+      <you> | /results standings sync | Success
+        division: Division 1
+      ```
+
+`/results standings keep` is the league's choice of what each standings channel keeps: every
+round's standings with the opening classification above them, as the base was built, or only the
+latest raced round's. Switching it puts every division's standings channel right at once, one job
+on the change queue for each division of the season.
+
+61. **Do:** `/results standings keep rounds:Only the latest`
+
+    **Expect:**
+    - **Reply:** `✅ The standings channels now keep **only the latest** standings. Each division's standings channel is being changed to match.`
+    - **Posts**, in `#d1-standings` and then in `#d2-standings`: Round 2's drivers and teams again,
+      `Final Results`, with the same totals (Kevin Keller 80 in Division 1, Yuki Yamada 76 in
+      Division 2); then the pair they replace, Round 1's standings and the opening classification,
+      drivers' and teams', deleted. Each channel holds Round 2's standings alone. Nothing in
+      `#d1-results` or `#d2-results`.
+    - **Log:** the setting's line, then one for each division:
+      ```
+      <you> | /results standings keep | Success
+        standings kept: only the latest (was every round)
+      ```
+      ```
+      <you> | putting Division 1's standings channel right | Success
+        division: Division 1
+        kept: only the latest
+      ```
+      and the same for Division 2, each followed, where a picture drew with notices, by the
+      `⚠️ **Image notices**` section.
+
+    **Then do**, the league having changed its mind: `/results standings keep rounds:Every round`
+
+    **Expect:**
+    - **Reply:** `✅ The standings channels now keep **every round's** standings. Each division's standings channel is being changed to match.`
+    - **Posts**, in `#d1-standings` and then in `#d2-standings`: both rounds' standings again, in
+      round order, Round 1's and then Round 2's, drivers and teams for each, `Final Results`, and
+      the pair before them deleted. The opening classification is not brought back.
+    - **Log:** as above, with `standings kept: every round (was only the latest)` and
+      `kept: every round`.
+
 ---
 
 ## Part E — Round 3: the Mystery round, and Circuit Zandvoort
@@ -1892,7 +1968,7 @@ scores it.
 
 ### The forecasts and check-ins
 
-59. **Do:** `/test-mode advance`
+62. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
@@ -1921,7 +1997,7 @@ scores it.
     - **Posts** (`#d1-rsvp`): as step 5, the embed titled
       `Season 1 Round 3 — Mystery`, `📍 Location` `Mystery`, `🏁 Event Type` `Mystery`.
 
-60. **Do:** `/attendance test rsvp division:Division 1`, and paste:
+63. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
     <@9000000000000000001>, accept
@@ -1960,14 +2036,14 @@ scores it.
       `Hotel Racing`'s second seat empty.
     - **Log:** as step 6, with `updates: 23`.
 
-61. **Do:** `/test-mode advance` three times, waiting for each step's posts before the next:
+64. **Do:** `/test-mode advance` three times, waiting for each step's posts before the next:
     Division 2's Phase 1, call and Phase 2. Division 1's mystery round has no Phase 2 or 3.
 
     **Expect:** as steps 7 and 9, for **Circuit Zandvoort**, with `round: 3`: the embed titled
     `Season 1 Round 3 — Circuit Zandvoort`, `🏁 Event Type` `Normal`; then the Phase 2 picture in
     `#d2-weather`, and the Phase 1 message deleted.
 
-62. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+65. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
     <@9000000000000000011>, decline
@@ -2002,7 +2078,7 @@ scores it.
       other driver, Marco Moretti included; `Hotel Racing`'s second seat empty.
     - **Log:** as step 6, with `division: Division 2`, `updates: 20`.
 
-63. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: each
+66. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: each
     division's last notice.
 
     **Expect:** in `#d1-rsvp` and in `#d2-rsvp`, every full-time driver having answered and a reserve
@@ -2014,7 +2090,7 @@ scores it.
     Then run `/attendance test rsvp division:Division 2` with `<@9000000000000000045>, accept`, so that
     Stefan Sommer accepts after Rory Reid.
 
-64. **Do:** `/test-mode advance`
+67. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `🏁 The **RSVP deadline** for **Division 1** — **Round 3** (**Mystery**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
@@ -2030,7 +2106,7 @@ scores it.
 
 ### Division 1's result submission
 
-65. **Do:** `/test-mode advance`
+68. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 3** (**Mystery**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
@@ -2072,7 +2148,7 @@ scores it.
     **Expect:** as step 17, for round 3 of Division 1: `✅ **Qualifying** results saved.`
     and the Race prompt.
 
-66. **Do:** send the following, and press **Standard**:
+69. **Do:** send the following, and press **Standard**:
 
     ```
     1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A
@@ -2103,7 +2179,7 @@ scores it.
     fifteenth from Quinn Quayle.
 
     **Expect:** as step 18, for round 3 of Division 1: two pictures in `#d1-results`,
-    `Provisional Results`; the standings in `#d1-standings`, as step 78 gives them; the
+    `Provisional Results`; the standings in `#d1-standings`, as step 81 gives them; the
     penalty review `🏁 **Penalty Review — Round 3 | Division 1**`, `**Preliminary Attendees (22):**`,
     ending with the warning, the drivers in the order they were placed:
     ```
@@ -2117,9 +2193,9 @@ scores it.
     Round 2.
     Both results pictures read `Mystery Grand Prix` at their head.
 
-67. **The last round sanctions nobody.** **Do:** press **No Penalties / Confirm** on the review.
+70. **The last round sanctions nobody.** **Do:** press **No Penalties / Confirm** on the review.
 
-    **Expect:** as step 41, for round 3 of Division 1, the question carrying step 66's warning
+    **Expect:** as step 41, for round 3 of Division 1, the question carrying step 69's warning
     beneath its line.
 
     **Then do:** press **✅ Approve** on the question.
@@ -2139,7 +2215,7 @@ scores it.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 3 (Division 1)` and
       `penalties: none`; no sanction's line; and any notice blocks.
 
-68. **Do:** press **No Changes / Confirm** on the appeals review.
+71. **Do:** press **No Changes / Confirm** on the appeals review.
 
     **Expect:** as step 21, for round 3 of Division 1: the approval question posted in the
     submission channel, and nothing finalised yet.
@@ -2156,7 +2232,7 @@ auto-sack of 3 with no sanction. Before Division 2's last round, and the amendme
 league raises it to 5, out of reach of all but Pim Prasert, on 5, whom the recalculation then
 sacks.
 
-69. **Do:** `/attendance config autosack points:5`
+72. **Do:** `/attendance config autosack points:5`
 
     **Expect:**
     - **Reply:** as step 50, with **5**.
@@ -2188,7 +2264,7 @@ sacks.
       section naming it with a *see them in the log* link and its notices beneath.
     - **Posts**, in this order:
       - `#d1-verdicts`: Round 3's banner, a picture with no text, Round 3 having raised none
-        (step 67 posted no card), then beneath it the sanction's card, a picture: its session
+        (step 70 posted no card), then beneath it the sanction's card, a picture: its session
         line `Round`, its stage `Attendance Sanction`, its footer
         `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then `Sacked`,
         `Sacked due to accumulation of attendance points.`, and
@@ -2200,7 +2276,7 @@ sacks.
         the reserve block, a sacked driver holding no seat in any division. No role changes: a
         fake driver has no account;
       - `#d1-attendance`: the attendance sheet posted again, the previous one deleted, its
-        totals as step 67 left them, its plate now `SACKED AT 5`, Pim Prasert (5) drawing the
+        totals as step 70 left them, its plate now `SACKED AT 5`, Pim Prasert (5) drawing the
         limit-reached mark and marked `Sacked`, his team column reading `Unseated` beside the
         team folder's fallback badge: a sanction stands on every later sheet of the division
         until the driver is seated again in it. Dirk Dekker, Adam Archer and Ian Irwin carry
@@ -2218,7 +2294,7 @@ sacks.
 
 ### Division 2's final forecast and deadline
 
-70. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: Division 2's
+73. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next: Division 2's
     Phase 3 and its deadline.
 
     **Expect:** the Phase 3 picture in `#d2-weather`, the Phase 2 message deleted; then, in
@@ -2237,13 +2313,13 @@ sacks.
 ### Division 1's clean-up
 
 The mystery round's forecast clean-up takes down its notice, which stands recorded as a forecast
-of phase 0: the notice of step 59 is the one message in `#d1-weather`.
+of phase 0: the notice of step 62 is the one message in `#d1-weather`.
 
-71. **Do:** `/test-mode advance`
+74. **Do:** `/test-mode advance`
 
     **Expect:** as step 23, with `**Round 3**` and `round: 3`, the reply naming the notice,
     ``🧹 The **forecast cleanup** for **Division 1** — **Round 3** is on the change queue: it deletes the mystery round notice as soon as the queue reaches it.``,
-    and the notice of step 59 deleted from `#d1-weather`, which is empty again.
+    and the notice of step 62 deleted from `#d1-weather`, which is empty again.
 
     **Then do:** `/test-mode advance`
 
@@ -2251,7 +2327,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
 
 ### Division 2's result submission
 
-72. **Do:** `/test-mode advance`
+75. **Do:** `/test-mode advance`
 
     **Expect:** as step 24: the reply naming
     `**Division 2** — **Round 3** (**Circuit Zandvoort**)`, the channel `s1-division-2-r3-results`,
@@ -2288,7 +2364,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
     **Expect:** as step 17, for round 3 of Division 2: `✅ **Qualifying** results saved.`
     and the Race prompt.
 
-73. **A refusal: a round is still to be finalised.** **Do:** `/season complete`
+76. **A refusal: a round is still to be finalised.** **Do:** `/season complete`
 
     **Expect:**
     - **Reply:**
@@ -2303,7 +2379,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
       ```
     - Nothing posted, nothing changed.
 
-74. **A paste refused.** **Do:** in the submission channel, send:
+77. **A paste refused.** **Do:** in the submission channel, send:
 
     ```
     1, <@9000000000000000025>, ALP, 1:15:30.000, 1:21.900, N/A
@@ -2347,7 +2423,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
       ```
       followed by the paste in a code block.
 
-75. **Do:** send it again with the two lines in order, and press **Standard**:
+78. **Do:** send it again with the two lines in order, and press **Standard**:
 
     ```
     1, <@9000000000000000025>, ALP, 1:15:30.000, 1:21.900, N/A
@@ -2379,10 +2455,10 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
     with no bonus in his points column.
 
     **Expect:** as step 26, for round 3: two pictures in `#d2-results`,
-    `Provisional Results`; the standings in `#d2-standings`, as step 78 gives them; the
+    `Provisional Results`; the standings in `#d2-standings`, as step 81 gives them; the
     penalty review `🏁 **Penalty Review — Round 3 | Division 2**`, `**Preliminary Attendees (20):**`.
 
-76. **Do:** press **No Penalties / Confirm** on the review.
+79. **Do:** press **No Penalties / Confirm** on the review.
 
     **Expect:** as step 41, for round 3 of Division 2, with no warning.
 
@@ -2401,7 +2477,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
       `penalties: none`; and any notice blocks. Nobody reaches the auto-sack of 5, so the prompt
       and its question carried no warning.
 
-77. **Do:** press **No Changes / Confirm** on the appeals review.
+80. **Do:** press **No Changes / Confirm** on the appeals review.
 
     **Expect:** as step 21, for round 3 of Division 2: the approval question posted in the
     submission channel, and nothing finalised yet.
@@ -2413,7 +2489,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
     the season moves on to its **Pending completion** stage of itself: nothing posts and nothing is
     logged for it (no placement was pending to turn down).
 
-78. **The final tables.** No command: read the last standings pictures.
+81. **The final tables.** No command: read the last standings pictures.
 
     **Expect:**
     - `#d1-standings`, drivers: Kevin Keller 114, Hiro Hayashi 102, Rafael Rossi 81, Emil Engel
@@ -2421,7 +2497,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
       Ian Irwin 22, Ugo Ulivi 18, Liam Lavoie 10, Adam Archer 9, Gabriel Gomes 7, Willem Wouters 4,
       Quinn Quayle 3, Felix Fournier 2, then the seven on 0 in countback order — Tomas Torres,
       Xavier Xu, Pim Prasert, Jari Jokinen, Niels Nygaard, Dirk Dekker and Victor Vance:
-      twenty-four, both reserves having raced. Pim Prasert, sacked at step 69, is still
+      twenty-four, both reserves having raced. Pim Prasert, sacked at step 72, is still
       shown, having raced, and holds no seat: his team column reads `Unseated` beside the
       team folder's fallback badge. Teams: Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP
       75, Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo
@@ -2444,7 +2520,7 @@ of phase 0: the notice of step 59 is the one message in `#d1-weather`.
 
 ### Division 2's clean-ups
 
-79. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next.
+82. **Do:** `/test-mode advance` twice, waiting for each step's posts before the next.
 
     **Expect:** as step 31, for round 3: Division 2's Phase 3 message deleted, and `#d2-rsvp`
     emptied.
@@ -2463,13 +2539,13 @@ stages are replayed in the amendment's own channel and both must be approved aga
 anything is published.
 
 **The clocks.** The paste must be sent within **five minutes** of its prompt. From the moment
-the corrected classification is recorded (step 81), the reports *and* the appeals
+the corrected classification is recorded (step 84), the reports *and* the appeals
 must both be approved within **half an hour**, or the bot puts the round back as it was. Have the
-paste of step 81 ready before step 80.
+paste of step 84 ready before step 83.
 
 ### Stage 1 — the classification
 
-80. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
+83. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
     Naming `session` skips the session picker. Once the division and the round are filled in,
     the `session` option suggests round 1's own sessions, `Qualifying` and `Race`; pick `Race`.
@@ -2496,7 +2572,7 @@ paste of step 81 ready before step 80.
       - nothing in `#d1-results`, `#d1-standings`, `#d1-verdicts` or `#d1-attendance`.
     - **Log:** nothing: opening an amendment writes no line of its own.
 
-81. **Do:** within five minutes of the prompt, in `#amend-s1-division-1-r1`, send step
+84. **Do:** within five minutes of the prompt, in `#amend-s1-division-1-r1`, send step
     18's race with its first two lines' driver and team swapped, every time and lap
     left where it stands:
 
@@ -2530,7 +2606,7 @@ paste of step 81 ready before step 80.
 
     **Expect:**
     - **Posts** (amendment channel): your message marked ⏳, then deleted, with no reply to it;
-      then the report stage (step 82).
+      then the report stage (step 85).
     - **Log:**
       ```
       <you> | AMEND_STAGE_1 | Recorded
@@ -2543,7 +2619,7 @@ paste of step 81 ready before step 80.
 
 ### Stage 2 — the reports
 
-82. **Expect**, posted in the amendment channel after step 81: the
+85. **Expect**, posted in the amendment channel after step 84: the
     report stage, with **➕ Add Penalty**, **No Penalties / Confirm**, **✅ Approve** (live, since a
     penalty stands) and **🏳️ Attendance Pardon**, a **Remove #1** button, and **no**
     **🔄 Resubmit Initial Results**:
@@ -2577,7 +2653,7 @@ paste of step 81 ready before step 80.
 
 ### Stage 3 — the appeals, and the rebuild
 
-83. **Expect**, the appeals stage, with **➕ Add Correction**, **No Changes /
+86. **Expect**, the appeals stage, with **➕ Add Correction**, **No Changes /
     Confirm** and **✅ Approve**:
     ```
     ⚖️ **Appeals Review — Round 1 | Division 1**
@@ -2613,7 +2689,7 @@ paste of step 81 ready before step 80.
         banner — Rafael Rossi's +5s; Bruno Bianchi's `5 seconds added` and `5 seconds removed` —
         and the earlier banners and verdicts of both rounds deleted once the rebuild is up, all
         but Round 2's first banner, which heads Pim Prasert's sanction card: the card and that
-        banner stand, and so do step 69's Round 3 banner and Pim Prasert's sack card beneath
+        banner stand, and so do step 72's Round 3 banner and Pim Prasert's sack card beneath
         it;
       - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
         totals unchanged (Pim Prasert 5, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
@@ -2630,11 +2706,10 @@ paste of step 81 ready before step 80.
       - `#d1-standings`: then every round's standings, in round order, drivers and teams, each a
         new picture, the old one deleted after it. After Round 1: Hiro Hayashi 35, Kevin Keller 29,
         Emil Engel 24, Rafael Rossi 22, …; teams Delta Racing 37, Foxtrot Motorsport 32, …. After
-        Round 3: Kevin Keller 109, Hiro Hayashi 107, the rest as step 78; teams
-        Foxtrot Motorsport 119, Delta Racing 114, the rest as step 78. Each picture's grid
+        Round 3: Kevin Keller 109, Hiro Hayashi 107, the rest as step 81; teams
+        Foxtrot Motorsport 119, Delta Racing 114, the rest as step 81. Each picture's grid
         stops at its own round: the After Round 1 pictures carry no result and no car in the
-        Round 2 and Round 3 columns, and the After Round 2 pictures none in Round 3's. The
-        opening classification posted at approval is left where it stands;
+        Round 2 and Round 3 columns, and the After Round 2 pictures none in Round 3's;
       - the amendment channel is deleted.
     - **Log:** any notice blocks, and last:
       ```
@@ -2649,10 +2724,10 @@ paste of step 81 ready before step 80.
 ## Part G — Completing the season
 
 Every round of both divisions is final and every clean-up advanced. Completing the season ends
-test mode: from step 85 on, none of `/test-mode`'s commands run, and the saved
+test mode: from step 88 on, none of `/test-mode`'s commands run, and the saved
 backup is gone.
 
-84. **Do:** `/test-mode advance`
+87. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:**
@@ -2668,7 +2743,7 @@ backup is gone.
     Any other reply — a step on the change queue, or a `⏸️` refusal naming a round — means a
     round or a clean-up is still outstanding: go back and finish it first.
 
-85. **Do:** `/season complete`
+88. **Do:** `/season complete`
 
     It takes no option and asks no confirmation.
 
@@ -2690,7 +2765,7 @@ backup is gone.
         on it. Division 1's carries the amended totals of Part F (Kevin Keller 109, Hiro Hayashi
         107); Division 2's `Bravo Motorsport` on 0. The last round's standings stay where they are;
       - `#d1-attendance`, `#d2-attendance`: the **final attendance sheet**, one picture, with no
-        text: each as step 78 gives it, its plate `SACKED AT 5`, the auto-sack being
+        text: each as step 81 gives it, its plate `SACKED AT 5`, the auto-sack being
         the threshold then live. Pim Prasert (5) carries the limit-reached mark and Kai Kimura (3)
         the approaching mark, both marked `Sacked`, and Kevin Keller (3), in Division 2 alone, the
         approaching mark: the final sheet is drawn before the driver
@@ -2717,7 +2792,7 @@ backup is gone.
     part in, switched test mode off — which keeps every fake driver — and marked the season
     completed, last.
 
-86. **The season, ended.** Check the history on the host. From the bot host folder, with the bot running or not,
+89. **The season, ended.** Check the history on the host. From the bot host folder, with the bot running or not,
     and the `sqlite3` command-line tool installed on the host:
 
     ```
