@@ -38,7 +38,7 @@ import aiosqlite
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.scoring.attendance_scoring import latest_scored_round
-from leaguebot.attendance.services.sheet import attendance_sheet, sheet_posting
+from leaguebot.attendance.services.sheet import sheet_posting
 from leaguebot.core.models.cancellation import SCOPE_SEASON, CancellationNotices
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons.season_service import live_season_on
@@ -118,18 +118,8 @@ def redraw_steps(
     async def run_opening(ctx: StepContext) -> StepResult:
         return await sheet_posting.post_opening(ctx, drawing, driver_names_read)
 
-    async def record_opening(
-        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
-    ) -> None:
-        await attendance_sheet.record_sheet_on(
-            db, int(ctx.step_payload["division_id"]), result.result
-        )
-
     async def attendance_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
-
-    async def describe_opening(ctx: StepContext) -> str:
-        return f"posting the opening attendance sheet of **{ctx.step_payload['division_name']}**"
 
     return {
         REDRAW_SHEET: sheet_posting.sheet_step(
@@ -137,6 +127,6 @@ def redraw_steps(
         ),
         REDRAW_OPENING_SHEET: Step(
             REDRAW_OPENING_SHEET, StepKind.ACT, run_opening, still_due=attendance_on,
-            describe=describe_opening, record=record_opening,
+            describe=sheet_posting.describe_opening, record=sheet_posting.record_opening,
         ),
     }

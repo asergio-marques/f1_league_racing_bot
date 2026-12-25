@@ -235,6 +235,19 @@ async def placements_confirmed_on(
     )
 
 
+async def describe_opening(ctx: StepContext) -> str:
+    """What a job posting an opening sheet is doing, for the line of a stopped queue."""
+    return f"posting the opening attendance sheet of **{ctx.step_payload['division_name']}**"
+
+
+async def record_opening(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
+    """Record the opening sheet a job posted as the division's live sheet, in the save that marks
+    the job done."""
+    await attendance_sheet.record_sheet_on(
+        db, int(ctx.step_payload["division_id"]), result.result
+    )
+
+
 def opening_steps(
     modules: ModuleService, drawing: ImageDrawing, driver_names_read: AwaitedHook | None = None
 ) -> dict[str, Step]:
@@ -248,15 +261,8 @@ def opening_steps(
     async def run(ctx: StepContext) -> StepResult:
         return await post_opening(ctx, drawing, driver_names_read)
 
-    async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-        await attendance_sheet.record_sheet_on(db, int(ctx.step_payload["division_id"]),
-                                                  result.result)
-
     async def still_due(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
-
-    async def describe(ctx: StepContext) -> str:
-        return f"posting the opening attendance sheet of **{ctx.step_payload['division_name']}**"
 
     def not_done(view: Any) -> str:
         return (
@@ -267,8 +273,8 @@ def opening_steps(
 
     return {
         OPENING_SHEET: Step(
-            OPENING_SHEET, StepKind.ACT, run, still_due=still_due, describe=describe,
-            record=record, not_done=not_done,
+            OPENING_SHEET, StepKind.ACT, run, still_due=still_due, describe=describe_opening,
+            record=record_opening, not_done=not_done,
         ),
     }
 
