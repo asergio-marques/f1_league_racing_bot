@@ -877,6 +877,41 @@ async def test_a_withdrawn_forecast_left_recorded_does_not_stop_the_notice_being
     assert await _forecasts(league) == {1: 8001, 4: notice}
 
 
+@pytest.mark.parametrize("told", [
+    pytest.param(True, id="its notice posted"),
+    pytest.param(False, id="its notice not yet posted"),
+])
+async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told_only_once(
+    tmp_path, told,
+):
+    """Weather on; Pro's round 3 is a mystery round with an earlier amendment's notice (message
+    8004) still standing, and is moved to another date, staying a mystery round. Where its own
+    mystery round notice is posted, three days out, its deletion of 8004 having been discarded,
+    nothing is posted or deleted and both stand. Where that notice is not yet posted, ninety days
+    out, a new invalidation notice is posted and then 8004 deleted."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    if told:
+        notice = await _with_its_notice_posted(league, days=3)
+    else:
+        await league.write(
+            "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+    await posted_forecast(league, R3, 4, 8004)
+    before = _forecast_events(league)
+    await _amended(league, scheduled_at=_at(league, days=4 if told else 91))
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert (await _change(league))["state"] == "DONE"
+    if told:
+        assert _forecast_events(league) == before
+        assert await _forecasts(league) == {0: notice, 4: 8004}
+    else:
+        [(kind, replacement), deleted] = _forecast_events(league)
+        assert kind == "send" and deleted == ("delete", 8004)
+        assert await _forecasts(league) == {4: replacement}
+
+
 @pytest.mark.parametrize("which, job, name", [
     pytest.param("replaced", "delete_forecast_part",
                  "deleting the earlier invalidation notice of **Pro**",

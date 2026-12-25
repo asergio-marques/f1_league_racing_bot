@@ -13,7 +13,7 @@ Core arms them, holding no switch and no rule of weather's.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -201,19 +201,25 @@ async def _notice_stands_beside(db: aiosqlite.Connection, rnd: Round) -> bool:
     return await cursor.fetchone() is not None
 
 
-async def _notice_stands_alone(db: aiosqlite.Connection, round_id: int) -> bool:
-    """Whether the invalidation notice is up with no forecast of the round beside it: an earlier
-    amendment's, no updated forecast being out yet. A record of a phase no longer drawn is no
-    forecast beside it: that forecast was withdrawn, and a league admin discarded its
-    deletion."""
+async def _notice_stands_alone(
+    db: aiosqlite.Connection, rnd: Round, changed: Sequence[Sequence[Any]]
+) -> bool:
+    """Whether an earlier amendment's invalidation notice is all that tells the division of *rnd*
+    where its forecasts stand: it is up, no updated forecast being out yet. A record of a phase no
+    longer drawn is no forecast beside it: that forecast was withdrawn, and a league admin
+    discarded its deletion. A mystery round whose own notice is posted, and which stays a mystery
+    round (*changed* names no format), has been told by that notice."""
     cursor = await db.execute(
-        "SELECT phase_number FROM forecast_messages WHERE round_id = ?", (round_id,)
+        "SELECT phase_number FROM forecast_messages WHERE round_id = ?", (rnd.id,)
     )
     standing = {int(row["phase_number"]) for row in await cursor.fetchall()}
-    drawn: Mapping[int, bool] = (await phases_drawn_on(db, [round_id])).get(round_id, {})
-    return INVALIDATION_NOTICE in standing and not any(
-        number in standing and drawn.get(number, False) for number in (1, 2, 3)
+    stays_mystery = rnd.format == RoundFormat.MYSTERY and all(
+        name != "format" for name, _old, _new in changed
     )
+    if INVALIDATION_NOTICE not in standing or (stays_mystery and 0 in standing):
+        return False
+    drawn: Mapping[int, bool] = (await phases_drawn_on(db, [rnd.id])).get(rnd.id, {})
+    return not any(number in standing and drawn.get(number, False) for number in (1, 2, 3))
 
 
 async def round_armed(
@@ -232,7 +238,8 @@ async def round_armed(
     deletion of each withdrawn forecast that was posted, the notice that
     the forecasts no longer stand, and the draw of each phase due at once. The notice is planned
     where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
-    forecast beside it and this one changed something, the new notice replacing it. *kept* is what
+    forecast beside it and this one changed something, the new notice replacing it, save for a
+    mystery round that stays one and whose own notice is posted. *kept* is what
     weather's part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment
     changed (``changed``), and is empty where the save was not made. The horizons are those the
     judgement kept (`windows_kept`), read afresh where it kept none. The phases due are drawn by a
@@ -257,7 +264,7 @@ async def round_armed(
     ) else []
     planned += [PlannedStep(DELETE_FORECAST, {"phase": n}) for n in posted]
     changed = kept.get("changed", [])
-    if posted or (changed and await _notice_stands_alone(db, round_id)):
+    if posted or (changed and await _notice_stands_alone(db, rnd, changed)):
         planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": changed}))
     planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw]
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
