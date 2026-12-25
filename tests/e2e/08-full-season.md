@@ -817,37 +817,49 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       replaces the opening one, which is deleted: a division keeps one sheet, each round's
       replacing the last.
 
-21. **Close the appeals.** **Do:** press **No Changes / Confirm** on the appeals review.
+21. **An appeal upheld in part.** **Do:** press **➕ Add Correction** on the appeals review.
 
-    **Expect:** nothing is finalised yet; the press asks first.
-    - **Reply:** `✅ The approval question is posted in <#<s1-division-1-r1-results id>>.`
-    - **Posts** (submission channel), with **✏️ Make Changes** and **✅ Approve**:
-      `✅ **No corrections staged.** Approve to finalise the round with no correction applied.`
-      The appeals review stands, nothing is posted again in `#d1-results` or `#d1-standings`,
-      and the channel is kept.
-    - **Log:**
-      ```
-      <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 1) | Success
-        posted the approval question: no corrections staged
-      ```
+    **Expect:** the form **Add Correction** opens at once, as step 19's.
 
-    **Do:** press **✅ Approve** on the question.
+    **Do:** choose **Session** `Race` and **Driver** `Rafael Rossi`, fill value `-2s`, description
+    `Appeal upheld in part: only the last lap counted`, justification `Onboard footage of laps 10
+    to 12`; submit.
 
     **Expect:**
-    - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33. Nothing is logged as an error.
+    - **Reply:** `✅ Staged Correction: <@9000000000000000018> (Rafael Rossi) | Race | **-2s**`
+    - **Posts:** the appeals review edited:
+      ```
+      **Staged Corrections (1):**
+      1. <@9000000000000000018> (Rafael Rossi) | Race | **-2s**  ← Remove #1 below
+      ```
+    - **Log:**
+      ```
+      <you> | the “Add Correction” form | Success
+        review: appeals review of round 1 (Division 1)
+        staged: Correction -2s for <@9000000000000000018> in Race
+      ```
+
+    **Then do:** press **✅ Approve** on the appeals review. With a correction staged it approves
+    at once.
+
+    **Expect:**
+    - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, 1 correction applied.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33. Nothing is logged as an error.
     - **Posts**, in this order:
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
         posts are up;
-      - `#d1-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted;
+      - `#d1-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted.
+        In the race Rafael Rossi, now `+7.000`, is still fourth behind Emil Engel's `+6.500`;
       - `#d1-standings`: drivers and teams again, labelled `Final Results`, as in step
-        20;
-      - nothing in `#d1-verdicts`: no correction was staged;
+        20: the correction moves nobody;
+      - `#d1-verdicts`: under a banner of its own, the correction's verdict, Rafael Rossi
+        `2 seconds removed` in the Race, with `India Motorsport` and its badge;
       - the channel `#s1-division-1-r1-results` is **deleted**.
     - **Log:**
       ```
       <you> | APPEALS_REVIEW_APPROVED | Success
         round: 1 (Division 1)
-        corrections: none
+        corrections: 1
+        applied: -2s for <@9000000000000000018> in Race
         old=<JSON>
         new=<JSON>
       ```
@@ -1093,18 +1105,41 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success`, with `  round: 1 (Division 2)` and
       `  penalties: 5`, then the `old=` and `new=` lines.
 
-30. **Do:** press **No Changes / Confirm** on the appeals review.
+30. **Close the appeals with nothing staged.** **Do:** press
+    **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 21 for Division 2: the approval question posted in the submission channel,
-    and nothing finalised yet.
+    **Expect:** nothing is finalised yet; the press asks first.
+    - **Reply:** `✅ The approval question is posted in <#<s1-division-2-r1-results id>>.`
+    - **Posts** (submission channel), with **✏️ Make Changes** and **✅ Approve**:
+      `✅ **No corrections staged.** Approve to finalise the round with no correction applied.`
+      The appeals review stands, nothing is posted again in `#d2-results` or `#d2-standings`,
+      and the channel is kept.
+    - **Log:**
+      ```
+      <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 2) | Success
+        posted the approval question: no corrections staged
+      ```
 
     **Do:** press **✅ Approve** on the question.
 
-    **Expect:** as step 21 for Division 2:
-    no reply where you pressed, and in `#bot-commands` `✅ Round 1 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
-    `Final Results` in `#d2-results` and `#d2-standings`, `Bravo Motorsport` still last on 0; the
-    submission channel deleted; the `APPEALS_REVIEW_APPROVED | Success` line with
-    `round: 1 (Division 2)`.
+    **Expect:**
+    - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33. Nothing is logged as an error.
+    - **Posts**, in this order:
+      - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
+        posts are up;
+      - `#d2-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted;
+      - `#d2-standings`: drivers and teams again, labelled `Final Results`, as in step
+        29, `Bravo Motorsport` still last on 0;
+      - nothing in `#d2-verdicts`: no correction was staged;
+      - the channel `#s1-division-2-r1-results` is **deleted**.
+    - **Log:**
+      ```
+      <you> | APPEALS_REVIEW_APPROVED | Success
+        round: 1 (Division 2)
+        corrections: none
+        old=<JSON>
+        new=<JSON>
+      ```
 
 ### Division 2's clean-ups
 
@@ -1858,12 +1893,12 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
 
 57. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 21, for round 2 of Division 2: the approval question posted in the
+    **Expect:** as step 30, for round 2 of Division 2: the approval question posted in the
     submission channel, and nothing finalised yet.
 
     **Do:** press **✅ Approve** on the question.
 
-    **Expect:** as step 21, for round 2 of Division 2: no reply where you pressed, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    **Expect:** as step 30, for round 2 of Division 2: no reply where you pressed, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     the four results and the standings as `Final Results`; the channel deleted.
 
 ### Division 2's clean-ups
@@ -2217,12 +2252,12 @@ scores it.
 
 71. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 21, for round 3 of Division 1: the approval question posted in the
+    **Expect:** as step 30, for round 3 of Division 1: the approval question posted in the
     submission channel, and nothing finalised yet.
 
     **Do:** press **✅ Approve** on the question.
 
-    **Expect:** as step 21, for round 3 of Division 1: no reply where you pressed, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    **Expect:** as step 30, for round 3 of Division 1: no reply where you pressed, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     `Final Results`; the channel deleted. Division 1 is done: no sanction is judged at the appeals.
 
 ### The auto-sack raised, and a recalculation
@@ -2479,12 +2514,12 @@ of phase 0: the notice of step 62 is the one message in `#d1-weather`.
 
 80. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 21, for round 3 of Division 2: the approval question posted in the
+    **Expect:** as step 30, for round 3 of Division 2: the approval question posted in the
     submission channel, and nothing finalised yet.
 
     **Do:** press **✅ Approve** on the question.
 
-    **Expect:** as step 21, for round 3 of Division 2: no reply where you pressed, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    **Expect:** as step 30, for round 3 of Division 2: no reply where you pressed, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     `Final Results`; the channel deleted. With this, every round of both divisions is final, and
     the season moves on to its **Pending completion** stage of itself: nothing posts and nothing is
     logged for it (no placement was pending to turn down).
@@ -2602,7 +2637,8 @@ paste of step 84 ready before step 83.
     ```
 
     Hiro Hayashi now has the winner's line and the fastest lap; Kevin Keller is second. Rafael
-    Rossi's line is as it was: his five seconds are a decision the round already carries.
+    Rossi's line is as it was: his five seconds, and the two his appeal took off, are decisions the
+    round already carries.
 
     **Expect:**
     - **Posts** (amendment channel): your message marked ⏳, then deleted, with no reply to it;
@@ -2660,25 +2696,14 @@ paste of step 84 ready before step 83.
 
     **Stage 3 of 3 — Appeals.** The appeals the amended sessions already carry are listed below. Approving commits the amendment and rebuilds the division's channels in round order.
 
-    **Staged Corrections:** *(none — click Add Correction to stage one)*
+    **Staged Corrections (1):**
+    1. <@9000000000000000018> (Rafael Rossi) | Race | **-2s**  ← Remove #1 below
     ```
+    The appeal step 21 upheld is still there. There is no attendance warning: nobody is owed a
+    sanction, below.
 
-    **Do:** press **No Changes / Confirm**. With nothing staged it asks first, as on a round's
-    own appeals review.
-
-    **Expect:** nothing is committed yet.
-    - **Reply:** `✅ The approval question is posted in <#<amend channel id>>.`
-    - **Posts** (amendment channel), with **✏️ Make Changes** and **✅ Approve**, and no
-      attendance warning (nobody is owed a sanction, below):
-      `✅ **No corrections staged.** Approve commits the amendment with no correction applied.`
-      Nothing in the league's channels, and the amendment channel is kept.
-    - **Log:**
-      ```
-      <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 1) | Success
-        posted the approval question: no corrections staged
-      ```
-
-    **Do:** press **✅ Approve** on the question.
+    **Do:** press **✅ Approve** on the appeals stage, keeping the appeal. With a correction staged
+    it commits at once.
 
     **Expect:**
     - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is amended: its appeals stage was approved by <you>, and the division's channels are rebuilt in round order.`, or, where something could not be posted, `⚠️ Round 1 (Division 1) is amended: its appeals stage was approved by <you>, but some of it could not be posted:` and what is left; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
@@ -2686,7 +2711,8 @@ paste of step 84 ready before step 83.
       - amendment channel: `🎨 Rebuilding the division's results, standings and verdicts — one moment.`,
         deleted once the rebuild is up;
       - `#d1-verdicts`: Round 1's and then Round 2's verdicts posted again, each under a new
-        banner — Rafael Rossi's +5s; Bruno Bianchi's `5 seconds added` and `5 seconds removed` —
+        banner — Rafael Rossi's `5 seconds added` and `2 seconds removed`; Bruno Bianchi's
+        `5 seconds added` and `5 seconds removed` —
         and the earlier banners and verdicts of both rounds deleted once the rebuild is up, all
         but Round 2's first banner, which heads Pim Prasert's sanction card: the card and that
         banner stand, and so do step 72's Round 3 banner and Pim Prasert's sack card beneath
@@ -2701,8 +2727,8 @@ paste of step 84 ready before step 83.
       - `#d1-results`: **every round of Division 1**, in round order, each session a new picture
         at the bottom of the channel, the old one deleted once its replacement stands: Round 1's
         two, Round 2's four and Round 3's two, each `Final Results`. In Round 1's Race, Hiro
-        Hayashi is first with the fastest lap and Kevin Keller second; Rossi still fourth. The
-        Qualifying is as it was;
+        Hayashi is first with the fastest lap and Kevin Keller second; Rossi still fourth on
+        `+7.000`, his appeal kept. The Qualifying is as it was;
       - `#d1-standings`: then every round's standings, in round order, drivers and teams, each a
         new picture, the old one deleted after it. After Round 1: Hiro Hayashi 35, Kevin Keller 29,
         Emil Engel 24, Rafael Rossi 22, …; teams Delta Racing 37, Foxtrot Motorsport 32, …. After
@@ -2716,6 +2742,7 @@ paste of step 84 ready before step 83.
       <you> | RESULT_AMENDED | Success
         season: 1, division: 'Division 1'
         round: 1, sessions: Race
+        appeals applied: -2s for <@9000000000000000018> in Race
       ```
       `Incomplete` in place of `Success` names what could not be reposted: a failure here.
 
