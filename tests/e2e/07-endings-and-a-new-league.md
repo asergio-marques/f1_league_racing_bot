@@ -89,7 +89,8 @@ every division before it records the season's end (`cancellation_changes`, `seas
    **Expect:**
    - **Reply:** `✅ Season cancelled.`, followed, where a picture drew with notices, by a blank line
      and a `⚠️ **Image notices**` section naming each attendance sheet, standings table and calendar
-     with its notices, and last, after a blank line, the reload notice, the cancellation having swapped `/driver` and `/signup` back:
+     with its notices, and last, after a blank line, the reload notice, the cancellation having
+     swapped `/driver` and `/signup` back:
      ```
      🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
      ```
@@ -352,8 +353,8 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       line `- <fault>` for each follow.
     - **Discord:** every message **of the bot's** is deleted from the channels it posts to, in
       every season: the lineups of `00-base.md` step 33, the cancellation notices, calendars,
-      standings and attendance sheets of step 2, the closed notice in `#signup`, and every line in `#bot-log`. A message of
-      anybody else's is left where it is. No channel is deleted.
+      standings and attendance sheets of step 2, the closed notice in `#signup`, and every line in
+      `#bot-log`. A message of anybody else's is left where it is. No channel is deleted.
     - **Log**, once the clean-up ends, in `#bot-log`, the one message of the bot's left there:
       ```
       <you> | /bot factory-reset | Clean-up finished

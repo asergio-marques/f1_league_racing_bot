@@ -414,14 +414,15 @@ round has started cannot be reached with a round dated years ahead.
 
 Division 2's round 3, which nothing has touched, is cancelled first; then Division 1's round 1,
 whose forecast and call are out. The bot announces nothing of its own, and the calendar is reposted
-with the round covered. No round having been raced, the division's opening classification and opening
-attendance sheet are posted again too, the round's heading veiled. Each enabled module tells a round called off in its own channel, silently
-and mentioning nobody, at the moment its own post would have come: the check-in notice at the
-call's, the forecast note at Phase 1's, or a mystery round's notice's, and the results and standings
-notes at the round's own time. A post already out is replaced at once: the call taken down and the
-check-in notice posted, the forecasts deleted and the forecast note posted, and where the round's
-time has passed, the results and standings notes posted. Under test mode the later notices come
-out through `/test-mode advance` in their turn (core specification, "Announcing a cancellation").
+with the round covered. No round having been raced, the division's opening classification and
+opening attendance sheet are posted again too, the round's heading veiled. Each enabled module tells
+a round called off in its own channel, silently and mentioning nobody, at the moment its own post
+would have come: the check-in notice at the call's, the forecast note at Phase 1's, or a mystery
+round's notice's, and the results and standings notes at the round's own time. A post already out is
+replaced at once: the call taken down and the check-in notice posted, the forecasts deleted and the
+forecast note posted, and where the round's time has passed, the results and standings notes posted.
+Under test mode the later notices come out through `/test-mode advance` in their turn (core
+specification, "Announcing a cancellation").
 
 ### A round nothing has touched
 
@@ -444,11 +445,10 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       - `#d2-standings`: the opening classification again, no round of Division 2 having been
         raced: drivers then teams, all on zero as at the base's approval, the heading of round 3
         veiled in both in the same way; then the approval's two pictures deleted.
-      - Nothing in `#d2-rsvp`, `#d2-weather` or `#d2-results`, and no notice in `#d2-standings`:
-        no call, forecast or result was out for the round, and its start is
-        years away. Its check-in call, Phase 1
-        and start keep their timers to carry the three notices at their own moments; Division 2
-        is cancelled in Part F before any of them comes up, and they are removed with it.
+      - Nothing in `#d2-rsvp`, `#d2-weather` or `#d2-results`, and no notice in `#d2-standings`: no
+        call, forecast or result was out for the round, and its start is years away. Its check-in
+        call, Phase 1 and start keep their timers to carry the three notices at their own moments;
+        Division 2 is cancelled in Part F before any of them comes up, and they are removed with it.
     - **Log:**
       ```
       <you> | /round cancel | Success

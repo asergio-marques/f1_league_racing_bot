@@ -399,9 +399,10 @@ async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(
     tmp_path, opening,
 ):
     """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs, of its latest
-    sheet or, where no round is scored, of its opening sheet, and Discord refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
-    the old sheet (6200) still stands. Once the channel takes posts again, Retry posts the sheet
-    once, as text with no file attached."""
+    sheet or, where no round is scored, of its opening sheet, and Discord refuses every send to the
+    attendance channel (Missing Access): the job stops on Discord, and the old sheet (6200) still
+    stands. Once the channel takes posts again, Retry posts the sheet once, as text with no file
+    attached."""
     import discord
 
     from leaguebot.framework.models.change import StepFailedOnDiscord
