@@ -296,7 +296,6 @@ async def test_every_silent_driver_is_named_not_only_the_first(tmp_path):
     assert f"<@{FULL_TIME_B}>" in body
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the last notice takes the teams in shorthand order")
 async def test_the_last_notice_names_the_silent_drivers_in_seat_order(tmp_path):
     """The one driver of the team Zed, "aardvark Racing", and both full-time drivers of Alpha are
     silent, the driver in Alpha's seat 2 having had their check-in row made before the driver in

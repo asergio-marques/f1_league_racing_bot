@@ -478,12 +478,15 @@ async def clear_check_in_answers_on(db: aiosqlite.Connection, round_id: int) -> 
 
 
 def _seat_order(division_teams: Sequence[Mapping[str, Any]]) -> dict[int, int]:
-    """Each seated driver's place in the order a notice names drivers in: by team shorthand,
-    then seat number, as the division's teams list them. No rule fixes the order; it is kept
-    as the notices have always given it, so that the reads through core's readers change
-    nothing a league sees (`test_the_last_notice_names_the_silent_drivers_in_seat_order`)."""
+    """Each seated driver's place in the order a notice names drivers in: team by team, as core
+    lists a division's teams (`team_order_key`) and the check-in call above the notice does,
+    then by seat number (`test_the_last_notice_names_the_silent_drivers_in_seat_order`)."""
     seats = sorted(
-        (str(team["name"]).lower(), int(seat["seat_number"]), int(seat["driver_profile_id"]))
+        (
+            team_order_key(team["is_reserve"], team["full_name"], team["name"]),
+            int(seat["seat_number"]),
+            int(seat["driver_profile_id"]),
+        )
         for team in division_teams
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
