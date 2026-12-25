@@ -467,7 +467,11 @@ async def test_a_second_press_while_the_confirmation_is_in_hand_is_refused_at_on
     queue, is stopped at its save, or is stopped at a driver's roles after it. Once the first
     confirmation has committed the placements, the season no longer fingerprints as the second
     review saw it; the second press is still told what is true, that one is in hand, and not
-    that the season has changed."""
+    that the season has changed. Refused before the season is compared, it leaves the second
+    review as it was (#940): only the first review's take-down was ever asked, and the second
+    still stands, its button free to be pressed again."""
+    from leaguebot.core.services.seasons.season_review_changes import TAKE_DOWN, standing_review
+
     league = await _league(tmp_path, monkeypatch)
     review, other = await post_mid_season_review(league), await post_mid_season_review(league)
     await _pressed(league, review)
@@ -488,6 +492,11 @@ async def test_a_second_press_while_the_confirmation_is_in_hand_is_refused_at_on
     assert "job #" not in reply(second)
     assert "has changed since this review" not in reply(second)
     assert len(await _confirmations(league)) == 1
+    assert [json.loads(row["payload"])["question_id"]
+            for row in await change_rows(league.db_path)
+            if row["kind"] == TAKE_DOWN] == [review.prompt.id]
+    standing = await standing_review(league.db_path, other.prompt.id)
+    assert standing is not None and standing.press is None
 
     league.grant_fails.clear()
     if first == "waiting":
