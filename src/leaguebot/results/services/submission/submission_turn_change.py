@@ -10,17 +10,17 @@ A league manager's message in a round's open submission channel is marked ⏳ at
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
-answered with its errors, a long list divided between them and each message a job of its own, logged
-as rejected (results spec, Submitting round results) and the session asked for again; so is one whose round was cancelled or whose fastest-lap override is not
-among the finishers, and every paste held back or refused at its save is logged the same way,
-with a `reason:` line (results spec, Submitting round results). An accepted one is held back
-while another round of the division is being amended, or the submission has been closed by a
-cancellation (`settle`), else saved scored by the season's points configuration
-(`save_session`), the channel told so and asked for the next session. The save reads again,
-inside itself, whether a cancellation's save has come since the turn was settled; where it has,
-it saves nothing and the channel is told the round has been cancelled (#439, slice 8). A message
-typed while a turn waits in the channel is turned away at once, with a note and a line in the
-log.
+answered with its errors (a long list is divided between two errors, over several messages, each a
+job of its own), logged as rejected (results spec, Submitting round results) and the session asked
+for again; so is one whose round was cancelled or whose fastest-lap override is not among the
+finishers, and every paste held back or refused at its save is logged the same way, with a `reason:`
+line (results spec, Submitting round results). An accepted one is held back while another round of
+the division is being amended, or the submission has been closed by a cancellation (`settle`), else
+saved scored by the season's points configuration (`save_session`), the channel told so and asked
+for the next session. The save reads again, inside itself, whether a cancellation's save has come
+since the turn was settled; where it has, it saves nothing and the channel is told the round has
+been cancelled (#439, slice 8). A message typed while a turn waits in the channel is turned away at
+once, with a note and a line in the log.
 
 **The points configuration is a second change.** Where the season has several attached, the turn
 posts the picker (`post_config_choice`) and ends, saving nothing; the press asks
