@@ -64,6 +64,7 @@ from tests.support.change_queue import (
     typed_message,
     updated_reply,
 )
+from tests.support.mentions import NOBODY, notified
 from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
@@ -482,11 +483,17 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
     assert await _winner(league) == LEWIS
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#949: a Retry that deletes the channel tells the interaction channel nothing",
+)
 async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment_s_lane(
     tmp_path, monkeypatch,
 ):
     """Alex's Feature Race paste is refused, and Discord refuses to delete the amendment channel.
-    The amendment ending itself, its own lane stops at the deletion; the league lane does not."""
+    The amendment ending itself, its own lane stops at the deletion; the league lane does not. The
+    refusal still stands in the channel, so the interaction channel is told nothing. Discord then
+    allows the deletion and a league manager presses Retry: the channel is deleted, and the
+    interaction channel is told of the refusal once (#949)."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
     league.channel(AMEND_CHANNEL).delete_fails = http_error(
@@ -499,6 +506,35 @@ async def test_a_refused_deletion_after_a_refused_paste_stops_only_the_amendment
     stopped = await stopped_job(league.db_path, LANE)
     assert stopped is not None
     assert not _deleted(league)
+    assert league.bot.interaction_channel.sent == []
+
+    league.channel(AMEND_CHANNEL).delete_fails = None
+    await retry_job(league.bot, lane=LANE)
+
+    assert _deleted(league)
+    assert len(league.bot.interaction_channel.sent) == 1, league.bot.interaction_channel.sent
+    assert "Round 3 (Pro)'s amendment" in _told(league) and "was refused" in _told(league)
+
+
+async def test_a_refused_amendment_s_channel_left_standing_is_not_told_elsewhere(
+    tmp_path, monkeypatch,
+):
+    """Alex's Feature Race paste opens with "FL: <@103>", a driver not in it, and is refused.
+    Discord refuses to delete the amendment channel, and a league admin discards the deletion. The
+    channel stands with the reason in it, so the interaction channel is told nothing (#949)."""
+    league = await _league(tmp_path, monkeypatch)
+    await _ask_open(league)
+    league.channel(AMEND_CHANNEL).delete_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Permissions"
+    )
+    await _type(league, f"FL: <@103>\n{RACE_PASTE}")
+
+    await discard_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert not _deleted(league)
+    assert any("is not in the submitted results" in text for text in _texts(league))
+    assert league.bot.interaction_channel.sent == []
 
 
 async def test_a_restart_leaves_a_refused_deletion_to_the_amendment_s_own_lane(
@@ -748,6 +784,9 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
     assert "RESULT_AMENDED" not in league.log()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#949: the interaction channel is not told stage one was refused",
+)
 async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_ends_the_amendment(
     tmp_path, monkeypatch,
 ):
@@ -756,7 +795,9 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
     kept, Lewis still wins, Max's row and his penalty stand), the refusal naming Max is said in the
     amendment channel and written to the log channel as a refusal, and the amendment ends as a
     refused paste ends it: the drafts dropped, the row closed and the channel deleted. Neither
-    lane is left stopped."""
+    lane is left stopped. The interaction channel is sent one message, notifying nobody: round 3
+    of Pro's amendment by Alex was refused, nothing was changed, to re-run
+    `/results rounds amend`, and the reason naming Max (#949)."""
     league = await _league(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
         [max_row] = await (await db.execute(
@@ -790,6 +831,15 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
     assert "AMEND_STAGE_1" not in league.log()
     assert _deleted(league)
     assert await _rows(league, "SELECT id FROM penalty_records") != []
+    assert len(league.bot.interaction_channel.sent) == 1, league.bot.interaction_channel.sent
+    told = _told(league)
+    assert told.startswith(
+        f"❌ Round 3 (Pro)'s amendment by <@{MEMBER_ID}> was refused, and nothing was changed. "
+        "Re-run `/results rounds amend` to try again. Reason: The corrected classification leaves "
+        f"out <@{MAX}>, who carries a penalty or appeal verdict"
+    ), told
+    allowed = league.bot.interaction_channel.send.await_args.kwargs.get("allowed_mentions")
+    assert notified(allowed) == NOBODY
 
 
 async def test_a_refused_post_of_stage_one_s_refusal_stops_only_the_amendment_s_lane(
