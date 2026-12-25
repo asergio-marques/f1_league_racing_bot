@@ -12,7 +12,10 @@ standings posted. A division whose latest raced round has no standings posted ge
 division with no round raced has only its opening classification: where one stands recorded, the
 job planned is `REDRAW_OPENING_STANDINGS`; a record left with no message, as a later standings
 post under "only the latest" leaves it, plans nothing. Either job comes after the division's
-other module jobs and before its calendar (`after_with_division`).
+other module jobs and before its calendar (`after_with_division`). The opening classification's
+job has a name of its own, its payload naming no round: a round ended as not held drops, by name
+and round, the `REDRAW_STANDINGS` jobs whose round its later-rounds repost posts already
+(`submission_changes`).
 
 `redraw_steps` is signed up to `cancellation_steps` and gives the job itself, `post_standings`'s
 own posting made afresh (`fresh`, so that a stop leaves both messages standing), and the deletion
