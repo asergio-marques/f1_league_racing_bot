@@ -260,7 +260,9 @@ fourth, `notify_forecast`, which posts the cancellation note in place of the dra
    earlier part. That job is the shared standing-post delete under weather's own name and words
    (`DELETE_FORECAST_PART`, from `standing_posts.delete_replaced_step`), so that core's shared step
    names no forecast: a part a league admin discards is worded by weather, whether it was found at a
-   season's end or in an amendment.
+   season's end or in an amendment. The job deletes the last part itself and plans the others only
+   then, so where Discord refuses it every part still stands: its kept result names them all, for a
+   Discard to name each by its link.
 
 **The test-mode flush is weather's job.** `flush_forecasts` plans a `delete_forecast` for each
 forecast or notice test mode posted, so that a refusal of one stops the queue there. Weather hands
@@ -663,7 +665,9 @@ Answers to `architecture.md`, "Errors and failures".
 **What a Discard leaves** of an amendment's weather jobs is worded by weather's `forecast_failure`,
 handed to core's `amendment_step_failure` so that core names none of them; a season's end words its
 deletions with `forecast_kept`, as does the withdrawal's, and a forecast part's with
-`standing_posts.not_deleted`. The deletions a cancellation's notices plan carry `call_target`, by
+`standing_posts.not_deleted`. A forecast posted in parts whose own `delete_forecast` is discarded is
+named with every part, by the `undeleted` and `links` the refused job kept, the keys core's
+`not_notified` reads. The deletions a cancellation's notices plan carry `call_target`, by
 which core names them, and weather words none of those; one the test-mode flush plans is worded by
 `forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
 and the notices' names are the weather specification's "Supersession and cleanup". A replaced
