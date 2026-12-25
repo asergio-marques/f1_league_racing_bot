@@ -441,21 +441,21 @@ The team list is fixed, but a team's role is not.
 25. **Do:** `/team lineup`
 
     **Expect:**
-    - **Reply**, seen by you alone: `**Division 1**`, a line break, `**Division 2**`, with two PNG
-      pictures attached, Division 1's lineup then Division 2's, each as `00-base.md` describes
+    - **Reply**, seen by you alone: two PNG pictures and no text, Division 1's lineup then
+      Division 2's, each headed with its division's name and as `00-base.md` describes
       them at its approval: Division 2's `Bravo Motorsport` with both seats blank and `Charlie GP`
       with one. Where a picture drew with notices, a second reply, to you alone, headed
       `⚠️ **Image notices**`, naming `lineup — Division 1` and `lineup — Division 2` with their
       notices.
     - **Posts:** nothing in `#d1-lineup` or `#d2-lineup`.
-    - **Log:** nothing; it is a view.
+    - **Log:** nothing, it being a view, save each picture's image notices where it drew with any.
 
 26. **A division by its tier, shown to the channel.** **Do:** `/team lineup division:2 public:True`
 
     **Expect:**
-    - **Posts** (`#bot-commands`, public): `**Division 2**`, with Division 2's lineup attached.
+    - **Posts** (`#bot-commands`, public): Division 2's lineup, a picture with no text.
       Any image notices come in a reply to you alone, never in the channel.
-    - **Log:** nothing.
+    - **Log:** nothing, save the picture's image notices where it drew with any.
 
 ---
 
