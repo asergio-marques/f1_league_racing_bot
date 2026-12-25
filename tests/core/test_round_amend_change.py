@@ -2111,7 +2111,8 @@ async def test_a_module_s_job_of_the_amendment_is_named_as_today_when_it_stops_t
     A mystery round's notice owed at once: weather on too, round 3, a mystery round whose notice is
     not given, is brought forward to three days out, so the notice is recorded, then posted.
     The log channel's notice that the queue stopped names the job word for word as it always
-    has."""
+    has, but for the mystery round notice's jobs, which it names as "recording the mystery round
+    notice", never as drawing a phase's forecast."""
     if scenario == "phase 1's forecast superseded at once":
         league, _ = await _drawn_at_once(tmp_path, days=1)
     else:
@@ -3735,11 +3736,12 @@ async def test_each_module_job_left_undone_is_named_in_today_s_words(tmp_path, s
     call's take-down or repost, a forecast's deletion, the invalidation notice, a phase's redraw,
     the reserves' distribution, the call's lock, the reserve announcement, a clean-up of the
     forecasts or of a mystery round's notice, a message's deletion, a forecast's draw or post, a
-    mystery round notice's recording or post, or a part of a forecast left standing. The amendment's outcome reads "Round amended
-    successfully", then, under "Not done", one line per job naming Pro, the thing left undone and
-    what to do about it, word for word as today, a mystery round's notice named as "the mystery
-    round notice", never as a phase; a take-down whose repost is discarded too is named once, by
-    the take-down."""
+    mystery round notice's recording or post, or a part of a forecast left standing. The
+    amendment's outcome reads "Round amended successfully", then, under "Not done", one line per
+    job naming Pro, the thing left undone and what to do about it, word for word as today, but for
+    the planning, recording and post of a mystery round's notice, told in words of their own. Any
+    job of that notice names it as "the mystery round notice", never as a phase; a take-down whose
+    repost is discarded too is named once, by the take-down."""
     from leaguebot.framework.db.database import run_migrations
     from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
     from tests.support.change_queue import league_bot
