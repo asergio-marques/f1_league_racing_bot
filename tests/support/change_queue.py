@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import inspect
 import itertools
 import json
 import sqlite3
@@ -939,16 +938,6 @@ def lapses_at_next_start(asked: Any) -> list[str]:
         )
         for note in notes
     ]
-
-
-def panel_about(about: str) -> dict[str, Any]:
-    """The keyword naming *about*, the thing a one-shot panel decides, as a panel built by hand
-    passes it (#922): none where the panel does not take it, so that a test of what the panel did
-    before it was asked what it is about runs either side of that change."""
-    from leaguebot.framework.services.posting.one_shot_view import OneShotView
-
-    taken = "about" in inspect.signature(OneShotView.__init__).parameters
-    return {"about": about} if taken else {}
 
 
 async def settle_background() -> None:

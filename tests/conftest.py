@@ -449,12 +449,11 @@ def _no_open_panels_carried_over():
     The panel open on each thing is held in memory, by the thing it is about (`one_shot_view.
     _OPEN`), and the tests reuse the same rounds and seasons against databases of their own: a
     panel one test left open would otherwise be closed as replaced by the next test's."""
-    from leaguebot.framework.services.posting import one_shot_view
+    from leaguebot.framework.services.posting.one_shot_view import forget_open_panels
 
-    forget = getattr(one_shot_view, "forget_open_panels", lambda: None)
-    forget()
+    forget_open_panels()
     yield
-    forget()
+    forget_open_panels()
 
 
 @pytest.fixture(autouse=True)

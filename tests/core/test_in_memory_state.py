@@ -28,7 +28,6 @@ from tests.support.change_queue import (
     league_double,
     member,
     member_interaction,
-    panel_about,
     run_queue,
     seed_server,
     settle_background,
@@ -292,7 +291,7 @@ async def test_clearing_a_leagues_state_forgets_the_panels_left_open():
         OneShotView(
             change_queue=MagicMock(ask=AsyncMock(return_value=1)), output_router=router,
             member=member(4242, "Admin"), what="`/round cancel`",
-            lapse_detail="Nothing was changed.", **panel_about("round.cancel:1"),
+            lapse_detail="Nothing was changed.", about="round.cancel:1",
         ).bind(edits[-1])
 
     _open_on_round_1()

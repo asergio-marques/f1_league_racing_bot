@@ -511,7 +511,7 @@ async def test_a_replaced_confirmation_s_line_is_told_to_the_member_who_opened_i
     confirmation, so Admin is told, once, that the log channel failed, and Steward is not; the
     line is kept for later (#922)."""
     from leaguebot.framework.services.posting.one_shot_view import OneShotView
-    from tests.support.change_queue import member, panel_about, settle_background
+    from tests.support.change_queue import member, settle_background
 
     db_path, bot = await _league(tmp_path)
     _refusing_log(bot)
@@ -525,7 +525,7 @@ async def test_a_replaced_confirmation_s_line_is_told_to_the_member_who_opened_i
         OneShotView(
             change_queue=MagicMock(ask=AsyncMock(return_value=1)),
             output_router=bot.output_router, member=interaction.user, what="`/thing do`",
-            lapse_detail="Nothing was changed.", **panel_about("thing.do:7"),
+            lapse_detail="Nothing was changed.", about="thing.do:7",
         ).bind(interaction.edit_original_response)
 
     await asyncio.create_task(command(first))

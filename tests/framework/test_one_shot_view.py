@@ -30,7 +30,7 @@ import pytest
 from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.framework.utils.member_names import member_named
-from tests.support.change_queue import http_error, member, member_interaction, panel_about
+from tests.support.change_queue import http_error, member, member_interaction
 
 WHAT = "`/thing do`"
 DETAIL = "Nothing was changed. Run `/thing do` again to start over."
@@ -69,7 +69,7 @@ def _panel(*, queue: Any = None, router: Any = None, defer_first: bool = False,
         what=WHAT,
         lapse_detail=DETAIL,
         timeout=120,
-        **panel_about(about),
+        about=about,
     )
 
 
@@ -630,7 +630,7 @@ def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
         confirm_label=ACT_LABEL,
         kept_text=KEPT,
         not_done_detail=DETAIL,
-        **panel_about(ABOUT),
+        about=ABOUT,
         **style,
     )
 
@@ -648,7 +648,7 @@ def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
         confirm_label=ACT_LABEL,
         kept_text=KEPT,
         not_done_detail=DETAIL,
-        **panel_about(ABOUT),
+        about=ABOUT,
         **style,
     )
 
