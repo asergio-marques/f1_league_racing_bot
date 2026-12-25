@@ -1,4 +1,5 @@
-"""The live attendance sheet posted again when a round, a division or a season is cancelled (#814).
+"""The live attendance sheet posted again when a round, a division or a season is cancelled (#814),
+the opening sheet included, where no round has been scored yet (#930).
 
 The league is `ongoing_league`'s with attendance on and pictures off: season 3 being raced, Pro (21)
 with its attendance channel 604, its round 1 final and scored, Lewis holding 3 attendance points
@@ -6,7 +7,8 @@ after it, and Pro's sheet standing as message 6200, recorded as its live sheet. 
 the repost inside the cancellation's save (`redraw_on`, signed up to core's `cancellation_notices`
 after its notice) and runs it as a job of its own (`redraw_steps`, signed up to core's
 `cancellation_steps`): the sheet posted anew, the old one deleted after by core's own
-`delete_replaced` job, which attendance does not register again.
+`delete_replaced` job, which attendance does not register again. Where no round is scored the sheet
+standing is the opening one (`_unscored_league`), posted again by a job of its own.
 """
 from __future__ import annotations
 
@@ -28,8 +30,40 @@ from tests.attendance.test_sheet_posting import (
     _sheet_id,
 )
 from tests.support.change_queue import http_error, in_a_job
-from tests.support.season_league import PRO, SEASON_ID, ongoing_league, round_id
+from tests.support.season_league import (
+    LEWIS,
+    PRO,
+    SEASON_ID,
+    ongoing_league,
+    profile_id,
+    round_id,
+)
 from tests.support.switches import answer_switch
+
+
+#: Why each test of the opening sheet's repost fails until it is built.
+OPENING_NOT_REPOSTED = "#930: a cancellation does not post the opening attendance sheet again yet"
+
+
+async def _unscored_league(tmp_path: Any, *, raced: bool = False, **options: Any) -> Any:
+    """`ongoing_league`'s league with attendance on and no round of Pro scored: rounds 1 and 2 are
+    yet to run, or with *raced* round 1 has its results, Lewis first, and Lewis's attendance, its
+    penalties not yet approved. Pro's opening sheet stands as message 6200, recorded as its live
+    sheet."""
+    league = await ongoing_league(tmp_path, attendance=True, **options)
+    await league.write("UPDATE rounds SET status = 'NOT_RUN' WHERE division_id = ?", PRO)
+    if raced:
+        await league.write(
+            "UPDATE rounds SET status = 'AWAITING_REPORT_VERDICTS' WHERE id = ?", ROUND_1)
+        await league.write(
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE')", ROUND_1, PRO)
+        await league.write(
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+            "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, 'FULL_TIME')",
+            ROUND_1, PRO, profile_id(LEWIS))
+    await _old_sheet_standing(league)
+    return league
 
 
 async def _league(tmp_path: Any) -> Any:
@@ -38,16 +72,20 @@ async def _league(tmp_path: Any) -> Any:
     return league
 
 
-async def _league_with_pictures(tmp_path: Any, render: Any) -> Any:
-    """`_league`'s league with the image module on, the attendance picture switched on and its
-    template valid, and the image module's render of the sheet answered by *render*."""
+async def _league_with_pictures(tmp_path: Any, render: Any, *, opening: bool = False) -> Any:
+    """`_league`'s league, or with *opening* `_unscored_league`'s, with the image module on, the
+    attendance picture switched on and its template valid, and the image module's render of the
+    sheet answered by *render*."""
     from leaguebot.image.services.aspects.image_attendance_post import (
         ATTENDANCE_ASPECT,
         ATTENDANCE_TEMPLATE_KEY,
     )
 
-    league = await _scored_league(tmp_path, images=True)
-    await _old_sheet_standing(league)
+    if opening:
+        league = await _unscored_league(tmp_path, images=True)
+    else:
+        league = await _scored_league(tmp_path, images=True)
+        await _old_sheet_standing(league)
     league.bot.image_config_service.get_toggles = AsyncMock(
         return_value={ATTENDANCE_ASPECT: True}
     )
@@ -145,29 +183,59 @@ async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, red
     assert bool(step.payload.get("earlier_post_stands")) is stands
 
 
-@pytest.mark.parametrize("missing", ["a live sheet", "a scored round"])
-async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path, missing):
-    """Pro's round 3 is cancelled where Pro has no live sheet recorded (round 1 scored), or where
-    its sheet is live but no round is scored yet. Attendance hands back nothing: the opening sheet
-    is left as it stands."""
-    if missing == "a live sheet":
-        league = await _scored_league(tmp_path)
-    else:
-        league = await ongoing_league(tmp_path, attendance=True)
-        await _old_sheet_standing(league)
+@pytest.mark.parametrize("scope, stage, raced", [
+    pytest.param(SCOPE_ROUND, None, False, id="round"),
+    pytest.param(SCOPE_DIVISION, None, False, id="division"),
+    pytest.param(SCOPE_SEASON, None, False, id="season"),
+    pytest.param(SCOPE_ROUND, "PENDING_COMPLETION", False, id="round, pending completion"),
+    pytest.param(SCOPE_ROUND, None, True, id="round, round 1 raced and not yet scored"),
+])
+@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
+async def test_each_scope_plans_the_opening_sheet_again_where_no_round_is_scored(
+    tmp_path, scope, stage, raced,
+):
+    """No round of Pro is scored and its opening sheet is live. When round 3, Pro or the season is
+    cancelled, or round 3 with the season pending completion, or round 3 while round 1 has its
+    results but its penalties are not yet approved, attendance hands back one job: Pro's opening
+    sheet posted again, named to core as Pro's attendance sheet. In every case what a league admin
+    who discards it is told is that the earlier post stands, no command posting an opening sheet
+    again."""
+    league = await _unscored_league(tmp_path, raced=raced)
+    if stage is not None:
+        await league.write("UPDATE seasons SET stage = ?", stage)
+
+    [step] = await _planned(league, scope)
+
+    assert (step.name, step.payload) == ("redraw_opening_sheet", {
+        "division_id": PRO, "division_name": "Pro", "picture_target": "attendance sheet",
+        "redo": "the earlier post stands", "earlier_post_stands": True,
+    })
+
+
+async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path):
+    """Pro's round 3 is cancelled where Pro's round 1 is scored but no live sheet is recorded for
+    it. Attendance hands back nothing."""
+    league = await _scored_league(tmp_path)
 
     assert await _planned(league) == ()
 
 
-@pytest.mark.parametrize("attendance_on, due", [
-    pytest.param(True, True, id="attendance on, pictures off"),
-    pytest.param(False, False, id="attendance off"),
+@pytest.mark.parametrize("opening, attendance_on, due", [
+    pytest.param(False, True, True, id="attendance on, pictures off"),
+    pytest.param(False, False, False, id="attendance off"),
+    pytest.param(True, True, True, id="the opening sheet, attendance on, pictures off",
+                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, False, False, id="the opening sheet, attendance off",
+                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
 ])
-async def test_the_repost_drops_itself_only_where_attendance_is_off(tmp_path, attendance_on, due):
-    """Pro's sheet repost is planned, then attendance is switched off, or left on with pictures
-    off, before the queue reaches it. It is still due while attendance is on, pictures or not, and
-    drops itself once attendance is off."""
-    league = await _league(tmp_path)
+async def test_the_repost_drops_itself_only_where_attendance_is_off(
+    tmp_path, opening, attendance_on, due,
+):
+    """Pro's sheet repost is planned, of its latest sheet or, where no round is scored, of its
+    opening sheet; then attendance is switched off, or left on with pictures off, before the queue
+    reaches it. It is still due while attendance is on, pictures or not, and drops itself once
+    attendance is off."""
+    league = await (_unscored_league(tmp_path) if opening else _league(tmp_path))
     [planned] = await _planned(league)
     answer_switch(league.bot.module_service, "attendance", attendance_on)
 
@@ -176,14 +244,22 @@ async def test_the_repost_drops_itself_only_where_attendance_is_off(tmp_path, at
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
-async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_command(tmp_path):
-    """Pro's sheet repost is planned, then Pro's attendance channel is unset before the queue
+@pytest.mark.parametrize("opening", [
+    pytest.param(False, id="the latest sheet"),
+    pytest.param(True, id="the opening sheet",
+                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+])
+async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_command(
+    tmp_path, opening,
+):
+    """Pro's sheet repost is planned, of its latest sheet or, where no round is scored, of its
+    opening sheet; then Pro's attendance channel is unset before the queue
     reaches it. The job stops the queue, as every sheet job does, saying "**Pro** has no
     attendance channel set: set one with `/attendance channel attendance`, then press Retry.",
     and nothing is posted."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
-    league = await _league(tmp_path)
+    league = await (_unscored_league(tmp_path) if opening else _league(tmp_path))
     [planned] = await _planned(league)
     await league.write(
         "UPDATE attendance_division_config SET attendance_channel_id = NULL WHERE division_id = ?",
@@ -236,23 +312,56 @@ async def test_the_repost_replaces_the_live_sheet(tmp_path):
     })]
 
 
+@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
+async def test_the_opening_repost_replaces_the_opening_sheet(tmp_path):
+    """No round of Pro is scored and pictures are off. The repost runs: one message is posted in
+    Pro's attendance channel as text, headed "Attendance — Opening Classification", Lewis (101) and
+    Max (102) on 0 attendance points, while the old opening sheet (6200) still stands. It is
+    recorded as Pro's live sheet, and 6200 is deleted after by a job of its own, which names it to
+    core as Pro's old attendance sheet."""
+    league = await _unscored_league(tmp_path)
+
+    result = await _run(league)
+
+    [(sent, new)] = _sheet_events(league)
+    assert sent == "send"
+    channel = league.channel(SHEET)
+    assert channel.messages[new].content == (
+        "**Attendance — Opening Classification**\n\n"
+        "<@101> — 0 attendance points\n<@102> — 0 attendance points"
+    )
+    assert OLD_SHEET in channel.messages
+    assert str(await _sheet_id(league)) == str(new)
+    assert [(step.name, step.payload) for step in result.then] == [("delete_replaced", {
+        "channel_id": SHEET, "message_id": OLD_SHEET, "what": "attendance sheet",
+        "division_name": "Pro",
+    })]
+
+
+@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
-    """Attendance's cancellation steps are the sheet's repost alone: the old sheet's deletion is
-    core's `delete_replaced`, which core registers for its calendar and attendance does not
-    register again under the same name."""
+    """Attendance's cancellation steps are the two reposts alone, the latest sheet's and the
+    opening sheet's: the old sheet's deletion is core's `delete_replaced`, which core registers for
+    its calendar and attendance does not register again under the same name."""
     league = await _league(tmp_path)
 
-    assert set(_steps(league)) == {"redraw_sheet"}
+    assert set(_steps(league)) == {"redraw_sheet", "redraw_opening_sheet"}
 
 
+@pytest.mark.parametrize("opening", [
+    pytest.param(False, id="the latest sheet"),
+    pytest.param(True, id="the opening sheet",
+                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+])
 @pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT", "DRAWING_FAULT"],
                          ids=["template fault", "converter absent", "the bot's fault"])
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
-    tmp_path, kind,
+    tmp_path, kind, opening,
 ):
     """Pictures are on and season 3 is being cancelled with `/season cancel`. Pro's sheet repost
-    runs and its picture cannot be drawn: the template is at fault, Inkscape is not installed, or
-    the drawing fails inside the bot. The sheet is posted as text, and the job's log line about
+    runs, of its latest sheet or, where no round is scored, of its opening sheet, and its picture
+    cannot be drawn: the template is at fault, Inkscape is not installed, or the drawing fails
+    inside the bot. The sheet is posted as text, and the job's log line about
     the picture says the same whatever the fault, with no word of where it lies: "To put it
     right: nothing does; no command posts the picture again now the season is cancelled, and the
     text attendance sheet stands". It names no sync command and no amendment, both of which a
@@ -263,7 +372,7 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     detail = "the sheet could not be drawn"
     league = await _league_with_pictures(tmp_path, AsyncMock(return_value=RenderOutcome(
         problem=Problem(kind=kind, detail=detail, template_key=ATTENDANCE_TEMPLATE_KEY),
-    )))
+    )), opening=opening)
     [planned] = await _planned(league, SCOPE_SEASON)
     step = _steps(league)[planned.name]
     ctx = dataclasses.replace(
@@ -281,9 +390,16 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     ), line
 
 
-async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
-    """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs and Discord
-    refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
+@pytest.mark.parametrize("opening", [
+    pytest.param(False, id="the latest sheet"),
+    pytest.param(True, id="the opening sheet",
+                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+])
+async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(
+    tmp_path, opening,
+):
+    """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs, of its latest
+    sheet or, where no round is scored, of its opening sheet, and Discord refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
     the old sheet (6200) still stands. Once the channel takes posts again, Retry posts the sheet
     once, as text with no file attached."""
     import discord
@@ -297,7 +413,9 @@ async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp
         picture.write_bytes(b"\x89PNG")
         return RenderOutcome(png_paths=[picture])
 
-    league = await _league_with_pictures(tmp_path, AsyncMock(side_effect=_render))
+    league = await _league_with_pictures(
+        tmp_path, AsyncMock(side_effect=_render), opening=opening,
+    )
     [planned] = await _planned(league)
     step = _steps(league)[planned.name]
     ctx = _ctx(league, planned.payload)
