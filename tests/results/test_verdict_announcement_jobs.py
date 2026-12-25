@@ -142,7 +142,6 @@ def drawn(monkeypatch: Any, tmp_path: Any) -> list[dict[str, Any]]:
     from leaguebot.image.services.aspects.image_verdict_post import VerdictRender
     from leaguebot.image.services.aspects.image_verdict_service import VerdictDrawing
     from leaguebot.image.services.render.image_drawing import ImageDrawing
-    from leaguebot.results.services.review import verdict_announcement_service as vas
 
     png = tmp_path / "verdict.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -166,13 +165,9 @@ def drawn(monkeypatch: Any, tmp_path: Any) -> list[dict[str, Any]]:
     async def _render(_config: Any, _renderer: Any, _drawing: Any, **_kwargs: Any) -> Any:
         return VerdictRender(png=png, notices=[], problem=None)
 
-    async def _team(*_args: Any, **_kwargs: Any) -> str:
-        return "Red Bull"
-
     monkeypatch.setattr(ImageDrawing, "aspect_wanted", _wanted)
     monkeypatch.setattr(image_verdict_post, "build_drawing", _build)
     monkeypatch.setattr(image_verdict_post, "render_verdict", _render)
-    monkeypatch.setattr(vas, "team_name_for_entry", _team)
     return built
 
 
@@ -320,6 +315,79 @@ async def test_no_further_action_is_drawn_as_no_penalty(tmp_path, drawn):
     await run_queue(league.bot)
 
     assert [item["penalty_description"] for item in drawn] == [NO_FURTHER_ACTION]
+
+
+# ---------------------------------------------------------------------------
+# The verdict graphic names the team the driver drove for (#948)
+# ---------------------------------------------------------------------------
+
+
+async def _lewis_stands_in(league: ReviewLeague) -> None:
+    """Lewis is seated in the Reserve team and drove round 3 for team 3001, `RBR` by its shorthand
+    and Oracle Red Bull Racing by its full name, in its Feature Qualifying as in its Feature
+    Race."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE team_instances SET name = 'RBR', full_name = 'Oracle Red Bull Racing' "
+            "WHERE id = 3001"
+        )
+        reserve = await db.execute(
+            "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (?, 'Reserve', 'Reserve', 2, 1)",
+            (DIVISION_ID,),
+        )
+        seat = await db.execute(
+            "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+            "VALUES (?, 1, ?)",
+            (reserve.lastrowid, LEWIS_PROFILE),
+        )
+        await db.execute(
+            "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+            "team_seat_id) VALUES (?, 1, ?, ?)",
+            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+        )
+        qualifying = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status, "
+            "config_name) VALUES (?, ?, 'FEATURE_QUALIFYING', 'ACTIVE', 'Standard')",
+            (ROUND_ID, DIVISION_ID),
+        )
+        await db.execute(
+            "INSERT INTO qualifying_session_results (session_result_id, driver_user_id, "
+            "team_instance_id, finishing_position, best_lap, driver_profile_id) "
+            "VALUES (?, ?, 3001, 1, '1:23.456', ?)",
+            (qualifying.lastrowid, LEWIS, LEWIS_PROFILE),
+        )
+        await db.commit()
+
+
+@pytest.mark.parametrize(("stage", "session"), [
+    pytest.param("reports", SessionType.FEATURE_RACE, id="report-race"),
+    pytest.param("appeals", SessionType.FEATURE_RACE, id="appeal-race"),
+    pytest.param("reports", SessionType.FEATURE_QUALIFYING, id="report-qualifying"),
+])
+async def test_a_verdict_is_drawn_with_the_team_the_driver_drove_for(
+    tmp_path, drawn, stage, session,
+):
+    """Image specification, the verdict graphic: the team is the one the result records, so a
+    reserve standing in is drawn under the team whose car they drove, by its full name and its
+    badge's shorthand, and never under the Reserve team."""
+    verdict = StagedPenalty(
+        driver_user_id=LEWIS, session_type=session, penalty_type="DSQ", penalty_seconds=None,
+        description="Ignored blue flags", justification="Lap 12",
+    )
+    if stage == "reports":
+        league = await review_league(tmp_path)
+        await _lewis_stands_in(league)
+        await _approve_reports(league, [verdict])
+    else:
+        league = await _appeals_league(tmp_path)
+        await _lewis_stands_in(league)
+        await _approve_appeals(league, [verdict])
+    await run_queue(league.bot)
+
+    assert [(item["team_name"], item["team_key"]) for item in drawn] == [
+        ("Oracle Red Bull Racing", "RBR")
+    ]
 
 
 # ---------------------------------------------------------------------------

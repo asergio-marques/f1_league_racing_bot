@@ -390,12 +390,16 @@ async def _forget_banners_on(db: aiosqlite.Connection, message_ids: list[int]) -
 
 
 async def _get_result_context(db_path: str, race_result_id: int | None, qual_result_id: int | None) -> dict:
-    """Return round_number, session_type, format for a race or qualifying result row."""
+    """What an announcement reads off a race or qualifying result row: its round, its session, and
+    the team the driver drove for in it.
+
+    The team is read here rather than off the verdict's record, so that no approval or amendment
+    has to remember to hand it over (#948)."""
     async with get_connection(db_path) as db:
         if race_result_id is not None:
             cursor = await db.execute(
                 """
-                SELECT sr.session_type, sr.round_id
+                SELECT sr.session_type, sr.round_id, rsr.team_instance_id
                 FROM race_session_results rsr
                 JOIN session_results sr ON sr.id = rsr.session_result_id
                 WHERE rsr.id = ?
@@ -405,7 +409,7 @@ async def _get_result_context(db_path: str, race_result_id: int | None, qual_res
         elif qual_result_id is not None:
             cursor = await db.execute(
                 """
-                SELECT sr.session_type, sr.round_id
+                SELECT sr.session_type, sr.round_id, qsr.team_instance_id
                 FROM qualifying_session_results qsr
                 JOIN session_results sr ON sr.id = qsr.session_result_id
                 WHERE qsr.id = ?
@@ -426,6 +430,7 @@ async def _get_result_context(db_path: str, race_result_id: int | None, qual_res
         "format": facts.format.value,
         "round_id": facts.round_id,
         "division_id": facts.division_id,
+        "team_instance_id": row["team_instance_id"],
     }
 
 
@@ -866,8 +871,12 @@ async def announce_verdict(
             ),
             description_text=record.get("description") or NOT_PROVIDED,
             justification_text=record.get("justification") or NOT_PROVIDED,
-            team_name=await team_name_for_entry(db_path, team_id=record.get("team_instance_id")),
-            team_key=await team_key_for_entry(db_path, team_id=record.get("team_instance_id")),
+            team_name=await team_name_for_entry(
+                db_path, team_id=result_ctx["team_instance_id"]
+            ),
+            team_key=await team_key_for_entry(
+                db_path, team_id=result_ctx["team_instance_id"]
+            ),
             as_text=as_text,
         )
     except VerdictRefused as refused:
