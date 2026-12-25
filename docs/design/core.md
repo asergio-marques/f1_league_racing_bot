@@ -216,8 +216,9 @@ orders itself, sort by the same key; the standings, the attendance sheets and th
 distribution's tie-break keep orders of their own. The exception among core's readers is
 `division_team_references`, a look-up that nothing lists as it comes. *Rejected:* a sort in SQL,
 whose `NOCASE` folds only ASCII, so that accented names would stand in another order; the order
-the teams were added, which a manager cannot read a team's place from; and each reader sorting
-for itself, which lets one list be ordered two ways, as a picture and the text it falls back to.
+the teams were added, kept so that no team already drawn would move, which the list being fixed
+while a season has divisions already ensures; and each reader sorting for itself, which lets one
+list be ordered two ways, as a picture and the text it falls back to.
 
 **Core's other private confirmations are shared panels, bar one** (`framework.md`, "Posting to
 Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as
