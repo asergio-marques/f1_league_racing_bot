@@ -136,7 +136,10 @@ def _seat(user_id: int | None, number: int = 1) -> dict:
 
 
 def _team(name: str, seats: list[dict], *, reserve: bool = False) -> dict:
-    return {"id": TEAM_IDS[name], "name": name, "is_reserve": reserve, "seats": seats}
+    return {
+        "id": TEAM_IDS[name], "name": name, "full_name": f"{name} Racing",
+        "is_reserve": reserve, "seats": seats,
+    }
 
 
 def _bot(teams: list[dict], roles: dict[str, int | None]):
@@ -277,11 +280,12 @@ async def test_a_division_with_no_teams_yields_nothing():
 
 
 async def test_every_team_that_can_be_named_carries_its_name():
-    """For the messages that name a driver's team."""
+    """Its full name, not its shorthand, for the messages that name a driver's team."""
     data = await _build(*_standard())
 
     assert data.team_names == {
-        TEAM_IDS["Red"]: "Red", TEAM_IDS["Blue"]: "Blue", TEAM_IDS["Reserves"]: "Reserves",
+        TEAM_IDS["Red"]: "Red Racing", TEAM_IDS["Blue"]: "Blue Racing",
+        TEAM_IDS["Reserves"]: "Reserves Racing",
     }
 
 
