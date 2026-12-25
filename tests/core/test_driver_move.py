@@ -699,7 +699,7 @@ async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, r
             id="a-seat-held-in-the-division-moved-into",
         ),
         pytest.param(
-            None, 101, "Ferrari", None, "⛔ Driver already sits in **Ferrari** in this division.",
+            None, 101, "Ferrari", None, "⛔ Driver already sits in **Scuderia Ferrari** in this division.",
             id="the-team-already-sat-in",
         ),
         pytest.param(

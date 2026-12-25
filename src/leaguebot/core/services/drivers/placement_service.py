@@ -341,7 +341,9 @@ class PlacementService:
                 "and `/driver assign`."
             )
         if from_division_id == to_division_id and source["team_name"] == team_name:
-            raise Refused(f"Driver already sits in **{team_name}** in this division.")
+            raise Refused(
+                f"Driver already sits in **{source['team_full_name']}** in this division."
+            )
         if from_division_id != to_division_id:
             cursor = await db.execute(
                 "SELECT 1 FROM driver_season_assignments "
