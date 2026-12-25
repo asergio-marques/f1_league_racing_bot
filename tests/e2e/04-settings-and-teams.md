@@ -659,6 +659,10 @@ The base's slot outlived Season #1: the cancellation keeps the signup module's s
       its overwrite, the signup module being on (`bot_settings.BASE_ROLE_CHANGED`); on `#hub-2`,
       likewise, `@Stand-in` in `@Members`'s place (`REAPPLY_HUB`).
 
+    Then put it back: `/bot base-role role:@Members`. Restoring the base brings back the bot's
+    settings, not Discord's permissions, so `@Members` would still not see `#signup` in the
+    specs run after this one.
+
 ---
 
 Season #2 is left in configuration, test mode on, and the base's backup still saved and locked.
