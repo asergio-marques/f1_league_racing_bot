@@ -2863,6 +2863,8 @@ async def test_a_forecast_that_will_not_delete_stops_the_completion_and_once_dis
     assert await _status(league) == "COMPLETED"
     assert 9402 not in league.channel(PRO_CH.forecast).messages
     assert 9501 not in league.channel(AM_CH.forecast).messages
+    left = {9400, 9401} if in_parts else {9401}
+    assert {9400, 9401} & set(league.channel(PRO_CH.forecast).messages) == left
     channel = f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}"
     named = (
         "The Phase 1 forecast of round 4, in 2 messages, could not be deleted: delete them by hand "
