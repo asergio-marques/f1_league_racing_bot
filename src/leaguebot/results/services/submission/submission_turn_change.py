@@ -10,17 +10,17 @@ A league manager's message in a round's open submission channel is marked ⏳ at
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
-answered with its errors, logged as rejected (results spec, Submitting round results) and the
-session asked for again; so is one whose round was cancelled or whose fastest-lap override is not
-among the finishers, and every paste held back or refused at its save is logged the same way,
-with a `reason:` line (results spec, Submitting round results). An accepted one is held back
-while another round of the division is being amended, or the submission has been closed by a
-cancellation (`settle`), else saved scored by the season's points configuration
-(`save_session`), the channel told so and asked for the next session. The save reads again,
-inside itself, whether a cancellation's save has come since the turn was settled; where it has,
-it saves nothing and the channel is told the round has been cancelled (#439, slice 8). A message
-typed while a turn waits in the channel is turned away at once, with a note and a line in the
-log.
+answered with its errors (a long list is divided between two errors, over several messages, each a
+job of its own), logged as rejected (results spec, Submitting round results) and the session asked
+for again; so is one whose round was cancelled or whose fastest-lap override is not among the
+finishers, and every paste held back or refused at its save is logged the same way, with a `reason:`
+line (results spec, Submitting round results). An accepted one is held back while another round of
+the division is being amended, or the submission has been closed by a cancellation (`settle`), else
+saved scored by the season's points configuration (`save_session`), the channel told so and asked
+for the next session. The save reads again, inside itself, whether a cancellation's save has come
+since the turn was settled; where it has, it saves nothing and the channel is told the round has
+been cancelled (#439, slice 8). A message typed while a turn waits in the channel is turned away at
+once, with a note and a line in the log.
 
 **The points configuration is a second change.** Where the season has several attached, the turn
 posts the picker (`post_config_choice`) and ends, saving nothing; the press asks
@@ -110,9 +110,9 @@ from leaguebot.results.services.submission.submission_steps import (
     post_step,
     take_down_choice_step,
 )
-from leaguebot.results.utils import results_formatter
+from leaguebot.results.utils import mistake_list, results_formatter
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
-from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.utils.messages import chunk_message
 
 KIND = "results.submission.turn"
 CONFIG_KIND = "results.submission.config"
@@ -477,41 +477,31 @@ def turn_steps(
         )
         if fl_refusal is not None:
             errors.insert(0, fl_refusal)
+        fl_fault = None if fl_override is None else paste_reading.fl_override_fault(
+            lines, fl_override, current_of
+        )
+        fl_mistake = None if fl_fault is None else f"FL override <@{fl_override}> {fl_fault}"
         if errors:
+            if fl_mistake is not None:
+                errors.append(fl_mistake)
+            if len(errors) > 1:
+                errors = [mistake_list.on_one_line(e) for e in errors]
             error_list = "\n".join(f"- {e}" for e in errors)
+            said = f"❌ Validation failed:\n{error_list}\nPlease correct and resubmit."
             return StepResult(
                 result={"refused": "validation"}, lines=(refused(),),
+                # A job per message (#975): a retry never repeats one already posted.
                 then=(
-                    _say(channel_id, f"❌ Validation failed:\n{error_list}\nPlease correct and resubmit."),
+                    *(_say(channel_id, part) for part in chunk_message(said)),
                     again, *clear,
                 ),
             )
-        if fl_override is not None and fl_override not in {r.driver_user_id for r in parsed}:
+        if fl_mistake is not None:
             return StepResult(
                 result={"refused": "fastest lap"},
-                lines=(refused(f"FL override <@{fl_override}> is not in the submitted results"),),
+                lines=(refused(fl_mistake),),
                 then=(
-                    _say(
-                        channel_id,
-                        f"❌ FL override <@{fl_override}> is not in the submitted results. "
-                        "Please correct and resubmit.",
-                    ),
-                    again, *clear,
-                ),
-            )
-        if fl_override is not None and any(
-            r.driver_user_id == fl_override and not has_recorded_lap(r.fastest_lap)
-            for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
-        ):
-            return StepResult(
-                result={"refused": "fastest lap"},
-                lines=(refused(f"FL override <@{fl_override}> has no recorded fastest lap"),),
-                then=(
-                    _say(
-                        channel_id,
-                        f"❌ FL override <@{fl_override}> has no recorded fastest lap. "
-                        "Please correct and resubmit.",
-                    ),
+                    _say(channel_id, f"❌ {fl_mistake}. Please correct and resubmit."),
                     again, *clear,
                 ),
             )

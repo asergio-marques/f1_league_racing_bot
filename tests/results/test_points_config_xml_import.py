@@ -464,7 +464,8 @@ async def test_every_xml_import_refusal_reaches_the_log_channel(
     tmp_path, raw, with_config, enabled, said_
 ):
     """Each refusal answers the manager at once as before, queues and saves nothing, and writes
-    exactly one line in the standard refusal form, its detail as the reason.
+    exactly one line in the standard refusal form, its detail as the reason. A single mistake
+    stays on that line (#975).
 
     A file past 100 KB is refused before it is parsed, since parsing it first is how a wrong
     file becomes a slow failure. An empty file is named as empty, rather than as an XML syntax
@@ -483,9 +484,51 @@ async def test_every_xml_import_refusal_reaches_the_log_channel(
     assert await change_rows(league.db_path) == []
     [line] = await log_lines(league)
     assert line.startswith("⛔ ")
+    assert len(line.splitlines()) == 1, line
     assert "/results config xml-import" in line
     assert f"refused for {NAMED}" in line
     assert said_ in line
+
+
+def _race_xml(positions: list[tuple[str, int]]) -> bytes:
+    """A file giving the Feature Race's *positions*, each its id and points."""
+    rows = "".join(f'<position id="{at}">{points}</position>' for at, points in positions)
+    return f"<config><session><type>Feature Race</type>{rows}</session></config>".encode()
+
+
+@pytest.mark.parametrize("raw, heading, mistakes", [
+    pytest.param(
+        _race_xml([(f"x{n}", 1) for n in range(1, 41)]),
+        "XML parse/validation failed:",
+        [f"[Feature Race] <position id='x{n}'> — id must be a positive integer."
+         for n in range(1, 41)],
+        id="parse",
+    ),
+    pytest.param(
+        _race_xml([(str(n), n) for n in range(1, 42)]),
+        "points ordering validation failed:",
+        [f"Config '{CONFIG}', Feature Race: position {n} ({n} pts) < position {n + 1} ({n + 1} pts)"
+         for n in range(1, 41)],
+        id="ordering",
+    ),
+])
+async def test_a_long_refused_import_logs_each_mistake_whole_on_its_own_line(
+    tmp_path, raw, heading, mistakes,
+):
+    """Admin attaches a file with forty positions whose id is not a number, or with forty-one
+    positions each worth more than the one before: too many mistakes for one Discord message. The
+    log channel gives every one in order, one per line beneath the refusal, each led by "- " and
+    none cut between two messages."""
+    league = await _league(tmp_path)
+
+    await _xml_import_command(league, file=_attachment(raw))
+
+    messages = await log_lines(league)
+    assert len(messages) > 1
+    assert all(len(message) <= 2000 for message in messages)
+    opening, *listed = [line for message in messages for line in message.splitlines()]
+    assert opening.endswith(f"refused for {NAMED} — {heading}"), opening
+    assert listed == [f"- {mistake}" for mistake in mistakes]
 
 
 async def _audit_rows(db_path) -> list[dict]:

@@ -92,6 +92,7 @@ from tests.results.test_results_rounds_amend_gates import (
     _make_cog as _command_cog,
     _make_db as _command_db,
 )
+from tests.support.mentions import NOBODY, notified
 from tests.support.teams import seed_team_instances
 from tests.support.review_league import (
     AMEND_CHANNEL as LEAGUE_AMEND_CHANNEL,
@@ -339,8 +340,8 @@ async def test_a_paste_that_fails_validation_writes_nothing(
 ):
     """Alex's amended Feature Race names a driver (103) outside the division. Once its turn runs,
     nothing is written, Liam still ahead; the amendment channel is told validation errors were
-    found, the log channel carries what failed validation, that 103 held no confirmed seat when the
-    round started (#947) and naming the session as round 3 names it,
+    found, the log channel carries on one line what failed validation, that 103 held no confirmed
+    seat when the round started (#947) and naming the session as round 3 names it,
     "session Race failed validation" on a normal round and "session Feature Race failed
     validation" on a sprint round, never the stored code (#720), and the channel is deleted and
     its row closed. The refusal going with its channel, the interaction channel is sent one
@@ -354,9 +355,9 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     assert await _winner(league) == LIAM
     assert any("validation errors were found" in text for text in _texts(league))
     [refusal] = [line for line in league.bot.log_channel.sent if "failed validation" in line]
-    assert f"session {named} failed validation" in refusal
     assert (
-        "driver `<@103>` held no confirmed seat in this division when the round started."
+        f"session {named} failed validation: Row 1: driver `<@103>` held no confirmed seat in this "
+        "division when the round started."
     ) in refusal
     assert "FEATURE_RACE" not in refusal
     assert _deleted(league)
@@ -369,6 +370,111 @@ async def test_a_paste_that_fails_validation_writes_nothing(
         f"Re-run `/results rounds amend` to try again. Reason: session {named} failed validation: "
     ), told
     assert "<@103> held no confirmed seat in this division when the round started." in told, told
+
+
+def _refusal_lines(messages: list[str]) -> list[str]:
+    """The lines *messages* hold from the one saying a session failed validation, in order, the
+    log channel's notes of a job dropped with the amendment (ℹ️) left out. A line cut between two
+    messages comes back as two."""
+    lines = [line for message in messages if not message.startswith("ℹ️ ")
+             for line in _plain(message).splitlines()]
+    [opening] = [n for n, line in enumerate(lines) if "failed validation" in line]
+    return lines[opening:]
+
+
+#: Twenty-five drivers from outside the division, their positions and times sound, all in one team.
+MANY_OUTSIDERS = "\n".join(
+    f"{n}, <@{200 + n}>, ECH, {'1:30:00.000' if n == 1 else f'+{n}.000'}, 1:20.000, N/A"
+    for n in range(1, 26)
+)
+#: Twenty rows still carrying the two penalty columns an amendment used to take.
+RETIRED_ROWS = [
+    f"{n}, <@{200 + n}>, ECH, {'1:30:00.000' if n == 1 else f'+{n}.000'}, 1:20.000, N/A, N/A, N/A"
+    for n in range(1, 21)
+]
+
+
+@pytest.mark.parametrize("paste, mistakes", [
+    pytest.param(
+        MANY_OUTSIDERS,
+        [
+            *(f"Row {n}: driver <@{200 + n}> held no confirmed seat in this division when the "
+              "round started." for n in range(1, 26)),
+            "Team **Team 3001** has 25 drivers submitted — maximum is 2.",
+        ],
+        id="drivers from outside the division",
+    ),
+    pytest.param(
+        "\n".join(RETIRED_ROWS),
+        [
+            f"Row {n}: Expected 6 comma-separated fields, got 8: `{row}` "
+            f"{paste_reading._RETIRED_SANCTION_COLUMNS}"
+            for n, row in enumerate(RETIRED_ROWS, 1)
+        ],
+        id="the retired penalty columns",
+    ),
+])
+async def test_a_refused_amendment_gives_every_mistake_in_both_channels(
+    tmp_path, monkeypatch, paste, mistakes,
+):
+    """Alex amends round 3's Race with twenty-five drivers from outside the division, all in one
+    team, or with twenty rows still carrying the two retired penalty columns, whose mistakes hold
+    a line break. The list passes one Discord message. Once its turn runs, the log channel and the
+    interaction channel each give every mistake in order, one per line beneath "session Race
+    failed validation:", each whole in one message and led by "- ". The interaction channel's
+    first message still names round 3, Pro and Alex, and none of its messages pings anybody."""
+    league = await _league(tmp_path, monkeypatch)
+    await _ask_open(league)
+
+    await _type(league, paste)
+
+    listed = [f"- {mistake}" for mistake in mistakes]
+    logged = _refusal_lines(league.bot.log_channel.sent)
+    assert logged[0].endswith(" — session Race failed validation:"), logged[0]
+    assert logged[1:] == listed
+    told = league.bot.interaction_channel.sent
+    assert len(told) > 1
+    assert _refusal_lines(told) == [
+        f"❌ Round 3 (Pro)'s amendment by <@{MEMBER_ID}> was refused, and nothing was changed. "
+        "Re-run `/results rounds amend` to try again. Reason: session Race failed validation:",
+        *listed,
+    ]
+    assert all(len(message) <= 2000 for message in [*league.bot.log_channel.sent, *told])
+    for sent in league.bot.interaction_channel.send.await_args_list:
+        assert notified(sent.kwargs.get("allowed_mentions")) == NOBODY
+
+
+@pytest.mark.parametrize("paste, fl_mistake", [
+    pytest.param(
+        f"FL: <@104>\n{OUTSIDER_PASTE}",
+        "- FL override <@104> is not in the submitted results",
+        id="not in the results",
+    ),
+    pytest.param(
+        f"FL: <@{LIAM}>\n1, <@103>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        f"2, <@{LIAM}>, ECH, +5.000, N/A, N/A",
+        f"- FL override <@{LIAM}> has no recorded fastest lap",
+        id="no recorded lap",
+    ),
+])
+async def test_an_amendment_s_fl_mistake_is_listed_last_among_the_others(
+    tmp_path, monkeypatch, paste, fl_mistake,
+):
+    """Alex amends round 3's Race with a driver (103) from outside the division, and an `FL:` line
+    naming a driver (104) who is not in the results, or Liam, whose Fastest Lap is N/A. The one
+    refusal lists both in the log channel and in the interaction channel: the driver from outside
+    first, the `FL:` mistake last, its driver named by mention."""
+    league = await _league(tmp_path, monkeypatch)
+    await _ask_open(league)
+
+    await _type(league, paste)
+
+    for messages in (league.bot.log_channel.sent, league.bot.interaction_channel.sent):
+        _opening, first, last = _refusal_lines(messages)
+        assert first == (
+            "- Row 1: driver <@103> held no confirmed seat in this division when the round started."
+        )
+        assert last.startswith(fl_mistake), last
 
 
 #: The amended Feature Race, Marco ahead, with Marco's Fastest Lap given as N/A.

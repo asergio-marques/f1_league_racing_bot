@@ -65,7 +65,7 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
-from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.results.utils import mistake_list
 from leaguebot.utils.messages import as_written
 from leaguebot.results.services.round_amendment.amend_changes import (
     ARM_LAPSE,
@@ -355,35 +355,33 @@ def turn_steps(
                 ),
             )
 
+        fl_fault = None if fl_override is None else paste_reading.fl_override_fault(
+            lines_raw, fl_override, current_of
+        )
         if errors:
+            if fl_fault is not None:
+                # Last of the list, its driver named by mention as the rest name theirs (#975).
+                errors.append(f"FL override <@{fl_override}> {fl_fault}")
             return refused(
                 "❌ Amendment rejected — validation errors were found. Check the log channel "
                 "for details, then re-run `/results rounds amend`.",
-                f"session {label} failed validation: {'; '.join(errors[:10])}",
+                mistake_list.under_heading(f"session {label} failed validation:", errors),
             )
-        if fl_override is not None:
-            in_paste = fl_override in {r.driver_user_id for r in parsed}
-            no_lap = in_paste and any(
-                r.driver_user_id == fl_override and not has_recorded_lap(r.fastest_lap)
-                for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
-            )
-            if not in_paste or no_lap:
-                guild = await league_guild(ctx.bot)
-                member = None if guild is None else guild.get_member(int(fl_override))
-                name = (
-                    as_written(member.display_name) if member is not None else str(fl_override)
-                )
-                if not in_paste:
-                    return refused(
-                        f"❌ Amendment rejected — FL override **{name}** is not in the submitted "
-                        "results. Re-run `/results rounds amend` to try again.",
-                        f"session {label}: FL override {name} not in submitted results",
-                    )
+        if fl_override is not None and fl_fault is not None:
+            guild = await league_guild(ctx.bot)
+            member = None if guild is None else guild.get_member(int(fl_override))
+            name = as_written(member.display_name) if member is not None else str(fl_override)
+            if fl_fault == paste_reading.FL_NOT_IN_RESULTS:
                 return refused(
-                    f"❌ Amendment rejected — FL override **{name}** has no recorded fastest lap. "
-                    "Re-run `/results rounds amend` to try again.",
-                    f"session {label}: FL override {name} has no recorded fastest lap",
+                    f"❌ Amendment rejected — FL override **{name}** is not in the submitted "
+                    "results. Re-run `/results rounds amend` to try again.",
+                    f"session {label}: FL override {name} not in submitted results",
                 )
+            return refused(
+                f"❌ Amendment rejected — FL override **{name}** has no recorded fastest lap. "
+                "Re-run `/results rounds amend` to try again.",
+                f"session {label}: FL override {name} has no recorded fastest lap",
+            )
 
         if expected.is_qualifying:
             driver_rows = [

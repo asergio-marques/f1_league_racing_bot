@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
+from leaguebot.results.utils.fastest_lap import has_recorded_lap
 from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.core.services.drivers.team_service import TeamService, resolve_team_reference
 from leaguebot.utils.messages import USER_MENTION
@@ -164,7 +165,7 @@ def _validate_qualifying_row_wizard(line: str) -> ParsedQualifyingRow | str:
 
     pos_str, driver_str, team_str, tyre, best_lap, gap = parts
 
-    if not pos_str.isdigit():
+    if not pos_str.isdecimal():
         return f"Position must be a positive integer, got `{pos_str}`"
     position = int(pos_str)
 
@@ -221,7 +222,7 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
 
     pos_str, driver_str, team_str, total_time, fastest_lap, ingame_penalties = parts
 
-    if not pos_str.isdigit():
+    if not pos_str.isdecimal():
         return f"Position must be a positive integer, got `{pos_str}`"
     position = int(pos_str)
 
@@ -336,6 +337,44 @@ def extract_current_fl_override(
     return fl_override, lines, refusal
 
 
+#: What an `FL:` line's driver is refused for, as `fl_override_fault` gives it: the words that
+#: follow "FL override <the driver>".
+FL_NOT_IN_RESULTS = "is not in the submitted results"
+FL_NO_RECORDED_LAP = "has no recorded fastest lap"
+
+
+def fl_override_fault(
+    lines: list[str], fl_driver_id: int, current_of: Mapping[int, int]
+) -> str | None:
+    """What refuses *fl_driver_id* as the `FL:` line's driver in a race paste, or None.
+
+    *lines* are the paste's, the `FL:` line stripped, and are read here with the row validator, so
+    that the mistake can be given beside `validate_submission_block`'s, which returns no row where
+    it returns a mistake (#975). *fl_driver_id* is already the current account, as
+    `extract_current_fl_override` gives it, and each row is moved onto its own by *current_of*.
+
+    A driver is in none of the rows only once every row can be read, an unread row being perhaps
+    theirs. A driver listed twice has a recorded lap where either row does. A paste with no result
+    lines earns neither: it is refused for that alone.
+    """
+    read = [
+        _validate_race_row_wizard(line, is_first=(i == 1))
+        for i, line in enumerate((ln for ln in lines if ln.strip()), start=1)
+    ]
+    if not read:
+        return None
+    theirs = [
+        row for row in read
+        if not isinstance(row, str)
+        and current_of.get(row.driver_user_id, row.driver_user_id) == fl_driver_id
+    ]
+    if not theirs:
+        return None if any(isinstance(row, str) for row in read) else FL_NOT_IN_RESULTS
+    if not any(has_recorded_lap(row.fastest_lap) for row in theirs):
+        return FL_NO_RECORDED_LAP
+    return None
+
+
 _Row = TypeVar("_Row", ParsedQualifyingRow, ParsedRaceRow)
 
 
@@ -380,11 +419,19 @@ def validate_submission_block(
     """Validate all result lines for a session.
 
     Returns a list of parsed rows on success, or a list of error strings on failure.
+
+    **A refusal gives every mistake that can be judged** (#975): a row that cannot be read, or a
+    mistake of one kind, ends no check, and every row that can be read is held to the rest. Two
+    checks wait, since they would otherwise report mistakes that are not there. A missing
+    position is looked for only once every row can be read, an unread row's position being
+    unknown. The finishing or qualifying order is judged only once every row can be read and the
+    positions are sound, the order being read from them.
+
     Checks: field formats; sequential positions from 1; drivers in the round's lineup; valid
     team roles; each driver entered under the team they held (reserves may sub for any team);
-    max 2 drivers per team per session; and, where *other_active_assignments* is given, that
-    no driver disagrees with another ACTIVE session of the same round about which team they
-    raced for.
+    max 2 drivers per team per session, a driver listed twice counting once; and, where
+    *other_active_assignments* is given, that no driver disagrees with another ACTIVE session of
+    the same round about which team they raced for.
 
     *division_driver_ids*, *driver_team_map* and *reserve_driver_ids* are the lineup the round
     started with, never the seats held now, and the refusals of a driver say so, naming a team
@@ -435,25 +482,25 @@ def validate_submission_block(
                 race_rows.append(race)
     parsed_rows: list[ParsedQualifyingRow | ParsedRaceRow] = [*qualifying_rows, *race_rows]
 
-    if errors:
-        return errors
+    # An unread row leaves its position unknown, so no position is then called missing.
+    every_row_read = not errors
 
     if current_of:
         for row in parsed_rows:
             row.driver_user_id = current_of.get(row.driver_user_id, row.driver_user_id)
 
     # Positions must be contiguous from 1
-    positions = sorted(r.position for r in parsed_rows)
-    for expected, actual in enumerate(positions, start=1):
-        if actual != expected:
-            errors.append(
-                f"Position gap: expected position {expected}, got {actual}. "
-                "All positions must be sequential starting from 1."
-            )
-            break
-
-    if errors:
-        return errors
+    positions_sound = every_row_read
+    if every_row_read:
+        positions = sorted(r.position for r in parsed_rows)
+        for expected, actual in enumerate(positions, start=1):
+            if actual != expected:
+                errors.append(
+                    f"Position gap: expected position {expected}, got {actual}. "
+                    "All positions must be sequential starting from 1."
+                )
+                positions_sound = False
+                break
 
     # Each driver must appear exactly once
     seen_driver_ids: set[int] = set()
@@ -464,9 +511,6 @@ def validate_submission_block(
                 "appears more than once in this submission."
             )
         seen_driver_ids.add(row.driver_user_id)
-
-    if errors:
-        return errors
 
     # Each driver must have held a seat in the division when the round started
     for row in parsed_rows:
@@ -543,25 +587,20 @@ def validate_submission_block(
                 )
 
     # Max 2 drivers per team (counting reserve subs)
-    team_driver_counts: dict[int, int] = {}
+    team_drivers: dict[int, set[int]] = {}
     for row in parsed_rows:
         if row.team_instance_id is not None:
-            team_driver_counts[row.team_instance_id] = (
-                team_driver_counts.get(row.team_instance_id, 0) + 1
-            )
-    for team, count in team_driver_counts.items():
-        if count > 2:
+            team_drivers.setdefault(row.team_instance_id, set()).add(row.driver_user_id)
+    for team, drivers in team_drivers.items():
+        if len(drivers) > 2:
             errors.append(
-                f"Team {_team(team)} has {count} drivers submitted — maximum is 2."
+                f"Team {_team(team)} has {len(drivers)} drivers submitted — maximum is 2."
             )
-
-    if errors:
-        return errors
 
     # Race ordering: positions must respect time-type hierarchy.
     # Lead-lap times (abs/delta) → lapped drivers (lap gap) → non-finishers (DNS/DNF/DSQ).
     # A lower position number must never have a higher category than a subsequent driver.
-    if not is_qualifying:
+    if positions_sound and not is_qualifying:
         def _race_time_category(row: "ParsedRaceRow") -> int:
             # A postrace/appeal DSQ puts the driver in the DSQ group
             # regardless of what total_time says.
@@ -610,12 +649,9 @@ def validate_submission_block(
                         break
                     prev_lap_count = lap_count
 
-    if errors:
-        return errors
-
     # Qualifying ordering: CLASSIFIED → DNF → DNS → DSQ
     # Uses derived outcome so penalty-field DSQ is handled correctly.
-    if is_qualifying:
+    if positions_sound and is_qualifying:
         def _qual_outcome_category(row: "ParsedQualifyingRow") -> int:
             # 0=CLASSIFIED, 1=DNF, 2=DNS, 3=DSQ
             if row.outcome == OutcomeModifier.DSQ:

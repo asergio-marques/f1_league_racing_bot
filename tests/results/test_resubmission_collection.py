@@ -35,6 +35,7 @@ from leaguebot.results.services.submission import result_submission_service, pas
 from leaguebot.results.services.submission.result_submission_service import get_sessions_for_format
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
 from tests.results.test_resubmission_changes import (
+    QUALIFYING,
     QUALIFYING_TYPE,
     RACE_PASTE,
     RACE_TYPE,
@@ -60,6 +61,7 @@ from tests.support.change_queue import (
     queued_log_lines,
     retry_job,
     run_queue,
+    stopped_job,
     tier_member,
     updated_reply,
 )
@@ -188,6 +190,38 @@ async def test_a_refused_paste_is_answered_and_the_session_asked_again(
     assert [session for session, _status in await _sessions(league)] == [
         QUALIFYING_TYPE.value, RACE_TYPE.value,
     ]
+
+
+async def test_a_resubmission_s_long_refusal_gives_every_mistake_and_asks_again(
+    tmp_path, monkeypatch,
+):
+    """Alex resubmits round 3 and types a qualifying whose first row is short of its last field and
+    whose other twenty-five drivers are from outside the division, all under ECH. Discord refuses a
+    message over 2,000 characters. The refusal arrives over several, giving every mistake in order,
+    each whole on one line, and no missing position. Nothing is drafted, the queue is not stopped,
+    and Qualifying is asked for again."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    league.channel(SUBMISSION_CHANNEL).fail_when = lambda content, _kwargs: len(content) > 2000
+    already = len(_texts(league))
+    short = "1, <@101>, ECH, Soft, 1:19.000"
+    outsiders = [f"{n}, <@{200 + n}>, ECH, Soft, 1:19.{n:03d}, +0.{n:03d}" for n in range(2, 27)]
+
+    await _type(league, "\n".join([short, *outsiders]))
+
+    assert await stopped_job(league.db_path) is None
+    *refusal, asked = _texts(league)[already:]
+    assert len(refusal) > 1
+    assert [line for post in refusal for line in post.splitlines()] == [
+        "❌ Validation failed:",
+        f"- Row 1: Expected 6 comma-separated fields, got 5: `{short}`",
+        *(f"- Row {n}: driver <@{200 + n}> held no confirmed seat in this division when the round "
+          "started." for n in range(2, 27)),
+        "- Team **Team 3001** has 25 drivers submitted — maximum is 2.",
+        "Please correct and resubmit.",
+    ]
+    assert asked.startswith(f"📋 Submit **{QUALIFYING}** results")
+    assert await _drafts(league) == []
 
 
 async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path, monkeypatch):

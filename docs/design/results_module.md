@@ -288,15 +288,19 @@ start-up step stands for a function of results' services.
 docstring says), `fastest_lap` (who set the fastest lap, held once for scoring and for the
 posted results), `points_ordering` (the ordering rule, held once for its four callers),
 `tyre_compound` (the compounds a session's rows name, which the image module's preview takes through
-`PreviewSources`) and `xml_import`. `fastest_lap` lives in `utils` because the table formatter
-may not import a service. Scoring compares every row and the posted holder only the rows of
-drivers who started and were not disqualified (results specification, "After submission of
-results" and "Sprint Race and Feature Race"). `results/models/` holds plain data: a session's result, a points
-configuration, a standings snapshot, the amendment mode's state, `PointsChanged` (what a points
-amendment changes: read by the review's diff, and formed by its approval, from one comparison),
-`RecoveryFailed` (below, "Errors and failures"), `StandingsKept` (`standings_kept.py`, whether a
-standings channel keeps every round's standings or only the latest, tied to its column's `CHECK`),
-and `SWITCH_KEY` (`switch.py`), the key results' switch is read by.
+`PreviewSources`), `mistake_list` (a refusal's mistakes set out under a heading, one to a line
+where there are several, so that a long list divides only between them, unless one is longer than a
+message by itself: an amendment's refusal and the points import's log line use it, and a
+submission's refusal its putting of a mistake on one line) and `xml_import`. `fastest_lap` lives in
+`utils` because the table formatter may not import a service. Scoring compares every row and the
+posted holder only the rows of drivers who started and were not disqualified (results
+specification, "After submission of results" and "Sprint Race and Feature Race"). `results/models/`
+holds plain data: a session's result, a points configuration, a standings snapshot, the amendment
+mode's state, `PointsChanged` (what a points amendment changes: read by the review's diff, and
+formed by its approval, from one comparison), `RecoveryFailed` (below, "Errors and failures"),
+`StandingsKept` (`standings_kept.py`, whether a standings channel keeps every round's standings or
+only the latest, tied to its column's `CHECK`), and `SWITCH_KEY` (`switch.py`), the key results'
+switch is read by.
 
 ---
 
@@ -1152,6 +1156,7 @@ Each is stated where it lives and pinned by the test named.
 | Constraint | Stated in | Pinned by |
 |---|---|---|
 | Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `track_fastest_lap_holder_id`'s docstring, beside `fastest_lap`'s module docstring | `test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on` (scoring), `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case, the posted holder) |
+| No mistake in a results paste ends its checking: a check waits only where it would report a mistake that is not there, the `FL:` line's "not in the results" among them (results specification, "Submitting round results") | `validate_submission_block`'s and `fl_override_fault`'s docstrings | `test_a_badly_written_row_hides_no_mistake_of_the_others`, `test_a_repeated_driver_hides_nothing_and_counts_once_in_their_team`, `test_a_missing_position_holds_back_only_the_order`, `test_a_wrong_order_is_given_beside_a_seat_mistake`, `test_the_fl_line_s_mistake_is_listed_last_among_the_others` (its unreadable-row cases) |
 | A paste is judged by the lineup its round started with, never by the seats held now | `_build_division_validation_data`'s docstring | `test_a_first_submission_accepts_a_driver_seated_as_the_round_started`, `test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold`, `test_an_amendment_accepts_a_driver_seated_as_the_round_started` |
 | The lineup is saved with the round's start, and an opening run again by a restart records nothing | the comment in `submission_open_change`'s `start_round` | `test_starting_a_round_records_its_lineup_in_the_same_save`, `test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone` |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |

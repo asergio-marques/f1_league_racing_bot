@@ -40,6 +40,7 @@ from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED, SAV
 from leaguebot.framework.utils.log_lines import NOT_SET, refuse, replaced
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.utils import mistake_list
 from leaguebot.results.services.publishing import results_post_service
 from leaguebot.results.services.points import points_config_service, season_points_service
 from leaguebot.results.services.points.points_config_service import (
@@ -768,7 +769,7 @@ async def run_xml_import(
             interaction,
             f"❌ XML parse/validation failed:\n{error_text}",
             what=what,
-            reason=f"XML parse/validation failed: {'; '.join(exc.errors)}",
+            reason=mistake_list.under_heading("XML parse/validation failed:", exc.errors),
         )
         return
 
@@ -780,7 +781,7 @@ async def run_xml_import(
             interaction,
             f"❌ Points ordering validation failed:\n{error_text}",
             what=what,
-            reason=f"points ordering validation failed: {'; '.join(mono_errors)}",
+            reason=mistake_list.under_heading("points ordering validation failed:", mono_errors),
         )
         return
 
