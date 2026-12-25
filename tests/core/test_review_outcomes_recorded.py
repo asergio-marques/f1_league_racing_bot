@@ -563,8 +563,12 @@ async def test_a_press_after_the_five_minutes_confirms_nothing(
     deletes and posts nothing in the channel. Alex is answered privately that nothing has been
     approved (or confirmed) because the review's five minutes are up, and the log holds exactly
     one line, the refusal of his press.
+
+    Once the queue runs, Q, R1 and R2 are deleted and one notice posted, pinging Alex and saying
+    his review has expired, for its time did run out; the log still holds the one refusal and no
+    lapse beside it.
     """
-    from tests.support.change_queue import acknowledgement
+    from tests.support.change_queue import acknowledgement, run_queue
 
     env = await _standing(tmp_path, review)
     env.clock.advance(minutes=5, seconds=1)
@@ -582,6 +586,16 @@ async def test_a_press_after_the_five_minutes_confirms_nothing(
     lines = _queue_lines(env)
     assert len(lines) == 1, lines
     assert lines[0].startswith("⛔ ") and " refused for Alex (<@4242>) — " in lines[0], lines
+
+    await run_queue(env.bot)
+
+    assert {m.id for m in env.channel.deleted} == {env.channel.q.id, env.channel.r1.id,
+                                                   env.channel.r2.id}
+    [notice] = env.channel.sent
+    assert "<@4242> your review has expired" in notice
+    assert f"`{review}`" in notice
+    assert _lines(env, "⛔ ") == lines, _queue_lines(env)
+    assert _lines(env, "⌛ ") == [], _queue_lines(env)
 
 
 @pytest.mark.parametrize("kind,label,review,helper,verb", _BUTTONS)
