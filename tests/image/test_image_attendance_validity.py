@@ -252,7 +252,7 @@ def test_an_assignment_past_the_row_ceiling_is_refused_naming_the_counts():
     problem = row_capacity_problem(SHEET, root, 11)
     assert problem is not None
     assert "11" in problem and "10" in problem
-    assert SHEET in problem
+    assert "the attendance sheet template" in problem and SHEET not in problem
 
 
 def test_the_ceiling_is_silent_for_a_template_that_cannot_be_counted():

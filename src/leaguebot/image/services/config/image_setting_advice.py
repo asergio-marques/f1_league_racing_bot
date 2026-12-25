@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from leaguebot.image.models.image_constants import LIVE_POSTING_ASPECTS
+from leaguebot.image.models.image_constants import LIVE_POSTING_ASPECTS, template_words
 from leaguebot.image.utils.svg_document import off_the_loop
 
 if TYPE_CHECKING:
@@ -230,7 +230,7 @@ async def colour_shortfall_lines(validity: "ImageValidityService", enable: bool)
             lines.append("⚠️ These are wanted before your graphics will draw:")
             for template_key in sorted(shortfall):
                 for line in shortfall[template_key]:
-                    lines.append(f"- `{template_key}` — {line}")
+                    lines.append(f"- {template_words(template_key)} — {line}")
         else:
             lines.append("Every colour slot your templates mark is set for every tier.")
     else:

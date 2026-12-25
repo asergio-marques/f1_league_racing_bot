@@ -1133,13 +1133,13 @@ async def test_a_broken_template_of_a_switched_on_output_withholds_approval(db_p
 async def test_a_tier_colour_shortfall_withholds_approval(db_path):
     cog = _cog(db_path, images=True)
     cog.bot.image_drawing.colour_shortfall_problems.return_value = [
-        "`calendar_template` — `accent` is not set for **Pro**"
+        "the calendar template — `accent` is not set for **Pro**"
     ]
 
     messages = await _review(cog, _interaction())
 
     assert not _offered(cog)
-    assert "Tier colour: `calendar_template` — `accent` is not set for **Pro**" in _private(
+    assert "Tier colour: the calendar template — `accent` is not set for **Pro**" in _private(
         messages
     )
 

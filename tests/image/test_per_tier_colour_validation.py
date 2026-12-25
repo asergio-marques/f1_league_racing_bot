@@ -235,7 +235,7 @@ async def test_the_aspect_toggle_passes_the_shortfall_through(monkeypatch):
         "calendar", config=config, validity=validity
     )
     assert reasons == [
-        "`calendar_template` needs a per-tier colour: `accent` is not set for **Division 1**. "
+        "the calendar template needs a per-tier colour: `accent` is not set for **Division 1**. "
         "Set it with `/images config per-tier-set-colour`."
     ]
     validity.colour_shortfall.assert_awaited()

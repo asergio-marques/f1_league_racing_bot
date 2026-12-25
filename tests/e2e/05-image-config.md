@@ -654,8 +654,8 @@ per-tier colours are off. The next restore clears it.
       ✅ Per-tier colours are now **on**.
 
       ⚠️ These are wanted before your graphics will draw:
-      - `calendar_template` — `accent` is not set for **Division 1**
-      - `calendar_template` — `accent` is not set for **Division 2**
+      - the calendar template — `accent` is not set for **Division 1**
+      - the calendar template — `accent` is not set for **Division 2**
       ```
     - **Log:**
       ```

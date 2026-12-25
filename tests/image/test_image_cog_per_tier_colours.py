@@ -167,14 +167,16 @@ def _not_asked(asked) -> None:
 
 async def test_turning_it_on_reports_what_is_still_wanted(tmp_path):
     """The moment the shortfall becomes real is the moment to say so: read once the colour
-    setting is saved."""
+    setting is saved. The line names the drawing in the league's words, never by its key."""
     league = await _league(tmp_path, shortfall=WANTED)
 
     asked = await _toggle(league, True)
 
     _acknowledged(asked)
     reply = asked.said[-1]
-    assert "accent" in reply and "Division 1" in reply and "calendar_template" in reply, reply
+    line = "- the calendar template — `accent` is not set for **Division 1**"
+    assert line in reply.splitlines(), reply
+    assert "calendar_template" not in reply, reply
 
 
 async def test_turning_it_on_with_everything_set_says_so(tmp_path):
