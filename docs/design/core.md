@@ -1133,8 +1133,8 @@ roster's removal), and a merge leaves a single nationality.
 connection (`DriverService.reassign_judged_on`), then writes; where the new account is another
 driver's current one, the two profiles merge (`DriverService._merge`), the modules re-pointing their
 rows through `profiles_merged` first. Core's own rows move before the absorbed profile is deleted, a
-round's lineup among them, which the delete would otherwise cascade away. Role moves, the modules' jobs (`driver_account_changed`) and
-the portrait's discard follow the save as jobs of their own.
+round's lineup among them, which the delete would otherwise cascade away. Role moves, the modules'
+jobs (`driver_account_changed`) and the portrait's discard follow the save as jobs of their own.
 
 **Whether the league runs with reserves is one rule, read in one place** (core specification,
 "Running without reserves"). `TeamRoleService.runs_reserves_on` answers it from the Reserve team's

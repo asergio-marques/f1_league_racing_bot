@@ -585,17 +585,17 @@ test mode this job is not armed at all, so there a restart alone takes the new l
 
 **A round called off keeps this timer** (core's `RoundJobs.kept_kinds`, marked by results' wiring),
 and its handler asks `results.round.cancelled_notice` in place of the opening, under the same
-test-mode rule: a start before the bot came up, under test mode, is left to advance. The notes are
-a change of their own, on the league lane and keyed by round, and not a branch of the opening,
-which cannot be discarded, as does not suit a notice. The
-change's check drops it once the round is not called off, its division is cancelled, its season is
-completed or cancelled, results is off, or a note of the round is recorded. Where the start has
-passed at the cancellation, the cancellation plans the same two notes at once, since no timer of
-the start is left to post them, and advance finds them recorded (`pending_steps`' `with_notes`).
-When advance offers the step is the core specification's "Test mode"; `pending_steps` reads it
-from the notes recorded and the division's two channels (`_with_a_note_channel`), because a note
-never posted leaves no record, and without the channels a division with neither would be offered
-the step on every advance and hold up the rounds behind it.
+test-mode rule: a start before the bot came up, under test mode, is left to advance. The notes are a
+change of their own, on the league lane and keyed by round, and not a branch of the opening, which
+cannot be discarded, whereas a notice should be. The change's check drops it once the round is not
+called off, its division is cancelled, its season is completed or cancelled, results is off, or a
+note of the round is recorded. Where the start has passed at the cancellation, the cancellation
+plans the same two notes at once, since no timer of the start is left to post them, and advance
+finds them recorded (`pending_steps`' `with_notes`). When advance offers the step is the core
+specification's "Test mode"; `pending_steps` reads it from the notes recorded and the division's two
+channels (`_with_a_note_channel`), because a note never posted leaves no record, and without the
+channels a division with neither would be offered the step on every advance and hold up the rounds
+behind it.
 
 **Results answers the submission for every round, whatever its switch,** on the leads read and on
 the round armed again, since it is the round's one way off Not run and its handler moves a round on
