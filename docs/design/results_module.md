@@ -481,12 +481,11 @@ Each file's docstring holds its change's check, its jobs and the reason for each
 ### What a paste is judged by
 
 First submissions, resubmissions and amendments all judge a paste by the lineup its round started
-with (core's `get_round_lineup`, read by `paste_reading`): a driver full-time then under that team,
-a reserve then under any. A team's role is still read as it stands at the paste, a team with none
-being left out. *Rejected:* the seats held now, which refuse a driver sacked, released or moved
-since the round was raced, so that the round could no longer be corrected. *Rejected:* the
-attendance record, which a league need not keep, names no full-time driver's team, and settles at
-the check-in deadline rather than at the round's start.
+with (core's `get_round_lineup`, read by `paste_reading`), as the results specification's
+"Submitting round results" asks. *Rejected:* the seats held now, which refuse a driver sacked,
+released or moved since the round was raced, so that the round could no longer be corrected.
+*Rejected:* the attendance record, which a league need not keep, names no full-time driver's team,
+and settles at the check-in deadline rather than at the round's start.
 
 ### The two stages of a round's review
 
