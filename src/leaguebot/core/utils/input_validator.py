@@ -237,7 +237,7 @@ def _strip_markup(text: str) -> str:
 
 
 def _tidy(text: str) -> str:
-    """Close the gap a removal leaves: ``Max  Racer`` reads ``Max Racer``."""
+    """Close the gap a removal leaves: ``Marco  Racer`` reads ``Marco Racer``."""
     lines = [_SPACES_RE.sub(" ", line).strip() for line in text.split("\n")]
     return "\n".join(lines).strip()
 

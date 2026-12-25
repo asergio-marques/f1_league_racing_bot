@@ -219,7 +219,7 @@ class Accepted:
 class PickedMember:
     """What `judge_button` is told of the member a driver picked as their preferred teammate, as
     they stand when the pick is judged. *display_name* and *username* are what is kept of them,
-    "Lewis (lewis44)"; *holds_base_role* says they hold the league's base role, which decides who
+    "Liam (liam44)"; *holds_base_role* says they hold the league's base role, which decides who
     may be picked, and *is_driver* that they are the driver picking."""
 
     display_name: str
