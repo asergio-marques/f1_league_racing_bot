@@ -37,7 +37,7 @@
        - Nothing may be drawn below the last row. A footer, a legend, a mark of
          authorship: whatever stands there is on the graphic of a 12-round
          division and gone from the graphic of a five-round one. This template
-         carries no footer for that reason, alone among the eleven.
+         carries no footer for that reason.
        - No rule may run the height of the table, and no card may span two rows.
          Either is severed in mid-air by the cut.
        - A card's border stays inside the card. A border is drawn half to each side
@@ -50,7 +50,7 @@
        the widest of the three fonts this file may be rendered in and a column
        tuned to the narrowest overflows on somebody else's machine. Half the
        canvas is a harder budget than the whole of it, so a card gives the grand
-       prix name 430 px at 16 px, the circuit 220 px at 12 px and the country
+       prix name 442 px at 22 px, the circuit 220 px at 12 px and the country
        130 px, each over two lines rather than one, so those budgets are roughly
        doubled in characters. Each stops short of what stands beside it: the grand
        prix name of the flag slot, the circuit of the country, and the country of
@@ -60,7 +60,7 @@
        The circuit map and the flag bookend the text, each standing the full height
        of the two text rows between them: the map 68 x 68 at the left, the flag
        102 x 68 at the right. The round label, its number, the format and the date
-       are all set at the grand prix name's own 16 px for legibility, which is what
+       are all set at 16 px for legibility, which is what
        the card was made taller to carry; the date is anchored to the flag's right
        edge rather than to the time's, the flag standing below it. Their aspects are fixed at 1:1 and 3:2 by Principle
        XIV.6 and may not be changed to suit the card; the card was widened to suit
