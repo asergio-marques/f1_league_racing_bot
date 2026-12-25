@@ -586,10 +586,6 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
             "cancelled",
             "Nothing was approved or saved from this question.",
             id="cancelled",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#979: the backup question's closing words still claim how things stand",
-            ),
         ),
         pytest.param(
             "replaced", REPLACED_PANEL, id="replaced",
@@ -643,9 +639,6 @@ async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standi
     assert await _prompt_rows(cog) == 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the backup question's closing words still claim how things stand"
-)
 async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
     tmp_path, monkeypatch
 ):

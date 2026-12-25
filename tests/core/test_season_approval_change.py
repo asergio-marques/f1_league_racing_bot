@@ -622,9 +622,6 @@ async def test_the_backup_question_is_put_after_every_gate_and_before_the_approv
     assert (await _approval(league))["state"] == "QUEUED"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the backup question's closing words still claim how things stand"
-)
 async def test_cancelling_at_the_backup_question_asks_nothing(tmp_path, monkeypatch):
     league = await _league_for(tmp_path, monkeypatch, test_mode=True)
 

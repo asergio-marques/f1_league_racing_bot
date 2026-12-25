@@ -360,9 +360,6 @@ async def test_a_decided_question_lets_the_approval_go_on(answer):
     assert await _offer(cog, _interaction(), answer=answer) is True
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the backup question's closing words still claim how things stand"
-)
 async def test_cancelling_stops_the_approval():
     """Cancel stops the approval, and the question itself says it was cancelled and that
     nothing was approved or saved from it, with no buttons left; no separate reply follows it
@@ -502,8 +499,7 @@ async def test_cancelling_is_distinguishable_from_declining_the_backup():
 @pytest.mark.parametrize(("name", "said"), [
     ("save", SAVING),
     ("skip", SKIPPING),
-    pytest.param("cancel", CANCELLED, marks=pytest.mark.xfail(
-        strict=True, reason="#979: the backup question's closing words still claim how things stand")),
+    pytest.param("cancel", CANCELLED),
 ], ids=["save", "skip", "cancel"])
 async def test_every_button_closes_the_panel(name, said):
     """A view left running holds the approval open past the answer it already has: each
@@ -586,9 +582,6 @@ def _logged(cog) -> list[str]:
     return [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the backup question's closing words still claim how things stand"
-)
 async def test_cancelling_the_backup_question_is_recorded():
     """Alex approves a test-mode season, is asked about a backup, and presses ❌ Cancel.
 
@@ -618,10 +611,6 @@ async def test_cancelling_the_backup_question_is_recorded():
             "expired while the backup question went unanswered",
             NOT_APPROVED,
             id="unanswered",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#979: the backup question's closing words still claim how things stand",
-            ),
         ),
         pytest.param(
             -1,
