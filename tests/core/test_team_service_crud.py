@@ -665,14 +665,18 @@ async def test_the_reserve_team_is_seeded_without_seats(tmp_path):
 
 @pytest.mark.xfail(strict=True, reason="#909: a division's teams are in the order they were made")
 async def test_a_division_s_teams_are_returned_by_full_name_ignoring_case(tmp_path):
-    """Wherever a division's teams are listed they run alphabetically by full name, ignoring case
-    (#909). Division 1 holds, in the order made, CHA "Beta Racing", ALP "\u00c9douard GP", DEL
-    "alpha Racing" and BET "\u00e9a Motorsport", and one round. Its teams, and the round's lineup
-    by team, both run alpha, Beta, \u00e9a, \u00c9douard: not the order made, nor the shorthands',
-    nor the one that puts capitals first. The two accented names stand the other way round where
-    only unaccented letters have their case ignored, as SQLite's `NOCASE` has it, which is why the
-    order is not the database's."""
+    """Wherever a division's teams are listed they run alphabetically by full name, ignoring case,
+    the reserve team last (#909). Division 1 holds, in the order made, the reserve team, CHA "Beta
+    Racing", ALP "\u00c9douard GP", DEL "alpha Racing" and BET "\u00e9a Motorsport", and one round.
+    Its teams, and the round's lineup by team, both run alpha, Beta, \u00e9a, \u00c9douard, Reserve:
+    not the order made, nor the shorthands', nor the one that puts capitals first, nor the one that
+    files Reserve by its name, before \u00e9a. The two accented names stand the other way round
+    where only unaccented letters have their case ignored, as SQLite's `NOCASE` has it, which is
+    why the order is not the database's."""
     db_path = await _make_db(tmp_path, season_status="SETUP", divisions=1)
+    service = TeamService(db_path)
+    # Seeding an empty list gives the division its Reserve alone, so the others are made after it.
+    await _seed(service, db_path, 1)
     for name, full_name in (
         ("CHA", "Beta Racing"), ("ALP", "\u00c9douard GP"),
         ("DEL", "alpha Racing"), ("BET", "\u00e9a Motorsport"),
@@ -684,26 +688,15 @@ async def test_a_division_s_teams_are_returned_by_full_name_ignoring_case(tmp_pa
             "VALUES (1, 1, 1, 'NORMAL', '2026-02-01T18:00:00+00:00')"
         )
         await db.commit()
-    service = TeamService(db_path)
 
     listed = [t["full_name"] for t in await service.get_division_teams(1)]
     in_the_round = [t["full_name"] for t in await service.get_round_lineup(1)]
 
-    expected = ["alpha Racing", "Beta Racing", "\u00e9a Motorsport", "\u00c9douard GP"]
+    expected = [
+        "alpha Racing", "Beta Racing", "\u00e9a Motorsport", "\u00c9douard GP", RESERVE,
+    ]
     assert listed == expected
     assert in_the_round == expected
-
-
-async def test_a_division_s_reserve_team_comes_last(tmp_path):
-    db_path = await _make_db(tmp_path, season_status="SETUP", divisions=1)
-    service = TeamService(db_path)
-    # Seeding an empty list gives the division its Reserve alone, so Alpha is inserted after it.
-    await _seed(service, db_path, 1)
-    await _insert_division_team(db_path, 1, "Alpha")
-
-    teams = await service.get_division_teams(1)
-
-    assert teams[-1]["name"] == RESERVE
 
 
 async def test_an_empty_seat_is_reported_with_no_driver(tmp_path):
