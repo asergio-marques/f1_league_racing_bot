@@ -579,12 +579,14 @@ async def test_confirming_one_review_ends_another_of_the_same_season_when_presse
     """Two configuration reviews of season 1 stand in channel 700: Alex's older one (R1, R2, Q)
     and a newer question Q2, both as the season stood. Alex confirms the newer, and the queue
     takes it down. The season has moved on since, so when Alex then presses Confirm on the older
-    he is refused, privately, and nothing is confirmed; the older ends as an expired one does.
-    Once the queue runs, Q, R1 and R2 are deleted and the expiry notice pinging Alex posted,
-    once; the log holds one refusal line for the press and no lapse line."""
+    he is refused, privately, and nothing is confirmed. Once the queue runs, Q, R1 and R2 are
+    deleted and one notice posted, pinging Alex, saying the review was closed because the season
+    has changed, not that it expired; the log holds one refusal line for the press and no lapse
+    line."""
     from datetime import datetime, timezone
 
     from leaguebot.framework.db.database import get_connection
+    from tests.core.test_review_outcomes_recorded import closed_notice
     from tests.support.change_queue import acknowledgement, post_in, run_queue
     from tests.support.review_prompts import store_review_prompt
 
@@ -615,8 +617,7 @@ async def test_confirming_one_review_ends_another_of_the_same_season_when_presse
     await run_queue(env.bot)
     assert {m.id for m in channel.deleted} == {newer.id, channel.q.id, channel.r1.id,
                                                channel.r2.id}
-    [notice] = channel.sent
-    assert "<@4242> your review has expired" in notice
+    assert channel.sent == [closed_notice(CONFIG_REVIEW)]
     assert len(_lines(env, "⛔ ")) == 1, _lines(env, "")
     assert _lines(env, "⌛ ") == []
     assert await _prompt_rows(env) == 0

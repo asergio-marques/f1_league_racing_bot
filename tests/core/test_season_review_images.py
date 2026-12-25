@@ -754,16 +754,16 @@ async def test_a_press_the_queue_refuses_at_once_leaves_the_review_standing(tmp_
     question.delete.assert_not_awaited()
 
 
-async def test_a_press_the_queue_refuses_for_a_changed_season_ends_the_review_as_expired(
+async def test_a_press_the_queue_refuses_for_a_changed_season_ends_the_review_as_closed(
     tmp_path, monkeypatch
 ):
     """Alex presses Approve; the season is as the review described it when the button compares
     it, so every gate passes, but it changes before the queue's own check of the approval, which
-    refuses it as changed. The review no longer describes the season, so it ends as an expired
-    one does (core :282, :296): Alex is told the season changed and nothing was approved; no
-    approval is left on the queue; and the review's take-down is asked once, as the bot's, naming
-    question Q (999) and its report R (900–902), ending as an expired one does rather than
-    confirmed, so its expiry notice pinging Alex is posted. The button deletes and posts nothing
+    refuses it as changed. The review no longer describes the season, so it is closed for that
+    (core :282, :296): Alex is told the season changed and nothing was approved; no approval is
+    left on the queue; and the review's take-down is asked once, as the bot's, naming question Q
+    (999) and its report R (900–902), ending refused, the ending of a review closed because the
+    season has changed, neither expired nor confirmed. The button deletes and posts nothing
     itself."""
     import json
 
@@ -792,7 +792,7 @@ async def test_a_press_the_queue_refuses_for_a_changed_season_ends_the_review_as
     rows = await change_rows(cog.bot.db_path)
     assert [row["kind"] for row in rows] == ["season.review.take_down"]
     payload = json.loads(rows[0]["payload"])
-    assert payload["ending"] in ("expired", "refused")
+    assert payload["ending"] == "refused"
     assert payload["question_id"] == GATED_QUESTION
     assert sorted(payload["report_ids"]) == list(GATED_REPORT)
     assert payload["reviewer_id"] == REVIEWER
