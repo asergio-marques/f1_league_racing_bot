@@ -318,6 +318,7 @@ command checks the file it names. A filename is always a file **inside** the con
         Clock: 24-hour (14:30)
         Date format: Sun 14 Jun 2026
         Fastest-lap colour: `#A020F0`
+        ❌ Driver portraits from Discord: disabled
         Nationality switch: `on`
 
       **Per-tier colours**
@@ -335,7 +336,6 @@ command checks the file it names. A filename is always a file **inside** the con
         ✅ Verdicts
         ✅ Verdict banner
       ```
-      The view does not show the driver portrait settings.
     - **Log:** nothing; it is a view.
 
 ---
@@ -820,8 +820,8 @@ the two must stay on.
 
 **Test mode cannot show a portrait being fetched.** The fake drivers have no Discord account, so
 there is no profile picture to take, and nothing is written into `resources/league/drivers`. This
-part checks the settings and their record. No view shows them while the season is under way:
-`/images config view` leaves them out, and the season reviews that list them are closed.
+part checks the settings, their record, and that `/images config view` states them: the season
+reviews that state them too are closed while the season is under way.
 
 28. **Do:** `/images use-pfp toggle`
 
@@ -876,6 +876,11 @@ part checks the settings and their record. No view shows them while the season i
       <you> | /images use-pfp prerender-toggle | Success
         Pre-render portrait updates: disabled (was enabled)
       ```
+
+    **Then do:** `/images config view`
+
+    **Expect:** under `**Presentation**`, just above `Nationality switch`:
+    `✅ Driver portraits from Discord: enabled — updated daily at 03:00 UTC`.
 
 ---
 
