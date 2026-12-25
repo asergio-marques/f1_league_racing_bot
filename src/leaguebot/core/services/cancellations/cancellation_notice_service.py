@@ -59,7 +59,8 @@ class NoticeFailure:
 
 def round_label(round_number: int, track_name: str | None) -> str:
     """A round's name in a cancellation notice, word for word: shared because attendance's,
-    weather's and results' own notices all word a round the same way."""
+    weather's and results' own notices all word a round the same way. Weather's invalidation
+    notice names its round with it too."""
     return f"Round {round_number} ({track_name or 'Mystery'})"
 
 

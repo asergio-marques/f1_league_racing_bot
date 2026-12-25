@@ -238,11 +238,11 @@ def _drawers() -> dict[int, Callable[..., Any]]:
 
 
 def _delete_forecast_part_step() -> Step:
-    """The deletion of a part of a forecast before the last: the shared standing-post delete under
-    weather's own name, so that a part a league admin discards is named by weather's words at a
-    season's end (`standing_posts.not_deleted`) and in an amendment (`forecast_failure`). A part
-    carrying a `call_target` is a cancellation's, which core names by it, so it gives no line of
-    its own."""
+    """The deletion of a part of a forecast before the last, or of a replaced invalidation notice
+    whole: the shared standing-post delete under weather's own name, so that one a league admin
+    discards is named by weather's words at a season's end (`standing_posts.not_deleted`) and in
+    an amendment (`forecast_failure`). A part carrying a `call_target` is a cancellation's, which
+    core names by it, so it gives no line of its own."""
     return dataclasses.replace(
         standing_posts.delete_replaced_step(DELETE_FORECAST_PART),
         not_done=lambda view: (
@@ -762,7 +762,8 @@ def forecast_clean_up_change(*, now: Callable[[], datetime], drawing: ImageDrawi
         if not weather_on:
             return Verdict.not_due(Lapse.OFF.value)
         if not recorded:
-            return Verdict.not_due("no forecast or mystery round notice is recorded")
+            return Verdict.not_due(
+                "no forecast, mystery round notice or invalidation notice is recorded")
         return Verdict.go()
 
     def outcome(_ctx: OutcomeContext) -> str:
@@ -1014,7 +1015,8 @@ async def amendment_clean_ups(
 ) -> tuple[PlannedStep, ...]:
     """The clean-up of the round's forecast a day after the round, planned where that day has
     come and a forecast stands (whichever of Phases 1 to 3, a mystery round's notice or an
-    invalidation notice), named by what stands. Read on *db*. Subscribed to core's `round_clean_ups_due`."""
+    invalidation notice), named by what stands. Read on *db*. Subscribed to core's
+    `round_clean_ups_due`."""
     if clean_up_moment(rnd.scheduled_at) > now():
         return ()
     cursor = await db.execute(
