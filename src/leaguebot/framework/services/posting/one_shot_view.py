@@ -368,10 +368,10 @@ class ConfirmOrKeepView(OneShotView):
     panel says it, and so does the detail beneath the cancel or the lapse in the log, which the
     open note holds too.
 
-    *Rejected:* reading the state as the panel closes and saying what it finds. It needs a lookup
-    and wordings for each panel, and adds a lookup that can fail; and a lapse recorded at the next
-    start is written from the detail stored as the panel opened, so it could not carry a state read
-    as the panel closes.
+    *Rejected:* reading the state as the panel closes and saying what it finds. It needs wordings
+    for each panel and a lookup that can fail; and a lapse recorded at the next start is written
+    from the detail stored as the panel opened, so it could not carry a state read as the panel
+    closes.
 
     The change is named by *what*, as the log and the queue's notes call it; *named_as_panel* is
     `OneShotView`'s, for a panel no command opened.

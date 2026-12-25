@@ -615,10 +615,10 @@ pair and keeps its own as a `OneShotView`, with closing words of its own.
 **The closing words of a confirm-or-keep panel are composed by the shared panel.** "Keep it", the
 lapse and the line beneath a cancel or a lapse say that nothing was done from that confirmation and
 claim nothing of how things stand (core specification, "The record of what changed"). A panel is
-handed only `again`, so it has no way to add words of its own about that; `again` also names the
-target where the core specification asks for it, as for a round's or a division's cancellation. The
-backup question and the session choice write their own words to the same rule. *Rejected:* reading
-the state as the panel closes and saying what it finds; `ConfirmOrKeepView`'s docstring gives the
+handed only `again` for them, and no closing text of its own; `again` also names the target where
+the core specification asks for it, as for a round's or a division's cancellation. The backup
+question and the session choice write their own words to the same rule. *Rejected:* reading the
+state as the panel closes and saying what it finds; `ConfirmOrKeepView`'s docstring gives the
 reasons.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
