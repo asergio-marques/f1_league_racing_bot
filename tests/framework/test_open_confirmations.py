@@ -38,7 +38,9 @@ from tests.support.change_queue import (
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/round amend` of round 3"
-DETAIL = "Nothing was changed. Run `/round amend` again to start over."
+DETAIL = (
+    "Nothing was done from this confirmation. Run `/round amend` again if it is still needed."
+)
 NAMED = member_named("Admin", 4242)
 # The log channel wraps every mention in code, so that it names without notifying
 # (`OutputRouter._as_log_line`): Admin as a line there shows them.
@@ -152,7 +154,10 @@ async def test_the_start_job_records_each_confirmation_left_open_as_lapsed(env):
 
     other = member_named("Other", 4343)
     other_in_log = other.replace("<@4343>", "`<@4343>`")
-    disable_detail = "Both modules remain enabled. Run `/module disable` again to disable results."
+    disable_detail = (
+        "Nothing was done from this confirmation. "
+        "Run `/module disable results` again if it is still needed."
+    )
     await _seed_rows(env.db_path, _payload("t-1"),
                      _payload("t-2", named=other, member_id=4343, what="`/module disable`",
                               detail=disable_detail))
