@@ -670,8 +670,9 @@ Two of the nine *add* a picture rather than replacing anything, so switching the
 > same phrase — they belong to the results and attendance modules, and the pictures are only how
 > they are dressed.
 >
-> `/results standings sync` leaves both standings pairs alone, and neither replaces anything on the
-> standings side, with one exception: a cancellation before any round is raced draws the opening
+> `/results standings sync` leaves both standings pairs alone, except that where the league keeps
+> only the latest standings it takes the opening classification down. Neither pair replaces anything
+> on the standings side, with one exception: a cancellation before any round is raced draws the opening
 > classification again, with the cancelled rounds veiled, and deletes the earlier one. On the
 > attendance side the opening sheet replaces the previous one as usual, and a cancellation before
 > any round is scored draws it again in the same way, but the **final sheet is posted beside the
