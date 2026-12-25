@@ -24,9 +24,8 @@ never at the ask: a change ahead may have moved the table.
 **A save that changed something closes the season's open `/results amend review` panel**
 (`CLOSE_REVIEW`, one step after it): what the panel listed no longer stands. The panel says to run
 the review again (`REVIEW_CLOSED`) and the step hands the line naming both members back for the
-queue to post (`close_open`). A fault in it leaves the change saved and its reply as it was: an
-approval pressed on the panel left open is held to what that panel listed, and refused
-(`points_amendment_change`).
+queue to post (`close_open`). A fault in it leaves the change saved and its reply as it was, and
+the panel over: its buttons may still show, and a press of one is answered as no longer in use.
 """
 
 from __future__ import annotations

@@ -546,8 +546,8 @@ store in the database, for panels a restart ends anyway.
 
 **A change that alters what a panel was drawn from closes it** with `close_open`. It claims and
 closes the unclaimed panel on a key and hands back its lines (`closed_line`, and
-`buttons_not_removed_line` where Discord refuses the edit) rather than post them, since it is called
-inside a job, which never posts to the log channel. The caller gives the panel's text, the command
+`buttons_not_removed_line` where Discord refuses the edit or the connection to it fails) rather than
+post them, since it is called inside a job, which never posts to the log channel. The caller gives the panel's text, the command
 that closed it and the words beneath the line, so that the framework holds none of a module's text.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**

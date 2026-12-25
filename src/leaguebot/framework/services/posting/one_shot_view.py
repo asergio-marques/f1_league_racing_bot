@@ -60,6 +60,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import aiohttp
 import discord
 
 from leaguebot.framework.models.change import ChangeOrigin
@@ -108,8 +109,9 @@ async def close_open(
     For a job that has changed what the panel was drawn from: a job never posts to the log
     channel itself, so the lines are returned for its result. *by* names the member whose
     command changed it, *because* that command, and *detail* goes beneath the line
-    (`closed_line`); `buttons_not_removed_line` follows where Discord refuses the edit. Returns
-    none where no panel is open on *about*, or a press has claimed it.
+    (`closed_line`); `buttons_not_removed_line` follows where Discord refuses the edit or the
+    connection to it fails, so that a panel closed here is never left unrecorded. Returns none
+    where no panel is open on *about*, or a press has claimed it.
     """
     view = _OPEN.get(about)
     if view is None or view._claimed:
@@ -219,7 +221,12 @@ class OneShotView(LeagueView):
         self._claimed = True
         lines = [closed_line(self._named, self._what, by=by, because=because, detail=detail)]
         try:
-            if not await self._replace(None, text):
+            try:
+                edited = await self._replace(None, text)
+            except (aiohttp.ClientError, OSError):  # a timeout is an OSError
+                log.warning("could not close the panel of %s in place", self._what, exc_info=True)
+                edited = False
+            if not edited:
                 lines.append(buttons_not_removed_line(self._named, self._what))
         finally:
             self.end()

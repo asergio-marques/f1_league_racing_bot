@@ -555,6 +555,34 @@ async def test_closing_what_is_open_on_a_thing_hands_back_its_lines(refused):
     assert _logged(router) == []
 
 
+@pytest.mark.parametrize("fault", ["connection_reset", "server_disconnected"])
+async def test_closing_hands_back_its_lines_where_the_connection_fails(fault):
+    """Admin's panel is open on a thing and the connection fails as it is closed for another
+    member's command. The line naming both members is still handed back, with the line saying the
+    buttons could not be removed, and the panel is over, its end noted once."""
+    import aiohttp
+
+    from leaguebot.framework.utils.log_lines import buttons_not_removed_line
+
+    router, queue = _router(), _queue()
+    view = _panel(queue=queue, router=router)
+    _bound(view).side_effect = (
+        ConnectionResetError(104, "Connection reset by peer")
+        if fault == "connection_reset"
+        else aiohttp.ServerDisconnectedError()
+    )
+    await _settle()
+
+    lines = await _close_open()
+    await view.on_timeout()
+    await _settle()
+
+    assert sorted(lines) == sorted([CLOSED_LINE, buttons_not_removed_line(NAMED, WHAT)])
+    assert view.is_finished()
+    assert len(_asks(queue, "confirmation.end")) == 1
+    assert _logged(router) == []
+
+
 @pytest.mark.parametrize("standing", ["none", "another_thing", "pressed"])
 async def test_closing_a_thing_with_no_panel_open_on_it_changes_nothing(standing):
     """Nothing is open on the thing: no panel at all, one on another thing, or one a press has
