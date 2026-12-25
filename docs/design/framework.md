@@ -547,8 +547,9 @@ store in the database, for panels a restart ends anyway.
 **A change that alters what a panel was drawn from closes it** with `close_open`. It claims and
 closes the unclaimed panel on a key and hands back its lines (`closed_line`, and
 `buttons_not_removed_line` where Discord refuses the edit or the connection to it fails) rather than
-post them, since it is called inside a job, which never posts to the log channel. The caller gives the panel's text, the command
-that closed it and the words beneath the line, so that the framework holds none of a module's text.
+post them, since it is called inside a job, which never posts to the log channel. The caller gives
+the panel's text, the command that closed it and the words beneath the line, so that the framework
+holds none of a module's text.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
@@ -562,17 +563,18 @@ an earlier run's, because the queue's hold keeps this run's opens behind the swe
 is kept. All three are discardable, with no `on_fault`: a fault stops the league's lane like any
 job's, and what a Discard costs differs by job. A discarded open leaves no row, so that
 confirmation's lapse at a stop goes unrecorded; a discarded end leaves the row, which the next start
-records as lapsed though the confirmation was answered or replaced, and its stop notice says so
-(`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard does not run its
-save, and the next start records them, the core specification's "When the bot stops" saying the
-same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat check. A pack
-clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. A panel
-whose act ends the queue's own record (a pack, a factory reset) ends with `end(note=False)`, so that
-it asks no end note into a database the act has cleared or replaced; and `pending_job_on` and
-`drop_queued_on` take the keys of the open notes a pack passes over and drops, a note still queued
-and not stopped, since a stopped job holds its lane whatever is passed over (`architecture.md`, the
-exceptions to the queue). *Rejected:* a write made off the queue, which would be a further exception
-to "every write is a change"; a timer in memory, which a restart drops unrecorded.
+records as lapsed though the confirmation was answered, replaced or closed by a change, and its stop
+notice says so (`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard
+does not run its save, and the next start records them, the core specification's "When the bot
+stops" saying the same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat
+check. A pack clears the table in its one transaction, and a restore in `empty_queue_in`'s one
+commit. A panel whose act ends the queue's own record (a pack, a factory reset) ends with
+`end(note=False)`, so that it asks no end note into a database the act has cleared or replaced; and
+`pending_job_on` and `drop_queued_on` take the keys of the open notes a pack passes over and drops,
+a note still queued and not stopped, since a stopped job holds its lane whatever is passed over
+(`architecture.md`, the exceptions to the queue). *Rejected:* a write made off the queue, which
+would be a further exception to "every write is a change"; a timer in memory, which a restart drops
+unrecorded.
 
 **A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every

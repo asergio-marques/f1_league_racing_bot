@@ -230,11 +230,12 @@ which an `AskOnConfirmView`'s fixed payload cannot do. The approval's backup que
 (`BackupBeforeApprovalView`) offers three choices, so it stays a `OneShotView`. Each is handed the
 queue and the router by its maker, bound to the message it was posted in, and closes in place on an
 answer, a lapse and a newer panel on the same thing (`framework.md`, "Posting to Discord"). Each
-names that thing by its act and target: the purge's by the channel asked, or every channel; the
-restore's by the restore alone; `/round amend`'s by the round and the changes asked; the backup
-question's by the season. A backup question replaced by a newer one is left unanswered, so that its
-approval stops with nothing saved and the review standing, and it replaces `_record_replaced` so
-that the line names the backup question rather than the review.
+names that thing by its act and target: the results disable's by the switch-off alone, attendance
+going with it or not; the purge's by the channel asked, or every channel; the restore's by the
+restore alone; `/round amend`'s by the round and the changes asked; the backup question's by the
+season. A backup question replaced by a newer one is left unanswered, so that its approval stops
+with nothing saved and the review standing, and it replaces `_record_replaced` so that the line
+names the backup question rather than the review.
 
 **The six destructive commands ask in a panel whose button names the act** (the core
 specification's "The record of what changed"). `/round cancel`, `/division cancel`, `/season cancel`
