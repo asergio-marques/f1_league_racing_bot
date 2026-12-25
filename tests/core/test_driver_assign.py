@@ -516,7 +516,7 @@ async def test_a_driver_assignment_is_refused_at_the_ask(
     season is ongoing, Lewis holds a confirmed seat at Ferrari in Pro, and the league admin runs
     `/driver assign` of Lewis to McLaren in Am while McLaren's seats are all taken, while test mode
     is on (Lewis being a real driver), or while the driver standings template cannot draw another
-    driver. They are refused at once: "**McLaren** in this division has no
+    driver. They are refused at once: "**McLaren F1 Team** in this division has no
     available seats.", "`/driver assign` is available only while the season is in placements, or
     mid-season while the drivers of a closed signup window are being placed or for a driver who
     already holds a confirmed seat.", "Driver is already assigned to a team in **Pro**.", "Test
