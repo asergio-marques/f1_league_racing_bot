@@ -51,7 +51,9 @@ card. Ones left standing are named, with a link, for deletion by hand.
 
 **The payloads** are `round_id`, `division_id`, `session_types` (the sessions amended, as their
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
-plain data), `pardons`, and for the report stage `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
+plain data), `pardons`, and for the report stage `appeals` (the upheld appeals the sessions already
+carry, which its save clears with the reports: they go on to the appeals stage's prompt in the job,
+as the pardons do, since no verdict record holds them in between, #946), `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
 `approval_message_ids`, every part of either posted in several messages), for
 the appeals stage `appeals_prompt_message_id`; `round_number` and `division_name` too, where the
 review that asks knows them, which name the round in the acknowledgement. The time every writer
@@ -416,6 +418,7 @@ def amendment_stage_changes(
                 "division_id": int(payload["division_id"]),
                 "channel_id": int(result["channel_id"]),
                 "session_types": list(payload["session_types"]),
+                "appeals": list(payload["appeals"]),
                 "pardons": list(payload["pardons"]),
                 # A message posted in several comes down whole, the part with the buttons last.
                 "takedowns": [
@@ -576,8 +579,9 @@ def amendment_stage_changes(
         return f"posting the amendment's appeals prompt in <#{ctx.step_payload['channel_id']}>"
 
     async def post_appeals_prompt(ctx: StepContext) -> StepResult:
-        """Open the amendment's last stage in its channel: the corrections as the round's records
-        hold them, the pardons as the report stage left them."""
+        """Open the amendment's last stage in its channel: the reports as the round's records hold
+        them, the corrections and the pardons as the report stage carried them. The report stage
+        cleared the appeal records, so the corrections are never read from there (#946)."""
         payload = ctx.step_payload
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
@@ -589,7 +593,7 @@ def amendment_stage_changes(
                 kind="owned", now=ctx.now, failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
-        reports, corrections, _stored = await load_staged_from_records(
+        reports, _cleared, _stored = await load_staged_from_records(
             ctx.db_path, int(payload["round_id"]), attendance=attendance,
             session_types=session_types,
         )
@@ -609,7 +613,7 @@ def amendment_stage_changes(
             router=router,
             attendance=attendance,
             staged=reports,
-            staged_appeals=corrections,
+            staged_appeals=[StagedPenalty.from_payload(p) for p in ctx.payload["appeals"]],
             staged_pardons=[StagedPardon.from_payload(p) for p in ctx.payload["pardons"]],
             round_number=round_number,
             division_name=division_name,
@@ -815,8 +819,8 @@ def _prompt_change(
     prompt and approval message down (``takedowns``, each ``message_id`` and ``what``), then posts
     the appeals stage's prompt in the amendment channel. A refusal stops the amendment's lane
     alone; the report stage's approval is done by then. The payload is the report stage's
-    (``round_id``, ``division_id``, ``session_types``, ``pardons``, ``round_number``,
-    ``division_name``) with ``channel_id`` (the lane) and ``takedowns``. The conversation stands
+    (``round_id``, ``division_id``, ``session_types``, ``appeals``, ``pardons``,
+    ``round_number``, ``division_name``) with ``channel_id`` (the lane) and ``takedowns``. The conversation stands
     while the round's amendment row names the channel and is not closed.
     """
 

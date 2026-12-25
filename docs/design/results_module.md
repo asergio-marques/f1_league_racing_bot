@@ -511,7 +511,11 @@ whichever save changed them: a session's save, an approval's `apply`, an amendme
 or a points amendment (`results_post_service.rescore_season`). Penalties are added to the driver
 rows by `penalty_service.apply_penalties_on`, which only adds, so an amendment's report stage
 deletes the amended sessions' verdict records and writes the approved set back over rows written
-afresh. A session that cannot be scored raises, and the save rolls back whole.
+afresh. That deletes the upheld appeals too, which the appeals stage writes back: until then no
+verdict record holds them, so they travel to its prompt in the job, as the pardons do. *Rejected:* leaving
+the appeal records in place, which would stand for corrections the driver rows do not hold and be
+doubled when the stage writes its set. A session that cannot be scored raises, and the save rolls
+back whole.
 
 **The standings are recomputed in the same save, from the round on.**
 `standings_service.cascade_recompute_from_round_on` recomputes and saves the snapshots of every

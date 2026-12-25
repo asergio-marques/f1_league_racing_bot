@@ -978,7 +978,8 @@ async def _ask_reports_approved(
 
     The staged penalties and pardons travel in the change's payload as plain data, so what was
     staged survives a stop once it has been asked for. An amendment's report stage shares the
-    screens and is a change of its own kind (`results.amendment.reports.approve`).
+    screens and is a change of its own kind (`results.amendment.reports.approve`), whose payload
+    carries the appeals the sessions already hold too: its save clears their records (#946).
 
     The queue checks the review is current, that no approval of it is in hand and that no
     amendment holds the division, and refuses in the manager's reply where one fails, naming
@@ -996,6 +997,7 @@ async def _ask_reports_approved(
                 "division_name": state.division_name,
                 "session_types": [st.value for st in state.session_types_present],
                 "staged": [penalty.to_payload() for penalty in state.staged],
+                "appeals": [appeal.to_payload() for appeal in state.staged_appeals],
                 "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
                 "prompt_message_id": state.prompt_message_id,
                 "prompt_message_ids": list(state.prompt_message_ids),
