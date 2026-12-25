@@ -311,6 +311,143 @@ def test_validate_submission_block_rejects_the_same_conflict_for_a_non_reserve_d
 
 
 # ---------------------------------------------------------------------------
+# validate_submission_block — one refusal gives every mistake that can be judged (#975)
+# ---------------------------------------------------------------------------
+
+_STOPS_AT_THE_FIRST = "#975: the check stops at the first kind of mistake it finds"
+
+
+def _mistakes(
+    lines: list[str], session_type: SessionType = SessionType.FEATURE_RACE,
+) -> list[str]:
+    """The mistakes found in *lines*, for a division whose drivers 100, 200 and 300 sit in teams
+    T500, T600 and T700, and whose reserves are 800 and 900. Reserve 900 stood in for T700 in the
+    round's Sprint Race."""
+    result = validate_submission_block(
+        lines,
+        session_type=session_type,
+        division_driver_ids={100, 200, 300, 800, 900},
+        team_of_role={500: 500, 600: 600, 700: 700},
+        team_of_shorthand={"t500": 500, "t600": 600, "t700": 700},
+        reserve_team_role_id=None,
+        driver_team_map={100: 500, 200: 600, 300: 700},
+        reserve_driver_ids={800, 900},
+        other_active_assignments={900: (700, "SPRINT_RACE")},
+    )
+    return [each for each in result if isinstance(each, str)]
+
+
+def _are_exactly(mistakes: list[str], *fragments: str) -> bool:
+    """Whether *mistakes* are one for each of *fragments*, in any order, and no other."""
+    return len(mistakes) == len(fragments) and all(
+        sum(fragment in mistake for mistake in mistakes) == 1 for fragment in fragments
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
+@pytest.mark.parametrize("rows, mistake", [
+    pytest.param(
+        ["2, <@999>, T600, DNF, N/A, N/A", "3, <@300>, T700, +5.000, 1:27.000, N/A"],
+        "driver <@999> held no confirmed seat in this division", id="outside the division",
+    ),
+    pytest.param(
+        ["2, <@200>, T600, DNF, N/A, N/A", "3, <@200>, T600, +5.000, 1:27.000, N/A"],
+        "driver <@200> appears more than once", id="a repeated driver",
+    ),
+    pytest.param(
+        ["2, <@800>, XYZ, DNF, N/A, N/A", "3, <@300>, T700, +5.000, 1:27.000, N/A"],
+        "has the shorthand `XYZ`", id="no such team",
+    ),
+    pytest.param(
+        ["2, <@200>, T700, DNF, N/A, N/A", "3, <@300>, T700, +5.000, 1:27.000, N/A"],
+        "driver <@200> submitted as T700", id="not the team held",
+    ),
+    pytest.param(
+        ["2, <@900>, T600, DNF, N/A, N/A", "3, <@300>, T700, +5.000, 1:27.000, N/A"],
+        "driver <@900> was recorded under", id="another team in another session",
+    ),
+    pytest.param(
+        ["2, <@300>, T700, DNF, N/A, N/A", "3, <@800>, T700, +5.000, 1:27.000, N/A",
+         "4, <@900>, T700, +6.000, 1:27.000, N/A"],
+        "has 3 drivers submitted", id="three in a team",
+    ),
+])
+def test_a_badly_written_row_hides_no_mistake_of_the_others(rows, mistake):
+    """Row 1 of a race is short of its last field, and another row is mistaken too: its driver is
+    from outside the division, listed twice, under no team of the division, under a team not
+    theirs, under another team than in the round's Sprint Race, or the third in a team. Both
+    mistakes are given and no other: that position 1 cannot be read is not reported as a missing
+    position, nor the retirement standing ahead of a finisher as a wrong order."""
+    short = "1, <@100>, T500, 1:23:45.678, 1:25.000"
+
+    assert _are_exactly(_mistakes([short, *rows]), "Row 1: Expected 6", mistake)
+
+
+@pytest.mark.parametrize("rows, mistakes", [
+    pytest.param(
+        ["1, <@100>, T500, 1:23:45.678, 1:25.000, N/A", "2, <@100>, T500, +3.000, 1:26.000, N/A",
+         "3, <@999>, T600, +5.000, 1:27.000, N/A"],
+        ["driver <@100> appears more than once", "driver <@999> held no confirmed seat"],
+        marks=pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST),
+        id="another from outside the division",
+    ),
+    pytest.param(
+        ["1, <@100>, T500, 1:23:45.678, 1:25.000, N/A", "2, <@100>, T500, +3.000, 1:26.000, N/A",
+         "3, <@800>, T500, +5.000, 1:27.000, N/A"],
+        ["driver <@100> appears more than once"],
+        id="beside one team-mate",
+    ),
+])
+def test_a_repeated_driver_hides_nothing_and_counts_once_in_their_team(rows, mistakes):
+    """A race lists driver 100 twice. With a driver from outside the division in it too, both
+    mistakes are given. With a reserve beside 100 in the team, only the repeat is: two drivers over
+    three rows are not three in a team."""
+    assert _are_exactly(_mistakes(rows), *mistakes)
+
+
+#: A session's three rows, their positions left to fill in: a driver of the division, one (999)
+#: from outside it, and one whose result puts the rows out of order; with what is said of the order.
+_OUT_OF_ORDER = [
+    pytest.param(
+        SessionType.FEATURE_RACE,
+        ["{}, <@100>, T500, 1:23:45.678, 1:25.000, N/A", "{}, <@999>, T600, DNF, N/A, N/A",
+         "{}, <@300>, T700, +5.000, 1:27.000, N/A"],
+        "Finishing order must be", id="race",
+    ),
+    pytest.param(
+        SessionType.FEATURE_QUALIFYING,
+        ["{}, <@100>, T500, Soft, 1:20.000, N/A", "{}, <@999>, T600, Soft, DNF, N/A",
+         "{}, <@300>, T700, Soft, 1:21.000, +1.000"],
+        "Qualifying order must be", id="qualifying",
+    ),
+]
+
+
+@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
+@pytest.mark.parametrize("session_type, rows, _order", _OUT_OF_ORDER)
+def test_a_missing_position_holds_back_only_the_order(session_type, rows, _order):
+    """A race, or a qualifying, has positions 1, 3 and 4: 3 is from outside the division, and
+    retired ahead of a driver who finished. The missing position and the driver from outside are
+    both given. The wrong order is not."""
+    lines = [row.format(position) for row, position in zip(rows, (1, 3, 4))]
+
+    assert _are_exactly(
+        _mistakes(lines, session_type), "expected position 2, got 3", "driver <@999> held no",
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
+@pytest.mark.parametrize("session_type, rows, order", _OUT_OF_ORDER)
+def test_a_wrong_order_is_given_beside_a_seat_mistake(session_type, rows, order):
+    """A race, or a qualifying, has sound positions 1 to 3: 2 is from outside the division, and
+    retired ahead of a driver who finished. The driver from outside and the wrong order are both
+    given."""
+    lines = [row.format(position) for row, position in zip(rows, (1, 2, 3))]
+
+    assert _are_exactly(_mistakes(lines, session_type), "driver <@999> held no", order)
+
+
+# ---------------------------------------------------------------------------
 # G2 — regex accepts sub-10-second values
 # ---------------------------------------------------------------------------
 

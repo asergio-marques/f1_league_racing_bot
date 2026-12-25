@@ -69,6 +69,7 @@ from tests.support.change_queue import (
     change_rows,
     member_interaction,
     queued_log_lines,
+    retry_job,
     run_queue,
     step_rows,
     stopped_job,
@@ -739,6 +740,158 @@ async def test_a_refused_qualifying_paste_lists_its_row_errors_after_the_fl_reas
         "Please correct and resubmit."
     ) in _sub_said(league)
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
+
+
+#: Twenty-five drivers from outside the division, their positions and times sound, all in one team.
+MANY_OUTSIDERS = "\n".join(
+    f"{n}, <@{200 + n}>, ECH, Soft, 1:19.{n:03d}, {'N/A' if n == 1 else f'+0.{n:03d}'}"
+    for n in range(1, 26)
+)
+#: What the refusal of `MANY_OUTSIDERS` lists.
+OUTSIDER_MISTAKES = [
+    *(f"- Row {n}: driver <@{200 + n}> held no confirmed seat in this division when the round "
+      "started." for n in range(1, 26)),
+    "- Team **Echo** has 25 drivers submitted — maximum is 2.",
+]
+#: Twenty rows still carrying the two penalty columns an amendment used to take.
+RETIRED_ROWS = [
+    f"{n}, <@{200 + n}>, ECH, Soft, 1:19.{n:03d}, N/A, N/A, N/A" for n in range(1, 21)
+]
+
+
+def _refusal_posts(league: SeasonLeague) -> list[str]:
+    """What the submission channel was sent besides the sessions' prompts, in order."""
+    return [text for text in league.texts(SUBMISSION_CHANNEL) if not text.startswith("📋 Submit **")]
+
+
+@pytest.mark.xfail(strict=True, reason="#975: a refusal is one message, whatever its length")
+@pytest.mark.parametrize("paste, mistakes", [
+    pytest.param(MANY_OUTSIDERS, OUTSIDER_MISTAKES, id="drivers from outside the division"),
+    pytest.param(
+        "\n".join(RETIRED_ROWS),
+        [
+            f"- Row {n}: Expected 6 comma-separated fields, got 8: `{row}` "
+            f"{paste_reading._RETIRED_SANCTION_COLUMNS}"
+            for n, row in enumerate(RETIRED_ROWS, 1)
+        ],
+        id="the retired penalty columns",
+    ),
+])
+async def test_a_refusal_too_long_for_one_message_is_sent_whole(
+    tmp_path, monkeypatch, paste, mistakes,
+):
+    """The admin pastes round 3's qualifying with twenty-five drivers from outside the division,
+    or with twenty rows still carrying the two retired penalty columns, whose mistakes hold a
+    line break. Discord refuses a message over 2,000 characters. The refusal arrives over several:
+    every mistake in order, each whole on one line. The qualifying is then asked for again, and
+    the queue is not stopped."""
+    league = await _paste_league(tmp_path, monkeypatch)
+    league.channel(SUBMISSION_CHANNEL).fail_when = lambda content, _kwargs: len(content) > 2000
+
+    await _paste(league, paste)
+
+    assert await stopped_job(league.db_path) is None
+    posts = _refusal_posts(league)
+    assert len(posts) > 1
+    assert [line for post in posts for line in post.splitlines()] == [
+        "❌ Validation failed:", *mistakes, "Please correct and resubmit.",
+    ]
+    assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
+
+
+@pytest.mark.xfail(strict=True, reason="#975: a refusal is one message, whatever its length")
+async def test_a_long_refusal_stopped_part_way_posts_only_the_rest_on_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The admin pastes the qualifying with twenty-five drivers from outside the division. Discord
+    takes the refusal's first message and refuses its second: the turns of the submission channel
+    stop. Once Discord takes it and a league manager presses Retry, the rest is posted and the
+    qualifying asked for again, the first message not posted a second time."""
+    league = await _paste_league(tmp_path, monkeypatch)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    sub.fail_when = lambda content, _kwargs: content.startswith("- ")
+
+    await _paste(league, MANY_OUTSIDERS)
+
+    assert await stopped_job(league.db_path) is not None
+    assert len(_refusal_posts(league)) == 1
+
+    sub.fail_when = None
+    await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
+
+    assert await stopped_job(league.db_path) is None
+    assert [line for post in _refusal_posts(league) for line in post.splitlines()] == [
+        "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
+    ]
+    assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
+
+
+_FL_JUDGED_LAST = "#975: the `FL:` line is judged only once all else is right"
+
+
+@pytest.mark.parametrize("paste, mistakes", [
+    pytest.param(
+        "FL: <@998>\n1, <@999>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        "2, <@102>, ECH, +5.000, 1:21.000, N/A",
+        ["driver <@999> held no confirmed seat",
+         "FL override <@998> is not in the submitted results"],
+        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
+        id="not in the results",
+    ),
+    pytest.param(
+        "FL: <@102>\n1, <@999>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        "2, <@102>, ECH, +5.000, N/A, N/A",
+        ["driver <@999> held no confirmed seat", "FL override <@102> has no recorded fastest lap"],
+        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
+        id="no recorded lap",
+    ),
+    pytest.param(
+        "FL: <@998>\n1, <@101>, ECH, 1:30:00.000, 1:20.000\n"
+        "2, <@102>, ECH, +5.000, 1:21.000, N/A",
+        ["Row 1: Expected 6 comma-separated fields"],
+        id="not found, a row unreadable",
+    ),
+    pytest.param(
+        "FL: <@102>\n1, <@101>, ECH, 1:30:00.000, 1:20.000\n"
+        "2, <@102>, ECH, +5.000, N/A, N/A",
+        ["Row 1: Expected 6 comma-separated fields",
+         "FL override <@102> has no recorded fastest lap"],
+        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
+        id="no recorded lap, a row unreadable",
+    ),
+    pytest.param(
+        "FL: <@101>\n1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        "2, <@101>, ECH, +5.000, N/A, N/A",
+        ["driver <@101> appears more than once"],
+        id="listed twice, a lap on one row",
+    ),
+    pytest.param(
+        "FL: <@101>\n1, <@101>, ECH, 1:30:00.000, N/A, N/A\n"
+        "2, <@101>, ECH, +5.000, N/A, N/A",
+        ["driver <@101> appears more than once", "FL override <@101> has no recorded fastest lap"],
+        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
+        id="listed twice, no lap on either",
+    ),
+    pytest.param("FL: <@101>", ["No result lines found"], id="the line alone"),
+])
+async def test_the_fl_line_s_mistake_is_listed_last_among_the_others(
+    tmp_path, monkeypatch, paste, mistakes,
+):
+    """Round 3's qualifying is saved; the admin then pastes a race whose `FL:` line is mistaken
+    and which has another mistake: a driver (999) from outside the division, a row short of a
+    field, or a driver listed twice. The one refusal gives every mistake, the `FL:` line's last. A
+    driver not found is not called missing while a row cannot be read, one listed twice has a lap
+    where either row does, and the `FL:` line pasted alone is told only that there are no
+    results."""
+    league = await _paste_league(tmp_path, monkeypatch)
+
+    await _paste(league, QUALI_PASTE, paste)
+
+    [refusal] = [text for text in _refusal_posts(league) if "Validation failed" in text]
+    listed = [line for line in refusal.splitlines() if line.startswith("- ")]
+    assert len(listed) == len(mistakes), listed
+    assert all(mistake in line for mistake, line in zip(mistakes, listed)), listed
+
 
 
 # ---------------------------------------------------------------------------

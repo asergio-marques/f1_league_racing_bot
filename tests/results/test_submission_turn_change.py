@@ -443,7 +443,7 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
     await run_queue(league.bot)
 
     assert ("FEATURE_RACE", "ACTIVE") not in await _sessions(league)
-    assert reason in _said(league)
+    assert f"❌ {reason}. Please correct and resubmit." in _said(league)
     [line] = await _refused_lines(league)
     _names_the_paste(line, content=paste, session="FEATURE_RACE", reason=reason)
 

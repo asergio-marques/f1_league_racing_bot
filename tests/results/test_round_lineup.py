@@ -393,6 +393,34 @@ async def test_a_driver_whose_account_changed_since_the_start_is_accepted_by_eit
     assert await _entered(league, "FEATURE_QUALIFYING") == {MARCO_NOW: ECHO}
 
 
+@pytest.mark.parametrize(("holder", "typed"), [
+    pytest.param(MARCO_NOW, MARCO, id="the line by the account he uses now"),
+    pytest.param(MARCO, MARCO_NOW, id="the line by the account he raced with"),
+])
+async def test_an_fl_line_finds_its_driver_by_either_account(
+    tmp_path, monkeypatch, holder: int, typed: int,
+):
+    """Round 3 starts with Liam and Marco at Echo, and Marco then changes from account 102 to 202.
+    After the qualifying, the race is pasted with an `FL:` line naming him by one account and his
+    row by the other: it is accepted, with 202 as its fastest-lap holder."""
+    league = await _started(tmp_path, monkeypatch)
+    await league.write(
+        "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
+        str(MARCO_NOW), profile_id(MARCO),
+    )
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (typed, "Echo")))
+
+    await _type(
+        league, league.submission, f"FL: <@{holder}>\n" + _race((LIAM, "Echo"), (typed, "Echo")),
+    )
+
+    [race] = await league.rows(
+        "SELECT fl_driver_override FROM session_results WHERE round_id = ? "
+        "AND session_type = 'FEATURE_RACE'", ROUND_3,
+    )
+    assert race["fl_driver_override"] == MARCO_NOW
+
+
 # ---------------------------------------------------------------------------
 # A resubmission
 # ---------------------------------------------------------------------------
