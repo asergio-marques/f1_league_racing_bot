@@ -420,6 +420,9 @@ async def test_panels_on_different_things_stay_open_side_by_side():
         press = _press(router)
         await view.go.callback(press)
         assert view.done == [press]
+        assert [_closed_with(call, DONE) for call in press.response.edit_message.await_args_list
+                ] == [True]
+        assert view.is_finished()
     await _settle()
     assert _logged(router) == []
 
