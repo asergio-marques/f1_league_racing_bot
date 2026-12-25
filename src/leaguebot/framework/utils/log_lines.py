@@ -566,7 +566,7 @@ async def record_abandoned(
     *member* is the member who pressed or started it: the interaction's own member where there
     is one, named by the display name it carries, or their id — a scheduled lapse has only
     that — found on the league's server (`name_of_member`). *detail*, where given, goes beneath
-    the line: what became of the change and what to do next. Never raises.
+    the line: what became of it and what to do next. Never raises.
     """
     try:
         named = await _named(bot, member)
