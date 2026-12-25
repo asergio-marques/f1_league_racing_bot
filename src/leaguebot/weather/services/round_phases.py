@@ -80,21 +80,25 @@ async def phase2_slot_types_on(db: aiosqlite.Connection, round_id: int) -> dict[
 
 
 def phases_due(
-    rnd: Round, weather: WeatherWindows, at: datetime, *, drawn: Mapping[int, bool]
+    rnd: Round, weather: WeatherWindows, at: datetime, *, drawn: PhasesDrawn
 ) -> list[int]:
-    """The forecast phases to draw at once at *at*: each not yet drawn (*drawn*, by phase number,
-    as `phases_drawn_on` gives it for the round) whose horizon has passed, for a round whose
-    moment is still ahead and which is no mystery round."""
+    """What is owed at once at *at* for a round whose moment is still ahead, by *drawn*, the
+    round's entry as `phases_drawn_on` gives it: each forecast phase not yet drawn whose horizon
+    has passed, or, for a mystery round, its notice (`[0]`) where Phase 1's horizon has passed and
+    the notice is not given."""
     moment = rnd.scheduled_at
-    if rnd.format == RoundFormat.MYSTERY or moment <= at:
+    if moment <= at:
         return []
     moments = forecast_moments(moment, weather)
+    if rnd.format == RoundFormat.MYSTERY:
+        owed = not drawn.first_done(mystery=True) and moments["weather_p1"] <= at
+        return [0] if owed else []
     horizons = {n: moments[f"weather_p{n}"] for n in (1, 2, 3)}
     return [n for n, horizon in horizons.items() if not drawn.get(n, False) and horizon <= at]
 
 
 def first_horizon_ahead(rnd: Round, weather: WeatherWindows, at: datetime) -> bool:
     """Whether the round as it stands has its first forecast horizon still to come at *at*: a
-    mystery round moved inside it has had its notice, which must not be fired retroactively."""
+    mystery round moved inside it has no notice left for a timer to post."""
     moments = forecast_moments(rnd.scheduled_at, weather)
     return at < moments["weather_p1"]

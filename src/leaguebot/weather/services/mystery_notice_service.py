@@ -5,8 +5,9 @@ configures; see ``phase1_service`` for why no horizon is named as fixed. It reco
 posts nothing: the post is made by the forecast change, after the record (`forecast_changes`).
 
 Called when a Mystery round's ``weather_p1_s{S}_d{D}_r{N}_id{round_id}`` job fires —
-`ask_forecast` reads the round's format as it does (a mystery round's phase 1 is its notice) — and
-by `/test-mode advance`.
+`ask_forecast` reads the round's format as it does (a mystery round's phase 1 is its notice) — by
+`/test-mode advance`, and by an amendment or a re-arming that finds the notice owed
+(`forecast_amendment.round_armed`).
 No random draws are performed; no phase_results row is written; no log-channel
 message is produced (FR-008).  The notice is posted to the division's forecast
 channel only, with no role tag (FR-003).

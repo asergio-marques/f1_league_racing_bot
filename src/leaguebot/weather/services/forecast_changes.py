@@ -6,8 +6,8 @@ forecast (`ask_forecast`). The scheduler hands each phase's timer straight to th
 handler without reading the round's format, and the mystery rule is read here, at that ask: a
 mystery round's phase 1 is its notice (phase 0), and its phases 2 and 3 nothing. The same rule is
 read where weather answers an amendment's arming (`forecast_amendment`, `round_phases.phases_due`),
-for the forecasts' timers of a round armed again and for the phases the amendment draws at once
-(architecture.md, "Timed work and restarts"). The change's jobs are:
+for the forecasts' timers of a round armed again and for the phases, or the mystery round's notice,
+the amendment gives at once (architecture.md, "Timed work and restarts"). The change's jobs are:
 
 - `draw_forecast` (a save): the phase is drawn and recorded, its flag set and its calculation line
   written to the log channel, all in the one save (weather specification, "Supersession and
@@ -117,7 +117,7 @@ from leaguebot.weather.services.draw_guard import (
     weather_round_on,
 )
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
-from leaguebot.weather.services.round_phases import phases_drawn_on, phases_due
+from leaguebot.weather.services.round_phases import PhasesDrawn, phases_drawn_on, phases_due
 from leaguebot.weather.services.weather_config_service import windows_kept_or_read
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.image.models.forecast_values import ForecastSession, ForecastValues
@@ -1286,10 +1286,10 @@ def amendment_steps(
 
     async def phase_still_due(ctx: StepContext) -> bool:
         """A phase is drawn at once only while weather is on and the phase is still due as the
-        round stands when this job runs (`phases_due`): not drawn yet, its horizon passed, the
-        race still ahead and the round no mystery round. A job before it can stop and be retried
-        after the race, and a forecast for a round already raced is no forecast (owner,
-        2026-10-09)."""
+        round stands when this job runs (`phases_due`): not drawn yet, its horizon passed and the
+        race still ahead. A mystery round's notice (phase 0) is judged so too: its round still a
+        mystery round and the notice not given. A job before it can stop and be retried after the
+        race, and a forecast for a round already raced is no forecast (owner, 2026-10-09)."""
         if not await modules.is_enabled(SWITCH_KEY):
             return False
         rnd = await seasons.get_round(int(ctx.payload["round_id"]))
@@ -1297,12 +1297,13 @@ def amendment_steps(
             return False
         weather = await windows_kept_or_read(judge_kept(ctx.steps), ctx.db_path)
         async with get_connection(ctx.db_path) as db:
-            drawn: Mapping[int, bool] = (await phases_drawn_on(db, [rnd.id])).get(rnd.id, {})
+            drawn = (await phases_drawn_on(db, [rnd.id])).get(rnd.id, PhasesDrawn({}))
         return int(ctx.step_payload["phase"]) in phases_due(rnd, weather, now(), drawn=drawn)
 
     async def rerun_phase(ctx: StepContext) -> StepResult:
         """Plan the draw of a phase whose horizon has already passed, by the amended moment or while
-        the amendment stood stopped, where it is still due when the job runs (`phase_still_due`).
+        the amendment stood stopped, or a mystery round's owed notice (phase 0), where it is still
+        due when the job runs (`phase_still_due`).
         The draw, its post and the deletion of the forecast it supersedes are jobs of the
         amendment's own, in that order, before the next phase's: Discord refusing the post or the
         deletion stops the queue (owner, 2026-10-10)."""

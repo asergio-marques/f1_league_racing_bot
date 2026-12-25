@@ -33,7 +33,12 @@ from leaguebot.weather.services.forecast_changes import (
     NOTIFY_INVALIDATION,
     RERUN_PHASE,
 )
-from leaguebot.weather.services.round_phases import first_horizon_ahead, phases_drawn_on, phases_due
+from leaguebot.weather.services.round_phases import (
+    PhasesDrawn,
+    first_horizon_ahead,
+    phases_drawn_on,
+    phases_due,
+)
 from leaguebot.weather.services.weather_config_service import (
     WINDOWS_KEPT,
     read_config_on,
@@ -236,7 +241,9 @@ async def round_armed(
     The steps, in order: the deletion of a mystery round's notice where the round is none now,
     whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
     deletion of each withdrawn forecast that was posted, the notice that
-    the forecasts no longer stand, and the draw of each phase due at once. The notice is planned
+    the forecasts no longer stand, and the draw of each phase due at once, or a mystery round's
+    notice where it is owed (phase 0, `phases_due`), planned last so that its post takes the
+    invalidation notice down. The notice that the forecasts no longer stand is planned
     where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
     forecast beside it and this one changed something, the new notice replacing it, save for a
     mystery round that stays one and whose own notice is posted. *kept* is what
@@ -246,17 +253,17 @@ async def round_armed(
     job of the amendment's, so the forecasts' timers skip them: armed with no lateness limit, a
     timer would draw the phase a second time.
 
-    The forecasts are armed only while weather is on, and not for a mystery round moved inside its
-    first horizon, whose notice already told the drivers and which must not be fired
-    retroactively: that round is armed its clean-up alone, which takes the notice down a day after
-    the race. Subscribed to core's `round_armed`.
+    The forecasts are armed only while weather is on, and not for a mystery round inside its first
+    horizon, whose notice is given already or is posted by the job planned here, so that no timer
+    has it to post: that round is armed its clean-up alone, which takes the notice down a day
+    after the race. Subscribed to core's `round_armed`.
     """
     at = now()
     weather = windows_kept(kept) or windows_of(await read_config_on(db))
     on = await weather_enabled_on(db)
     draw: list[int] = []
     if on:
-        drawn: Mapping[int, bool] = (await phases_drawn_on(db, [round_id])).get(round_id, {})
+        drawn = (await phases_drawn_on(db, [round_id])).get(round_id, PhasesDrawn({}))
         draw = phases_due(rnd, weather, at, drawn=drawn)
     posted = kept.get("posted", [])
     planned = [PlannedStep(DELETE_FORECAST, {"phase": 0})] if await _notice_stands_beside(
@@ -272,7 +279,7 @@ async def round_armed(
     if armed:
         jobs = forecast_leads(weather, skip_phases=draw)
     elif on:
-        # A mystery round moved inside its first horizon: its notice stands, and only the clean-up
-        # a day after the race takes it down, so that timer is armed though no phase is.
+        # A mystery round inside its first horizon: its notice is given or planned above, and only
+        # the clean-up a day after the race takes it down, so that timer is armed though no phase is.
         jobs = tuple(lead for lead in forecast_leads(weather) if lead.clean_up)
     return RoundArming(steps=tuple(planned), jobs=jobs)

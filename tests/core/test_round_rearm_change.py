@@ -224,7 +224,6 @@ async def test_a_re_arming_arms_the_round_as_it_stands_and_catches_up_the_phases
     assert await _calls_posted(league) == [R3]
 
 
-@pytest.mark.xfail(strict=True, reason="#958: a re-arming posts no mystery round notice it finds owed")
 @pytest.mark.parametrize("discarded", [
     pytest.param(False, id="posted"),
     pytest.param(True, id="refused and discarded"),

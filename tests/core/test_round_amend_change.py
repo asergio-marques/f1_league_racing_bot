@@ -881,8 +881,7 @@ async def test_a_withdrawn_forecast_left_recorded_does_not_stop_the_notice_being
 @pytest.mark.parametrize("told, days", [
     pytest.param(True, 4, id="its notice posted"),
     pytest.param(False, 91, id="its notice not yet posted"),
-    pytest.param(False, 3, id="its notice owed at once", marks=pytest.mark.xfail(
-        strict=True, reason="#958: an amendment posts no mystery round notice it finds owed")),
+    pytest.param(False, 3, id="its notice owed at once"),
 ])
 async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told_only_once(
     tmp_path, told, days,
@@ -1714,8 +1713,7 @@ async def test_the_arming_is_not_due_once_the_round_can_no_longer_be_cancelled(t
 
 
 @pytest.mark.parametrize("weather", [
-    pytest.param(True, id="weather on", marks=pytest.mark.xfail(
-        strict=True, reason="#958: an amendment posts no mystery round notice it finds owed")),
+    pytest.param(True, id="weather on"),
     pytest.param(False, id="weather off"),
 ])
 async def test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_results_and_clean_up(
@@ -2079,12 +2077,10 @@ _NAMED_JOBS = [
                  id="clean_up_check_in"),
     pytest.param("a mystery round's notice owed at once", "rerun_phase",
                  "recording the mystery round notice of round 3 in **Pro**",
-                 id="rerun_phase of a mystery round notice", marks=pytest.mark.xfail(
-                     strict=True, reason="#958: an amendment plans no mystery round notice")),
+                 id="rerun_phase of a mystery round notice"),
     pytest.param("a mystery round's notice owed at once", "draw_forecast",
                  "recording the mystery round notice of round 3 in **Pro**",
-                 id="draw_forecast of a mystery round notice", marks=pytest.mark.xfail(
-                     strict=True, reason="#958: an amendment plans no mystery round notice")),
+                 id="draw_forecast of a mystery round notice"),
 ]
 
 
@@ -3471,12 +3467,8 @@ async def test_a_mystery_round_whose_date_is_moved_keeps_its_notice(tmp_path, da
 
 
 @pytest.mark.parametrize("case, posted", [
-    pytest.param("made a mystery round", True, id="made a mystery round inside its first horizon",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#958: an amendment posts no mystery round notice it finds owed"))),
-    pytest.param("its horizon passed", True, id="its horizon passed while its save stood stopped",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#958: an amendment posts no mystery round notice it finds owed"))),
+    pytest.param("made a mystery round", True, id="made a mystery round inside its first horizon"),
+    pytest.param("its horizon passed", True, id="its horizon passed while its save stood stopped"),
     pytest.param("its race passed", False, id="its race passed too while its save stood stopped"),
 ])
 async def test_a_mystery_notice_an_amendment_finds_owed_is_posted_at_once(tmp_path, case, posted):
