@@ -47,9 +47,9 @@ OPENING_NOT_REPOSTED = "#930: a cancellation does not post the opening attendanc
 
 async def _unscored_league(tmp_path: Any, *, raced: bool = False, **options: Any) -> Any:
     """`ongoing_league`'s league with attendance on and no round of Pro scored: rounds 1 and 2 are
-    yet to run, or with *raced* round 1 has its results, Lewis first, and Lewis's attendance, its
-    penalties not yet approved. Pro's opening sheet stands as message 6200, recorded as its live
-    sheet."""
+    yet to run, or with *raced* round 1 has an accepted Feature Race session, with no driver's
+    result in it, and Lewis's attendance, its penalties not yet approved. Pro's opening sheet
+    stands as message 6200, recorded as its live sheet."""
     league = await ongoing_league(tmp_path, attendance=True, **options)
     await league.write("UPDATE rounds SET status = 'NOT_RUN' WHERE division_id = ?", PRO)
     if raced:
@@ -195,11 +195,11 @@ async def test_each_scope_plans_the_opening_sheet_again_where_no_round_is_scored
     tmp_path, scope, stage, raced,
 ):
     """No round of Pro is scored and its opening sheet is live. When round 3, Pro or the season is
-    cancelled, or round 3 with the season pending completion, or round 3 while round 1 has its
-    results but its penalties are not yet approved, attendance hands back one job: Pro's opening
-    sheet posted again, named to core as Pro's attendance sheet. In every case what a league admin
-    who discards it is told is that the earlier post stands, no command posting an opening sheet
-    again."""
+    cancelled, or round 3 with the season pending completion, or round 3 while round 1 has an
+    accepted Feature Race session but its penalties are not yet approved, attendance hands back
+    one job: Pro's opening sheet posted again, named to core as Pro's attendance sheet. In every
+    case what a league admin who discards it is told is that the earlier post stands, no command
+    posting an opening sheet again."""
     league = await _unscored_league(tmp_path, raced=raced)
     if stage is not None:
         await league.write("UPDATE seasons SET stage = ?", stage)
