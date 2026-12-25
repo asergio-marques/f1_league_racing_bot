@@ -1,14 +1,13 @@
-# 02 — Points configurations, amendments and syncs
+# 02 — Points configurations and amendments
 
 Restores the base and works the season's points from every side a league manager reaches them:
 the points configurations the server holds and the copy the season took at approval, built by
 hand, by paste and by XML; one round raced and
 scored, so that there are standings to change; a mid-season amendment of the season's points,
-staged, reviewed, approved and reverted, with the standings recomputed; the two
-reposts, `/results rounds sync` and `/results standings sync`; and the league's choice of what a
-standings channel keeps, `/results standings keep`; then a round called off and a standings channel
-moved, with standings up. Read [the README](README.md) first
-for the step format and how to report a failure, and run [`00-base.md`](00-base.md) first: this
+staged, reviewed, approved and reverted, with the standings recomputed; then a round called off
+and a standings channel moved, with standings up. The syncs are
+[`08-full-season.md`](08-full-season.md)'s to check, where several rounds have been raced. Read
+[the README](README.md) first for the step format and how to report a failure, and run [`00-base.md`](00-base.md) first: this
 spec reuses its **Fixture** throughout, and the results paste of
 [`08-full-season.md`](08-full-season.md) for Division 1's round 1.
 
@@ -359,8 +358,9 @@ An amendment of the season's points rescores the rounds already raced, so one ro
 first. This part takes Division 1's round 1 to its final results, scored by **Standard**, with no penalty and no
 appeal. Everything it posts along the way is `08-full-season.md`'s to check; here
 nobody answers either division's check-in call, which changes nothing in the points: with no
-reserve having accepted, the deadline places nobody and posts no reserve announcement, and a
-reserve may still race for any team.
+reserve having accepted, the deadline places nobody and posts
+`⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: …`, naming all
+eleven teams, no driver of theirs having answered; and a reserve may still race for any team.
 
 17. **Do:** `/test-mode advance`, waiting for each step's posts before the next, until the channel
     `#s1-division-1-r1-results` appears with the **Qualifying** prompt: eleven advances. Division
@@ -617,91 +617,11 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 
 ---
 
-## Part E — The syncs
-
-`/results rounds sync` posts a division's results again, every session of every round with
-results, in round order; `/results standings sync` works each round's standings out again from
-its results and posts them. Each new message is posted before the one it replaces is deleted. A
-division counts as having something to post once any round of it holds results, final or not.
-
-34. **Do:** `/results rounds sync division:Division 1`
-
-    **Expect:**
-    - **Reply:** `✅ Results for all rounds in **Division 1** synced to the results channel.`,
-      followed, where a table drew with notices, by a blank line and a `⚠️ **Image notices**`
-      section naming each picture, a *see them in the log* link and its notices beneath.
-    - **Posts** (`#d1-results`): the two pictures of round 1 again, `Final Results`, as step 30
-      left them, and the pair before them deleted. Nothing in `#d1-standings`: the standings are
-      the other sync's.
-    - **Log:**
-      ```
-      <you> | /results rounds sync | Success
-        division: Division 1
-      ```
-
-35. **Do:** `/results standings sync division:division 1`, the name in lower case.
-
-    **Expect:** the name is matched whatever its case, and given back as the season holds it.
-    - **Reply:** `✅ Standings for **Division 1** synced to the standings channel.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
-    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the amended
-      totals of step 30 (Kevin Keller 43, Hiro Hayashi 32; Foxtrot Motorsport 46, Delta Racing
-      34), and the pair before them deleted. Nothing in `#d1-results`.
-    - **Log:**
-      ```
-      <you> | /results standings sync | Success
-        division: Division 1
-      ```
-
-### What a standings channel keeps
-
-`/results standings keep` is the league's choice of what each standings channel keeps: every
-round's standings with the opening classification above them, as the base was built, or only the
-latest raced round's. Switching it puts every division's standings channel right at once, one job
-on the change queue for each division of the season; a division with nothing raced is left as it
-stands.
-
-36. **Do:** `/results standings keep rounds:Only the latest`
-
-    **Expect:**
-    - **Reply:** `✅ The standings channels now keep **only the latest** standings. Each division's standings channel is being changed to match.`
-    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the totals of
-      step 35; then the pair step 35 posted, and the opening classification above it, drivers'
-      and teams', deleted. The channel holds round 1's standings alone. Nothing in
-      `#d1-results`, and nothing new in `#d2-standings`: Division 2 has nothing raced. Its
-      opening classification is left alone, where it was not cleared from the channel between runs.
-    - **Log:** the setting's line, then one for each division:
-      ```
-      <you> | /results standings keep | Success
-        standings kept: only the latest (was every round)
-      ```
-      ```
-      <you> | putting Division 1's standings channel right | Success
-        division: Division 1
-        kept: only the latest
-      ```
-      followed, where a picture drew with notices, by the `⚠️ **Image notices**` section, as in
-      step 35; and
-      ```
-      ℹ️ The standings channel of **Division 2** was not changed to keep only the latest: no round of it has been raced yet.
-      ```
-
-    **Then do**, the league having changed its mind: `/results standings keep rounds:Every round`
-
-    **Expect:**
-    - **Reply:** `✅ The standings channels now keep **every round's** standings. Each division's standings channel is being changed to match.`
-    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the same totals,
-      and the pair before them deleted. The opening classification is not brought back. Nothing in
-      `#d2-standings`.
-    - **Log:** as above, with `standings kept: every round (was only the latest)`,
-      `kept: every round`, and `was not changed to keep every round` for Division 2.
-
----
-
-## Part F — A round called off, and a standings channel moved
+## Part E — A round called off, and a standings channel moved
 
 Both post the division's latest standings again, so they come once a round has been raced.
 
-37. **Do:** `/round cancel division_name:Division 1 round_number:2`, then press
+34. **Do:** `/round cancel division_name:Division 1 round_number:2`, then press
     `🗑️ Cancel round 2` on its panel.
 
     **Expect:**
@@ -711,7 +631,7 @@ Both post the division's latest standings again, so they come once a round has b
       - `#d1-attendance`: the attendance sheet after round 1 again, its figures unchanged, the
         **heading of round 2 veiled**: a dark panel with a red cross over its number and flag;
       - `#d1-standings`: drivers and teams again, `Final Results`, with the totals of step
-        36, the heading of round 2 veiled in both in the same way;
+        30, the heading of round 2 veiled in both in the same way;
       - `#d1-calendar`: a new calendar, round 2 covered by its cancellation overlay.
 
       Nothing in `#d1-rsvp`, `#d1-weather` or `#d1-results`: nothing was out for round 2, and its
@@ -724,13 +644,13 @@ Both post the division's latest standings again, so they come once a round has b
       ```
       and any notice blocks for the pictures.
 
-38. **Do:** in Discord, outside the bot, create `#d1-standings-new`, a text channel, giving the
+35. **Do:** in Discord, outside the bot, create `#d1-standings-new`, a text channel, giving the
     bot in it the permissions it has in `#d1-standings`. Then
     `/results channel standings name:Division 1 channel:#d1-standings-new`
 
     **Expect:**
     - **Reply:** `✅ Standings channel for **Division 1** updated to <#<d1-standings-new id>>. The standings already up are being moved across.`
-    - **Posts:** drivers and teams again in `#d1-standings-new`, as step 37 left them, then that
+    - **Posts:** drivers and teams again in `#d1-standings-new`, as step 34 left them, then that
       step's pair deleted from `#d1-standings`.
     - **Log:** the setting's line, then the move's:
       ```

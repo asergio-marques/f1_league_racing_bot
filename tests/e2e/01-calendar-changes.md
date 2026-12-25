@@ -620,7 +620,7 @@ stays ongoing.
     Division 1's round 1, whose notes went out at step 23.
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
     - **Posts** (`#d1-weather`): the mystery notice, a picture with no text, as
-      `08-full-season.md` step 59.
+      `08-full-season.md` step 62.
     - **Log:**
       ```
       <you> | /test-mode advance | Success
