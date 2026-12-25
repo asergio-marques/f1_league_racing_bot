@@ -61,7 +61,7 @@ APPROVE = "\U0001f4dd Approve the changes"
 KEEP = "Keep it"
 #: What the panel reads once Admin presses its act, or Keep it: the shared panel's lines (#830).
 CONFIRMED = "\u2705 Confirmed. The outcome follows."
-KEPT = "\u21a9\ufe0f Kept. Modification store and amendment mode remain active."
+KEPT = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
 
 
 # ---------------------------------------------------------------------------
@@ -514,10 +514,13 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_rejecting_leaves_amendment_mode_active():
     """Rejection, now "Keep it", is "not these changes", not "abandon the amendment" —
     conflating the two would throw away an evening's staging on a misread button. The panel
-    itself reads "↩️ Kept. Modification store and amendment mode remain active.", with no
+    itself reads "↩️ Kept. Nothing was done from this confirmation.", with no
     buttons left and no separate message sent (#750, #830)."""
     cog = _make_cog()
     interaction = _interaction()
@@ -528,14 +531,23 @@ async def test_rejecting_leaves_amendment_mode_active():
     assert "Kept." not in _replied(interaction)
 
 
-_NOTHING_APPROVED = (
-    "Nothing has been approved. The staged changes and amendment mode remain. "
-    "Run /results amend review again."
+#: What the lapsed panel reads, and what the log says beneath its cancel or lapse (#979).
+_REVIEW_LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/results amend review` again if it is still needed."
+)
+_NOTHING_DONE = (
+    "Nothing was done from this confirmation. "
+    "Run `/results amend review` again if it is still needed."
 )
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_rejection_is_recorded_as_a_cancel():
-    """Nothing happened to the season, and the line says so and what to do next (#482)."""
+    """Nothing was done from the review, and the line says so and what to do next, claiming
+    nothing of how the amendment stands (#482, #979)."""
     cog = _make_cog()
 
     stubs = await _review(cog, _interaction(), press="reject")
@@ -543,22 +555,22 @@ async def test_a_rejection_is_recorded_as_a_cancel():
     stubs["approve"].assert_not_awaited()
     lines = _logged_lines(cog)
     assert [line for line in lines if line.startswith("↩️")] == [
-        f"↩️ `/results amend review` cancelled by `Admin` (<@77>)\n  {_NOTHING_APPROVED}"
+        f"↩️ `/results amend review` cancelled by `Admin` (<@77>)\n  {_NOTHING_DONE}"
     ]
     assert not any(line.startswith(("⛔", "⌛")) for line in lines)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_panel_nobody_answers_changes_nothing():
     """The panel lapses after five minutes (#482): the panel itself, a follow-up sent as a
-    message it is bound to, reads "⌛ This review lapsed after five minutes. Nothing has been
-    approved. The staged changes and amendment mode remain. Run `/results amend review` again.",
-    with no buttons left (#750), and one lapse line names who ran it — neither approved nor
+    message it is bound to, reads "⏱️ This confirmation lapsed. Nothing was done from it. Run
+    `/results amend review` again if it is still needed.", with no buttons left (#750), and one lapse line names who ran it — neither approved nor
     rejected, the amendment left as it was. The panel noted itself open on the queue as it was
     posted, naming Admin and the review as its lapse line does, so that a stop while it stood
     would have the next start record the same lapse, "It lapsed when the bot stopped." beneath
     (#750)."""
-    from leaguebot.results.cogs.points_amend_commands import _AMEND_REVIEW_LAPSED
-
     cog = _make_cog()
     interaction = _interaction()
 
@@ -573,13 +585,13 @@ async def test_a_panel_nobody_answers_changes_nothing():
     stubs["approve"].assert_not_awaited()
     assert "rejected" not in _replied(interaction)
     message = interaction.followup.send.return_value
-    assert panel_closings(message.edit) == [_AMEND_REVIEW_LAPSED]
+    assert panel_closings(message.edit) == [_REVIEW_LAPSED]
     assert panel_closings(interaction.edit_original_response) == []
     lines = _logged_lines(cog)
     (lapse,) = [line for line in lines if line.startswith("⌛")]
     assert lapse == (
         f"⌛ `/results amend review` lapsed unconfirmed (started by `Admin` (<@77>))"
-        f"\n  {_NOTHING_APPROVED}"
+        f"\n  {_NOTHING_DONE}"
     )
     assert not any(line.startswith(("⛔", "↩️")) for line in lines)
     assert lapses_at_next_start(cog.bot.change_queue.ask) == [

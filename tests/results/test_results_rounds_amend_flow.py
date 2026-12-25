@@ -85,6 +85,7 @@ from tests.support.change_queue import (
 )
 from tests.results.test_results_rounds_amend_gates import (
     LAPSED,
+    NOT_AMENDED,
     OPEN,
     _amend as _command,
     _at_the_picker,
@@ -1101,29 +1102,34 @@ async def _nothing_opened(db_path: str) -> bool:
     return rows == 0 and asked == []
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the session choice's closing words still claim how things stand"
+)
 async def test_cancelling_the_session_picker_is_recorded(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and presses
     Cancel on the session picker: one cancel line naming them, with beneath it that nothing was
-    amended and the command to run again, and no lapse line; no amendment is asked of the queue,
+    amended from this choice and the command to run again if it is still needed (#979), and no lapse line; no amendment is asked of the queue,
     none recorded and no channel created."""
     db_path, cog, interaction = await _left_at_the_picker(tmp_path, lapse=False)
 
     head, below = _one_line(cog.bot, "↩️ ")
     assert "/results rounds amend" in head
     assert "cancelled by `Manager` (`<@77>`)" in head
-    assert "nothing" in below.lower()
-    assert "/results rounds amend" in below, "the line gives no next step"
+    assert below.splitlines()[0] == f"  {NOT_AMENDED}"
     assert not any(text.startswith("⌛ ") for text in _log_lines(cog.bot))
     interaction.guild.create_text_channel.assert_not_awaited()
     assert await _nothing_opened(db_path)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the session choice's closing words still claim how things stand"
+)
 async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_lapse(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and leaves
-    the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed, so
-    nothing was amended. Run `/results rounds amend` again to amend a round.", its buttons gone and
-    no separate message sent (#750), and one lapse line names them as its starter, with what became
-    of it and the next step beneath; no cancel line; no amendment is asked of the queue or recorded
+    the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed.
+    Nothing was amended from it. Run `/results rounds amend` again if it is still needed.", its
+    buttons gone and no separate message sent (#750), and one lapse line names them as its starter,
+    saying beneath that nothing was amended from this choice and the same next step (#979); no cancel line; no amendment is asked of the queue or recorded
     and no channel row made; and the picker noted itself open on the queue once, naming Manager
     and the picker as its lapse line does, so that a stop while it stood would have the next start
     record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
@@ -1132,8 +1138,7 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
     head, below = _one_line(cog.bot, "⌛ ")
     assert "/results rounds amend" in head
     assert "lapsed unconfirmed (started by `Manager` (`<@77>`))" in head
-    assert "nothing" in below.lower()
-    assert "/results rounds amend" in below, "the line gives no next step"
+    assert below.splitlines()[0] == f"  {NOT_AMENDED}"
     message = interaction.followup.send.return_value
     assert panel_closings(message.edit) == [LAPSED]
     assert interaction.followup.send.await_count == 1, "a separate message was sent"

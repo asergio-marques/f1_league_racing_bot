@@ -79,10 +79,10 @@ DRIVER = 4001
 #: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
 #: confirm-or-keep lines (#830), or leaves it to lapse.
 CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLEAR_KEPT = "↩️ Kept. The staged penalties stand."
+CLEAR_KEPT = "↩️ Kept. Nothing was done from this confirmation."
 CLEAR_LAPSED = (
-    "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
-    "Press “No Penalties / Confirm” again to clear it."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Press “No Penalties / Confirm” again if it is still needed."
 )
 
 #: Every button on the review, by attribute name.
@@ -467,13 +467,16 @@ async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_p
     assert order == ["prompt redrawn with 0 staged", "approval question posted"]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_cancelling_the_clear_keeps_every_penalty():
     """Round 3's penalty review (Division 1) has two penalties staged, and Alex is asked whether
     to clear them. Alex presses "Keep it". Both penalties stay staged, no approval question is
-    posted, the confirmation itself reads "↩️ Kept. The staged penalties stand.", the shared
-    panel's kept line (#830), its buttons gone and no separate message sent (#750), and exactly
-    one cancel line records it, naming the review and Alex, with what became of the list and what
-    to do next beneath it."""
+    posted, the confirmation itself reads "↩️ Kept. Nothing was done from this
+    confirmation.", the shared panel's kept line (#830), its buttons gone and no separate message
+    sent (#750), and exactly one cancel line records it, naming the review and Alex, with the same
+    and what to press again beneath it."""
     state = _state(staged=[_penalty(), _penalty(10)])
     asking = _interaction()
     state.bot.output_router = state.router = asking.client.output_router
@@ -1169,29 +1172,34 @@ async def test_taking_down_a_split_approval_question_deletes_every_part_and_keep
 # line naming the member, with what became of the change and what to do next beneath it.
 # ---------------------------------------------------------------------------
 
-_CLEAR_KEPT = "Nothing was cleared; the staged list stands."
+#: What the log says beneath the cancel or the lapse: nothing of how the staged list stands (#979).
+_NOT_CLEARED = (
+    "  Nothing was done from this confirmation. "
+    "Press “No Penalties / Confirm” again if it is still needed."
+)
 
 
 def _assert_clear_abandoned(line: str, ending: str) -> None:
     """*line* is one cancel or lapse line of the clear confirmation of round 3's penalty review
     (Division 1), ending its first line with *ending*, and saying beneath that nothing was
-    cleared and what to do next."""
+    done from this confirmation and what to press again."""
     first, *detail = line.splitlines()
     assert first.startswith(("↩️ ", "⌛ ")), line
     assert "penalty review of round 3 (Division 1)" in first, line
     assert first.endswith(ending), line
-    assert _CLEAR_KEPT in "\n".join(detail), line
-    assert not detail[-1].strip().endswith(_CLEAR_KEPT), f"no next step: {line}"
+    assert detail == [_NOT_CLEARED], line
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No
     Penalties / Confirm and is asked whether to clear them, then answers nothing until the
     question lapses. Both penalties stay staged, the confirmation itself reads "⏱️ This
-    confirmation lapsed. Nothing was cleared; the staged list stands. Press “No Penalties /
-    Confirm” again to clear it.", its buttons gone (#750), and exactly one lapse line records it,
-    naming the review and Alex as the one who started it, with what became of the list and what
-    to do next beneath it. The confirmation noted itself open on the queue as it was posted,
+    confirmation lapsed. Nothing was done from it. Press “No Penalties / Confirm” again if it is
+    still needed.", its buttons gone (#750), and exactly one lapse line records it,
+    naming the review and Alex as the one who started it, with the same beneath it. The confirmation noted itself open on the queue as it was posted,
     naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
     have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     state = _state(staged=[_penalty(), _penalty(10)])

@@ -79,10 +79,10 @@ PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 #: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
 #: confirm-or-keep lines (#830), or leaves it to lapse.
 CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLEAR_KEPT = "↩️ Kept. The staged corrections stand."
+CLEAR_KEPT = "↩️ Kept. Nothing was done from this confirmation."
 CLEAR_LAPSED = (
-    "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
-    "Press “No Changes / Confirm” again to clear it."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Press “No Changes / Confirm” again if it is still needed."
 )
 
 
@@ -898,15 +898,18 @@ async def test_confirming_the_clear_discards_and_asks_the_approval_question(tmp_
     ]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_going_back_keeps_the_corrections(tmp_path):
     """The whole purpose of the question: a steward who pressed Confirm by habit gets their
     work back.
 
     Round 3's appeals review (division Pro) has one correction staged, and Alex is asked whether
     to clear it. Alex presses "Keep it". The correction stays staged, nothing is approved, the
-    confirmation itself reads "↩️ Kept. The staged corrections stand.", the shared panel's kept
-    line (#830), its buttons gone and no separate message sent (#750), and exactly one cancel
-    line records it, naming the review and Alex, with what became of the list and what to do next
+    confirmation itself reads "↩️ Kept. Nothing was done from this confirmation.", the shared
+    panel's kept line (#830), its buttons gone and no separate message sent (#750), and exactly
+    one cancel line records it, naming the review and Alex, with the same and what to press again
     beneath it."""
     db_path = await _make_db(tmp_path, name="appeals_goback")
     state = _state(db_path, appeals=[_penalty()])
@@ -1181,29 +1184,34 @@ async def test_every_press_of_the_appeals_review_writes_one_line(
 # The clear confirmation's cancel and lapse are recorded (#482)
 # ---------------------------------------------------------------------------
 
-_APPEALS_CLEAR_KEPT = "Nothing was cleared; the staged list stands."
+#: What the log says beneath the cancel or the lapse: nothing of how the staged list stands (#979).
+_APPEALS_NOT_CLEARED = (
+    "  Nothing was done from this confirmation. "
+    "Press “No Changes / Confirm” again if it is still needed."
+)
 
 
 def _assert_appeals_clear_abandoned(line: str, ending: str) -> None:
     """*line* is one cancel or lapse line of the clear confirmation of round 3's appeals review
-    (Pro), ending its first line with *ending*, and saying beneath that nothing was cleared and
-    what to do next."""
+    (Pro), ending its first line with *ending*, and saying beneath that nothing was done from
+    this confirmation and what to press again."""
     first, *detail = line.splitlines()
     assert first.startswith(("↩️ ", "⌛ ")), line
     assert "appeals review of round 3 (Pro)" in first, line
     assert first.endswith(ending), line
-    assert _APPEALS_CLEAR_KEPT in "\n".join(detail), line
-    assert not detail[-1].strip().endswith(_APPEALS_CLEAR_KEPT), f"no next step: {line}"
+    assert detail == [_APPEALS_NOT_CLEARED], line
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path):
     """Round 3's appeals review (division Pro) has one correction staged. Alex presses No
     Changes / Confirm and is asked whether to clear it, then answers nothing until the question
     lapses. The correction stays staged, nothing is approved, the confirmation itself reads
-    "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. Press “No Changes /
-    Confirm” again to clear it.", its buttons gone (#750), and exactly one lapse line records it,
-    naming the review and Alex as the one who started it, with what became of the list and what
-    to do next beneath it. The confirmation noted itself open on the queue as it was posted,
+    "⏱️ This confirmation lapsed. Nothing was done from it. Press “No Changes / Confirm” again
+    if it is still needed.", its buttons gone (#750), and exactly one lapse line records it,
+    naming the review and Alex as the one who started it, with the same beneath it. The confirmation noted itself open on the queue as it was posted,
     naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
     have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     db_path = await _make_db(tmp_path, name="appeals_clear_lapse")

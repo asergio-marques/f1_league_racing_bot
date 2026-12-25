@@ -66,10 +66,10 @@ ADMIN = member(MEMBER_ID, "Admin")
 
 #: What the panel reads once Admin confirms, cancels, or leaves it for its two minutes.
 CONFIRMED = "✅ Confirmed. The outcome follows."
-CANCELLED = f"↩️ Kept. **{CONFIG}** is untouched and still attached."
+CANCELLED = "↩️ Kept. Nothing was done from this confirmation."
 LAPSED = (
-    f"⏱️ This confirmation lapsed. Nothing was removed; {CONFIG} is still attached. Run "
-    "`/results config remove` again to remove it."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    f"Run `/results config remove` for {CONFIG} again if it is still needed."
 )
 
 
@@ -339,11 +339,11 @@ async def test_confirming_removes_the_configuration(tmp_path):
     assert last_said(pressed) == f"✅ Config **{CONFIG}** removed."
 
 
-#: What a cancelled or lapsed removal says beneath its line: what became of the change and what
-#: to do next.
-_NOTHING_REMOVED = (
-    f"Nothing was removed; {CONFIG} is still attached. Run /results config remove again to "
-    "remove it."
+#: What a cancelled or lapsed removal says beneath its line: that nothing was done from it, and
+#: what to do next, naming the configuration (#979).
+_NOTHING_DONE = (
+    "  Nothing was done from this confirmation. "
+    f"Run `/results config remove` for {CONFIG} again if it is still needed."
 )
 
 
@@ -352,17 +352,19 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert first.startswith(("↩️ ", "⌛ ")), line
     assert "/results config remove" in first, line
     assert first.endswith(ending), line
-    # Whether the command is written in backticks beneath the line is the line's own wording.
-    assert " ".join(text.strip() for text in detail).replace("`", "") == _NOTHING_REMOVED, line
+    assert detail == [_NOTHING_DONE], line
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
     and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
-    reads "↩️ Kept. **100%** is untouched and still attached." with no buttons left and no
-    separate message sent (#750), and exactly one cancel line records it, naming the command and
-    Admin, with "Nothing was removed; 100% is still attached. Run /results config remove again to
-    remove it." beneath it."""
+    reads "↩️ Kept. Nothing was done from this confirmation." with no buttons left and no separate
+    message sent (#750), and exactly one cancel line records it, naming the command and Admin, with
+    "Nothing was done from this confirmation. Run `/results config remove` for 100% again if it is
+    still needed." beneath it."""
     league = await _league(tmp_path, standing=3)
     view = _panel(league.bot)
 
@@ -378,14 +380,16 @@ async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     _assert_removal_abandoned(line, f"cancelled by {NAMED}")
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_removal_left_to_lapse_is_recorded(tmp_path):
     """Admin asks to remove the configuration "100%", which Season #3, in setup, is built on,
     and is asked to confirm, then answers nothing until the question lapses. Nothing is removed
     or queued, the command's own reply itself reads "⏱️ This confirmation lapsed. Nothing was
-    removed; 100% is still attached. Run `/results config remove` again to remove it." with no
+    done from it. Run `/results config remove` for 100% again if it is still needed." with no
     buttons left (#750), and exactly one lapse line records it, naming the command and Admin as
-    the one who started it, with "Nothing was removed; 100% is still attached. Run /results
-    config remove again to remove it." beneath it."""
+    the one who started it, with the same beneath it."""
     league = await _league(tmp_path, standing=3)
 
     asked = await _remove(league)
