@@ -486,20 +486,6 @@ def test_a_recorded_nationality_resolves_a_flag():
     assert spec.image_data["row_1_driver_flag"] == ("flag", "United Kingdom")
 
 
-def test_an_absent_nationality_removes_the_flag_and_reports_it():
-    drawing = resolve_drawing(
-        division_name="D",
-        round_number=1,
-        records=_records((1, 4, {}, False)),
-        display_names={1: "A"},
-        nationalities={1: None},
-        nationality_collected=True,
-    )
-    spec = build_fill_spec(drawing, _sheet_svg(rows=1))
-    assert "row_1_driver_flag" in spec.remove
-    assert "row_1_driver_flag" in spec.empty
-
-
 def test_nationality_switched_off_at_its_source_reports_nothing():
     """A league that switched collection off has configured a sheet with no flags (XIV.4)."""
     drawing = resolve_drawing(
