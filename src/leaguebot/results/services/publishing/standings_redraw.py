@@ -126,10 +126,9 @@ async def redraw_on(
     no standings posted for the latest; or where it has none raced and no opening classification
     standing. With none raced and one standing, the job posts the opening classification again,
     and a discard of it is told that the earlier post stands. Otherwise the job is built as a
-    standings sync's is, with
-    the round's lifecycle label as the save leaves it and the remedy its text-fallback line names:
-    the sync command, the round's amendment once the season is pending completion, and, under a
-    season's cancellation, none."""
+    standings sync's is, with the round's lifecycle label as the save leaves it and the remedy its
+    text-fallback line names: the sync command, the round's amendment once the season is pending
+    completion, and, under a season's cancellation, none."""
     division_id = int(target["division_id"])
     config = await (await db.execute(
         "SELECT standings_channel_id FROM division_results_config WHERE division_id = ?",
@@ -220,8 +219,9 @@ def redraw_steps(
 ) -> dict[str, Step]:
     """The steps `redraw_on` plans, by name, for `cancellation_steps`: the repost of the latest
     standings and that of the opening classification, each due only while results is on and asking
-    no aspect gate, and the deletion of an old message either hands back. The builder hands in the image module's *drawing*, the *modules* service (the
-    switch) and the hook that resolves driver names."""
+    no aspect gate, and the deletion of an old message either hands back. The builder hands in the
+    image module's *drawing*, the *modules* service (the switch) and the hook that resolves driver
+    names."""
 
     async def results_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

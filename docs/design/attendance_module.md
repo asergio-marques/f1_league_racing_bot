@@ -375,11 +375,12 @@ cancellation and a season approved or completed: the reopening of a round's chec
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
 reading of its record before a cancellation, attendance's own notice of the cancellation
 (`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`, or
-`REDRAW_OPENING_SHEET` where no round is scored), because a cancelled round is veiled on it. The sheet's job is filed by a second subscriber to
-`cancellation_notices` with the jobs that run after the division's check-in steps
-(`after_with_division`), and the entry point signs attendance up before weather and results: so
-the sheet comes after the check-in notice and the calls taken down, and first of what follows,
-then weather's note, results' note and standings, and core's calendar last.
+`REDRAW_OPENING_SHEET` where no round is scored), because a cancelled round is veiled on it. The
+sheet's job is filed by a second subscriber to `cancellation_notices` with the jobs that run after
+the division's check-in steps (`after_with_division`), and the entry point signs attendance up
+before weather and results: so the sheet comes after the check-in notice and the calls taken down,
+and first of what follows, then weather's note, results' note and standings, and core's calendar
+last.
 
 It also contributes the `swap_check_in_picture` jobs to core's change
 `core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
