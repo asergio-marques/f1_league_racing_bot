@@ -405,8 +405,8 @@ def validate_submission_block(
 
     *current_of* maps a driver's past accounts to their current one (issue #243). Any account
     names the driver, so each row is moved onto the current account before anything is
-    checked: the seats are held under it, and the row is stored under it. Two rows naming
-    one driver by two accounts are then the same driver twice, and refused as such.
+    checked: the round's lineup names the driver by it, and the row is stored under it. Two
+    rows naming one driver by two accounts are then the same driver twice, and refused as such.
     """
     if reserve_driver_ids is None:
         reserve_driver_ids = set()

@@ -586,7 +586,7 @@ def amend_turn_change(
     """The `results.amend.turn` change type, for the builder to register.
 
     *server_config* reads the server configuration the points-configuration picker checks its
-    presser against, *teams* the team service the paste's validation reads the division's teams from,
+    presser against, *teams* the team service the paste's validation reads the round's lineup from,
     *now* is the queue's clock and *arm_once* the scheduler service's, handed
     here so that no job looks the scheduler up on the bot. The payload is ``channel_id``,
     ``message_id``, ``author_id``, ``content``, ``attachments`` and ``typed_at`` of the pasted

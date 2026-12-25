@@ -984,7 +984,7 @@ def submission_turn_change(
 
     *queue* is the change queue, which tells the review's stopped job; *server_config* reads the
     server configuration the points-configuration picker checks its presser against; *teams* is
-    the team service the paste's validation reads the division's teams from; *now* is the
+    the team service the paste's validation reads the round's lineup from; *now* is the
     queue's clock, which dates the session saved. The payload
     is ``channel_id``, ``message_id``, ``author_id``, ``content``, ``attachments`` and
     ``typed_at`` of the pasted message.
