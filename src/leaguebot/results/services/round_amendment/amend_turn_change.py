@@ -65,6 +65,7 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
+from leaguebot.results.utils import mistake_list
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
 from leaguebot.utils.messages import as_written
 from leaguebot.results.services.round_amendment.amend_changes import (
@@ -359,7 +360,7 @@ def turn_steps(
             return refused(
                 "❌ Amendment rejected — validation errors were found. Check the log channel "
                 "for details, then re-run `/results rounds amend`.",
-                f"session {label} failed validation: {'; '.join(errors[:10])}",
+                mistake_list.under_heading(f"session {label} failed validation:", errors),
             )
         if fl_override is not None:
             in_paste = fl_override in {r.driver_user_id for r in parsed}

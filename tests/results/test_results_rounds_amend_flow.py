@@ -394,7 +394,6 @@ RETIRED_ROWS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#975: a refused amendment gives its first ten mistakes")
 @pytest.mark.parametrize("paste, mistakes", [
     pytest.param(
         MANY_OUTSIDERS,
