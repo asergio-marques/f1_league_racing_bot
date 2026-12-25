@@ -47,6 +47,7 @@ from leaguebot.core.services.seasons.season_approval_change import (
 from leaguebot.core.services.seasons.season_review_changes import (
     EXPIRED,
     FAILED,
+    LATE,
     REFUSED,
     TAKING_DOWN,
     TIMER_FIRED,
@@ -199,11 +200,11 @@ class ApproveView(LeagueView):
         )
         if review.press in (UNDER_WAY, TIMER_FIRED):
             # An earlier press is being worked, or the timer has fired and waits for it: that
-            # press settles how the review ends (`_press_worked`). Taking it down as refused here
+            # press settles how the review ends (`_press_worked`). Taking it down as late here
             # would let its approval through with the review gone as expired.
             return True
         await take_review_down(self._change_queue, self._db_path,
-                               review.question_id, REFUSED)
+                               review.question_id, LATE)
         return True
 
     async def _refuse_if_under_way(

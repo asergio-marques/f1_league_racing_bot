@@ -32,7 +32,8 @@ question) and ``evidence`` (what the report was computed from, kept with the que
 
 **`season.review.take_down`** is the bot's, asked for when a review ends: its five minutes ran out
 (`expired`), the bot started again with the review standing (`restart`), a press was refused upon
-a changed state (`refused`), or Approve was accepted (`confirmed`). Its payload is ``channel_id``,
+a changed state (`refused`) or because the five minutes were up (`late`), or Approve was accepted
+(`confirmed`). Its payload is ``channel_id``,
 ``question_id``, ``report_ids``, ``reviewer_id``, ``review`` (the command that posted it, such as
 `/season placements-review`) and ``ending``, and optionally ``verb`` (what the review would have
 done, ``confirmed`` unless told) and ``press_failed`` (an earlier press failed and may have been
@@ -49,7 +50,8 @@ partly done). Its jobs are:
   naming the command to run again. A channel that is gone is nothing to tell. It also reads the
   reviewer's name, as a save waits on no second connection;
 - `forget`, a save: the `season_review_prompts` row goes, and, but where the review was confirmed
-  or its end is the refusal's, the log line records the review's lapse, naming the reviewer.
+  or its end is the refusal's (`refused`, `late`), the log line records the review's lapse, naming
+  the reviewer.
   Messages a Discard left standing are named, each as a link to the message, or by its id in its
   channel where no league server is recorded, in a line of their own, for deletion by hand. It
   cannot be discarded: the review's row would stay on the bot's record, and the next restart
@@ -199,9 +201,9 @@ TAKE_DOWN = "season.review.take_down"
 DELETE_MESSAGES = "delete_messages"
 POST_EXPIRY = "post_expiry"
 FORGET = "forget"
-#: How a review ends: approved, left unanswered five minutes, found standing at a restart, or
-#: its press refused upon a changed state.
-CONFIRMED, EXPIRED, RESTART, REFUSED = "confirmed", "expired", "restart", "refused"
+#: How a review ends: approved, left unanswered five minutes, found standing at a restart, its
+#: press refused upon a changed state, or its press refused because the five minutes were up.
+CONFIRMED, EXPIRED, RESTART, REFUSED, LATE = "confirmed", "expired", "restart", "refused", "late"
 
 #: What became of a review's button (`_PRESSES`): a press is being worked, the five minutes ran out
 #: meanwhile, a press hit a fault and the review stands, or a take-down is asked and the button is
@@ -222,7 +224,7 @@ _PRESSES: dict[int, str] = {}
 
 __all__ = [
     "ARM_EXPIRY", "ApproveViewFactory", "CONFIRMED", "DELETE_DRAWING_NOTICE", "DELETE_MESSAGES",
-    "DRAW_AND_POST", "DRAWING_NOTICE", "EXPIRED", "FORGET", "POST", "POST_DRAWING_NOTICE",
+    "DRAW_AND_POST", "DRAWING_NOTICE", "EXPIRED", "FORGET", "LATE", "POST", "POST_DRAWING_NOTICE",
     "POST_EXPIRY", "POST_QUESTION", "POST_REPORT", "REFUSED", "RESTART", "REVIEW_WINDOW",
     "FAILED", "ReviewDrawing", "claim_take_down", "forget_presses", "mark_press",
     "recover_expired_review_prompts", "release_take_down", "take_review_down_before",
