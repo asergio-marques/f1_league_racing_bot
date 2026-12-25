@@ -788,7 +788,8 @@ docstring holds the shape:
   "Submitting round results"). It posts through `post_opening`, the function the season's approval
   posts it with, and plans the old messages' deletions after, one for each channel. It is a job of
   its own name, its payload naming no round, because a round ended as not held filters
-  `REDRAW_STANDINGS` jobs by their round (`standings_redraw`'s docstring).
+  `REDRAW_STANDINGS` jobs by their round (`standings_redraw`'s docstring). Its payload always
+  carries `earlier_post_stands`, whatever the scope (`standings_redraw`'s docstring).
 - **A late review recomputes the rounds after it under "only the latest"** (`open_review`, through
   `cascade_recompute_from_round_on`): the latest round's stored standings are the ones posted, and
   a round reviewed late is not it, so they must count it before they are posted. Under "every
