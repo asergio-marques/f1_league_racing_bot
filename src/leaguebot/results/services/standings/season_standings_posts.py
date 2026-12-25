@@ -576,6 +576,44 @@ async def season_completed_on(
     )
 
 
+async def post_opening(
+    ctx: StepContext, drawing: "ImageDrawing | None", driver_names_read: AwaitedHook
+) -> StepResult:
+    """Run a job that posts the opening standings of the division its step names
+    (`division_id`, `division_name`), and give it its result: what `record_posted` records, and
+    the job's log lines and picture notices.
+
+    It posts as :func:`post_opening_standings` does, the picture where *drawing* (the image
+    module's) has one and as text on a later try, and raises for the queue to stop on."""
+    guild = await require_guild(ctx.bot)
+    division_id = int(ctx.step_payload["division_id"])
+    channel_id = await standings_channel_of(ctx.db_path, division_id)
+    try:
+        tables = await post_opening_standings(
+            driver_names_read, guild, ctx.db_path, division_id, drawing=drawing,
+            as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now,
+        )
+    except (StepFailedOnDiscord, discord.HTTPException) as failure:
+        _raise_keeping_refused_pictures(ctx, failure, subject="opening standings")
+    drawn = framed_picture_lines(
+        ctx.named, ctx.what,
+        _with_host_remedy(
+            (line for table in tables for line in table.lines), subject="opening standings"
+        ),
+        kept=ctx.kept, label="opening standings",
+    )
+    return StepResult(
+        result={
+            **posted_result(
+                division_id, ClassificationOccasion.SEASON_OPENING, tables, channel_id
+            ),
+            **drawn.result(),
+        },
+        lines=drawn.lines + _refused_picture_lines(ctx, tables, subject="opening standings"),
+        linked=drawn.linked,
+    )
+
+
 def opening_steps(
     modules: ModuleService, drawing: "ImageDrawing", driver_names_read: AwaitedHook
 ) -> dict[str, Step]:
@@ -586,33 +624,7 @@ def opening_steps(
     fit together")."""
 
     async def run(ctx: StepContext) -> StepResult:
-        guild = await require_guild(ctx.bot)
-        division_id = int(ctx.step_payload["division_id"])
-        channel_id = await standings_channel_of(ctx.db_path, division_id)
-        try:
-            tables = await post_opening_standings(
-                driver_names_read, guild, ctx.db_path, division_id, drawing=drawing,
-                as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now,
-            )
-        except (StepFailedOnDiscord, discord.HTTPException) as failure:
-            _raise_keeping_refused_pictures(ctx, failure, subject="opening standings")
-        drawn = framed_picture_lines(
-            ctx.named, ctx.what,
-            _with_host_remedy(
-                (line for table in tables for line in table.lines), subject="opening standings"
-            ),
-            kept=ctx.kept, label="opening standings",
-        )
-        return StepResult(
-            result={
-                **posted_result(
-                    division_id, ClassificationOccasion.SEASON_OPENING, tables, channel_id
-                ),
-                **drawn.result(),
-            },
-            lines=drawn.lines + _refused_picture_lines(ctx, tables, subject="opening standings"),
-            linked=drawn.linked,
-        )
+        return await post_opening(ctx, drawing, driver_names_read)
 
     async def still_due(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
