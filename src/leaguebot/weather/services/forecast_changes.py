@@ -65,6 +65,7 @@ from leaguebot.core.models.cancellation import SCOPE_ROUND
 from leaguebot.core.models.division import DivisionStatus
 from leaguebot.core.models.round import Round, RoundFormat, RoundStatus
 from leaguebot.framework.services.posting import standing_posts
+from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.log_lines import framed_picture_lines
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
@@ -82,7 +83,6 @@ from leaguebot.core.services.cancellations.cancellation_notice_service import (
     failure_log_lines,
     round_label,
 )
-from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
@@ -1181,11 +1181,22 @@ def amendment_steps(
         channel are read as the step runs, and what changed is what the save kept (`changed`). An
         updated forecast is promised only where one will follow: none for a mystery round, and
         nothing is said of one once the race has passed. A channel never set is done and unnamed;
-        one set and gone, or a send Discord refuses, stops the queue."""
+        one set and gone, or a send Discord refuses, stops the queue.
+
+        The notice is a standing post (`record_invalidation`): a copy left by a try whose record
+        failed is removed first, and a notice already standing is read before the send and its
+        deletion planned after, so that a refused post leaves it up."""
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         division_id = int(ctx.payload["division_id"])
         async with get_connection(ctx.db_path) as db:
             channels = await forecast_channels_on(db, [division_id])
             division = await division_on(db, division_id)
+            cursor = await db.execute(
+                "SELECT message_id, channel_id FROM forecast_messages "
+                "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
+                (int(ctx.payload["round_id"]), division_id, INVALIDATION_NOTICE),
+            )
+            standing = await cursor.fetchone()
         if division_id not in channels or division is None:
             raise LookupError(f"division {ctx.payload['division_id']} is no longer there")
         rnd = await seasons.get_round(int(ctx.payload["round_id"]))
@@ -1209,7 +1220,7 @@ def amendment_steps(
                 f"the channel <#{forecast_channel_id}> is no longer on the server"
             )
         try:
-            await send_notice(
+            message_id = await post_standing(
                 channel,
                 invalidation_message(
                     round_label(rnd.round_number, rnd.track_name),
@@ -1221,7 +1232,27 @@ def amendment_steps(
             raise StepFailedOnDiscord(
                 f"the message could not be posted to <#{forecast_channel_id}>: {exc}"
             ) from exc
-        return StepResult(result={"sent": True})
+        then = () if standing is None else standing_posts.replaced(
+            int(forecast_channel_id), int(standing["message_id"]), message_id,
+            what=_occasion(INVALIDATION_NOTICE), division_name=division.name,
+            name=DELETE_FORECAST_PART, old_channel_id=standing["channel_id"],
+        )
+        return StepResult(
+            result={"new": message_id, "channel_id": int(forecast_channel_id)}, then=then,
+        )
+
+    async def record_invalidation(
+        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        """Record the notice as the round's standing one, in the save that marks it posted;
+        nothing where no channel is set, none being posted."""
+        if "new" not in result.result:
+            return
+        await forecast_cleanup_service.store_forecast_message_on(
+            db, int(ctx.payload["round_id"]), int(ctx.payload["division_id"]),
+            INVALIDATION_NOTICE, int(result.result["new"]), now=now(),
+            channel_id=int(result.result["channel_id"]),
+        )
 
     async def phase_still_due(ctx: StepContext) -> bool:
         """A phase is drawn at once only while weather is on and the phase is still due as the
@@ -1261,6 +1292,7 @@ def amendment_steps(
         NOTIFY_INVALIDATION: Step(
             NOTIFY_INVALIDATION, StepKind.ACT, notify_invalidation, still_due=weather_on,
             describe=named("telling **{division}** its forecasts no longer stand"),
+            record=record_invalidation,
         ),
         RERUN_PHASE: Step(
             RERUN_PHASE, StepKind.ACT, rerun_phase, still_due=phase_still_due,

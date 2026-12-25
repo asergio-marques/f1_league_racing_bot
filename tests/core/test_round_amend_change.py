@@ -604,8 +604,6 @@ def _date_line(old: datetime, new: datetime) -> str:
     return f"**Date:** {discord_ts(old)} → {discord_ts(new)}"
 
 
-@pytest.mark.xfail(strict=True, reason="#917: the notice names neither the round nor the change, "
-                                       "and is not recorded")
 @pytest.mark.parametrize("role, mention, allowed, pictures", [
     pytest.param(PRO_ROLE, f"<@&{PRO_ROLE}> ",
                  {"everyone": False, "users": set(), "roles": {PRO_ROLE}}, False, id="role set"),
@@ -736,7 +734,6 @@ async def test_an_amendment_saved_before_the_update_posts_its_notice_with_no_cha
         f"<@&{PRO_ROLE}> " + _invalidation("Round 3 (Silverstone)")]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: the notice is not recorded")
 async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is_posted_again(
     tmp_path,
 ):
@@ -767,7 +764,6 @@ async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is
     assert await _forecasts(league) == {4: notice}
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor replaced")
 @pytest.mark.parametrize("fields, changes", [
     pytest.param({"track": SUZUKA}, [f"**Track:** Silverstone → {SUZUKA}"], id="its track changed"),
     pytest.param({"track": SUZUKA, "format": "NORMAL"},
@@ -803,7 +799,6 @@ async def test_a_round_amended_again_while_its_invalidation_notice_stands_replac
     assert await _forecasts(league) == {4: notice}
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a standing notice is not recorded, nor replaced")
 async def test_a_second_invalidation_notice_discord_refuses_leaves_the_first_standing(tmp_path):
     """Weather on; Pro's round 3 has an earlier amendment's notice (message 8004) standing and no
     forecast. It is moved to Suzuka, and Discord refuses the new notice: the queue stops there,

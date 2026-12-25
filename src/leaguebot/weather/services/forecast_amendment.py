@@ -24,6 +24,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.round import Round, RoundFormat, RoundLead
+from leaguebot.weather.models.forecast_kinds import INVALIDATION_NOTICE
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_leads, forecast_moments
 from leaguebot.weather.services.draw_guard import weather_enabled_on
@@ -200,6 +201,16 @@ async def _notice_stands_beside(db: aiosqlite.Connection, rnd: Round) -> bool:
     return await cursor.fetchone() is not None
 
 
+async def _notice_stands_alone(db: aiosqlite.Connection, round_id: int) -> bool:
+    """Whether the invalidation notice is up with no forecast of the round beside it: an earlier
+    amendment's, no updated forecast being out yet."""
+    cursor = await db.execute(
+        "SELECT phase_number FROM forecast_messages WHERE round_id = ?", (round_id,)
+    )
+    standing = {int(row["phase_number"]) for row in await cursor.fetchall()}
+    return INVALIDATION_NOTICE in standing and not standing & {1, 2, 3}
+
+
 async def round_armed(
     db: aiosqlite.Connection,
     round_id: int,
@@ -214,11 +225,14 @@ async def round_armed(
     The steps, in order: the deletion of a mystery round's notice where the round is none now,
     whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
     deletion of each withdrawn forecast that was posted, the notice that
-    the forecasts no longer stand, and the draw of each phase due at once. *kept* is what weather's
-    part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment changed
-    (``changed``), and is empty where the save was not made, with the horizons the judgement kept (`windows_kept`), read afresh where
-    it kept none. The phases due are drawn by a job of the amendment's, so the forecasts'
-    timers skip them: armed with no lateness limit, a timer would draw the phase a second time.
+    the forecasts no longer stand, and the draw of each phase due at once. The notice is planned
+    where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
+    forecast beside it and this one changed something, the new notice replacing it. *kept* is what
+    weather's part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment
+    changed (``changed``), and is empty where the save was not made. The horizons are those the
+    judgement kept (`windows_kept`), read afresh where it kept none. The phases due are drawn by a
+    job of the amendment's, so the forecasts' timers skip them: armed with no lateness limit, a
+    timer would draw the phase a second time.
 
     The forecasts are armed only while weather is on, and not for a mystery round moved inside its
     first horizon, whose notice already told the drivers and which must not be fired
@@ -237,8 +251,9 @@ async def round_armed(
         db, rnd
     ) else []
     planned += [PlannedStep(DELETE_FORECAST, {"phase": n}) for n in posted]
-    if posted:
-        planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": kept.get("changed", [])}))
+    changed = kept.get("changed", [])
+    if posted or (changed and await _notice_stands_alone(db, round_id)):
+        planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": changed}))
     planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw]
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
     jobs: tuple[RoundLead, ...] | None = None
