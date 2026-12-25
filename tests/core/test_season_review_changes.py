@@ -234,14 +234,25 @@ async def test_a_take_down_of_a_review_older_than_fourteen_days_deletes_it_messa
     assert change["state"] == "DONE"
 
 
-async def test_an_expired_take_down_posts_the_expiry_notice_pinging_the_reviewer(standing):
-    """Alex's review ran its five minutes and the bot asks for it to be taken down, expired. Once
-    the queue runs the review is deleted, then one notice is posted in channel 700 pinging Alex
-    alone and naming `/season placements-review` to run again, and the log channel records the
-    review's lapse, started by Alex."""
+@pytest.mark.parametrize(
+    ("ending", "lapses"),
+    [
+        pytest.param("expired", True, id="expired"),
+        pytest.param("refused", False, id="closed, the season changed"),
+    ],
+)
+async def test_an_expired_take_down_posts_the_expiry_notice_pinging_the_reviewer(
+    standing, ending, lapses,
+):
+    """Alex's review ran its five minutes and the bot asks for it to be taken down, expired; or
+    the season has changed since the review and it is to be taken down, refused. Once the queue
+    runs the review is deleted, then one notice is posted in channel 700 naming
+    `/season placements-review` to run again and allowed to ping Alex and nobody else. The log
+    channel records the expired review's lapse, started by Alex, and none for the refused one,
+    whose press was recorded as it was refused."""
     channel = standing.channel
 
-    await _take_down(standing, "expired")
+    await _take_down(standing, ending)
     await run_queue(standing.bot)
 
     # The notice is itself a message the channel now holds: the review's three are gone.
@@ -250,8 +261,10 @@ async def test_an_expired_take_down_posts_the_expiry_notice_pinging_the_reviewer
     assert f"<@{REVIEWER}>" in notice and PLACEMENTS in notice
     mentions = kwargs.get("allowed_mentions")
     assert mentions is not None and mentions.roles is False and mentions.everyone is False
-    assert "lapsed" in _log(standing) and PLACEMENTS in _log(standing)
-    assert "Alex" in _log(standing)
+    assert [user.id for user in mentions.users] == [REVIEWER]
+    assert ("lapsed" in _log(standing)) is lapses
+    if lapses:
+        assert PLACEMENTS in _log(standing) and "Alex" in _log(standing)
 
 
 @pytest.mark.xfail(strict=True, reason="#940: the job is still named as telling of an expiry")
