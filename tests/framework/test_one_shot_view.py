@@ -7,6 +7,10 @@ not edit it, the log channel says its buttons could not be removed (D2). Opening
 noted on the change queue as the bot's bookkeeping, so that a confirmation open at a stop can be
 recorded as lapsed at the next start (D3, D5, D6).
 
+Each panel names the thing it decides (`about`), and a newer panel on the same thing closes the
+older in place, whoever opened it (#922), so that none is left to lapse saying nothing was done of
+something that was.
+
 Constitution, as decided in #750: one-decision buttons are withdrawn once answered, cancelled or
 timed out, and say in place what became of them; a press on a withdrawn button is refused with a
 reply and recorded.
@@ -26,7 +30,7 @@ import pytest
 from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.framework.utils.member_names import member_named
-from tests.support.change_queue import http_error, member, member_interaction
+from tests.support.change_queue import http_error, member, member_interaction, panel_about
 
 WHAT = "`/thing do`"
 DETAIL = "Nothing was changed. Run `/thing do` again to start over."
@@ -34,11 +38,14 @@ DONE = "✅ Done."
 ALREADY = "ℹ️ This confirmation has already been answered."
 OPENER = member(4242, "Admin")
 NAMED = member_named("Admin", 4242)
+#: The thing the panels here decide, unless a test names another.
+ABOUT = "thing.do:7"
 
 
-def _panel(*, queue: Any = None, router: Any = None, defer_first: bool = False) -> Any:
-    """A panel of one button, Go, which claims the panel, defers first where asked, closes it
-    with `DONE` and notes the press in `done`."""
+def _panel(*, queue: Any = None, router: Any = None, defer_first: bool = False,
+           about: str = ABOUT, opener: Any = OPENER) -> Any:
+    """A panel on *about* opened by *opener*, of one button, Go, which claims the panel, defers
+    first where asked, closes it with `DONE` and notes the press in `done`."""
     from leaguebot.framework.services.posting.one_shot_view import OneShotView
 
     class Panel(OneShotView):
@@ -58,10 +65,11 @@ def _panel(*, queue: Any = None, router: Any = None, defer_first: bool = False) 
     return Panel(
         change_queue=queue if queue is not None else _queue(),
         output_router=router if router is not None else _router(),
-        member=OPENER,
+        member=opener,
         what=WHAT,
         lapse_detail=DETAIL,
         timeout=120,
+        **panel_about(about),
     )
 
 
@@ -321,6 +329,255 @@ async def test_an_ask_that_fails_leaves_the_panel_working():
 
 
 # ---------------------------------------------------------------------------
+# A newer panel on the same thing closes the older one (#922)
+# ---------------------------------------------------------------------------
+
+REPLACED = (
+    "ℹ️ A newer confirmation has replaced this one. Nothing was done from this one."
+)
+NEWCOMER = member(4343, "Other")
+NAMED_NEWCOMER = member_named("Other", 4343)
+#: What the log channel records of Admin's panel replaced by Other's.
+REPLACED_LINE = (
+    f"↪️ {WHAT} started by {NAMED} was replaced by a newer one from {NAMED_NEWCOMER}"
+    "\n  Nothing was done from the older one."
+)
+
+
+def _logged(router: Any) -> list[str]:
+    return [call.args[0] for call in router.post_log.await_args_list]
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a newer panel does not close the older one")
+async def test_a_newer_panel_on_the_same_thing_closes_the_older_whoever_opened_it():
+    """Admin's panel is open on a thing and Other opens a second on the same thing. Admin's is
+    closed where it stands, saying a newer confirmation has replaced it, with no buttons; its end
+    is noted once, and the log channel gets one line naming both members, no lapse and no cancel.
+    Other's stays live: its press closes it with its own outcome, and nothing more is logged."""
+    router, queue = _router(), _queue()
+    older = _panel(queue=queue, router=router)
+    older_edit = _bound(older)
+    await _settle()
+    newer = _panel(queue=queue, router=router, opener=NEWCOMER)
+    newer_edit = _bound(newer)
+    await _settle()
+
+    assert [_closed_with(call, REPLACED) for call in older_edit.await_args_list] == [True]
+    assert older.is_finished()
+    opened = _asks(queue, "confirmation.open")[0].args[1]["token"]
+    assert [call.args[1]["token"] for call in _asks(queue, "confirmation.end")] == [opened]
+    assert _logged(router) == [REPLACED_LINE]
+    assert not newer.is_finished()
+    assert not newer_edit.await_args_list
+
+    press = _press(router, user=NEWCOMER)
+    await newer.go.callback(press)
+    await _settle()
+
+    assert [_closed_with(call, DONE) for call in press.response.edit_message.await_args_list
+            ] == [True]
+    assert newer.done == [press]
+    assert _logged(router) == [REPLACED_LINE]
+
+
+@pytest.mark.parametrize("closed_first", [False, True], ids=["at_once", "once_closed"])
+@pytest.mark.xfail(strict=True, reason="#922: the older panel is not claimed by the newer one")
+async def test_a_replaced_panel_can_neither_lapse_nor_be_pressed(closed_first):
+    """A second panel opens on the same thing. From that moment, whether or not the first has been
+    closed on Discord yet, the first's time running out records no lapse and changes nothing, and
+    a press of it is told the confirmation has already been answered and does nothing."""
+    router = _router()
+    older = _panel(router=router)
+    edit = _bound(older)
+    await _settle()
+    _bound(_panel(router=router, opener=NEWCOMER))
+    if closed_first:
+        await _settle()
+
+    await older.on_timeout()
+    late = _press(router)
+    await older.go.callback(late)
+    await _settle()
+
+    assert late.response.send_message.await_args.args[0] == ALREADY
+    assert older.done == []
+    assert [_closed_with(call, REPLACED) for call in edit.await_args_list] == [True]
+    assert not any("lapsed" in line for line in _logged(router))
+    assert _logged(router).count(REPLACED_LINE) == 1
+
+
+async def test_panels_on_different_things_stay_open_side_by_side():
+    """Two panels of one command on different things are open at once: neither is closed and
+    nothing is logged, and a press of each closes it with its own outcome."""
+    router = _router()
+    first, second = _panel(router=router), _panel(router=router, about="thing.do:8")
+    edits = [_bound(first), _bound(second)]
+    await _settle()
+
+    assert not first.is_finished() and not second.is_finished()
+    assert all(not edit.await_args_list for edit in edits)
+    for view in (first, second):
+        press = _press(router)
+        await view.go.callback(press)
+        assert view.done == [press]
+    await _settle()
+    assert _logged(router) == []
+
+
+async def test_a_panel_a_press_has_claimed_is_left_to_its_press():
+    """Admin has pressed the panel, whose handler is still at work, when Other opens another on
+    the same thing. Admin's is not replaced: it closes with its press's own text, and no line
+    says it was replaced."""
+    router = _router()
+    older = _panel(router=router)
+    edit = _bound(older)
+    press = _press(router)
+    assert await older.claim(press) is True
+
+    _bound(_panel(router=router, opener=NEWCOMER))
+    await _settle()
+    assert not edit.await_args_list
+    await older.close(press, DONE)
+    await _settle()
+
+    assert [_closed_with(call, DONE) for call in press.response.edit_message.await_args_list
+            ] == [True]
+    assert not edit.await_args_list
+    assert _logged(router) == []
+
+
+@pytest.mark.parametrize("ending", ["press", "lapse"])
+async def test_a_panel_already_ended_keeps_the_text_it_ended_with(ending):
+    """A panel answered, or left to lapse, is over. Its command run again on the same thing leaves
+    it as it ended: it is not edited again and no line says it was replaced."""
+    router = _router()
+    older = _panel(router=router)
+    edit = _bound(older)
+    if ending == "press":
+        await older.go.callback(_press(router))
+    else:
+        await older.on_timeout()
+    await _settle()
+    edits, lines = len(edit.await_args_list), _logged(router)
+
+    _bound(_panel(router=router, opener=NEWCOMER))
+    await _settle()
+
+    assert len(edit.await_args_list) == edits
+    assert _logged(router) == lines
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a newer panel does not close the older one")
+async def test_an_older_panel_ending_leaves_the_newer_open_to_be_replaced():
+    """A first panel is pressed and still at work when a second opens on the same thing; the
+    first then ends. The second is still the one open: a third on the same thing closes it as
+    replaced."""
+    router = _router()
+    first = _panel(router=router)
+    _bound(first)
+    press = _press(router)
+    await first.claim(press)
+    second = _panel(router=router)
+    second_edit = _bound(second)
+    await _settle()
+    await first.close(press, DONE)
+    await _settle()
+
+    _bound(_panel(router=router, opener=NEWCOMER))
+    await _settle()
+
+    assert [_closed_with(call, REPLACED) for call in second_edit.await_args_list] == [True]
+    assert _logged(router) == [REPLACED_LINE]
+
+
+@pytest.mark.parametrize("refused", [True, False], ids=["discord_refuses", "a_fault"])
+@pytest.mark.xfail(strict=True, reason="#922: a replaced panel's ending is not recorded")
+async def test_a_replacement_is_recorded_whatever_becomes_of_the_edit(refused):
+    """The older panel cannot be edited as it is replaced. Where Discord refuses the edit, the line
+    naming both members is written with the line saying the buttons could not be removed beside
+    it; where the edit fails on a fault of any other kind, the line naming both members is
+    written all the same."""
+    from leaguebot.framework.utils.log_lines import buttons_not_removed_line
+
+    router = _router()
+    older = _panel(router=router)
+    _bound(older).side_effect = http_error() if refused else RuntimeError("the edit is broken")
+    _bound(_panel(router=router, opener=NEWCOMER))
+    await _settle()
+
+    beside = [buttons_not_removed_line(NAMED, WHAT)] if refused else []
+    assert sorted(_logged(router)) == sorted([REPLACED_LINE, *beside])
+    assert older.is_finished()
+
+
+# `close_open`: a job closes the panel open on a thing it has just changed (#922)
+
+STALE = "ℹ️ The thing changed after this was drawn, so it has closed."
+STAGING = "`/thing stage`"
+CLOSED_LINE = (
+    f"↪️ {WHAT} started by {NAMED} was closed by {STAGING} from {NAMED_NEWCOMER}"
+    "\n  Nothing was approved."
+)
+
+
+async def _close_open(about: str = ABOUT) -> list[str]:
+    """Close what is open on *about* as Other's `/thing stage` would, and return its log lines."""
+    from leaguebot.framework.services.posting.one_shot_view import close_open
+
+    return list(await close_open(
+        about, STALE, by=NAMED_NEWCOMER, because=STAGING, detail="Nothing was approved.",
+    ))
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["edited", "discord_refuses"])
+@pytest.mark.xfail(strict=True, reason="#922: no open panel can be closed by what it is about")
+async def test_closing_what_is_open_on_a_thing_hands_back_its_lines(refused):
+    """Admin's panel is open on a thing that another member's command has changed. Closed for it,
+    the panel reads the text given with no buttons, ends once, and lapses no more. The line naming
+    both members, with the detail given beneath, is handed back rather than posted, the line that
+    the buttons could not be removed with it where Discord refuses the edit."""
+    from leaguebot.framework.utils.log_lines import buttons_not_removed_line
+
+    router, queue = _router(), _queue()
+    view = _panel(queue=queue, router=router)
+    edit = _bound(view)
+    if refused:
+        edit.side_effect = http_error()
+    await _settle()
+
+    lines = await _close_open()
+    await view.on_timeout()
+    await _settle()
+
+    beside = [buttons_not_removed_line(NAMED, WHAT)] if refused else []
+    assert sorted(lines) == sorted([CLOSED_LINE, *beside])
+    assert [_closed_with(call, STALE) for call in edit.await_args_list] == [True]
+    assert view.is_finished()
+    assert len(_asks(queue, "confirmation.end")) == 1
+    assert _logged(router) == []
+
+
+@pytest.mark.parametrize("standing", ["none", "another_thing", "pressed"])
+@pytest.mark.xfail(strict=True, reason="#922: no open panel can be closed by what it is about")
+async def test_closing_a_thing_with_no_panel_open_on_it_changes_nothing(standing):
+    """Nothing is open on the thing: no panel at all, one on another thing, or one a press has
+    already claimed. No line is handed back and the panel that stands is not touched."""
+    router = _router()
+    edit = AsyncMock()
+    if standing != "none":
+        view = _panel(router=router, about="thing.do:8" if standing == "another_thing" else ABOUT)
+        view.bind(edit)
+        if standing == "pressed":
+            await view.claim(_press(router))
+    await _settle()
+
+    assert await _close_open() == []
+    await _settle()
+    assert not edit.await_args_list
+    assert _logged(router) == []
+
+
+# ---------------------------------------------------------------------------
 # `AskOnConfirmView`: a panel whose one decision is to ask the queue one change (#830)
 # ---------------------------------------------------------------------------
 
@@ -348,6 +605,7 @@ def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
         confirm_label=ACT_LABEL,
         kept_text=KEPT,
         not_done_detail=DETAIL,
+        **panel_about(ABOUT),
         **style,
     )
 
@@ -365,6 +623,7 @@ def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
         confirm_label=ACT_LABEL,
         kept_text=KEPT,
         not_done_detail=DETAIL,
+        **panel_about(ABOUT),
         **style,
     )
 
