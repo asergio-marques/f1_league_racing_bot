@@ -387,7 +387,6 @@ def test_a_reply_s_image_notices_list_each_picture_s_grouped_notices_beneath_its
 _ALEX, _SAM = "`Alex` (<@1>)", "`Sam` (<@2>)"
 
 
-@pytest.mark.xfail(strict=True, reason="#922: no line records a confirmation that was replaced")
 def test_a_replaced_confirmation_s_line_names_both_members():
     """Alex's `/round cancel` confirmation is replaced by a newer one Sam opened: one line names
     both, and beneath it says nothing was done from the older one."""
@@ -399,7 +398,6 @@ def test_a_replaced_confirmation_s_line_names_both_members():
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#922: no line records a confirmation closed by a command")
 def test_a_confirmation_closed_by_another_command_s_line_names_both_members():
     """Alex's `/results amend review` panel is closed by Sam's `/results amend session`: one line
     names both members and both commands, with the detail given beneath it."""

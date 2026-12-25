@@ -348,7 +348,6 @@ def _logged(router: Any) -> list[str]:
     return [call.args[0] for call in router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a newer panel does not close the older one")
 async def test_a_newer_panel_on_the_same_thing_closes_the_older_whoever_opened_it():
     """Admin's panel is open on a thing and Other opens a second on the same thing. Admin's is
     closed where it stands, saying a newer confirmation has replaced it, with no buttons; its end
@@ -381,7 +380,6 @@ async def test_a_newer_panel_on_the_same_thing_closes_the_older_whoever_opened_i
 
 
 @pytest.mark.parametrize("closed_first", [False, True], ids=["at_once", "once_closed"])
-@pytest.mark.xfail(strict=True, reason="#922: the older panel is not claimed by the newer one")
 async def test_a_replaced_panel_can_neither_lapse_nor_be_pressed(closed_first):
     """A second panel opens on the same thing. From that moment, whether or not the first has been
     closed on Discord yet, the first's time running out records no lapse and changes nothing, and
@@ -470,7 +468,6 @@ async def test_a_panel_already_ended_keeps_the_text_it_ended_with(ending):
     assert _logged(router) == lines
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a newer panel does not close the older one")
 async def test_an_older_panel_ending_leaves_the_newer_open_to_be_replaced():
     """A first panel is pressed and still at work when a second opens on the same thing; the
     first then ends. The second is still the one open: a third on the same thing closes it as
@@ -494,7 +491,6 @@ async def test_an_older_panel_ending_leaves_the_newer_open_to_be_replaced():
 
 
 @pytest.mark.parametrize("refused", [True, False], ids=["discord_refuses", "a_fault"])
-@pytest.mark.xfail(strict=True, reason="#922: a replaced panel's ending is not recorded")
 async def test_a_replacement_is_recorded_whatever_becomes_of_the_edit(refused):
     """The older panel cannot be edited as it is replaced. Where Discord refuses the edit, the line
     naming both members is written with the line saying the buttons could not be removed beside
@@ -533,7 +529,6 @@ async def _close_open(about: str = ABOUT) -> list[str]:
 
 
 @pytest.mark.parametrize("refused", [False, True], ids=["edited", "discord_refuses"])
-@pytest.mark.xfail(strict=True, reason="#922: no open panel can be closed by what it is about")
 async def test_closing_what_is_open_on_a_thing_hands_back_its_lines(refused):
     """Admin's panel is open on a thing that another member's command has changed. Closed for it,
     the panel reads the text given with no buttons, ends once, and lapses no more. The line naming
@@ -561,7 +556,6 @@ async def test_closing_what_is_open_on_a_thing_hands_back_its_lines(refused):
 
 
 @pytest.mark.parametrize("standing", ["none", "another_thing", "pressed"])
-@pytest.mark.xfail(strict=True, reason="#922: no open panel can be closed by what it is about")
 async def test_closing_a_thing_with_no_panel_open_on_it_changes_nothing(standing):
     """Nothing is open on the thing: no panel at all, one on another thing, or one a press has
     already claimed. No line is handed back and the panel that stands is not touched."""

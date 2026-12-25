@@ -12,6 +12,9 @@ lines, so that each standard line is formed in one place:
   typed into the signup wizard is a message, refused by a public reply in the driver's channel.
 - **`record_abandoned`** writes the line for a confirmation cancelled or left to lapse:
   "↩️ {what} cancelled by {member}", or "⌛ {what} lapsed unconfirmed (started by {member})".
+  A confirmation another command closes is recorded in one line naming both members:
+  **`replaced_line`** where a newer one on the same thing took its place, **`closed_line`** where
+  a change to what it was drawn from closed it.
 
 **A member is named by their server display name and their mention**, "`Alex` (<@4242>)": the
 name for the person reading the channel, the mention for the account it was. A member no longer
@@ -367,6 +370,22 @@ def abandoned_line(named: str, what: str, *, lapsed: bool, detail: str | None = 
     if detail:
         line += "".join(f"\n  {text}" for text in detail.splitlines())
     return line
+
+
+def replaced_line(named: str, what: str, *, by: str) -> str:
+    """The log channel's line for the confirmation of *what*, opened by *named*, replaced by a
+    newer one on the same thing that *by* opened."""
+    return (
+        f"↪️ {what} started by {named} was replaced by a newer one from {by}\n"
+        "  Nothing was done from the older one."
+    )
+
+
+def closed_line(named: str, what: str, *, by: str, because: str, detail: str) -> str:
+    """The log channel's line for the confirmation of *what*, opened by *named*, closed by
+    *because*, the command *by* ran, with *detail* beneath it."""
+    line = f"↪️ {what} started by {named} was closed by {because} from {by}"
+    return line + "".join(f"\n  {text}" for text in detail.splitlines())
 
 
 #: What a setting's line says for a value it never held.

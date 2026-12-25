@@ -18,6 +18,7 @@ import logging
 
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.core.services.seasons.season_review_changes import forget_presses
+from leaguebot.framework.services.posting.one_shot_view import forget_open_panels
 from leaguebot.framework.utils.hooks import Hook
 
 log = logging.getLogger(__name__)
@@ -35,6 +36,10 @@ def clear_in_memory_state(in_memory_state_cleared: Hook, *, queue: ChangeQueue) 
 
     # What became of each standing review's button: the reviews go with the database.
     forget_presses()
+
+    # The confirmation open on each round, season or setting: the next league's ids start again,
+    # and a panel of this one may not be closed for the next's.
+    forget_open_panels()
 
     # The interactions held to update a change's reply: the changes they belong to are deleted
     # with the pack or reset, so nothing is left to update.

@@ -505,7 +505,6 @@ async def test_an_interaction_the_league_s_check_admits_is_the_one_its_lines_ans
     assert bot.interaction_channel.sent == []
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a newer panel does not close the older one")
 async def test_a_replaced_confirmation_s_line_is_told_to_the_member_who_opened_it(tmp_path):
     """Admin's confirmation is open and Steward's command opens a newer one on the same thing,
     while the log channel refuses every line. The line that Admin's was replaced records Admin's

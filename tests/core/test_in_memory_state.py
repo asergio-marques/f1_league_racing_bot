@@ -196,7 +196,6 @@ def test_every_store_is_cleared_or_exempt():
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#922: the open panels are held in no store")
 def test_the_register_names_no_store_that_does_not_exist():
     stores = _stores()
     assert sorted((CLEARED | EXEMPT) - stores) == []
@@ -278,7 +277,6 @@ async def test_clearing_a_leagues_state_forgets_what_became_of_a_reviews_button(
     assert _PRESSES == {}
 
 
-@pytest.mark.xfail(strict=True, reason="#922: the open panels are held in no store")
 async def test_clearing_a_leagues_state_forgets_the_panels_left_open():
     """A confirmation is open on round 1 when the league's state is cleared. None is held open
     afterwards, so a confirmation on round 1 of the league that follows closes nothing and logs
