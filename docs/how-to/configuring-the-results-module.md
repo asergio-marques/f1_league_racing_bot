@@ -249,7 +249,7 @@ See [Test mode](test-mode.md) for the whole picture.
 **Paste the whole classification as one message**, one driver per line. What the bot insists on:
 
 - Every driver **mentioned**, and holding a confirmed seat in that division **when the round started**. A name typed as text is not a driver. Seat drivers before the round starts: one seated or confirmed afterwards cannot be entered, while one sacked, released or moved since still can.
-- Every team **mentioned as its role**, and never the Reserve role — a reserve is submitted under the team whose car they drove.
+- Every team **typed by its shorthand**, never mentioned as its role, and never the Reserve team — a reserve is submitted under the team whose car they drove.
 - **No more than two drivers per team**, counting a reserve standing in for it.
 - **Every time written exactly**: a dot and exactly three digits after it (`1:23.456`, `58.123`, `1:02:03.456`), with seconds and minutes after a colon under sixty. `1:75.000` is refused as the typo it is.
 - **On a DNF, DNS or DSQ row, a Fastest Lap that is `N/A` or a time written that way** — anything else is refused, naming the row and the cell.
