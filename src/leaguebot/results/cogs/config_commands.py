@@ -181,9 +181,9 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
 
     The shared confirm-or-keep panel (`AskOnConfirmView`): a cancel and a lapse are each recorded
     (#482), and the line says nothing was done from the confirmation and to run the command again
-    for the configuration, which it names. The queue keeps the removal as the command's; a refusal of the press as the queue is
-    asked names the button, the command and the configuration, so that the log says which removal
-    was turned away.
+    for the configuration, which it names. The queue keeps the removal as the command's; a refusal
+    of the press as the queue is asked names the button, the command and the configuration, so that
+    the log says which removal was turned away.
     """
 
     #: The act's button, which a refusal of its press names.

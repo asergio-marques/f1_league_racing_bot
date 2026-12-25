@@ -33,8 +33,8 @@ the `edit` of a followup posted with `wait=True`.
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
 its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
 not fit it. A confirm-or-keep panel is handed only what to do again, and composes those words
-itself (`ConfirmOrKeepView`). A panel that no command opened is `named_as_panel`: its `what` is its name, and the
-queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
+itself (`ConfirmOrKeepView`). A panel that no command opened is `named_as_panel`: its `what` is its
+name, and the queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
 
 **Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
 `confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
