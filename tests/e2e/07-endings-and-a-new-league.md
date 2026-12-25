@@ -435,7 +435,10 @@ granted at the approval with the signup module off is held by the unit tests
       - the team list and its roles
       Run `/season config-review` again and confirm from the fresh report. **Nothing has been confirmed.**
       ```
-    - **Posts:** every message of the review is deleted.
+    - **Posts:** every message of the review is deleted, then, pinging you:
+      ```
+      ⛔ @<you> your review was closed because the season has changed. Run `/season config-review` again.
+      ```
     - **Log:**
       ```
       ⛔ the ✅ Confirm configuration button of `/season config-review` refused for <you> — the season has changed since this review:
@@ -604,7 +607,11 @@ granted at the approval with the signup module off is held by the unit tests
       Run `/season placements-review` again and approve from the fresh report. **Nothing has been approved.**
       ```
       No question about the backup comes first.
-    - **Posts:** every message of the review is deleted. Nothing in any division's channel.
+    - **Posts:** every message of the review is deleted, then, pinging you:
+      ```
+      ⛔ @<you> your review was closed because the season has changed. Run `/season placements-review` again.
+      ```
+      Nothing in any division's channel.
     - **Log:**
       ```
       ⛔ the ✅ Approve button of `/season placements-review` refused for <you> — the season has changed since this review:
