@@ -1102,9 +1102,6 @@ async def _nothing_opened(db_path: str) -> bool:
     return rows == 0 and asked == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the session choice's closing words still claim how things stand"
-)
 async def test_cancelling_the_session_picker_is_recorded(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and presses
     Cancel on the session picker: one cancel line naming them, with beneath it that nothing was
@@ -1121,9 +1118,6 @@ async def test_cancelling_the_session_picker_is_recorded(tmp_path):
     assert await _nothing_opened(db_path)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the session choice's closing words still claim how things stand"
-)
 async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_lapse(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and leaves
     the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed.

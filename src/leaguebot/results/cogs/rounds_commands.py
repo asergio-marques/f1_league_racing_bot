@@ -26,12 +26,17 @@ from leaguebot.core.utils.season_gate import season_for_command
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 
 
-#: What a `/results rounds amend` left at its session picker leaves beneath its line.
-_PICKER_ENDED = "Nothing was amended. Run `/results rounds amend` again to amend a round."
+#: What a `/results rounds amend` left at its session picker leaves beneath its line. Like the
+#: lapsed picker's text, it claims nothing of how the round stands, which may have been amended
+#: by another command meanwhile.
+_PICKER_ENDED = (
+    "Nothing was amended from this choice. "
+    "Run `/results rounds amend` again if it is still needed."
+)
 #: What the session picker reads once it lapses.
 _PICKER_LAPSED = (
-    "\u231b The choice of sessions lapsed, so nothing was amended. Run "
-    "`/results rounds amend` again to amend a round."
+    "\u231b The choice of sessions lapsed. Nothing was amended from it. "
+    "Run `/results rounds amend` again if it is still needed."
 )
 
 # ---------------------------------------------------------------------------
