@@ -1225,7 +1225,6 @@ async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path)
     assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_an_appeals_clear_confirmation_asked_again_replaces_the_older(tmp_path):
     """Round 3's appeals review holds one staged correction. Alex presses No Changes / Confirm,
     then Sam does, neither answering the question asked: Alex's closes in place saying a newer

@@ -207,6 +207,7 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
             ),
             question_kind=CONFIG_REMOVE,
             payload={"config": config_name, "confirmed": True},
+            about=f"{CONFIG_REMOVE}:{config_name}",
             confirm_label=self._REMOVE_ANYWAY,
             kept_text=f"\u21a9\ufe0f Kept. **{config_name}** is untouched and still attached.",
             not_done_detail=(

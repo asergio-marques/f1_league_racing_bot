@@ -51,7 +51,11 @@ class _AmendSessionsView(OneShotView):
     It closes in place, with no buttons, on a Continue, a Cancel and a lapse (`OneShotView`), and
     the Cancel and the lapse are recorded by the view, so that a lapse is recorded wherever the
     command is. *what* is the amendment as the log names it; a refused Continue is recorded
-    against it. The command waits for the view, and asks the amendment once it is continued.
+    against it. The command waits for the view, and asks the amendment once it is continued, and
+    on that alone (`continued`).
+
+    **One picker is open on a round** (*round_id*): a newer one closes it, and its command ends
+    there, whatever sessions were ticked.
     """
 
     def __init__(
@@ -62,6 +66,7 @@ class _AmendSessionsView(OneShotView):
         change_queue: ChangeQueue,
         output_router: OutputRouter,
         what: str,
+        round_id: int,
     ) -> None:
         self._command = what
         super().__init__(
@@ -72,12 +77,14 @@ class _AmendSessionsView(OneShotView):
             lapse_detail=_PICKER_ENDED,
             lapse_text=_PICKER_LAPSED,
             timeout=300,
+            about=f"results.rounds.amend.sessions:{round_id}",
         )
         #: Each session's value and label, in the racing order the round runs them in.
         self._sessions = sessions
         #: The session-type values chosen, in the order the select reports them.
         self.selected: list[str] = []
-        self.cancelled = False
+        #: Set by Continue alone; the view also stops on a Cancel, a lapse and a replacement.
+        self.continued = False
         self._select = CallbackSelect(
             placeholder="Sessions to amend",
             min_values=1,
@@ -116,6 +123,7 @@ class _AmendSessionsView(OneShotView):
             return
         if not await self.claim(interaction):
             return
+        self.continued = True
         labels = [label for value, label in self._sessions if value in self.selected]
         await self.close(
             interaction, f"\U0001f4cb Amending {', '.join(labels)}. The outcome follows."
@@ -124,7 +132,6 @@ class _AmendSessionsView(OneShotView):
     async def _cancel(self, interaction: discord.Interaction) -> None:
         if not await self.claim(interaction):
             return
-        self.cancelled = True
         await self.close(interaction, "\u2139\ufe0f Amendment cancelled.")
         await record_abandoned(
             interaction.client,
@@ -321,6 +328,7 @@ class RoundsCommands(ResultsSubgroup):
                 change_queue=queue,
                 output_router=self.bot.output_router,
                 what=what_amended,
+                round_id=rnd.id,
             )
             posted = await interaction.followup.send(
                 "\U0001f4cb Select the sessions to amend. Each is re-entered in turn, and their "
@@ -330,8 +338,9 @@ class RoundsCommands(ResultsSubgroup):
                 wait=True,
             )
             sv.bind(posted.edit)
-            # A lapse and a cancel are the view's: it has closed itself and recorded them.
-            if await sv.wait() or sv.cancelled or not sv.selected:
+            # A lapse, a cancel and a replacement are the view's: it has closed itself and
+            # recorded them.
+            if await sv.wait() or not sv.continued:
                 return
             chosen = [
                 each.value

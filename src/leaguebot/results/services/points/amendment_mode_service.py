@@ -210,6 +210,12 @@ async def _sanction_warning_on(
     return lines
 
 
+def review_about(season_id: int) -> str:
+    """What the amend review panel of season *season_id* is about, one panel being open on it at
+    a time (`OneShotView`)."""
+    return f"results.amend.review:{season_id}"
+
+
 async def review_panel(
     db_path: str, season: Season, *, bot: LeagueBot, module_service: ModuleService,
     attendance: AttendanceAfterReview, drawing: ImageDrawing,

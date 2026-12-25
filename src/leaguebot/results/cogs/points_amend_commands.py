@@ -24,7 +24,7 @@ from leaguebot.results.services.points.amendment_settings import (
     AMEND_POINTS,
     AMEND_REVERT,
 )
-from leaguebot.results.services.points.amendment_mode_service import review_panel
+from leaguebot.results.services.points.amendment_mode_service import review_about, review_panel
 from leaguebot.results.services.points.points_amendment_change import (
     KIND as POINTS_AMENDMENT,
     refuse_while_approval_in_hand,
@@ -90,6 +90,7 @@ class _AmendReviewView(AskOnConfirmView):
             what=what,
             question_kind=POINTS_AMENDMENT,
             payload={"season_id": season.id, "season_number": season.season_number},
+            about=review_about(season.id),
             confirm_label="\U0001f4dd Approve the changes",
             kept_text=_AMEND_REVIEW_KEPT,
             not_done_detail=_NOTHING_APPROVED,

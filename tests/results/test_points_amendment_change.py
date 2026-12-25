@@ -742,7 +742,6 @@ async def test_a_staging_that_changes_nothing_leaves_the_open_review_live(
     assert not panel.view.is_finished()
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_review_run_again_replaces_the_older_whatever_each_listed(tmp_path):
     """Admin's review is open listing P1 at 26 when another change is written to the staging; run
     by Sam, it lists P1 at 27. The two decide the same season's points, so Admin's closes saying a

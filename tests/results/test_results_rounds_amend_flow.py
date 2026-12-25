@@ -1130,7 +1130,6 @@ async def test_every_refused_press_of_results_rounds_amend_is_recorded(
         assert "Continue" in line and "`/results rounds amend`" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
 async def test_a_replaced_session_picker_starts_no_amendment_even_with_sessions_ticked(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro naming no session, and ticks the
     race at the session picker without pressing Continue; then Sam runs the command. Manager's

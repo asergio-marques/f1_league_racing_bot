@@ -485,8 +485,7 @@ async def test_a_removal_that_finds_nothing_is_reported_not_raised(tmp_path):
 
 
 @pytest.mark.parametrize("again", [
-    pytest.param(CONFIG, marks=pytest.mark.xfail(
-        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param(CONFIG),
     "50%",
 ])
 async def test_a_removal_asked_again_replaces_only_the_same_configuration_s_question(
