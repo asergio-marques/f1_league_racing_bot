@@ -379,8 +379,8 @@ def portrait_configuration_fault(config) -> str | None:
     The standing form of the rule `pfp_change_refusal` enforces on each change. The commands
     make this state unreachable -- both sub-toggles refuse while portraits are disabled, and
     `pfp_prerender` defaults on -- so this is defence in depth against a hand-edited database
-    or a future path that writes the columns directly, and is what `/season placements-review` and
-    the confirmation of placements read.
+    or a future path that writes the columns directly, and is what both season reviews, their
+    confirmations and `/images config view` read.
 
     Total, and tolerant of a configuration object without the portrait settings: a missing field
     reads as off, which is what its default says.
@@ -395,6 +395,37 @@ def portrait_configuration_fault(config) -> str | None:
         "`/images use-pfp prerender-toggle` or `/images use-pfp daily-toggle`, or turn "
         "off `/images use-pfp toggle`."
     )
+
+
+def portrait_setting_lines(config: ImageConfig | None) -> list[str]:
+    """How driver portraits are being obtained, as both season reviews and `/images config
+    view` state it.
+
+    Always stated, including when the feature is off: a manager reading a review is
+    deciding whether the season is configured, and "the bot is not obtaining portraits"
+    is an answer to that rather than an absence of one. Off is also what a league holding no
+    image configuration (*config* None) reads.
+
+    Indented as an entry of a section, at two spaces, with the fault at six beneath it, so that a
+    long message is never divided between the two.
+    """
+    if config is None or not getattr(config, "use_pfp", False):
+        return ["  ❌ Driver portraits from Discord: disabled"]
+
+    triggers = []
+    if getattr(config, "pfp_prerender", False):
+        triggers.append("before each render")
+    if getattr(config, "pfp_daily", False):
+        triggers.append(f"daily at {getattr(config, 'pfp_daily_time', '?')} UTC")
+
+    lines = [
+        "  ✅ Driver portraits from Discord: enabled"
+        + (f" — updated {', and '.join(triggers)}" if triggers else "")
+    ]
+    fault = portrait_configuration_fault(config)
+    if fault is not None:
+        lines.append(f"      ⛔ {fault}")
+    return lines
 
 
 def pfp_change_refusal(config: ImageConfig, column: str, enabled: bool) -> str | None:

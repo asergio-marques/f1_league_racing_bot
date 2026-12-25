@@ -2,7 +2,8 @@
 
 `/season placements-review` renders its aspect section from the same `AspectStatus` list, so the
 two surfaces cannot drift (FR-033). The report reads the configuration and the validity checks it
-is handed, and looks nothing up on the bot.
+is handed, and looks nothing up on the bot. The driver portrait settings are worded by
+`portrait_setting_lines`, as both season reviews word them.
 
 The nationality switch governs a league whose image module is off, so the view states it then
 too: `build_module_off_report` answers the module's refusal (`MODULE_OFF_REPLY`, the words
@@ -23,6 +24,7 @@ from leaguebot.image.models.image_module import STATE_DISABLED, STATE_ENABLED, I
 from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
     nationality_accepted,
+    portrait_setting_lines,
 )
 from leaguebot.image.services.render import image_render_service
 from leaguebot.image.utils.date_formatting import format_name
@@ -56,9 +58,9 @@ async def build_configuration_report(
     line is therefore set only where a part may begin: around the title, the rasteriser
     line, each section, the note on how deeply the templates were checked and the note
     on aspects not yet in effect. None falls inside a section's own entries, and each
-    reason is indented beneath its output, so that a section too long for one message
-    is divided between its entries (outputs or templates) and never between an output
-    and its reasons.
+    reason is indented beneath its output, as the portrait fault is beneath its setting,
+    so that a section too long for one message is divided between its entries (outputs or
+    templates) and never between an output and its reasons.
     `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`
     pins the indentation on the real report;
     `test_a_long_configuration_report_is_divided_only_between_its_sections` pins the
@@ -115,6 +117,7 @@ async def build_configuration_report(
         f"  Clock: {format_name('time_format', config.time_format)}",
         f"  Date format: {format_name('date_format', config.date_format)}",
         f"  Fastest-lap colour: `{config.fastest_lap_colour}`",
+        *portrait_setting_lines(config),
         nationality_switch_line(config),
         "",
     ]

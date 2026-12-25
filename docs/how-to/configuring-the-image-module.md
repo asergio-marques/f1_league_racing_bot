@@ -281,7 +281,7 @@ photo is fetched at any point.
   with them. A photo you put there yourself stays.
 
 `/season placements-review` shows all three settings, so you can confirm what is on before a season
-starts.
+starts. `/images config view` shows them at any time while the module is on.
 
 ### The stand-in picture, and where it comes from
 
@@ -703,7 +703,7 @@ When you switch something on, the bot tells you if it would not work as things s
 /images config view
 ```
 
-Lists every setting and whether it is usable, and each of the nine outputs as ✅ on, ❌ off, or ⚠️ on but broken. Drawing files and artwork folders only ever show ✅ or ⚠️ — never ❌, since there is always something to fall back on. If something is broken it names the exact drawing file at fault — which weather phase, or which half of the results or standings pair.
+Lists every setting and whether it is usable, and each of the nine outputs as ✅ on, ❌ off, or ⚠️ on but broken. Drawing files and artwork folders only ever show ✅ or ⚠️ — never ❌, since there is always something to fall back on. If something is broken it names the exact drawing file at fault — which weather phase, or which half of the results or standings pair. It also says whether driver photos are taken from Discord, and when they are refreshed, on the line *Driver portraits from Discord*: that is where to check them once the season is under way and its reviews are closed.
 
 **Anything that is not ✅ tells you why, on the lines beneath it — and what to do about it.** A ⚠️ says what is broken. A ❌ says the output is switched off, that the bot posts that thing as text instead, and hands you the `/images config toggle` command with the right choice already filled in — and then, if there is anything else standing in the way, lists it: a drawing at fault, a module the output draws its data from that is itself switched off, or the missing rasteriser. That list is exactly what you would see if you switched the output on, so nothing catches you out afterwards.
 

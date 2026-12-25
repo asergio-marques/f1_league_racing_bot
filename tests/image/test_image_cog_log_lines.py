@@ -296,6 +296,56 @@ async def test_the_view_states_the_nationality_switch(tmp_path, images_on, confi
     assert f"  Nationality switch: `{state}`" in presentation, presentation
 
 
+@pytest.mark.parametrize(("config", "expected"), [
+    pytest.param({}, ["  ❌ Driver portraits from Discord: disabled"], id="fresh-server"),
+    pytest.param(
+        {"use_pfp": 1},
+        ["  ✅ Driver portraits from Discord: enabled — updated before each render"],
+        id="before-each-render",
+    ),
+    pytest.param(
+        {"use_pfp": 1, "pfp_prerender": 0, "pfp_daily": 1, "pfp_daily_time": "07:45"},
+        ["  ✅ Driver portraits from Discord: enabled — updated daily at 07:45 UTC"],
+        id="daily",
+    ),
+    pytest.param(
+        {"use_pfp": 1, "pfp_daily": 1, "pfp_daily_time": "07:45"},
+        [
+            "  ✅ Driver portraits from Discord: enabled — updated before each render, and "
+            "daily at 07:45 UTC"
+        ],
+        id="both",
+    ),
+    pytest.param(
+        {"use_pfp": 1, "pfp_prerender": 0},
+        [
+            "  ✅ Driver portraits from Discord: enabled",
+            "      ⛔ Driver portraits are set to be obtained from Discord, but neither pre-render "
+            "nor daily updates are enabled, so no portrait would ever be fetched. Enable "
+            "`/images use-pfp prerender-toggle` or `/images use-pfp daily-toggle`, or turn "
+            "off `/images use-pfp toggle`.",
+        ],
+        id="neither",
+    ),
+])
+async def test_the_view_states_the_driver_portrait_settings(tmp_path, config, expected):
+    """A league with images on, holding the image configuration's defaults, or portraits taken
+    from Discord and updated before each picture, daily at 07:45, both, or neither (which no
+    command can leave, but a database edited by hand can): `/images config view`'s Presentation
+    section states it just above the nationality switch, in the season reviews' words, the
+    neither case with its fault beneath. The reviews are closed while a season is under way, so
+    the view is then the only place these settings can be read (#932)."""
+    league = await _league(tmp_path, **config)
+
+    asked = await _run_with(league, "images config view")
+
+    reply = said(asked)
+    presentation = reply[reply.index("**Presentation**"):].split("\n\n")[0].splitlines()
+    switch = presentation.index("  Nationality switch: `on`")
+    assert presentation[switch - len(expected):switch] == expected, presentation
+    assert reply.count("Driver portraits from Discord") == 1
+
+
 # ── A22: a refused folder's reply arrives whole ───────────────────────────
 
 #: The folder the bot ships its templates in, inside the project root. The reply spells it as

@@ -3196,7 +3196,7 @@ offer the approve button while the configuration is one that could never fetch a
 #### `/images config view` — Show the configuration and whether it holds together
 *Access: League manager*
 
-No parameters. Lists every setting with a validity status, and each aspect as ✅ enabled, ❌ disabled, or ⚠️ enabled but invalid. An invalid report names the individual template at fault — which weather phase and variant, or which half of a results or standings pair — never just the group.
+No parameters. Lists every setting with a validity status, and each aspect as ✅ enabled, ❌ disabled, or ⚠️ enabled but invalid. An invalid report names the individual template at fault — which weather phase and variant, or which half of a results or standings pair — never just the group. It also says whether [driver portraits are taken from Discord](#images-use-pfp--driver-portraits-from-discord), and whether they are updated before each render, daily and at what time in UTC, or both, in the words of the two season reviews, so you can check them while a season is under way.
 
 **While the Image module is off the view is refused, and still states the nationality switch.** The reply is *"❌ The Image module is not enabled. Use `/module enable images` first."* followed by *"Nationality switch: `on` — `/images config nationality-toggle` sets it, whatever the module's state."* (`off` where it is off, and `on` where the league holds no image configuration). Nothing is recorded in the log channel.
 
