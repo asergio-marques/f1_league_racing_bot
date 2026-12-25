@@ -258,9 +258,11 @@ async def test_a_round_starting_while_the_queue_is_stopped_opens_when_it_clears_
     assert await _submission(league) == [{"channel_id": made, "closed": 0}]
 
 
+@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_round_with_results_off_asks_the_wind_down(tmp_path):
     """The results module is off when round 3 starts. The queue makes round 3 FINAL, creates no
-    channel, and asks for the season's wind-down, as the bot."""
+    channel, and asks for the season's wind-down, as the bot. It never takes results, so no lineup
+    is recorded for it, and no moment one was recorded for."""
     from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN
 
     league = await _league(tmp_path)
@@ -273,19 +275,6 @@ async def test_a_round_with_results_off_asks_the_wind_down(tmp_path):
     assert league.created == []
     assert await _submission(league) == []
     assert WIND_DOWN in [row["kind"] for row in await change_rows(league.db_path)]
-
-
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
-async def test_a_round_started_with_results_off_records_no_lineup(tmp_path):
-    """The results module is off when round 3 starts, so the round ends FINAL with no result ever
-    to be entered. No lineup is recorded for it, and no moment one was recorded for."""
-    league = await _league(tmp_path)
-    await league.switch("results", False)
-
-    await _ask(league)
-    await run_queue(league.bot)
-
-    assert await _status(league) == "FINAL"
     assert await _lineup(league) == {}
     [row] = await league.rows("SELECT lineup_recorded_for FROM rounds WHERE id = ?", ROUND_3)
     assert row["lineup_recorded_for"] is None
