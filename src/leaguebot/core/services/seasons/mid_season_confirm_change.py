@@ -141,8 +141,8 @@ def every_division_done_refusal(season_number: Any) -> str:
 def channel_confirmed(actor_id: int | None) -> str:
     """What the review's channel is told of a confirmation its member could not be told of."""
     return (
-        f"✅ <@{actor_id}> — the placements are confirmed and the season is ongoing again. Your "
-        f"confirmation could not be sent to you privately; the log channel has what it said."
+        f"✅ <@{actor_id}> — the placements are confirmed. Your confirmation "
+        f"could not be sent to you privately; the log channel has what it said."
     )
 
 
@@ -476,9 +476,13 @@ def mid_season_confirm_change(
         if not _applied(ctx):
             return NOT_CONFIRMED
         applied = (_view(ctx, APPLY) or _EMPTY).result or {}
+        lineups_posted = (
+            ", and the updated lineups posted in the lineup channel of each division that "
+            "gained a driver" if _lineups_posted(ctx) else ""
+        )
         return (
-            f"✅ {applied.get('placements', 0)} placement(s) confirmed. The season is ongoing "
-            "again." + approval_checks.not_done_section(_left(ctx, told=False))
+            f"✅ {applied.get('placements', 0)} placement(s) confirmed{lineups_posted}."
+            + approval_checks.not_done_section(_left(ctx, told=False))
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -544,6 +548,18 @@ def _applied(ctx: OutcomeContext) -> bool:
         return False
     result = view.result or {}
     return not (_discarded(view) or result.get("refused") or result.get("unjudged"))
+
+
+def _lineups_posted(ctx: OutcomeContext) -> bool:
+    """Whether the confirmation owed a lineup and posted every one it owed.
+
+    A discarded job is judged by its discard and not by its message: a lineup Discord took and
+    the bot could not record keeps the message on its discarded job, and `_left` lists it as not
+    posted, so the reply must not claim it."""
+    lineups = [view for view in ctx.steps if view.name == POST_LINEUP]
+    return bool(lineups) and all(
+        not _discarded(view) and (view.result or {}).get("new") is not None for view in lineups
+    )
 
 
 def _left(ctx: OutcomeContext, *, told: bool = True) -> list[str]:

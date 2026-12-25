@@ -63,7 +63,12 @@ from tests.support.mentions import notified
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
-CONFIRMED = "✅ 2 placement(s) confirmed. The season is ongoing again."
+CONFIRMED = (
+    "✅ 2 placement(s) confirmed, and the updated lineups posted in the lineup channel of each "
+    "division that gained a driver."
+)
+#: How the reply opens where a lineup was not posted: what was not done follows at once.
+CONFIRMED_WITHOUT_LINEUPS = "✅ 2 placement(s) confirmed.\n\n⚠️ **Not everything could be done**"
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
 NOT_CONFIRMED = (
     "Nothing has been confirmed: the season is still placing drivers. Run `/season "
@@ -81,7 +86,8 @@ EVERY_DIVISION_DONE = (
 NO_LONGER_PLACING = "⛔ The season is no longer placing drivers. **Nothing has been confirmed.**"
 CHANGED = "⛔ The season has changed since this review"
 CHANNEL_CONFIRMED = (
-    f"<@{ADMIN_ID}> — the placements are confirmed and the season is ongoing again"
+    f"✅ <@{ADMIN_ID}> — the placements are confirmed. Your confirmation could not be sent to you "
+    "privately; the log channel has what it said."
 )
 CHANNEL_NOT_CONFIRMED = (
     f"⛔ <@{ADMIN_ID}> — Season #3's placements were not confirmed. Your reply could not be "
@@ -362,6 +368,7 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
 
     line = (f"<@{MAX}> — their roles could not be granted. Give them their division's and "
             "team's roles by hand.")
+    assert CONFIRMED in reply(press)
     assert line in _not_done(reply(press))
     assert f"not done: {line.replace(f'<@{MAX}>', f'`<@{MAX}>`')}" in league.log()
     assert CHARLES in league.granted
@@ -396,9 +403,57 @@ async def test_a_lineup_discord_refuses_stops_the_queue_and_once_discarded_is_na
 
     line = ("**Pro** — its lineup could not be posted. No command posts it again; it is posted "
             "with the next change to its drivers.")
+    assert followup_edits(press)[-1].startswith(CONFIRMED_WITHOUT_LINEUPS)
     assert line in _not_done(reply(press))
     assert f"not done: {line}" in league.log()
     assert await _uncommitted(league) == 0
+
+
+async def test_a_lineup_sent_but_not_recorded_and_discarded_is_not_claimed_as_posted(
+    tmp_path, monkeypatch,
+):
+    """#936. Pro's lineup is sent, but saving its message fails and a league admin discards the
+    job; Am's is posted. The discarded job keeps the message it sent, and the reply still claims
+    no lineup, listing Pro's as not posted."""
+    from leaguebot.core.services.drivers import lineup_posting
+
+    league = await _league(tmp_path, monkeypatch)
+    press = await _pressed(league)
+    real = lineup_posting.record_lineup_on
+
+    async def _pro_fails(db: Any, ctx: Any, result: Any, **kwargs: Any) -> None:
+        if ctx.step_payload["division_id"] == PRO:
+            raise RuntimeError("disk I/O error")
+        await real(db, ctx, result, **kwargs)
+
+    with patch.object(lineup_posting, "record_lineup_on", _pro_fails):
+        await run_queue(league.bot)
+        assert await _stopped_at(league) == "post_lineup"
+        await discard_job(league.bot)
+
+    [pro, _am] = [job for job in await _jobs(league) if job["name"] == "post_lineup"]
+    assert pro["result"]["new"] is not None
+    assert len(league.texts(AM_CH.lineup)) == 1
+    assert followup_edits(press)[-1].startswith(CONFIRMED_WITHOUT_LINEUPS)
+    assert any("**Pro** — its lineup could not be posted" in each
+               for each in _not_done(reply(press)))
+
+
+async def test_a_confirmation_of_no_placement_claims_no_lineup(tmp_path, monkeypatch):
+    """#936. Every driver of the window was turned down, so the review has no placement to
+    confirm. Confirming it posts no lineup, and the reply claims none."""
+    league = await _league(tmp_path, monkeypatch)
+    await league.write("UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id IN "
+                       "(SELECT driver_profile_id FROM driver_season_assignments "
+                       "WHERE committed = 0)")
+    await league.write("DELETE FROM driver_season_assignments WHERE committed = 0")
+    press = await _pressed(league)
+
+    await run_queue(league.bot)
+
+    assert followup_edits(press)[-1] == "✅ 0 placement(s) confirmed."
+    assert league.texts(PRO_CH.lineup) == league.texts(AM_CH.lineup) == []
+    assert await _stage(league) == "ONGOING"
 
 
 # ── A second press ──────────────────────────────────────────────────────────────────
@@ -659,7 +714,7 @@ async def test_a_retried_save_judges_the_confirmation_again_and_refuses_what_cha
         await retry_job(league.bot)
 
     assert CHANGED in reply(press)
-    assert CONFIRMED not in reply(press)
+    assert "placement(s) confirmed" not in reply(press)
     assert "judge" in [job["name"] for job in await _jobs(league)]
     assert len(_refusal_lines(league)) == 1
     assert _confirmed_lines(league) == []
@@ -677,7 +732,7 @@ async def test_a_discarded_save_confirms_nothing_and_says_to_review_again(tmp_pa
         await discard_job(league.bot)
 
     assert NOT_CONFIRMED in reply(press)
-    assert CONFIRMED not in reply(press)
+    assert "placement(s) confirmed" not in reply(press)
     assert await _stage(league) == "ONGOING_PLACEMENTS"
     assert await _uncommitted(league) == 2
     assert _confirmed_lines(league) == []

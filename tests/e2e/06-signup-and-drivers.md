@@ -691,7 +691,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 34. **Do:** within five minutes, press **✅ Confirm placements**.
 
     **Expect:**
-    - **Reply:** `✅ 3 placement(s) confirmed. The season is ongoing again.`
+    - **Reply:** `✅ 3 placement(s) confirmed, and the updated lineups posted in the lineup channel of each division that gained a driver.`
     - **Posts:** every message of step 33 is deleted. `#d2-lineup`: Division 2's lineup as a
       picture, as step 33 drew it, and the lineup the base posted there is deleted. Nothing in
       `#d1-lineup`.
@@ -702,7 +702,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         season: Season #1
         placements: 3
       ```
-    Season #1 is ongoing again, and every Division 2 racing seat is taken: `Bravo Motorsport` by
+    Season #1 is in Ongoing, and every Division 2 racing seat is taken: `Bravo Motorsport` by
     Wade Walsh and Yuri Yashin, `Charlie GP` by Aaron Abbott and Zeno Zappa.
 
 ---
