@@ -142,8 +142,8 @@ A fake driver is created at **Not Signed Up**, from a name alone: no seat, no si
 `/driver assign` gives a seated fake driver a seat in a second division, which a real driver may hold as well: while placements are open the seat is unconfirmed, and once the season is ongoing it is confirmed at once, its division's lineup posted and no role given, as `/driver assign-bulk` does for a line of a pasted list. Once the season is ongoing, `/driver move` changes a confirmed seat:
 
 ```
-/driver assign user:9000000000000000001 division:Academy team:MER
-/driver move user:9000000000000000001 from_division:Pro team:FER
+/driver assign user:9000000000000000001 division:Academy team:HTL
+/driver move user:9000000000000000001 from_division:Pro team:ECH
 ```
 
 `division` and `from_division` take the tier number or the name, and `team` the team's shorthand. Leave out `to_division` and the driver stays in the division; name it to move them across. `/driver unassign`, `release`, `reject` and `sack` work the same way, mid-season included, and no Discord role is given or taken. `/driver assign` and `/driver assign-bulk` still refuse a real driver, and `/driver reassign` refuses a fake one on either side. Text that names no driver is refused, naming what was typed. A `/driver` command of this form given while test mode is off is refused, saying a restart puts `/driver` right.

@@ -1476,7 +1476,7 @@ The reply says it is under way (*"⏳ Setting **`Racer`**'s nationality to **Bri
 
 ### Team Commands
 
-**`/team add`, `remove` and `modify` are changes on the queue**, as [Slash Commands](#slash-commands) sets out: each answers at once that it is under way (*"⏳ Adding **Red Bull Racing**. …"*), is recorded in the log channel and audited, and is judged again when its turn comes — a team list fixed, a name taken, or a role taken by another team or deleted from the server while it waited refuses it then, writing nothing. A save a league admin discards changes nothing, and the reply says so (*"Nothing was added: "Red Bull Racing" is not in the server's team list. Run `/team add` again."*).
+**`/team add`, `remove` and `modify` are changes on the queue**, as [Slash Commands](#slash-commands) sets out: each answers at once that it is under way (*"⏳ Adding **India Motorsport**. …"*), is recorded in the log channel and audited, and is judged again when its turn comes — a team list fixed, a name taken, or a role taken by another team or deleted from the server while it waited refuses it then, writing nothing. A save a league admin discards changes nothing, and the reply says so (*"Nothing was added: "India Motorsport" is not in the server's team list. Run `/team add` again."*).
 
 #### A team's three names
 
@@ -1497,15 +1497,15 @@ Every team carries three, and each has one job:
 | Full name | 1 to 32 characters, and unique across the list whatever the case, an accent typed as a separate combining mark counting as the same as the accented letter — two teams shown alike could not be told apart. The drawings give a team column exactly this much room, so a longer name would be shrunk past reading. It may not be `Unseated`, in any case, which is the word the standings and the attendance sheet show for a driver who holds no seat; a name that merely holds the word is allowed. |
 | Shorthand | 1 to 16 characters. A shorthand is typed into rows that are split on commas, which is why no name may hold one. |
 
-**Both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, and at least one letter or digit.** Anything else is refused with `⛔ "<name>" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.`, the name shown as you typed it. That leaves no room for a comma, a role mention, `@everyone`, `@here`, an emoji, Discord formatting or a mention of a member — a team's names are posted every time the team is named. A modifier letter (such as `ʼ`, `ˆ` or `ー`) is not counted as a letter and is refused too. A name wrapped in underscores (`__RB__`, `_Scuderia_`) is still refused as Discord formatting.
+**Both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, and at least one letter or digit.** Anything else is refused with `⛔ "<name>" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.`, the name shown as you typed it. That leaves no room for a comma, a role mention, `@everyone`, `@here`, an emoji, Discord formatting or a mention of a member — a team's names are posted every time the team is named. A modifier letter (such as `ʼ`, `ˆ` or `ー`) is not counted as a letter and is refused too. A name wrapped in underscores (`__GP__`, `_Echo_`) is still refused as Discord formatting.
 
-**The shorthand also has to survive being turned into an image filename.** The bot lowercases it, strips accents, and replaces every run of anything that is not a letter or a digit with a single underscore — `Red Bull` becomes `red_bull`, `Sauber-Alfa` becomes `sauber_alfa`. That is the badge file every graphic showing that team looks for. The shorthand is rejected if that result:
+**The shorthand also has to survive being turned into an image filename.** The bot lowercases it, strips accents, and replaces every run of anything that is not a letter or a digit with a single underscore — `Golf GP` becomes `golf_gp`, `Juliett-Kilo` becomes `juliett_kilo`. That is the badge file every graphic showing that team looks for. The shorthand is rejected if that result:
 
 - is empty (a character the filename drops entirely);
-- matches another team in the same scope (`Red Bull` and `Red-Bull` collide — both would draw the same badge);
+- matches another team in the same scope (`Golf GP` and `Golf-GP` collide — both would draw the same badge);
 - is `reserve`, which belongs to the Reserve team of every division.
 
-**A name may not be the other kind of name of another team.** A shorthand that is another team's full name is refused with `⛔ "<full name>" is already the full name of another team, so it cannot be a shorthand.`, and a full name that is another team's shorthand with `⛔ "<shorthand>" is already the shorthand of another team, so it cannot be a full name.` Case and a combining accent do not tell names apart here, as with full names, so `Red-Bull` beside `Red Bull` is still allowed. A team's own shorthand and full name may be the same word (`Haas` and `Haas`). The season review names a team whose names break this by its full name.
+**A name may not be the other kind of name of another team.** A shorthand that is another team's full name is refused with `⛔ "<full name>" is already the full name of another team, so it cannot be a shorthand.`, and a full name that is another team's shorthand with `⛔ "<shorthand>" is already the shorthand of another team, so it cannot be a full name.` Case and a combining accent do not tell names apart here, as with full names, so `Golf-GP` beside `Golf GP` is still allowed. A team's own shorthand and full name may be the same word (`Echo` and `Echo`). The season review names a team whose names break this by its full name.
 
 > **A shorthand may begin with a digit.** `2 Fast` is accepted and draws `2_fast.svg`.
 
@@ -2052,7 +2052,7 @@ Each position and fastest-lap bonus the import changes is recorded from what to 
 
 **A paste is marked ⏳ at once** and answered on its turn on the round's lane: the next session is asked for, or the refusal given, when the queue reaches it. A paste typed in time counts though its turn waits, and while the round's lane is stopped the submission waits. A second paste typed while an earlier one waits is not taken: a note says the earlier one is still waiting, and the message is deleted. A paste turned away or refused is written to the log channel with the season, division and round.
 
-**Who may be entered is settled when the round starts.** The bot keeps the lineup each round starts with: every driver then holding a confirmed seat of its division, the Reserve team's included, with the team they held. Every paste for the round is judged by it, whether a first submission, a resubmission or an amendment, and never by the seats held when the paste is made. A driver sacked, released or moved since can still be entered, under the team they held then, or, where they were a reserve, under any team but Reserve. A driver seated, or whose placement was confirmed, only after the round started cannot be entered. A round that started late, behind a stopped queue or after the bot was down, takes the seats held when it did start; one moved ahead after it started takes its lineup again (see [`/round amend`](#round-amend--amend-a-round-in-the-active-season)). The refusals name the team by its full name: *"driver @Driver held no confirmed seat in this division when the round started."*, *"driver @Driver submitted as RBR but held a seat in **Scuderia Ferrari** when the round started."* and, for a team that has no role, *"driver @Driver held a seat in **Scuderia Ferrari** when the round started, but that team has no role, so it cannot be entered."*
+**Who may be entered is settled when the round starts.** The bot keeps the lineup each round starts with: every driver then holding a confirmed seat of its division, the Reserve team's included, with the team they held. Every paste for the round is judged by it, whether a first submission, a resubmission or an amendment, and never by the seats held when the paste is made. A driver sacked, released or moved since can still be entered, under the team they held then, or, where they were a reserve, under any team but Reserve. A driver seated, or whose placement was confirmed, only after the round started cannot be entered. A round that started late, behind a stopped queue or after the bot was down, takes the seats held when it did start; one moved ahead after it started takes its lineup again (see [`/round amend`](#round-amend--amend-a-round-in-the-active-season)). The refusals name the team by its full name: *"driver @Driver held no confirmed seat in this division when the round started."*, *"driver @Driver submitted as IND but held a seat in **Echo Racing** when the round started."* and, for a team that has no role, *"driver @Driver held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."*
 
 **The first press of the points-configuration buttons chooses.** Once a session's paste is taken, you choose its points configuration from a button for each one attached to the season; where only one is attached, the bot chooses it and says which. A later press, while the first is going through or after, is refused, seen only by whoever pressed it, naming the configuration chosen (or being chosen), and the message keeps the first choice; a choice that is refused or fails puts the buttons back, unless it was refused because its session was entered meanwhile, which closes them instead. Once a session is entered, whether by another set of buttons, by a later paste or as `CANCELLED`, every other set of buttons for it closes in place, saying "ℹ️ This choice is closed: the Feature Race of round 3 (Pro) has been entered.", and a press made before one has closed is refused, seen only by whoever pressed it, with nothing saved; when a resubmission ends, by **Cancel** or a restart, its buttons close the same way, saying the resubmission ended. In an amendment, a press after its five minutes is refused the same way, the message left as it stands.
 
@@ -2071,7 +2071,7 @@ Each line of a race submission block represents one driver. The number of fields
 |-------|-------------|
 | `pos` | Finishing position (integer) |
 | `driver` | Discord member mention (e.g. `<@123456789>`) |
-| `team` | The team's **shorthand** (e.g. `RBR`), read whatever the case. A role mention is refused, saying to use the shorthand |
+| `team` | The team's **shorthand** (e.g. `IND`), read whatever the case. A role mention is refused, saying to use the shorthand |
 | `total time / gap` | `H:MM:SS.mmm` for P1; `+M:SS.mmm` or `+SS.mmm` delta for others; `+N Lap(s)` for lapped drivers; `DNF`, `DNS`, or `DSQ` for non-classified entries |
 | `fastest lap` | Lap time string (e.g. `1:24.000`) or `N/A`. On a `DNF`, `DNS` or `DSQ` row too: any other value, such as `1:24.0` or `abc`, refuses the paste, naming the row and the cell |
 | `time penalties` | `N/A`, or an in-game time penalty in `M:SS.mmm` or `SS.mmm` format (e.g. `0:05.000`) |
@@ -2100,17 +2100,17 @@ All fields above apply, plus:
 
 **Example (event submission):**
 ```
-1, @Driver,  RBR,       1:23:45.678, 1:24.000, N/A
-2, @Other,   RBR,       +5.321,      1:24.000, N/A
-3, @Driver3, RBR,       +12.450,     1:25.100, N/A
+1, @Driver,  IND,       1:23:45.678, 1:24.000, N/A
+2, @Other,   IND,       +5.321,      1:24.000, N/A
+3, @Driver3, IND,       +12.450,     1:25.100, N/A
 ```
 
 **Example (results amend):**
 ```
-1, @Driver,  RBR,       1:23:45.678, 1:24.000, N/A,       N/A,   N/A
-2, @Other,   RBR,       +5.321,      1:24.000, 0:05.000,  N/A,   N/A
-3, @Driver3, RBR,       +12.450,     1:25.100, N/A,       5.000, N/A
-4, @Driver4, RBR,       DNF,         N/A,      N/A,       DSQ,   N/A
+1, @Driver,  IND,       1:23:45.678, 1:24.000, N/A,       N/A,   N/A
+2, @Other,   IND,       +5.321,      1:24.000, 0:05.000,  N/A,   N/A
+3, @Driver3, IND,       +12.450,     1:25.100, N/A,       5.000, N/A
+4, @Driver4, IND,       DNF,         N/A,      N/A,       DSQ,   N/A
 ```
 
 ---
@@ -2128,7 +2128,7 @@ Each line of a qualifying submission block represents one driver. The number of 
 |-------|-------------|
 | `pos` | Qualifying position (integer) |
 | `driver` | Discord member mention (e.g. `<@123456789>`) |
-| `team` | The team's **shorthand** (e.g. `RBR`), read whatever the case. A role mention is refused, saying to use the shorthand |
+| `team` | The team's **shorthand** (e.g. `IND`), read whatever the case. A role mention is refused, saying to use the shorthand |
 | `tyre` | Tyre compound used on the fastest lap — `Soft`, `Medium`, `Hard`, `Intermediate` or `Wet`. Leave it blank, or put `N/A`, where none was recorded. See the callout below for the shorthands accepted |
 | `best lap` | Lap time string (e.g. `1:20.456`); or `DNF`, `DNS`, `DSQ` for non-classified entries |
 | `gap` | `N/A` for P1; delta time (e.g. `+0.456`) for all other classified entries |
@@ -2159,19 +2159,19 @@ All fields above apply, plus:
 
 **Example (event submission):**
 ```
-1, @Driver,  RBR,       Soft,   1:20.456, N/A
-2, @Other,   RBR,       Medium, 1:20.789, +0.333
-3, @Driver3, RBR,       Soft,   DNF,      N/A
-4, @Driver4, RBR,       Hard,   DNS,      N/A
+1, @Driver,  IND,       Soft,   1:20.456, N/A
+2, @Other,   IND,       Medium, 1:20.789, +0.333
+3, @Driver3, IND,       Soft,   DNF,      N/A
+4, @Driver4, IND,       Hard,   DNS,      N/A
 ```
 
 **Example (results amend):**
 ```
-1, @Driver,  RBR,       Soft,   1:20.456, N/A,    N/A, N/A
-2, @Other,   RBR,       Medium, 1:20.789, +0.333, N/A, N/A
-3, @Driver3, RBR,       Soft,   DNF,      N/A,    N/A, N/A
-4, @Driver4, RBR,       Hard,   DNS,      N/A,    N/A, N/A
-5, @Driver5, RBR,       Soft,   1:19.000, N/A,    DSQ, N/A
+1, @Driver,  IND,       Soft,   1:20.456, N/A,    N/A, N/A
+2, @Other,   IND,       Medium, 1:20.789, +0.333, N/A, N/A
+3, @Driver3, IND,       Soft,   DNF,      N/A,    N/A, N/A
+4, @Driver4, IND,       Hard,   DNS,      N/A,    N/A, N/A
+5, @Driver5, IND,       Soft,   1:19.000, N/A,    DSQ, N/A
 ```
 
 ---
@@ -2247,8 +2247,8 @@ The fastest-lap bonus is awarded to the driver with the lowest Fastest Lap time 
 
 ```
 FL: @Driver
-1, @Driver, RBR,       1:23:45.678, 1:24.000, N/A
-2, @Other,  RBR,       +5.321,       1:24.000, N/A
+1, @Driver, IND,       1:23:45.678, 1:24.000, N/A
+2, @Other,  IND,       +5.321,       1:24.000, N/A
 ...
 ```
 

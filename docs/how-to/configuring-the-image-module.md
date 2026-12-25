@@ -198,7 +198,7 @@ One flag serves every circuit in the same country, so three American rounds need
 
 The bot works out the filename from the thing it is drawing. It trims the name, makes it lowercase, drops any accents, turns each **run** of spaces and punctuation into a *single* underscore, and drops any underscore left at the start or the end.
 
-So a team whose shorthand is **Red Bull** needs a file called **`red_bull.svg`**, a track called **São Paulo** needs **`sao_paulo.svg`**, and a team whose shorthand is **Alfa (Sauber)** needs **`alfa_sauber.svg`** — one underscore between each word, and none trailing.
+So a team whose shorthand is **Golf GP** needs a file called **`golf_gp.svg`**, a track called **São Paulo** needs **`sao_paulo.svg`**, and a team whose shorthand is **Juliett-Kilo** needs **`juliett_kilo.svg`** — one underscore between each word, and none trailing.
 
 **What the name is taken from** varies by folder, and this is the part that trips people up:
 
@@ -219,11 +219,11 @@ So a team whose shorthand is **Red Bull** needs a file called **`red_bull.svg`**
 
 ### Doing one, start to finish
 
-Say your league has a team whose shorthand is **Red Bull** — its full name might be *Oracle Red Bull Racing*, but the badge is named after the shorthand — and you have its badge ready.
+Say your league has a team whose shorthand is **Golf GP** — its full name might be *Golf Grand Prix Team*, but the badge is named after the shorthand — and you have its badge ready.
 
 1. **Save it as an SVG at 120 × 120**, unless you have changed the shape of the team-badge blanks in your own drawings — in which case match whatever shape you gave them. 120 × 120 is what the drawings that ship with the bot use. Keep it simple — no filters, no clipping, and no lettering (fonts differ from one machine to the next, so draw any text as shapes). Gradients are fine. If the badge does not fill that shape, add see-through space around it until it does. The bot never pads or crops pictures for you, and a picture of the wrong shape gets stretched and smeared.
 2. **Do not put any words in the artwork.** Text inside a badge can come out in the wrong typeface on a different computer. Keep lettering as shapes, or leave it out.
-3. **Work out the filename**: `Red Bull` becomes `red_bull.svg`.
+3. **Work out the filename**: `Golf GP` becomes `golf_gp.svg`.
 4. **Copy it onto the bot's computer**, into `resources/league/teams`. That is the whole of it — the bot is already looking there, and there is no command to run. Do not put it in `resources/defaults/teams`: that folder is the bot's and is replaced when you update it. This is the by-hand step — there is no command for it.
 5. **Check it worked** by running the matching preview — `/images test lineup`, say — which draws with *your* folders and tells you every file it could not find. The log channel records the same thing for real posts.
 

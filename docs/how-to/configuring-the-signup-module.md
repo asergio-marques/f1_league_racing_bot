@@ -299,7 +299,7 @@ Seeding adds up the lap times a driver submitted; the lowest total is seed 1. Dr
 Then settle every one of them:
 
 ```
-/driver assign user:@Alice division:1 team:Ferrari
+/driver assign user:@Alice division:1 team:ECH
 /driver unassign user:@Alice division:1
 /driver reject user:@Bob
 ```
