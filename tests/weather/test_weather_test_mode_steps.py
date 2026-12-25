@@ -125,6 +125,12 @@ def _round(*, format: str, scheduled_at: str, status: str = "NOT_RUN"):
     pytest.param({"scheduled_at": RACED, "done": (1,), "standing": (1,)}, [(8, "cleanup")],
                  [(2, "weather_p2"), (3, "weather_p3")],
                  id="a raced round with phase 1 still posted"),
+    pytest.param({"scheduled_at": RACED, "standing": (4,)}, [(8, "cleanup")],
+                 [(1, "weather_p1"), (2, "weather_p2"), (3, "weather_p3")],
+                 id="a raced round with only the invalidation notice still posted",
+                 marks=pytest.mark.xfail(
+                     strict=True,
+                     reason="#917: no invalidation notice can be recorded as standing")),
     pytest.param({"done": (1, 2, 3), "standing": (3,)}, [(8, "cleanup")], [],
                  id="every phase posted, phase 3 still up"),
     pytest.param({"done": (1, 2, 3), "standing": (3,), "clean_up_in_hand": True}, [], [],
@@ -145,10 +151,10 @@ async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
 ) -> None:
     """It is noon on 12 October 2026, and round 1 (Bahrain) races in a week, or raced an hour ago.
     Weather hands back each of Phases 1 to 3 not yet posted (a mystery round's notice in their
-    place, under `weather_p1`), and the forecast clean-up while a forecast of Phases 1 to 3, or
-    a mystery round's notice, is still up; never a step already asked of the change queue, nor a
-    notice given and taken down. Of a raced round, the phases not
-    posted are passed over instead, as the change queue would drop them as not due, though its
+    place, under `weather_p1`), and the forecast clean-up while a forecast of Phases 1 to 3, a
+    mystery round's notice, or the notice that its forecasts no longer stand, is still up; never a
+    step already asked of the change queue, nor a notice given and taken down. Of a raced round,
+    the phases not posted are passed over instead, as the change queue would drop them as not due, though its
     clean-up is still pending. Of a round called off on its own, it hands back Phase 1, or a
     mystery round's notice, alone, while nothing is drawn and its cancellation note is not given
     (#757). While weather is off, it hands back nothing."""
