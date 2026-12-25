@@ -621,7 +621,6 @@ async def test_the_save_refuses_where_amendment_mode_ended_after_the_check(tmp_p
     assert before["points"] == SEASON_TABLE
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a staging leaves the open review live")
 async def test_a_table_repaired_after_the_panel_was_drawn_is_approved(tmp_path):
     """The panel was drawn while P2 was staged above P1; the table is then repaired, which closes
     the panel, telling the admin to run the review again. Run again, it lists the repaired table
@@ -679,7 +678,6 @@ async def test_a_second_press_while_the_approval_is_in_hand_is_refused_at_once_n
     ("revert", {}, {1: 26}),
     ("toggle", {}, {}),
 ], ids=["session", "bulk-session", "fl", "fl-plimit", "revert", "toggle-off"])
-@pytest.mark.xfail(strict=True, reason="#922: a staging leaves the open review live")
 async def test_a_change_to_the_staging_closes_the_open_review(tmp_path, command, args, staged):
     """Sam (user 78) has `/results amend review` open when Admin (user 77) stages a change,
     reverts what is staged, or, nothing being staged, turns amendment mode off. Sam's panel closes
