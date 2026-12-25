@@ -625,7 +625,8 @@ async def test_cancelling_the_backup_question_is_recorded():
         ),
         pytest.param(
             -1,
-            "expired before the season could be approved",
+            "⏱️ This review expired before the season could be approved. "
+            "Run `/season placements-review` again. **Nothing has been approved.**",
             "This review expired before the season could be approved. "
             "Run `/season placements-review` again. Nothing has been approved.",
             id="expired_before_asked",
@@ -657,7 +658,7 @@ async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said, rec
         assert said not in _replied(interaction)
     else:
         assert await _offer(cog, interaction, minutes_left=minutes_left, answer="save") is False
-        assert said in _replied(interaction)
+        assert _replied(interaction) == said
     lines = _logged(cog)
     assert len(lines) == 1, lines
     head, *beneath = lines[0].splitlines()
