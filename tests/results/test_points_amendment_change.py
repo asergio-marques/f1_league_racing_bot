@@ -88,6 +88,8 @@ from tests.support.switches import answer_switch
 
 KIND = "results.points_amendment.approve"
 
+#: What a review's panel reads once its Approve is pressed.
+CONFIRMED = "✅ Confirmed. The outcome follows."
 SUCCESS = "✅ Amendment approved. All standings recomputed and reposted."
 MODE_OFF = (
     "❌ Amendment mode is not active. Nothing was changed: these changes were already "
@@ -662,6 +664,69 @@ async def test_a_second_press_while_the_approval_is_in_hand_is_refused_at_once_n
         await clear()
 
     assert len(_success_lines(league)) == 1
+    assert (await points_state(league))["points"] == APPROVED_TABLE
+
+
+def _told(panel: Any) -> list[str]:
+    """Every follow-up `/results amend review` answered *panel*'s member with, the panel itself
+    included."""
+    return [str(call.args[0]) for call in panel.interaction.followup.send.await_args_list]
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a review is not refused while an approval is in hand")
+@pytest.mark.parametrize("state", ["waiting", "names", "post", "close"])
+async def test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_job(
+    tmp_path, state,
+):
+    """Admin's approval is waiting, stopped before its save, stopped after it or left with only
+    its close when Sam (user 78) runs `/results amend review`: refused naming the job it waits on
+    (none where only the close is left), with one refusal line naming Sam and no panel posted; the
+    approval finishes as it would have (#922)."""
+    league = await points_league(tmp_path)
+    with ExitStack() as stack:
+        clear = await _approval_in_hand(league, state, stack)
+        job = await _waits_on(league)
+
+        refused = await open_panel(league, user=another_manager())
+
+        assert refused.view is None
+        assert _told(refused) == [_naming(IN_HAND, job)]
+        [line] = _refusal_lines(league)
+        assert "`Sam`" in line
+        assert len([sent for sent in league.bot.log_channel.sent if "Review posted" in sent]) == 1
+
+        await clear()
+
+    assert len(_success_lines(league)) == 1
+    assert (await points_state(league))["points"] == APPROVED_TABLE
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a review is not refused while an approval is in hand")
+async def test_an_approval_pressed_while_another_review_is_drawn_refuses_that_review(tmp_path):
+    """Admin's review is open when Sam (user 78) runs `/results amend review`, and Admin presses
+    Approve while Sam's is still being drawn: Sam's is refused naming the job the approval waits
+    on and posts no panel, and Admin's panel keeps the text its press closed it with, the approval
+    going through (#922)."""
+    from leaguebot.results.services.points import amendment_mode_service
+
+    league = await points_league(tmp_path)
+    first = await open_panel(league)
+    real = amendment_mode_service.approval_faults
+
+    async def _pressed_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        await press_approve(league, first)
+        return await real(*args, **kwargs)
+
+    with patch.object(amendment_mode_service, "approval_faults", _pressed_meanwhile):
+        second = await open_panel(league, user=another_manager())
+    await settle_background()
+
+    assert second.view is None
+    assert _told(second) == [_naming(IN_HAND, await _waits_on(league))]
+    [press] = first.pressed
+    assert panel_closings(press.response.edit_message, first.message.edit) == [CONFIRMED]
+    await run_queue(league.bot)
+    assert _replies(press).endswith(SUCCESS)
     assert (await points_state(league))["points"] == APPROVED_TABLE
 
 

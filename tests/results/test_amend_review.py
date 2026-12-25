@@ -279,6 +279,11 @@ async def _review(
             # none of; the warning itself is pinned in test_points_ordering_warnings.py (#722).
             "leaguebot.results.services.points.amendment_mode_service._sanction_warning_on",
             new=AsyncMock(return_value=[]),
+        ), patch(
+            # No approval of the season is in hand: the in-memory name holds no queue to read. The
+            # refusal while one is, is pinned in test_points_amendment_change.py (#922).
+            "leaguebot.results.services.points.points_amendment_change.in_hand",
+            new=AsyncMock(return_value=[]),
         ):
             await undecorate(ResultsCog.amend_review)(cog, interaction)
             panel = _posted_panel()
