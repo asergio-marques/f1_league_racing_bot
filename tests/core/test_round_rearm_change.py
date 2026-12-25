@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from leaguebot.weather.utils.message_builder import mystery_notice_message
 from tests.support.change_queue import (
     change_rows,
     discard_job,
@@ -219,6 +220,31 @@ async def test_a_re_arming_arms_the_round_as_it_stands_and_catches_up_the_phases
     assert ("attendance", [R3]) in league.armed
     assert sorted(phases.ran) == [(1, R3), (2, R3)]
     assert await _calls_posted(league) == [R3]
+
+
+@pytest.mark.xfail(strict=True, reason="#958: a re-arming posts no mystery round notice it finds owed")
+async def test_a_re_arming_posts_a_mystery_round_s_owed_notice_once(tmp_path):
+    """Weather on, horizons 5 days, 2 days, 2 hours. Pro's round 3 is a mystery round three days
+    out, inside its first horizon, its notice not given. Its re-arming posts the mystery round
+    notice at once in Pro's forecast channel and records it. Re-armed again, nothing more is
+    posted, and the notice and its record stand."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await league.write("UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+    await _place(league, days=3)
+
+    for times in (1, 2):
+        assert await _ask_rearm(league) is not None
+        await run_queue(league.bot)
+
+        assert await stopped_job(league.db_path) is None
+        assert [row["state"] for row in await _rearmings(league)] == ["DONE"] * times
+        assert league.texts(PRO_CH.forecast) == [mystery_notice_message()]
+        [(kind, notice)] = [
+            (kind, mid) for kind, cid, mid in league.events if cid == PRO_CH.forecast]
+        assert kind == "send"
+        assert await league.rows(
+            "SELECT phase_number, message_id FROM forecast_messages WHERE round_id = ?", R3
+        ) == [{"phase_number": 0, "message_id": notice}]
 
 
 async def test_a_re_arming_of_a_round_whose_moment_passed_runs_its_results_submission_at_once(
