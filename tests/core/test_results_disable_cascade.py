@@ -546,3 +546,22 @@ async def test_the_results_disable_hands_every_switched_on_module_to_the_table(
     [enabled] = handed
     assert {"weather", "attendance"} <= enabled
     assert "signup" not in enabled
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_results_disable_asked_again_replaces_the_older_panel(tmp_path):
+    """Attendance is on beside results. The admin asks for the results module to be disabled
+    twice, answering neither: the first panel closes in place saying a newer confirmation has
+    replaced it, and the second stays live, both modules still on (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    db_path = await _make_db(tmp_path, attendance_enabled=True)
+    cog = await _make_cog(db_path, attendance_enabled=True)
+    ran = [_make_interaction(), _make_interaction()]
+    for interaction in ran:
+        await cog._disable_results(interaction)
+    await _settle()
+
+    older, newer = (i.response.send_message.await_args.kwargs["view"] for i in ran)
+    assert_only_the_newer_stands(older, newer, ran[0].edit_original_response)
+    assert await _module_flags(db_path) == (1, 1, 1)

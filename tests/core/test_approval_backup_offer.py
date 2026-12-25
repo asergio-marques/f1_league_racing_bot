@@ -781,3 +781,51 @@ async def test_a_backup_stopped_by_a_fault_is_recorded_and_the_approval_goes_on(
     assert "Save, then approve" in lines[0], lines[0]
     assert "failed for `Alex` (<@77>) — the bot hit an internal fault." in lines[0], lines[0]
     assert type(error).__name__ not in lines[0], lines[0]
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_backup_question_asked_again_for_the_season_replaces_the_older_and_approves_nothing():
+    """Alex approves test-mode season 7 and is asked about a backup; before it is answered, Sam's
+    approval of the same season asks it again. Alex's question closes in place saying a newer
+    confirmation has replaced it, his approval stops there with nothing saved and no answer
+    given, and the log names both members and the backup question of `/season
+    placements-review`. Sam's question stays live (#922)."""
+    from tests.support.change_queue import REPLACED_PANEL
+
+    cog = _recording_cog()
+    # What the approval hands the question beside the bot's services: the season it is of.
+    cog.bot.season_id = 7
+    first, second = _alex_approving(cog), _alex_approving(cog)
+    second.user = MagicMock(id=78, display_name="Sam")
+    deadline = datetime.now(timezone.utc) + timedelta(minutes=5)
+    with patch(
+        "leaguebot.core.services.upkeep.backup_service.state", return_value=_backup_state()
+    ), patch("leaguebot.core.services.upkeep.backup_service.save") as saved:
+        approvals = []
+        for interaction in (first, second):
+            approvals.append(asyncio.ensure_future(run_workflow(
+                "offer_backup_before_approving", cog.bot, interaction, deadline=deadline
+            )))
+            for _ in range(20):
+                await asyncio.sleep(0)
+        await _settle()
+        older, newer = _view_of(first), _view_of(second)
+        try:
+            assert _closings(first.followup.send.return_value.edit) == [REPLACED_PANEL]
+            assert await asyncio.wait_for(approvals[0], 5) is False
+            assert older.answer is None
+            assert not newer.is_finished() and not approvals[1].done()
+        finally:
+            for view in (older, newer):
+                view.stop()
+            await asyncio.wait(approvals, timeout=5)
+    await _settle()
+
+    saved.assert_not_called()
+    [line] = _logged(cog)
+    head, *beneath = line.splitlines()
+    assert head.startswith("↪️ "), head
+    assert "backup question" in head and "/season placements-review" in head, head
+    assert head.endswith("was replaced by a newer one from `Sam` (<@78>)"), head
+    assert "`Alex` (<@77>)" in head, head
+    assert [text.strip() for text in beneath] == ["Nothing was done from the older one."]

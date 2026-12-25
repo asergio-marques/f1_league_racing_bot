@@ -417,3 +417,36 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
     [ask] = _purges_asked(league)
     assert sorted(ask.args[1]["channel_ids"]) == [100, 102]
     assert ask.args[1]["channel"] == "all"
+
+
+@pytest.mark.parametrize("named,again", [
+    pytest.param(None, None, id="every_channel", marks=pytest.mark.xfail(
+        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param("hub", "hub", id="one_channel", marks=pytest.mark.xfail(
+        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    pytest.param("hub", None, id="one_channel_then_every"),
+    pytest.param("hub", "interaction", id="another_channel"),
+])
+async def test_a_purge_asked_again_replaces_only_a_purge_of_the_same_channels(
+    tmp_path, named, again
+):
+    """Alex runs `/test-mode purge`, answers nothing, and runs it again. Of the same channel, or
+    of every channel both times, the first panel closes in place saying a newer confirmation has
+    replaced it, and the second stays live; of one channel and then every channel, or of two
+    different channels, both stay live (#922)."""
+    from tests.support.change_queue import assert_both_stand, assert_only_the_newer_stands
+
+    league = await _league(tmp_path)
+    ran = [
+        await _run(league, None if channel is None else getattr(league, channel))
+        for channel in (named, again)
+    ]
+    await _settle()
+
+    first, second = (_offer(interaction)[1] for interaction in ran)
+    first_edit, second_edit = (
+        interaction.followup.send.return_value.edit for interaction in ran)
+    if named == again:
+        assert_only_the_newer_stands(first, second, first_edit)
+    else:
+        assert_both_stand(first, second, first_edit, second_edit)

@@ -3410,6 +3410,59 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     assert await _pending_rows(db_path) == 0
 
 
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_bot_pack_run_again_replaces_the_older_panel(tmp_path):
+    """The bot serves the league on server 4242. The admin runs /bot pack twice, answering
+    neither: the first panel closes in place saying a newer confirmation has replaced it, and the
+    second stays live, the server still the league's (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    cog = BotCog(bot)
+    ran = []
+    for _ in range(2):
+        interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+        interaction.edit_original_response = AsyncMock()
+        await _unwrap(cog.handle_pack)(cog, interaction)
+        await _settle()
+        ran.append(interaction)
+
+    older, newer = (_panel_offered(interaction)[1] for interaction in ran)
+    assert_only_the_newer_stands(older, newer, ran[0].edit_original_response)
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+
+
+@pytest.mark.parametrize("configured", [True, False], ids=["configured", "no_configuration"])
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_factory_reset_run_again_replaces_the_older_panel(tmp_path, caplog, configured):
+    """The server's owner (admin, id 77) runs /bot factory-reset twice, answering neither: the
+    first panel closes in place saying a newer confirmation has replaced it, the second stays
+    live, and nothing is erased. One line says the first was replaced, naming the owner: in the
+    log channel; or, where the bot was packed or never set up and there is no log channel of the
+    league's, in the host's log alone (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    if configured:
+        await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    ran = [_owner_interaction(), _owner_interaction()]
+    older, newer = [await _offer_reset(cog, interaction) for interaction in ran]
+    await _settle()
+
+    assert_only_the_newer_stands(older, newer, ran[0].edit_original_response)
+    assert _backups(tmp_path) == []
+    owner = f"`admin` (<@{OWNER_ID}>)"
+    said = f"`/bot factory-reset` started by {owner} was replaced by a newer one from {owner}"
+    on_the_host = [r.getMessage() for r in caplog.records if said in r.getMessage()]
+    in_the_channel = [line for line in _log_lines(bot) if said in line]
+    assert (len(in_the_channel), len(on_the_host)) == ((1, 0) if configured else (0, 1))
+
+
 def test_nothing_current_names_a_withdrawn_bot_command():
     """The five setup commands became `/bot …` and `/bot-reset` was withdrawn (issue #247), and
     `/bot interaction-role` became `/bot manager-role` (issue #828).

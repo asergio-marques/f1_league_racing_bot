@@ -1641,3 +1641,35 @@ async def test_a_division_cancelled_as_typed_in_another_case_is_named_as_it_is_n
     _kind, payload = _asked(cog)
     assert payload["division_name"] == "Pro", payload
     assert "pro" not in {str(value) for value in payload.values()}, payload
+
+
+@pytest.mark.parametrize("second", [
+    pytest.param("Pro", marks=pytest.mark.xfail(
+        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    "Am",
+])
+async def test_a_division_cancel_run_again_replaces_only_the_same_division_s_panel(
+    tmp_path, second
+):
+    """The manager runs /division cancel on Pro, answers nothing, and runs it again. On Pro, the
+    first panel closes in place saying a newer confirmation has replaced it, and the second stays
+    live; on Am, another division, both stay live (#922)."""
+    from tests.support.change_queue import assert_both_stand, assert_only_the_newer_stands
+
+    cog = _make_cog(
+        await _make_db(tmp_path, status="ACTIVE", name="cancel_again"),
+        divisions=[_division(), _division("Am", 2, id=DIVISION_ID + 1)],
+    )
+    offered = []
+    for name in ("Pro", second):
+        interaction = _as_discord(_run_by_the_manager(cog, "division cancel"))
+        interaction.edit_original_response = AsyncMock()
+        await _cancel(cog, interaction, name=name)
+        await _settle()
+        offered.append((_offered(interaction)[1], interaction.edit_original_response))
+    (first, first_edit), (last, last_edit) = offered
+
+    if second == "Pro":
+        assert_only_the_newer_stands(first, last, first_edit)
+    else:
+        assert_both_stand(first, last, first_edit, last_edit)

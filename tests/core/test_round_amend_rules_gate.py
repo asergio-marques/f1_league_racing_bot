@@ -1357,3 +1357,79 @@ async def test_a_round_of_a_season_whose_end_is_in_hand_is_not_amended_naming_th
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
     assert "/round amend" in line and f"job #{job}" in line
+
+
+# ---------------------------------------------------------------------------
+# A confirmation asked for again (#922)
+# ---------------------------------------------------------------------------
+
+_IN_A_MONTH = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=30)
+
+
+async def _amend_panel(cog, **changes):
+    """The panel /round amend offers for round 1 given *changes*, and the edit that closes it."""
+    interaction = _interaction()
+    await _amend(cog, interaction, **changes)
+    await _settle()
+    [view] = [
+        call.kwargs["view"] for call in interaction.followup.send.await_args_list
+        if call.kwargs.get("view") is not None
+    ]
+    return view, interaction.followup.send.return_value.edit
+
+
+@pytest.mark.parametrize("changes", [
+    {"track": NEW_TRACK},
+    {"track": NEW_TRACK, "scheduled_at": _as_typed(_IN_A_MONTH + timedelta(days=1))},
+], ids=["one_change", "two_changes"])
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_the_same_amendment_asked_again_replaces_the_older_panel(tmp_path, changes):
+    """Round 1 is a month out. /round amend is run on it twice asking for exactly the same
+    change, a new track, or a new track and time: the first panel closes in place saying a newer
+    confirmation has replaced it, and the second stays live."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    cog = await _cog(await _db(tmp_path, scheduled_at=_IN_A_MONTH))
+
+    older, older_edit = await _amend_panel(cog, **changes)
+    newer, _edit = await _amend_panel(cog, **changes)
+
+    assert_only_the_newer_stands(older, newer, older_edit)
+
+
+@pytest.mark.parametrize("second", [
+    {"scheduled_at": _as_typed(_IN_A_MONTH + timedelta(days=1))},
+    {"track": "Circuit de Monaco"},
+], ids=["another_field", "another_value"])
+async def test_amendments_of_one_round_asking_for_different_changes_both_stay_open(
+    tmp_path, second
+):
+    """Round 1 is a month out. /round amend is run on it for a new track, then for a new time, or
+    for another track: the two ask for different changes, so both panels stay live, each to be
+    confirmed."""
+    from tests.support.change_queue import assert_both_stand
+
+    cog = await _cog(await _db(tmp_path, scheduled_at=_IN_A_MONTH))
+
+    one, one_edit = await _amend_panel(cog, track=NEW_TRACK)
+    other, other_edit = await _amend_panel(cog, **second)
+
+    assert_both_stand(one, other, one_edit, other_edit)
+
+
+async def test_cancelling_and_amending_one_round_stay_open_side_by_side(tmp_path):
+    """/round amend is run on round 1, then /round cancel on the same round: the two decide
+    different things, so both panels stay live."""
+    from tests.support.change_queue import assert_both_stand
+    from tests.support.undecorate import undecorate
+
+    cog = await _cog(await _db(tmp_path, scheduled_at=_IN_A_MONTH))
+    amending, amend_edit = await _amend_panel(cog, track=NEW_TRACK)
+    interaction = _interaction()
+    interaction.command.qualified_name = "round cancel"
+
+    await undecorate(RoundCog.round_cancel)(cog, interaction, DIVISION, 1)
+    await _settle()
+
+    cancelling = interaction.response.send_message.await_args.kwargs["view"]
+    assert_both_stand(amending, cancelling, amend_edit, interaction.edit_original_response)
