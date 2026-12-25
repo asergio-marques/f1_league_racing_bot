@@ -300,6 +300,14 @@ def build_fill_spec(
             # is governed by the field's classification and not by asset resolution.
             remove.append(field_id)
 
+    def put_flag(field_id: str, seat: LineupSeat) -> None:
+        """A seat's flag. A driver holding no nationality the league collects is reported;
+        a seat nobody occupies and a league that switched collection off are not (XIV.4)."""
+        if not seat.flag_missing:
+            put_asset(field_id, "flag", seat.flag_datum)
+        elif field_id in declared:
+            empty.append(field_id)
+
     put("division_name", drawing.division_name)
 
     # The division's logo, where a league's own template declares the slot (2026-09-02).
@@ -390,7 +398,7 @@ def build_fill_spec(
                 )
                 continue
             put_seat_name(f"{base}_name", seat.driver_name)
-            put_asset(f"{base}_flag", "flag", seat.flag_datum)
+            put_flag(f"{base}_flag", seat)
             put_asset(f"{base}_image", "driver", seat.portrait_datum)
 
     # The reserve block. Its slots are fixed by the template, so this is the one lineup
@@ -436,7 +444,7 @@ def build_fill_spec(
         for position, seat in enumerate(padded, start=1):
             base = f"{RESERVE_KEY}_{_SEAT_PREFIX}_{position}"
             put_seat_name(f"{base}_name", seat.driver_name)
-            put_asset(f"{base}_flag", "flag", seat.flag_datum)
+            put_flag(f"{base}_flag", seat)
             put_asset(f"{base}_image", "driver", seat.portrait_datum)
 
     spec = FillSpec(
