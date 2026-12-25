@@ -4,9 +4,8 @@ Results owns the mode's tables (`season_amendment_state`, `season_modification_e
 `season_modification_fl`), so it holds the readers of them here. A season in the mode edits a
 modification store rather than the configurations it scores on. The readers say whether the
 mode is on and whether it is modified, whether a staged table reads out of order
-(`validate_modification_ordering`) and how it differs from the table in force
-(`get_modification_store_diff`: every staged change, the fastest lap's bonus and limit
-included). The writers (`set_amendment_mode_on`, `revert_on`, `stage_points_on`,
+(`validate_modification_ordering`); `review_panel`, below, says how it differs from the table in
+force. The writers (`set_amendment_mode_on`, `revert_on`, `stage_points_on`,
 `stage_fastest_lap_on`) write on the connection a settings change
 hands them, commit nothing, and answer what they did as a `Saved`: whether anything changed and
 the audit entries the queue saves with it. A request for what the store already holds changes
@@ -139,20 +138,15 @@ async def validate_modification_ordering(db_path: str, season_id: int) -> list[s
     return errors
 
 
-async def get_modification_store_diff(db_path: str, season_id: int) -> str:
-    """The diff the review shows: every staged change, each value from what to what.
-
-    Built from `season_points_service.staged_points_changes_on`, the comparison an approval
-    reports from, so the diff names each position's points and each session's fastest-lap
-    bonus and position limit that ✅ Approve would install, and none that it would not.
-    """
-    async with get_connection(db_path) as db:
-        changes = await staged_points_changes_on(db, season_id)
-    return _diff_text(tuple(changes.lines()))
-
-
 def _diff_text(listed: tuple[str, ...]) -> str:
-    """The diff of the staged changes *listed*, one line each, as the review shows it."""
+    """The diff of the staged changes *listed*, one line each, as the review shows it: every
+    staged change, each value from what to what.
+
+    *listed* is `season_points_service.staged_points_changes_on`'s lines, the comparison an
+    approval reports from, so the diff names each position's points and each session's
+    fastest-lap bonus and position limit that ✅ Approve would install, and none that it would
+    not.
+    """
     if not listed:
         return "No changes in modification store."
     count = len(listed)
