@@ -195,7 +195,7 @@ unless its design file groups them.
 | `forecast_leads` | the round's leads (`forecast_leads`), the moments they and weather's recovery and amendment rules all read (`forecast_moments`), and the kinds weather owns (`WEATHER_JOB_KINDS`) |
 | `forecast_recovery` | the two start-up steps |
 | `forecast_cleanup_service` | what is recorded of a posted forecast, the send of a forecast, and the plan to delete forecasts, of a round or of a set of rounds |
-| `forecasts_withdrawn` | the `weather.forecasts_withdrawn` change, its kind, its follow-on and the note it posts, and the read of which forecasts of the live season stand |
+| `forecasts_withdrawn` | the `weather.forecasts_withdrawn` change, its kind, its follow-on and the note it posts, and the read of which forecasts and notices of the live season stand |
 | `phase1_service`, `phase2_service`, `phase3_service` | the three draws |
 | `mystery_notice_service` | the record of a mystery round's notice, which posts nothing |
 | `draw_guard` | the one reader of a round as weather judges it, the guards a draw holds to, and the switch's reader |
@@ -270,9 +270,10 @@ and the job clears nothing where test mode is already off as it comes up. Weathe
 for a season's end (`season_end_steps`), with its own words for it left undone.
 
 The flush skips every forecast or notice, by its message, that the same change has already planned a
-deletion for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts of the
-divisions it tells with their notices, and one a league admin discards keeps its record, so the
-flush would otherwise plan it again, stop the queue a second time for one message and name it twice.
+deletion for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts and notices
+of the divisions it tells with their cancellation notes, and one a league admin discards keeps its
+record, so the flush would otherwise plan it again, stop the queue a second time for one message and
+name it twice.
 
 A phase draws once: the change is not repeatable, its key is `weather.forecast:<round>:<phase>`, and
 its check drops a second ask as not due once the draw stands. The change's check and the steps'
@@ -554,7 +555,7 @@ together" has a module sign up, through `wiring.py`.
 | `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
 | `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast and notice standing (for a round, where it is called off and one stands; for a division or a season, of every round of each division told, the note whether or not any stands), and the second hands the deletions' steps |
-| `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts left standing at the season's end, and `flush_forecasts`, each with its words |
+| `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts and notices left standing at the season's end, and `flush_forecasts`, each with its words |
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
 | `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `forecast_channel` | its channel, read for the reviews, the channel registry (answering nothing while weather is off) and the factory reset and the test-mode purge |
