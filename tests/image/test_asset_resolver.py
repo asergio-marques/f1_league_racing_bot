@@ -61,7 +61,7 @@ def test_the_datum_s_own_file_is_used_when_present(flags):
 
 def test_a_hyphenated_filename_is_not_found(flags):
     """Guards the slug rule from the inside: the wrong separator resolves to nothing."""
-    (flags / "india-racing.svg").write_bytes(SVG)
+    (flags / "india-motorsport.svg").write_bytes(SVG)
     assert resolve_asset(flags, "India Motorsport").missing
 
 

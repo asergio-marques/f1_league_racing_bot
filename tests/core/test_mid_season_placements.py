@@ -51,10 +51,10 @@ async def test_the_uncommitted_placements_are_listed(db_path):
     alphabetically by full name ignoring case, the reserve team last, then by driver (#909). In the
     fixture's Pro, made tier 2, 1002 of Alpha is not yet confirmed. Placed unconfirmed beside them
     are 1006 in a team whose shorthand is "Zed" and whose full name is "aardvark Racing", 1007 with
-    no seat, 1009 and then 1008 in Kilo, 1010 in the reserve team, and 1011 in "Zulu", of Semi,
+    no seat, 1009 and then 1008 in Tango, 1010 in the reserve team, and 1011 in "Zulu", of Semi,
     a division made after Pro and of tier 1. Zulu's 1011 is first, though its division was made
     last and its team's name is the last of them; then Pro's: 1007, of no team, aardvark Racing's,
-    Alpha's, Kilo's two, and the reserve team's."""
+    Alpha's, Tango's two, and the reserve team's."""
     semi = DIVISION_ID + 1
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET tier = 2 WHERE id = ?", (DIVISION_ID,))
@@ -66,7 +66,7 @@ async def test_the_uncommitted_placements_are_listed(db_path):
         for team_id, division_id, name, full_name, is_reserve in (
             (11, DIVISION_ID, "Res", "Reserves", 1),
             (12, DIVISION_ID, "Zed", "aardvark Racing", 0),
-            (13, DIVISION_ID, "Kilo", "Kilo", 0),
+            (13, DIVISION_ID, "Tango", "Tango", 0),
             (14, semi, "Zulu", "Zulu", 0),
         ):
             await db.execute(
@@ -100,7 +100,7 @@ async def test_the_uncommitted_placements_are_listed(db_path):
 
     assert [(p["discord_user_id"], p["team_name"]) for p in placements] == [
         ("1011", "Zulu"), ("1007", None), ("1006", "Zed"), ("1002", "Alpha"),
-        ("1008", "Kilo"), ("1009", "Kilo"), ("1010", "Res"),
+        ("1008", "Tango"), ("1009", "Tango"), ("1010", "Res"),
     ]
 
 
@@ -109,14 +109,14 @@ async def test_a_division_s_lineup_is_its_assigned_drivers_by_team(db_path):
     fixture's Alpha (1001 committed, 1002 uncommitted, 1003 seated with no placement), a reserve
     team holds test driver 1004 shown as "Tester", 1005 holds a placement in Alpha but is
     no longer assigned, 1006 drives for "aardvark Racing", whose shorthand is "Zed", and 1007 for
-    "Kilo". The lineup is every assigned driver with a placement, committed or not, by team
+    "Tango". The lineup is every assigned driver with a placement, committed or not, by team
     and then by driver, the teams alphabetically by full name ignoring case and the reserve team
-    last (#909): aardvark Racing, Alpha, Kilo, Reserves. Each carries the team's full name,
+    last (#909): aardvark Racing, Alpha, Tango, Reserves. Each carries the team's full name,
     whether it is the reserve team, and the test driver's display name."""
     async with get_connection(db_path) as db:
         for team_id, name, full_name, is_reserve in (
             (11, "Res", "Reserves", 1), (12, "Zed", "aardvark Racing", 0),
-            (13, "Kilo", "Kilo", 0),
+            (13, "Tango", "Tango", 0),
         ):
             await db.execute(
                 "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
@@ -159,7 +159,7 @@ async def test_a_division_s_lineup_is_its_assigned_drivers_by_team(db_path):
         ("1006", "aardvark Racing", False, False, None),
         ("1001", "Alpha", False, False, None),
         ("1002", "Alpha", False, False, None),
-        ("1007", "Kilo", False, False, None),
+        ("1007", "Tango", False, False, None),
         ("1004", "Reserves", True, True, "Tester"),
     ]
 

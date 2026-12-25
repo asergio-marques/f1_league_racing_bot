@@ -305,11 +305,11 @@ async def test_a_name_colliding_once_normalised_is_refused(tmp_path):
     which is why this is checked rather than left to the UNIQUE constraint."""
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
-    await _add_team(db_path, "India")
+    await _add_team(db_path, "Golf GP")
 
     with pytest.raises(Refused):
         await _write(db_path, lambda s, db: s.add_default_team_on(
-            db, "india", full_name="india"
+            db, "golf-gp", full_name="golf-gp"
         ))
 
 

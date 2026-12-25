@@ -87,7 +87,7 @@ async def test_the_offer_is_read_from_the_server_s_list():
 )
 async def test_every_command_taking_a_team_offers_the_shorthands(tmp_path, command, parameter):
     """The field's autocomplete, called as discord.py calls it, offers the server's team list by
-    shorthand: "nd" typed offers India's alone."""
+    shorthand: "gl" typed offers Golf's alone."""
     import importlib
 
     module_name, attribute = command.split(":")
@@ -98,9 +98,9 @@ async def test_every_command_taking_a_team_offers_the_shorthands(tmp_path, comma
 
     bot = await _bot(tmp_path)
     binding = (SimpleNamespace(bot=bot),) if getattr(autocomplete, "pass_command_binding", False) else ()
-    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "nd")
+    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "gl")
 
-    assert [(c.name, c.value) for c in choices] == [("IND — India Motorsport", "IND")]
+    assert [(c.name, c.value) for c in choices] == [("GLF — Golf GP", "GLF")]
 
 
 @pytest.mark.parametrize(

@@ -147,7 +147,7 @@ def test_two_teams_normalising_alike_are_no_longer_fatal():
     refusing the graphic would punish the wrong occasion.
     """
     drawing = _draw(
-        [_team("India", [_seat(1, "a")]), _team("Red  Bull!", [_seat(1, "b")])]
+        [_team("Golf GP", [_seat(1, "a")]), _team("Golf  GP!", [_seat(1, "b")])]
     )
     assert [t.ordinal for t in drawing.teams] == [1, 2]
 
