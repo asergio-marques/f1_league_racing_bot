@@ -97,14 +97,14 @@ being set up or running): the flag is read by every job's check, so a job that
 fires in between is dropped, which is why the removal can follow the flag
 (`module_switch_settings`' docstring, `tests/weather/test_weather_module_gate.py`).
 
-A further `After` step, `WITHDRAW_FORECASTS`, asks the withdrawal of the forecasts still standing
-as a follow-on (`forecasts_withdrawn`, "The withdrawal of the standing forecasts"). It is a change
-of its own, not a step of the setting, because a setting's steps never hold up the queue and a
-deletion Discord refuses must. Nothing else would ever take the forecasts down: the switch-off
-removes the clean-up with the rest of the timers. The save reads whether any forecast of the live
-season stands (`standing_forecasts_on`, through core's readers) so that the reply says so only
-where one does. What a switch-off keeps beyond the forecasts is the weather specification's opening
-rules.
+A further `After` step, `WITHDRAW_FORECASTS`, asks the withdrawal of the forecasts and notices still
+standing as a follow-on (`forecasts_withdrawn`, "The withdrawal of the standing forecasts"). It is a
+change of its own, not a step of the setting, because a setting's steps never hold up the queue and
+a deletion Discord refuses must. Nothing else would ever take them down: the switch-off removes the
+clean-up with the rest of the timers. The save reads whether any forecast or notice of the live
+season stands (`standing_forecasts_on`, through core's readers) so that the reply says so only where
+one does. What a switch-off keeps beyond the forecasts and notices is the weather specification's
+opening rules.
 
 The switch-on runs a step before its save, `kept_channels_check` (`core.md`, "Core's change types"),
 handed `forecast_channel.kept_channels`, a reader that asks `channel_needs` of the drawing as the
@@ -166,7 +166,7 @@ for.
 |---|---|---|
 | `rounds_deleted` | `forecast_cleanup_service.rounds_deleted_on` | deletes the rounds' forecast rows and draws; the flags and the session columns go with the rounds and sessions core deletes |
 | `bot_packed` | `forecast_cleanup_service.bot_packed_on` | forgets every posted forecast, so nothing edits a message of a server the bot has left |
-| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast test mode posted, save those the same change has already planned to delete (see "The forecast change and its steps") |
+| `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast or notice test mode posted, save those the same change has already planned to delete (see "The forecast change and its steps") |
 
 The forecast channel is a column of `divisions`, so it goes with its division. Each hook works on
 the delete's own connection and commits nothing (`architecture.md`, "Deletes are proven by a test,
@@ -263,16 +263,16 @@ fourth, `notify_forecast`, which posts the cancellation note in place of the dra
    season's end or in an amendment.
 
 **The test-mode flush is weather's job.** `flush_forecasts` plans a `delete_forecast` for each
-forecast test mode posted, so that a refusal of one stops the queue there. Weather hands it back
-through `test_mode_flushed` (`test_mode_flushed_on`), so core names it nowhere (`core.md`, "The
-hooks core declares"). Where core hands the hook a flag, weather puts it in the job's payload, and
-the job clears nothing where test mode is already off as it comes up. Weather defines the step for a
-season's end (`season_end_steps`), with its own words for it left undone.
+forecast or notice test mode posted, so that a refusal of one stops the queue there. Weather hands
+it back through `test_mode_flushed` (`test_mode_flushed_on`), so core names it nowhere (`core.md`,
+"The hooks core declares"). Where core hands the hook a flag, weather puts it in the job's payload,
+and the job clears nothing where test mode is already off as it comes up. Weather defines the step
+for a season's end (`season_end_steps`), with its own words for it left undone.
 
-The flush skips every forecast, by its message, that the same change has already planned a deletion
-for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts of the divisions it tells
-with their notices, and one a league admin discards keeps its record, so the flush would otherwise plan it
-again, stop the queue a second time for one message and name it twice.
+The flush skips every forecast or notice, by its message, that the same change has already planned a
+deletion for (`ctx.steps`): a season's cancellation plans the deletions of the forecasts of the
+divisions it tells with their notices, and one a league admin discards keeps its record, so the
+flush would otherwise plan it again, stop the queue a second time for one message and name it twice.
 
 A phase draws once: the change is not repeatable, its key is `weather.forecast:<round>:<phase>`, and
 its check drops a second ask as not due once the draw stands. The change's check and the steps'
@@ -323,10 +323,11 @@ step. It is a bot change with one opening step and two kinds of job:
    handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
    It goes before any deletion of the division. A channel set and gone, or a refused send, raises
    `StepFailedOnDiscord` and stops the lane; a channel never set is answered "unset", the note is
-   skipped and the division is named in the log, its forecasts still being deleted.
+   skipped and the division is named in the log, its forecasts and notices still being
+   deleted.
 
-A deletion Discord refuses stops the lane, and a Discard names the forecast for deletion by hand
-through `forecast_kept`, as a season's end does.
+A deletion Discord refuses stops the lane, and a Discard names the forecast or notice for deletion
+by hand through `forecast_kept`, as a season's end does.
 
 **Its steps read no switch, and that is deliberate.** The note could have carried the weather-on
 guard (`still_due`) that the module's other posting jobs carry; it does not, because the change is
@@ -339,8 +340,8 @@ that file pins it (see "Constraints a later reader might tune away"). A change t
 steps the guard would drop every one of them.
 
 The log line is written through the change's `finished_lines`, never through `post_log`, and only
-where a forecast stood. It carries the withdrawal as the command's own outcome, as the weather
-specification's opening rules have it, and its text is `WITHDRAWN` in `forecasts_withdrawn`.
+where a forecast or notice stood. It carries the withdrawal as the command's own outcome, as the
+weather specification's opening rules have it, and its text is `WITHDRAWN` in `forecasts_withdrawn`.
 
 ### The steps weather plans for an amendment
 
