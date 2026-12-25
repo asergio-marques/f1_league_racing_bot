@@ -117,7 +117,7 @@ def test_surrounding_whitespace_is_forgiven():
         "-1",
         "1.5",
         "",
-        "²",
+        pytest.param("²"),
     ],
 )
 def test_a_position_that_is_not_a_whole_number_is_refused(position):
