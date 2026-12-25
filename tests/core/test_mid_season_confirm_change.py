@@ -363,7 +363,7 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == "grant_roles"
-    assert f"granting `<@{MAX}>` the roles of **Pro** and Ferrari" in league.log()
+    assert f"granting `<@{MAX}>` the roles of **Pro** and Scuderia Ferrari" in league.log()
     await discard_job(league.bot)
 
     line = (f"<@{MAX}> — their roles could not be granted. Give them their division's and "
