@@ -25,11 +25,17 @@ declared in `framework/db/migrations/001_baseline.sql`.
 | Table | One row is | Held to it by |
 |---|---|---|
 | `phase_results` | one draw of one phase (1 to 3) of one round: the inputs and the outputs as a JSON `payload`, its `status` and when it was made | `CHECK` on the phase number and on the status; a partial unique index on `(round_id, phase_number)` where the status is `ACTIVE` |
-| `forecast_messages` | one posted forecast of one phase (0 to 3) of one round of one division: the id of its last message, every id when it was sent in parts (`message_ids`), and the channel it was posted in (`channel_id`) | a unique index on `(round_id, division_id, phase_number)` (`uq_forecast_messages_round_div_phase`), `CHECK` on the phase number |
+| `forecast_messages` | one standing post of one kind (a forecast of phase 1 to 3, a mystery round's notice as 0, the invalidation notice as 4) of one round of one division: the id of its last message, every id when it was sent in parts (`message_ids`), and the channel it was posted in (`channel_id`) | a unique index on `(round_id, division_id, phase_number)` (`uq_forecast_messages_round_div_phase`), `CHECK` on `phase_number`, which a test ties to `CLEAN_UP_PHASES` |
 | `weather_pipeline_config` | the league's three horizons (`phase_1_days`, `phase_2_days`, `phase_3_hours`) | `CHECK (id = 1)`; every value `NOT NULL` with the packaged default as its column default |
 
 A withdrawn draw is not deleted: its row is kept as `INVALIDATED` beside the standing one, which is
-why the unique index is partial. The ordering of the three horizons (a phase 1 further out than
+why the unique index is partial.
+
+**The invalidation notice is recorded with the forecasts.** It is a row of `forecast_messages` of
+its own kind (`INVALIDATION_NOTICE`, in `forecast_kinds`), beside the mystery round's notice, so
+that every path taking a round's forecasts down covers it: the clean-up, its recovery and advance,
+a cancellation, the switch-off, the test-mode flush and the season's end. *Rejected:* a table of
+its own, which would need each of those paths written a second time. The ordering of the three horizons (a phase 1 further out than
 phase 2, and phase 2 further out than phase 3) is a rule between settings, so it is judged by the
 setting's check (`weather_settings`, through `deadline_refusal`), at the ask and again as the change
 starts, and not by
@@ -245,10 +251,12 @@ fourth, `notify_forecast`, which posts the cancellation note in place of the dra
    specification's "Generation of weather" says. A mystery round's notice is this job too, with
    phase 0: it records `mystery_notice_given` and draws nothing.
 2. **`post_forecast`**: the forecast is posted. Its record saves the message's ids and channel, and
-   it plans the deletion of the forecast it supersedes. The picture, where one is due, is handed the
+   it plans the deletion of the forecast it supersedes, then of a standing invalidation notice,
+   whichever phase or mystery round notice was posted, so that the notice stays up until what it
+   promised is up. The picture, where one is due, is handed the
    forecast's words, composed here (`forecast_values`), and any reason one was due but not drawn
    comes back as a line of this job, written to the log channel (see "Posting to Discord").
-3. **`delete_forecast`**: the deletion of one superseded or cleaned-up forecast, the record dropping
+3. **`delete_forecast`**: the deletion of one superseded or cleaned-up forecast or notice, the record dropping
    the row. A forecast posted in parts plans a `delete_forecast_part` job for each earlier part.
    That job is the shared standing-post delete under weather's own name and words
    (`DELETE_FORECAST_PART`, from `standing_posts.delete_replaced_step`), so that core's shared step
@@ -277,9 +285,9 @@ weather specification's "Supersession and cleanup". Every moment is judged at th
 ### The clean-up change
 
 `weather.forecast.clean_up` plans a `delete_forecast` job for each of a round's phase 1 to 3
-forecasts that stands, and for a mystery round's notice, at `clean_up_moment`; the phases it reads
+forecasts that stands, and for a mystery round's notice and an invalidation notice, at `clean_up_moment`; the phases it reads
 are one set, `CLEAN_UP_PHASES` in `forecast_kinds`, which the amendment, the recovery and the
-test-mode steps read too, so that none can leave the notice out. Why a clean-up keeps the notice's
+test-mode steps read too, so that none can leave either notice out. Why a clean-up keeps the notice's
 flag is under "Weather's own columns on core's tables". Which rounds are owed it is
 the weather specification's "Supersession and cleanup" and "Changes to a round after generation".
 
@@ -306,7 +314,7 @@ step. It is a bot change with one opening step and two kinds of job:
    each division's round ids through core (`live_season_on`, `season_divisions_on`,
    `division_rounds_on`), and weather's own `forecast_messages` by those round ids alone
    (`forecast_deletes_on(round_ids=...)`), so that no query joins core's tables. It plans, for each
-   division with a forecast standing, a note and then that division's `delete_forecast` jobs, which
+   division with a forecast or notice standing, a note and then that division's `delete_forecast` jobs, which
    are the cancellation's (`cancellation_steps`), so a deletion reads its record and its channel as
    every other deletion does; each `delete_forecast` plans a `delete_forecast_part` for every
    earlier part of a forecast posted in parts. The switch-off's save reads the same
@@ -349,6 +357,18 @@ standing-post handler, and the record it closes is the notice's, `mystery_notice
 lowered with its row. The specification's sections say when the notice comes down and what is posted
 instead.
 
+**The invalidation notice is a standing post** (weather specification, "Changes to a round after
+generation"). `round_armed` plans it where a forecast was withdrawn, or where an earlier notice
+stands with no forecast beside it and this amendment changed something. What changed is core's
+`changed`, kept with the save in the values stored and read with an empty default, so an amendment
+stopped across an update raises nothing; weather words it (`invalidation_message`). The job reads
+the round as it stands when it runs, so the notice bears the number the round has after the
+amendment and promises a forecast only where one will still follow; the round's label is handed
+to the message builder, `utils` importing no service. It posts through `post_standing` and records
+the message and channel with the job's mark, first removing a copy left by a try whose record
+failed. A notice already standing is read before the send, and its deletion planned after it, as a
+`delete_forecast_part` job, so that a refused post leaves the old one up.
+
 ### The cancellation notice
 
 A round, division or season called off posts weather's note through `cancellation_notice`, a job of
@@ -358,19 +378,19 @@ a send Discord refuses, stops the queue for Retry.
 
 **A round called off keeps one weather timer, Phase 1's, and it carries the note.** Core's
 cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as kept at its
-wiring: `weather_p1`, which a mystery round's notice shares). Where no forecast stands the note
+wiring: `weather_p1`, which a mystery round's notice shares). Where no forecast or notice stands the note
 waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
 plans the note in place of drawing, while the note is still due by the rule of the weather
 specification's "Changes to a round after generation" (the round's `cancellation_note_given`
 records it given). The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so
-nothing is drawn for one. Where a forecast stands, the cancellation plans the note and the
-deletion of each forecast at once, the note first as attendance's is before the call's take-down,
+nothing is drawn for one. Where a forecast or notice stands, the cancellation plans the note and the
+deletion of each at once, the note first as attendance's is before the call's take-down,
 and the timer finds the note given. Phases 2 and 3 and the clean-up are removed with the round's
 other timers.
 
 **A division's or a season's cancellation deletes what stands for every round of each division
 told.** It posts one note per division at once, in its own words, whether or not anything stands,
-and plans after it a deletion for each forecast, and mystery round's notice, standing for any of
+and plans after it a deletion for each forecast, mystery round's notice and invalidation notice standing for any of
 that division's rounds (core's `division_rounds_on`, then weather's own `forecast_deletes_on`),
 those raced or ended as not held included, their clean-up timer being removed with the division's
 other timed work. A season's cancellation tells the divisions still running, core calling
@@ -382,7 +402,7 @@ after the save (`unarm_called_off`).
 cancellation merges them after `season_end_steps`, so the deletion keeps season end's words
 (`forecast_kept`), lest the cancellation's bare step replace the one that names a discarded
 test-mode forecast. A deletion a cancellation's notices planned carries `call_target` ("forecast",
-or "mystery round notice" for phase 0) and the division's name, by which core's `not_notified` names
+"mystery round notice" for phase 0, or "invalidation notice") and the division's name, by which core's `not_notified` names
 one a league admin discards, since a discarded job may leave no result; each part of a forecast
 posted in parts carries them too. For such a deletion `forecast_kept` and a part's `not_done` give no
 line, so that it is named once.
@@ -429,8 +449,8 @@ of `forecast_recovery` handed the database's path and the change queue, in the o
 1. **missed phases** (`recover_missed_phases`): each phase whose horizon passed while the bot was
    down, for a round whose race is still ahead, is asked; a mystery round's notice included (weather
    specification, "Recovery"; core specification, "When the bot stops");
-2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, or mystery
-   round notice, whose clean-up fell due is asked to come down.
+2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
+   notice or invalidation notice whose clean-up fell due is asked to come down.
 
 The phases come before the clean-ups. A recovery posts nothing: it asks the queue, which runs what
 is asked once it starts, and every moment it judges is read at the queue's clock
@@ -479,16 +499,17 @@ Answers to `architecture.md`, "Posting to Discord".
 A forecast is a standing post: posted through the standing-post handler (`post_standing`),
 superseded by the next phase's, and deleted through the same handler (`delete_standing`) from the
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
-mystery notice is a standing post of the same kind. Three posts are notices, sent through the
+mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
+notice carrying the division's role mention and always text. Two posts are notices, sent through the
 notice handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`).
-Two carry mentions as the weather specification's "Changes to a round after generation" has them:
-the note that a round, division or season was called off (`cancellation_notice`), and the notice
-that the forecasts no longer stand (`notify_invalidation`). The third is the switch-off's note that
+The first carries mentions as the weather specification's "Changes to a round after generation" has them:
+the note that a round, division or season was called off (`cancellation_notice`). The second is
+the switch-off's note that
 the division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
 mentioning nobody as the weather specification's opening rules have it. It goes through
 `send_notice` direct because it is not a cancellation notice, and `post_cancellation_notice` is
-core's own part of a cancellation (`core.md`, "Posting to Discord"). None is edited or deleted
-later, so none keeps its id. A phase's calculation and BLOCKED lines are log lines ("The forecast
+core's own part of a cancellation (`core.md`, "Posting to Discord"). Neither is edited or deleted
+later, so neither keeps its id. A phase's calculation and BLOCKED lines are log lines ("The forecast
 change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
@@ -532,12 +553,12 @@ together" has a module sign up, through `wiring.py`.
 | `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
 | `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
-| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast standing (for a round, where it is called off and one stands; for a division or a season, of every round of each division told, the note whether or not any stands), and the second hands the deletions' steps |
+| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans the note and the deletion of each forecast and notice standing (for a round, where it is called off and one stands; for a division or a season, of every round of each division told, the note whether or not any stands), and the second hands the deletions' steps |
 | `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts left standing at the season's end, and `flush_forecasts`, each with its words |
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
 | `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `forecast_channel` | its channel, read for the reviews, the channel registry (answering nothing while weather is off) and the factory reset and the test-mode purge |
-| `held_messages_read` | `forecast_cleanup_service.held_messages` | the ids of the forecasts it holds, in any season and whatever the switch, which the test-mode purge leaves |
+| `held_messages_read` | `forecast_cleanup_service.held_messages` | the ids of the forecasts and notices it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `picture_channels_read` | `forecast_channel.picture_channels` | its forecast channels, for a forecast asked as a picture and counted as one (needing Attach Files), answering nothing while weather is off |
 | `review_sections_read` | `weather_config_service.review_section` | its section of a season review |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and horizons in the season's fingerprint, whatever its switch |
@@ -620,7 +641,8 @@ Phase 0 is a mystery round's notice, which names no circuit and draws nothing. P
 order: the chance of rain for the round, the rain, mixed or sunny assignment to each session, and
 each session's slot-by-slot weather. A phase's input is the one before it, so a phase whose earlier
 phase is not drawn plans the earlier phase first. Each phase's horizon is the league's own and no
-fixed moment (weather specification, "Generation of weather").
+fixed moment (weather specification, "Generation of weather"). `forecast_messages` numbers the
+invalidation notice 4, which is no phase: nothing is drawn for it and no message names it as one.
 
 ---
 
@@ -642,7 +664,8 @@ deletions with `forecast_kept`, as does the withdrawal's, and a forecast part's 
 `standing_posts.not_deleted`. The deletions a cancellation's notices plan carry `call_target`, by
 which core names them, and weather words none of those; one the test-mode flush plans is worded by
 `forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
-and the notice's name is the weather specification's "Mystery rounds".
+and the notices' names are the weather specification's "Supersession and cleanup". A replaced
+invalidation notice left by a Discard is named whole, never as a part of one.
 
 ---
 
@@ -655,6 +678,8 @@ Each is stated where it lives and pinned by the test named.
 | A forecast's text is composed when it is sent, from the stored draw, not stored | `forecast_text`'s docstring | `test_the_forecast_text_is_built_from_the_recorded_draw` |
 | A forecast is deleted from the channel it was posted in, not the division's present one | `forecast_cleanup_service`' module docstring | `test_a_forecast_is_deleted_from_the_channel_it_was_posted_in_after_the_channel_moves` |
 | The deletion of a superseded forecast is a job of its own, after the post | `forecast_changes`' docstring | `test_a_phase_posts_before_the_superseded_forecast_is_deleted_by_a_job` |
+| The invalidation notice stays up until the updated forecast is posted | `forecast_changes`' module docstring | `test_an_updated_forecast_discord_refuses_leaves_the_invalidation_notice_up` |
+| A replaced invalidation notice is deleted only after the new one is posted | `notify_invalidation`'s docstring | `test_a_second_invalidation_notice_discord_refuses_leaves_the_first_standing` |
 | A mystery round's notice tags nobody | `mystery_notice_service`'s docstring | `test_the_mystery_notice_notifies_nobody` |
 | A mystery round's notice is recorded in a flag of its own, never in `phase1_done` | `round_phases`' module docstring | `test_the_notice_s_record_writes_only_on_the_connection_it_is_handed` |
 | A mystery round changed to another type has its notice taken down by the amendment, and one whose date is moved keeps it | `forecast_amendment.round_armed`'s docstring | `test_a_mystery_round_changed_to_another_type_after_its_notice_takes_the_notice_down`, `test_a_mystery_round_whose_date_is_moved_keeps_its_notice` |
