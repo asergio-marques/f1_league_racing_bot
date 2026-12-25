@@ -315,7 +315,6 @@ def turn_steps(
                 other_active_assignments=others, current_of=current_of,
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
                 is_sprint=row.is_sprint,
-                team_full_names=data.team_full_names,
                 roleless_team_of_driver=data.roleless_team_of_driver,
             )
         )

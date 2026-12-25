@@ -289,10 +289,6 @@ async def test_every_team_that_can_be_named_carries_its_name():
         TEAM_IDS["Red"]: "Red Racing", TEAM_IDS["Blue"]: "Blue Racing",
         TEAM_IDS["Reserves"]: "Reserves Racing",
     }
-    assert data.team_full_names == {
-        TEAM_IDS["Red"]: "Red Racing", TEAM_IDS["Blue"]: "Blue Racing",
-        TEAM_IDS["Reserves"]: "Reserves Racing",
-    }
 
 
 # ---------------------------------------------------------------------------

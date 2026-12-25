@@ -375,7 +375,6 @@ def validate_submission_block(
     team_names: Mapping[int, str] | None = None,
     team_of_shorthand: Mapping[str, int] | None = None,
     is_sprint: bool = True,
-    team_full_names: Mapping[int, str] | None = None,
     roleless_team_of_driver: Mapping[int, str] | None = None,
 ) -> list[ParsedQualifyingRow | ParsedRaceRow] | list[str]:
     """Validate all result lines for a session.
@@ -389,7 +388,7 @@ def validate_submission_block(
 
     *division_driver_ids*, *driver_team_map* and *reserve_driver_ids* are the lineup the round
     started with, never the seats held now, and the refusals of a driver say so, naming a team
-    by its full name from *team_full_names*. *roleless_team_of_driver* gives, for each driver of
+    by its full name from *team_names*. *roleless_team_of_driver* gives, for each driver of
     the lineup whose team has no role, that team's full name: they are refused for that reason.
 
     **A team is compared as the division's team, never as its role** (#375). *team_of_role*
@@ -517,12 +516,10 @@ def validate_submission_block(
         if mapped_team is None:
             continue  # already reported above as outside the lineup
         if row.team_instance_id != mapped_team:
-            full_name = (team_full_names or {}).get(mapped_team)
-            held = f"**{full_name}**" if full_name else _team(mapped_team)
             errors.append(
                 f"Row {row.position}: driver <@{row.driver_user_id}> "
                 f"submitted as {row.team_typed} "
-                f"but held a seat in {held} when the round started."
+                f"but held a seat in {_team(mapped_team)} when the round started."
             )
 
     # A driver already recorded under a different team by another ACTIVE session of this
@@ -713,8 +710,6 @@ class DivisionValidationData(NamedTuple):
     #: a team (#381). Only a team with a role is here, as in ``team_of_role``: a team with no
     #: role stays out of a submission (reconfirmed 2026-09-22).
     team_of_shorthand: dict[str, int]
-    #: Team id -> its full name, for the refusals that name the team a driver held.
-    team_full_names: Mapping[int, str] = MappingProxyType({})
     #: Driver of the lineup whose team has no role -> that team's full name. Such a driver is
     #: in none of the structures above.
     roleless_team_of_driver: Mapping[int, str] = MappingProxyType({})
@@ -747,7 +742,6 @@ async def _build_division_validation_data(
     reserve_driver_ids: set[int] = set()
     team_names: dict[int, str] = {}
     team_of_shorthand: dict[str, int] = {}
-    team_full_names: dict[int, str] = {}
     roleless_team_of_driver: dict[int, str] = {}
 
     for team in lineup:
@@ -759,7 +753,6 @@ async def _build_division_validation_data(
                     roleless_team_of_driver[int(uid_str)] = team["full_name"]
             continue
         team_names[team["id"]] = team["full_name"]
-        team_full_names[team["id"]] = team["full_name"]
         if team["is_reserve"]:
             reserve_team_role_id = role_id
         else:
@@ -776,7 +769,7 @@ async def _build_division_validation_data(
 
     return DivisionValidationData(
         division_driver_ids, team_of_role, reserve_team_role_id, driver_team_map,
-        reserve_driver_ids, team_names, team_of_shorthand, team_full_names,
+        reserve_driver_ids, team_names, team_of_shorthand,
         roleless_team_of_driver,
     )
 
