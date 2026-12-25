@@ -297,12 +297,12 @@
 #### Sprint Quali and Feature 
 - The expected format for qualifying results is "Position, Driver, Team, Tyre, Best Lap, Gap", with each line representing a different player's result.
     - An example input would be:
-        1, @Just Some Guy, @Hotel Racing, Soft, 1:11.606, N/A
-        2, @Yet Another Guy, @India Motorsport, Soft, 1:11.645, +0.039
-        3, @Making Up Stuff, @Juliett GP, Soft, 1:11.808, +0.202
-        4, @Running Out Of Ideas, @India Motorsport, Soft, 1:11.839, +0.233
-        5, @Last One, @Echo Racing, Medium, 1:11.962, +0.356
-        6, @REALLY The Last One, @Kilo Racing, N/A, N/A, N/A
+        1, @Just Some Guy, HTL, Soft, 1:11.606, N/A
+        2, @Yet Another Guy, IND, Soft, 1:11.645, +0.039
+        3, @Making Up Stuff, JLT, Soft, 1:11.808, +0.202
+        4, @Running Out Of Ideas, IND, Soft, 1:11.839, +0.233
+        5, @Last One, ECH, Medium, 1:11.962, +0.356
+        6, @REALLY The Last One, KLO, N/A, N/A, N/A
 - Qualifying results are considered valid if the expected format is met for all of the lines, and if they meet ALL of the following criteria:
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: those that set a valid lap first, then DNF, then DNS, then DSQ;
@@ -332,12 +332,12 @@
 #### Sprint Race and Feature Race
 - The expected format for Race results is "Position, Driver, Team, Total Time, Fastest Lap, Time Penalties", with each line representing a different player's result.
     - An example input would be:
-        1, @Just Some Guy, @Hotel Racing, 46:23.569, 1:14.523, 0.000
-        2, @Yet Another Guy, @India Motorsport, +5.321, 1:14.232, 3.000
-        3, @Making Up Stuff, @Juliett GP, +1:09.321, 1:14.332, 13.000
-        4, @Running Out Of Ideas, @India Motorsport, +1 Lap, 1:14.300, 0.000
-        5, @Last One, @Echo Racing, DNF, 1:15.098, 10.000
-        6, @REALLY The Last One, @Kilo Racing, DSQ, N/A, 0.000
+        1, @Just Some Guy, HTL, 46:23.569, 1:14.523, 0.000
+        2, @Yet Another Guy, IND, +5.321, 1:14.232, 3.000
+        3, @Making Up Stuff, JLT, +1:09.321, 1:14.332, 13.000
+        4, @Running Out Of Ideas, IND, +1 Lap, 1:14.300, 0.000
+        5, @Last One, ECH, DNF, 1:15.098, 10.000
+        6, @REALLY The Last One, KLO, DSQ, N/A, 0.000
 - Race results are considered valid if the expected format is met for all of the line, and if they meet ALL of the following criteria:
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: finishers on the lead lap first, then lapped drivers, then DNF, then DNS, then DSQ;
