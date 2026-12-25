@@ -1,7 +1,8 @@
 """How a refusal sets out the mistakes it gives (#975).
 
 One helper, so that an amendment's refusal and the points import's log line read alike, and a long
-list divides between two messages only between mistakes: a long text is divided at its line breaks.
+list divides between two messages only between mistakes, unless one is longer than a message by
+itself: a long text is divided at its line breaks.
 
 It lives in the results module's ``utils`` because only results uses it.
 """
