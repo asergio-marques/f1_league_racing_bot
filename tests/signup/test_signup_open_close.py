@@ -1125,9 +1125,9 @@ async def test_a_close_confirmation_never_says_signups_are_open_once_the_module_
     tmp_path, ending
 ):
     """The window stands open with the season in Configuration, the one stage a live season lets
-    the signup module be switched at, and Kimi (105) is mid-signup. Manager 77 runs
+    the signup module be switched at, and Kevin (105) is mid-signup. Manager 77 runs
     `/signup close` and leaves the confirmation unanswered; meanwhile `/module disable signup`
-    closes signups and returns Kimi. The confirmation then lapses, or Manager presses "Keep it".
+    closes signups and returns Kevin. The confirmation then lapses, or Manager presses "Keep it".
     Neither the panel nor the log says signups remain open: both say nothing was done from this
     confirmation, and the lapse and the log line say to run `/signup close` again if it is still
     needed (#979)."""
