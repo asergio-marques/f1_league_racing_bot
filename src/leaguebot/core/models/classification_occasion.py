@@ -16,10 +16,12 @@ here.
 round's standings message id is keyed by round, on the round's row in ``round_standings_posts``
 (``results_post_service.get_standings_message_id``), so a division's standings channel
 accumulates one message per round rather than keeping a single live one. Neither season-boundary
-occasion has a round, so neither collides with a slot, and nothing will ever repost them:
-``/results standings sync`` walks the rounds that have session results and reaches neither. Each
-has a row of its own in ``classification_posts``, keyed by the division and the occasion, so that
-switching results off can find the opening one and take it down.
+occasion has a round, so neither collides with a slot, and no command reposts either:
+``/results standings sync`` walks the rounds that have session results and reaches neither. Only a
+cancellation that finds no round raced posts an opening classification again, deleting the earlier
+one (``standings_redraw``). Each has a row of its own in ``classification_posts``, keyed by the
+division and the occasion, so that switching results off, or that repost, can find the opening one
+and take it down.
 """
 
 from __future__ import annotations

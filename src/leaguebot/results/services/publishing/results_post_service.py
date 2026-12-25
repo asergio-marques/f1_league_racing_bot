@@ -1220,9 +1220,10 @@ async def _standings_replaced(
     empty where nothing stood and for a season-boundary sheet.
 
     A standings message id is keyed by round, on the round's row in `round_standings_posts`. A
-    season-boundary sheet has no round and no such row to carry one, replaces nothing, and will
-    never be reposted (`leaguebot.core.models.classification_occasion`). The poster deletes none
-    of them: the change queue's job takes them down once the picture stands.
+    season-boundary sheet has no round and no such row to carry one, and replaces nothing here:
+    the one repost of an opening classification reads its own record and deletes the earlier one
+    itself (`standings_redraw`). The poster deletes none of them: the change queue's job takes
+    them down once the picture stands.
     """
     if not occasion.names_a_round:
         return [], None

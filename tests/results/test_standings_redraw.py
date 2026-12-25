@@ -42,8 +42,6 @@ from tests.support.switches import answer_switch
 OLD_LATER_STANDINGS = 8811
 #: The opening classification's two pictures, drivers' then constructors', where a test posts them.
 OLD_OPENING = (8820, 8821)
-#: Why each test of the opening classification's repost fails until it is built.
-OPENING_NOT_REPOSTED = "#930: a cancellation does not post the opening classification again yet"
 #: The drivers' table of an opening classification posted as text.
 OPENING_TEXT = "**Driver Standings**\n1. <@101> — **0 pts**\n2. <@102> — **0 pts**"
 #: Where the image module's drawing of the standings pictures is reached.
@@ -208,7 +206,6 @@ async def test_each_scope_plans_the_latest_raced_round_s_standings_again(tmp_pat
     pytest.param(SCOPE_SEASON, None, id="season"),
     pytest.param(SCOPE_ROUND, "PENDING_COMPLETION", id="round, pending completion"),
 ])
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_each_scope_plans_the_opening_classification_again_where_no_round_is_raced(
     tmp_path, scope, stage,
 ):
@@ -294,10 +291,8 @@ async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope,
 @pytest.mark.parametrize("opening, results_on, due", [
     pytest.param(False, True, True, id="results on, pictures off"),
     pytest.param(False, False, False, id="results off"),
-    pytest.param(True, True, True, id="the opening classification, results on, pictures off",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
-    pytest.param(True, False, False, id="the opening classification, results off",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, True, True, id="the opening classification, results on, pictures off"),
+    pytest.param(True, False, False, id="the opening classification, results off"),
 ])
 async def test_the_repost_drops_itself_only_where_results_is_off(
     tmp_path, opening, results_on, due,
@@ -357,7 +352,6 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     pytest.param(STANDINGS_CHANNEL, id="in the standings channel"),
     pytest.param(AMEND_CHANNEL, id="in the channel Pro had before"),
 ])
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_the_opening_repost_posts_anew_and_deletes_the_old_pictures(tmp_path, posted_in):
     """Pictures are on and no round of Pro is raced. Its opening classification stands as two
     pictures, drivers' (8820) and constructors' (8821), in Pro's standings channel, or in the
@@ -396,7 +390,6 @@ def _deletes_the_old_opening(result: Any, channel_id: int) -> None:
     }
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_an_opening_reposted_as_one_text_replaces_both_old_pictures(tmp_path):
     """Pictures are off and no round of Pro is raced; its opening classification stands as two
     pictures. The repost runs: one message goes to the standings channel, with no file, headed
@@ -420,7 +413,6 @@ async def test_an_opening_reposted_as_one_text_replaces_both_old_pictures(tmp_pa
     _deletes_the_old_opening(result, STANDINGS_CHANNEL)
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_an_opening_repost_with_nobody_seated_leaves_the_old_one_standing(tmp_path):
     """No round of Pro is raced, its opening classification stands, and every driver has since left
     their seat. The repost runs: nothing is posted and no deletion follows, so the old opening
@@ -501,8 +493,7 @@ NOTHING_PUTS_IT_RIGHT = (
 
 @pytest.mark.parametrize("opening", [
     pytest.param(False, id="the latest standings"),
-    pytest.param(True, id="the opening classification",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, id="the opening classification"),
 ])
 @pytest.mark.parametrize("fault", [
     "the bot's fault", "the league's template", "Inkscape not installed", "Discord refused it",
@@ -590,8 +581,7 @@ def _both_drawn() -> Any:
 @pytest.mark.parametrize("opening, standing, table", [
     pytest.param(False, (OLD_STANDINGS,), "**Driver Standings**\n1. <@101> — **25 pts**",
                  id="the latest standings"),
-    pytest.param(True, OLD_OPENING, OPENING_TEXT, id="the opening classification",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, OLD_OPENING, OPENING_TEXT, id="the opening classification"),
 ])
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(
     tmp_path, opening, standing, table,
