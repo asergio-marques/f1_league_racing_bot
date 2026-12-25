@@ -108,12 +108,38 @@ def test_surrounding_whitespace_is_forgiven():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("position", ["0x", "first", "abc", "-1", "1.5", ""])
+@pytest.mark.parametrize(
+    "position",
+    [
+        "0x",
+        "first",
+        "abc",
+        "-1",
+        "1.5",
+        "",
+        pytest.param(
+            "²",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#975: a superscript position is raised on, not refused"
+            ),
+        ),
+    ],
+)
 def test_a_position_that_is_not_a_whole_number_is_refused(position):
+    """A superscript digit is refused like the rest: `isdigit` accepts it and `int` does not, so
+    a raise here would fail the turn and stop the channel's queue."""
     result = _validate_qualifying_row_wizard(_qualifying(position=position))
 
-    assert _refused(result)
-    assert "Position" in result
+    assert result == f"Position must be a positive integer, got `{position}`"
+
+
+@pytest.mark.xfail(strict=True, reason="#975: a superscript position is raised on, not refused")
+def test_a_race_position_typed_as_a_superscript_is_refused():
+    """The race validator tests the position for itself, so the qualifying test does not cover
+    it."""
+    result = _validate_race_row_wizard(_race(position="²"), is_first=False)
+
+    assert result == "Position must be a positive integer, got `²`"
 
 
 @pytest.mark.parametrize("driver", ["Liam", "notamention", "4242", "<@&4242>", ""])
