@@ -846,13 +846,12 @@ reviews that state them too are closed while the season is under way.
       Press **⏰ Enable daily updates** to turn them on.
       ```
     - after two minutes, the question itself replaced by
-      ``⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. Run `/images use-pfp daily-toggle` again to enable them.``,
+      ``⏱️ This confirmation lapsed. Nothing was done from it. Run `/images use-pfp daily-toggle` again if it is still needed.``,
       with no buttons;
     - **Log:**
       ```
       ⌛ `/images use-pfp daily-toggle` lapsed unconfirmed (started by <you>)
-        Daily driver-portrait updates are unchanged.
-        Run `/images use-pfp daily-toggle` again to enable them.
+        Nothing was done from this confirmation. Run `/images use-pfp daily-toggle` again if it is still needed.
       ```
 
     **Then do:** `/images use-pfp daily-toggle`, enter `3am`, submit, and press
