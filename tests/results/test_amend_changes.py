@@ -781,9 +781,6 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
     assert "RESULT_AMENDED" not in league.log()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#949: the interaction channel is not told stage one was refused",
-)
 async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_ends_the_amendment(
     tmp_path, monkeypatch,
 ):

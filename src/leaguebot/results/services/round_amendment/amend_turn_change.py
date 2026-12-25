@@ -702,10 +702,10 @@ def amend_stage_one_change(
     A driver carrying a verdict missing from a corrected classification refuses the amendment
     (`AmendmentWouldOrphanVerdictError`): the save is undone to where it began, the refusal is logged and
     said in the channel (by the amendment's lane, ahead of the channel's deletion), and the whole
-    amendment ends as a refused paste ends it. Any other
-    fault leaves the save unwritten and stops the league's queue; the drafts stay, so a Retry
-    records them. The drafts are kept once recorded: the amendment expects its next session by
-    them.
+    amendment ends as a refused paste ends it, the interaction channel told of it once the channel
+    is deleted. Any other fault leaves the save unwritten and stops the league's queue; the drafts
+    stay, so a Retry records them. The drafts are kept once recorded: the amendment expects its
+    next session by them.
     """
     steps = turn_steps(queue, server_config, teams, router, now=now, arm_once=arm_once)
 
@@ -759,7 +759,7 @@ def amend_stage_one_change(
                 then=(
                     PlannedStep(END_AMENDMENT, {
                         "channel_id": channel_id, "amend_id": amend_id, "round_id": round_id,
-                        "farewell": f"❌ {exc}",
+                        "farewell": f"❌ {exc}", "told": _refusal_told(row, str(exc)),
                     }),
                 ),
             )
