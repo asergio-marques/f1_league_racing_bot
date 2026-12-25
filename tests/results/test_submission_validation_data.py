@@ -5,11 +5,12 @@ of them was covered. They are small and they are read by nothing else, which is 
 mistake in one surfaces as a validation result nobody can explain.
 
 **A driver belongs to the division that seats them.** `_build_division_validation_data` walks
-the division's teams and their seats to produce the set of drivers who may appear in a
-submission, the team roles that may appear beside them — each resolved to the division's team it
-names, which is what a result records (#375) — and the map from each driver to their team. A
-driver missing from that set is rejected as not being in the division, so an empty seat and an
-unseated driver are the same thing here — which is correct, and worth saying out loud.
+the lineup its round started with (#947), the division's teams and who held their seats, to
+produce the set of drivers who may appear in a submission, the team roles that may appear beside
+them — each resolved to the division's team it names, which is what a result records (#375) —
+and the map from each driver to their team. A driver missing from that set is rejected as not
+being in the division, so an empty seat and an unseated driver are the same thing here — which
+is correct, and worth saying out loud.
 
 **Reserves are in the division and are not in a team, both at once.** A reserve appears in the
 driver set and in the team map like anyone else, and *also* in `reserve_driver_ids`, because
@@ -143,9 +144,10 @@ def _team(name: str, seats: list[dict], *, reserve: bool = False) -> dict:
 
 
 def _bot(teams: list[dict], roles: dict[str, int | None]):
+    """A bot whose round's lineup is *teams*, each as `TeamService.get_round_lineup` gives it."""
     bot = MagicMock()
     bot.team_service = MagicMock()
-    bot.team_service.get_division_teams = AsyncMock(return_value=teams)
+    bot.team_service.get_round_lineup = AsyncMock(return_value=teams)
     bot.team_service.get_teams_with_roles = AsyncMock(
         return_value=[{"name": n, "role_id": r} for n, r in roles.items()]
     )
@@ -153,7 +155,7 @@ def _bot(teams: list[dict], roles: dict[str, int | None]):
 
 
 async def _build(teams, roles):
-    return await _build_division_validation_data(DIVISION_ID, _bot(teams, roles).team_service)
+    return await _build_division_validation_data(ROUND_ID, _bot(teams, roles).team_service)
 
 
 def _standard():
@@ -276,7 +278,7 @@ async def test_a_division_with_no_teams_yields_nothing():
     rather than accepting all of them."""
     result = await _build([], {})
 
-    assert result == (set(), {}, None, {}, set(), {}, {})
+    assert not any(result), result
 
 
 async def test_every_team_that_can_be_named_carries_its_name():

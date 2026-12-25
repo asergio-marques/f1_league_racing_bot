@@ -259,10 +259,12 @@
     - If the round type is not Sprint, then Sprint Quali and Sprint Race will be omitted.
     - Each round will be requested in order; i.e. the user will have to first input the Sprint Quali's results exclusively, then Sprint Race, etc.
 - The bot shall read the inputs of the league manager to create the data entry for the results of the session. The expected format depends on the type of session, but will always require Position, Driver, and Team.
-- For the driver column, a driver holding a committed placement in that division must be tagged. If the driver holds no committed placement in the division, or if there is no driver tagged at all, then the input will fail.
+- For the driver column, a driver of the round's lineup must be tagged: one who held a committed placement in the division when the round started (core specification, "Rounds"), by either of their accounts. If the driver is not in the lineup, or if there is no driver tagged at all, then the input will fail. Decided 2026-12-25 (#947).
+    - The lineup alone decides, for a first submission, a resubmission and an amendment alike; the seats held when the paste is read are not. A driver sacked, released or moved since the round started shall be accepted, under the team they held then, or under any team but the reserve team where they were a reserve then, whether or not the round's results already record them. A driver seated only after the round started shall be refused.
+    - A refusal shall say the driver is judged as the round started, naming a team by its full name: "driver <@…> held no confirmed seat in this division when the round started.", or, for a driver entered under another team, "driver <@…> submitted as RBR but held a seat in **Scuderia Ferrari** when the round started."
 - For the team column, the team's shorthand must be typed. Decided 2026-09-22 (#381): a team is named by its shorthand and by nothing else, a role being only what its drivers are granted. A role mention in the column, like "@everyone", a mention of a member or a Discord ID typed out, shall be refused saying what it is and that a team is named by its shorthand.
     - The shorthand shall be read without regard to case, as naming the team of the division that holds it, and the result shall be recorded against that team. A team whose shorthand or role is changed shall keep every result recorded before the change (#375).
-    - A team holding no role shall not be named at all, as it never has been: its drivers are outside the division's submission on the same terms.
+    - A team holding no role shall not be named at all, as it never has been: its drivers are outside the division's submission on the same terms. The role is read as it stands when the paste is read, and a driver of the lineup whose team holds none shall be refused as "driver <@…> held a seat in **Scuderia Ferrari** when the round started, but that team has no role, so it cannot be entered."
 - The team tagged in the Team column shall never be the reserve team. A reserve stands in for a team's car and is recorded under that team; the reserve team fields no cars of its own.
 - No more than two drivers shall be recorded under any one team within a single session, counting a reserve standing in for that team against its two.
 - If the results input for any session within a round are not valid, then they shall be requested once more.
@@ -301,9 +303,9 @@
 - Qualifying results are considered valid if the expected format is met for all of the lines, and if they meet ALL of the following criteria:
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: those that set a valid lap first, then DNF, then DNS, then DSQ;
-    - All drivers are assigned to the division of the round;
+    - All drivers held a seat of the round's division when the round started;
     - The shorthand in the Team column of every line does indeed name one of the teams;
-    - For every entry, the driver in the Driver column is assigned to the team identified in the Team column OR is assigned to the reserve team;
+    - For every entry, the driver in the Driver column held a seat of the team identified in the Team column when the round started OR held one of the reserve team;
     - For every entry, the Tyre column either records no compound at all — being empty or "N/A" — OR names one of the five compounds a session may be run on;
         - The five are "Soft", "Medium", "Hard", "Intermediate" and "Wet", and there is no sixth. They are a closed set the bot itself defines and no league chooses.
         - Each is accepted under any of its spellings, matched without regard to case, spacing or punctuation: "Soft", "Softs" or "S"; "Medium", "Mediums" or "M"; "Hard", "Hards" or "H"; "Intermediate", "Intermediates", "Inter", "Inters" or "I"; "Wet", "Wets", "ExWets" or "W".
@@ -337,9 +339,9 @@
     - The positions denoted are in descending order (1st to last) and continuous (no gaps);
     - The entries are ordered by outcome: finishers on the lead lap first, then lapped drivers, then DNF, then DNS, then DSQ;
     - Among the lapped drivers, the number of laps behind does not decrease as the position increases;
-    - All drivers are assigned to the division of the round;
+    - All drivers held a seat of the round's division when the round started;
     - The shorthand in the Team column of every line does indeed name one of the teams;
-    - For every entry, the driver in the Driver column is assigned to the team identified in the Team column OR is assigned to the reserve team;
+    - For every entry, the driver in the Driver column held a seat of the team identified in the Team column when the round started OR held one of the reserve team;
     - For the entry in 1st position, the total race time follows one of the following formats:
         - "seconds.milisseconds";
         - "minutes:seconds.milisseconds";
@@ -365,7 +367,7 @@
 
 #### One driver, one team, for the whole of a round
 - A driver shall be recorded under one team across every session of a round. A submission recording a driver under a team different from the one another active session of that round already records for them shall be rejected, naming the driver, the team already recorded by its name, and the session recording it, named as the round names its sessions. Decided 2026-12-09 (#720).
-- The criteria above tie a driver seated in a team to the team they are seated in, but are applied to one session at a time and against the seats as they stand at that moment, and a driver of the reserve team is tied to no team at all, being free to stand in for any. Neither closes this case, and a reserve standing in for two different teams within one round would otherwise be recorded.
+- The criteria above tie a driver to the team they held when the round started, but are applied to one session at a time, and a driver of the reserve team is tied to no team at all, being free to stand in for any. Neither closes this case, and a reserve standing in for two different teams within one round would otherwise be recorded.
 - The constructor standings graphic places each driver who drove a team's cars in a round upon one of those cars, and cannot place one driver upon the cars of two teams. That is guaranteed here, at the moment the input is given and where it can be named and corrected, rather than discovered when a graphic is drawn.
 
 ### After submission of results
@@ -431,6 +433,7 @@ Penalties are not applied by a command. Once every session of a round has been s
 - **Resubmit Initial Results** — discards the staged penalties and attendance pardons, takes down the prompt and any approval message, and restarts collection in the same channel from the first session.
     - The resubmission shall supersede the round's submitted results rather than delete them. The submitted results shall stand, published and counted, until every session has been submitted again, and shall then be replaced all at once, each amended table taking the place of the one it amends and the earlier posted table coming down once the new one stands. Decided 2026-09-17 (issue #210) and 2026-10-23, "Fix it for all".
     - Team agreement across the sessions of the round shall be checked against the sessions of the resubmission, not the results being replaced.
+    - Its pastes shall be judged by the round's lineup, as the first submission's were.
     - The resubmission shall carry a button labelled "Cancel", usable by league managers. Pressing it shall end the resubmission, keep the submitted results, and post the stage-one prompt again. The staged penalties and pardons it discarded shall not be restored. Decided 2026-09-17.
     - Cancel shall end the resubmission at any step, including while the points configuration of a session is being chosen. Decided 2026-09-30.
     - **However a resubmission ends, every message still offering its points configurations shall close in place**, saying "ℹ️ This choice is closed: the resubmission ended." and carrying no buttons, whether it ends by Cancel or by a restart. A press on one that still stands shall be refused and shall not enter its session in a later resubmission. Decided 2026-12-01 (#750).
@@ -487,6 +490,7 @@ Penalties are not applied by a command. Once every session of a round has been s
     - The amendment shall be carried out in a channel created for the purpose, private to the server's admin role, carrying a button to abandon it.
     - The points configuration recorded for each amended session shall be kept where it is still attached to the season; otherwise the user shall be asked to choose one for it.
 - **An amendment shall cover as many of a round's sessions as the user chooses.** Decided 2026-09-21. A round's reports and appeals are reviewed together, so the amended sessions shall share one amendment: each shall be entered in turn, in running order, and nothing written until the last is in; their reports and appeals shall be reviewed together; and the division rebuilt once.
+    - Each paste shall be judged by the round's lineup, as a first submission's is, so that a driver who raced, or held a seat when the round started, may be entered though since sacked, released or moved. Decided 2026-12-25 (#947).
     - A paste that is refused shall end the whole amendment, the pastes already accepted included, and nothing shall be written. The sessions are not asked for again one by one: the user prepares every classification before starting. Decided 2026-09-21.
     - Each classification, and each choice of points configuration the user is asked for, shall be awaited for a set period, counted from when the prompt appears: a paste typed in time counts though its turn waits. Where it passes, the amendment shall end as a refused paste does, and the user who ran the command shall be told that it expired and may be run again (#135). The session choice lapsing, or being cancelled, shall be recorded as a lapse, or a cancel, naming the member, and the lapse shall be answered as a lapse: nothing was amended. The choice is a private panel that closes in place, with no buttons: **Continue** reads which sessions are being amended, in racing order, and that the outcome follows (and with none chosen is refused, the panel left as it is), **Cancel** that the amendment was cancelled, and a lapse that the choice lapsed, that nothing was amended and to run the command again. Decided 2026-12-01 (#750).
 

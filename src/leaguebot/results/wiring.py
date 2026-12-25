@@ -436,6 +436,7 @@ def register_change_types(
     from leaguebot.results.services.submission.submission_changes import (
         submission_all_cancelled_change,
         submission_close_change,
+        submission_lineup_change,
         submission_open_change,
         submission_restart_change,
     )
@@ -458,6 +459,7 @@ def register_change_types(
         submission_open_change(config=bot.config_service, now=lambda: bot.change_queue.now())
     )
     bot.change_queue.register(submission_restart_change())
+    bot.change_queue.register(submission_lineup_change(now=lambda: bot.change_queue.now()))
     bot.change_queue.register(
         submission_all_cancelled_change(
             seasons=bot.season_service,

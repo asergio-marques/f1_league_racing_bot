@@ -52,7 +52,10 @@ FERRARI_DRIVER, RIVAL_DRIVER = 101, 102
 
 
 async def _league(tmp_path) -> tuple[str, dict[str, int]]:
-    """The season, with nothing yet raced. Returns the database and each team's id."""
+    """The season, with nothing yet raced, each round's lineup recorded as it starts: the seats
+    given here. Returns the database and each team's id."""
+    from leaguebot.core.services.drivers.team_service import record_round_lineup_on
+
     db_path = str(tmp_path / "league.db")
     await run_migrations(db_path)
     teams: dict[str, int] = {}
@@ -115,6 +118,7 @@ async def _league(tmp_path) -> tuple[str, dict[str, int]]:
                 "VALUES (?, ?, ?, 'NORMAL', ?)",
                 (round_id, DIVISION_ID, number, f"2026-0{number}-01T18:00:00+00:00"),
             )
+            await record_round_lineup_on(db, round_id, DIVISION_ID)
         await db.commit()
     return db_path, teams
 
@@ -124,9 +128,10 @@ def _bot(db_path: str):
 
 
 async def _validate(
-    db_path: str, lines: list[str], session_type=SessionType.FEATURE_RACE, *, other=None
+    db_path: str, lines: list[str], session_type=SessionType.FEATURE_RACE, *, other=None,
+    round_id: int = ROUNDS[0],
 ):
-    data = await _build_division_validation_data(DIVISION_ID, _bot(db_path).team_service)
+    data = await _build_division_validation_data(round_id, _bot(db_path).team_service)
     return validate_submission_block(
         lines,
         session_type,
@@ -149,6 +154,7 @@ async def _record(db_path: str, round_id: int, *, ferrari_wins: bool) -> int:
     parsed = await _validate(
         db_path,
         [f"1, {first}, 46:23.569, 1:14.523, N/A", f"2, {second}, +5.000, 1:14.600, N/A"],
+        round_id=round_id,
     )
     assert parsed and not isinstance(parsed[0], str), parsed
     session_id = await save_session_result(
@@ -332,7 +338,8 @@ async def test_the_shorthand_still_names_the_team_after_its_role_is_replaced(tmp
 
 @pytest.mark.parametrize("typed", ["Rival", "rival"])
 async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
-    """By its full name, while echoing the shorthand that was typed, as typed."""
+    """The team they held as the round started (#947), by its full name, while echoing the
+    shorthand that was typed, as typed."""
     db_path, _teams = await _league(tmp_path)
 
     errors = await _validate(
@@ -341,7 +348,7 @@ async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
 
     assert errors == [
         f"Row 1: driver <@{FERRARI_DRIVER}> submitted as {typed} "
-        "but is assigned to **Scuderia Ferrari**."
+        "but held a seat in **Scuderia Ferrari** when the round started."
     ]
 
 

@@ -45,6 +45,12 @@ stops the lane (see `submission_steps.take_down_choice_step`). A press that had 
 queue's first check when the entry came is closed in place by the press itself, not put back
 (see `result_submission_service._ConfigSelectView`).
 
+**A session judged by an earlier lineup hands the league the restore of its drivers.** A new
+lineup can be taken between a paste's judging and its session's save, most plainly while the points
+configuration is being chosen. The lineup is core's and no conversation writes it, so where it no
+longer holds the drivers under the teams they were judged by, the save asks
+`results.submission.lineup` to put them back (a follow-on, ahead of the review's).
+
 **Every session cancelled** hands `results.submission.all_cancelled` to the league (a follow-on of
 the save), which posts each session's cancelled line in the results channel and asks the channel's
 closing back of the round's lane (see `submission_changes`).
@@ -68,7 +74,7 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.core.models.round import RoundFormat
-from leaguebot.core.services.drivers.team_service import TeamService
+from leaguebot.core.services.drivers.team_service import TeamService, lineup_holds_on
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue import queue_records, typed_turns
 from leaguebot.framework.services.queue.change_queue import (
@@ -91,7 +97,10 @@ from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.services.points import season_points_service
 from leaguebot.results.services.review import review_open_change
-from leaguebot.results.services.submission.submission_changes import ALL_CANCELLED_KIND
+from leaguebot.results.services.submission.submission_changes import (
+    ALL_CANCELLED_KIND,
+    LINEUP_KIND,
+)
 from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
@@ -451,7 +460,7 @@ def turn_steps(
             other = paste_reading.collected_team_assignments(drafted, expected)
         else:
             other = await paste_reading.other_active_team_assignments(ctx.db_path, round_id, expected)
-        data = await paste_reading._build_division_validation_data(row.division_id, teams)
+        data = await paste_reading._build_division_validation_data(round_id, teams)
         errors, parsed = paste_reading.split_validation(
             paste_reading.validate_submission_block(
                 lines, expected, data.division_driver_ids, data.team_of_role,
@@ -459,6 +468,7 @@ def turn_steps(
                 other_active_assignments=other, current_of=current_of,
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
                 is_sprint=row.format is RoundFormat.SPRINT,
+                roleless_team_of_driver=data.roleless_team_of_driver,
             )
         )
         again = PlannedStep(
@@ -516,6 +526,11 @@ def turn_steps(
                 submissions._row_dict_from_race(r)
                 for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
             ]
+        # Each driver's team in the lineup the paste was judged by, for the save to keep.
+        judged_teams = [
+            [each["driver_user_id"], data.driver_team_map[each["driver_user_id"]]]
+            for each in driver_rows if each["driver_user_id"] in data.driver_team_map
+        ]
         accepted = (
             f"{ctx.named} | RESULT_SUBMISSION_ACCEPTED | Success\n"
             f"  season: {row.season_number}, division: {row.division_name!r}\n"
@@ -524,6 +539,7 @@ def turn_steps(
         )
         settle_paste = {
             **base, "status": "ACTIVE", "rows": driver_rows, "fl_override": fl_override,
+            "judged_teams": judged_teams,
             "held_then": f"Paste **{label}** again then.",
             "saved_text": f"✅ **{label}** results {held_verb}.",
             "accepted_line": accepted,
@@ -627,6 +643,16 @@ def turn_steps(
             payload["config_name"], int(payload["submitted_by"]), list(payload["rows"]),
             payload["fl_override"], now=now(),
         )
+        kept: tuple[FollowOn, ...] = ()
+        judged_teams = payload.get("judged_teams", ())
+        if not await lineup_holds_on(db, round_id, judged_teams):
+            kept = (FollowOn(
+                LINEUP_KIND,
+                {"round_id": round_id, "session_type": session.value,
+                 "judged_teams": judged_teams},
+                f"keeping the drivers of round {payload['round_number']}'s {payload['label']} "
+                "in its lineup",
+            ),)
         if payload["config_name"] is not None:
             await scoring._apply_points_in_tx(
                 db, saved_id, int(payload["season_id"]), str(payload["config_name"]), session
@@ -642,7 +668,9 @@ def turn_steps(
                 POST_PROMPT,
                 {"channel_id": channel_id, "round_id": round_id, "session_type": upcoming.value},
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
+            return StepResult(
+                result={"saved": True}, lines=lines, then=(*then, *taken), follow_ons=kept,
+            )
         entered = await (
             await db.execute(
                 "SELECT id, session_type, status FROM session_results WHERE round_id = ?",
@@ -685,7 +713,7 @@ def turn_steps(
             asked["mark"] = payload["mark"]
         return StepResult(
             result={"saved": True, "review_asked": True}, lines=lines, then=(*then, *taken),
-            follow_ons=(FollowOn(
+            follow_ons=(*kept, FollowOn(
                 review_open_change.KIND, asked,
                 f"the penalty review of round {payload['round_number']}",
             ),),
@@ -955,7 +983,7 @@ def submission_turn_change(
 
     *queue* is the change queue, which tells the review's stopped job; *server_config* reads the
     server configuration the points-configuration picker checks its presser against; *teams* is
-    the team service the paste's validation reads the division's teams from; *now* is the
+    the team service the paste's validation reads the round's lineup from; *now* is the
     queue's clock, which dates the session saved. The payload
     is ``channel_id``, ``message_id``, ``author_id``, ``content``, ``attachments`` and
     ``typed_at`` of the pasted message.

@@ -4,13 +4,15 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.refusal import Refused
+from leaguebot.core.models.round import RoundStatus, stored_scheduled_at
 from leaguebot.core.models.team import (
     UNSEATED_TEAM_NAME, DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance,
 )
@@ -259,6 +261,138 @@ def validate_full_name(
         return f'"{held}" is already the shorthand of another team, so it cannot be a full name.'
 
     return None
+
+
+# ---------------------------------------------------------------------------
+# The lineup a round keeps
+# ---------------------------------------------------------------------------
+
+
+async def record_round_lineup_on(
+    db: aiosqlite.Connection, round_id: int, division_id: int, *, keeping: Iterable[int] = ()
+) -> None:
+    """Record who holds a seat of *division_id* as *round_id*'s lineup, on *db*, committing
+    nothing: one row for each driver whose placement is confirmed, the Reserve team's included.
+
+    It replaces any lineup the round has, whole, save two rows of it, which stay as they are, team
+    and all: a driver in *keeping* (by profile), and a driver marked ``kept``
+    (`keep_in_lineup_on`). It also notes the round's moment as the one the lineup was recorded for
+    (``rounds.lineup_recorded_for``).
+
+    The lineup is a record of a moment, by which the round's results are judged: no later change of
+    seat alters it. Pinned by ``test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was``.
+    """
+    from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
+
+    profiles = list(keeping)
+    marks = ", ".join("?" for _ in profiles)
+    await db.execute(
+        "DELETE FROM round_lineups WHERE round_id = ? AND kept = 0 "
+        f"AND driver_profile_id NOT IN ({marks})",
+        (round_id, *profiles),
+    )
+    await db.execute(
+        f"""
+        INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id)
+        SELECT ?, ts.driver_profile_id, ts.team_instance_id
+        FROM team_seats ts
+        JOIN team_instances ti ON ti.id = ts.team_instance_id
+        WHERE ti.division_id = ?
+          AND ts.driver_profile_id IS NOT NULL
+          AND {uncommitted_seat_excluded("ts")}
+        ORDER BY ts.id
+        ON CONFLICT (round_id, driver_profile_id) DO NOTHING
+        """,
+        (round_id, division_id),
+    )
+    await db.execute(
+        "UPDATE rounds SET lineup_recorded_for = scheduled_at WHERE id = ?", (round_id,)
+    )
+
+
+async def keep_in_lineup_on(
+    db: aiosqlite.Connection, round_id: int, profile_ids: Iterable[int]
+) -> None:
+    """Mark the drivers *profile_ids* in *round_id*'s lineup as kept, on *db*, committing nothing:
+    `record_round_lineup_on` leaves their rows as they are from then on. For a caller about to
+    remove the record that they were entered in one of the round's sessions."""
+    profiles = list(profile_ids)
+    marks = ", ".join("?" for _ in profiles)
+    await db.execute(
+        f"UPDATE round_lineups SET kept = 1 WHERE round_id = ? AND driver_profile_id IN ({marks})",
+        (round_id, *profiles),
+    )
+
+
+async def restore_to_lineup_on(
+    db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
+) -> None:
+    """Put each driver of *team_of_account*, pairs of (account, team instance), in *round_id*'s
+    lineup under that team, on *db*, committing nothing. For a session entered after a new lineup
+    was taken between its paste's judging and its save: a new lineup keeps only the drivers of the
+    sessions entered by then, and these are entered since, so they keep the places they were judged
+    by.
+    Pinned by ``test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup``."""
+    await db.executemany(
+        "INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id) "
+        "SELECT ?, driver_profile_id, ? FROM driver_accounts WHERE discord_user_id = ? "
+        "ON CONFLICT (round_id, driver_profile_id) "
+        "DO UPDATE SET team_instance_id = excluded.team_instance_id",
+        [(round_id, team_id, str(account)) for account, team_id in team_of_account],
+    )
+
+
+async def lineup_holds_on(
+    db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
+) -> bool:
+    """Whether *round_id*'s lineup holds each driver of *team_of_account*, pairs of (account, team
+    instance), under that team, read on *db*."""
+    for account, team_id in team_of_account:
+        cursor = await db.execute(
+            "SELECT 1 FROM round_lineups l "
+            "JOIN driver_accounts a ON a.driver_profile_id = l.driver_profile_id "
+            "WHERE l.round_id = ? AND l.team_instance_id = ? AND a.discord_user_id = ?",
+            (round_id, team_id, str(account)),
+        )
+        if await cursor.fetchone() is None:
+            return False
+    return True
+
+
+#: A round owed a new lineup, as `r`: it awaits its results, its moment has come, and that moment
+#: is not the one its lineup was recorded for, the round having been moved ahead since it started.
+_OWED_A_LINEUP = (
+    "r.status = ? AND r.scheduled_at <= ? AND r.scheduled_at IS NOT r.lineup_recorded_for"
+)
+
+
+def _owed_a_lineup_at(now: datetime) -> tuple[str, str]:
+    return RoundStatus.AWAITING_RESULTS.value, stored_scheduled_at(now)
+
+
+async def lineup_owed_on(db: aiosqlite.Connection, round_id: int, now: datetime) -> bool:
+    """Whether *round_id*'s lineup is to be recorded again at *now*, read on *db*: the round awaits
+    its results, its moment has come, and that moment differs from the one its lineup was recorded
+    for."""
+    cursor = await db.execute(
+        f"SELECT 1 FROM rounds r WHERE r.id = ? AND {_OWED_A_LINEUP}",
+        (round_id, *_owed_a_lineup_at(now)),
+    )
+    return await cursor.fetchone() is not None
+
+
+async def rounds_owed_a_lineup(db_path: str, now: datetime) -> list[int]:
+    """The rounds of the ACTIVE season owed a new lineup at *now* (`lineup_owed_on`), earliest
+    first, those of a cancelled division left out: what a restart catches up."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT r.id FROM rounds r JOIN divisions d ON d.id = r.division_id "
+            "JOIN seasons s ON s.id = d.season_id "
+            f"WHERE s.status = 'ACTIVE' AND d.status != 'CANCELLED' AND {_OWED_A_LINEUP} "
+            "ORDER BY r.scheduled_at, r.id",
+            _owed_a_lineup_at(now),
+        )
+        return [int(row["id"]) for row in await cursor.fetchall()]
 
 
 class TeamService:
@@ -765,6 +899,52 @@ class TeamService:
         """
         async with get_connection(self._db_path) as db:
             return await self.division_teams_on(db, division_id, committed_only=committed_only)
+
+    async def get_round_lineup(self, round_id: int) -> list[dict]:
+        """The teams of *round_id*'s division as `get_division_teams` returns them, each with the
+        drivers of the round's lineup in place of the present seat holders, under the account they
+        use now. A team's seats are those drivers alone, so it may hold none, or more than its
+        ``max_seats`` where a driver was kept beside their replacement."""
+        async with get_connection(self._db_path) as db:
+            instance_rows = await (
+                await db.execute(
+                    "SELECT ti.id, ti.name, ti.full_name, ti.max_seats, ti.is_reserve "
+                    "FROM team_instances ti JOIN rounds r ON r.division_id = ti.division_id "
+                    "WHERE r.id = ? ORDER BY ti.is_reserve ASC, ti.id ASC",
+                    (round_id,),
+                )
+            ).fetchall()
+            drivers = await (
+                await db.execute(
+                    "SELECT rl.team_instance_id, dp.id AS driver_profile_id, "
+                    "dp.discord_user_id, dp.is_test_driver, dp.test_display_name "
+                    "FROM round_lineups rl "
+                    "JOIN driver_profiles dp ON dp.id = rl.driver_profile_id "
+                    "WHERE rl.round_id = ? ORDER BY rl.id",
+                    (round_id,),
+                )
+            ).fetchall()
+        seats: dict[int, list[dict]] = {}
+        for row in drivers:
+            held = seats.setdefault(row["team_instance_id"], [])
+            held.append({
+                "seat_number": len(held) + 1,
+                "driver_profile_id": row["driver_profile_id"],
+                "discord_user_id": row["discord_user_id"],
+                "is_test_driver": bool(row["is_test_driver"]),
+                "test_display_name": row["test_display_name"],
+            })
+        return [
+            {
+                "id": inst["id"],
+                "name": inst["name"],
+                "full_name": inst["full_name"],
+                "max_seats": inst["max_seats"],
+                "is_reserve": bool(inst["is_reserve"]),
+                "seats": seats.get(inst["id"], []),
+            }
+            for inst in instance_rows
+        ]
 
     @staticmethod
     async def division_teams_on(

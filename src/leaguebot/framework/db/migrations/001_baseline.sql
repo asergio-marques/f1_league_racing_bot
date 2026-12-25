@@ -611,6 +611,8 @@ CREATE TABLE "rounds" (
                                                  -- or a restart gave up a call whose deadline had passed
     not_held        INTEGER NOT NULL DEFAULT 0,  -- 1 where the round ended CANCELLED because every session
                                                  -- was entered as not held, not because it was called off
+    lineup_recorded_for TEXT,                    -- the moment (scheduled_at) round_lineups was recorded
+                                                 -- for; NULL until the round starts
     status          TEXT    NOT NULL DEFAULT 'NOT_RUN'
                         CHECK (status IN ('NOT_RUN', 'AWAITING_RESULTS',
                                           'AWAITING_REPORT_VERDICTS',
@@ -637,6 +639,18 @@ CREATE TABLE driver_division_memberships (
     division_id       INTEGER NOT NULL REFERENCES divisions(id) ON DELETE CASCADE,
     driver_profile_id INTEGER NOT NULL REFERENCES driver_profiles(id) ON DELETE CASCADE,
     UNIQUE (season_id, division_id, driver_profile_id)
+);
+
+-- round_lineups: who held a confirmed seat of the round's division, and in which team, as the
+-- round started. A record of that moment, never a copy kept in step with the seats.
+CREATE TABLE round_lineups (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    round_id          INTEGER NOT NULL REFERENCES rounds(id) ON DELETE CASCADE,
+    driver_profile_id INTEGER NOT NULL REFERENCES driver_profiles(id) ON DELETE CASCADE,
+    team_instance_id  INTEGER NOT NULL REFERENCES team_instances(id) ON DELETE CASCADE,
+    kept              INTEGER NOT NULL DEFAULT 0,  -- 1 for a driver who was in a session a restart
+                                                   -- cleared: recording again leaves the row
+    UNIQUE (round_id, driver_profile_id)
 );
 
 -- weather_pipeline_config

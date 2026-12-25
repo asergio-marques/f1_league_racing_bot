@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 
 from leaguebot.framework.db.database import get_connection
@@ -374,15 +375,21 @@ def validate_submission_block(
     team_names: Mapping[int, str] | None = None,
     team_of_shorthand: Mapping[str, int] | None = None,
     is_sprint: bool = True,
+    roleless_team_of_driver: Mapping[int, str] | None = None,
 ) -> list[ParsedQualifyingRow | ParsedRaceRow] | list[str]:
     """Validate all result lines for a session.
 
     Returns a list of parsed rows on success, or a list of error strings on failure.
-    Checks: field formats; sequential positions from 1; drivers in division; valid team
-    roles; each driver assigned to their own team (reserves may sub for any team);
+    Checks: field formats; sequential positions from 1; drivers in the round's lineup; valid
+    team roles; each driver entered under the team they held (reserves may sub for any team);
     max 2 drivers per team per session; and, where *other_active_assignments* is given, that
     no driver disagrees with another ACTIVE session of the same round about which team they
     raced for.
+
+    *division_driver_ids*, *driver_team_map* and *reserve_driver_ids* are the lineup the round
+    started with, never the seats held now, and the refusals of a driver say so, naming a team
+    by its full name from *team_names*. *roleless_team_of_driver* gives, for each driver of
+    the lineup whose team has no role, that team's full name: they are refused for that reason.
 
     **A team is compared as the division's team, never as its role** (#375). *team_of_role*
     maps each non-reserve team's role to that team's id, and *team_of_shorthand* each such
@@ -397,8 +404,8 @@ def validate_submission_block(
 
     *current_of* maps a driver's past accounts to their current one (issue #243). Any account
     names the driver, so each row is moved onto the current account before anything is
-    checked: the seats are held under it, and the row is stored under it. Two rows naming
-    one driver by two accounts are then the same driver twice, and refused as such.
+    checked: the round's lineup names the driver by it, and the row is stored under it. Two
+    rows naming one driver by two accounts are then the same driver twice, and refused as such.
     """
     if reserve_driver_ids is None:
         reserve_driver_ids = set()
@@ -461,12 +468,21 @@ def validate_submission_block(
     if errors:
         return errors
 
-    # Each driver must be in the division
+    # Each driver must have held a seat in the division when the round started
     for row in parsed_rows:
-        if row.driver_user_id not in division_driver_ids:
+        if row.driver_user_id in division_driver_ids:
+            continue
+        roleless = (roleless_team_of_driver or {}).get(row.driver_user_id)
+        if roleless is not None:
+            errors.append(
+                f"Row {row.position}: driver <@{row.driver_user_id}> held a seat in "
+                f"**{roleless}** when the round started, but that team has no role, so it "
+                "cannot be entered."
+            )
+        else:
             errors.append(
                 f"Row {row.position}: driver <@{row.driver_user_id}> "
-                "is not registered in this division."
+                "held no confirmed seat in this division when the round started."
             )
 
     # Each row's team must be a non-reserve team of the division, typed by its shorthand, and
@@ -489,7 +505,7 @@ def validate_submission_block(
         if row.team_instance_id is None:
             errors.append(f"Row {row.position}: {reference.refusal}")
 
-    # Driver must be assigned to the stated team — unless the driver is a reserve,
+    # Driver must be entered under the team they held — unless the driver is a reserve,
     # in which case they may sub for any valid non-reserve team.
     for row in parsed_rows:
         if row.driver_user_id in reserve_driver_ids:
@@ -498,12 +514,12 @@ def validate_submission_block(
             continue
         mapped_team = driver_team_map.get(row.driver_user_id)
         if mapped_team is None:
-            continue  # already reported above as "not in division"
+            continue  # already reported above as outside the lineup
         if row.team_instance_id != mapped_team:
             errors.append(
                 f"Row {row.position}: driver <@{row.driver_user_id}> "
                 f"submitted as {row.team_typed} "
-                f"but is assigned to {_team(mapped_team)}."
+                f"but held a seat in {_team(mapped_team)} when the round started."
             )
 
     # A driver already recorded under a different team by another ACTIVE session of this
@@ -674,8 +690,9 @@ def _format_time_ms(total_ms: int) -> str:
 
 
 class DivisionValidationData(NamedTuple):
-    """What a division's seats say a submission may record, as ``validate_submission_block``
-    reads it. Every team is named by its id in the division (#375)."""
+    """What a round's lineup says a submission may record, as ``validate_submission_block``
+    reads it. Every team is named by its id in the division (#375). A driver is "seated" here
+    where the lineup the round started with holds them."""
 
     division_driver_ids: set[int]
     #: Each non-reserve team's Discord role -> that team's id: the one place a role typed in a
@@ -693,18 +710,23 @@ class DivisionValidationData(NamedTuple):
     #: a team (#381). Only a team with a role is here, as in ``team_of_role``: a team with no
     #: role stays out of a submission (reconfirmed 2026-09-22).
     team_of_shorthand: dict[str, int]
+    #: Driver of the lineup whose team has no role -> that team's full name. Such a driver is
+    #: in none of the structures above.
+    roleless_team_of_driver: Mapping[int, str] = MappingProxyType({})
 
 
 async def _build_division_validation_data(
-    division_id: int, teams: TeamService
+    round_id: int, teams: TeamService
 ) -> DivisionValidationData:
-    """Build validation structures for the given division.
+    """Build validation structures for *round_id*, from the lineup it started with.
 
-    A team whose role is not mapped cannot be typed, and is left out. Its drivers are then
-    outside ``division_driver_ids`` too, and refused as not in the division.
+    The seats held now are never read: a driver sacked, released or moved since the round
+    started is still entered as they sat then, and one seated since is not (#947). A team's
+    role is read as it stands now. A team whose role is not mapped cannot be typed, and is left
+    out; its drivers are then outside ``division_driver_ids`` too, and named in
+    ``roleless_team_of_driver``.
     """
-    # Only drivers whose placements are confirmed may be scored (issue #220).
-    div_teams = await teams.get_division_teams(division_id, committed_only=True)
+    lineup = await teams.get_round_lineup(round_id)
     teams_with_roles = await teams.get_teams_with_roles()
 
     name_to_role: dict[str, int] = {
@@ -720,10 +742,15 @@ async def _build_division_validation_data(
     reserve_driver_ids: set[int] = set()
     team_names: dict[int, str] = {}
     team_of_shorthand: dict[str, int] = {}
+    roleless_team_of_driver: dict[int, str] = {}
 
-    for team in div_teams:
+    for team in lineup:
         role_id = name_to_role.get(team["name"])
         if role_id is None:
+            for seat in team["seats"]:
+                uid_str = seat.get("discord_user_id")
+                if uid_str is not None:
+                    roleless_team_of_driver[int(uid_str)] = team["full_name"]
             continue
         team_names[team["id"]] = team["full_name"]
         if team["is_reserve"]:
@@ -743,6 +770,7 @@ async def _build_division_validation_data(
     return DivisionValidationData(
         division_driver_ids, team_of_role, reserve_team_role_id, driver_team_map,
         reserve_driver_ids, team_names, team_of_shorthand,
+        roleless_team_of_driver,
     )
 
 

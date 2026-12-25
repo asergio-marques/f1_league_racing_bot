@@ -223,8 +223,9 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     tmp_path, monkeypatch,
 ):
     """The admin pastes a qualifying naming Charles, who races in Am. When its turn comes nothing
-    is saved, the channel is told the driver is not registered in this division, the qualifying
-    is asked for again, and the rejected input is logged (results spec :257)."""
+    is saved, the channel is told he held no confirmed seat in this division when the round
+    started (#947), the qualifying is asked for again, and the rejected input is logged (results
+    spec :257)."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, OUTSIDER_PASTE)
@@ -233,7 +234,9 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     assert await stopped_job(league.db_path) is None
     assert await _sessions(league) == []
     said = _said(league)
-    assert "not registered in this division" in said
+    assert (
+        "driver <@103> held no confirmed seat in this division when the round started."
+    ) in said
     assert f"📋 Submit **{QUALIFYING}** results" in said
     assert "<@103>" in "\n".join(await queued_log_lines(league.db_path)) + league.log()
 

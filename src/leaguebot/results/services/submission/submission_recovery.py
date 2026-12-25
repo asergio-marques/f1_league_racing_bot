@@ -17,6 +17,7 @@ from typing import Any
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.core.services.drivers.team_service import rounds_owed_a_lineup
 from leaguebot.core.services.seasons.season_service import (
     round_in_division,
     rounds_called,
@@ -113,7 +114,8 @@ async def recover_orphaned_submission_channels(bot: LeagueBot, *, queue: ChangeQ
 async def recover_missed_round_starts(
     bot: LeagueBot, *, queue: ChangeQueue, came_up_at: Callable[[], datetime],
 ) -> None:
-    """Open the results submission of every round whose start passed while the bot was down.
+    """Open the results submission of every round whose start passed while the bot was down, and
+    take the lineup of every postponed round whose new start did.
 
     The core specification's "When the bot stops" has a restart recover what a stop interrupted,
     and the results specification has a restart reopen a submission left unopened as the queue
@@ -124,7 +126,9 @@ async def recover_missed_round_starts(
 
     Each round of the live season still to be run whose start is at or before the queue's clock is
     handed to `ask_round_start`, which asks nothing for one that is no longer due: opened or in
-    hand on the queue. Only rounds still to be run are handed over: a round called off, whose
+    hand on the queue. Each round of it owed a new lineup (`rounds_owed_a_lineup`) is handed over
+    too, under test mode as well, the round being open already. No other round is: a round called
+    off, whose
     start `ask_round_start` answers with its cancellation notes, is never reached here, its kept
     `results` job and `/test-mode advance` being what ask for those. It runs after the two
     recoveries above, a round whose submission one of them cleared and asked open again being then
@@ -139,11 +143,14 @@ async def recover_missed_round_starts(
     which the start-up sweep reports to the log channel in one line.
     """
     failures: dict[int, BaseException] = {}
-    for rnd in await rounds_still_to_run_by(bot.db_path, queue.now()):
+    now = queue.now()
+    due = [rnd.id for rnd in await rounds_still_to_run_by(bot.db_path, now)]
+    due += await rounds_owed_a_lineup(bot.db_path, now)
+    for round_id in due:
         try:
-            await ask_round_start(queue, bot.db_path, rnd.id, came_up_at=came_up_at)
+            await ask_round_start(queue, bot.db_path, round_id, came_up_at=came_up_at)
         except Exception as error:
-            log.exception("Recovery: could not open round %s's results submission", rnd.id)
-            failures[rnd.id] = error
+            log.exception("Recovery: could not take up round %s's start", round_id)
+            failures[round_id] = error
     if failures:
         raise RecoveryFailed(failures, await rounds_called(bot.db_path, list(failures)))

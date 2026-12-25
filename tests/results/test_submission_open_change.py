@@ -40,11 +40,14 @@ from tests.support.change_queue import (
 from tests.support.review_league import block_queue, channel
 from tests.support.season_league import (
     DIVISIONS,
+    LEWIS,
+    MAX,
     PRO,
     SeasonLeague,
     amend_round,
     amendment_changes,
     ongoing_league,
+    profile_id,
     round_id,
 )
 
@@ -167,6 +170,64 @@ async def test_the_round_moves_off_not_run_in_the_open_s_save(tmp_path):
             if row["kind"] == "results.review.open"] == []
 
 
+
+async def _lineup(league: SeasonLeague) -> dict[int, str]:
+    """Round 3's lineup: each driver's account and the team it gives them."""
+    return {
+        int(row["account"]): row["team"]
+        for row in await league.rows(
+            "SELECT dp.discord_user_id AS account, ti.name AS team FROM round_lineups rl "
+            "JOIN driver_profiles dp ON dp.id = rl.driver_profile_id "
+            "JOIN team_instances ti ON ti.id = rl.team_instance_id WHERE rl.round_id = ?", ROUND_3,
+        )
+    }
+
+
+async def test_starting_a_round_records_its_lineup_in_the_same_save(tmp_path):
+    """Lewis and Max hold confirmed seats at Ferrari in Pro as round 3 starts. The save that moves
+    the round off NOT_RUN records its lineup: while a fault refuses the lineup's rows the queue
+    stops at `start_round` with the round still NOT_RUN; once it is lifted and the job retried the
+    round awaits results and its lineup holds the two at Ferrari."""
+    league = await _league(tmp_path)
+    await league.write(
+        "CREATE TRIGGER refuse_the_lineup BEFORE INSERT ON round_lineups "
+        "BEGIN SELECT RAISE(ABORT, 'disk fault'); END"
+    )
+    await _ask(league)
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "start_round"
+    assert await _status(league) == "NOT_RUN"
+
+    await league.write("DROP TRIGGER refuse_the_lineup")
+    await retry_job(league.bot)
+
+    assert await _status(league) == "AWAITING_RESULTS"
+    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari"}
+
+
+async def test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone(tmp_path):
+    """Round 3 starts with Lewis and Max at Ferrari, its submission open. Max then loses his seat,
+    and the bot restarts mid-submission: results' recovery clears the submission and opens it
+    afresh, running the round's start again. The lineup still holds Max at Ferrari."""
+    from leaguebot.results.wiring import start_up_steps
+
+    league = await _league(tmp_path)
+    await _start_passed(league, minutes=1)
+    await _ask(league)
+    await run_queue(league.bot)
+    await league.write("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?",
+                       profile_id(MAX))
+    await league.write("UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?",
+                       profile_id(MAX))
+
+    await dict(start_up_steps(league.bot))["orphaned submission channels"]()
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(await _open_changes(league)) == 2
+    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari"}
+
+
 async def test_a_round_starting_while_the_queue_is_stopped_opens_when_it_clears_and_is_cancellable_till_then(
     tmp_path,
 ):
@@ -195,7 +256,8 @@ async def test_a_round_starting_while_the_queue_is_stopped_opens_when_it_clears_
 
 async def test_a_round_with_results_off_asks_the_wind_down(tmp_path):
     """The results module is off when round 3 starts. The queue makes round 3 FINAL, creates no
-    channel, and asks for the season's wind-down, as the bot."""
+    channel, and asks for the season's wind-down, as the bot. It never takes results, so no lineup
+    is recorded for it, and no moment one was recorded for."""
     from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN
 
     league = await _league(tmp_path)
@@ -208,6 +270,9 @@ async def test_a_round_with_results_off_asks_the_wind_down(tmp_path):
     assert league.created == []
     assert await _submission(league) == []
     assert WIND_DOWN in [row["kind"] for row in await change_rows(league.db_path)]
+    assert await _lineup(league) == {}
+    [row] = await league.rows("SELECT lineup_recorded_for FROM rounds WHERE id = ?", ROUND_3)
+    assert row["lineup_recorded_for"] is None
 
 
 async def test_a_cancelled_round_s_open_is_dropped(tmp_path):

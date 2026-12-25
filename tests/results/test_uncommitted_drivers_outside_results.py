@@ -18,7 +18,7 @@ from tests.attendance.test_uncommitted_drivers_outside_attendance import (
 )
 
 
-async def test_results_validation_reads_an_uncommitted_drivers_seat_as_empty(db_path):
+async def test_the_listing_of_confirmed_seats_reads_an_uncommitted_drivers_seat_as_empty(db_path):
     teams = await TeamService(db_path).get_division_teams(DIVISION_ID, committed_only=True)
 
     seated = [seat["discord_user_id"] for seat in teams[0]["seats"]]
@@ -32,7 +32,19 @@ async def test_the_team_listing_still_shows_every_seat_by_default(db_path):
 
 
 async def test_the_submission_roster_does_not_admit_an_uncommitted_driver(db_path):
+    """The round started with 1002's seat at Alpha not yet confirmed: they are not among the drivers
+    a paste may name."""
+    from leaguebot.core.services.drivers.team_service import record_round_lineup_on
     from leaguebot.results.services.submission.paste_reading import _build_division_validation_data
+
+    round_id = 1
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at) "
+            "VALUES (?, ?, 1, 'NORMAL', '2026-10-04T18:00:00+00:00')", (round_id, DIVISION_ID),
+        )
+        await record_round_lineup_on(db, round_id, DIVISION_ID)
+        await db.commit()
 
     bot = SimpleNamespace(
         team_service=TeamService(db_path),
@@ -44,7 +56,7 @@ async def test_the_submission_roster_does_not_admit_an_uncommitted_driver(db_pat
         return_value=[{"name": "Alpha", "role_id": 555, "is_reserve": False}]
     )
 
-    division_driver_ids, *_ = await _build_division_validation_data(DIVISION_ID, bot.team_service)
+    division_driver_ids, *_ = await _build_division_validation_data(round_id, bot.team_service)
 
     assert division_driver_ids == {1001, 1003}
 

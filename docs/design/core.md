@@ -20,7 +20,7 @@ Answers to `architecture.md`, "The database".
 
 ### Core's tables
 
-Core owns sixteen tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Core owns seventeen tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
 declared in `framework/db/migrations/001_baseline.sql`. The framework's five, the queue's, the
 record's, the log lines', the open confirmations' and the migrations' own record are
 `framework.md`'s ("The database"); core asks of them as below.
@@ -43,6 +43,10 @@ record's, the log lines', the open confirmations' and the migrations' own record
 | `driver_season_assignments` | a driver's placement in a division of a season | `committed` filled by a trigger when inserted empty |
 | `driver_division_memberships` | a driver having held a committed placement in a division | written by triggers on the placements |
 | `season_review_prompts` | one standing season-review question | keyed by its message id |
+| `round_lineups` | one driver's team in the division as a round started | `UNIQUE (round_id, driver_profile_id)` |
+
+`rounds.lineup_recorded_for` holds the moment the round's lineup was recorded for, NULL until the
+round starts.
 
 **Core writes the audit log and reaches the queue through the framework.** The framework's tables
 are not written or read by core's own SQL. A change's audit entry is written by the
@@ -76,6 +80,17 @@ replaced as a set by `create_sessions_for_round_on`. A division's teams copy the
 the division is seeded and keep them, so a season keeps the names it ran under (the baseline's
 comment on `team_instances`).
 
+**A round's lineup is a record of a moment**, never worked out again from the seats or kept in step
+with them: it is what the round's results are judged by (core specification, "Rounds"). Its one
+writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
+and in the save that takes a postponed round's lineup at its new start; besides it, only
+`keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives the drivers of a session entered
+since the places they were judged by, and a merge moves one. The restore is owed because a paste is
+judged on the round's lane and a new lineup taken on the league's, so one can be taken between the
+two, holding no record of a session not yet entered. The moment is stored beside the
+rows so that a new start can be told from the start already recorded, across restarts and in a
+division with nobody seated.
+
 **`team_role_configs` is linked to the list by name.** A team's rename re-keys its role through
 `TeamRoleService.rename_team_role_config_on`.
 
@@ -108,6 +123,7 @@ Inside core, the links act on a delete as follows:
 | `divisions.season_id` | cascade |
 | `driver_division_memberships`' three links | cascade |
 | `driver_accounts.driver_profile_id` | cascade |
+| `round_lineups`' three links | cascade |
 | `queued_change_steps.change_id` | cascade |
 | `driver_history_entries.driver_profile_id` | set null, so the history keeps the driver by account |
 | `rounds.division_id`, `sessions.round_id`, `team_instances.division_id`, `team_seats`' two links, the four links of `driver_season_assignments` | no action |
@@ -171,7 +187,7 @@ folder.
 |---|---|---|
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
 | Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
-| Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
+| Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; a round's lineup, `round_lineups` and `rounds.lineup_recorded_for`, which `team_service` writes, save that a merge (`DriverService._merge`) moves a row of the table (`record_round_lineup_on`, `keep_in_lineup_on`, `restore_to_lineup_on`, `lineup_holds_on`, `lineup_owed_on`, `rounds_owed_a_lineup` for a restart, and `TeamService.get_round_lineup`; the posted lineup, `LineupPoster` and `division_seating`, reads the seats held now); the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
 | Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; the profile's nationality is written by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and `_merge` (a merge); history is written by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
 | Channels | `channel_registry_service` | nothing: it reads core's channel columns, and the modules' through a hook, and asks Discord, through `judged_presence`, whether a channel being set can be used as its needs ask (`unusable_refusal`) |
@@ -693,7 +709,7 @@ own design pass.
 | results | amendment sweep | arms results' standing sweep of lapsed amendments |
 | results | orphaned amend channels | asks each open amendment's lapse; before the submission channels, for the reason its comment gives |
 | results | orphaned submission channels | asks each open submission's review or restart |
-| results | missed round starts | asks the opening of each round whose start passed while the bot was down, through the `results` job's own handler |
+| results | missed round starts | asks the opening of each round whose start passed while the bot was down, and the lineup of each postponed round whose new start passed, through the `results` job's own handler |
 | attendance | missed check-in calls | asks each check-in call that fell due |
 | attendance | RSVP views and deadlines | routes each check-in message's view again and asks each deadline passed |
 | attendance | missed check-in clean-ups | asks each check-in's clean-up that fell due |
@@ -957,6 +973,9 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| A later change of seat never alters a round's lineup | `record_round_lineup_on`'s docstring | `test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was` |
+| A session entered keeps its drivers' places as judged, a new lineup taken since it was pasted or not | `restore_to_lineup_on`'s docstring | `test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup` |
+| A lineup is recorded again only where the round's moment differs from the one recorded, and then replaced, save the drivers kept | `lineup_owed_on`'s and `record_round_lineup_on`'s docstrings | `test_a_lineup_recorded_again_replaces_the_first`, `test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with`, `test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared` |
 | A clearing of the Reserve team's role is judged again in its save, before anything is deleted | `team_reserve_role_change`'s `save` docstring | `test_clearing_the_reserve_role_is_judged_again` |
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
 | A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
@@ -1113,8 +1132,9 @@ roster's removal), and a merge leaves a single nationality.
 **A reassign is one save.** `driver_reassign_change` judges in its check and again on the save's
 connection (`DriverService.reassign_judged_on`), then writes; where the new account is another
 driver's current one, the two profiles merge (`DriverService._merge`), the modules re-pointing their
-rows through `profiles_merged` first. Role moves, the modules' jobs (`driver_account_changed`) and
-the portrait's discard follow the save as jobs of their own.
+rows through `profiles_merged` first. Core's own rows move before the absorbed profile is deleted, a
+round's lineup among them, which the delete would otherwise cascade away. Role moves, the modules'
+jobs (`driver_account_changed`) and the portrait's discard follow the save as jobs of their own.
 
 **Whether the league runs with reserves is one rule, read in one place** (core specification,
 "Running without reserves"). `TeamRoleService.runs_reserves_on` answers it from the Reserve team's

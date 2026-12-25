@@ -337,7 +337,8 @@ async def test_a_paste_that_fails_validation_writes_nothing(
 ):
     """Alex's amended Feature Race names a driver (103) outside the division. Once its turn runs,
     nothing is written, Lewis still ahead; the amendment channel is told validation errors were
-    found, the log channel carries what failed validation, naming the session as round 3 names it,
+    found, the log channel carries what failed validation, that 103 held no confirmed seat when the
+    round started (#947) and naming the session as round 3 names it,
     "session Race failed validation" on a normal round and "session Feature Race failed
     validation" on a sprint round, never the stored code (#720), and the channel is deleted and
     its row closed."""
@@ -350,6 +351,9 @@ async def test_a_paste_that_fails_validation_writes_nothing(
     assert any("validation errors were found" in text for text in _texts(league))
     [refusal] = [line for line in league.bot.log_channel.sent if "failed validation" in line]
     assert f"session {named} failed validation" in refusal
+    assert (
+        "driver `<@103>` held no confirmed seat in this division when the round started."
+    ) in refusal
     assert "FEATURE_RACE" not in refusal
     assert _deleted(league)
     [row] = await _amendment_rows(league)
