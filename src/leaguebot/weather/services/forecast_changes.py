@@ -959,10 +959,19 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
     discarded deletion of a forecast is left to delete by hand, by its link, as is a part of any
     forecast posted in parts, which a `DELETE_FORECAST` plans for each part before the last; a
     discarded notice that the forecasts no longer stand is not posted again, and the clean-up a day
-    after the round is made when the bot next starts."""
+    after the round is made when the bot next starts.
+
+    A mystery round's notice (phase 0) is no forecast and no draw, and has words of its own: one
+    whose recording was discarded is posted when the bot next starts, while the round is still to
+    be run, and one whose post was discarded is posted by nothing."""
     result = view.result or {}
     phase = view.payload.get("phase", result.get("phase"))
     occasion = f"Phase {phase} forecast" if phase else "mystery round notice"
+    if view.name in (DRAW_FORECAST, RERUN_PHASE) and phase == 0:
+        return (occasion, "not posted, and a league admin discarded it; it is posted when the bot "
+                "next starts, while the round is still to be run")
+    if view.name == POST_FORECAST and phase == 0:
+        return (occasion, "not posted, and a league admin discarded it; nothing posts it again")
     if view.name == DRAW_FORECAST:
         return (occasion, "not drawn, and a league admin discarded it; it is drawn when the bot "
                 "next starts, while the round is still to be run")
@@ -1184,8 +1193,12 @@ def amendment_steps(
 
     async def describe_draw(ctx: StepContext) -> str:
         """The draw of a phase the amendment makes at once, and the job that plans it, each
-        naming its phase."""
+        naming its phase, or the mystery round's notice (phase 0), which is drawn by nobody."""
         phase = ctx.step_payload.get("phase", ctx.payload.get("phase"))
+        if phase == 0:
+            return await named(
+                "recording the mystery round notice of round {number} in **{division}**"
+            )(ctx)
         return (
             f"drawing the Phase {phase} forecast of round {await round_number_now(seasons, ctx)} "
             f"in **{ctx.payload['division_name']}** now"

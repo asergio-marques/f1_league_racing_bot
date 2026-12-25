@@ -3709,22 +3709,19 @@ _UNDONE_STEPS = [
         [("rerun_phase", {"phase": 0}, _GONE)],
         [("mystery round notice", "not posted, and a league admin discarded it; it is posted when "
           "the bot next starts, while the round is still to be run")],
-        id="rerun-mystery-round-notice", marks=pytest.mark.xfail(
-            strict=True, reason="#958: the discarded notice is named a Phase 0 forecast"),
+        id="rerun-mystery-round-notice",
     ),
     pytest.param(
         [("draw_forecast", {"phase": 0}, _GONE)],
         [("mystery round notice", "not posted, and a league admin discarded it; it is posted when "
           "the bot next starts, while the round is still to be run")],
-        id="draw-mystery-round-notice", marks=pytest.mark.xfail(
-            strict=True, reason="#958: the discarded notice is said to be not drawn"),
+        id="draw-mystery-round-notice",
     ),
     pytest.param(
         [("post_forecast", {}, {**_GONE, "phase": 0})],
         [("mystery round notice", "not posted, and a league admin discarded it; nothing posts it "
           "again")],
-        id="post-mystery-round-notice", marks=pytest.mark.xfail(
-            strict=True, reason="#958: the discarded notice is said to stand in the log channel"),
+        id="post-mystery-round-notice",
     ),
 ]
 
