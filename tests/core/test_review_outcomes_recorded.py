@@ -7,9 +7,10 @@ asks every outcome of it to be recorded: a press refused is one line naming the 
 button and its review, and a review left for its five minutes one lapse line naming the member
 who ran it, with what became of it and what to do next.
 
-A review refused because the season changed "shall end as an expired one does" ("The evidence
-placements are confirmed upon"): the channel is cleared as a lapse clears it, but the log records
-the press once, as the refusal. A press that hits a fault leaves the review standing, pressable
+A review refused because the season changed "shall be deleted as an expired one is, and a notice
+posted in its place naming the reviewer, saying that the review was closed because the season has
+changed and that it must be run again" ("The evidence placements are confirmed upon"): it is not
+said to have expired, and the log records the press once, as the refusal. A press that hits a fault leaves the review standing, pressable
 for the rest of its five minutes (owner, 2026-09-29), and the lapse it then records says an
 earlier press failed rather than that nothing was done.
 """
@@ -240,6 +241,12 @@ def _lines(env, mark: str) -> list[str]:
     return [line for line in _queue_lines(env) if line.startswith(mark)]
 
 
+def closed_notice(review: str) -> str:
+    """The notice posted in place of Alex's *review* where the season has changed since it."""
+    return (f"⛔ <@{REVIEWER}> your review was closed because the season has changed. "
+            f"Run `{review}` again.")
+
+
 def _expiry_timer_touched(env) -> list:
     """Every arming or disarming of a review's expiry timer."""
     scheduler = env.bot.scheduler_service
@@ -317,6 +324,7 @@ async def test_a_press_is_deferred_privately_before_its_checks_run(
     assert answered_when == {"workflow": True}, answered_when
 
 
+@pytest.mark.xfail(strict=True, reason="#940: the notice still says the review expired")
 @pytest.mark.parametrize("kind,label,review,helper,verb", _BUTTONS)
 async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     tmp_path, monkeypatch, kind, label, review, helper, verb
@@ -327,10 +335,11 @@ async def test_a_press_refused_because_the_season_changed_is_recorded_once(
 
     He is refused as today, privately, the reply naming what changed and the review's command to
     run again, and nothing is approved (or confirmed). The button deletes and posts nothing
-    itself: it asks the queue to take the review down, ending refused. Once the queue runs, the
-    review ends as an expired one does: Q, R1 and R2 deleted and the public notice pinging Alex
-    posted, once. The log holds exactly one line for the press, the refusal, naming the button,
-    the review and what changed; no lapse is recorded beside it.
+    itself: it asks the queue to take the review down, ending refused. Once the queue runs, Q, R1
+    and R2 are deleted and one public notice posted, pinging Alex, saying the review was closed
+    because the season has changed and naming the command to run again; it does not say the review
+    expired. The log holds exactly one line for the press, the refusal, naming the button, the
+    review and what changed; no lapse is recorded beside it.
     """
     from tests.support.change_queue import acknowledgement, run_queue
 
@@ -355,8 +364,7 @@ async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     await run_queue(env.bot)
 
     assert {m.id for m in channel.deleted} == {channel.q.id, channel.r1.id, channel.r2.id}
-    [notice] = channel.sent
-    assert "<@4242> your review has expired" in notice
+    assert channel.sent == [closed_notice(review)]
     [line] = _lines(env, "⛔ ")
     refused, _, reason = line.partition(" refused for Alex (<@4242>) — ")
     assert reason, line
@@ -364,6 +372,48 @@ async def test_a_press_refused_because_the_season_changed_is_recorded_once(
     assert AREA in reason, line
     assert _lines(env, "⌛ ") == [], _queue_lines(env)
     assert not any("lapsed" in line for line in _queue_lines(env)), _queue_lines(env)
+
+
+@pytest.mark.xfail(strict=True, reason="#940: the notice still says the review expired")
+@pytest.mark.parametrize("kind,label,review,helper,verb", _BUTTONS)
+async def test_a_press_that_does_not_go_through_once_the_season_changed_closes_the_review(
+    tmp_path, monkeypatch, kind, label, review, helper, verb
+):
+    """Alex's review stands in channel 700 (report R1 and R2, question Q), posted a moment ago,
+    and the season is as it described it when Alex presses his button. While the press is being
+    worked Pro's rounds change, and the press does not go through: an approval is cancelled at the
+    question whether to save the databases, and a confirmation, which asks no such question, is
+    refused for another reason.
+
+    The press having ended on a changed season, the review's take-down is asked of the queue once,
+    ending refused. Once the queue runs, Q, R1 and R2 are deleted and one notice posted, pinging
+    Alex, saying the review was closed because the season has changed, not that it expired; no
+    lapse is recorded."""
+    from tests.support.change_queue import run_queue
+
+    env = await _standing(tmp_path, review)
+    channel = env.channel
+    await _season_since_the_review(env, monkeypatch)
+    view, workflows = _view_on(env, kind, helper, monkeypatch)
+
+    async def _not_through_once_the_season_changes(*_args, **_kwargs):
+        await _season_since_the_review(env, monkeypatch, now="changed")
+        return False
+
+    getattr(workflows, helper).side_effect = _not_through_once_the_season_changes
+
+    await type(view).approve(view, _press_on(env), MagicMock())
+
+    getattr(workflows, helper).assert_awaited_once()
+    assert channel.deleted == [] and channel.sent == []
+    [take_down] = await _take_downs(env)
+    assert (take_down["ending"], take_down["question_id"]) == ("refused", channel.q.id)
+
+    await run_queue(env.bot)
+
+    assert {m.id for m in channel.deleted} == {channel.q.id, channel.r1.id, channel.r2.id}
+    assert channel.sent == [closed_notice(review)]
+    assert _lines(env, "⌛ ") == [], _queue_lines(env)
 
 
 # ── A review left to lapse ─────────────────────────────────────────────────

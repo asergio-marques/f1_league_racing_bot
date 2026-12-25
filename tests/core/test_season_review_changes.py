@@ -15,7 +15,8 @@ the queue"; decision 19):
   could not be deleted, and a retry deletes only those; a Discard names each as a link for
   deletion by hand. Its payload is
   `{channel_id, question_id, report_ids, reviewer_id, review, ending}`, *ending* one of
-  `confirmed`, `expired`, `restart` and `refused`.
+  `confirmed`, `expired`, `restart`, `refused` (the season has changed since the review) and
+  `late` (a press after the five minutes).
 - `season.review.post` (C93), the reviewer's: `post_drawing_notice` where pictures are due, one
   `draw_and_post` per picture in order, `delete_drawing_notice`, one `post_report` per section,
   `post_question` (whose record writes the prompt row with every report id and the evidence the
@@ -251,6 +252,28 @@ async def test_an_expired_take_down_posts_the_expiry_notice_pinging_the_reviewer
     assert mentions is not None and mentions.roles is False and mentions.everyone is False
     assert "lapsed" in _log(standing) and PLACEMENTS in _log(standing)
     assert "Alex" in _log(standing)
+
+
+@pytest.mark.xfail(strict=True, reason="#940: the job is still named as telling of an expiry")
+async def test_a_closed_notice_discord_refuses_is_named_as_such_in_the_stop(standing):
+    """The season has changed since Alex's review and the bot asks for it to be taken down,
+    refused. The review is deleted, but Discord refuses the notice that takes its place in channel
+    700, so the queue stops there. The log channel's notice of the stop says the job was telling
+    Alex their review was closed because the season has changed, not that it expired."""
+    standing.channel.send = AsyncMock(
+        side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions"))
+
+    await _take_down(standing, "refused")
+    await run_queue(standing.bot)
+
+    job = await stopped_job(standing.db_path)
+    assert job is not None and job["name"] == "post_expiry"
+    # The log sets its mentions in code marks.
+    [stop] = [line.replace("`", "") for line in standing.bot.log_channel.sent
+              if "The queue is stopped at job #" in line]
+    assert (f"telling <@{REVIEWER}> their review was closed because the season has changed"
+            in stop), stop
+    assert "expired" not in stop, stop
 
 
 async def test_a_confirmed_take_down_posts_no_notice(standing):
