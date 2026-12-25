@@ -2828,15 +2828,25 @@ async def test_each_forecast_posted_under_test_mode_is_deleted_by_a_job_of_its_o
     assert await league.rows("SELECT * FROM forecast_messages") == []
 
 
+@pytest.mark.parametrize("in_parts", [
+    pytest.param(False, id="in one message"),
+    pytest.param(True, id="in two messages, the last refused"),
+])
 async def test_a_forecast_that_will_not_delete_stops_the_completion_and_once_discarded_is_named_with_its_link(
-    tmp_path,
+    tmp_path, in_parts,
 ):
     """As above, but Discord refuses to delete Pro's Phase 1 forecast of round 4 (9401): the
     queue stops at its `delete_forecast` job, the forecast and its record kept. A league admin
     discards it: the season is completed, the other two forecasts are deleted, and the reply and
     the closing line (Incomplete) name it word for word as 'The Phase 1 forecast of round 4 could
-    not be deleted: delete it by hand (<the message's link>).'"""
+    not be deleted: delete it by hand (<the message's link>).' Where the forecast was posted in two
+    messages, 9400 then 9401, both still stand, and it is named with 'in 2 messages' and the link
+    of each."""
     league = await _test_forecasts_posted(tmp_path)
+    if in_parts:
+        league.channel(PRO_CH.forecast).seed(9400, "Phase 1 forecast, first part")
+        await league.write("UPDATE forecast_messages SET message_ids = ? WHERE message_id = ?",
+                           "[9400, 9401]", 9401)
     league.undeletable.add(9401)
     interaction = await _asked(league)
 
@@ -2853,9 +2863,12 @@ async def test_a_forecast_that_will_not_delete_stops_the_completion_and_once_dis
     assert await _status(league) == "COMPLETED"
     assert 9402 not in league.channel(PRO_CH.forecast).messages
     assert 9501 not in league.channel(AM_CH.forecast).messages
+    channel = f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}"
     named = (
+        "The Phase 1 forecast of round 4, in 2 messages, could not be deleted: delete them by hand "
+        f"({channel}/9400, {channel}/9401)." if in_parts else
         "The Phase 1 forecast of round 4 could not be deleted: delete it by hand "
-        f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/9401)."
+        f"({channel}/9401)."
     )
     assert named in _not_done(reply(interaction))
     [line] = _closing_lines(league)

@@ -3599,6 +3599,15 @@ _UNDONE_STEPS = [
         id="delete-forecast-at-the-clean-up",
     ),
     pytest.param(
+        [("delete_forecast", {},
+          {**_GONE, "phase": 1, "guild_id": 5, "channel_id": 6, "message_id": 7,
+           "undeleted": ["4", "7"], "links": ["https://discord.com/channels/5/6/4", _LINK]})],
+        [("forecast channel", "the withdrawn Phase 1 forecast, in 2 messages, could not be "
+          "deleted, and a league admin discarded it; delete them by hand "
+          f"(https://discord.com/channels/5/6/4, {_LINK})")],
+        id="delete-forecast-in-parts",
+    ),
+    pytest.param(
         [("notify_invalidation", {}, _GONE)],
         [("forecast channel", "the notice that its forecasts no longer stand could not be posted, "
           "and a league admin discarded it")],

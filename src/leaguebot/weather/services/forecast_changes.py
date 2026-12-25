@@ -974,6 +974,16 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
     }
 
 
+def _named_whole(result: Mapping[str, Any], where: str) -> tuple[str, str, str]:
+    """How a discarded deletion of a forecast counts what it left: the clause that counts its
+    messages, "it" or "them", and where they stand. *where* is the one message's place, kept for a
+    forecast in one message; one whose refusal kept several (`_parts_standing`) names each."""
+    links = [str(each) for each in result.get("links") or ()]
+    if len(links) < 2:
+        return "", "it", where
+    return f", in {len(links)} messages,", "them", ", ".join(links)
+
+
 def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, str] | None:
     """What a league admin's discard of one of weather's jobs leaves, as a core outcome names it:
     the thing and what to do, or None for a job that is not weather's.
@@ -982,7 +992,8 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
     importing weather; *_steps* is every job of the change, which weather's words never read. A
     discarded draw is made when the bot next starts, while its round is still to be run; a
     discarded post leaves the draw standing in the log channel and nothing to post it again; a
-    discarded deletion of a forecast is left to delete by hand, by its link, as is a part of any
+    discarded deletion of a forecast is left to delete by hand, by its link, or by the link of every
+    message where one posted in parts was refused before any part was deleted, as is a part of any
     forecast posted in parts, which a `DELETE_FORECAST` plans for each part before the last; a
     discarded notice that the forecasts no longer stand is not posted again, and the clean-up a day
     after the round is made when the bot next starts.
@@ -1012,15 +1023,16 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
             if "guild_id" in result and "message_id" in result
             else f"message {result.get('message_id')} in <#{result.get('channel_id')}>"
         )
+        in_parts, them, where = _named_whole(result, where)
         if view.payload.get("clean_up"):
-            what = f"the {_occasion(phase)} could not be deleted a day after the round"
+            what = f"the {_occasion(phase)}{in_parts} could not be deleted a day after the round"
         elif phase in (0, INVALIDATION_NOTICE):
-            what = f"the {_occasion(phase)} could not be deleted"
+            what = f"the {_occasion(phase)}{in_parts} could not be deleted"
         else:
             which = "superseded" if view.payload.get("superseded") else "withdrawn"
-            what = f"the {which} Phase {result.get('phase')} forecast could not be deleted"
+            what = f"the {which} Phase {phase} forecast{in_parts} could not be deleted"
         return ("forecast channel",
-                f"{what}, and a league admin discarded it; delete it by hand ({where})")
+                f"{what}, and a league admin discarded it; delete {them} by hand ({where})")
     if view.name == NOTIFY_INVALIDATION:
         return ("forecast channel", "the notice that its forecasts no longer stand could not be "
                 "posted, and a league admin discarded it")
@@ -1069,7 +1081,8 @@ async def amendment_clean_ups(
 
 def forecast_kept(view: StepView) -> str | None:
     """The line for a forecast whose deletion a league admin discarded at a season's end, with its
-    link where the job kept one: it stands in its channel, to be deleted by hand. A mystery round's
+    link where the job kept one, or every message's where one posted in parts was refused before any
+    part was deleted: it stands in its channel, to be deleted by hand. A mystery round's
     notice is named the mystery round notice, never a Phase 0 forecast. None for a deletion a
     cancellation planned for a division it told, which carries a `call_target`: core names that
     one under Not notified, and it is not named twice."""
@@ -1082,9 +1095,10 @@ def forecast_kept(view: StepView) -> str | None:
     else:
         where = f"message {message} in <#{result.get('channel_id')}>"
     phase = view.payload.get("phase", result.get("phase"))
+    in_parts, them, where = _named_whole(result, where)
     return (
-        f"The {_occasion(phase)} of round {view.payload.get('round_number', '?')} could not be "
-        f"deleted: delete it by hand ({where})."
+        f"The {_occasion(phase)} of round {view.payload.get('round_number', '?')}{in_parts} could "
+        f"not be deleted: delete {them} by hand ({where})."
     )
 
 
