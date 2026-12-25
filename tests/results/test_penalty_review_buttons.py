@@ -1169,7 +1169,8 @@ async def test_taking_down_a_split_approval_question_deletes_every_part_and_keep
 # The clear confirmation's cancel and lapse are recorded (#482)
 #
 # The core specification's "The record of what changed": a cancel and a lapse each write one
-# line naming the member, with what became of the change and what to do next beneath it.
+# line naming the member, with, beneath it, that nothing was done from that confirmation and what
+# to do next.
 # ---------------------------------------------------------------------------
 
 #: What the log says beneath the cancel or the lapse: nothing of how the staged list stands (#979).

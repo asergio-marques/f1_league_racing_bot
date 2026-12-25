@@ -532,9 +532,9 @@ async def test_silence_leaves_no_answer():
 # ---------------------------------------------------------------------------
 #
 # The core specification's "The record of what changed": a confirmation cancelled or left to
-# lapse is recorded, naming the member, with what became of it and what to do next; a refusal is
-# one line naming the member and why; a failure is recorded as every failure is. Alex (id 77) is
-# the league manager approving the season, under test mode.
+# lapse is recorded, naming the member, saying that nothing was done from that confirmation and
+# what to do next; a refusal is one line naming the member and why; a failure is recorded as every
+# failure is. Alex (id 77) is the league manager approving the season, under test mode.
 
 def _recording_cog() -> SimpleNamespace:
     """A test-mode league whose bot keeps every log line and finds Alex on its server by id."""
