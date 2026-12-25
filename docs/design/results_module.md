@@ -537,21 +537,22 @@ approved by `amendment_stage_changes`.
 
 ### The points amendment's approval
 
-**Approve on `/results amend review` installs only what its panel listed.** `review_panel` hands
-back the panel's text and `listed`, the staged changes' lines, from the one read the diff is written
-from. The panel carries `listed` in its payload, and `points_amendment_change`'s check reads the
-staged changes again and refuses where they differ, at the press and as the change comes up to run.
-The save checks nothing more: a staging command is refused while the approval is in hand, and one
-still ahead on the queue is among those refused.
+**Approve on `/results amend review` installs only what its panel listed** (results specification,
+"Changing points system mid-season"). `review_panel` hands back the panel's text and `listed`, the
+staged changes' lines, from the one read the diff is written from. The panel carries `listed` in its
+payload, and `points_amendment_change`'s check reads the staged changes again and refuses where they
+differ, at the press and as the change comes up to run. The save checks nothing more: a staging
+command is refused while the approval is in hand, and one still ahead on the queue is among those
+refused.
 
-**A change to the staging or the mode closes the open panel.** Each of the four amendment settings
-(`amendment_settings`) plans one step after its save, `close_review`, only where the save changed
-something. It calls `close_open` on the season's review, whose key `review_about` alone forms, for
-the panel and the settings alike, and returns its lines. A fault in it leaves the change saved and
-its reply as it was, and the panel over: its buttons may still show, and a press of one is answered
-as no longer in use. *Rejected:* closing the panel with no check at the approval, which lets through
-a staging saved while the panel was being drawn, or one already past its own check when Approve was
-pressed.
+**A change to the staging or the mode closes the open panel** (results specification,
+"Changing points system mid-season"). Each of the four amendment settings (`amendment_settings`)
+plans one step after its save, `close_review`, only where the save changed something. It calls
+`close_open` on the season's review, whose key `review_about` alone forms, for the panel and the
+settings alike, and returns its lines. A fault in it leaves the change saved and its reply as it
+was, and the panel over: its buttons may still show, and a press of one is answered as no longer in
+use. *Rejected:* closing the panel with no check at the approval, which lets through a staging saved
+while the panel was being drawn, or one already past its own check when Approve was pressed.
 
 ### The recomputation path
 
