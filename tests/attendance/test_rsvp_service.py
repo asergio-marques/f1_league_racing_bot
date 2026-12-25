@@ -669,8 +669,8 @@ class TestRedistribution:
     pytest.param([("Alpha Racing", 1, ["ACCEPTED"])], ["NO_RSVP"], [],
                  id="the-reserve-team-is-never-named"),
     pytest.param(
-        [("Zulu Motorsport", 1, ["DECLINED"]), ("Alpha Racing", 1, ["NO_RSVP"])], [],
-        ["Alpha Racing", "Zulu Motorsport"], id="two-short-teams-alphabetically",
+        [("Zulu Motorsport", 1, ["DECLINED"]), ("alpha Racing", 1, ["NO_RSVP"])], [],
+        ["alpha Racing", "Zulu Motorsport"], id="two-short-teams-alphabetically",
     ),
 ])
 async def test_the_teams_still_short_are_those_with_gaps_no_reserve_filled(
@@ -679,7 +679,7 @@ async def test_the_teams_still_short_are_those_with_gaps_no_reserve_filled(
     """A team's gaps are its drivers who declined or never answered and its empty seats; a
     tentative driver is not one (owner, 2026-11-30). A team is still short where its gaps
     outnumber the reserves placed in it, and the reserve team never is. Named by full name, in
-    alphabetical order.
+    alphabetical order, ignoring case.
 
     *teams* holds each full-time team's full name, its seats and its seated drivers' answers, in
     the order the teams are created; *reserves* the answers of the drivers seated in the

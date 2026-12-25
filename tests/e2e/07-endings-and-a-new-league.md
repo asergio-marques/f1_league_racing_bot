@@ -270,8 +270,8 @@ server it is given on once the claim is free.
 9. **The team list is kept; its roles are not.** **Do:** `/team list`
 
    **Expect:**
-   - **Reply:** headed `**Server team list:**`, then the eleven teams of the Fixture in shorthand
-     order and `Reserve` last, each ending `→ no role`:
+   - **Reply:** headed `**Server team list:**`, then the eleven teams of the Fixture
+     alphabetically by full name and `Reserve` last, each ending `→ no role`:
      ```
      **Server team list:**
        Alpha Racing — `ALP` → no role

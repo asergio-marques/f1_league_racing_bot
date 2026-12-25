@@ -335,6 +335,28 @@ async def test_the_call_heads_the_reserve_team_only_while_it_has_a_role(tmp_path
     assert ("Reserve" in roster) is reserve_role
 
 
+async def test_the_call_lists_the_teams_by_full_name_ignoring_case_the_reserve_team_last(tmp_path):
+    """Division 1 holds, in the order made, Alpha, the Reserve team, which has a role, Williams, and
+    a team whose shorthand is "ZZZ" and whose full name is "beta Racing". Round 1's call is posted:
+    its roster heads Alpha, beta Racing, Williams and then Reserve, which is not the order made, nor
+    the shorthands', nor one that puts capitals first or files Reserve by its name (#909)."""
+    db_path = await _make_db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.executemany(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (?, ?, ?, ?, 2, 0)",
+            [(12, DIVISION_ID, "Williams", "Williams"), (13, DIVISION_ID, "ZZZ", "beta Racing")],
+        )
+        await db.commit()
+    bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
+
+    await _ask(bot)
+
+    assert [line for line in _roster_lines(bot) if line.startswith("**")] == [
+        "**Alpha**", "**beta Racing**", "**Williams**", "***(Reserve)* Reserve**",
+    ]
+
+
 async def test_a_repost_discards_an_answer_from_a_driver_who_has_left(tmp_path):
     """The counterpart. The delete is "the ones no longer of the division", not "none" —
     a departed driver's name must not appear on the new call."""

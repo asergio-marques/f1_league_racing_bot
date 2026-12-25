@@ -24,8 +24,10 @@ DIVISION = 1
 async def _league(tmp_path, *, season_status: str = "ACTIVE") -> str:
     """Season 1 (in *season_status*) with division Pro, seeded parents first:
 
-    - team Ferrari (two seats) made first, team Reserve (one seat) made second as a reserve team,
-      and team McLaren (two seats) made third, so the reserve team sits between the regular ones;
+    - team Ferrari ("Scuderia Ferrari", two seats) made first, team Reserve ("Reserve Racing", one
+      seat) made second as a reserve team, and team McLaren ("mastercard McLaren", two seats) made
+      third, so the reserve team sits between the regular ones, and the order made, the
+      shorthands' and one that puts capitals first all differ from the full names' ignoring case;
     - Ferrari seat 1 held by Alex (ASSIGNED, confirmed), Ferrari seat 2 by Sam, whose state is
       UNASSIGNED (confirmed);
     - McLaren seat 1 held by the test driver "Test Tom" (ASSIGNED, confirmed), McLaren seat 2 by Zara
@@ -44,13 +46,14 @@ async def _league(tmp_path, *, season_status: str = "ACTIVE") -> str:
             "INSERT INTO divisions (id, season_id, name, mention_role_id) VALUES (?, 1, 'Pro', 1)",
             (DIVISION,),
         )
-        for team_id, name, seats, reserve in (
-            (1, "Ferrari", 2, 0), (2, "Reserve", 1, 1), (3, "McLaren", 2, 0),
+        for team_id, name, full_name, seats, reserve in (
+            (1, "Ferrari", "Scuderia Ferrari", 2, 0), (2, "Reserve", "Reserve Racing", 1, 1),
+            (3, "McLaren", "mastercard McLaren", 2, 0),
         ):
             await db.execute(
                 "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
                 "is_reserve) VALUES (?, ?, ?, ?, ?, ?)",
-                (team_id, DIVISION, name, f"{name} Racing", seats, reserve),
+                (team_id, DIVISION, name, full_name, seats, reserve),
             )
             for seat in range(1, seats + 1):
                 await db.execute(
@@ -89,17 +92,18 @@ def _held(teams) -> dict[tuple[str, int], str | None]:
 
 
 async def test_the_seating_lists_regular_teams_first_with_every_seat(tmp_path):
-    """Asked with no filter, the reader hands back Ferrari and McLaren (in the order they were
-    made) before the reserve team, each with every seat in seat order, the empty reserve seat
-    among them, and the team's name, full name, seat count and reserve flag."""
+    """Asked with no filter, the reader hands back "mastercard McLaren" and then "Scuderia
+    Ferrari", alphabetically by full name ignoring case though Ferrari was made first (#909),
+    before the reserve team, each with every seat in seat order, the empty reserve seat among
+    them, and the team's name, full name, seat count and reserve flag."""
     db_path = await _league(tmp_path)
 
     teams = await division_seating(db_path, DIVISION)
 
-    assert [team.name for team in teams] == ["Ferrari", "McLaren", "Reserve"]
+    assert [team.name for team in teams] == ["McLaren", "Ferrari", "Reserve"]
     assert [team.is_reserve for team in teams] == [False, False, True]
     assert [team.full_name for team in teams] == [
-        "Ferrari Racing", "McLaren Racing", "Reserve Racing"]
+        "mastercard McLaren", "Scuderia Ferrari", "Reserve Racing"]
     assert [team.max_seats for team in teams] == [2, 2, 1]
     assert [[seat.seat_number for seat in team.seats] for team in teams] == [[1, 2], [1, 2], [1]]
     assert _held(teams)[("Reserve", 1)] is None

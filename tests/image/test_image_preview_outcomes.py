@@ -790,6 +790,10 @@ class TestStandingsPreview:
         asks for (an absence, a stand-in, an empty car, a team scoring nothing in a round)
         could ever occur.
 
+        The division's teams stand alphabetically by full name, Bluewave, Greenfield, Redline
+        (#909), and it is the last of them that loses a driver and the one before it whose driver
+        the reserve stands in for.
+
         Every team seats two, the commonest division there is — and the one a first cut
         of the substitution skipped altogether, its two last regulars being teammates.
 
@@ -852,30 +856,30 @@ class TestStandingsPreview:
         constructors_root = load_svg(root_dir / "standings_constructors_template.svg")
         spec = constructors_spec_builder(constructors_root)
 
-        # Greenfield's second driver sits round 2 out and Bluewave's second is replaced by the
+        # Redline's second driver sits round 2 out and Greenfield's second is replaced by the
         # reserve. The two teams are level on points, so each row is found by its team's name.
         # Rows past the field have their cars removed too, so every assertion names its row.
         row_of = {
             spec.text[f"row_{n}_team_name"]: f"row_{n}" for n in range(1, spec.row_count + 1)
         }
-        greenfield, bluewave = row_of["Greenfield"], row_of["Bluewave"]
+        redline, greenfield = row_of["Redline"], row_of["Greenfield"]
         removed = set(spec.remove)
 
-        # A car nobody drove: Greenfield's second, for round 2 alone.
-        assert f"{greenfield}_round_2_driver_2_group" in removed
+        # A car nobody drove: Redline's second, for round 2 alone.
+        assert f"{redline}_round_2_driver_2_group" in removed
+        assert f"{redline}_round_2_driver_1_group" not in removed
+        assert f"{redline}_round_1_driver_2_group" not in removed
+
+        # The stand-in fills the car Greenfield's absent driver left, so both still stand.
         assert f"{greenfield}_round_2_driver_1_group" not in removed
-        assert f"{greenfield}_round_1_driver_2_group" not in removed
+        assert f"{greenfield}_round_2_driver_2_group" not in removed
 
-        # The stand-in fills the car Bluewave's absent driver left, so both still stand.
-        assert f"{bluewave}_round_2_driver_1_group" not in removed
-        assert f"{bluewave}_round_2_driver_2_group" not in removed
-
-        # A team conferred no points in one of the rounds run: Greenfield's remaining car
+        # A team conferred no points in one of the rounds run: Redline's remaining car
         # finished at the back, so no cell of theirs in round 2 carries a highlight.
         assert not [
             key
             for key in spec.image_data
-            if key.startswith(f"{greenfield}_round_2_") and key.endswith("_background")
+            if key.startswith(f"{redline}_round_2_") and key.endswith("_background")
         ]
 
         drivers_spec_builder = next(
@@ -892,7 +896,7 @@ class TestStandingsPreview:
             "sprint_qualifying_result", "sprint_race_result",
             "feature_qualifying_result", "feature_race_result",
         }
-        assert stood_in == _drawn_results(spec, f"{bluewave}_round_2_driver_2_")
+        assert stood_in == _drawn_results(spec, f"{greenfield}_round_2_driver_2_")
 
     @pytest.mark.parametrize(
         ("unseated", "cancelled", "round_number", "regulars"),
@@ -902,7 +906,7 @@ class TestStandingsPreview:
                 id="one-regular-team-with-drivers",
             ),
             pytest.param(
-                (9_100_001, 9_100_003), True, 1, ["Redline 1", "Bluewave 1"],
+                (9_100_001, 9_100_003), True, 1, ["Bluewave 1", "Redline 1"],
                 id="no-round-run",
             ),
         ],
@@ -913,7 +917,8 @@ class TestStandingsPreview:
         """A reserve is seated beside two regular drivers. Either both drive for Redline, Bluewave
         seating nobody, and the preview is drawn after round 2; or each of the two teams seats one,
         and it is drawn after round 1, which is cancelled. The drivers' picture lists the two
-        regulars alone, the last of them on no points."""
+        regulars alone, in the order of their teams, alphabetically by full name (#909), the last
+        of them on no points."""
         from leaguebot.image.utils.svg_document import load_svg
 
         await _unseat(db_path, unseated)
@@ -1631,14 +1636,15 @@ class TestAttendancePreview:
         its rows run from most points down, and drivers level on points stand in the order of
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
         round orders them (image spec, Attendance, Test data). One driver stands alone on the
-        limit and is drawn holding no seat; the two level two points short of it are Redline's
-        second driver and Bluewave's first. Once as the division stands, each driver named after
-        their team, so that team and name agree (Bluewave 1 first). Once with Bluewave's first
-        driver renamed Zed and Redline's second renamed Abe: the two level are then ordered one
-        way by team (Zed, Bluewave, first) and the other way by name (Abe first). Once with
-        Bluewave given three more seated drivers, its first renamed Zed and Redline's second
-        renamed Abe: those two are level on 1 point, below the pair short of the limit, and are
-        ordered one way by team (Zed first) and the other way by name (Abe first). Once with
+        limit and is drawn holding no seat; the two level two points short of it are Bluewave's
+        second driver and Redline's first, the teams standing alphabetically by full name (#909).
+        Once as the division stands, each driver named after their team, so that team and name
+        agree (Bluewave 2 first). Once with Bluewave's second driver renamed Zed and Redline's
+        first renamed Abe: the two level are then ordered one way by team (Zed, Bluewave, first)
+        and the other way by name (Abe first). Once with Redline given three more seated drivers,
+        Bluewave's second renamed Zed and Redline's first renamed Abe: those two are level on 1
+        point, below the pair short of the limit, and are ordered one way by team (Zed first) and
+        the other way by name (Abe first). Once with
         Bluewave's first driver moved to the reserve team and renamed Abe, Redline renamed
         Williams, its second driver renamed Zed and three more seated drivers given it, Williams
         3 to 5: Abe, the reserve distributed into round 2, has an empty round 1 cell and carries
@@ -1656,13 +1662,13 @@ class TestAttendancePreview:
                 )
                 season_id = (await cursor.fetchone())[0]
                 await db.execute(
-                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Bluewave'"
+                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Redline'"
                 )
                 for seat_number in (3, 4, 5):
                     user_id = 9_200_000 + seat_number
                     cursor = await db.execute(
                         "INSERT INTO team_seats (team_instance_id, seat_number) "
-                        "SELECT id, ? FROM team_instances WHERE name = 'Bluewave'",
+                        "SELECT id, ? FROM team_instances WHERE name = 'Redline'",
                         (seat_number,),
                     )
                     seat_id = cursor.lastrowid
@@ -1676,14 +1682,14 @@ class TestAttendancePreview:
                         "INSERT INTO signup_records (created_at, discord_user_id, "
                         "server_display_name, discord_username, nationality) "
                         "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
-                        (str(user_id), f"Bluewave {seat_number}"),
+                        (str(user_id), f"Redline {seat_number}"),
                     )
                     await db.execute(
                         "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
                         "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
                         (profile_id, season_id, league, seat_id),
                     )
-                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
+                for old_name, new_name in (("Bluewave 2", "Zed"), ("Redline 1", "Abe")):
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -1692,7 +1698,7 @@ class TestAttendancePreview:
                 await db.commit()
         elif case == "names-against-teams":
             async with get_connection(db_path) as db:
-                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
+                for old_name, new_name in (("Bluewave 2", "Zed"), ("Redline 1", "Abe")):
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -1782,9 +1788,7 @@ class TestAttendancePreview:
 
         assert [row[0] for row in rows] == sorted((row[0] for row in rows), reverse=True)
         assert level, "the preview draws no two drivers level on points"
-        if case == "names-against-teams":
-            assert any(a[2] != b[2] for a, b in level), "no two drivers level across teams"
-        if case == "named-teams-against-names":
+        if case in ("names-against-teams", "named-teams-against-names"):
             assert (("bluewave", "zed"), ("redline", "abe")) in [
                 (a[2:], b[2:]) for a, b in level
             ]

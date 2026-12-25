@@ -191,9 +191,10 @@ def _cog(db_path, drawing):
 
 
 async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order(tmp_path):
-    """Each division in tier order, its race teams in the order they were made and the drivers
-    seated in each, a team named by its full name: an empty seat is not counted and the reserve team is not handed. What the
-    drawing answers is the check's answer, unchanged."""
+    """Each division in tier order, its race teams alphabetically by full name, Ferrari before Red
+    Bull though Red Bull was made first (#909), and the drivers seated in each, a team named by its
+    full name: an empty seat is not counted and the reserve team is not handed. What the drawing
+    answers is the check's answer, unchanged."""
     from leaguebot.core.services.modules.image_drawing import DivisionTeams, TeamSeats
 
     drawing = _Drawing({"lineup_review_problems": ["one problem", "another"]})
@@ -204,7 +205,7 @@ async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order
         (
             "lineup_review_problems",
             [
-                DivisionTeams("Elite", (TeamSeats("Red Bull Racing", 2), TeamSeats("Ferrari Racing", 1))),
+                DivisionTeams("Elite", (TeamSeats("Ferrari Racing", 1), TeamSeats("Red Bull Racing", 2))),
                 DivisionTeams("Challenger", (TeamSeats("Haas Racing", 1),)),
             ],
         )

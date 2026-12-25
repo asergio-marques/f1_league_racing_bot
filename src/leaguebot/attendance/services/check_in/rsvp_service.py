@@ -28,7 +28,7 @@ from leaguebot.attendance.services.check_in.attendance_config_service import (
 )
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
-from leaguebot.core.services.drivers.team_service import TeamService
+from leaguebot.core.services.drivers.team_service import TeamService, team_order_key
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.core.services.seasons.season_service import division_round_states_on, round_facts_on
@@ -165,7 +165,7 @@ def build_rsvp_embed(
 async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
     """Return ordered team-driver roster for a division.
 
-    Returns a list of team dicts (ordered: non-reserve alphabetically, then Reserve last):
+    Returns a list of team dicts, in the order core lists a division's teams (`team_order_key`):
         {
             "id": int,
             "name": str,
@@ -211,8 +211,7 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
                 )
             ],
         }
-    # Sort: non-reserve teams first (alphabetical), Reserve last
-    return sorted(teams.values(), key=lambda t: (t["is_reserve"], t["name"].lower()))
+    return list(teams.values())
 
 
 def _driver_display_str(driver: dict) -> str:
@@ -479,12 +478,15 @@ async def clear_check_in_answers_on(db: aiosqlite.Connection, round_id: int) -> 
 
 
 def _seat_order(division_teams: Sequence[Mapping[str, Any]]) -> dict[int, int]:
-    """Each seated driver's place in the order a notice names drivers in: by team shorthand,
-    then seat number, as the division's teams list them. No rule fixes the order; it is kept
-    as the notices have always given it, so that the reads through core's readers change
-    nothing a league sees (`test_the_last_notice_names_the_silent_drivers_in_seat_order`)."""
+    """Each seated driver's place in the order a notice names drivers in: team by team, as core
+    lists a division's teams (`team_order_key`) and the check-in call above the notice does,
+    then by seat number (`test_the_last_notice_names_the_silent_drivers_in_seat_order`)."""
     seats = sorted(
-        (str(team["name"]).lower(), int(seat["seat_number"]), int(seat["driver_profile_id"]))
+        (
+            team_order_key(team["is_reserve"], team["full_name"], team["name"]),
+            int(seat["seat_number"]),
+            int(seat["driver_profile_id"]),
+        )
         for team in division_teams
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
@@ -750,8 +752,8 @@ async def teams_still_short_on(
     teams: Sequence[Mapping[str, Any]],
 ) -> list[str]:
     """The full names of the teams of *division_id* still short once *assignments* (the
-    (answer, team) pairs `reserve_distribution_on` placed) stand, alphabetically. Reads on *db*,
-    writes nothing.
+    (answer, team) pairs `reserve_distribution_on` placed) stand, in `team_order_key`'s order.
+    Reads on *db*, writes nothing.
 
     A team's gaps are its drivers who declined, its drivers who never answered and its empty
     seats. A tentative driver is not one: the team is not named for them, though the placement
@@ -766,13 +768,17 @@ async def teams_still_short_on(
     for _answer, team_id in assignments:
         placed_in[team_id] = placed_in.get(team_id, 0) + 1
     short = [
-        row["team_name"]
+        row
         for row in _team_rows(teams, answers, {})
         if row["no_rsvp_count"] + row["declined_count"]
         + max(0, row["max_seats"] - row["total_drivers"])
         > placed_in.get(row["team_id"], 0)
     ]
-    return sorted(short, key=lambda name: (name.lower(), name))
+    shorthand_of = {team["id"]: team["name"] for team in teams}
+    short.sort(
+        key=lambda row: team_order_key(False, row["team_name"], shorthand_of[row["team_id"]])
+    )
+    return [row["team_name"] for row in short]
 
 
 async def retake_seats_on(

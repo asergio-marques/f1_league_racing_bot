@@ -224,7 +224,7 @@ Each module then has its own configuration, which is not covered here. Start fro
 
 A team belongs to the **server**, not to a season, so you do this once and it carries forward. **One role, one team:** a role another team already holds, the Reserve team included, is refused. The role must also be one the bot can grant — not `@everyone`, not a role managed by Discord or a bot, and not one sitting above the bot's own highest role; each is refused as you choose it, saying why.
 
-> **You never type a role to name a team.** Every command that takes a team suggests the shorthands as you type, showing the full name beside each, and a role mention typed in its place is refused.
+> **You never type a role to name a team.** Every command that takes a team suggests the shorthands as you type, showing the full name beside each, in alphabetical order of the full names, and a role mention typed in its place is refused.
 
 The rules for a team's names are checked the moment you set them, and are listed in full under [the team commands](../../README.md#team-commands). The short version: both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, with at least one letter or digit, so no comma, emoji, mention or other punctuation (nor a modifier letter such as `ʼ` or `ー`, which does not count as a letter), and no name wrapped in underscores such as `__RB__`: a picture cannot show them the way a message does. A **shorthand** also has to stay distinct from every other team's once accents are stripped and spaces and hyphens become underscores, so `Red Bull` and `Red-Bull` cannot both exist — they would draw the same badge file. It may start with a digit; `2 Fast` is fine. A shorthand may not be another team's full name, nor a full name another team's shorthand (case and accents do not tell them apart, so `Red-Bull` beside `Red Bull` is still allowed); a team's own two names may be the same word. The season review names a team whose names break any of these by its full name.
 
@@ -246,7 +246,7 @@ Every division you create later is built from this list, each team with **two se
 
 **Each change to the list answers at once** — "Adding **…**", "Removing **…**", "Changing **…**", "Setting the Reserve team's role" — and updates that reply once it has run. It is judged again as it starts, so a role deleted from the server while it waited, a name another team took meanwhile, or a season whose configuration was confirmed meanwhile refuses it then, and a `/team modify` form submitted once the season has reached pending completion is refused. Where a team's role changes, its seated drivers are moved to the new one a driver at a time: the reply counts only those moved in full, and names under **⚠️ Done, but on Discord:** any whose role Discord would not give or take, for you to set by hand. The new role stands either way.
 
-Use `/team list` to see the whole list — each team as *full name — `shorthand` → @role* — and `/team lineup` once drivers are placed.
+Use `/team list` to see the whole list — each team as *full name — `shorthand` → @role* — and `/team lineup` once drivers are placed. Both list the teams alphabetically by full name, ignoring case, the Reserve team last.
 
 ---
 

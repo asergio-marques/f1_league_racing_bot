@@ -57,6 +57,8 @@ RSVP_CHANNEL_ID = 770277
 FULL_TIME_A = 401
 FULL_TIME_B = 402
 RESERVE = 403
+#: The driver of the team only the test of the notice's order adds.
+FULL_TIME_OTHER_TEAM = 404
 
 
 
@@ -295,9 +297,12 @@ async def test_every_silent_driver_is_named_not_only_the_first(tmp_path):
 
 
 async def test_the_last_notice_names_the_silent_drivers_in_seat_order(tmp_path):
-    """Both full-time drivers of Alpha are silent, the driver in seat 2 having had their check-in
-    row made before the driver in seat 1's. The notice names seat 1's driver first: the order is
-    the team's seats, as the notice has always given it, never the order the rows were made in."""
+    """The one driver of the team Zed, "aardvark Racing", and both full-time drivers of Alpha are
+    silent, the driver in Alpha's seat 2 having had their check-in row made before the driver in
+    seat 1's. The notice names them team by team, in the order the check-in call lists the teams,
+    alphabetically by full name ignoring case, and by seat within a team (owner, 2026-12-25; #909):
+    aardvark Racing's driver, then Alpha's seat 1, then seat 2, never the order of the shorthands
+    or the one the rows were made in."""
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute(
@@ -308,13 +313,41 @@ async def test_the_last_notice_names_the_silent_drivers_in_seat_order(tmp_path):
             "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
             (ROUND_ID, DIVISION_ID, FULL_TIME_A),
         )
+        await db.execute(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (12, ?, 'Zed', 'aardvark Racing', 1, 0)",
+            (DIVISION_ID,),
+        )
+        await db.execute(
+            "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
+            "VALUES (?, ?, 'ACTIVE')",
+            (FULL_TIME_OTHER_TEAM, str(FULL_TIME_OTHER_TEAM)),
+        )
+        await db.execute(
+            "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+            "VALUES (23, 12, 1, ?)",
+            (FULL_TIME_OTHER_TEAM,),
+        )
+        await db.execute(
+            "INSERT INTO driver_season_assignments "
+            "(driver_profile_id, season_id, division_id, team_seat_id) VALUES (?, ?, ?, 23)",
+            (FULL_TIME_OTHER_TEAM, SEASON_ID, DIVISION_ID),
+        )
+        await db.execute(
+            "INSERT INTO driver_round_attendance "
+            "(round_id, division_id, driver_profile_id, rsvp_status, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 'FULL_TIME')",
+            (ROUND_ID, DIVISION_ID, FULL_TIME_OTHER_TEAM),
+        )
         await db.commit()
     bot = await _make_bot(db_path)
 
     await _ask(bot)
 
     body = _posted(bot)
-    assert body.index(f"<@{FULL_TIME_A}>") < body.index(f"<@{FULL_TIME_B}>")
+    named = sorted(
+        (FULL_TIME_A, FULL_TIME_B, FULL_TIME_OTHER_TEAM), key=lambda uid: body.index(f"<@{uid}>")
+    )
+    assert named == [FULL_TIME_OTHER_TEAM, FULL_TIME_A, FULL_TIME_B]
 
 
 async def test_a_silent_reserve_is_not_named(tmp_path):

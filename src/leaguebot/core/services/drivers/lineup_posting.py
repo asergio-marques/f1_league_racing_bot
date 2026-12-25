@@ -306,14 +306,14 @@ class LineupPoster:
                 drawing.discard_picture(drawn_path)
 
     async def _lineup_rows(self, division_id: int) -> list[SeatedDriver]:
-        """The division's committed, assigned drivers, for the textual lineup: regular teams
-        first, each group by team name."""
+        """The division's committed, assigned drivers, for the textual lineup, their teams in the
+        order `division_seating` gives them."""
         teams = await division_seating(
             self._db_path, division_id, states=frozenset({"ASSIGNED"})
         )
         return [
             SeatedDriver(team.full_name, team.is_reserve, seat.occupant)
-            for team in sorted(teams, key=lambda t: (t.is_reserve, t.full_name))
+            for team in teams
             for seat in team.seats
             if seat.occupant is not None
         ]

@@ -200,6 +200,26 @@ def full_name_key(full_name: str) -> str:
     return unicodedata.normalize("NFC", (full_name or "").strip()).casefold()
 
 
+def team_order_key(
+    is_reserve: bool | int | None, full_name: str | None, shorthand: str | None
+) -> tuple[bool, bool, str, str]:
+    """The key core's lists of a division's teams or the server's are sorted by, and the lists
+    a caller orders to match them: the reserve team last, then the full name ignoring case
+    (`full_name_key`), then the shorthand as the last tiebreak. A missing team, a placement with
+    no seat whose fields are all None, sorts first. The standings and the attendance sheets keep
+    orders of their own.
+
+    The sort is done here and never in SQL: SQLite's ``NOCASE`` folds only ASCII, and a team's
+    name may hold accented letters.
+    """
+    return (
+        shorthand is not None,
+        bool(is_reserve),
+        full_name_key(full_name or ""),
+        shorthand or "",
+    )
+
+
 def validate_full_name(
     full_name: str,
     taken: dict[str, str] | None = None,
@@ -465,10 +485,12 @@ class TeamService:
     @staticmethod
     async def _read_default_teams(db: aiosqlite.Connection) -> list[DefaultTeam]:
         cursor = await db.execute(
-            "SELECT id, name, full_name, max_seats, is_reserve "
-            "FROM default_teams ORDER BY is_reserve ASC, name ASC",
+            "SELECT id, name, full_name, max_seats, is_reserve FROM default_teams",
         )
-        return [_row_to_default_team(r) for r in await cursor.fetchall()]
+        return sorted(
+            (_row_to_default_team(r) for r in await cursor.fetchall()),
+            key=lambda team: team_order_key(team.is_reserve, team.full_name, team.name),
+        )
 
     async def judge_add_on(self, db: aiosqlite.Connection, name: str, *, full_name: str) -> None:
         """Raise Refused, in the words a league is told, where a team under the shorthand
@@ -668,7 +690,7 @@ class TeamService:
 
         Each entry: {name, full_name, max_seats, is_reserve, role_id} where role_id is
         int | None, and ``name`` is the team's shorthand.
-        Ordered: non-reserve alphabetically first, Reserve last.
+        Ordered by `team_order_key`: alphabetically by full name ignoring case, Reserve last.
 
         The read behind `/team list`, `/team modify` and team autocomplete: it writes
         nothing, the Reserve team being a row the baseline holds.
@@ -823,8 +845,11 @@ class TeamService:
             FROM default_teams dt
             LEFT JOIN team_role_configs trc
                    ON trc.team_name = dt.name
-            ORDER BY dt.is_reserve ASC, dt.name ASC
             """,
+        )
+        rows = sorted(
+            await cursor.fetchall(),
+            key=lambda r: team_order_key(r["is_reserve"], r["full_name"], r["name"]),
         )
         return [
             {
@@ -834,7 +859,7 @@ class TeamService:
                 "is_reserve": bool(r["is_reserve"]),
                 "role_id": r["role_id"],
             }
-            for r in await cursor.fetchall()
+            for r in rows
         ]
 
     async def resolve_division_team(self, division_id: int, text: str | None) -> TeamReference:
@@ -851,8 +876,8 @@ class TeamService:
         self, season_id: int
     ) -> list[tuple[str, list[tuple[str, str]]]]:
         """Each division of the season, in tier order, with its race teams (the reserve team
-        left out) in shorthand order, each as its ``(shorthand, full name)``: what the season
-        review checks the names of."""
+        left out) in `team_order_key`'s order, each as its ``(shorthand, full name)``: what the
+        season review checks the names of."""
         async with get_connection(self._db_path) as db:
             divisions = await (
                 await db.execute(
@@ -863,16 +888,19 @@ class TeamService:
             return [
                 (
                     division["name"],
-                    [
-                        (row["name"], row["full_name"])
-                        for row in await (
-                            await db.execute(
-                                "SELECT name, full_name FROM team_instances "
-                                "WHERE division_id = ? AND is_reserve = 0 ORDER BY name",
-                                (division["id"],),
-                            )
-                        ).fetchall()
-                    ],
+                    sorted(
+                        [
+                            (row["name"], row["full_name"])
+                            for row in await (
+                                await db.execute(
+                                    "SELECT name, full_name FROM team_instances "
+                                    "WHERE division_id = ? AND is_reserve = 0",
+                                    (division["id"],),
+                                )
+                            ).fetchall()
+                        ],
+                        key=lambda names: team_order_key(False, names[1], names[0]),
+                    ),
                 )
                 for division in divisions
             ]
@@ -884,18 +912,14 @@ class TeamService:
     async def get_division_teams(
         self, division_id: int, *, committed_only: bool = False
     ) -> list[dict]:
-        """Return team instances with their seats for a division, in **insertion** order.
+        """Return team instances with their seats for a division, in `team_order_key`'s order:
+        alphabetically by full name ignoring case, the reserve team last.
 
-        Ordered by ``id``, not by name. A lineup graphic addresses a team by the ordinal of its
-        position in this list (XIV.11), and a team added must take the *next free* position so that
-        the teams already drawn do not move. Sorted by name, adding a team whose name sorts early
-        would shift every later team to a new block, and renaming one would move it — the coupling
-        ordinal addressing exists to remove.
-
-        The lineup posting path and the ``/images test`` preview path order identically, so
+        A lineup graphic addresses a team by the ordinal of its position in this list (XIV.11),
+        and the lineup posting path and the ``/images test`` preview path read the same order, so
         the ordinal a team occupies on the graphic is its position in the text beside it
-        (FR-009). The **server's** default team list is a separate thing and stays sorted
-        by name: it is a configuration listing and no ordinal is read from it.
+        (FR-009). The server's list, which a division's teams are copied from, takes the same
+        order and cannot change while a season has divisions, so no lineup already drawn moves.
         """
         async with get_connection(self._db_path) as db:
             return await self.division_teams_on(db, division_id, committed_only=committed_only)
@@ -910,7 +934,7 @@ class TeamService:
                 await db.execute(
                     "SELECT ti.id, ti.name, ti.full_name, ti.max_seats, ti.is_reserve "
                     "FROM team_instances ti JOIN rounds r ON r.division_id = ti.division_id "
-                    "WHERE r.id = ? ORDER BY ti.is_reserve ASC, ti.id ASC",
+                    "WHERE r.id = ?",
                     (round_id,),
                 )
             ).fetchall()
@@ -924,6 +948,10 @@ class TeamService:
                     (round_id,),
                 )
             ).fetchall()
+        instance_rows = sorted(
+            instance_rows,
+            key=lambda r: team_order_key(r["is_reserve"], r["full_name"], r["name"]),
+        )
         seats: dict[int, list[dict]] = {}
         for row in drivers:
             held = seats.setdefault(row["team_instance_id"], [])
@@ -950,18 +978,22 @@ class TeamService:
     async def division_teams_on(
         db: aiosqlite.Connection, division_id: int, *, committed_only: bool = False
     ) -> list[dict]:
-        """`get_division_teams` on *db*: the teams of *division_id* with their seats, in insertion
-        order, the reserve team last, read on the connection a caller already holds. It writes
-        nothing and commits nothing."""
+        """`get_division_teams` on *db*: the teams of *division_id* with their seats, in
+        `team_order_key`'s order, read on the connection a caller already holds. It writes nothing
+        and commits nothing."""
         from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
 
         instance_rows = await (
             await db.execute(
                 "SELECT id, name, full_name, max_seats, is_reserve "
-                "FROM team_instances WHERE division_id = ? ORDER BY is_reserve ASC, id ASC",
+                "FROM team_instances WHERE division_id = ?",
                 (division_id,),
             )
         ).fetchall()
+        instance_rows = sorted(
+            instance_rows,
+            key=lambda r: team_order_key(r["is_reserve"], r["full_name"], r["name"]),
+        )
         teams = []
         for inst in instance_rows:
             # *committed_only* reads a seat held by a driver whose placement is not yet

@@ -20,6 +20,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.core.services.drivers.team_service import team_order_key
 
 
 @dataclass(frozen=True)
@@ -60,21 +61,25 @@ async def division_seating(
     include_uncommitted: bool = False,
     states: Collection[str] | None = None,
 ) -> list[SeatingTeam]:
-    """Every team of *division_id*, regular teams first and reserves after, each with every one
-    of its seats and who holds it.
+    """Every team of *division_id*, in `team_order_key`'s order (alphabetically by full name
+    ignoring case, the reserve team last), each with every one of its seats and who holds it.
 
     A seat is returned empty where its placement is not yet confirmed mid-season, unless
     *include_uncommitted*, and where its driver's state is not among *states* (every state where
-    *states* is None). The teams come in the order they were made.
+    *states* is None).
     """
     async with get_connection(db_path) as db:
         instances = await (
             await db.execute(
                 "SELECT id, name, full_name, max_seats, is_reserve FROM team_instances "
-                "WHERE division_id = ? ORDER BY is_reserve ASC, id ASC",
+                "WHERE division_id = ?",
                 (division_id,),
             )
         ).fetchall()
+        instances = sorted(
+            instances,
+            key=lambda r: team_order_key(r["is_reserve"], r["full_name"], r["name"]),
+        )
         teams = []
         for instance in instances:
             rows = await (
