@@ -600,7 +600,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 
 - A team shall carry a **full name**, a **shorthand** and a **role**.
 - The **full name** shall be what is shown wherever a team is named to a league: every results and standings posting, every graphic, the lineup, the attendance sheet, a verdict, the check-in, the placements and season reviews, the team list, and the reply and log line of every command that acts on a team.
-- The **shorthand** shall be the only way a team is typed: in a command and in the team column of a results submission. A command taking a team shall offer the shorthands as the manager types, each suggestion showing the full name beside the shorthand and matching either, and shall send the shorthand.
+- The **shorthand** shall be the only way a team is typed: in a command and in the team column of a results submission. A command taking a team shall offer the shorthands as the manager types, each suggestion showing the full name beside the shorthand and matching either, and shall send the shorthand. The suggestions shall stand in the order teams are listed (Teams elsewhere). Decided 2026-12-25 (#909).
 - The shorthand shall also name the team's artwork, being the datum every graphic seeks the team's badge under.
 - The **role** shall be what the team's drivers are granted, and what the team is mentioned by. It shall never name a team where one is typed.
 - Where a team is typed, anything that is not a shorthand shall be refused saying what it is: a role mention, "@everyone", "@here", a mention of a member, and a Discord ID typed out.

@@ -1471,7 +1471,7 @@ Every team carries three, and each has one job:
 | **Shorthand** | What is **typed**: commands and the team column of a results submission. It is also the filename the team's artwork is looked for under. |
 | **Role** | What the team's **drivers are granted**, and what you mention the team by. It never names a team where one is typed. |
 
-> **A role does not name a team.** Typing a role mention where a team is asked for is refused, saying to use the team's shorthand — and so are `@everyone`, `@here`, a mention of a member and a Discord ID typed out. A command that takes a team suggests the shorthands as you type, showing the full name beside each one and matching either.
+> **A role does not name a team.** Typing a role mention where a team is asked for is refused, saying to use the team's shorthand — and so are `@everyone`, `@here`, a mention of a member and a Discord ID typed out. A command that takes a team suggests the shorthands as you type, showing the full name beside each one, in alphabetical order of the full names, and matching either.
 
 **The names are checked when you set them:**
 
@@ -1501,7 +1501,7 @@ Every team carries three, and each has one job:
 
 Opens a form taking the team's shorthand, its full name and its role together. The team joins the server's default team list, and every division created afterwards is seeded with it, with 2 seats. The two names are bounded as you type them.
 
-> **The team list is fixed once a season's configuration is confirmed.** `/team add` and `/team remove` work while no season is active, or while the active season is still in configuration, and are refused from confirmation until the season ends. The signup wizard offers this list as the preferred teams, and every division is built from it. A team's **role** is never fixed — see `/team modify`.
+> **The team list is fixed once a season's configuration is confirmed.** `/team add` and `/team remove` work while no season is active, or while the active season is still in configuration, and are refused from confirmation until the season ends. The signup wizard offers this list as the preferred teams, alphabetically by full name, and every division is built from it. A team's **role** is never fixed — see `/team modify`.
 
 | Field | Required | Description |
 |-------|----------|-------------|

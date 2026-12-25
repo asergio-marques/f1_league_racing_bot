@@ -188,7 +188,7 @@ You do not have to do anything to keep the window running. Drivers press the but
 | 3 | Platform ID | Typing | — |
 | 4 | Availability | Picking time slots from one menu | — |
 | 5 | Full-Time or Reserve, asked whether or not you run with reserves | Buttons | — |
-| 6 | Up to three preferred teams, ranked | Buttons, one per team, each showing the team's full name | The driver chose Reserve |
+| 6 | Up to three preferred teams, ranked | Buttons, one per team, each showing the team's full name, in alphabetical order | The driver chose Reserve |
 | 7 | Preferred teammate | Picking a member, or a No Preference button | — |
 | 8 | A lap time per track | Typing, plus a screenshot if required | You opened with no tracks |
 | 9 | Notes, 50 characters | Typing, or a No Notes button | — |
