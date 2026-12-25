@@ -10,9 +10,9 @@ who ran it, with what became of it and what to do next.
 A review refused because the season changed "shall be deleted as an expired one is, and a notice
 posted in its place naming the reviewer, saying that the review was closed because the season has
 changed and that it must be run again" ("The evidence placements are confirmed upon"): it is not
-said to have expired, and the log records the press once, as the refusal. A press that hits a fault leaves the review standing, pressable
-for the rest of its five minutes (owner, 2026-09-29), and the lapse it then records says an
-earlier press failed rather than that nothing was done.
+said to have expired, and the log records the press once, as the refusal. A press that hits a
+fault leaves the review standing, pressable for the rest of its five minutes (owner, 2026-09-29),
+and the lapse it then records says an earlier press failed rather than that nothing was done.
 """
 
 from __future__ import annotations
