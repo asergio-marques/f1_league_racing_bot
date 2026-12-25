@@ -307,7 +307,7 @@ def turn_steps(
             ctx.db_path, round_id, expected,
             also_exclude=[each for each in covered if each is not expected],
         ))
-        data = await paste_reading._build_division_validation_data(row.division_id, teams)
+        data = await paste_reading._build_division_validation_data(round_id, teams)
         errors, parsed = paste_reading.split_validation(
             paste_reading.validate_submission_block(
                 lines_raw, expected, data.division_driver_ids, data.team_of_role,
@@ -315,6 +315,8 @@ def turn_steps(
                 other_active_assignments=others, current_of=current_of,
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
                 is_sprint=row.is_sprint,
+                team_full_names=data.team_full_names,
+                roleless_team_of_driver=data.roleless_team_of_driver,
             )
         )
 

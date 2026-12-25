@@ -49,8 +49,6 @@ ROUNDS = (371, 372)
 
 OLD_ROLE, NEW_ROLE, RIVAL_ROLE, RESERVE_ROLE = 7001, 7002, 7101, 7900
 FERRARI_DRIVER, RIVAL_DRIVER = 101, 102
-#: Why every test here fails until a paste is judged by its round's lineup.
-NO_LINEUP = "#947: a round keeps no lineup for its pastes to be judged by"
 
 
 async def _league(tmp_path) -> tuple[str, dict[str, int]]:
@@ -203,7 +201,6 @@ async def _season_raced_across_a_role_change(tmp_path):
 # ── The standings ─────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_team_standings_keep_one_entry_across_a_role_change(tmp_path):
     """The defect itself: Ferrari once, holding both rounds' points, and no stray entry."""
     db_path, teams, _ = await _season_raced_across_a_role_change(tmp_path)
@@ -214,7 +211,6 @@ async def test_team_standings_keep_one_entry_across_a_role_change(tmp_path):
     assert points == {teams["Ferrari"]: 25 + 18, teams["Rival"]: 18 + 25}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_position_change_survives_a_role_change(tmp_path):
     """The movement arrow reads the previous round by the same key the current one carries."""
     db_path, teams, _ = await _season_raced_across_a_role_change(tmp_path)
@@ -230,7 +226,6 @@ async def test_position_change_survives_a_role_change(tmp_path):
 # ── What a league reads ──────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_results_post_names_a_team_after_its_role_is_replaced(tmp_path):
     """The first round, posted again after the change, still says Ferrari — never a mention
     of a role that may since have been deleted from the server."""
@@ -266,7 +261,6 @@ async def test_results_post_names_a_team_after_its_role_is_replaced(tmp_path):
     assert "<@&" not in text
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_results_graphic_names_a_team_after_its_role_is_replaced(tmp_path):
     """The graphic finds the name from the team, through the reader its composer reads it with
     (`results_drawing_composer`), not by asking Discord about a role."""
@@ -282,7 +276,6 @@ async def test_results_graphic_names_a_team_after_its_role_is_replaced(tmp_path)
 # ── The submission ───────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize(
     "ferrari, rival", [("Ferrari", "Rival"), ("FERRARI", "rival")],
     ids=["as held", "in another case"],
@@ -332,7 +325,6 @@ async def test_submission_refuses_a_role_mention_in_the_team_column(tmp_path):
     ) in errors
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_the_shorthand_still_names_the_team_after_its_role_is_replaced(tmp_path):
     db_path, teams = await _league(tmp_path)
     await _replace_ferrari_role(db_path)
@@ -344,7 +336,6 @@ async def test_the_shorthand_still_names_the_team_after_its_role_is_replaced(tmp
     assert [row.team_instance_id for row in parsed] == [teams["Ferrari"]]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize("typed", ["Rival", "rival"])
 async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
     """The team they held as the round started (#947), by its full name, while echoing the
@@ -361,7 +352,6 @@ async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_role_change(
     tmp_path,
 ):

@@ -331,9 +331,6 @@ ROUND_NAMES = [
 ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#947: the refusal does not say the seat is judged as the round started"
-)
 @pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
 async def test_a_paste_that_fails_validation_writes_nothing(
     tmp_path, monkeypatch, round_format, named,

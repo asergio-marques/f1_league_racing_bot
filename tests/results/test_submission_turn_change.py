@@ -219,9 +219,6 @@ async def test_a_paste_while_its_turn_waits_is_turned_away_with_a_note(tmp_path,
     assert await _sessions(league) == [("FEATURE_QUALIFYING", "ACTIVE")]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#947: the refusal does not say the seat is judged as the round started"
-)
 async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     tmp_path, monkeypatch,
 ):

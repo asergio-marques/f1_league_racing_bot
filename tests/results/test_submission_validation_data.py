@@ -168,15 +168,11 @@ def _standard():
     return teams, roles
 
 
-#: Why a test of the validation data fails until every paste reads the round's lineup.
-NO_LINEUP = "#947: a paste's validation reads the seats held now, not the round's lineup"
-
 # ---------------------------------------------------------------------------
 # Who may appear in a submission
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_every_seated_driver_is_in_the_division():
     """The set is what a submission is checked against — a driver missing from it is
     refused as not being in this division."""
@@ -185,7 +181,6 @@ async def test_every_seated_driver_is_in_the_division():
     assert data.division_driver_ids == {101, 102, 201, 202, 301}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_an_empty_seat_contributes_no_driver():
     """A team with a vacancy is ordinary mid-season, and a `None` in the driver set would
     make every submission fail an identity check against nobody."""
@@ -196,7 +191,6 @@ async def test_an_empty_seat_contributes_no_driver():
     assert data.driver_team_map == {101: TEAM_IDS["Red"]}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_driver_is_mapped_to_their_team():
     """The map is what turns "this driver raced for that team" into something checkable.
     It names the division's team, never its role, as a stored result does (#375)."""
@@ -206,7 +200,6 @@ async def test_a_driver_is_mapped_to_their_team():
     assert data.driver_team_map[201] == TEAM_IDS["Blue"]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_seat_ids_are_read_as_numbers():
     """They are stored as text, and a submission carries an integer user id — comparing the
     two without the conversion silently matches nothing at all."""
@@ -222,7 +215,6 @@ async def test_seat_ids_are_read_as_numbers():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_each_full_time_role_is_resolved_to_its_team():
     """The one place a role typed in a submission becomes the team a result records."""
     data = await _build(*_standard())
@@ -230,7 +222,6 @@ async def test_each_full_time_role_is_resolved_to_its_team():
     assert data.team_of_role == {PRO_ROLE: TEAM_IDS["Red"], AM_ROLE: TEAM_IDS["Blue"]}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_the_reserve_team_is_kept_apart_from_the_others():
     """A reserve races for whoever needed them, so their role is not one a submission may
     name as a driver's team — it is named separately and treated separately."""
@@ -240,7 +231,6 @@ async def test_the_reserve_team_is_kept_apart_from_the_others():
     assert RESERVE_ROLE not in data.team_of_role
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_reserve_driver_is_in_the_division_and_flagged_as_a_reserve():
     """All three at once: in the driver set, in the team map, and in the reserve set.
     Returning them in only one would make them either unrecognised or indistinguishable
@@ -252,7 +242,6 @@ async def test_a_reserve_driver_is_in_the_division_and_flagged_as_a_reserve():
     assert data.reserve_driver_ids == {301}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_division_with_no_reserve_team_reports_none():
     """Not every league runs reserves, and a falsy role id would be indistinguishable from
     one that exists."""
@@ -263,7 +252,6 @@ async def test_a_division_with_no_reserve_team_reports_none():
     assert data.reserve_driver_ids == set()
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_team_without_a_role_contributes_no_drivers():
     """The role is what a submission actually names. A team nobody can mention cannot be
     matched against anything in the posted results, so its drivers are not validatable and
@@ -276,7 +264,6 @@ async def test_a_team_without_a_role_contributes_no_drivers():
     assert data.team_of_role == {PRO_ROLE: TEAM_IDS["Red"]}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_team_the_server_does_not_know_is_skipped():
     """Team names are matched between the division's teams and the server's roles; a
     division team with no matching server row has no role and cannot be validated."""
@@ -286,7 +273,6 @@ async def test_a_team_the_server_does_not_know_is_skipped():
     assert data.division_driver_ids == {101}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_division_with_no_teams_yields_nothing():
     """Which is how a submission against an unseeded division refuses every driver in it,
     rather than accepting all of them."""
@@ -295,7 +281,6 @@ async def test_a_division_with_no_teams_yields_nothing():
     assert not any(result), result
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_every_team_that_can_be_named_carries_its_name():
     """Its full name, not its shorthand, for the messages that name a driver's team."""
     data = await _build(*_standard())

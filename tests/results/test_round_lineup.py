@@ -63,9 +63,6 @@ NICO, GEORGE, OSCAR = 111, 112, 113
 #: Max's account after he changes it.
 MAX_NOW = 202
 
-BY_PRESENT_SEATS = "#947: a paste is judged by the seats held now, not as the round started"
-NO_LINEUP = "#947: a round keeps no lineup, so none is taken again at a postponed round's new start"
-
 #: The lineup round 3 starts with.
 FIRST_LINEUP = {LEWIS: "Ferrari", MAX: "Ferrari", NICO: "Reserve"}
 
@@ -316,7 +313,6 @@ TEAM_WITH_NO_ROLE = (
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 @pytest.mark.parametrize(("since", "driver", "typed", "team"), [
     pytest.param(_sacked(MAX), MAX, "Ferrari", FERRARI, id="sacked"),
     pytest.param(_released(MAX), MAX, "Ferrari", FERRARI, id="released"),
@@ -337,7 +333,6 @@ async def test_a_first_submission_accepts_a_driver_seated_as_the_round_started(
     assert await _entered(league, "FEATURE_QUALIFYING") == {driver: team}
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 @pytest.mark.parametrize(("since", "driver", "typed", "refusal"), [
     pytest.param(_moved(MAX, "RBR"), MAX, "RBR", MOVED_UNDER_THE_NEW_TEAM,
                  id="moved, under the new team"),
@@ -409,7 +404,6 @@ async def _drafted(league: SeasonLeague) -> list[str]:
     )]
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 async def test_a_resubmission_accepts_a_driver_sacked_since_the_first_submission(
     tmp_path, monkeypatch,
 ):
@@ -426,7 +420,6 @@ async def test_a_resubmission_accepts_a_driver_sacked_since_the_first_submission
     assert await _drafted(league) == ["FEATURE_QUALIFYING"]
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 async def test_a_resubmission_refuses_a_driver_seated_after_the_start(tmp_path, monkeypatch):
     """Round 3's sessions are in with Lewis and Max, and its penalty review is open. Oscar is seated
     at RBR, admin 77 presses Resubmit Initial Results and pastes the qualifying again with Oscar in
@@ -448,7 +441,6 @@ async def test_a_resubmission_refuses_a_driver_seated_after_the_start(tmp_path, 
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 @pytest.mark.parametrize(("raced", "since", "driver", "typed", "team"), [
     pytest.param((LEWIS, MAX), _sacked(MAX), MAX, "Ferrari", FERRARI, id="raced, since sacked"),
     pytest.param((LEWIS, MAX), _moved(MAX, "RBR"), MAX, "Ferrari", FERRARI,
@@ -477,7 +469,6 @@ async def test_an_amendment_accepts_a_driver_seated_as_the_round_started(
     assert await _entered(league, "FEATURE_RACE") == {driver: team, LEWIS: FERRARI}
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 @pytest.mark.parametrize(("since", "driver", "refusal"), [
     pytest.param(_moved(MAX, "RBR"), MAX, MOVED_UNDER_THE_NEW_TEAM, id="moved, under the new team"),
     pytest.param(_seated(OSCAR, "RBR"), OSCAR, _not_seated(OSCAR), id="seated since"),
@@ -529,7 +520,6 @@ async def _oscar_for_max(league: SeasonLeague) -> None:
 NEW_LINEUP = {LEWIS: "Ferrari", NICO: "Reserve", OSCAR: "RBR"}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_postponed_round_is_judged_by_the_seats_held_at_its_new_start(
     tmp_path, monkeypatch,
 ):
@@ -557,7 +547,6 @@ async def test_a_postponed_round_is_judged_by_the_seats_held_at_its_new_start(
     assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: FERRARI, OSCAR: RBR}
 
 
-@pytest.mark.xfail(strict=True, reason=BY_PRESENT_SEATS)
 async def test_a_paste_before_the_new_start_is_judged_by_the_first_lineup(tmp_path, monkeypatch):
     """Round 3 starts and is moved a week on; Max is then sacked and Oscar seated at RBR. Before the
     new start comes, a qualifying with Oscar is refused, saying he held no confirmed seat when the
@@ -573,7 +562,6 @@ async def test_a_paste_before_the_new_start_is_judged_by_the_first_lineup(tmp_pa
     assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: FERRARI, MAX: FERRARI}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_already_entered(
     tmp_path, monkeypatch,
 ):
@@ -599,7 +587,6 @@ async def test_a_postponed_round_keeps_the_drivers_of_a_session_already_entered(
     assert await _entered(league, "FEATURE_RACE") == {LEWIS: FERRARI, MAX: FERRARI, OSCAR: RBR}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared(
     tmp_path, monkeypatch,
 ):
