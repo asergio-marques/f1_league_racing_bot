@@ -1017,8 +1017,9 @@ exception, results' among them.
 **What a stop leaves.** Every job of a review, an approval, an amendment's stage, a sync or the
 switch-off is a job like any other, and a failure stops its lane (`review_verdicts`' docstring holds
 that no job of the review's announcements swallows one). A step results marks undiscardable is one
-whose discard would leave a round never opened, never final or without its prompt, or a resubmission
-unrecorded: the opening's `start_round` and `create_channel`, the restart's `clear`, the not-held
+whose discard would leave a round never opened, never final, without its prompt or judged by the
+wrong seats, or a resubmission unrecorded: the opening's `start_round` and `create_channel`, the
+new lineup's `record`, the restart's `clear`, the not-held
 end's `end_round`, the review's `close`, the prompt change's `close`, `results.appeals.open`'s
 `open` and `close`, both approvals' `close`, and the resubmission's `mark` (each reader says what
 dropping it would leave). The results specification says what each discard leaves a league.
