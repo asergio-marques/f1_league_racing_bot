@@ -171,7 +171,7 @@ async def test_a_former_driver_keeps_their_placement_and_history(db_path):
 
 
 async def test_the_driver_role_is_revoked_from_a_real_driver(db_path):
-    """Max (1002) was Assigned when the season ended, and holds the league's driver role 555:
+    """Marco (1002) was Assigned when the season ended, and holds the league's driver role 555:
     his `take_driver_role` job takes it back."""
     from leaguebot.core.services.seasons.season_lifecycle_service import take_driver_role
     from leaguebot.core.services.drivers.team_role_service import TeamRoleService
@@ -193,7 +193,7 @@ async def test_the_driver_role_survives_disabling_signup_and_is_still_revoked(db
     configuration row, which disabling the module deletes, so the season's end then found no
     role to revoke and every driver carried it into the next season. Here there is no signup
     configuration at all, as after `/module disable signup`, and the league's role 555 is still
-    taken from Max (1002) by his `take_driver_role` job."""
+    taken from Marco (1002) by his `take_driver_role` job."""
     from leaguebot.core.services.seasons.season_lifecycle_service import take_driver_role
     from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 
@@ -436,7 +436,7 @@ async def test_the_pass_on_the_save_handed_commits_nothing_and_gives_the_account
 
 async def test_the_pass_on_the_save_handed_names_each_driver_its_discord_side_reaches(db_path):
     """The pass names each driver it returned to Not Signed Up, with the state they were in and
-    whether test mode created them, for the jobs after the save: Lewis (1001) and Max (1002)
+    whether test mode created them, for the jobs after the save: Liam (1001) and Marco (1002)
     Assigned, 1003 Unassigned, 1004 in review, and the test driver flagged as one. Driver 1005,
     already at Not Signed Up, has nothing on Discord to close."""
     from leaguebot.core.services.seasons.season_lifecycle_service import run_driver_pass_on
@@ -464,7 +464,7 @@ async def test_the_pass_on_the_save_handed_names_each_driver_its_discord_side_re
 
 
 async def test_a_driver_role_discord_will_not_take_back_raises(tmp_path):
-    """Max (1002) was Assigned when the season ended, and the league's driver role is 555.
+    """Marco (1002) was Assigned when the season ended, and the league's driver role is 555.
     Discord refuses to take it back (403): the `take_driver_role` job raises, from the refusal,
     for the queue to stop on. Today the failure is logged and the pass goes on
     (`season_lifecycle_service.py:493-494`)."""

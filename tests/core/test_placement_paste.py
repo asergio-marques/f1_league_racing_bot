@@ -77,7 +77,7 @@ def test_every_line_that_cannot_be_read_is_named_at_once():
     from leaguebot.core.utils.placement_paste import parse_placement_paste
 
     _placements, errors = parse_placement_paste(
-        "<@101>, Pro, Echo\n102, Pro, Echo\n<@103>, Pro\nLewis, Pro, Echo"
+        "<@101>, Pro, Echo\n102, Pro, Echo\n<@103>, Pro\nLiam, Pro, Echo"
     )
 
     assert [error.split(":")[0] for error in errors] == ["Line 2", "Line 3", "Line 4"]

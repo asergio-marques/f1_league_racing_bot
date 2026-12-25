@@ -296,7 +296,7 @@ async def test_a_driver_not_in_the_session_s_results_is_refused(tmp_path):
     pytest.param(False, "**Race**", None, f"<@{STRANGER}>", id="normal-round"),
     pytest.param(True, "**Feature Race**", None, f"<@{STRANGER}>", id="sprint-round"),
     pytest.param(
-        False, "**Race**", "Test Max", f"<@{STRANGER}> (Test Max)", id="test-driver",
+        False, "**Race**", "Test Marco", f"<@{STRANGER}> (Test Marco)", id="test-driver",
     ),
 ])
 async def test_the_refusal_names_the_session_looked_in(tmp_path, is_sprint, named, test_name, who):
@@ -393,8 +393,8 @@ async def test_a_disqualification_is_staged(tmp_path):
 
 @pytest.mark.parametrize("appeals, test_name, named", [
     pytest.param(False, None, f"<@{DRIVER}>", id="penalty-real-driver"),
-    pytest.param(False, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="penalty-test-driver"),
-    pytest.param(True, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="correction-test-driver"),
+    pytest.param(False, "Test Liam", f"<@{DRIVER}> (Test Liam)", id="penalty-test-driver"),
+    pytest.param(True, "Test Liam", f"<@{DRIVER}> (Test Liam)", id="correction-test-driver"),
 ])
 async def test_the_reply_names_what_was_staged(tmp_path, appeals, test_name, named):
     """The prompt is refreshed too, but the steward needs an immediate answer to the form
@@ -740,7 +740,7 @@ _FORM_REFUSALS = [
         case
         for appeals in (False, True)
         for case in (
-            _form_refusal("typed-driver-matching-nobody", appeals, typed_driver="Lewis"),
+            _form_refusal("typed-driver-matching-nobody", appeals, typed_driver="Liam"),
             _form_refusal("driver-not-in-session", appeals, driver=STRANGER),
             _form_refusal("no-seconds", appeals, penalty="0s"),
             _form_refusal("group-mention", appeals, description="@everyone look at turn one"),
@@ -776,7 +776,7 @@ async def test_every_refused_penalty_or_correction_form_is_recorded(tmp_path, ap
     if "description" in typed:
         assert "description" in replied
     if "typed_driver" in typed:
-        assert "no driver" in replied.casefold() and "Lewis" in replied
+        assert "no driver" in replied.casefold() and "Liam" in replied
     reason = replied.splitlines()[0].split(" ", 1)[1]
     title = "Add Correction" if appeals else "Add Penalty"
     (line,) = _lines(interaction)

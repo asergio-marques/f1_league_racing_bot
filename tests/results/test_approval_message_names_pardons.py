@@ -244,7 +244,7 @@ async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_p
     user. The question names one by its test name beside the mention, among the penalties and
     the pardons alike, and a real driver by mention alone (#706)."""
     db_path = await _make_db(tmp_path)
-    await _test_drivers(db_path, {4001: "Test Lewis", 4003: "Test Max"})
+    await _test_drivers(db_path, {4001: "Test Liam", 4003: "Test Marco"})
     state = _state(db_path, pardons=_pardons())
     if penalty:
         state.staged.append(_penalty())
@@ -255,9 +255,9 @@ async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_p
 
     (message,) = channel.sent
     lines = [line.strip() for line in message.split("\n")]
-    assert "- <@4001> (Test Lewis) — **Absence**" in lines
+    assert "- <@4001> (Test Liam) — **Absence**" in lines
     assert "- <@4002> — **No-RSVP**" in lines
-    assert ("1. <@4003> (Test Max) | Race | **+5s**" in lines) is penalty
+    assert ("1. <@4003> (Test Marco) | Race | **+5s**" in lines) is penalty
 
 async def test_the_approval_message_withholds_a_pardons_justification(tmp_path):
     """The justification is for the log channel alone, and this message is posted in the open."""

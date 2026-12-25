@@ -1895,15 +1895,15 @@ async def test_names_are_read_back_by_division():
     from leaguebot.results.services.review import review_posting
 
     ctx = _outcome_context(
-        StepView(review_posting.NAMES, {"division_id": 11}, {"names": {"101": "Lewis"}}, True),
-        StepView(review_posting.NAMES, {"division_id": 12}, {"names": {"201": "Charles"}}, True),
+        StepView(review_posting.NAMES, {"division_id": 11}, {"names": {"101": "Liam"}}, True),
+        StepView(review_posting.NAMES, {"division_id": 12}, {"names": {"201": "Conor"}}, True),
         StepView(review_posting.NAMES, {"division_id": 13}, None, False),
     )
 
-    assert review_posting.display_names(ctx, 12) == {201: "Charles"}
-    assert review_posting.display_names(ctx, 11) == {101: "Lewis"}
+    assert review_posting.display_names(ctx, 12) == {201: "Conor"}
+    assert review_posting.display_names(ctx, 11) == {101: "Liam"}
     assert review_posting.display_names(ctx, 13) is None
-    assert review_posting.display_names(ctx) == {101: "Lewis"}
+    assert review_posting.display_names(ctx) == {101: "Liam"}
 
 
 async def test_a_post_planned_with_its_division_names_it_when_discarded(tmp_path):
@@ -2676,7 +2676,7 @@ async def test_a_picture_whose_upload_is_cut_off_is_posted_as_text_in_the_same_t
 # ---------------------------------------------------------------------------
 
 #: The detail of the one render notice the picture below is drawn with.
-NOTICE_DETAIL = "no `flag` image for “Lewis”"
+NOTICE_DETAIL = "no `flag` image for “Liam”"
 
 
 #: The job that posts each picture.

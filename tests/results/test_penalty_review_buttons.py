@@ -302,11 +302,11 @@ async def test_every_button_refuses_somebody_without_the_tier(monkeypatch, butto
 
 
 async def test_add_penalty_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(tmp_path):
-    """Round 3 (Division 1) is a normal round: Zoe and Max qualified, Max and Bea raced. Alex
+    """Round 3 (Division 1) is a normal round: Zoe and Marco qualified, Marco and Bea raced. Alex
     presses ➕ Add Penalty on its penalty review. The press is answered with the Add Penalty form
     itself, titled "Add Penalty", with no panel asking for the session first and no message
     (#720). Its five fields are, in order, the session, a list reading Qualifying and Race; the
-    driver, a list reading Bea, Max and Zoe, in name order, each valued by their user id; then the
+    driver, a list reading Bea, Marco and Zoe, in name order, each valued by their user id; then the
     value, the description and the justification. The driver names are read from the server's
     member cache, and nobody is fetched from Discord."""
     db_path = os.path.join(str(tmp_path), "add_penalty_press.db")
@@ -675,11 +675,11 @@ async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_pat
 
 @pytest.mark.parametrize("custom_id, reply, logged", [
     pytest.param(
-        "pw_remove_0", f"🗑️ Removed: <@{DRIVER}> (Test Lewis) | +5s",
+        "pw_remove_0", f"🗑️ Removed: <@{DRIVER}> (Test Liam) | +5s",
         f"removed: +5s for <@{DRIVER}>", id="penalty",
     ),
     pytest.param(
-        "pw_pardon_remove_0", f"🗑️ Removed pardon: <@{DRIVER}> (Test Lewis) | Absence",
+        "pw_pardon_remove_0", f"🗑️ Removed pardon: <@{DRIVER}> (Test Liam) | Absence",
         f"removed: Absence pardon for <@{DRIVER}>", id="pardon",
     ),
 ])
@@ -697,7 +697,7 @@ async def test_a_removal_names_a_test_driver_beside_the_mention(
     async with get_connection(state.db_path) as db:
         await db.execute(
             "INSERT INTO driver_profiles (discord_user_id, current_state, "
-            "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, 'Test Lewis')",
+            "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, 'Test Liam')",
             (str(DRIVER),),
         )
         await db.commit()
@@ -711,7 +711,7 @@ async def test_a_removal_names_a_test_driver_beside_the_mention(
     assert reply in _answered(interaction)
     lines = _lines(interaction)
     assert any(logged in line for line in lines)
-    assert not any("Test Lewis" in line for line in lines)
+    assert not any("Test Liam" in line for line in lines)
 
 
 async def test_the_appeals_review_draws_with_more_corrections_than_there_is_room_for():

@@ -231,8 +231,8 @@ async def test_the_earlier_results_stand_until_the_last_session_is_in(tmp_path, 
 async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_results(
     tmp_path, monkeypatch,
 ):
-    """The stored race has Lewis under team 9999, the wrong team that made the manager
-    resubmit. Alex resubmits both sessions with Lewis under ECH: neither paste is refused, and
+    """The stored race has Liam under team 9999, the wrong team that made the manager
+    resubmit. Alex resubmits both sessions with Liam under ECH: neither paste is refused, and
     the swap goes through, since agreement is checked against the resubmission alone."""
     league = await _reviewing(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
@@ -259,7 +259,7 @@ async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_re
 async def test_a_team_disagreement_within_the_resubmission_is_refused(
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
-    """Lewis is a reserve, so no seat pins his team: only the qualifying just typed does, under
+    """Liam is a reserve, so no seat pins his team: only the qualifying just typed does, under
     ECH. The race typed with him under GLF is refused, saying where he was recorded, and only
     the qualifying is held. The refusal names that session as the round does (#720): "in
     Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint round."""

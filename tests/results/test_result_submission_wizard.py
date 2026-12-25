@@ -326,7 +326,7 @@ async def test_the_opening_message_pings_nobody_when_the_manager_role_is_gone(tm
 #
 # These cases run on `ongoing_league`'s league, results on: Pro's round 3 awaits results, its
 # submission open in `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The
-# division's seats, as the paste's validation reads them, are Lewis (101) and Max (102) at
+# division's seats, as the paste's validation reads them, are Liam (101) and Marco (102) at
 # Echo, shorthand ECH. The season scores on "Standard", which gives the race 25 and 18 points
 # and the qualifying's pole 3. Each paste is typed through the results cog and the queue run
 # after it.
@@ -475,7 +475,7 @@ async def test_a_normal_round_is_saved_session_by_session(tmp_path, monkeypatch)
 
 
 async def test_the_drivers_rows_are_written(tmp_path, monkeypatch):
-    """Once both pastes' turns have run, the race holds Lewis first and Max second, and the
+    """Once both pastes' turns have run, the race holds Liam first and Marco second, and the
     qualifying holds both drivers."""
     league = await _paste_league(tmp_path, monkeypatch)
 
@@ -510,8 +510,8 @@ async def test_a_sprint_round_asks_for_all_four_sessions_in_order(tmp_path, monk
 
 
 async def test_points_are_applied_for_each_saved_session(tmp_path, monkeypatch):
-    """Both sessions are scored as they are saved: in the race Lewis has 25 and Max 18, and in
-    the qualifying Lewis's pole has 3."""
+    """Both sessions are scored as they are saved: in the race Liam has 25 and Marco 18, and in
+    the qualifying Liam's pole has 3."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, QUALI_PASTE, RACE_PASTE)
@@ -665,8 +665,8 @@ async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path,
     pytest.param(RACE_PASTE + "\nFL: <@102>", id="last line"),
 ])
 async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race):
-    """The admin pastes the race with a fastest-lap override naming Max, as its first line or as
-    its last: the race is saved with Max as its override."""
+    """The admin pastes the race with a fastest-lap override naming Marco, as its first line or as
+    its last: the race is saved with Marco as its override."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, QUALI_PASTE, race)

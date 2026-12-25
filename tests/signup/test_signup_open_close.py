@@ -750,11 +750,11 @@ async def test_every_in_progress_state_forces_a_confirmation(tmp_path, state):
 
 
 async def test_the_confirmation_counts_and_names_the_drivers(tmp_path):
-    """Under test mode, Lewis (7000) is filling the wizard in and Max (7001) awaits approval, both
+    """Under test mode, Liam (7000) is filling the wizard in and Marco (7001) awaits approval, both
     members of the server, and the fake driver Mock Alpha (7002), no member holding its ID, is
     filling its wizard in. The manager runs `/signup close`. The confirmation says the close will
-    return 2 drivers to Not Signed Up, naming Lewis and Mock Alpha by its test name and never by
-    its ID, and that Max keeps his place."""
+    return 2 drivers to Not Signed Up, naming Liam and Mock Alpha by its test name and never by
+    its ID, and that Marco keeps his place."""
     db_path = await _seed(
         tmp_path,
         signups_open=True,
@@ -769,19 +769,19 @@ async def test_the_confirmation_counts_and_names_the_drivers(tmp_path):
             "WHERE discord_user_id = '7002'"
         )
         await db.commit()
-    lewis, max_ = MagicMock(), MagicMock()
-    lewis.display_name = "Lewis"
-    max_.display_name = "Max"
-    interaction = _interaction(members={7000: lewis, 7001: max_})
+    liam, max_ = MagicMock(), MagicMock()
+    liam.display_name = "Liam"
+    max_.display_name = "Marco"
+    interaction = _interaction(members={7000: liam, 7001: max_})
 
     await _close(await _cog(db_path), interaction)
 
     returned, kept = _replied(interaction).split("keep their place")
     assert "return 2 driver(s) to Not Signed Up" in returned
-    assert "Lewis" in returned
+    assert "Liam" in returned
     assert "Mock Alpha" in returned
     assert "7002" not in returned
-    assert "Max" in kept
+    assert "Marco" in kept
 
 
 async def test_the_confirmation_counts_only_the_drivers_the_close_will_return(tmp_path):
@@ -1023,7 +1023,7 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     line is headed "/signup close (force)", as a close confirmed over drivers still signing up
     always was.
 
-    Kimi (105) and a second driver (107) are still filling in the wizard; manager 77 runs
+    Kevin (105) and a second driver (107) are still filling in the wizard; manager 77 runs
     `/signup close`, presses "🔒 Close signups", and the queue runs the close, which returns both. The
     confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750). The
     close is named "Closing signups" for every line the queue writes of it, as a close asked with

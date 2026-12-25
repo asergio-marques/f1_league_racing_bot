@@ -25,7 +25,7 @@ def _detail(profile_id: int, division_id: int) -> str:
 
 
 async def _mid_season_confirmation(tmp_path, monkeypatch):
-    """`placing_league`'s season placing drivers mid-season: Max at Echo in Pro and Charles at
+    """`placing_league`'s season placing drivers mid-season: Marco at Echo in Pro and Conor at
     Golf in Am not yet committed. The admin presses ✅ Confirm placements on a mid-season
     `/season placements-review`."""
     from tests.support.season_league import placing_league, post_mid_season_review, press_approve
@@ -37,21 +37,21 @@ async def _mid_season_confirmation(tmp_path, monkeypatch):
 
 
 async def _assign_confirmed_at_once(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Echo in Pro. The admin runs
-    `/driver assign` of Lewis to Golf in Am, confirmed at once."""
+    """The season is ongoing; Liam holds a committed seat at Echo in Pro. The admin runs
+    `/driver assign` of Liam to Golf in Am, confirmed at once."""
     from tests.core.test_driver_assign import _ask_assign
     from tests.core.test_driver_move import _ongoing
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
 
     league = await _ongoing(tmp_path)
     _record(league)
-    await _ask_assign(league, LEWIS)
+    await _ask_assign(league, LIAM)
     return league
 
 
 async def _assign_left_uncommitted(tmp_path, _monkeypatch):
-    """The season is ongoing with placements open; Valtteri was approved and never placed. The
-    admin runs `/driver assign` of Valtteri to Golf in Am, which places him uncommitted."""
+    """The season is ongoing with placements open; Victor was approved and never placed. The
+    admin runs `/driver assign` of Victor to Golf in Am, which places him uncommitted."""
     from tests.core.test_driver_assign import _ask_assign, _placing
     from tests.core.test_driver_assign_bulk import _placements_open_mid_season
 
@@ -63,8 +63,8 @@ async def _assign_left_uncommitted(tmp_path, _monkeypatch):
 
 
 async def _assign_bulk_mixed(tmp_path, _monkeypatch):
-    """The season is ongoing with placements open; Lewis holds a committed seat at Echo in Pro
-    and Valtteri none. The admin pastes Valtteri into Delta in Pro, placed uncommitted, and Lewis
+    """The season is ongoing with placements open; Liam holds a committed seat at Echo in Pro
+    and Victor none. The admin pastes Victor into Delta in Pro, placed uncommitted, and Liam
     into Kilo in Am, confirmed at once."""
     from tests.core.test_driver_assign_bulk import _paste, _placements_open_mid_season, _placing_bulk
 
@@ -76,27 +76,27 @@ async def _assign_bulk_mixed(tmp_path, _monkeypatch):
 
 
 async def _move_to_another_division(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Echo in Pro. The admin runs
-    `/driver move` of Lewis from Pro into Golf in Am."""
+    """The season is ongoing; Liam holds a committed seat at Echo in Pro. The admin runs
+    `/driver move` of Liam from Pro into Golf in Am."""
     from tests.core.test_driver_move import _ask_move, _ongoing
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
 
     league = await _ongoing(tmp_path)
     _record(league)
-    await _ask_move(league, LEWIS)
+    await _ask_move(league, LIAM)
     return league
 
 
 async def _move_within_a_division(tmp_path, _monkeypatch):
-    """The season is ongoing; Lewis holds a committed seat at Echo in Pro, and Delta in Pro a
-    free seat. The admin runs `/driver move` of Lewis from Pro into Delta in Pro."""
+    """The season is ongoing; Liam holds a committed seat at Echo in Pro, and Delta in Pro a
+    free seat. The admin runs `/driver move` of Liam from Pro into Delta in Pro."""
     from tests.core.test_driver_assign import _ongoing_delta
     from tests.core.test_driver_move import _ask_move
-    from tests.support.season_league import LEWIS
+    from tests.support.season_league import LIAM
 
     league = await _ongoing_delta(tmp_path)
     _record(league)
-    await _ask_move(league, LEWIS, "Pro", "Delta", "Pro")
+    await _ask_move(league, LIAM, "Pro", "Delta", "Pro")
     return league
 
 
@@ -157,7 +157,7 @@ async def test_a_save_that_seats_a_driver_hands_the_hook_the_seats_it_committed(
     tmp_path, monkeypatch, arrange, header, seats: list[tuple[int, int]] | None,
 ):
     """Season 3 (id 7) has Pro (21) and Am (22); a driver's profile id is their Discord id less
-    60 (Lewis 41, Max 42, Charles 43, Valtteri 46). A recording part stands in for a module's,
+    60 (Liam 41, Marco 42, Conor 43, Victor 46). A recording part stands in for a module's,
     signed up to the hook the bot declares. The change is asked as each case says and the queue
     runs it.
 

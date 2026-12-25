@@ -14,9 +14,9 @@ with nothing saved; once a league admin discards the stopped job, the reply says
 removed and to run the command again.
 
 These run on `season_league`'s league: season 3 in Placements, test mode on, Golf (full name
-"Golf GP") in Am holding Charles, a real driver, in its first seat and the fake drivers
+"Golf GP") in Am holding Conor, a real driver, in its first seat and the fake drivers
 Mock Alpha and Mock Beta in its second and third, and Echo in Pro the fake driver Mock Gamma in
-its third, beside Lewis and Max.
+its third, beside Liam and Marco.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import pytest
 from leaguebot.core.cogs import test_mode_cog
 from tests.support.change_queue import change_rows, member, run_queue, step_rows, stopped_job
 from tests.support.season_league import (
-    AM, CHARLES, ECHO, LEWIS, MAX, GOLF, PRO, SEASON_ID, SEASON_NUMBER, season_league,
+    AM, CONOR, ECHO, LIAM, MARCO, GOLF, PRO, SEASON_ID, SEASON_NUMBER, season_league,
 )
 from tests.support.settings_league import audit_rows, last_said, said, unruled
 from tests.support.settings_league import interaction as member_asks
@@ -108,7 +108,7 @@ async def _seat_fake(league, user_id, name, team, seat, division) -> None:
 @pytest.fixture
 async def league(tmp_path):
     """`season_league`'s season in Placements under test mode, Mock Alpha and Mock Beta fake
-    drivers at Golf in Am beside Charles, Mock Gamma at Echo in Pro beside Lewis and Max;
+    drivers at Golf in Am beside Conor, Mock Gamma at Echo in Pro beside Liam and Marco;
     `cog` is the test-mode cog on its bot."""
     built = await season_league(tmp_path, test_mode=True)
     for fake in _FAKES:
@@ -139,7 +139,7 @@ async def _drivers(league) -> list[str]:
 
 
 #: Every driver the league holds before the clear.
-_EVERYONE = [str(LEWIS), str(MAX), str(CHARLES), ALPHA, BETA, GAMMA]
+_EVERYONE = [str(LIAM), str(MARCO), str(CONOR), ALPHA, BETA, GAMMA]
 
 
 def _watch_deletions(league) -> list[list[int]]:
@@ -234,14 +234,14 @@ async def _alpha_confirmed_in_a_finished_season(league) -> None:
 async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanwhile):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha and Mock Beta
-    fake drivers at Golf in Am beside Charles, a real driver, and Mock Gamma a fake driver at
+    fake drivers at Golf in Am beside Conor, a real driver, and Mock Gamma a fake driver at
     Echo in Pro; their Am seats are not confirmed, and neither has signed up or raced. Where
     Mock Alpha is kept from an earlier test season, now completed, they held a confirmed seat
     there, which is that season's record and not a seat they hold now, so the clear is not
     refused for it. Admin (77) runs `/test-mode roster clear` of Am. They are answered at once
     with the queue's acknowledgement, "Clearing the fake drivers from **Am**", naming its first
     job, and nothing is written until the queue runs the change, of kind `core.test_roster_clear`.
-    Once it has, Mock Alpha and Mock Beta are gone, and Charles, Lewis, Max and Mock Gamma, in
+    Once it has, Mock Alpha and Mock Beta are gone, and Conor, Liam, Marco and Mock Gamma, in
     another division, stand; one `TEST_DRIVER_REMOVED` audit entry for each driver removed, in
     the order they were added, by Admin, on Am, stamped with the queue's clock, records the
     driver, id, team's full name and division, each unset after, and no nationality, a fake
@@ -267,7 +267,7 @@ async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanw
     assert handed == []
     await run_queue(league.bot)
 
-    assert await _drivers(league) == [str(LEWIS), str(MAX), str(CHARLES), GAMMA]
+    assert await _drivers(league) == [str(LIAM), str(MARCO), str(CONOR), GAMMA]
     assert handed == [removed]
     entries = [
         {"driver": "Mock Alpha", "user_id": ALPHA, "team": "Golf GP", "division": "Am"},
@@ -292,9 +292,9 @@ async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanw
 async def test_a_division_with_no_fake_driver_changes_nothing(league):
     """An ordinary answer rather than a failure: a maintainer who cleared it a minute ago is not
     shown an error for doing it twice. The season is in Placements under test mode, Am holding
-    Charles, a real driver, and no fake driver, Mock Gamma a fake driver in Pro. Admin (77) runs
+    Conor, a real driver, and no fake driver, Mock Gamma a fake driver in Pro. Admin (77) runs
     `/test-mode roster clear` of Am, and the queue runs whatever it was asked. Admin is told "No
-    fake drivers found in **Am**."; every driver stands, Charles and Mock Gamma among them;
+    fake drivers found in **Am**."; every driver stands, Conor and Mock Gamma among them;
     nothing is audited; the log channel takes one line naming Admin and the command and saying
     nothing changed, as a line saying the roster was cleared would misdescribe the database; and
     the queue is not stopped."""
@@ -316,7 +316,7 @@ async def test_a_division_with_no_fake_driver_changes_nothing(league):
     await run_queue(league.bot)
 
     assert last_said(interaction) == "ℹ️ No fake drivers found in **Am**."
-    assert await _drivers(league) == [str(LEWIS), str(MAX), str(CHARLES), GAMMA]
+    assert await _drivers(league) == [str(LIAM), str(MARCO), str(CONOR), GAMMA]
     assert await audit_rows(league.db_path) == []
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster clear | Nothing changed\n"
@@ -558,7 +558,7 @@ async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league)
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
     season is in Placements under test mode, Mock Alpha and Mock Beta fake drivers at Golf in
-    Am beside Charles, Mock Gamma at Echo in Pro. Admin (77) runs `/test-mode roster clear` of
+    Am beside Conor, Mock Gamma at Echo in Pro. Admin (77) runs `/test-mode roster clear` of
     Am and is acknowledged; before the queue runs it, they run it again, the same. The second is
     refused at once, seen by them alone, in the queue's words ("... has already been asked for
     and has not started yet, so it was not asked for again."), and the log channel takes that
@@ -580,7 +580,7 @@ async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league)
     assert len(await change_rows(league.db_path)) == 1
     await run_queue(league.bot)
 
-    assert await _drivers(league) == [str(LEWIS), str(MAX), str(CHARLES), GAMMA]
+    assert await _drivers(league) == [str(LIAM), str(MARCO), str(CONOR), GAMMA]
     assert [row["change_type"] for row in await audit_rows(league.db_path)] == [_AUDIT_TYPE] * 2
     refusal, success = _lines(league)
     assert refusal == (

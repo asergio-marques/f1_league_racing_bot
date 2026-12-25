@@ -55,10 +55,10 @@ from tests.support.review_league import (
     DIVISION_ID,
     HEADING,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     NOW,
     OLD_RESULTS,
     OTHER_DIVISION_ID,
@@ -96,7 +96,7 @@ KIND = "results.reports.approve"
 
 def _payload(*, staged: Any = None, pardons: Any = (), prompt: int = PROMPT,
              approval: int | None = None) -> dict[str, Any]:
-    staged = [penalty(LEWIS), penalty(MAX)] if staged is None else staged
+    staged = [penalty(LIAM), penalty(MARCO)] if staged is None else staged
     return {
         "round_id": ROUND_ID,
         "division_id": DIVISION_ID,
@@ -154,7 +154,7 @@ async def test_a_stop_before_the_save_leaves_nothing_applied_and_the_approval_ru
     await run_until_done(league, "names")
 
     assert await penalty_records(league.db_path) == []
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 0
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 0
     assert await round_status(league.db_path) == "AWAITING_REPORT_VERDICTS"
 
     await restart_queue(league.bot)
@@ -162,8 +162,8 @@ async def test_a_stop_before_the_save_leaves_nothing_applied_and_the_approval_ru
 
     assert len(await penalty_records(league.db_path)) == 2
     race = await race_rows(league.db_path)
-    assert race[LEWIS]["postrace_time_penalties_ms"] == 5000
-    assert race[MAX]["postrace_time_penalties_ms"] == 5000
+    assert race[LIAM]["postrace_time_penalties_ms"] == 5000
+    assert race[MARCO]["postrace_time_penalties_ms"] == 5000
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
@@ -183,7 +183,7 @@ async def test_a_stop_part_way_through_the_reposts_finishes_them_and_announces_e
     sent = league.sent_to(VERDICTS_CHANNEL)
     assert verdict_headings(league) == sent[:1]
     assert len(sent) == 3
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 5000
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 5000
 
 
 async def test_a_penalty_approval_posts_one_banner_across_its_verdicts_and_its_sanctions(
@@ -193,7 +193,7 @@ async def test_a_penalty_approval_posts_one_banner_across_its_verdicts_and_its_s
     sanctions as it heads the verdicts. Each later job reads the heading back from its row, so a
     restart between two verdicts posts no second one."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_until_done(league, "announce_verdict")
 
@@ -204,7 +204,7 @@ async def test_a_penalty_approval_posts_one_banner_across_its_verdicts_and_its_s
     sent = league.sent_to(VERDICTS_CHANNEL)
     assert verdict_headings(league) == sent[:1]
     assert len(sent) == 3
-    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MAX_PROFILE)]
+    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MARCO_PROFILE)]
     banners = await one(
         league.db_path, "SELECT COUNT(*) FROM verdict_banner_messages WHERE round_id = ?",
         ROUND_ID,
@@ -219,14 +219,14 @@ async def test_a_penalty_approval_posts_one_banner_across_its_verdicts_and_its_s
 async def test_a_restart_between_the_attendance_sheet_and_the_sanctions_posts_one_sheet_and_sanctions_each_once(
     tmp_path,
 ):
-    """Lewis and Max are each over the autoreserve threshold in Pro. The approval stops just
+    """Liam and Marco are each over the autoreserve threshold in Pro. The approval stops just
     after Pro's attendance sheet is posted, before either sanction, and the bot restarts. Once
     the queue runs, the sheet before the sanctions is not posted again: Pro's sheet is posted
     twice in all, once before the sanctions and once after them, and each driver is sanctioned
     and announced once."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_until_done(league, "attendance_sheet")
     assert league.attendance._calls("apply_sanction") == []
@@ -239,33 +239,33 @@ async def test_a_restart_between_the_attendance_sheet_and_the_sanctions_posts_on
         DIVISION_ID, DIVISION_ID,
     ]
     assert league.attendance._calls("apply_sanction") == [
-        ("apply_sanction", LEWIS_PROFILE), ("apply_sanction", MAX_PROFILE),
+        ("apply_sanction", LIAM_PROFILE), ("apply_sanction", MARCO_PROFILE),
     ]
     assert sorted(league.attendance._calls("announce_sanction")) == [
-        ("announce_sanction", LEWIS_PROFILE), ("announce_sanction", MAX_PROFILE),
+        ("announce_sanction", LIAM_PROFILE), ("announce_sanction", MARCO_PROFILE),
     ]
 
 
 async def test_a_restart_between_two_sanctions_applies_each_once(tmp_path):
-    """Lewis and Max are each over the autoreserve threshold in Pro. The approval stops just
-    after Lewis's sanction is applied, before Max's, and the bot restarts. Once the queue runs,
-    Lewis is not sanctioned again, Max is sanctioned once, and each is announced once."""
+    """Liam and Marco are each over the autoreserve threshold in Pro. The approval stops just
+    after Liam's sanction is applied, before Marco's, and the bot restarts. Once the queue runs,
+    Liam is not sanctioned again, Marco is sanctioned once, and each is announced once."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_until_done(league, "apply_sanction")
-    assert league.attendance._calls("apply_sanction") == [("apply_sanction", LEWIS_PROFILE)]
+    assert league.attendance._calls("apply_sanction") == [("apply_sanction", LIAM_PROFILE)]
 
     await restart_queue(league.bot)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     assert league.attendance._calls("apply_sanction") == [
-        ("apply_sanction", LEWIS_PROFILE), ("apply_sanction", MAX_PROFILE),
+        ("apply_sanction", LIAM_PROFILE), ("apply_sanction", MARCO_PROFILE),
     ]
     assert sorted(league.attendance._calls("announce_sanction")) == [
-        ("announce_sanction", LEWIS_PROFILE), ("announce_sanction", MAX_PROFILE),
+        ("announce_sanction", LIAM_PROFILE), ("announce_sanction", MARCO_PROFILE),
     ]
 
 
@@ -297,7 +297,7 @@ async def test_penalties_and_attendance_are_saved_in_one_save(tmp_path):
 
     assert await stopped_at(league) == "apply"
     assert await penalty_records(league.db_path) == []
-    assert (await race_rows(league.db_path))[LEWIS]["postrace_time_penalties_ms"] == 0
+    assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 0
     assert await round_status(league.db_path) == "AWAITING_REPORT_VERDICTS"
 
     league.attendance.record_fails = None
@@ -314,14 +314,14 @@ async def test_the_snapshots_of_this_round_and_every_later_one_are_saved_with_th
     league = await review_league(tmp_path)
     async with get_connection(league.db_path) as db:
         # The Feature Race's "Standard" scale, so the penalty really moves the points:
-        # without one, the points are left as seeded (25 to Lewis, 18 to Max).
+        # without one, the points are left as seeded (25 to Liam, 18 to Marco).
         await db.executemany(
             "INSERT INTO season_points_entries (season_id, config_name, session_type, "
             "position, points) VALUES (?, 'Standard', 'FEATURE_RACE', ?, ?)",
             [(SEASON_ID, 1, 25), (SEASON_ID, 2, 18)],
         )
         await db.commit()
-    await _approve(league, staged=[penalty(LEWIS, seconds=30)])
+    await _approve(league, staged=[penalty(LIAM, seconds=30)])
     await run_until_done(league, "apply")
 
     async with get_connection(league.db_path) as db:
@@ -332,7 +332,7 @@ async def test_the_snapshots_of_this_round_and_every_later_one_are_saved_with_th
         rows = [tuple(row) for row in await cursor.fetchall()]
     for round_id in (ROUND_ID, LATER_ROUND_ID):
         leaders = [driver for rid, driver, position in rows if rid == round_id and position == 1]
-        assert leaders == [MAX], f"round {round_id}'s standings were not recomputed in the save"
+        assert leaders == [MARCO], f"round {round_id}'s standings were not recomputed in the save"
 
 
 # ---------------------------------------------------------------------------
@@ -351,8 +351,8 @@ async def test_a_session_whose_points_cannot_be_recalculated_stops_the_queue_and
     assert await stopped_at(league) == "apply"
     assert await penalty_records(league.db_path) == []
     race = await race_rows(league.db_path)
-    assert race[LEWIS]["postrace_time_penalties_ms"] == 0
-    assert race[LEWIS]["points_awarded"] == 25
+    assert race[LIAM]["postrace_time_penalties_ms"] == 0
+    assert race[LIAM]["points_awarded"] == 25
     assert await round_status(league.db_path) == "AWAITING_REPORT_VERDICTS"
     assert league.sent_to(RESULTS_CHANNEL) == []
 
@@ -382,8 +382,8 @@ async def test_a_session_with_no_points_configuration_is_skipped_not_failed(tmp_
     assert await stopped_at(league) is None
     scored.assert_not_awaited()
     race = await race_rows(league.db_path)
-    assert race[LEWIS]["postrace_time_penalties_ms"] == 5000
-    assert race[LEWIS]["points_awarded"] == 25
+    assert race[LIAM]["postrace_time_penalties_ms"] == 5000
+    assert race[LIAM]["points_awarded"] == 25
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
@@ -417,7 +417,7 @@ async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions
     tmp_path,
 ):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.sheet_fails = [StepFailedOnDiscord("Missing Access")]
     interaction = await _approve(league)
     await run_queue(league.bot)
@@ -429,7 +429,7 @@ async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert ("apply_sanction", MAX_PROFILE) in league.attendance.calls
+    assert ("apply_sanction", MARCO_PROFILE) in league.attendance.calls
     reply = updated_reply(interaction)
     assert "attendance sheet" in reply.lower()
     assert "/attendance sync" in reply
@@ -490,7 +490,7 @@ async def test_the_sheet_after_a_review_replaces_the_old_one_by_a_delete_job(
             )
         await db.commit()
 
-    await _approve(league, staged=[penalty(LEWIS)])
+    await _approve(league, staged=[penalty(LIAM)])
     await run_until_done(league, "attendance_sheet")
 
     [new] = league.sent_to(sheet_channel)
@@ -596,7 +596,7 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     league = await review_league(tmp_path)
     # The heading over the verdicts goes out, so that the verdict is the job that stops.
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content != HEADING
-    interaction = await _approve(league, staged=[penalty(LEWIS)])
+    interaction = await _approve(league, staged=[penalty(LIAM)])
     await run_queue(league.bot)
     assert await stopped_at(league) == "announce_verdict"
 
@@ -605,7 +605,7 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     assert await stopped_at(league) is None
     assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
     reply = updated_reply(interaction)
-    assert "Lewis" in reply or f"<@{LEWIS}>" in reply
+    assert "Liam" in reply or f"<@{LIAM}>" in reply
     assert "verdict" in reply.lower()
     assert "post" in reply.lower()
     assert (await penalty_records(league.db_path))[0]["announcement_message_id"] is None
@@ -752,12 +752,12 @@ async def test_a_discarded_batch_notice_is_named_and_the_republication_goes_ahea
 async def test_each_driver_over_a_threshold_is_sanctioned_and_announced_in_jobs_of_their_own(
     tmp_path,
 ):
-    """Lewis and Max are each owed an autoreserve in Pro. Alex approves round 3's reports: each
+    """Liam and Marco are each owed an autoreserve in Pro. Alex approves round 3's reports: each
     driver's sanction is saved, their roles changed and their card posted, each a job of its own,
     and Pro's lineup is posted once."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_queue(league.bot)
 
@@ -766,13 +766,13 @@ async def test_each_driver_over_a_threshold_is_sanctioned_and_announced_in_jobs_
     assert len([row for row in steps if row["name"] == "apply_sanction"]) == 2
     assert len([row for row in steps if row["name"] == "announce_sanction"]) == 2
     assert [c for c in league.attendance.calls if c[0] == "apply_sanction"] == [
-        ("apply_sanction", LEWIS_PROFILE), ("apply_sanction", MAX_PROFILE),
+        ("apply_sanction", LIAM_PROFILE), ("apply_sanction", MARCO_PROFILE),
     ]
     assert len(league.attendance._calls("announce_sanction")) == 2
     assert league.attendance._calls("refresh_lineup") == [("refresh_lineup", DIVISION_ID)]
     assert len([row for row in steps if row["name"] == "sanction_roles"]) == 2
     assert league.attendance.role_changes == [
-        (LEWIS_PROFILE, [5502], [5503]), (MAX_PROFILE, [5502], [5503]),
+        (LIAM_PROFILE, [5502], [5503]), (MARCO_PROFILE, [5502], [5503]),
     ]
 
 
@@ -787,13 +787,13 @@ async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions
 ):
     """Results spec, report approval: the verdicts first, then the attendance sheet, each
     sanction and the lineups and sheets it changes, then the results and standings, so that they
-    show the seats as the sanctions leave them, and the appeals prompt last. Max is owed an
-    autoreserve in Pro. Alex approves round 3's reports, a penalty each for Lewis and Max: both
-    verdicts go before Pro's first sheet, and every job posting the tables comes after Max's
+    show the seats as the sanctions leave them, and the appeals prompt last. Marco is owed an
+    autoreserve in Pro. Alex approves round 3's reports, a penalty each for Liam and Marco: both
+    verdicts go before Pro's first sheet, and every job posting the tables comes after Marco's
     sanction, Pro's lineup and the sheet drawn after the sanction. The verdicts channel reads the
-    heading, the two verdicts, then Max's card, and the appeals prompt follows the tables."""
+    heading, the two verdicts, then Marco's card, and the appeals prompt follows the tables."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     _cards_posted_for_real(league)
     await _approve(league)
     await run_queue(league.bot)
@@ -803,7 +803,7 @@ async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions
     tables = [i for i, row in enumerate(steps) if row["name"] in _TABLE_JOBS]
     verdicts = _named(steps, "announce_verdict")
     sheets = _named(steps, "attendance_sheet")
-    [sanction] = _named(steps, "apply_sanction", MAX_PROFILE)
+    [sanction] = _named(steps, "apply_sanction", MARCO_PROFILE)
     [lineup] = _named(steps, "refresh_lineup")
     assert tables and len(verdicts) == 2 and len(sheets) == 2
     assert max(verdicts) < min(sheets)
@@ -828,7 +828,7 @@ async def test_an_approval_whose_cascade_reaches_a_later_round_heads_its_sanctio
     tmp_path,
 ):
     """Round 3's reports are approved while round 4 is already final, its verdicts standing
-    under a banner of its own. The attendance cascade carries the totals to round 4, where Max
+    under a banner of its own. The attendance cascade carries the totals to round 4, where Marco
     is over a threshold, but his sanction follows round 3's verdicts: its card goes beneath the
     banner posted for them, and round 4's banner is left as it was. The double's announcement
     posts the card as the real hook does, through `announce_sanction`, beneath the banner of the
@@ -844,7 +844,7 @@ async def test_an_approval_whose_cascade_reaches_a_later_round_heads_its_sanctio
             (LATER_ROUND_ID, str(VERDICTS_CHANNEL), str(LATER_BANNER)),
         )
         await db.commit()
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     headed_by: list[int] = []
     recorded = league.attendance.announce_sanction
 
@@ -854,9 +854,9 @@ async def test_an_approval_whose_cascade_reaches_a_later_round_heads_its_sanctio
         await recorded(round_id, division_id, owed, as_text=as_text)
         await verdict_announcement_service.announce_sanction(
             league.bot, AwaitedHook(), league.db_path, round_id, owed["driver_user_id"],
-            "Max",
+            "Marco",
             *sanction_card_texts(
-                owed["sanction"], f"<@{owed['driver_user_id']}> (Max)", 10
+                owed["sanction"], f"<@{owed['driver_user_id']}> (Marco)", 10
             ), drawing=league.bot.image_drawing, as_text=as_text,
         )
 
@@ -913,22 +913,22 @@ def _cards_posted_for_real(league: ReviewLeague) -> None:
 async def test_a_sanction_card_s_own_heading_discord_refuses_stops_the_queue_until_discarded(
     tmp_path,
 ):
-    """A clean round: no penalty applied, so no verdict and no heading over verdicts, but Lewis
-    and Max are over a threshold. Their cards are headed by a job of its own, planned once the
+    """A clean round: no penalty applied, so no verdict and no heading over verdicts, but Liam
+    and Marco are over a threshold. Their cards are headed by a job of its own, planned once the
     first sanction applies, and where the verdicts channel refuses the written heading the queue
     stops there, no card posted ahead of it (owner, 2026-10-06, "Yes, it stops too"). Once a
     league admin discards it, both cards go out beneath none, no second heading is tried, and the
     reply and the approval's line name the heading as not posted."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
     _cards_posted_for_real(league)
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content == HEADING
     interaction = await _approve(league, staged=[])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "announce_heading"
-    assert LEWIS_PROFILE in league.attendance.applied
+    assert LIAM_PROFILE in league.attendance.applied
     assert league.sent_to(VERDICTS_CHANNEL) == []
     assert league.attendance._calls("announce_sanction") == []
 
@@ -941,8 +941,8 @@ async def test_a_sanction_card_s_own_heading_discord_refuses_stops_the_queue_unt
     assert verdict_headings(league) == []
     cards = league.sent_to(VERDICTS_CHANNEL)
     assert len(cards) == 2
-    assert f"<@{LEWIS}>" in (league.channel(VERDICTS_CHANNEL).messages[cards[0]].content or "")
-    assert f"<@{MAX}>" in (league.channel(VERDICTS_CHANNEL).messages[cards[1]].content or "")
+    assert f"<@{LIAM}>" in (league.channel(VERDICTS_CHANNEL).messages[cards[0]].content or "")
+    assert f"<@{MARCO}>" in (league.channel(VERDICTS_CHANNEL).messages[cards[1]].content or "")
     steps = await step_rows(league.db_path)
     assert len([row for row in steps if row["name"] == "announce_heading"]) == 1
     assert await one(league.db_path, "SELECT COUNT(*) FROM verdict_banner_messages") == 0
@@ -959,8 +959,8 @@ async def test_a_sanction_card_s_own_heading_is_posted_once_and_recorded(tmp_pat
     """A clean round with two drivers over a threshold: one heading goes up, ahead of both
     cards, and is recorded as heading the round's sanctions, so a replay keeps it."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
     _cards_posted_for_real(league)
     await _approve(league, staged=[])
     await run_queue(league.bot)
@@ -982,11 +982,11 @@ async def test_a_sanction_card_s_own_heading_is_posted_once_and_recorded(tmp_pat
 
 async def test_a_sanction_card_after_a_discarded_verdicts_heading_stands_beneath_none(tmp_path):
     """This approval announces verdicts, and their heading is discarded: the verdicts go out
-    beneath none. Max's sanction then applies, and its card goes out beneath none too, as the
+    beneath none. Marco's sanction then applies, and its card goes out beneath none too, as the
     verdicts do: one heading per approval, so a discarded one is not raised again over the cards.
     No second heading is planned, and none is posted."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     _cards_posted_for_real(league)
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content == HEADING
     await _approve(league)
@@ -998,8 +998,8 @@ async def test_a_sanction_card_after_a_discarded_verdicts_heading_stands_beneath
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert MAX_PROFILE in league.attendance.applied
-    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MAX_PROFILE)]
+    assert MARCO_PROFILE in league.attendance.applied
+    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MARCO_PROFILE)]
     assert verdict_headings(league) == []
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 3, "two verdicts and the card, no heading"
     steps = await step_rows(league.db_path)
@@ -1021,14 +1021,14 @@ def _named(steps: list[dict[str, Any]], name: str, profile: int | None = None) -
 
 
 async def test_a_sanction_card_s_heading_is_planned_by_the_first_sanction_that_applies(tmp_path):
-    """A clean round, Lewis and Max over a threshold. Lewis's sanction does not apply and is
-    discarded; Max's applies. The one heading is planned by Max's `apply_sanction`, after it and
+    """A clean round, Liam and Marco over a threshold. Liam's sanction does not apply and is
+    discarded; Marco's applies. The one heading is planned by Marco's `apply_sanction`, after it and
     ahead of his card, not when the sanctions are planned: a heading planned there would stand
     ahead of a sanction that might never apply."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {LEWIS_PROFILE: ValueError("Pro has no reserve team")}
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {LIAM_PROFILE: ValueError("Pro has no reserve team")}
     _cards_posted_for_real(league)
     await _approve(league, staged=[])
     await run_queue(league.bot)
@@ -1042,33 +1042,33 @@ async def test_a_sanction_card_s_heading_is_planned_by_the_first_sanction_that_a
     assert await stopped_at(league) is None
     steps = await step_rows(league.db_path)
     [heading] = _named(steps, "announce_heading")
-    [applied] = _named(steps, "apply_sanction", MAX_PROFILE)
-    [card] = _named(steps, "announce_sanction", MAX_PROFILE)
+    [applied] = _named(steps, "apply_sanction", MARCO_PROFILE)
+    [card] = _named(steps, "announce_sanction", MARCO_PROFILE)
     assert applied < heading < card
     sent = league.sent_to(VERDICTS_CHANNEL)
     assert verdict_headings(league) == sent[:1]
-    assert len(sent) == 2, "the heading and Max's card"
+    assert len(sent) == 2, "the heading and Marco's card"
 
 
 async def test_no_sanction_card_heading_is_planned_where_no_sanction_applies(tmp_path):
-    """A clean round, Lewis and Max over a threshold. Lewis's sanction does not apply and is
-    discarded, and Max's is dropped, `/attendance sync` having sanctioned him meanwhile. No
+    """A clean round, Liam and Marco over a threshold. Liam's sanction does not apply and is
+    discarded, and Marco's is dropped, `/attendance sync` having sanctioned him meanwhile. No
     sanction of this approval applied, so no card follows and no heading is planned."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {LEWIS_PROFILE: ValueError("Pro has no reserve team")}
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {LIAM_PROFILE: ValueError("Pro has no reserve team")}
     _cards_posted_for_real(league)
     await _approve(league, staged=[])
     await run_queue(league.bot)
     assert await stopped_at(league) == "apply_sanction"
 
-    league.attendance.applied.add(MAX_PROFILE)  # `/attendance sync` sanctioned Max meanwhile
+    league.attendance.applied.add(MARCO_PROFILE)  # `/attendance sync` sanctioned Marco meanwhile
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
     steps = await step_rows(league.db_path)
-    [max_apply] = _named(steps, "apply_sanction", MAX_PROFILE)
+    [max_apply] = _named(steps, "apply_sanction", MARCO_PROFILE)
     assert (steps[max_apply]["result"] or {}).get("dropped") is True
     assert _named(steps, "announce_heading") == []
     assert league.sent_to(VERDICTS_CHANNEL) == []
@@ -1077,20 +1077,20 @@ async def test_no_sanction_card_heading_is_planned_where_no_sanction_applies(tmp
 async def test_a_sanction_card_s_heading_retried_after_attendance_is_turned_off_is_dropped(
     tmp_path,
 ):
-    """A clean round with Max over a threshold: his sanction applies and its heading is planned,
+    """A clean round with Marco over a threshold: his sanction applies and its heading is planned,
     but the verdicts channel has been deleted and the heading stops the queue. While it is
     stopped, a league admin turns attendance off, which the queue does not carry, and then the
     channel is set again. On Retry the heading is no longer due, since the card it would head is
     attendance's and attendance posts nothing while it is off: it is dropped, and nothing is
     posted in the verdicts channel, so no heading stands over no card."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     _cards_posted_for_real(league)
     verdicts = league.channels.pop(VERDICTS_CHANNEL)
     await _approve(league, staged=[])
     await run_queue(league.bot)
     assert await stopped_at(league) == "announce_heading"
-    assert MAX_PROFILE in league.attendance.applied
+    assert MARCO_PROFILE in league.attendance.applied
 
     await league.switch_attendance(False)
     league.channels[VERDICTS_CHANNEL] = verdicts
@@ -1106,13 +1106,13 @@ async def test_a_sanction_card_s_heading_retried_after_attendance_is_turned_off_
 
 
 def _apply_ctx(league: ReviewLeague) -> Any:
-    """A job's context for Max's autoreserve in Pro, on a round with no banner recorded."""
+    """A job's context for Marco's autoreserve in Pro, on a round with no banner recorded."""
     ctx = MagicMock()
     ctx.db_path = league.db_path
     ctx.steps = ()
     ctx.tries = 0
     ctx.step_payload = {"round_id": ROUND_ID, "division_id": DIVISION_ID, "division": "Pro",
-                        "candidate": candidate(MAX_PROFILE, MAX),
+                        "candidate": candidate(MARCO_PROFILE, MARCO),
                         "hint": "Repair the cause, then run `/attendance sync`."}
     return ctx
 
@@ -1120,12 +1120,12 @@ def _apply_ctx(league: ReviewLeague) -> Any:
 @pytest.mark.parametrize("applied, then", [
     (None, []),
     ({"line": "ATTENDANCE_AUTORESERVE | x",
-      "roles": {"user_id": MAX, "revoke": [5502], "grant": [5503]}},
+      "roles": {"user_id": MARCO, "revoke": [5502], "grant": [5503]}},
      ["sanction_roles", "announce_heading"]),
     ({"line": "ATTENDANCE_AUTORESERVE | x", "roles": None}, ["announce_heading"]),
 ])
 async def test_a_sanction_the_hook_did_not_apply_plans_no_heading(tmp_path, applied, then):
-    """Max's autoreserve is saved on the save the queue opens. The hook answers
+    """Marco's autoreserve is saved on the save the queue opens. The hook answers
     `apply_sanction_on` with None only where attendance is off and nothing was applied: no role
     job and no card follow, so the job plans nothing. Where it applied, on a clean round with no
     banner recorded, the job plans the role change the hook named, then the heading over the
@@ -1149,7 +1149,7 @@ async def test_a_sanction_the_hook_did_not_apply_plans_no_heading(tmp_path, appl
 async def test_a_fault_working_out_the_cards_heading_rolls_the_sanction_back(
     tmp_path, monkeypatch,
 ):
-    """Max's autoreserve is saved on the save the queue opens, the hook writing it on that save,
+    """Marco's autoreserve is saved on the save the queue opens, the hook writing it on that save,
     and reading the round's banners for the cards' heading then fails. The job fails having
     committed nothing, so the save is rolled back whole and the sanction is not applied: on Retry
     it is still owed, and its card is not lost."""
@@ -1237,7 +1237,7 @@ async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_
     begin at all"). The command names round 3, the round approved, and not round 4, at which a
     sync applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.candidates_fail = RuntimeError("database is locked")
     interaction = await _approve(league)
     await run_queue(league.bot)
@@ -1258,15 +1258,15 @@ async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_
 
 async def test_a_sanction_that_does_not_apply_stops_the_queue(tmp_path):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {MAX_PROFILE: ValueError("Pro has no reserve team")}
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {MARCO_PROFILE: ValueError("Pro has no reserve team")}
     await _approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "apply_sanction"
     assert league.attendance._calls("announce_sanction") == []
     notice = league.log()
-    assert str(MAX) in notice, "the stop notice does not name the driver"
+    assert str(MARCO) in notice, "the stop notice does not name the driver"
     assert "reserve" in notice.lower(), "the stop notice does not name the sanction"
     assert "/attendance sync" not in notice, (
         "sync was named while the bot still tries the sanction"
@@ -1277,9 +1277,9 @@ async def test_a_discarded_sanction_is_named_with_attendance_sync_and_the_others
     tmp_path,
 ):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {LEWIS_PROFILE: ValueError("Pro has no reserve team")}
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {LIAM_PROFILE: ValueError("Pro has no reserve team")}
     interaction = await _approve(league)
     await run_queue(league.bot)
     assert await stopped_at(league) == "apply_sanction"
@@ -1287,29 +1287,29 @@ async def test_a_discarded_sanction_is_named_with_attendance_sync_and_the_others
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert MAX_PROFILE in league.attendance.applied
-    assert LEWIS_PROFILE not in league.attendance.applied
+    assert MARCO_PROFILE in league.attendance.applied
+    assert LIAM_PROFILE not in league.attendance.applied
     reply = updated_reply(interaction)
-    assert "Lewis" in reply or f"<@{LEWIS}>" in reply
+    assert "Liam" in reply or f"<@{LIAM}>" in reply
     assert "/attendance sync" in reply
     assert "/attendance sync" in league.log()
 
 
 async def test_a_retried_sanction_run_applies_only_what_is_owed(tmp_path):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS),
-                                    candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {MAX_PROFILE: ValueError("Discord refused the role change")}
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM),
+                                    candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.apply_fails = {MARCO_PROFILE: ValueError("Discord refused the role change")}
     await _approve(league)
     await run_queue(league.bot)
     assert await stopped_at(league) == "apply_sanction"
 
-    league.attendance.applied.add(MAX_PROFILE)  # `/attendance sync` sanctioned Max meanwhile
+    league.attendance.applied.add(MARCO_PROFILE)  # `/attendance sync` sanctioned Marco meanwhile
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
     applied = [c[1] for c in league.attendance.calls if c[0] == "apply_sanction"]
-    assert applied == [LEWIS_PROFILE, MAX_PROFILE], "a sanction no longer owed was applied again"
+    assert applied == [LIAM_PROFILE, MARCO_PROFILE], "a sanction no longer owed was applied again"
 
 
 # ---------------------------------------------------------------------------
@@ -1318,69 +1318,69 @@ async def test_a_retried_sanction_run_applies_only_what_is_owed(tmp_path):
 
 
 async def test_a_sanction_s_roles_are_a_job_of_their_own_between_its_save_and_its_card(tmp_path):
-    """Max is owed an autoreserve in Pro. Alex approves round 3's reports: Max's sanction is saved
+    """Marco is owed an autoreserve in Pro. Alex approves round 3's reports: Marco's sanction is saved
     by one job, his roles are changed by the next (his team's role taken, the Reserve team's
     given), and only then is his card posted (attendance spec :184)."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     steps = await step_rows(league.db_path)
-    [saved] = _named(steps, "apply_sanction", MAX_PROFILE)
-    [roles] = _named(steps, "sanction_roles", MAX_PROFILE)
-    [card] = _named(steps, "announce_sanction", MAX_PROFILE)
+    [saved] = _named(steps, "apply_sanction", MARCO_PROFILE)
+    [roles] = _named(steps, "sanction_roles", MARCO_PROFILE)
+    [card] = _named(steps, "announce_sanction", MARCO_PROFILE)
     assert saved < roles < card
-    assert league.attendance.role_changes == [(MAX_PROFILE, [5502], [5503])]
+    assert league.attendance.role_changes == [(MARCO_PROFILE, [5502], [5503])]
 
 
 async def test_a_role_change_discord_refuses_stops_the_queue_with_the_sanction_saved_and_its_card_waiting(
     tmp_path,
 ):
-    """Max is owed an autoreserve in Pro, and Discord refuses his role change. The queue stops at
+    """Marco is owed an autoreserve in Pro, and Discord refuses his role change. The queue stops at
     the role job, named in its notice; his sanction stands saved and his card is not posted. A
     league manager presses Retry: his roles are changed and his card posted, and he is
     sanctioned once."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.roles_fails = {
-        MAX_PROFILE: StepFailedOnDiscord("Discord refused the role change"),
+        MARCO_PROFILE: StepFailedOnDiscord("Discord refused the role change"),
     }
     await _approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "sanction_roles"
-    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MAX_PROFILE)]
+    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
     assert league.attendance._calls("announce_sanction") == []
     # The log channel wraps every mention in code, so that it names without notifying.
-    assert f"changing `<@{MAX}>`'s roles for their autoreserve in **Pro**" in league.log()
+    assert f"changing `<@{MARCO}>`'s roles for their autoreserve in **Pro**" in league.log()
 
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert league.attendance.role_changes == [(MAX_PROFILE, [5502], [5503])] * 2
-    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MAX_PROFILE)]
-    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MAX_PROFILE)]
+    assert league.attendance.role_changes == [(MARCO_PROFILE, [5502], [5503])] * 2
+    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
+    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MARCO_PROFILE)]
 
 
 #: What the reply and the log name for each sanction whose role job a league admin discarded.
 ROLES_NOT_TAKEN = (
-    f"⚠️ The autosack of <@{LEWIS}> was applied but their roles were not taken back. "
+    f"⚠️ The autosack of <@{LIAM}> was applied but their roles were not taken back. "
     "Take <@&5501> and <@&5502> from them by hand."
 )
 ROLES_NOT_CHANGED = (
-    f"⚠️ The autoreserve of <@{MAX}> was applied but their roles were not changed. "
+    f"⚠️ The autoreserve of <@{MARCO}> was applied but their roles were not changed. "
     "Take <@&5502> from them and give them <@&5503> by hand."
 )
 #: The same, as the log channel writes them: every mention wrapped in code, naming without
 #: notifying. A reply is not rewritten, and keeps them bare.
 ROLES_NOT_TAKEN_LOGGED = (
-    f"⚠️ The autosack of `<@{LEWIS}>` was applied but their roles were not taken back. "
+    f"⚠️ The autosack of `<@{LIAM}>` was applied but their roles were not taken back. "
     "Take `<@&5501>` and `<@&5502>` from them by hand."
 )
 ROLES_NOT_CHANGED_LOGGED = (
-    f"⚠️ The autoreserve of `<@{MAX}>` was applied but their roles were not changed. "
+    f"⚠️ The autoreserve of `<@{MARCO}>` was applied but their roles were not changed. "
     "Take `<@&5502>` from them and give them `<@&5503>` by hand."
 )
 
@@ -1388,15 +1388,15 @@ ROLES_NOT_CHANGED_LOGGED = (
 async def test_a_discarded_role_change_names_the_roles_to_change_by_hand_and_the_card_still_posts(
     tmp_path,
 ):
-    """Lewis is owed an autosack and Max an autoreserve in Pro, and Discord refuses both role
+    """Liam is owed an autosack and Marco an autoreserve in Pro, and Discord refuses both role
     changes. A league admin discards each role job as it stops the queue. Both sanctions stand,
     both cards are posted, and the reply and the log name, for each driver, the roles to take or
     give by hand, as role mentions: bare in the reply, wrapped in code in the log."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS, "AUTOSACK"),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM, "AUTOSACK"),
+                                    candidate(MARCO_PROFILE, MARCO)]
     refused = StepFailedOnDiscord("Discord refused the role change")
-    league.attendance.roles_fails = {LEWIS_PROFILE: refused, MAX_PROFILE: refused}
+    league.attendance.roles_fails = {LIAM_PROFILE: refused, MARCO_PROFILE: refused}
     interaction = await _approve(league)
     await run_queue(league.bot)
     stops = []
@@ -1406,12 +1406,12 @@ async def test_a_discarded_role_change_names_the_roles_to_change_by_hand_and_the
                       if "The queue is stopped at job #" in line][-1])
         await discard_job(league.bot)
 
-    assert any(f"taking back `<@{LEWIS}>`'s roles for their autosack" in stop for stop in stops), (
-        "the stop on Lewis's role job does not name it"
+    assert any(f"taking back `<@{LIAM}>`'s roles for their autosack" in stop for stop in stops), (
+        "the stop on Liam's role job does not name it"
     )
     assert await stopped_at(league) is None
     assert sorted(league.attendance._calls("announce_sanction")) == [
-        ("announce_sanction", LEWIS_PROFILE), ("announce_sanction", MAX_PROFILE),
+        ("announce_sanction", LIAM_PROFILE), ("announce_sanction", MARCO_PROFILE),
     ]
     reply = updated_reply(interaction)
     for line in (ROLES_NOT_TAKEN, ROLES_NOT_CHANGED):
@@ -1421,37 +1421,37 @@ async def test_a_discarded_role_change_names_the_roles_to_change_by_hand_and_the
 
 
 async def test_an_autoreserve_is_checked_before_it_is_saved(tmp_path):
-    """Lewis is owed an autosack and Max an autoreserve in Pro. Alex approves round 3's reports:
-    Max's move to the Reserve team is checked by a job of its own ahead of the job that saves it;
-    Lewis's autosack has no check."""
+    """Liam is owed an autosack and Marco an autoreserve in Pro. Alex approves round 3's reports:
+    Marco's move to the Reserve team is checked by a job of its own ahead of the job that saves it;
+    Liam's autosack has no check."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(LEWIS_PROFILE, LEWIS, "AUTOSACK"),
-                                    candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM, "AUTOSACK"),
+                                    candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     steps = await step_rows(league.db_path)
-    [checked] = _named(steps, "check_sanction", MAX_PROFILE)
-    [saved] = _named(steps, "apply_sanction", MAX_PROFILE)
+    [checked] = _named(steps, "check_sanction", MARCO_PROFILE)
+    [saved] = _named(steps, "apply_sanction", MARCO_PROFILE)
     assert checked < saved
-    assert _named(steps, "check_sanction", LEWIS_PROFILE) == []
-    assert league.attendance.checks == [MAX_PROFILE]
+    assert _named(steps, "check_sanction", LIAM_PROFILE) == []
+    assert league.attendance.checks == [MARCO_PROFILE]
 
 
 async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with_attendance_sync(
     tmp_path,
 ):
-    """Max is owed an autoreserve in Pro on the approval of round 3's reports, round 4, the
+    """Marco is owed an autoreserve in Pro on the approval of round 3's reports, round 4, the
     division's last round, being already final; its check finds Pro has no Reserve team, stopping
-    the queue at the check. A league admin discards it: Max is not sanctioned, no role is changed
+    the queue at the check. A league admin discards it: Marco is not sanctioned, no role is changed
     and no card posted, and the reply and the log say his autoreserve was not applied, naming
     `/attendance sync division:Pro round:3`, the round approved, and not round 4, at which a sync
     applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.check_fails = {
-        MAX_PROFILE: StepFailedOnDiscord("Pro has no Reserve team"),
+        MARCO_PROFILE: StepFailedOnDiscord("Pro has no Reserve team"),
     }
     interaction = await _approve(league)
     await run_queue(league.bot)
@@ -1464,42 +1464,42 @@ async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with
     assert league.attendance.role_changes == []
     assert league.attendance._calls("announce_sanction") == []
     reply = updated_reply(interaction)
-    assert f"The autoreserve of <@{MAX}> was not applied" in reply
+    assert f"The autoreserve of <@{MARCO}> was not applied" in reply
     assert "`/attendance sync division:Pro round:3`" in reply
     # The log channel wraps the mention in code, so that it names without notifying.
-    assert f"The autoreserve of `<@{MAX}>` was not applied" in league.log()
+    assert f"The autoreserve of `<@{MARCO}>` was not applied" in league.log()
     assert "`/attendance sync division:Pro round:3`" in league.log()
 
 
 async def test_a_test_driver_s_sanction_plans_no_role_job(tmp_path):
-    """Max, a test driver with no roles to change, is owed an autoreserve in Pro. Alex approves
+    """Marco, a test driver with no roles to change, is owed an autoreserve in Pro. Alex approves
     round 3's reports: his sanction is saved and his card posted, and no role job is planned."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
-    league.attendance.no_roles = {MAX_PROFILE}
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
+    league.attendance.no_roles = {MARCO_PROFILE}
     await _approve(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     steps = await step_rows(league.db_path)
-    assert _named(steps, "check_sanction", MAX_PROFILE), "the autoreserve was not checked"
-    assert _named(steps, "sanction_roles", MAX_PROFILE) == []
+    assert _named(steps, "check_sanction", MARCO_PROFILE), "the autoreserve was not checked"
+    assert _named(steps, "sanction_roles", MARCO_PROFILE) == []
     assert league.attendance.role_changes == []
-    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MAX_PROFILE)]
+    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MARCO_PROFILE)]
 
 
 async def test_a_restart_between_a_sanction_s_save_and_its_roles_changes_the_roles_from_the_job(
     tmp_path,
 ):
-    """Max is owed an autoreserve in Pro. The approval stops just after his sanction is saved,
+    """Marco is owed an autoreserve in Pro. The approval stops just after his sanction is saved,
     before his roles are changed, and the bot restarts. Once the queue runs, his roles are changed
     from the role job, as the save named them, his card is posted once and he is not sanctioned
     again."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)
     await run_until_done(league, "apply_sanction")
-    assert _named(await step_rows(league.db_path), "sanction_roles", MAX_PROFILE), (
+    assert _named(await step_rows(league.db_path), "sanction_roles", MARCO_PROFILE), (
         "the save planned no role job"
     )
     assert league.attendance.role_changes == []
@@ -1508,9 +1508,9 @@ async def test_a_restart_between_a_sanction_s_save_and_its_roles_changes_the_rol
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
-    assert league.attendance.role_changes == [(MAX_PROFILE, [5502], [5503])]
-    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MAX_PROFILE)]
-    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MAX_PROFILE)]
+    assert league.attendance.role_changes == [(MARCO_PROFILE, [5502], [5503])]
+    assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
+    assert league.attendance._calls("announce_sanction") == [("announce_sanction", MARCO_PROFILE)]
 
 
 #: Round 5 of the other division (Am), final, where its attendance totals were last recorded.
@@ -1523,13 +1523,13 @@ OTHER_ROUND_ID = 25
     "unscored",
 ])
 async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(tmp_path, case):
-    """Max, over the autosack threshold, also sat in division 12 (Am); Lewis is owed an
+    """Marco, over the autosack threshold, also sat in division 12 (Am); Liam is owed an
     autoreserve in Pro alone. Pro's sheet is posted before the sanctions and again after them,
-    and Am's is posted again once Max is sacked, drawn as at Am's own latest scored round
+    and Am's is posted again once Marco is sacked, drawn as at Am's own latest scored round
     (round 5), not at the round the sack was decided at, whose number means nothing there.
 
-    Where Max's sack is discarded, Am's sheet is not posted: its only change was his, though
-    Lewis's sanction applied and Pro's sheet is posted again. Where Am has no scored round of its
+    Where Marco's sack is discarded, Am's sheet is not posted: its only change was his, though
+    Liam's sanction applied and Pro's sheet is posted again. Where Am has no scored round of its
     own, it has no sheet yet, so none is planned: two sheets, not three (owner, 2026-10-06)."""
     league = await review_league(tmp_path, attendance=True)
     if case != "unscored":
@@ -1543,15 +1543,15 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
                 "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, 4, 'FULL_TIME')",
-                (OTHER_ROUND_ID, OTHER_DIVISION_ID, MAX_PROFILE),
+                (OTHER_ROUND_ID, OTHER_DIVISION_ID, MARCO_PROFILE),
             )
             await db.commit()
     league.attendance.candidates = [
-        candidate(LEWIS_PROFILE, LEWIS),
-        candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
+        candidate(LIAM_PROFILE, LIAM),
+        candidate(MARCO_PROFILE, MARCO, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
     ]
     if case == "discarded":
-        league.attendance.apply_fails = {MAX_PROFILE: ValueError("Discord refused the sack")}
+        league.attendance.apply_fails = {MARCO_PROFILE: ValueError("Discord refused the sack")}
     drawn: list[tuple[int, int]] = []
     recorded = league.attendance.post_sheet
 
@@ -1583,7 +1583,7 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
 
 
 async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
-    """Max, over the autosack threshold, also sat in division 12 (Am), whose round 5 is final but
+    """Marco, over the autosack threshold, also sat in division 12 (Am), whose round 5 is final but
     holds no recorded attendance total in the database. Attendance's share of the review answers
     that Am's latest scored round is round 5. Approving the reports asks attendance once, for
     Am, and Am's sheet is posted again as at round 5."""
@@ -1597,7 +1597,7 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
         )
         await db.commit()
     league.attendance.candidates = [
-        candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
+        candidate(MARCO_PROFILE, MARCO, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
     ]
     league.attendance.latest_scored_round = AsyncMock(return_value=OTHER_ROUND_ID)
     drawn: list[tuple[int, int]] = []
@@ -1621,9 +1621,9 @@ async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but
     tmp_path,
 ):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.announce_fails = {
-        MAX_PROFILE: StepFailedOnDiscord("Missing Access"),
+        MARCO_PROFILE: StepFailedOnDiscord("Missing Access"),
     }
     interaction = await _approve(league)
     await run_queue(league.bot)
@@ -1632,9 +1632,9 @@ async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert MAX_PROFILE in league.attendance.applied, "the sanction itself was undone"
+    assert MARCO_PROFILE in league.attendance.applied, "the sanction itself was undone"
     reply = updated_reply(interaction)
-    assert "Max" in reply or f"<@{MAX}>" in reply
+    assert "Marco" in reply or f"<@{MARCO}>" in reply
     assert "applied" in reply.lower()
     assert "not announced" in reply.lower()
     assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
@@ -1644,7 +1644,7 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
     tmp_path,
 ):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.lineup_fails = [StepFailedOnDiscord("Missing Access")]
     interaction = await _approve(league)
     await run_queue(league.bot)
@@ -1653,7 +1653,7 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert MAX_PROFILE in league.attendance.applied
+    assert MARCO_PROFILE in league.attendance.applied
     reply = updated_reply(interaction)
     assert "lineup" in reply.lower()
     assert "next change" in reply.lower()
@@ -1661,11 +1661,11 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
 
 
 async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
-    """Max is owed an autoreserve; Discord refuses Pro's lineup once. The queue stops at
+    """Marco is owed an autoreserve; Discord refuses Pro's lineup once. The queue stops at
     `refresh_lineup`, and Retry asks for the lineup as text, as any job tried again does
     (Constitution XIV, rule 8)."""
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.lineup_fails = [StepFailedOnDiscord("Missing Access")]
     await _approve(league)
     await run_queue(league.bot)
@@ -1677,9 +1677,9 @@ async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
     assert league.attendance.lineup_as_text == [False, True]
 
 
-async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
+async def _liam_owed_an_autoreserve(league: ReviewLeague) -> None:
     """Division 11 sets an autoreserve threshold of one point and has a Reserve team with a free
-    seat, the Reserve team holding a role. Lewis, in the seat of team 3001, raced round 4, the last final round and so where the
+    seat, the Reserve team holding a role. Liam, in the seat of team 3001, raced round 4, the last final round and so where the
     division's totals stand, without an RSVP, which puts him on the threshold. Round 5 is still
     to run, so round 4 is not the division's last round."""
     await reserve_team_has_a_role(league.db_path)
@@ -1689,12 +1689,12 @@ async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (3001, 1, ?)",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id) VALUES (?, 1, ?, ?)",
-            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+            (LIAM_PROFILE, DIVISION_ID, seat.lastrowid),
         )
         reserve = await db.execute(
             "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
@@ -1708,16 +1708,16 @@ async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
-            (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+            (LATER_ROUND_ID, DIVISION_ID, LIAM_PROFILE),
         )
         await db.commit()
 
 
 async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
     """Attendance is on, with its real hook and the real placement service (roles not the
-    subject, so granted and revoked by doubles). Lewis is owed an autoreserve in Pro, whose old
+    subject, so granted and revoked by doubles). Liam is owed an autoreserve in Pro, whose old
     lineup 9099 stands in 9098, the channel it was posted in. Alex approves round 3's reports:
-    Lewis is moved to Pro's Reserve team, and Pro's lineup is posted once, by the review's own
+    Liam is moved to Pro's Reserve team, and Pro's lineup is posted once, by the review's own
     job, not by the move as well (core spec: "posted once"); one `delete_message` job then
     deletes 9099 from 9098."""
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
@@ -1745,7 +1745,7 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
         return AttendanceAfterReview(bot, placement, roles=roles, lineups=poster)
 
     league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
-    await _lewis_owed_an_autoreserve(league)
+    await _liam_owed_an_autoreserve(league)
     # Pro's attendance channel is set, as a missing one now stops the queue at the sheet.
     league.channels[707] = channel(707, league.events)
     league.channels[707].guild = league.guild
@@ -1763,7 +1763,7 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
     set_user(league.bot, MagicMock(id=9000))
     league.bot.user.__str__.return_value = "LeagueBot"
 
-    await _approve(league, staged=[penalty(LEWIS)])
+    await _approve(league, staged=[penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
@@ -1772,8 +1772,8 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
         "SELECT ti.is_reserve FROM driver_season_assignments dsa "
         "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
         "JOIN team_instances ti ON ti.id = ts.team_instance_id "
-        "WHERE dsa.driver_profile_id = ?", LEWIS_PROFILE,
-    ) == 1, "Lewis was not moved to the Reserve team"
+        "WHERE dsa.driver_profile_id = ?", LIAM_PROFILE,
+    ) == 1, "Liam was not moved to the Reserve team"
     [poster] = posters
     posted = [call.args[1] for call in poster._refresh_lineup_post.await_args_list]
     assert posted == [DIVISION_ID]
@@ -1786,9 +1786,9 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
 async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total(tmp_path):
     """Attendance is on, with its real hook and the real placement service. Pro's autoreserve
     threshold is two points and each penalty one. Round 4 is already final and round 5 still to
-    run; Lewis raced round 3 and round 4 without an RSVP, a point each. Alex approves round 3's
-    reports after round 4: round 4's stored total for Lewis counts round 3's point as well as
-    its own, two, and so Lewis, whom round 3 takes to the limit before the division's last
+    run; Liam raced round 3 and round 4 without an RSVP, a point each. Alex approves round 3's
+    reports after round 4: round 4's stored total for Liam counts round 3's point as well as
+    its own, two, and so Liam, whom round 3 takes to the limit before the division's last
     round, is moved to Pro's Reserve team."""
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
     from leaguebot.core.services.drivers.lineup_posting import LineupPosted, LineupPoster
@@ -1811,7 +1811,7 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
         return AttendanceAfterReview(bot, placement, roles=roles, lineups=poster)
 
     league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
-    await _lewis_owed_an_autoreserve(league)
+    await _liam_owed_an_autoreserve(league)
     league.channels[707] = channel(707, league.events)
     league.channels[707].guild = league.guild
     async with get_connection(league.db_path) as db:
@@ -1819,7 +1819,7 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
-            (ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+            (ROUND_ID, DIVISION_ID, LIAM_PROFILE),
         )
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
@@ -1830,22 +1830,22 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
     set_user(league.bot, MagicMock(id=9000))
     league.bot.user.__str__.return_value = "LeagueBot"
 
-    await _approve(league, staged=[penalty(LEWIS)])
+    await _approve(league, staged=[penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     assert await one(
         league.db_path,
         "SELECT total_points_after FROM driver_round_attendance "
-        "WHERE round_id = ? AND driver_profile_id = ?", LATER_ROUND_ID, LEWIS_PROFILE,
+        "WHERE round_id = ? AND driver_profile_id = ?", LATER_ROUND_ID, LIAM_PROFILE,
     ) == 2, "round 4's total left out round 3's point"
     assert await one(
         league.db_path,
         "SELECT ti.is_reserve FROM driver_season_assignments dsa "
         "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
         "JOIN team_instances ti ON ti.id = ts.team_instance_id "
-        "WHERE dsa.driver_profile_id = ?", LEWIS_PROFILE,
-    ) == 1, "Lewis was not moved to the Reserve team"
+        "WHERE dsa.driver_profile_id = ?", LIAM_PROFILE,
+    ) == 1, "Liam was not moved to the Reserve team"
 
 
 @pytest.mark.parametrize("case", [
@@ -1853,17 +1853,17 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
     "discarded",
 ])
 async def test_an_autosack_s_other_division_has_its_lineup_posted_as_a_job(tmp_path, case):
-    """Max, over the autosack threshold, also sat in division 12 (Am). Once his sack applies, his
+    """Marco, over the autosack threshold, also sat in division 12 (Am). Once his sack applies, his
     division's and team's roles are taken back by a job of its own, and the review posts the
     lineup of Pro and of Am, each as a job of its own, since the sack itself no longer posts them.
     Where his sack is discarded, nothing changed in either division: no role is changed and
     neither lineup is posted."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [
-        candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
+        candidate(MARCO_PROFILE, MARCO, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
     ]
     if case == "discarded":
-        league.attendance.apply_fails = {MAX_PROFILE: ValueError("Discord refused the sack")}
+        league.attendance.apply_fails = {MARCO_PROFILE: ValueError("Discord refused the sack")}
     await _approve(league)
     await run_queue(league.bot)
     if case == "discarded":
@@ -1877,7 +1877,7 @@ async def test_an_autosack_s_other_division_has_its_lineup_posted_as_a_job(tmp_p
             ("refresh_lineup", DIVISION_ID), ("refresh_lineup", OTHER_DIVISION_ID),
         ]
         assert len(lineups) == 2
-        assert league.attendance.role_changes == [(MAX_PROFILE, [5501, 5502], [])]
+        assert league.attendance.role_changes == [(MARCO_PROFILE, [5501, 5502], [])]
     else:
         assert league.attendance._calls("refresh_lineup") == []
         assert league.attendance.role_changes == []
@@ -2033,9 +2033,9 @@ async def test_the_manager_is_told_the_approval_is_under_way_and_then_its_outcom
 
 
 async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(tmp_path):
-    """Alex approves round 3's reports with 5-second penalties staged on Lewis and Max in the
+    """Alex approves round 3's reports with 5-second penalties staged on Liam and Marco in the
     Feature Race. The log entry names the round and the penalties; its old= and new= list each
-    driver once, with the championship total, and the Feature Race beneath it by name, Lewis's
+    driver once, with the championship total, and the Feature Race beneath it by name, Liam's
     post-race penalty reading 0 seconds before and 5 after (#704)."""
     league = await review_league(tmp_path)
     await _approve(league)
@@ -2052,7 +2052,7 @@ async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(t
     assert "AWAITING_APPEAL_VERDICTS" in line
     before, after = logged_drivers(line)
     for drivers in (before, after):
-        assert [driver["driver_user_id"] for driver in drivers] == [LEWIS, MAX]
+        assert [driver["driver_user_id"] for driver in drivers] == [LIAM, MARCO]
         for driver in drivers:
             assert set(driver) == {"driver_user_id", "total_points", "sessions"}
             assert [s["session_type"] for s in driver["sessions"]] == ["FEATURE_RACE"]
@@ -2136,7 +2136,7 @@ async def test_the_appeals_prompt_id_is_saved(tmp_path):
 
 async def test_attendance_switched_off_before_its_jobs_drops_them(tmp_path):
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     interaction = await _approve(league)
     await run_until_done(league, "apply")
     assert len(league.attendance._calls("record_on")) == 1
@@ -2157,7 +2157,7 @@ async def test_the_save_awaits_nothing_but_its_connection(tmp_path):
     await run_until_done(league, "names")
 
     names = [row for row in await step_rows(league.db_path) if row["name"] == "names"][0]
-    assert "Lewis" in str(names["result"]) and "Max" in str(names["result"])
+    assert "Liam" in str(names["result"]) and "Marco" in str(names["result"])
 
     asked = AssertionError("the save asked Discord for a name")
     league.guild.get_member = MagicMock(side_effect=asked)
@@ -2213,7 +2213,7 @@ async def test_the_appeals_prompt_is_posted_on_the_round_s_lane(tmp_path):
 # ---------------------------------------------------------------------------
 
 async def test_approve_is_refused_while_a_staging_is_in_hand(tmp_path):
-    """Round 3's lane is stopped, so the penalty for Lewis Alex has just added is still waiting
+    """Round 3's lane is stopped, so the penalty for Liam Alex has just added is still waiting
     to be shown on the prompt. Alex presses Approve on the review: it is refused at the press,
     telling him a change to the review is still being shown and to press Approve once it appears;
     nothing is applied and round 3 still awaits its report verdicts."""

@@ -11,7 +11,7 @@ and, where it cannot be posted at all, a job like any other that stops the queue
 retried or discarded, a discarded heading letting the verdicts go out beneath none (decided with
 the owner at Gate 2, 2026-10-05, overruling a best-effort heading).
 
-The league is `tests.support.review_league`'s: round 3 of division 11 (Pro), Lewis (101) its Feature
+The league is `tests.support.review_league`'s: round 3 of division 11 (Pro), Liam (101) its Feature
 Race winner, image generation off unless `drawn` switches the verdict graphic on. The approvals are
 asked as the review's controls ask them.
 """
@@ -51,10 +51,10 @@ from tests.support.review_league import (
     DIVISION_ID,
     HEADING,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     NOW,
     PROMPT,
     ROUND_ID,
@@ -126,11 +126,11 @@ async def _approve_appeals(league: ReviewLeague, staged: list[StagedPenalty]) ->
 
 
 def _verdicts(league: ReviewLeague) -> list[str]:
-    """What the verdicts channel was sent that names Lewis, in order."""
+    """What the verdicts channel was sent that names Liam, in order."""
     channel = league.channel(VERDICTS_CHANNEL)
     return [
         channel.messages[mid].content for mid in league.sent_to(VERDICTS_CHANNEL)
-        if f"<@{LEWIS}>" in (channel.messages[mid].content or "")
+        if f"<@{LIAM}>" in (channel.messages[mid].content or "")
     ]
 
 
@@ -179,22 +179,22 @@ def drawn(monkeypatch: Any, tmp_path: Any) -> list[dict[str, Any]]:
 async def test_a_report_verdict_names_the_round_the_driver_the_penalty_and_the_incident(
     tmp_path,
 ):
-    """Alex approves a five-second penalty for Lewis in round 3. The verdict names the round,
-    Lewis, the penalty and the incident, and may notify the members it mentions, never
+    """Alex approves a five-second penalty for Liam in round 3. The verdict names the round,
+    Liam, the penalty and the incident, and may notify the members it mentions, never
     @everyone nor a role."""
     league = await review_league(tmp_path)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     [verdict] = _verdicts(league)
     assert verdict.startswith("**Season 1 Pro Round 3")
-    assert f"**Driver**: <@{LEWIS}>" in verdict
+    assert f"**Driver**: <@{LIAM}>" in verdict
     assert f"**Penalty**: {describe_penalty('TIME', 5)}" in verdict
     assert "**Description**: Corner cutting" in verdict
     assert "**Justification**: Turn 4, lap 12" in verdict
     [sent] = [call for call in league.channel(VERDICTS_CHANNEL).send.await_args_list
-              if f"<@{LEWIS}>" in (call.args[0] if call.args else "")]
+              if f"<@{LIAM}>" in (call.args[0] if call.args else "")]
     assert notified(sent.kwargs.get("allowed_mentions")) == {
         "everyone": False, "users": "any", "roles": set()
     }
@@ -203,7 +203,7 @@ async def test_a_report_verdict_names_the_round_the_driver_the_penalty_and_the_i
 async def test_no_further_action_is_announced_as_no_penalty(tmp_path):
     """Never "Disqualified", and never a number of seconds (#138)."""
     league = await review_league(tmp_path)
-    await _approve_reports(league, [_nfa(LEWIS)])
+    await _approve_reports(league, [_nfa(LIAM)])
     await run_queue(league.bot)
 
     [verdict] = _verdicts(league)
@@ -214,7 +214,7 @@ async def test_no_further_action_is_announced_as_no_penalty(tmp_path):
 
 async def test_an_appeal_of_no_further_action_is_announced_as_no_penalty(tmp_path):
     league = await _appeals_league(tmp_path)
-    await _approve_appeals(league, [_nfa(LEWIS)])
+    await _approve_appeals(league, [_nfa(LIAM)])
     await run_queue(league.bot)
 
     [verdict] = _verdicts(league)
@@ -227,23 +227,23 @@ CURRENT_ACCOUNT = 31337
 
 async def test_a_verdict_on_a_result_under_a_past_account_names_the_current_one(tmp_path):
     """Core specification, driver accounts: everything posted from then on names the driver by
-    their current account. Lewis's result stands under 101; his profile has since moved to
+    their current account. Liam's result stands under 101; his profile has since moved to
     31337."""
     league = await review_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute(
             "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
-            (str(CURRENT_ACCOUNT), LEWIS_PROFILE),
+            (str(CURRENT_ACCOUNT), LIAM_PROFILE),
         )
         await db.commit()
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     channel = league.channel(VERDICTS_CHANNEL)
     sent = [channel.messages[mid].content or "" for mid in league.sent_to(VERDICTS_CHANNEL)]
     assert [content for content in sent if f"<@{CURRENT_ACCOUNT}>" in content]
-    assert not [content for content in sent if f"<@{LEWIS}>" in content]
+    assert not [content for content in sent if f"<@{LIAM}>" in content]
 
 
 # ---------------------------------------------------------------------------
@@ -253,18 +253,18 @@ async def test_a_verdict_on_a_result_under_a_past_account_names_the_current_one(
 
 async def test_a_report_verdict_is_drawn_under_the_driver_s_server_name(tmp_path, drawn):
     league = await review_league(tmp_path)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
-    assert [item["driver_name"] for item in drawn] == ["Lewis"]
+    assert [item["driver_name"] for item in drawn] == ["Liam"]
 
 
 async def test_an_appeal_verdict_is_drawn_under_the_driver_s_server_name(tmp_path, drawn):
     league = await _appeals_league(tmp_path)
-    await _approve_appeals(league, [penalty(LEWIS, seconds=-5)])
+    await _approve_appeals(league, [penalty(LIAM, seconds=-5)])
     await run_queue(league.bot)
 
-    assert [item["driver_name"] for item in drawn] == ["Lewis"]
+    assert [item["driver_name"] for item in drawn] == ["Liam"]
 
 
 async def test_a_driver_the_server_no_longer_knows_is_drawn_under_their_signup_name(
@@ -278,14 +278,14 @@ async def test_a_driver_the_server_no_longer_knows_is_drawn_under_their_signup_n
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO signup_records (created_at, discord_user_id, discord_username, server_display_name) "
-            "VALUES ('2026-01-01T00:00:00+00:00', ?, 'lewis44', 'Signed Up Lewis')",
-            (str(LEWIS),),
+            "VALUES ('2026-01-01T00:00:00+00:00', ?, 'liam44', 'Signed Up Liam')",
+            (str(LIAM),),
         )
         await db.commit()
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
-    assert [item["driver_name"] for item in drawn] == ["Signed Up Lewis"]
+    assert [item["driver_name"] for item in drawn] == ["Signed Up Liam"]
 
 
 async def test_a_test_driver_is_drawn_under_its_test_name(tmp_path, drawn):
@@ -298,20 +298,20 @@ async def test_a_test_driver_is_drawn_under_its_test_name(tmp_path, drawn):
     )
     async with get_connection(league.db_path) as db:
         await db.execute(
-            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Lewis' "
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Liam' "
             "WHERE id = ?",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.commit()
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
-    assert [item["driver_name"] for item in drawn] == ["Test Lewis"]
+    assert [item["driver_name"] for item in drawn] == ["Test Liam"]
 
 
 async def test_no_further_action_is_drawn_as_no_penalty(tmp_path, drawn):
     league = await review_league(tmp_path)
-    await _approve_reports(league, [_nfa(LEWIS)])
+    await _approve_reports(league, [_nfa(LIAM)])
     await run_queue(league.bot)
 
     assert [item["penalty_description"] for item in drawn] == [NO_FURTHER_ACTION]
@@ -322,8 +322,8 @@ async def test_no_further_action_is_drawn_as_no_penalty(tmp_path, drawn):
 # ---------------------------------------------------------------------------
 
 
-async def _lewis_stands_in(league: ReviewLeague) -> None:
-    """Lewis is seated in the Reserve team and drove round 3 for team 3001, `IND` by its shorthand
+async def _liam_stands_in(league: ReviewLeague) -> None:
+    """Liam is seated in the Reserve team and drove round 3 for team 3001, `IND` by its shorthand
     and India Motorsport by its full name, in its Feature Qualifying as in its Feature
     Race."""
     async with get_connection(league.db_path) as db:
@@ -339,12 +339,12 @@ async def _lewis_stands_in(league: ReviewLeague) -> None:
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (?, 1, ?)",
-            (reserve.lastrowid, LEWIS_PROFILE),
+            (reserve.lastrowid, LIAM_PROFILE),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id) VALUES (?, 1, ?, ?)",
-            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+            (LIAM_PROFILE, DIVISION_ID, seat.lastrowid),
         )
         qualifying = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
@@ -355,7 +355,7 @@ async def _lewis_stands_in(league: ReviewLeague) -> None:
             "INSERT INTO qualifying_session_results (session_result_id, driver_user_id, "
             "team_instance_id, finishing_position, best_lap, driver_profile_id) "
             "VALUES (?, ?, 3001, 1, '1:23.456', ?)",
-            (qualifying.lastrowid, LEWIS, LEWIS_PROFILE),
+            (qualifying.lastrowid, LIAM, LIAM_PROFILE),
         )
         await db.commit()
 
@@ -372,16 +372,16 @@ async def test_a_verdict_is_drawn_with_the_team_the_driver_drove_for(
     reserve standing in is drawn under the team whose car they drove, by its full name and its
     badge's shorthand, and never under the Reserve team."""
     verdict = StagedPenalty(
-        driver_user_id=LEWIS, session_type=session, penalty_type="DSQ", penalty_seconds=None,
+        driver_user_id=LIAM, session_type=session, penalty_type="DSQ", penalty_seconds=None,
         description="Ignored blue flags", justification="Lap 12",
     )
     if stage == "reports":
         league = await review_league(tmp_path)
-        await _lewis_stands_in(league)
+        await _liam_stands_in(league)
         await _approve_reports(league, [verdict])
     else:
         league = await _appeals_league(tmp_path)
-        await _lewis_stands_in(league)
+        await _liam_stands_in(league)
         await _approve_appeals(league, [verdict])
     await run_queue(league.bot)
 
@@ -397,12 +397,12 @@ async def test_a_verdict_is_drawn_with_the_team_the_driver_drove_for(
 
 async def test_a_report_verdict_saves_the_message_and_channel_it_was_announced_in(tmp_path):
     league = await review_league(tmp_path)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     channel = league.channel(VERDICTS_CHANNEL)
     [verdict_id] = [mid for mid in league.sent_to(VERDICTS_CHANNEL)
-                    if f"<@{LEWIS}>" in (channel.messages[mid].content or "")]
+                    if f"<@{LIAM}>" in (channel.messages[mid].content or "")]
     async with get_connection(league.db_path) as db:
         cursor = await db.execute(
             "SELECT announcement_message_id, announcement_message_ids, announcement_channel_id "
@@ -416,12 +416,12 @@ async def test_a_report_verdict_saves_the_message_and_channel_it_was_announced_i
 
 async def test_an_appeal_verdict_saves_the_message_it_was_announced_in(tmp_path):
     league = await _appeals_league(tmp_path)
-    await _approve_appeals(league, [penalty(LEWIS, seconds=-5)])
+    await _approve_appeals(league, [penalty(LIAM, seconds=-5)])
     await run_queue(league.bot)
 
     channel = league.channel(VERDICTS_CHANNEL)
     [verdict_id] = [mid for mid in league.sent_to(VERDICTS_CHANNEL)
-                    if f"<@{LEWIS}>" in (channel.messages[mid].content or "")]
+                    if f"<@{LIAM}>" in (channel.messages[mid].content or "")]
     assert await one(
         league.db_path, "SELECT announcement_message_id FROM appeal_records",
     ) == str(verdict_id)
@@ -438,7 +438,7 @@ async def test_a_division_with_no_verdicts_channel_stops_the_queue_at_its_report
     """The heading over the verdicts has nowhere to go either, and stops the queue first; once a
     league admin discards it, the verdict stops it in turn rather than being stepped over."""
     league = await review_league(tmp_path, verdicts_channel=False)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "announce_heading"
@@ -452,7 +452,7 @@ async def test_a_deleted_verdicts_channel_stops_the_queue_at_its_verdict(tmp_pat
     the verdict stops it in turn."""
     league = await review_league(tmp_path)
     del league.channels[VERDICTS_CHANNEL]
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "announce_heading"
@@ -481,7 +481,7 @@ async def test_a_heading_discord_refuses_stops_the_queue_before_the_verdicts(tmp
     verdicts are announced beneath no heading, and the approval is recorded as incomplete."""
     league = await review_league(tmp_path)
     league.channel(VERDICTS_CHANNEL).fail_when = lambda content, _kwargs: content == HEADING
-    interaction = await _approve_reports(league, [penalty(LEWIS), penalty(MAX)])
+    interaction = await _approve_reports(league, [penalty(LIAM), penalty(MARCO)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "announce_heading"
@@ -520,7 +520,7 @@ async def test_a_heading_that_raises_stops_the_queue_before_the_verdicts(tmp_pat
 
     monkeypatch.setattr(ImageDrawing, "draw_banner", _boom)
     league = await review_league(tmp_path)
-    await _approve_reports(league, [penalty(LEWIS), penalty(MAX)])
+    await _approve_reports(league, [penalty(LIAM), penalty(MARCO)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "announce_heading"
@@ -553,7 +553,7 @@ async def test_a_banner_that_cannot_be_drawn_heads_the_verdicts_in_words(tmp_pat
     monkeypatch.setattr(ImageDrawing, "aspect_wanted", _wanted)
     monkeypatch.setattr(banner, "render_banner", _render)
     league = await review_league(tmp_path)
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
@@ -566,7 +566,7 @@ async def test_a_banner_that_cannot_be_drawn_heads_the_verdicts_in_words(tmp_pat
 async def test_a_mystery_round_s_banner_names_the_mystery_grand_prix_and_flies_its_flag(
     tmp_path, monkeypatch,
 ):
-    """Round 3 is a mystery round holding no track. Alex approves a penalty for Lewis: the banner
+    """Round 3 is a mystery round holding no track. Alex approves a penalty for Liam: the banner
     heading its verdicts, its context read from the round as the job reads it, names the "Mystery
     Grand Prix" and the country "Mystery", the datum the banner's flag is resolved from."""
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -585,7 +585,7 @@ async def test_a_mystery_round_s_banner_names_the_mystery_grand_prix_and_flies_i
             "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", (ROUND_ID,)
         )
         await db.commit()
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
@@ -614,7 +614,7 @@ async def _no_attendance_channel(league: ReviewLeague) -> None:
 
 
 async def _no_reserve_team(league: ReviewLeague) -> None:
-    """Division 11 sets an autoreserve threshold of one point and has no Reserve team. Lewis, in
+    """Division 11 sets an autoreserve threshold of one point and has no Reserve team. Liam, in
     the seat of team 3001, raced round 4, the last final round and so where the division's totals
     stand, without an RSVP, which puts him on the threshold. The division has an attendance
     channel the server holds, for the sheet before the sanction to post to. Round 5 is still to
@@ -625,17 +625,17 @@ async def _no_reserve_team(league: ReviewLeague) -> None:
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (3001, 1, ?)",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id) VALUES (?, 1, ?, ?)",
-            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+            (LIAM_PROFILE, DIVISION_ID, seat.lastrowid),
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
-            (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+            (LATER_ROUND_ID, DIVISION_ID, LIAM_PROFILE),
         )
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
@@ -658,14 +658,14 @@ async def _no_reserve_team(league: ReviewLeague) -> None:
 async def test_a_sheet_or_sanction_stop_names_what_to_repair(tmp_path, seed, job, reason, fault):
     """Attendance is on and its real hook, `AttendanceAfterReview`, is the one the change types
     are handed. Division 11's attendance channel is gone from the server, or it has an
-    autoreserve threshold Lewis reaches and no Reserve team to move him to. Alex approves round
-    3's reports: the queue stops at the sheet, or at the check of Lewis's sanction ahead of its
+    autoreserve threshold Liam reaches and no Reserve team to move him to. Alex approves round
+    3's reports: the queue stops at the sheet, or at the check of Liam's sanction ahead of its
     save, and the stop line's fault
     is the reason the hook gave, which says what to repair, never the name of an exception."""
     league = await review_league(tmp_path, attendance=True, attendance_hook=_real_attendance_hook)
     await seed(league)
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == job
@@ -712,7 +712,7 @@ async def test_a_review_s_attendance_sheet_with_no_channel_stops_the_queue_namin
     that sets the channel, rather than the sheet completing having posted nothing."""
     league = await review_league(tmp_path, attendance=True, attendance_hook=_real_attendance_hook)
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "attendance_sheet"
@@ -736,7 +736,7 @@ async def test_a_review_s_attendance_sheet_drawn_without_its_graphic_tells_the_l
         "new": 9001, "channel_id": 4242, "takes_slot": False, "faults": [fault],
     }
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
@@ -789,13 +789,13 @@ ATTENDANCE_CHANNEL = 707
 
 
 #: The notice the review's attendance sheet is drawn with, a flag falling back.
-REVIEW_SHEET_NOTICE = "no `flag` image for “Lewis”"
+REVIEW_SHEET_NOTICE = "no `flag` image for “Liam”"
 
 
 async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once_when_retried(
     tmp_path, monkeypatch,
 ):
-    """Attendance is on, with its real hook, and Pro has an attendance channel and Lewis seated in
+    """Attendance is on, with its real hook, and Pro has an attendance channel and Liam seated in
     it. The image module is asked to draw the sheet, and draws it with one notice, a flag falling
     back. Pro's attendance channel refuses every send (Missing Access). Alex approves round 3's
     reports and the queue stops at the attendance sheet; the channel is let accept and a Retry
@@ -823,12 +823,12 @@ async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (3001, 1, ?)",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id) VALUES (?, 1, ?, ?)",
-            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+            (LIAM_PROFILE, DIVISION_ID, seat.lastrowid),
         )
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
@@ -841,7 +841,7 @@ async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once
         discord.Forbidden, status=403, text="Missing Access"
     )
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
     assert await stopped_at(league) == "attendance_sheet"
     [what] = asked
@@ -860,9 +860,9 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
     """Attendance is on, with its real hook, the real placement service and the real lineup
     poster (roles granted and revoked by doubles on the real team-role service), and division 11
     (Pro) has an attendance channel but was never given a lineup channel. Pro sets an autoreserve
-    threshold of one point and has a Reserve team with a role and a free seat; Lewis, raced round 4 without
+    threshold of one point and has a Reserve team with a role and a free seat; Liam, raced round 4 without
     an RSVP, is on the threshold, and round 5 is still to run. Alex approves round 3's reports:
-    Lewis is moved
+    Liam is moved
     to the Reserve team, and the queue stops at the lineup the sanction owes, its stop line
     naming the command that sets the channel, rather than the lineup completing having posted
     nothing."""
@@ -889,12 +889,12 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
         seat = await db.execute(
             "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
             "VALUES (3001, 1, ?)",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.execute(
             "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
             "team_seat_id) VALUES (?, 1, ?, ?)",
-            (LEWIS_PROFILE, DIVISION_ID, seat.lastrowid),
+            (LIAM_PROFILE, DIVISION_ID, seat.lastrowid),
         )
         reserve = await db.execute(
             "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
@@ -908,7 +908,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
-            (LATER_ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+            (LATER_ROUND_ID, DIVISION_ID, LIAM_PROFILE),
         )
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
@@ -920,7 +920,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
     set_user(league.bot, MagicMock(id=9000))
     league.bot.user.__str__.return_value = "LeagueBot"
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "refresh_lineup"
@@ -934,10 +934,10 @@ TEAM_ROLE, RESERVE_ROLE = 5502, 5503
 async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_queue(tmp_path):
     """Attendance is on, with its real hook, the real placement service, the real team-role
     service and the real lineup poster. Pro sets an
-    autoreserve threshold of one point and has a Reserve team with a free seat; Lewis, placed in
+    autoreserve threshold of one point and has a Reserve team with a free seat; Liam, placed in
     Team 3001 and raced round 4 without an RSVP, is on the threshold. Team 3001 and the Reserve
-    team each have a role, and Discord refuses every role change for Lewis (Missing
-    Permissions). Alex approves round 3's reports: Lewis is moved to the Reserve team, and the
+    team each have a role, and Discord refuses every role change for Liam (Missing
+    Permissions). Alex approves round 3's reports: Liam is moved to the Reserve team, and the
     queue stops at the job changing his roles, its notice naming it, rather than the approval
     going on as though his roles had been changed."""
     from leaguebot.core.services.drivers.lineup_posting import LineupPoster
@@ -968,7 +968,7 @@ async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_q
         )
         await db.execute(
             "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = ?",
-            (LEWIS_PROFILE,),
+            (LIAM_PROFILE,),
         )
         await db.commit()
     roles: dict[int, Any] = {}
@@ -978,25 +978,25 @@ async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_q
         roles[role_id] = role
     league.guild.get_role = MagicMock(side_effect=roles.get)
     refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
-    lewis = MagicMock(spec=discord.Member)
-    lewis.id = LEWIS
-    lewis.display_name = "Lewis"
-    lewis.mention = f"<@{LEWIS}>"
-    lewis.guild = league.guild
-    lewis.roles = [roles[555], roles[TEAM_ROLE]]
-    lewis.add_roles = AsyncMock(side_effect=refused)
-    lewis.remove_roles = AsyncMock(side_effect=refused)
+    liam = MagicMock(spec=discord.Member)
+    liam.id = LIAM
+    liam.display_name = "Liam"
+    liam.mention = f"<@{LIAM}>"
+    liam.guild = league.guild
+    liam.roles = [roles[555], roles[TEAM_ROLE]]
+    liam.add_roles = AsyncMock(side_effect=refused)
+    liam.remove_roles = AsyncMock(side_effect=refused)
     member_of = league.guild.get_member.side_effect
     league.guild.get_member = MagicMock(
-        side_effect=lambda uid: lewis if uid == LEWIS else member_of(uid)
+        side_effect=lambda uid: liam if uid == LIAM else member_of(uid)
     )
     league.guild.fetch_member = AsyncMock(
-        side_effect=lambda uid: lewis if uid == LEWIS else member_of(uid)
+        side_effect=lambda uid: liam if uid == LIAM else member_of(uid)
     )
     set_user(league.bot, MagicMock(id=9000))
     league.bot.user.__str__.return_value = "LeagueBot"
 
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) == "sanction_roles"
@@ -1005,11 +1005,11 @@ async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_q
             "SELECT ti.is_reserve FROM driver_season_assignments dsa "
             "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
             "JOIN team_instances ti ON ti.id = ts.team_instance_id "
-            "WHERE dsa.driver_profile_id = ?", (LEWIS_PROFILE,),
+            "WHERE dsa.driver_profile_id = ?", (LIAM_PROFILE,),
         )).fetchone()
-    assert row["is_reserve"] == 1, "Lewis's autoreserve was not saved"
+    assert row["is_reserve"] == 1, "Liam's autoreserve was not saved"
     # The stop notice is a log line, whose mentions are wrapped in code to name without notifying.
-    assert f"changing `<@{LEWIS}>`'s roles for their autoreserve in **Pro**" in _sheet_stop(league)
+    assert f"changing `<@{LIAM}>`'s roles for their autoreserve in **Pro**" in _sheet_stop(league)
 
 
 # ---------------------------------------------------------------------------
@@ -1034,11 +1034,11 @@ CONVERTER_ABSENT_REMEDY = (
 async def test_a_verdict_whose_picture_fails_is_announced_as_text_and_says_why_in_the_log(
     tmp_path, request, monkeypatch, fault,
 ):
-    """Alex approves a five-second penalty for Lewis in round 3, the verdict graphic switched on,
+    """Alex approves a five-second penalty for Liam in round 3, the verdict graphic switched on,
     and the verdict's picture is not drawn: ("bot") the image module's step that builds it raises
     a fault it does not catch itself (a file it reads cannot be opened), a fault in the bot;
     ("converter absent") the render comes back not drawn, as Inkscape is not installed on the
-    host. The verdict is announced as text naming Lewis and the queue runs to the end. For the
+    host. The verdict is announced as text naming Liam and the queue runs to the end. For the
     fault in the bot, the log channel gains one line naming round 3 of Pro, the verdict picture,
     the fault by its kind alone and never in the words it was raised with, that the verdict went
     out as text, and that the fault is the bot's, its detail in the host's log, and that once it
@@ -1070,17 +1070,17 @@ async def test_a_verdict_whose_picture_fails_is_announced_as_text_and_says_why_i
             problem=Problem(kind="CONVERTER_ABSENT", detail=CONVERTER_ABSENT_WORDS,
                             template_key="verdicts_template"),
         ))
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     [verdict] = _verdicts(league)
-    assert f"<@{LEWIS}>" in verdict
+    assert f"<@{LIAM}>" in verdict
     if fault == "converter absent":
         lines = [line for line in league.bot.log_channel.sent if CONVERTER_ABSENT_WORDS in line]
         assert any(CONVERTER_ABSENT_REMEDY in line for line in lines), league.bot.log_channel.sent
         return
-    assert f"**Driver**: <@{LEWIS}>" in verdict
+    assert f"**Driver**: <@{LIAM}>" in verdict
     assert not [line for line in league.bot.log_channel.sent if raised in line], (
         league.bot.log_channel.sent
     )
@@ -1126,9 +1126,9 @@ async def test_a_verdict_picture_s_render_fault_is_named_by_its_own_picture(
     tmp_path, aspect, template, name, kind, detail,
 ):
     """Image generation is on with the *aspect* picture alone switched on and its template
-    valid. Alex approves a five-second penalty for Lewis in round 3 of Pro, and the image
+    valid. Alex approves a five-second penalty for Liam in round 3 of Pro, and the image
     module's render of that picture fails on a template fault, or, for the banner, for want of
-    Inkscape. The verdict is announced naming Lewis and the queue runs to the end; the log channel
+    Inkscape. The verdict is announced naming Liam and the queue runs to the end; the log channel
     gives the fault on a line opening with Alex and the button he pressed, then "⚠️ <name>
     image", the name `/images config toggle` offers, and nothing in the log calls it a results
     image. Where Inkscape is not installed, the banner's
@@ -1146,12 +1146,12 @@ async def test_a_verdict_picture_s_render_fault_is_named_by_its_own_picture(
     league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
         problem=Problem(kind=kind, detail=detail, template_key=template),
     ))
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     [verdict] = _verdicts(league)
-    assert f"<@{LEWIS}>" in verdict
+    assert f"<@{LIAM}>" in verdict
     log = league.log()
     [line] = [line for line in log.splitlines() if detail in line]
     assert line.startswith(f"{_JOB_OPENING}⚠️ {name} image — "), line
@@ -1161,7 +1161,7 @@ async def test_a_verdict_picture_s_render_fault_is_named_by_its_own_picture(
 
 
 #: The detail of the one render notice the drawing below comes back with.
-NOTICE_DETAIL = "no `flag` image for “Lewis”"
+NOTICE_DETAIL = "no `flag` image for “Liam”"
 
 #: The job that posts each verdict picture.
 _POSTED_BY = {"verdicts": "announce_verdict", "verdict_banner": "announce_heading"}
@@ -1216,9 +1216,9 @@ async def test_a_verdict_picture_s_render_notices_reach_the_log_once_naming_the_
     tmp_path, aspect, template, name,
 ):
     """Image generation is on with the *aspect* picture alone switched on and its template
-    valid. Alex approves a five-second penalty for Lewis in round 3 of Pro, and the image
+    valid. Alex approves a five-second penalty for Liam in round 3 of Pro, and the image
     module's render of that picture is drawn with one notice, a flag falling back. The verdict is
-    announced naming Lewis and the queue runs to the end; the log channel carries the notice
+    announced naming Liam and the queue runs to the end; the log channel carries the notice
     once, in a line opening with Alex and the button he pressed, then a heading naming Pro and
     round 3, and beneath it the notice grouped under its kind in plain words, naming its field;
     the job that posted the picture keeps its name and grouped notices, and Alex's reply ends in
@@ -1240,11 +1240,11 @@ async def test_a_verdict_picture_s_render_notices_reach_the_log_once_naming_the_
             field_id="flag",
         )],
     ))
-    interaction = await _approve_reports(league, [penalty(LEWIS)])
+    interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
-    assert any(f"<@{LEWIS}>" in verdict for verdict in _verdicts(league))
+    assert any(f"<@{LIAM}>" in verdict for verdict in _verdicts(league))
     await _notice_is_framed_and_kept(league, aspect, interaction)
 
 
@@ -1257,9 +1257,9 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
 ):
     """Image generation is on with the *aspect* picture alone switched on and its template valid,
     and the verdicts channel refuses every post carrying a picture. Alex approves a five-second
-    penalty for Lewis in round 3 of Pro; the picture is drawn with one notice, a flag falling back,
+    penalty for Liam in round 3 of Pro; the picture is drawn with one notice, a flag falling back,
     and Discord refuses its post, stopping the queue. A Retry posts it in words: the queue runs to
-    the end, Lewis's verdict is announced, and the log channel carries the notice once, in a line
+    the end, Liam's verdict is announced, and the log channel carries the notice once, in a line
     opening with Alex and the button he pressed, then a heading naming Pro and round 3, and the
     notice grouped beneath; the job keeps the picture's name and grouped notices across the stop,
     never lost with the refused try, and Alex's reply, after the Retry, lists the picture under
@@ -1286,14 +1286,14 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
     league.channel(VERDICTS_CHANNEL).fail_when = (
         lambda _content, kwargs: kwargs.get("file") is not None
     )
-    interaction = await _approve_reports(league, [penalty(LEWIS)])
+    interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is not None
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert any(f"<@{LEWIS}>" in verdict for verdict in _verdicts(league))
+    assert any(f"<@{LIAM}>" in verdict for verdict in _verdicts(league))
     await _notice_is_framed_and_kept(league, aspect, interaction)
 
 
@@ -1319,7 +1319,7 @@ async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_wh
                         template_key="verdicts_template"),
     ))
     league.channel(VERDICTS_CHANNEL).fail_when = lambda _content, _kwargs: True
-    await _approve_reports(league, [penalty(LEWIS)])
+    await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
     assert await stopped_at(league) is not None
@@ -1327,7 +1327,7 @@ async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_wh
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert any(f"<@{LEWIS}>" in verdict for verdict in _verdicts(league))
+    assert any(f"<@{LIAM}>" in verdict for verdict in _verdicts(league))
     log = league.log()
     lines = [line for line in log.splitlines() if RENDER_FAULT in line]
     assert len(lines) == 1, log
@@ -1368,8 +1368,8 @@ def _told_once(interaction: Any, label: str, held: int) -> None:
 async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and_listed_in_the_reply(
     tmp_path, refused,
 ):
-    """Attendance is on, and Max is owed an autoreserve. Alex approves round 3's reports with a
-    five-second penalty for Lewis, so the sanction applies and Pro's attendance sheet is posted
+    """Attendance is on, and Marco is owed an autoreserve. Alex approves round 3's reports with a
+    five-second penalty for Liam, so the sanction applies and Pro's attendance sheet is posted
     twice by the review's own sheet jobs: plain before the sanction, and after it drawn with one
     notice, a flag falling back, which attendance's posting hands back marked as the drawing marks
     it: "Image render notices — Season 1 Pro — attendance after round 3:" over the notice grouped
@@ -1392,7 +1392,7 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
     from tests.support.change_queue import step_rows
 
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     block = NoticeBlock(notices_block(_SHEET_DRAWN, _GROUPED_NOTICE))
     posted = {"new": 9001, "channel_id": 4242, "takes_slot": False, "faults": []}
 
@@ -1412,7 +1412,7 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
         return posted if refused else {**posted, "faults": [block]}
 
     league.attendance.post_sheet = _post_sheet
-    interaction = await _approve_reports(league, [penalty(LEWIS)])
+    interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
     if refused:
         assert await stopped_at(league) == "attendance_sheet"
@@ -1438,8 +1438,8 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
 async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_a_retry_and_links_them(
     tmp_path, refused,
 ):
-    """Attendance is on, and Max is owed an autoreserve. Alex approves round 3's reports with a
-    five-second penalty for Lewis, so the sanction applies and the review's refresh-lineup job
+    """Attendance is on, and Marco is owed an autoreserve. Alex approves round 3's reports with a
+    five-second penalty for Liam, so the sanction applies and the review's refresh-lineup job
     posts Pro's lineup afresh. The lineup is drawn with one notice, a flag falling back. Run
     twice: posted as a picture on the first try; and on the first try Discord refusing the
     picture and then the text (Missing Access), stopping the queue, and a Retry posting the
@@ -1458,7 +1458,7 @@ async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_
     from tests.support.change_queue import step_rows
 
     league = await review_league(tmp_path, attendance=True)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     asked: list[bool] = []
 
     async def _refresh(division_id: int, *, as_text: bool = False) -> dict[str, Any]:
@@ -1481,7 +1481,7 @@ async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_
         }
 
     league.attendance.refresh_lineup = _refresh
-    interaction = await _approve_reports(league, [penalty(LEWIS)])
+    interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
     if refused:
         assert await stopped_at(league) == "refresh_lineup"

@@ -736,7 +736,7 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
 
 
 async def test_a_fake_driver_in_a_text_lineup_is_named_as_the_posted_lineup_names_it(monkeypatch):
-    """Under test mode Pro's Alpha seats Kimi, a real member (1001), and Mock Alpha, a fake driver
+    """Under test mode Pro's Alpha seats Kevin, a real member (1001), and Mock Alpha, a fake driver
     (9000000000000000001), whose account no member holds. The review's text lineup names each as
     the posted lineup does: the real member by mention, the fake driver by mention with its test
     name beside it, so that the manager can tell who it is."""
@@ -821,7 +821,7 @@ async def _settle_every_signup(db_path) -> None:
 
 
 async def _placing(tmp_path, monkeypatch):
-    """`placing_league`'s season 3 in Ongoing, placements: Max in Pro and Charles in Am placed
+    """`placing_league`'s season 3 in Ongoing, placements: Marco in Pro and Conor in Am placed
     mid-season and not yet committed. Admin's ✅ Confirm placements is pressed on a mid-season
     review posted in channel 610; the queue is not run."""
     from tests.support.season_league import placing_league, post_mid_season_review, press_approve
@@ -837,14 +837,14 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
 ):
     """On `placing_league`, Am's lineup channel refuses every post. Admin confirms the placements
     mid-season and the queue runs: it stops at the confirmation's own job posting Am's lineup, no
-    separate lineup change asked, with Charles's placement committed and the season ongoing
+    separate lineup change asked, with Conor's placement committed and the season ongoing
     again. With the channel posting again, Retry posts Am's lineup once and the queue runs on."""
     import discord
 
     from leaguebot.core.services.drivers.lineup_posting import LINEUP_POST
     from tests.support.change_queue import change_rows, http_error, retry_job, run_queue, \
         stopped_job
-    from tests.support.season_league import AM, CHARLES, DIVISIONS, profile_id
+    from tests.support.season_league import AM, CONOR, DIVISIONS, profile_id
 
     am_lineup = DIVISIONS[AM][3].lineup
     league, _press = await _placing(tmp_path, monkeypatch)
@@ -859,7 +859,7 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
     assert changes[stopped["change_id"]] == KIND
     assert LINEUP_POST not in changes.values()
     [row] = await league.rows("SELECT committed FROM driver_season_assignments "
-                              "WHERE driver_profile_id = ?", profile_id(CHARLES))
+                              "WHERE driver_profile_id = ?", profile_id(CONOR))
     assert row["committed"] == 1
     assert (await league.season())["stage"] == "ONGOING"
 

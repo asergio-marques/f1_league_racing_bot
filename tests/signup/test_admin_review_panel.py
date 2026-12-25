@@ -30,7 +30,7 @@ it is built (A23). Approve asks `signup.approve` of it; the reason typed after R
 `signup.end`, and after Request Changes `signup.request_changes`, each through the press's stored
 interaction; the driver's status, the notice in their channel and the reason's deletion are done
 when the queue reaches them. These tests drive the panel through a real queue: the league is
-`tests/signup/test_review_changes.py`'s, Kimi (105) awaiting approval in his signup channel
+`tests/signup/test_review_changes.py`'s, Kevin (105) awaiting approval in his signup channel
 (6405), manager 77 holding the manager role.
 """
 from __future__ import annotations
@@ -56,8 +56,8 @@ from tests.signup.test_review_changes import (
     CLOSING_KIND,
     EARLIER_PANEL,
     FRESH_PANEL,
-    KIMI_CHANNEL,
-    KIMI_LANE,
+    KEVIN_CHANNEL,
+    KEVIN_LANE,
     LATER_CHANNEL,
     REQUEST_KIND,
     REVIEWER,
@@ -132,7 +132,7 @@ LABELS = {
 
 
 def _pressed_by(
-    league: SeasonLeague, user_id: int, *, channel_id: int | None = KIMI_CHANNEL
+    league: SeasonLeague, user_id: int, *, channel_id: int | None = KEVIN_CHANNEL
 ) -> Any:
     """A press by *user_id* in *channel_id* (None: a press carrying no channel id), now."""
     who = _manager(league) if user_id == REVIEWER else league._member(user_id)
@@ -150,7 +150,7 @@ async def _press(
     *,
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
-    channel_id: int | None = KIMI_CHANNEL,
+    channel_id: int | None = KEVIN_CHANNEL,
     on_panel: int | None = None,
 ) -> Any:
     """*by* presses *button* on a review panel built for *driver* (none: a panel rebuilt at a
@@ -213,7 +213,7 @@ def _payload(change: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
 async def test_a_driver_cannot_action_their_own_signup(tmp_path, button):
     """The panel sits in the driver's own channel, which they can read. This check is the
-    only thing between them and approving themselves. Kimi presses *button* on his own panel:
+    only thing between them and approving themselves. Kevin presses *button* on his own panel:
     he is told he has insufficient permissions, one refusal line records it, nothing is asked
     of the queue, no reason is waited for, and his signup still awaits approval."""
     league = await _league(tmp_path)
@@ -246,17 +246,17 @@ GOES_THROUGH = {"unrecorded", "current-channel", "unrecorded-channel", "no-chann
 async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_path, button, case):
     """Three managers can be looking at one panel. Without this, Approve and Reject a second
     apart would both succeed and the outcome would turn on which callback finished first.
-    *actioned*: Kimi is already Unassigned; manager 77 presses *button*: he is told the signup
-    has already been actioned. *replaced*: Kimi awaits approval, his row recording a fresh panel
+    *actioned*: Kevin is already Unassigned; manager 77 presses *button*: he is told the signup
+    has already been actioned. *replaced*: Kevin awaits approval, his row recording a fresh panel
     posted after a correction; 77 presses *button* on the earlier panel, whose buttons Discord
     would not take off: he is told the panel has been replaced by a newer one below and nothing
     was changed. Either way one refusal line records it with that reason, nothing is asked of
-    the queue, no reason is waited for, and Kimi stays as he was. *unrecorded*: Kimi awaits
+    the queue, no reason is waited for, and Kevin stays as he was. *unrecorded*: Kevin awaits
     approval and his row records no panel, as one posted before the row kept it; 77 presses
     *button* on a panel with a message id of its own: nothing is refused and no line says so,
-    Approve is carried out (Kimi Unassigned) and Request Changes or Reject waits for its reason.
-    *other-channel*: Kimi awaits approval, his row saved over for a later signup in another
-    channel, recording no panel there yet; 77 presses *button* on the panel left in Kimi's
+    Approve is carried out (Kevin Unassigned) and Request Changes or Reject waits for its reason.
+    *other-channel*: Kevin awaits approval, his row saved over for a later signup in another
+    channel, recording no panel there yet; 77 presses *button* on the panel left in Kevin's
     earlier channel: refused as replaced, as above. The controls, each going through as
     *unrecorded* does: *current-channel*, the same press made from the later channel;
     *no-channel-id*, the same press carrying no channel id (Approve); *unrecorded-channel*, a
@@ -264,7 +264,7 @@ async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_pa
     state = "UNASSIGNED" if case == "actioned" else "PENDING_ADMIN_APPROVAL"
     league = await _league(tmp_path, state=state)
     on_panel = None
-    channel_id: int | None = KIMI_CHANNEL
+    channel_id: int | None = KEVIN_CHANNEL
     if case == "replaced":
         await _panel_recorded(league, FRESH_PANEL)
         on_panel = EARLIER_PANEL
@@ -338,7 +338,7 @@ async def test_a_panel_whose_channel_has_no_wizard_cannot_identify_the_driver(tm
 
 
 async def test_a_panel_rebuilt_after_a_restart_finds_its_driver(tmp_path):
-    """A panel rebuilt with no driver, pressed in Kimi's channel, finds Kimi by the channel's
+    """A panel rebuilt with no driver, pressed in Kevin's channel, finds Kevin by the channel's
     wizard: the approval asked of the queue names him, and once it runs he is Unassigned."""
     league = await _league(tmp_path)
 
@@ -386,22 +386,22 @@ async def test_the_negative_buttons_ask_for_a_reason_first(tmp_path, button, act
 
     press = await _press(league, button)
 
-    assert _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["action"] == action
+    assert _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["action"] == action
     assert "type the reason" in _answered(press)
     await _nothing_asked(league)
 
 
 async def test_the_parked_entry_is_keyed_to_the_manager_who_pressed(tmp_path):
     """Two managers in one channel must not answer each other's prompt: managers 77 and 78
-    each press Reject on Kimi's panel, and an entry is parked for each."""
+    each press Reject on Kevin's panel, and an entry is parked for each."""
     league = await _league(tmp_path)
     league.roles_held[SECOND_MANAGER] = {MANAGER_ROLE_ID}
 
     await _press(league, "reject_button")
     await _press(league, "reject_button", by=SECOND_MANAGER)
 
-    assert (KIMI_CHANNEL, REVIEWER) in _PENDING_REASONS
-    assert (KIMI_CHANNEL, SECOND_MANAGER) in _PENDING_REASONS
+    assert (KEVIN_CHANNEL, REVIEWER) in _PENDING_REASONS
+    assert (KEVIN_CHANNEL, SECOND_MANAGER) in _PENDING_REASONS
 
 
 # ---------------------------------------------------------------------------
@@ -410,7 +410,7 @@ async def test_the_parked_entry_is_keyed_to_the_manager_who_pressed(tmp_path):
 
 
 async def _park(league: SeasonLeague, action: str) -> Any:
-    """Manager 77 has pressed *action*'s button on Kimi's panel: the press deferred and its entry
+    """Manager 77 has pressed *action*'s button on Kevin's panel: the press deferred and its entry
     parked as the button parks it, with the press's own interaction, and the lapse task a reason
     that arrives cancels (#482). Gives the press."""
     press = _pressed_by(league, REVIEWER)
@@ -418,7 +418,7 @@ async def _park(league: SeasonLeague, action: str) -> Any:
     # The acknowledgement of a deferred press is its first follow-up, and editing that message is
     # editing the press's original response, as Discord has it.
     press.followup.send.return_value = MagicMock(edit=press.edit_original_response)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = {
         "action": action,
         "discord_user_id": str(SIGNING_UP),
         "actor": press.user,
@@ -432,10 +432,10 @@ async def _park(league: SeasonLeague, action: str) -> Any:
 
 async def _hear(league: SeasonLeague, content: str, *, by: int = REVIEWER,
                 is_bot: bool = False) -> Any:
-    """*by* types *content* in Kimi's channel, which the review cog hears. Gives the message."""
+    """*by* types *content* in Kevin's channel, which the review cog hears. Gives the message."""
     author = _manager(league) if by == REVIEWER else league._member(by)
     author.bot = is_bot
-    message = typed_message(league.channel(KIMI_CHANNEL), author, content,
+    message = typed_message(league.channel(KEVIN_CHANNEL), author, content,
                             created_at=league.clock.now)
     message.guild = league.guild
     await AdminReviewCog(league.bot).on_message(message)
@@ -448,7 +448,7 @@ def _rejected(league: SeasonLeague) -> list[str]:
 
 async def test_a_rejection_reason_reaches_the_driver(tmp_path):
     """Manager 77 types the reason after Reject. A rejection is asked of the queue; once it
-    runs Kimi's channel is told his signup was rejected, giving the reason, and the manager is
+    runs Kevin's channel is told his signup was rejected, giving the reason, and the manager is
     told through his press."""
     league = await _league(tmp_path)
     press = await _park(league, "reject")
@@ -464,7 +464,7 @@ async def test_a_rejection_reason_reaches_the_driver(tmp_path):
 
 async def test_a_correction_reason_reaches_the_driver(tmp_path):
     """Manager 77 types the reason after Request Changes: the request asked of the queue
-    carries it, to reach Kimi with the correction."""
+    carries it, to reach Kevin with the correction."""
     league = await _league(tmp_path)
     await _park(league, "request_changes")
 
@@ -476,7 +476,7 @@ async def test_a_correction_reason_reaches_the_driver(tmp_path):
 
 async def test_an_empty_reason_becomes_a_stated_one(tmp_path):
     """The driver is told something rather than shown an empty **Reason:** that reads as
-    a bug. Manager 77 types only spaces after Reject; once the queue runs Kimi's channel is
+    a bug. Manager 77 types only spaces after Reject; once the queue runs Kevin's channel is
     told the signup was rejected for "No specific reason given."."""
     league = await _league(tmp_path)
     await _park(league, "reject")
@@ -503,12 +503,12 @@ async def test_the_reason_message_is_deleted(tmp_path):
 
 async def test_a_reason_that_cannot_be_deleted_still_counts(tmp_path):
     """The action matters more than the tidying: Discord refuses to delete the manager's
-    reason. Once the queue runs Kimi is Not Signed Up all the same; only the turns in Kimi's
+    reason. Once the queue runs Kevin is Not Signed Up all the same; only the turns in Kevin's
     channel stop, at the reason's deletion, and the league lane runs on."""
     league = await _league(tmp_path)
     await _park(league, "reject")
     author = _manager(league)
-    message = typed_message(league.channel(KIMI_CHANNEL), author, "Not fast enough.",
+    message = typed_message(league.channel(KEVIN_CHANNEL), author, "Not fast enough.",
                             created_at=league.clock.now)
     message.guild = league.guild
     message.fails_delete = http_error(discord.Forbidden, status=403)
@@ -517,7 +517,7 @@ async def test_a_reason_that_cannot_be_deleted_still_counts(tmp_path):
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "NOT_SIGNED_UP"
-    stopped = await stopped_job(league.db_path, KIMI_LANE)
+    stopped = await stopped_job(league.db_path, KEVIN_LANE)
     assert stopped is not None and stopped["name"] == "delete_reason", stopped
     assert await stopped_job(league.db_path, "league") is None
     assert len(await _changes_of(league, CLOSING_KIND)) == 1
@@ -536,7 +536,7 @@ async def test_the_parked_entry_is_consumed(tmp_path):
 
 async def test_a_message_with_nothing_parked_is_ignored(tmp_path):
     """Ordinary conversation in a signup channel must not be swallowed: manager 77 types in
-    Kimi's channel with no reason waited for, and nothing is asked of the queue."""
+    Kevin's channel with no reason waited for, and nothing is asked of the queue."""
     league = await _league(tmp_path)
 
     message = await _hear(league, "just chatting")
@@ -560,7 +560,7 @@ async def test_the_bot_s_own_messages_are_ignored(tmp_path):
 
 
 async def test_another_member_s_message_does_not_answer_the_prompt(tmp_path):
-    """The entry is keyed to the manager, so Kimi typing in his own channel while a manager
+    """The entry is keyed to the manager, so Kevin typing in his own channel while a manager
     is composing a reason must not supply it."""
     league = await _league(tmp_path)
     await _park(league, "reject")
@@ -589,7 +589,7 @@ REJECT_LAPSED = (
 async def test_the_negative_buttons_write_their_press_line_and_park_the_press(
     tmp_path, button, label
 ):
-    """The press is logged (owner, 2026-09-30, "Five minutes, logged"), naming Kimi in code as the
+    """The press is logged (owner, 2026-09-30, "Five minutes, logged"), naming Kevin in code as the
     driver whose review it is, and the entry keeps the press's own interaction, through which the
     reason step later answers and records."""
     league = await _league(tmp_path)
@@ -599,9 +599,9 @@ async def test_the_negative_buttons_write_their_press_line_and_park_the_press(
     lines = [line for line in _lines(league) if "Asked for a reason" in line]
     assert len(lines) == 1, _lines(league)
     assert f"<@{REVIEWER}>" in lines[0], lines[0]
-    assert f"| the “{label}” button of `Kimi`'s signup review" in lines[0], lines[0]
+    assert f"| the “{label}” button of `Kevin`'s signup review" in lines[0], lines[0]
     assert lines[0].endswith("| Asked for a reason"), lines[0]
-    assert _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["interaction"] is press
+    assert _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["interaction"] is press
 
 
 @pytest.mark.parametrize("button,label", NEGATIVE, ids=NEGATIVE_IDS)
@@ -609,14 +609,14 @@ async def test_a_reason_not_given_in_five_minutes_lapses_and_the_driver_is_untou
     tmp_path, monkeypatch, button, label
 ):
     """Five minutes after the press with no reason typed, the manager is told nothing was
-    done, one lapse line names them, nothing is asked of the queue, and Kimi still awaits
+    done, one lapse line names them, nothing is asked of the queue, and Kevin still awaits
     review."""
     assert arc._REASON_LAPSE_SECONDS == 5 * 60
     monkeypatch.setattr(arc, "_REASON_LAPSE_SECONDS", 0)
     league = await _league(tmp_path)
 
     press = await _press(league, button)
-    await _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["lapse"]
+    await _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["lapse"]
 
     assert _PENDING_REASONS == {}
     told = _sent(press)[-1]
@@ -638,7 +638,7 @@ async def test_a_reason_not_given_in_five_minutes_lapses_and_the_driver_is_untou
 
 
 def _meanwhile(league: SeasonLeague, state: str) -> None:
-    """Kimi's status becomes *state* at once, written without yielding to the loop, so that a
+    """Kevin's status becomes *state* at once, written without yielding to the loop, so that a
     lapse of no length started by the press cannot run before it."""
     with contextlib.closing(sqlite3.connect(league.db_path)) as db, db:
         db.execute(
@@ -656,18 +656,18 @@ def _meanwhile(league: SeasonLeague, state: str) -> None:
 async def test_a_reason_that_lapses_after_the_signup_moved_on_says_so(
     tmp_path, monkeypatch, state, button, label
 ):
-    """Manager 77 presses Reject, or Request Changes, on Kimi's panel and types no reason; before
-    the five minutes run out Kimi withdraws (Not Signed Up), or another manager approves him
+    """Manager 77 presses Reject, or Request Changes, on Kevin's panel and types no reason; before
+    the five minutes run out Kevin withdraws (Not Signed Up), or another manager approves him
     (Unassigned). When they run out, the manager is told, and the one lapse line says, that the
     signup has moved on since he pressed the button and nothing was rejected, or no changes were
-    requested, never that it still awaits review. Nothing is asked of the queue and Kimi stays as
+    requested, never that it still awaits review. Nothing is asked of the queue and Kevin stays as
     he was left."""
     monkeypatch.setattr(arc, "_REASON_LAPSE_SECONDS", 0)
     league = await _league(tmp_path)
 
     press = await _press(league, button)
     _meanwhile(league, state)
-    await _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["lapse"]
+    await _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["lapse"]
 
     nothing_done = "nothing was rejected" if label == "Reject" else "no changes were requested"
     told = _sent(press)[-1]
@@ -682,7 +682,7 @@ async def test_a_reason_that_lapses_after_the_signup_moved_on_says_so(
 
 
 async def test_a_reason_lapse_that_fails_is_reported(tmp_path, monkeypatch):
-    """Manager 77 presses Reject on Kimi's panel and types no reason; when the five minutes run
+    """Manager 77 presses Reject on Kevin's panel and types no reason; when the five minutes run
     out, writing the lapse's line faults unexpectedly. One ❌ line in the log channel names the
     job and the kind of fault and says the details are in the host's log, never the fault's
     message; the lapse's own task ends without raising."""
@@ -693,7 +693,7 @@ async def test_a_reason_lapse_that_fails_is_reported(tmp_path, monkeypatch):
     league = await _league(tmp_path)
 
     await _press(league, "reject_button")
-    await _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["lapse"]
+    await _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["lapse"]
 
     failed = [line for line in _lines(league) if line.startswith("❌")]
     assert len(failed) == 1, _lines(league)
@@ -710,7 +710,7 @@ async def test_a_reason_given_in_time_cancels_the_lapse(tmp_path):
     written."""
     league = await _league(tmp_path)
     press = await _press(league, "reject_button")
-    lapse = _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]["lapse"]
+    lapse = _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]["lapse"]
 
     await _hear(league, REASON)
     await asyncio.gather(lapse, return_exceptions=True)
@@ -728,13 +728,13 @@ async def test_a_lapse_whose_entry_was_replaced_does_nothing(tmp_path, monkeypat
     monkeypatch.setattr(arc, "_REASON_LAPSE_SECONDS", 0)
     league = await _league(tmp_path)
     press = await _press(league, "reject_button")
-    first = _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)]
+    first = _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)]
     later = dict(first, lapse=None)
-    _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = later
+    _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] = later
 
     await asyncio.gather(first["lapse"], return_exceptions=True)
 
-    assert _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] is later
+    assert _PENDING_REASONS[(KEVIN_CHANNEL, REVIEWER)] is later
     assert not any("lapsed" in line for line in _lines(league)), _lines(league)
     assert not any(text.startswith("⌛") for text in _sent(press))
 
@@ -742,7 +742,7 @@ async def test_a_lapse_whose_entry_was_replaced_does_nothing(tmp_path, monkeypat
 async def test_a_reset_cancels_every_pending_lapse_and_none_fires_after(tmp_path):
     """`/bot pack` and `/bot factory-reset` clear the league's state in memory: every pending
     reason goes, and its lapse with it, so no lapse fires into a league that has changed.
-    Managers 77 and 78 press Reject and Request Changes on Kimi's panel; the league's memory is
+    Managers 77 and 78 press Reject and Request Changes on Kevin's panel; the league's memory is
     cleared, handed the hook the builder signed signup up to and the change queue: both lapses
     are cancelled, no reason is left waiting, and no lapse is recorded or told. The lapses keep
     their five minutes: a lapse of no length would fire while the second press reads the
@@ -803,11 +803,11 @@ async def test_a_fault_in_the_reason_step_is_reported_through_the_press(tmp_path
 async def test_a_cancellation_is_refused_while_a_manager_awaits_a_reason(
     tmp_path, button, label, form_open_first
 ):
-    """Kimi's signup awaits review. Manager 77 presses *label* on Kimi's panel and has yet to type
-    the reason; he runs `/signup cancel` of Kimi, before the press (the form already open when he
+    """Kevin's signup awaits review. Manager 77 presses *label* on Kevin's panel and has yet to type
+    the reason; he runs `/signup cancel` of Kevin, before the press (the form already open when he
     presses, then submitted with a reason) or after it. The cancellation is refused, before the
     form opens or when it is submitted: he is told a *label* reason is awaited, one refusal line
-    records it, and nothing is asked of the queue. The reason he then types works as usual: Kimi
+    records it, and nothing is asked of the queue. The reason he then types works as usual: Kevin
     is rejected (Not Signed Up), or asked for changes (Awaiting Correction Parameter)."""
     league = await _league(tmp_path)
 
@@ -840,10 +840,10 @@ async def test_a_cancellation_is_refused_while_a_manager_awaits_a_reason(
 async def test_a_button_pressed_after_a_cancellation_is_asked_lets_it_go_ahead(
     tmp_path, button, label
 ):
-    """Kimi's signup awaits review. Admin (77) runs `/signup cancel` of Kimi and submits the form;
-    before the queue reaches the cancellation, 77 presses *label* on Kimi's panel. The refusal
+    """Kevin's signup awaits review. Admin (77) runs `/signup cancel` of Kevin and submits the form;
+    before the queue reaches the cancellation, 77 presses *label* on Kevin's panel. The refusal
     while a reason is awaited is made at the ask only, so when the queue runs the cancellation goes
-    ahead: Kimi is Not Signed Up, one cancellation audit entry is written, Admin is told
+    ahead: Kevin is Not Signed Up, one cancellation audit entry is written, Admin is told
     "✅ Signup cancelled." and nothing is refused. The reason 77 types afterwards gets the "moved
     on" refusal, which `test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded`
     pins."""

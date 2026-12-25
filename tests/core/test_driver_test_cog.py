@@ -7,8 +7,8 @@ very change the member group asks for, the fake driver named by its test name. E
 its tier, and the group is kept off the global tree as its cog loads, so the two never clash there.
 
 These run on `season_league`'s season (Placements unless moved on), with test mode on unless said
-otherwise: Charles (103) is seated at Golf in Am; with `extra_drivers`, the fake driver Tester
-(104) at Golf's second seat in Am; Valtteri (106) approved and never placed
+otherwise: Conor (103) is seated at Golf in Am; with `extra_drivers`, the fake driver Tester
+(104) at Golf's second seat in Am; Victor (106) approved and never placed
 (`approved_unplaced`); and Ghost (`GHOST`), a fake driver, Unassigned with no seat.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ TESTER = 104
 
 
 async def _league(tmp_path, *, test_mode: bool = True, ongoing: bool = False):
-    """The league of the module docstring: Tester named, Ghost and Valtteri Unassigned."""
+    """The league of the module docstring: Tester named, Ghost and Victor Unassigned."""
     from tests.support.season_league import approved_unplaced, season_league
 
     league = await season_league(tmp_path, extra_drivers=True, test_mode=test_mode)
@@ -206,7 +206,7 @@ async def test_with_signup_off_a_fake_driver_not_signed_up_is_placed(tmp_path):
 
 async def test_a_real_driver_named_by_id_is_still_refused_an_assignment(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver assign` of
-    Valtteri (a real driver, approved and never placed) by his mention to Golf in Am. He is refused,
+    Victor (a real driver, approved and never placed) by his mention to Golf in Am. He is refused,
     as the member group refuses him under test mode, the log channel takes the refusal as its one
     line, and nothing is asked of the queue."""
     from tests.core.test_driver_assign import _TEST_MODE, _assign_lines, _assign_refusal
@@ -400,7 +400,7 @@ async def test_a_pasted_mention_naming_no_driver_is_refused_as_a_numbered_line(t
 async def test_a_real_driver_pasted_beside_a_fake_one_is_refused(tmp_path):
     """Test mode is on and the season in Placements; Golf in Am has a third seat free. Admin
     runs the test-mode `/driver assign-bulk` and pastes Ghost, a fake driver, into Golf in Am,
-    then Valtteri, a real driver approved and never placed, by mention into Golf in Am. The
+    then Victor, a real driver approved and never placed, by mention into Golf in Am. The
     reply names line 2, refused as the single `/driver assign` refuses a real driver under test
     mode ("Test mode is active — a real driver cannot be assigned to a team."), and not line 1;
     nobody is placed, Ghost included; and nothing is left on the queue."""
@@ -451,8 +451,8 @@ async def test_reassign_refuses_a_fake_driver_on_either_side(tmp_path, old_user,
 
 async def test_reassign_makes_a_server_member_with_no_profile_current(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
-    of Charles (103), by mention, to the server member 555, who has no driver profile: the queue
-    is asked for one reassignment, of Charles's account 103 onto 555."""
+    of Conor (103), by mention, to the server member 555, who has no driver profile: the queue
+    is asked for one reassignment, of Conor's account 103 onto 555."""
     import json
 
     from tests.support.change_queue import change_rows
@@ -469,7 +469,7 @@ async def test_reassign_makes_a_server_member_with_no_profile_current(tmp_path):
 
 async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
-    of Charles by mention to 555, by mention, who is not a member of the server. The reply refuses it, naming 555,
+    of Conor by mention to 555, by mention, who is not a member of the server. The reply refuses it, naming 555,
     the log channel takes the refusal as its one line, and nothing is asked of the queue."""
     from tests.core.test_driver_reassign import _reassign_lines, _reassign_refusal
     from tests.support.change_queue import change_rows
@@ -488,7 +488,7 @@ async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
 
 async def test_reassign_refuses_a_bare_id_as_the_account_to_make_current(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
-    of Charles, by mention, to `555`, a bare ID, though 555 is a member of the server with no
+    of Conor, by mention, to `555`, a bare ID, though 555 is a member of the server with no
     driver profile. A bare ID names no account (#593): the reply refuses it, naming `555`, the log
     channel takes the refusal as its one line, and nothing is asked of the queue."""
     from tests.core.test_driver_reassign import _reassign_lines, _reassign_refusal

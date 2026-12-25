@@ -414,7 +414,7 @@ async def test_the_form_asks_for_a_mention_per_line():
 
 @pytest.mark.parametrize("typed", ["driver-one", "900000001"], ids=["a-name", "a-bare-id"])
 async def test_anything_but_a_mention_is_refused(tmp_path, typed):
-    """A driver is named by mention alone: a name, or Lewis's account (900000001) typed as a
+    """A driver is named by mention alone: a name, or Liam's account (900000001) typed as a
     bare ID, is reported as not a mention, quoting what was typed, and nothing is set."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_badid"))
 

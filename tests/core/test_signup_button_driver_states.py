@@ -18,7 +18,7 @@ attribute was never touched. These tests press it with a profile present, one pe
 Since #439 (slice 6b, C75) the button is handed the change queue when it is built (A23) and a
 press asks ``signup.start`` of it; these refusals are that change's check, made as it is asked, so
 the tests press it on a real queue: the league is ``tests/signup/test_wizard_changes.py``'s, at
-Signups with the window open, Kimi (105) pressing Sign Up in the signup channel. A press that
+Signups with the window open, Kevin (105) pressing Sign Up in the signup channel. A press that
 reaches the wizard is one whose ``signup.start`` is saved on the queue.
 
 Every test is ``async def``: the callback builds a ``discord.ui.View``, and apt's discord.py
@@ -41,7 +41,7 @@ from tests.signup.test_wizard_changes import (
 from tests.support.change_queue import acknowledgement, updated_reply
 from tests.support.season_league import SIGNING_UP, SeasonLeague
 
-#: Kimi's current account, where his Sign Up press is made from a past one.
+#: Kevin's current account, where his Sign Up press is made from a past one.
 CURRENT_ACCOUNT = 777
 
 
@@ -50,7 +50,7 @@ CURRENT_ACCOUNT = 777
 
 async def _holding(league: SeasonLeague, state: DriverState | None, *,
                    former_driver: bool = False) -> None:
-    """Kimi holds a driver profile at *state* (none where *state* is None)."""
+    """Kevin holds a driver profile at *state* (none where *state* is None)."""
     await league.write("DELETE FROM driver_profiles WHERE discord_user_id = ?", str(SIGNING_UP))
     if state is not None:
         await league.write(
@@ -61,7 +61,7 @@ async def _holding(league: SeasonLeague, state: DriverState | None, *,
 
 
 async def _press_the_button(league: SeasonLeague) -> Any:
-    """Kimi presses Sign Up on a view handed the change queue (A23)."""
+    """Kevin presses Sign Up on a view handed the change queue (A23)."""
     press = _driver(league)
     view = signup_views.SignupButtonView(league.bot.change_queue)
     await view.signup_button.callback(press)
@@ -95,7 +95,7 @@ class TestAReturningRacer:
         """The state the season-end driver pass leaves a driver who raced: reset to Not
         Signed Up, profile kept because the former-driver flag is set. Before #226 was
         fixed this raised AttributeError and the driver saw 'This interaction failed'.
-        Kimi, so placed, presses Sign Up: his signup is asked of the queue."""
+        Kevin, so placed, presses Sign Up: his signup is asked of the queue."""
         league = await _league(tmp_path)
         await _holding(league, DriverState.NOT_SIGNED_UP, former_driver=True)
 
@@ -155,7 +155,7 @@ class TestTheRefusals:
         _assert_one_refusal_line(league, "already been approved")
 
     async def test_an_unconfigured_module_is_refused_and_recorded(self, tmp_path):
-        """The signup module holds no configuration, so nothing is started: Kimi is told
+        """The signup module holds no configuration, so nothing is started: Kevin is told
         "❌ Signup module is not configured. Contact an admin.", the refusal is recorded, and
         no signup is asked of the queue."""
         league = await _league(tmp_path)
@@ -212,7 +212,7 @@ class TestAPastAccount:
     """An account a driver has since moved on from signs nobody up."""
 
     async def test_a_past_account_is_refused_and_pointed_at_the_current_one(self, tmp_path):
-        """Kimi's account (105) is a past one: his driver now plays as 777. He presses Sign Up
+        """Kevin's account (105) is a past one: his driver now plays as 777. He presses Sign Up
         from 105 and is told it is a past account of a driver, pointed at <@777>; the refusal
         is recorded and nothing is asked of the queue."""
         league = await _league(tmp_path)

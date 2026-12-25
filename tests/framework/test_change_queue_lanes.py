@@ -884,7 +884,7 @@ async def test_a_save_finds_its_job_no_longer_due_where_a_league_save_landed_aft
     await _conversations(env)
     asked: list[bool | None] = []
     _queue(env, _type("turn", steps=[
-        _saving("answer", "Max", still_due=_due_until_ended_after_the_first_check(env, asked)),
+        _saving("answer", "Marco", still_due=_due_until_ended_after_the_first_check(env, asked)),
     ]))
 
     await _ask(env, "turn", {"channel": 7})
@@ -990,7 +990,7 @@ async def test_a_conversation_s_waiting_change_is_dropped_once_the_league_has_en
     found no longer due when its turn comes: its answer is not written, a line says it is no
     longer due, and nothing is left open."""
     await _conversations(env)
-    _queue(env, _ender(), _turn("turn", [_saving("answer", "Max")]))
+    _queue(env, _ender(), _turn("turn", [_saving("answer", "Marco")]))
 
     await _ask(env, "end", {"channel": 7})
     await _ask(env, "turn", {"channel": 7})
@@ -1015,7 +1015,7 @@ async def test_a_turn_whose_check_fails_after_the_league_ended_its_conversation_
         return api.Verdict.go() if await _is_open(env, 7) else api.Verdict.refuse("⚠️ Gone.")
 
     kind = dataclasses.replace(
-        _type("turn", steps=[_saving("answer", "Max")], lane=_in_channel, check=_check),
+        _type("turn", steps=[_saving("answer", "Marco")], lane=_in_channel, check=_check),
         conversation_open=_still_running,
     )
     _queue(env, _ender(), kind)
@@ -1103,7 +1103,7 @@ async def test_discard_of_it_drops_it_and_the_lane_s_waiting_changes_are_then_dr
     nothing is left open."""
     await _conversations(env)
     _queue(env, _ender(), _turn("first", [_failing()]),
-           _turn("second", [_saving("answer", "Max")]))
+           _turn("second", [_saving("answer", "Marco")]))
     await _ask(env, "first", {"channel": 7})
     await _ask(env, "second", {"channel": 7})
     await run_queue(env.bot)
@@ -1126,7 +1126,7 @@ async def test_a_closing_change_asked_back_needs_only_its_channel_to_stand(env):
     posted, though the conversation has ended."""
     await _conversations(env)
     ran: list[str] = []
-    _queue(env, _ender(asks=("closing",)), _turn("turn", [_saving("answer", "Max")]),
+    _queue(env, _ender(asks=("closing",)), _turn("turn", [_saving("answer", "Marco")]),
            _turn("closing", [_act("notice", ran)], reader=_channel_stands))
 
     await _ask(env, "end", {"channel": 7})

@@ -44,7 +44,7 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISION_CANCEL_KIND,
     DIVISIONS,
-    LEWIS,
+    LIAM,
     PRO,
     RACED_CALL,
     ROUND_CANCEL_KIND,
@@ -187,7 +187,7 @@ async def _am_finished(league: Any) -> None:
 
 
 async def _second_call(league: Any) -> None:
-    """Round 4's check-in call stands too, as messages 7101 to 7103, Lewis having declined."""
+    """Round 4's check-in call stands too, as messages 7101 to 7103, Liam having declined."""
     call, notice, distribution = R4_CALL
     await league.write(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
@@ -198,7 +198,7 @@ async def _second_call(league: Any) -> None:
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
         "rsvp_status, seat_kind) VALUES (?, ?, ?, 'DECLINED', 'FULL_TIME')",
-        R4, PRO, profile_id(LEWIS),
+        R4, PRO, profile_id(LIAM),
     )
     for message_id in R4_CALL:
         league.channel(PRO_CH.checkin).seed(message_id, "Round 4 check-in")

@@ -57,7 +57,7 @@ DRIVER_B = 4002
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
     "**Attendance limits reached on approval (1):**",
-    f"- <@{DRIVER_A}> (Test Lewis) — 7 points, limit 6: approving moves them to Reserve.",
+    f"- <@{DRIVER_A}> (Test Liam) — 7 points, limit 6: approving moves them to Reserve.",
 ]
 
 
@@ -298,12 +298,12 @@ async def test_a_test_driver_s_display_name_is_carried_into_the_mention(tmp_path
     """Test drivers share one Discord account, so without the name every penalty in a
     test-mode review reads as being against the same person."""
     db_path = await _make_db(
-        tmp_path, attendees=(DRIVER_A,), test_names={DRIVER_A: "Test Lewis"}
+        tmp_path, attendees=(DRIVER_A,), test_names={DRIVER_A: "Test Liam"}
     )
 
     content = await _render_prompt_content(_state_for(db_path))
 
-    assert "Test Lewis" in content
+    assert "Test Liam" in content
 
 
 async def test_a_review_names_a_test_driver_by_mention_and_test_name_and_a_real_one_by_mention(
@@ -313,11 +313,11 @@ async def test_a_review_names_a_test_driver_by_mention_and_test_name_and_a_real_
     user: the review names one by its test name beside the mention, and a real driver, whose
     profile carries no test name, by mention alone (#706). Each account given is named once,
     keyed as given."""
-    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Lewis"})
+    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Liam"})
 
     named = await _named_drivers(_state_for(db_path), [DRIVER_A, DRIVER_B, DRIVER_A])
 
-    assert named == {DRIVER_A: f"<@{DRIVER_A}> (Test Lewis)", DRIVER_B: f"<@{DRIVER_B}>"}
+    assert named == {DRIVER_A: f"<@{DRIVER_A}> (Test Liam)", DRIVER_B: f"<@{DRIVER_B}>"}
 
 
 def _pardon_of(driver: int) -> StagedPardon:
@@ -330,19 +330,19 @@ def _pardon_of(driver: int) -> StagedPardon:
 @pytest.mark.parametrize("staged_as, render, fake_line, real_line", [
     pytest.param(
         "staged", _render_prompt_content,
-        f"1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"1. <@{DRIVER_A}> (Test Liam) | Race | **+5s**",
         f"2. <@{DRIVER_B}> | Race | **+5s**",
         id="penalty-prompt-penalty",
     ),
     pytest.param(
         "staged_pardons", _render_prompt_content,
-        f"- <@{DRIVER_A}> (Test Lewis) — **Absence**",
+        f"- <@{DRIVER_A}> (Test Liam) — **Absence**",
         f"- <@{DRIVER_B}> — **Absence**",
         id="penalty-prompt-pardon",
     ),
     pytest.param(
         "staged_appeals", _render_appeals_prompt_content,
-        f"1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"1. <@{DRIVER_A}> (Test Liam) | Race | **+5s**",
         f"2. <@{DRIVER_B}> | Race | **+5s**",
         id="appeals-prompt-correction",
     ),
@@ -354,7 +354,7 @@ async def test_a_test_driver_is_named_beside_the_mention_on_every_staged_list(
     user, and a list of them as a column of unknown users. Every staged list of both reviews —
     the penalties, the pardons and the corrections — names one by its test name beside the
     mention, and a real driver by mention alone (#706)."""
-    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Lewis"})
+    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Liam"})
     state = _state_for(db_path)
     if staged_as == "staged_pardons":
         state.staged_pardons = [_pardon_of(DRIVER_A), _pardon_of(DRIVER_B)]

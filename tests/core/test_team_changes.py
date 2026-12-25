@@ -1352,31 +1352,31 @@ _DELTA_TO_FOXTROT = _was_to(_named(None, DELTA_ROLE), _named("Foxtrot", FOXTROT_
 
 
 async def _seated_league(tmp_path):
-    """`ongoing_league`'s live season with the module docstring's server list: Lewis (101) and
-    Max (102) seated at Echo in Pro, each holding Pro's role (801) and Echo's (811), and
-    Charles (103) at Golf in Am, holding Am's (802) and Golf's (812); every placement
+    """`ongoing_league`'s live season with the module docstring's server list: Liam (101) and
+    Marco (102) seated at Echo in Pro, each holding Pro's role (801) and Echo's (811), and
+    Conor (103) at Golf in Am, holding Am's (802) and Golf's (812); every placement
     confirmed. The test driver Tester (104), who holds no role, is seated at Golf too."""
     from tests.support.season_league import (
-        AM_ROLE, CHARLES, LEWIS, MAX, PRO_ROLE, ongoing_league,
+        AM_ROLE, CONOR, LIAM, MARCO, PRO_ROLE, ongoing_league,
     )
 
     league = await _the_server_list(await ongoing_league(tmp_path, test_mode=True))
-    for user_id in (LEWIS, MAX):
+    for user_id in (LIAM, MARCO):
         league.roles_held[user_id] = {PRO_ROLE, 811}
-    league.roles_held[CHARLES] = {AM_ROLE, 812}
+    league.roles_held[CONOR] = {AM_ROLE, 812}
     return league
 
 
 async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, so the form offers the role
-    alone. Echo holds Lewis, his placement confirmed, and Max, his new placement not yet
+    alone. Echo holds Liam, his placement confirmed, and Marco, his new placement not yet
     confirmed; the test driver Tester is moved into Echo too. Admin submits the "Modify a team"
     form of Echo with Delta's role, 813. The queue runs it. Echo is mapped to 813, one
-    `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 813), and then the queue moves Lewis's
+    `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 813), and then the queue moves Liam's
     roles in a job of its own: 811 taken and 813 given, Discord's audit log told "Team's role
-    changed" for each. Max, whose placement is unconfirmed, and Tester, a test driver holding no
-    role, are left alone and get no job; Golf's Charles is untouched. The reply names the role
+    changed" for each. Marco, whose placement is unconfirmed, and Tester, a test driver holding no
+    role, are left alone and get no job; Golf's Conor is untouched. The reply names the role
     as it was and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", and then "1 seated
     driver(s) moved to the new role.", and the success line counts
     one seated driver moved and states the role as it was and as it became, "role: Echo
@@ -1388,14 +1388,14 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
 
     from tests.support.change_queue import run_queue, step_rows
     from tests.support.season_league import (
-        ECHO, LEWIS, MAX, PRO, TEST_DRIVER, profile_id,
+        ECHO, LIAM, MARCO, PRO, TEST_DRIVER, profile_id,
     )
     from tests.support.settings_league import last_said, log_lines
 
     league = await _seated_league(tmp_path)
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id = ?",
-        profile_id(MAX),
+        profile_id(MARCO),
     )
     await league.write(
         "UPDATE team_seats SET team_instance_id = ?, seat_number = 3 WHERE driver_profile_id = ?",
@@ -1419,10 +1419,10 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     assert [
         json.loads(row["payload"])["user_id"]
         for row in await step_rows(league.db_path) if row["name"] == "move_roles"
-    ] == [LEWIS]
-    assert league.revoked == {LEWIS: [811]}
-    assert league.granted == {LEWIS: [DELTA_ROLE]}
-    assert league.revoke_reasons[LEWIS] == league.grant_reasons[LEWIS] == [_MODIFY_REASON]
+    ] == [LIAM]
+    assert league.revoked == {LIAM: [811]}
+    assert league.granted == {LIAM: [DELTA_ROLE]}
+    assert league.revoke_reasons[LIAM] == league.grant_reasons[LIAM] == [_MODIFY_REASON]
     assert last_said(asked) == _modified(
         "Echo Racing", f"Role: {_ECHO_TO_DELTA}",
         "1 seated driver(s) moved to the new role.",
@@ -1436,38 +1436,38 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
     on. The season is ongoing. Admin submits the "Modify a team" form of Echo with Delta's
     role, 813, then that of Golf with Foxtrot's, 814, before the queue runs; Discord refuses to
-    give Lewis any role (403 Missing Permissions). The queue runs both. Echo's change stands,
-    saved before the roles were asked of Discord: Echo is mapped to 813; Lewis has 811 taken
-    and nothing given; Max has 811 taken and 813 given. Echo's reply names the role as it was
+    give Liam any role (403 Missing Permissions). The queue runs both. Echo's change stands,
+    saved before the roles were asked of Discord: Echo is mapped to 813; Liam has 811 taken
+    and nothing given; Marco has 811 taken and 813 given. Echo's reply names the role as it was
     and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", counting the
     one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&813>
     could not be given to <@101>: Discord refused or failed a request from the bot"; its success
     line states the role as it was and as it became, "Echo (<@&811>) → Delta (<@&813>)",
     counts one driver moved and carries a "not done:" line in the same words, its mentions in
     code. The lane is not stopped, and Golf's change, asked after, is made in full: Golf is
-    mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, and its reply and
+    mapped to 814, Conor has 812 taken and 814 given, Tester is left alone, and its reply and
     success line state the role as it was and as it became, "Golf (<@&812>) → Foxtrot
     (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
-    from tests.support.season_league import CHARLES, LEWIS, MAX
+    from tests.support.season_league import CONOR, LIAM, MARCO
     from tests.support.settings_league import last_said, log_lines
 
     league = await _seated_league(tmp_path)
-    league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403,
+    league.grant_fails[LIAM] = http_error(discord.Forbidden, status=403,
                                            text="Missing Permissions")
     echo = await _ask_modify(league, "Echo", role_id=DELTA_ROLE)
     golf = await _ask_modify(league, "Golf", role_id=FOXTROT_ROLE)
     await run_queue(league.bot)
 
     problem = (
-        f"the role <@&{DELTA_ROLE}> could not be given to <@{LEWIS}>: Discord refused or failed "
+        f"the role <@&{DELTA_ROLE}> could not be given to <@{LIAM}>: Discord refused or failed "
         "a request from the bot"
     )
     assert await _mappings(league) == {"Echo": DELTA_ROLE, "Golf": FOXTROT_ROLE}
-    assert league.revoked == {LEWIS: [811], MAX: [811], CHARLES: [812]}
-    assert league.granted == {MAX: [DELTA_ROLE], CHARLES: [FOXTROT_ROLE]}
+    assert league.revoked == {LIAM: [811], MARCO: [811], CONOR: [812]}
+    assert league.granted == {MARCO: [DELTA_ROLE], CONOR: [FOXTROT_ROLE]}
     assert last_said(echo) == (
         _modified("Echo Racing", f"Role: {_ECHO_TO_DELTA}",
                   "1 seated driver(s) moved to the new role.")
@@ -1941,22 +1941,22 @@ async def _reserve_seated_league(tmp_path, *seated: int):
 async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, and the Reserve team is mapped to
-    815. Lewis sits in Pro's Reserve team and Charles in Am's, each placement confirmed and each
-    holding 815; Max stays at Echo. Admin submits the Reserve team's `/team modify` form with
+    815. Liam sits in Pro's Reserve team and Conor in Am's, each placement confirmed and each
+    holding 815; Marco stays at Echo. Admin submits the Reserve team's `/team modify` form with
     816. The queue runs it. The Reserve team is mapped to 816, one `TEAM_ROLE_CONFIG` entry
-    recording it, and then the queue moves Lewis's roles and Charles's, each in a job of its own:
+    recording it, and then the queue moves Liam's roles and Conor's, each in a job of its own:
     815 taken from each and 816 given, Discord's audit log told "Reserve team's role changed" for
-    each. Max is left alone and gets no job. The reply states the role as it was and as it became,
+    each. Marco is left alone and gets no job. The reply states the role as it was and as it became,
     "Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", then "2 seated driver(s) moved
     to the new role.", and the success line states the role in the same words. Takes the place of
     `test_team_cog.py`'s mocked "the drivers seated in reserve follow its new role"."""
     import json
 
     from tests.support.change_queue import run_queue, step_rows
-    from tests.support.season_league import CHARLES, LEWIS
+    from tests.support.season_league import CONOR, LIAM
     from tests.support.settings_league import last_said, log_lines
 
-    league = await _reserve_seated_league(tmp_path, LEWIS, CHARLES)
+    league = await _reserve_seated_league(tmp_path, LIAM, CONOR)
     asked = await _ask_reserve_role(league)
     await run_queue(league.bot)
 
@@ -1971,11 +1971,11 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     assert sorted(
         json.loads(row["payload"])["user_id"]
         for row in await step_rows(league.db_path) if row["name"] == "move_roles"
-    ) == [LEWIS, CHARLES]
-    assert league.revoked == {LEWIS: [RESERVE_ROLE], CHARLES: [RESERVE_ROLE]}
-    assert league.granted == {LEWIS: [RESERVES_ROLE], CHARLES: [RESERVES_ROLE]}
-    assert league.grant_reasons[LEWIS] == league.grant_reasons[CHARLES] == [_RESERVE_REASON]
-    assert league.revoke_reasons[LEWIS] == league.revoke_reasons[CHARLES] == [_RESERVE_REASON]
+    ) == [LIAM, CONOR]
+    assert league.revoked == {LIAM: [RESERVE_ROLE], CONOR: [RESERVE_ROLE]}
+    assert league.granted == {LIAM: [RESERVES_ROLE], CONOR: [RESERVES_ROLE]}
+    assert league.grant_reasons[LIAM] == league.grant_reasons[CONOR] == [_RESERVE_REASON]
+    assert league.revoke_reasons[LIAM] == league.revoke_reasons[CONOR] == [_RESERVE_REASON]
     assert last_said(asked) == _reserve_set(moved=2)
     assert _team_lines(await log_lines(league), "/team modify") == [_reserve_line()]
 
@@ -2047,21 +2047,21 @@ async def test_the_reserve_role_cannot_be_cleared_in_an_ongoing_stage(tmp_path, 
 
 async def test_the_reserve_role_cannot_be_cleared_while_drivers_sit_in_reserve(tmp_path):
     """The season is in Placements, no placement confirmed, and the Reserve team is mapped to 815.
-    Lewis sits in Pro's Reserve team and Tester, a driver test mode created, in Am's; Max sits at
+    Liam sits in Pro's Reserve team and Tester, a driver test mode created, in Am's; Marco sits at
     Echo. Admin submits the Reserve team's `/team modify` form with the role field emptied. They
-    are refused at once, the refusal naming Lewis and Tester and not Max; nothing is asked of the
+    are refused at once, the refusal naming Liam and Tester and not Marco; nothing is asked of the
     queue and the Reserve team keeps 815."""
     from tests.support.change_queue import change_rows
-    from tests.support.season_league import LEWIS, MAX, TEST_DRIVER
+    from tests.support.season_league import LIAM, MARCO, TEST_DRIVER
 
-    league = await _reserve_seated_league(tmp_path, LEWIS)
+    league = await _reserve_seated_league(tmp_path, LIAM)
     await _into_reserve(league, TEST_DRIVER, 34)
     await _in_placements(league)
     asked = await _ask_reserve_role(league, None)
 
     reply = await _assert_clearing_refused(league, asked)
-    assert f"<@{LEWIS}>" in reply and f"<@{TEST_DRIVER}>" in reply
-    assert f"<@{MAX}>" not in reply
+    assert f"<@{LIAM}>" in reply and f"<@{TEST_DRIVER}>" in reply
+    assert f"<@{MARCO}>" not in reply
     assert await change_rows(league.db_path) == []
 
 
@@ -2085,10 +2085,10 @@ async def test_the_refusal_to_clear_the_reserve_role_names_a_fake_driver(tmp_pat
     assert f"<@{TEST_DRIVER}> (Tester)" in reply
 
 
-async def _lewis_into_reserve(league):
-    from tests.support.season_league import LEWIS
+async def _liam_into_reserve(league):
+    from tests.support.season_league import LIAM
 
-    await _into_reserve(league, LEWIS, 33)
+    await _into_reserve(league, LIAM, 33)
 
 
 @pytest.mark.parametrize("in_the_save", [False, True], ids=["as-it-starts", "in-the-save"])
@@ -2096,15 +2096,15 @@ async def _lewis_into_reserve(league):
     "meanwhile, named",
     [
         pytest.param(_season_in("ONGOING"), None, id="the-placements-confirmed"),
-        pytest.param(_lewis_into_reserve, "<@101>", id="a-driver-placed-in-reserve"),
+        pytest.param(_liam_into_reserve, "<@101>", id="a-driver-placed-in-reserve"),
     ],
 )
 async def test_clearing_the_reserve_role_is_judged_again(tmp_path, meanwhile, named, in_the_save):
     """The season is in Placements, the Reserve team mapped to 815 and nobody seated in it. Admin
     submits its `/team modify` form with the role field emptied and is acknowledged. Before the
     queue runs the change, or once its check has passed and before its save, the season's
-    placements are confirmed, or Lewis is placed in Pro's Reserve team. The change is refused, the
-    second naming Lewis, its acknowledgement updated to the refusal, which the log channel takes:
+    placements are confirmed, or Liam is placed in Pro's Reserve team. The change is refused, the
+    second naming Liam, its acknowledgement updated to the refusal, which the log channel takes:
     the Reserve team keeps 815 and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
 
@@ -2126,41 +2126,41 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     tmp_path,
 ):
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
-    on. The season is ongoing, and the Reserve team is mapped to 815. Lewis and Max sit in Pro's
-    Reserve team, each holding 815; Charles stays at Golf. Admin submits the Reserve team's
+    on. The season is ongoing, and the Reserve team is mapped to 815. Liam and Marco sit in Pro's
+    Reserve team, each holding 815; Conor stays at Golf. Admin submits the Reserve team's
     `/team modify` form with 816, then submits the "Modify a team" form of Golf with Foxtrot's role, 814, before the queue
-    runs; Discord refuses to give Lewis any role (403 Missing Permissions). The queue runs both.
+    runs; Discord refuses to give Liam any role (403 Missing Permissions). The queue runs both.
     The Reserve team's change stands, saved before the roles were asked of Discord: it is mapped
-    to 816; Lewis has 815 taken and nothing given; Max has 815 taken and 816 given. Its reply
+    to 816; Liam has 815 taken and nothing given; Marco has 815 taken and 816 given. Its reply
     states the role as it was and as it became, "Reserve (<@&815>) → Reserves (<@&816>)", as its
     success line does, counting the one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet,
     "the role <@&816> could not be given to <@101>: Discord refused or failed a request from the
     bot"; its success line carries a "not done:" line in the same words, its mentions in code.
     The lane is not stopped, and Golf's change, asked after, is made in full: Golf is
-    mapped to 814, Charles has 812 taken and 814 given, and its reply reports no problem, naming the
+    mapped to 814, Conor has 812 taken and 814 given, and its reply reports no problem, naming the
     role as it was and as it became, "Role: Golf (<@&812>) → Foxtrot (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
-    from tests.support.season_league import CHARLES, LEWIS, MAX
+    from tests.support.season_league import CONOR, LIAM, MARCO
     from tests.support.settings_league import last_said, log_lines
 
-    league = await _reserve_seated_league(tmp_path, LEWIS, MAX)
-    league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403,
+    league = await _reserve_seated_league(tmp_path, LIAM, MARCO)
+    league.grant_fails[LIAM] = http_error(discord.Forbidden, status=403,
                                            text="Missing Permissions")
     reserve = await _ask_reserve_role(league)
     golf = await _ask_modify(league, "Golf", role_id=FOXTROT_ROLE)
     await run_queue(league.bot)
 
     problem = (
-        f"the role <@&{RESERVES_ROLE}> could not be given to <@{LEWIS}>: Discord refused or "
+        f"the role <@&{RESERVES_ROLE}> could not be given to <@{LIAM}>: Discord refused or "
         "failed a request from the bot"
     )
     assert await _mappings(league) == {
         "Echo": 811, "Golf": FOXTROT_ROLE, "Reserve": RESERVES_ROLE,
     }
-    assert league.revoked == {LEWIS: [RESERVE_ROLE], MAX: [RESERVE_ROLE], CHARLES: [812]}
-    assert league.granted == {MAX: [RESERVES_ROLE], CHARLES: [FOXTROT_ROLE]}
+    assert league.revoked == {LIAM: [RESERVE_ROLE], MARCO: [RESERVE_ROLE], CONOR: [812]}
+    assert league.granted == {MARCO: [RESERVES_ROLE], CONOR: [FOXTROT_ROLE]}
     assert last_said(reserve) == f"{_reserve_set(moved=1)}\n⚠️ Done, but on Discord:\n- {problem}"
     assert [
         line for line in _team_lines(await log_lines(league), "/team modify")

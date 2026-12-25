@@ -50,7 +50,7 @@ def _seeded(
     name: str = "Liam Lavoie",
     *,
     preferred_teams=("Alpha",),
-    teammate: str | None = "George",
+    teammate: str | None = "Gianni",
     notes: str | None = None,
     availability=("Mon_19_00",),
 ):
@@ -208,7 +208,7 @@ async def test_a_driver_s_details_are_all_shown(tmp_path):
         "1:23.456",
         "Monday 19:00 UTC",
         "Alpha",
-        "George",
+        "Gianni",
     ):
         assert detail in sent
 
@@ -545,19 +545,19 @@ async def test_the_csv_carries_a_byte_order_mark(tmp_path):
 
 
 async def test_a_signup_in_review_is_listed_by_its_state_rather_than_a_seed(tmp_path):
-    """Liam Lavoie is approved and seeded first, having named "_george_ (george_63_)" as
-    teammate; Marco Moretti's signup still awaits approval. The list opens Lewis's entry with his
-    seed and Max's with his state, and gives each driver's name, and Lewis's teammate, in code, so
+    """Liam Lavoie is approved and seeded first, having named "_gianni_ (gianni_63_)" as
+    teammate; Marco Moretti's signup still awaits approval. The list opens Liam's entry with his
+    seed and Marco's with his state, and gives each driver's name, and Liam's teammate, in code, so
     that Discord formats none of them."""
     in_review = dict(_seeded(2, "Marco Moretti"), seed=None, state="PENDING_ADMIN_APPROVAL")
-    cog = _make_cog(listed=[_seeded(1, teammate="_george_ (george_63_)"), in_review])
+    cog = _make_cog(listed=[_seeded(1, teammate="_gianni_ (gianni_63_)"), in_review])
     interaction = _interaction()
 
     await undecorate(SignupCog.signup_unassigned_list)(cog, interaction)
 
     sent = _sent(interaction)
     assert "**#1** **`Liam Lavoie`**" in sent
-    assert "| Teammate: `_george_ (george_63_)`" in sent
+    assert "| Teammate: `_gianni_ (gianni_63_)`" in sent
     assert "**Awaiting approval** **`Marco Moretti`**" in sent
 
 

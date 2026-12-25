@@ -13,7 +13,7 @@ deletion timer moved and the channel's permissions, or the replaced account's ch
 While the signup module is off it does nothing, the hook being called whatever the switches say.
 
 Each runs `/driver reassign` through the change queue on `season_league`'s season, in Placements,
-Valtteri (106) Unassigned (`tests/core/test_driver_reassign.py`). The scheduler is the league's
+Victor (106) Unassigned (`tests/core/test_driver_reassign.py`). The scheduler is the league's
 double: what it was asked to arm and disarm is read from it.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from tests.core.test_driver_reassign import (
 from tests.support.season_league import SIGNUP_CHANNEL_BASE, UNASSIGNED, signup_channel
 
 DELETE_TIMER = "signup_channel_delete"
-#: Valtteri's held channel, and the one 9001 holds of its own.
+#: Victor's held channel, and the one 9001 holds of its own.
 HELD, THEIRS = SIGNUP_CHANNEL_BASE + UNASSIGNED, SIGNUP_CHANNEL_BASE + _NEW
 
 
@@ -96,26 +96,26 @@ async def _channel_of(league, user_id: int) -> int | None | str:
 
 
 async def _reassign(tmp_path, monkeypatch, *, held=True, theirs=False, draft=False):
-    """The league, Valtteri holding his held channel where *held*, 9001 one of its own where
-    *theirs* or a draft where *draft*, no deletion timer standing; `/driver reassign` of Valtteri
+    """The league, Victor holding his held channel where *held*, 9001 one of its own where
+    *theirs* or a draft where *draft*, no deletion timer standing; `/driver reassign` of Victor
     onto 9001 asked, not yet run. Gives the league, the interaction and the two channel
     doubles."""
     league = await _queue_league(tmp_path)
     _portraits_discarded(league, monkeypatch)
-    valtteri = await _held(league) if held else None
+    victor = await _held(league) if held else None
     other = await _held(league, _NEW) if theirs else None
     if draft:
         await _held(league, _NEW, channel=False)
     _due(league, {})
     asked = await _ask_reassign(league, UNASSIGNED, _NEW)
-    return league, asked, valtteri, other
+    return league, asked, victor, other
 
 
 async def test_a_held_channel_moves_with_its_deletion_still_due_when_it_was(
     tmp_path, monkeypatch,
 ):
-    """E23. Valtteri (106) holds his held channel, its deletion due in six hours. The league
-    manager runs `/driver reassign` of Valtteri onto 9001, which holds no channel. Until the queue
+    """E23. Victor (106) holds his held channel, its deletion due in six hours. The league
+    manager runs `/driver reassign` of Victor onto 9001, which holds no channel. Until the queue
     runs nothing moves: the record names 106, no timer is armed or disarmed and no permission
     edited. Once it has, the record is 9001's, naming the channel, and 106 has none; one deletion
     timer is armed, naming 9001, due at the same moment, and 106's is disarmed; the channel is
@@ -148,7 +148,7 @@ async def test_a_held_channel_moved_again_after_its_timer_moved_keeps_the_time_i
     tmp_path, monkeypatch,
 ):
     """The move's job runs afresh where it was not marked done (a restart, a Retry), after it had
-    already moved the deletion timer: Valtteri's (106) is gone and 9001's is due in six hours. Once
+    already moved the deletion timer: Victor's (106) is gone and 9001's is due in six hours. Once
     the queue has run the reassign, 9001's timer is armed again at that same moment, not a day on."""
     from tests.support.change_queue import run_queue
 
@@ -163,9 +163,9 @@ async def test_a_held_channel_moved_again_after_its_timer_moved_keeps_the_time_i
 async def test_a_held_channel_on_the_new_account_is_kept_and_the_other_deleted(
     tmp_path, monkeypatch,
 ):
-    """E24. Valtteri (106) and 9001 each hold a held channel, each due for deletion in six hours.
-    The league manager runs `/driver reassign` of Valtteri onto 9001. Nothing is deleted until the
-    queue runs. Once it has, Valtteri's channel is deleted and its record with it; 9001 keeps its
+    """E24. Victor (106) and 9001 each hold a held channel, each due for deletion in six hours.
+    The league manager runs `/driver reassign` of Victor onto 9001. Nothing is deleted until the
+    queue runs. Once it has, Victor's channel is deleted and its record with it; 9001 keeps its
     channel and its record, no timer is armed for it and its own is not disarmed, so it is still
     deleted when it was due, and neither channel's permissions are edited. Was `move_held_channel`
     called directly, asserting that `signup.channel.delete` was asked of the queue and the old
@@ -190,8 +190,8 @@ async def test_a_held_channel_on_the_new_account_is_kept_and_the_other_deleted(
 
 
 async def test_a_deletion_job_already_gone_is_armed_again(tmp_path, monkeypatch):
-    """E42: the channel is never left with nothing to delete it. Valtteri (106) holds his held
-    channel, its deletion timer gone. After `/driver reassign` of Valtteri onto 9001 has run, one
+    """E42: the channel is never left with nothing to delete it. Victor (106) holds his held
+    channel, its deletion timer gone. After `/driver reassign` of Victor onto 9001 has run, one
     deletion timer names 9001, due 24 hours after the queue's clock. Was the same, called
     directly, due between 23 and 24 hours after the host's clock."""
     from tests.support.change_queue import run_queue
@@ -203,7 +203,7 @@ async def test_a_deletion_job_already_gone_is_armed_again(tmp_path, monkeypatch)
 
 
 async def test_an_account_holding_no_channel_moves_nothing(tmp_path, monkeypatch):
-    """Neither Valtteri (106) nor 9001 holds a signup channel. After `/driver reassign` of Valtteri
+    """Neither Victor (106) nor 9001 holds a signup channel. After `/driver reassign` of Victor
     onto 9001 has run, neither has a wizard record and no deletion timer is armed or disarmed.
     Was the same, `move_held_channel` called directly."""
     from tests.support.change_queue import run_queue
@@ -219,9 +219,9 @@ async def test_an_account_holding_no_channel_moves_nothing(tmp_path, monkeypatch
 async def test_a_draft_the_new_account_abandoned_goes_in_the_same_save_as_the_move(
     tmp_path, monkeypatch,
 ):
-    """9001 holds a wizard record that never got a channel (a signup never begun); Valtteri (106)
-    holds his held channel. After `/driver reassign` of Valtteri onto 9001 has run, the draft is
-    replaced, not collided with: 9001's one record names Valtteri's channel, and 106 has none. Was
+    """9001 holds a wizard record that never got a channel (a signup never begun); Victor (106)
+    holds his held channel. After `/driver reassign` of Victor onto 9001 has run, the draft is
+    replaced, not collided with: 9001's one record names Victor's channel, and 106 has none. Was
     the same, `move_held_channel` called directly."""
     from tests.support.change_queue import run_queue
 
@@ -234,9 +234,9 @@ async def test_a_draft_the_new_account_abandoned_goes_in_the_same_save_as_the_mo
 
 async def test_the_held_channel_s_record_moves_in_the_reassign_s_own_save(tmp_path, monkeypatch):
     """Takes the place of E43's crash order: the record is re-keyed in the reassign's save, so it
-    moves with the reassign or not at all. Valtteri (106) holds his held channel. The league
-    manager runs `/driver reassign` of Valtteri onto 9001, and the database fails as the queue
-    writes its audit entry. Valtteri's record still names his channel, 9001 has none, no deletion
+    moves with the reassign or not at all. Victor (106) holds his held channel. The league
+    manager runs `/driver reassign` of Victor onto 9001, and the database fails as the queue
+    writes its audit entry. Victor's record still names his channel, 9001 has none, no deletion
     timer is armed or disarmed and no permission edited. Was the order, the real scheduler's new
     timer armed, then the record re-keyed in a save of its own, then the old timer disarmed."""
     from tests.support.change_queue import run_queue
@@ -253,8 +253,8 @@ async def test_the_held_channel_s_record_moves_in_the_reassign_s_own_save(tmp_pa
 
 async def test_a_held_channel_stays_while_the_signup_module_is_off(tmp_path, monkeypatch):
     """Signup's part does nothing while the module is off, the hook being called whatever the
-    switches say. Valtteri (106) holds his held channel and the signup module is turned off. After
-    `/driver reassign` of Valtteri onto 9001 has run, 9001 is Valtteri's current account, but his
+    switches say. Victor (106) holds his held channel and the signup module is turned off. After
+    `/driver reassign` of Victor onto 9001 has run, 9001 is Victor's current account, but his
     record still names his channel, no deletion timer is armed or disarmed and no permission
     edited."""
     from tests.support.change_queue import run_queue
@@ -278,8 +278,8 @@ async def test_a_held_channel_stays_while_the_signup_module_is_off(tmp_path, mon
 async def test_permissions_discord_refuses_are_reported_and_the_reassign_stands(
     tmp_path, monkeypatch,
 ):
-    """Valtteri (106) holds his held channel, and Discord refuses to edit its permissions (403
-    Missing Permissions). After `/driver reassign` of Valtteri onto 9001 has run, the reassign and
+    """Victor (106) holds his held channel, and Discord refuses to edit its permissions (403
+    Missing Permissions). After `/driver reassign` of Victor onto 9001 has run, the reassign and
     the record's move stand and the deletion timer names 9001; the reply is today's, then "⚠️ Done,
     but on Discord:" and a bullet, "the signup channel's permissions could not be moved: Discord
     refused or failed a request from the bot", and the success line carries a "not done:" line in

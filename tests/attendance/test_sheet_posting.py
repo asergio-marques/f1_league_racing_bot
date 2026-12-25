@@ -37,7 +37,7 @@ from tests.support.change_queue import (
 from tests.support.review_league import channel
 from tests.support.season_league import (
     DIVISIONS,
-    LEWIS,
+    LIAM,
     PRO,
     ongoing_league,
     profile_id,
@@ -54,12 +54,12 @@ ROUND_1 = round_id(PRO, 1)
 
 
 async def _scored_league(tmp_path: Any, **options: Any) -> Any:
-    """`ongoing_league` with attendance on, Lewis holding 3 attendance points after round 1."""
+    """`ongoing_league` with attendance on, Liam holding 3 attendance points after round 1."""
     league = await ongoing_league(tmp_path, attendance=True, **options)
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
         "rsvp_status, attended, total_points_after, seat_kind) VALUES (?, ?, ?, 'NO_RSVP', 1, 3, 'FULL_TIME')",
-        ROUND_1, PRO, profile_id(LEWIS),
+        ROUND_1, PRO, profile_id(LIAM),
     )
     return league
 
@@ -494,7 +494,7 @@ async def test_while_the_season_is_pending_completion_a_sheet_posted_as_text_nam
 
 
 #: The detail of the one render notice the sheet's render below comes back with.
-SHEET_NOTICE = "no `flag` image for “Lewis”"
+SHEET_NOTICE = "no `flag` image for “Liam”"
 
 async def _sheet_notice_is_framed_and_kept(league: Any, interaction: Any) -> None:
     """The log channel carries the sheet's one notice once, in a line opening with Alex and the

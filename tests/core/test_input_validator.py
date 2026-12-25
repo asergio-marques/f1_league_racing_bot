@@ -250,7 +250,7 @@ def test_a_missing_text_stands_as_empty():
     "typed, drawn",
     [
         ("**Pro** Division", "Pro Division"),
-        ("_Max_", "Max"),
+        ("_Marco_", "Marco"),
         ("__Ada__", "Ada"),
         ("~~Old~~ New", "Old New"),
         ("`T3`", "T3"),
@@ -263,19 +263,19 @@ def test_a_missing_text_stands_as_empty():
     ],
 )
 def test_strip_keeps_the_words_markup_wrapped(typed, drawn):
-    """`_Max_` is drawn `Max`, as the bot's own text postings already show it."""
+    """`_Marco_` is drawn `Marco`, as the bot's own text postings already show it."""
     assert STRIP_ALL.check("name", typed).text == drawn
 
 
 @pytest.mark.parametrize(
     "typed, drawn",
     [
-        ("Max \U0001F3CE\uFE0F Racer", "Max Racer"),
-        ("\U0001F4A5Max", "Max"),
-        ("Max <:facepalm_:123>", "Max"),
-        ("@everyone Max", "Max"),
-        ("<@&1> Max", "Max"),
-        ("<#12> Max <t:1:F>", "Max"),
+        ("Marco \U0001F3CE\uFE0F Racer", "Marco Racer"),
+        ("\U0001F4A5Marco", "Marco"),
+        ("Marco <:facepalm_:123>", "Marco"),
+        ("@everyone Marco", "Marco"),
+        ("<@&1> Marco", "Marco"),
+        ("<#12> Marco <t:1:F>", "Marco"),
     ],
 )
 def test_strip_removes_mentions_emoji_and_tokens(typed, drawn):
@@ -283,8 +283,8 @@ def test_strip_removes_mentions_emoji_and_tokens(typed, drawn):
 
 
 def test_strip_collapses_the_gap_an_emoji_leaves():
-    """The Pi drew `Max   Racer` for a name with an emoji in the middle."""
-    assert STRIP_ALL.check("name", "Max  \U0001F3CE\uFE0F  Racer").text == "Max Racer"
+    """The Pi drew `Marco   Racer` for a name with an emoji in the middle."""
+    assert STRIP_ALL.check("name", "Marco  \U0001F3CE\uFE0F  Racer").text == "Marco Racer"
 
 
 @pytest.mark.parametrize(
@@ -333,7 +333,7 @@ def test_signup_answers_keep_emoji_and_markup(typed):
 
 def test_a_drawn_name_is_stripped_by_the_rules_a_typed_name_is_refused_by():
     """The league cannot control a display name, so it is cleaned rather than refused."""
-    assert DRAWN_NAME.check("name", "**Max** \U0001F3CE\uFE0F").text == "Max"
+    assert DRAWN_NAME.check("name", "**Marco** \U0001F3CE\uFE0F").text == "Marco"
 
 
 # ── Formats: people and roles ─────────────────────────────────────────────

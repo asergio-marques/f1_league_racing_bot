@@ -41,10 +41,10 @@ from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     OLD_RESULTS,
     OTHER_DIVISION_ID,
     RESULTS_CHANNEL,
@@ -100,7 +100,7 @@ async def _kept(league: ReviewLeague, kept: str) -> None:
 
 
 async def _round_4_posted(league: ReviewLeague) -> None:
-    """Round 4 at Spa holds a Feature Race too, Lewis winning it, its standings standing as
+    """Round 4 at Spa holds a Feature Race too, Liam winning it, its standings standing as
     message 8811 in the standings channel and recorded on its snapshot."""
     async with get_connection(league.db_path) as db:
         session = await db.execute(
@@ -109,7 +109,7 @@ async def _round_4_posted(league: ReviewLeague) -> None:
             (LATER_ROUND_ID, DIVISION_ID),
         )
         for position, (profile, driver, points) in enumerate(
-            ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+            ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
         ):
             await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "

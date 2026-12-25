@@ -2,7 +2,7 @@
 the opening sheet included, where no round has been scored yet (#930).
 
 The league is `ongoing_league`'s with attendance on and pictures off: season 3 being raced, Pro (21)
-with its attendance channel 604, its round 1 final and scored, Lewis holding 3 attendance points
+with its attendance channel 604, its round 1 final and scored, Liam holding 3 attendance points
 after it, and Pro's sheet standing as message 6200, recorded as its live sheet. Attendance plans
 the repost inside the cancellation's save (`redraw_on`, signed up to core's `cancellation_notices`
 after its notice) and runs it as a job of its own (`redraw_steps`, signed up to core's
@@ -31,7 +31,7 @@ from tests.attendance.test_sheet_posting import (
 )
 from tests.support.change_queue import http_error, in_a_job
 from tests.support.season_league import (
-    LEWIS,
+    LIAM,
     PRO,
     SEASON_ID,
     ongoing_league,
@@ -44,7 +44,7 @@ from tests.support.switches import answer_switch
 async def _unscored_league(tmp_path: Any, *, raced: bool = False, **options: Any) -> Any:
     """`ongoing_league`'s league with attendance on and no round of Pro scored: rounds 1 and 2 are
     yet to run, or with *raced* round 1 has an accepted Feature Race session, with no driver's
-    result in it, and Lewis's attendance, its penalties not yet approved. Pro's opening sheet
+    result in it, and Liam's attendance, its penalties not yet approved. Pro's opening sheet
     stands as message 6200, recorded as its live sheet."""
     league = await ongoing_league(tmp_path, attendance=True, **options)
     await league.write("UPDATE rounds SET status = 'NOT_RUN' WHERE division_id = ?", PRO)
@@ -57,7 +57,7 @@ async def _unscored_league(tmp_path: Any, *, raced: bool = False, **options: Any
         await league.write(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
             "rsvp_status, attended, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 1, 'FULL_TIME')",
-            ROUND_1, PRO, profile_id(LEWIS))
+            ROUND_1, PRO, profile_id(LIAM))
     await _old_sheet_standing(league)
     return league
 
@@ -271,7 +271,7 @@ async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_co
 
 async def test_with_pictures_off_the_sheet_is_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: Pro's sheet is posted in its attendance channel as text,
-    Lewis (101) on 3 attendance points and Max (102) on 0, with no file attached."""
+    Liam (101) on 3 attendance points and Marco (102) on 0, with no file attached."""
     league = await _league(tmp_path)
 
     await _run(league)
@@ -306,8 +306,8 @@ async def test_the_repost_replaces_the_live_sheet(tmp_path):
 
 async def test_the_opening_repost_replaces_the_opening_sheet(tmp_path):
     """No round of Pro is scored and pictures are off. The repost runs: one message is posted in
-    Pro's attendance channel as text, headed "Attendance — Opening Classification", Lewis (101) and
-    Max (102) on 0 attendance points, while the old opening sheet (6200) still stands. It is
+    Pro's attendance channel as text, headed "Attendance — Opening Classification", Liam (101) and
+    Marco (102) on 0 attendance points, while the old opening sheet (6200) still stands. It is
     recorded as Pro's live sheet, and 6200 is deleted after by a job of its own, which names it to
     core as Pro's old attendance sheet."""
     league = await _unscored_league(tmp_path)

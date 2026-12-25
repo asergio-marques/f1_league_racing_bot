@@ -13,13 +13,13 @@ from types import SimpleNamespace
 import pytest
 
 from tests.support.season_league import (
-    AM_ROLE, DRIVER_ROLE, ECHO_ROLE, LEWIS, GOLF_ROLE, PRO_ROLE, ongoing_league,
+    AM_ROLE, DRIVER_ROLE, ECHO_ROLE, LIAM, GOLF_ROLE, PRO_ROLE, ongoing_league,
 )
 
 _REFUSED = "Discord refused or failed a request from the bot"
 
 #: (what Discord does, the roles taken, the roles given, the problem the ended job reports or
-#: None where the step completes, what Lewis has taken from him, what he is given).
+#: None where the step completes, what Liam has taken from him, what he is given).
 _CASES = [
     pytest.param(
         None, [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE], None,
@@ -27,19 +27,19 @@ _CASES = [
     ),
     pytest.param(
         "grant refused", [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE],
-        f"the roles <@&{AM_ROLE}> and <@&{GOLF_ROLE}> could not be given to <@{LEWIS}>: "
+        f"the roles <@&{AM_ROLE}> and <@&{GOLF_ROLE}> could not be given to <@{LIAM}>: "
         f"{_REFUSED}",
         [PRO_ROLE, ECHO_ROLE], None, id="a grant refused, after the old roles are taken",
     ),
     pytest.param(
         "revoke refused", [PRO_ROLE, ECHO_ROLE, DRIVER_ROLE], [],
         f"the roles <@&{PRO_ROLE}>, <@&{ECHO_ROLE}> and <@&{DRIVER_ROLE}> could not be taken "
-        f"from <@{LEWIS}>: {_REFUSED}",
+        f"from <@{LIAM}>: {_REFUSED}",
         None, None, id="a revoke refused",
     ),
     pytest.param(
         "revoke refused", [PRO_ROLE, ECHO_ROLE], [AM_ROLE, GOLF_ROLE],
-        f"the roles <@&{PRO_ROLE}> and <@&{ECHO_ROLE}> could not be taken from <@{LEWIS}>, "
+        f"the roles <@&{PRO_ROLE}> and <@&{ECHO_ROLE}> could not be taken from <@{LIAM}>, "
         f"nor <@&{AM_ROLE}> and <@&{GOLF_ROLE}> given: {_REFUSED}",
         None, None, id="a revoke refused with roles still to give, as a move's",
     ),
@@ -54,7 +54,7 @@ _CASES = [
 async def test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job(
     tmp_path, discord_does, take, give, problem, taken, given
 ):
-    """The season is ongoing; Lewis holds Pro's role, Echo's and the driver role on the server.
+    """The season is ongoing; Liam holds Pro's role, Echo's and the driver role on the server.
     The role step one of his changes plans for him (`role_move_step`, through the real team-role
     service) is run, to take some of his roles and give him others, while Discord answers as each
     case says.
@@ -74,18 +74,18 @@ async def test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job(
     from tests.support.change_queue import http_error, in_a_job
 
     league = await ongoing_league(tmp_path)
-    league.roles_held[LEWIS] = {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
+    league.roles_held[LIAM] = {PRO_ROLE, ECHO_ROLE, DRIVER_ROLE}
     refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     if discord_does == "grant refused":
-        league.grant_fails[LEWIS] = refused
+        league.grant_fails[LIAM] = refused
     elif discord_does == "revoke refused":
-        league.revoke_fails[LEWIS] = refused
+        league.revoke_fails[LIAM] = refused
     elif discord_does == "left the server":
-        league.absent.add(LEWIS)
+        league.absent.add(LIAM)
     step = role_move_step(league.bot.team_role_service)
     ctx = SimpleNamespace(
         bot=league.bot, db_path=league.db_path, kept=None, payload={}, tries=0,
-        step_payload={"user_id": LEWIS, "revoke": take, "grant": give},
+        step_payload={"user_id": LIAM, "revoke": take, "grant": give},
     )
 
     assert step.on_fault is not None and step.undiscardable is None
@@ -97,8 +97,8 @@ async def test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job(
             await step.run(ctx)
         ended = step.on_fault(ctx, raised.value)
         assert ended.result["problem"] == problem
-    assert sorted(league.revoked.get(LEWIS, [])) == sorted(taken or [])
-    assert sorted(league.granted.get(LEWIS, [])) == sorted(given or [])
+    assert sorted(league.revoked.get(LIAM, [])) == sorted(taken or [])
+    assert sorted(league.granted.get(LIAM, [])) == sorted(given or [])
 
 
 _GONE, _ALSO_GONE = 999_998, 999_999
@@ -106,18 +106,18 @@ _GONE, _ALSO_GONE = 999_998, 999_999
 
 @pytest.mark.parametrize("gone, problem", [
     pytest.param(
-        {_GONE}, f"the role <@&{_GONE}> could not be given to <@{LEWIS}>: it is no longer on the "
+        {_GONE}, f"the role <@&{_GONE}> could not be given to <@{LIAM}>: it is no longer on the "
         "server", id="one role gone",
     ),
     pytest.param(
         {_GONE, _ALSO_GONE},
-        f"the roles <@&{_GONE}> and <@&{_ALSO_GONE}> could not be given to <@{LEWIS}>: they are "
+        f"the roles <@&{_GONE}> and <@&{_ALSO_GONE}> could not be given to <@{LIAM}>: they are "
         "no longer on the server", id="two roles gone",
     ),
 ])
 async def test_the_role_step_gives_what_remains_and_names_the_roles_gone(tmp_path, gone, problem):
     """The core specification's change of a driver's account gives the new account the roles the
-    driver holds. The season is ongoing; Lewis holds Echo's role. A role step built to give what
+    driver holds. The season is ongoing; Liam holds Echo's role. A role step built to give what
     remains, with a reason of its own, is run to take Echo's role and give Am's and roles the
     league's server has deleted. Echo's role is taken and Am's given, each with the step's
     reason in Discord's audit log, and the step completes with a problem naming the roles gone, in
@@ -126,13 +126,13 @@ async def test_the_role_step_gives_what_remains_and_names_the_roles_gone(tmp_pat
     from tests.support.change_queue import in_a_job
 
     league = await ongoing_league(tmp_path)
-    league.roles_held[LEWIS] = {ECHO_ROLE}
+    league.roles_held[LIAM] = {ECHO_ROLE}
     league.roles_gone.update(gone)
     step = role_move_step(league.bot.team_role_service, reason="Because", give_what_remains=True)
     ctx = SimpleNamespace(
         bot=league.bot, db_path=league.db_path, kept=None, payload={}, tries=0,
         step_payload={
-            "user_id": LEWIS, "revoke": [ECHO_ROLE], "grant": [AM_ROLE, *sorted(gone)],
+            "user_id": LIAM, "revoke": [ECHO_ROLE], "grant": [AM_ROLE, *sorted(gone)],
         },
     )
 
@@ -140,9 +140,9 @@ async def test_the_role_step_gives_what_remains_and_names_the_roles_gone(tmp_pat
         done = await step.run(ctx)
 
     assert done.result == {"problem": problem}
-    assert league.revoked[LEWIS] == [ECHO_ROLE] and league.granted[LEWIS] == [AM_ROLE]
-    assert league.revoke_reasons[LEWIS] == ["Because"]
-    assert league.grant_reasons[LEWIS] == ["Because"]
+    assert league.revoked[LIAM] == [ECHO_ROLE] and league.granted[LIAM] == [AM_ROLE]
+    assert league.revoke_reasons[LIAM] == ["Because"]
+    assert league.grant_reasons[LIAM] == ["Because"]
 
 
 async def test_the_role_step_gives_nothing_where_a_role_is_gone_unless_built_to_give_what_remains(
@@ -158,9 +158,9 @@ async def test_the_role_step_gives_nothing_where_a_role_is_gone_unless_built_to_
     step = role_move_step(league.bot.team_role_service)
     ctx = SimpleNamespace(
         bot=league.bot, db_path=league.db_path, kept=None, payload={}, tries=0,
-        step_payload={"user_id": LEWIS, "revoke": [], "grant": [AM_ROLE, _GONE]},
+        step_payload={"user_id": LIAM, "revoke": [], "grant": [AM_ROLE, _GONE]},
     )
 
     with in_a_job(), pytest.raises(Exception):
         await step.run(ctx)
-    assert LEWIS not in league.granted
+    assert LIAM not in league.granted

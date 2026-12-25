@@ -34,7 +34,7 @@ STARTER_ID = 4242
 # ---------------------------------------------------------------------------
 #
 # The league is `review_league`'s: round 3 of Pro (round 21 here as there), FINAL, its Feature
-# Race won by Lewis ahead of Max, its submission channel closed. Alex (4242) opened
+# Race won by Liam ahead of Marco, its submission channel closed. Alex (4242) opened
 # `/results rounds amend` of its Feature Race, channel 705, and the bot stopped. The restart asks
 # the queue for the amendment's lapse (`results.amend.lapse`, C64), as the bot, before the queue
 # starts; the queue's jobs put the round back, delete the channel, close the row and write the
@@ -43,7 +43,7 @@ STARTER_ID = 4242
 
 async def _amend_league(tmp_path, *, amended: bool = False, round_format: str = "NORMAL"):
     """The league above with Alex's amendment open. *amended*: stage one was recorded, the round
-    snapshotted and its Feature Race rewritten with Max ahead of Lewis. *round_format*: the
+    snapshotted and its Feature Race rewritten with Marco ahead of Liam. *round_format*: the
     round's format, a normal round unless a sprint one is asked for."""
     from leaguebot.results.models.points_config import SessionType
     from tests.support.review_league import (
@@ -211,22 +211,22 @@ async def test_a_restart_with_no_amendments_open_does_nothing(tmp_path):
 async def test_an_abandoned_amendment_is_put_back_as_it_was(tmp_path):
     """Stage one commits, so abandoning an amendment is not a no-op (#345).
 
-    Stage one of Alex's amendment wrote Max ahead of Lewis, and the bot stopped before the
+    Stage one of Alex's amendment wrote Marco ahead of Liam, and the bot stopped before the
     stages were approved. The restart asks the lapse and changes nothing itself; when the queue
-    runs it, the round is put back with Lewis ahead, the channel deleted, and the line says the
+    runs it, the round is put back with Liam ahead, the channel deleted, and the line says the
     round was put back and to re-run the command.
     """
     from tests.support.change_queue import run_queue
-    from tests.support.review_league import LEWIS, MAX
+    from tests.support.review_league import LIAM, MARCO
 
     league = await _amend_league(tmp_path, amended=True)
 
     await _restart(league)
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO
 
     await run_queue(league.bot)
 
-    assert await _winner(league) == LEWIS
+    assert await _winner(league) == LIAM
     [line] = _amend_lines(league)
     assert "put back as it was" in line
     assert "re-run /results rounds amend" in line
@@ -333,7 +333,7 @@ async def test_a_revert_that_fails_stops_the_queue_keeping_the_snapshot(tmp_path
     once the cause is put right.
     """
     from tests.support.change_queue import stopped_job
-    from tests.support.review_league import AMEND_CHANNEL, MAX
+    from tests.support.review_league import AMEND_CHANNEL, MARCO
 
     league = await _amend_league(tmp_path, amended=True)
     async with get_connection(league.db_path) as db:
@@ -348,4 +348,4 @@ async def test_a_revert_that_fails_stops_the_queue_keeping_the_snapshot(tmp_path
     assert row is not None and row["closed_at"] is None
     assert row["pre_amendment_state"] == "{not json"
     assert ("delete_channel", AMEND_CHANNEL, AMEND_CHANNEL) not in league.events
-    assert await _winner(league) == MAX
+    assert await _winner(league) == MARCO

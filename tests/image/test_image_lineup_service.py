@@ -112,7 +112,7 @@ def test_a_team_that_seats_nobody_is_kept_with_every_seat_unoccupied():
 
 
 def test_the_portrait_is_keyed_on_the_user_id_not_the_name():
-    seat = _draw([_team("India", [_seat(1, "424242", server_display_name="Max")])]).teams[0].seats[0]
+    seat = _draw([_team("India", [_seat(1, "424242", server_display_name="Marco")])]).teams[0].seats[0]
     assert seat.portrait_datum == "424242"
 
 
@@ -404,15 +404,15 @@ def test_a_division_seated_wholly_by_mock_drivers_has_seated_drivers():
 @pytest.mark.parametrize(
     "display_name, drawn",
     [
-        ("Max \U0001F3CE\uFE0F Racer", "Max Racer"),
-        ("_Max_", "Max"),
-        ("**Max** Racer", "Max Racer"),
-        ("@everyone Max", "Max"),
+        ("Marco \U0001F3CE\uFE0F Racer", "Marco Racer"),
+        ("_Marco_", "Marco"),
+        ("**Marco** Racer", "Marco Racer"),
+        ("@everyone Marco", "Marco"),
     ],
 )
 def test_a_display_name_is_drawn_without_its_emoji_and_markup(display_name, drawn):
     """The league cannot control a member's display name, so it is cleaned rather than
-    refused. The Pi drew `Max   Racer` for the first."""
+    refused. The Pi drew `Marco   Racer` for the first."""
     assert resolve_driver_name(discord_user_id="7", display_name=display_name) == drawn
 
 
@@ -423,9 +423,9 @@ def test_a_display_name_left_empty_falls_through_to_the_next_link():
             discord_user_id="7",
             display_name="\U0001F3CE\uFE0F\U0001F3C1",
             signup_display_name="\U0001F3CE\uFE0F",
-            signup_username="maxracer",
+            signup_username="marcoracer",
         )
-        == "maxracer"
+        == "marcoracer"
     )
 
 

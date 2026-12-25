@@ -219,7 +219,7 @@ AUDIT_OF_ROUND_3 = (
 
 
 async def test_the_take_down_reads_the_check_in_before_the_call_comes_down(tmp_path):
-    """Round 3 (Monza) has its call standing, Lewis (101) accepted and Max (102) declined.
+    """Round 3 (Monza) has its call standing, Liam (101) accepted and Marco (102) declined.
     Attendance's take-down reads that check-in first, then asks its delete steps
     (`check_in_deletes`) once for round 3 of the division: the steps here wipe the answers, and
     the audit it gives still names both drivers."""
@@ -266,8 +266,8 @@ async def test_a_take_down_discord_refuses_raises_keeping_the_audit_and_the_ids(
 
 # ── The record a round's cancellation writes, read for a league's round ──
 
-#: Round 3's check-in in Pro, as `/round cancel` writes it beneath its line: Lewis accepted, and
-#: Max gave no answer.
+#: Round 3's check-in in Pro, as `/round cancel` writes it beneath its line: Liam accepted, and
+#: Marco gave no answer.
 CHECKIN_AUDIT = (
     "\n  check-in, Pro, Round 3 (Silverstone):"
     "\n    accepted: <@101>"
@@ -278,7 +278,7 @@ CHECKIN_AUDIT = (
 
 
 async def test_checkin_record_gives_what_round_cancel_writes(tmp_path):
-    """Round 3's check-in recorded Lewis as accepted and Max as giving no answer. Attendance's
+    """Round 3's check-in recorded Liam as accepted and Marco as giving no answer. Attendance's
     `checkin_record`, read for Pro's round 3, gives the record `/round cancel` writes beneath its
     line, which a round ending with every session not held writes too (attendance :130)."""
     from leaguebot.attendance.services.check_in.check_in_record import checkin_record

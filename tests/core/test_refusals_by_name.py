@@ -28,7 +28,7 @@ BUG = "invalid literal for int() with base 10: 'x'"
 _PAYLOAD = {
     "season_id": 1, "division_id": 11, "division": "Pro", "from_division_id": 11,
     "from_division": "Pro", "to_division_id": 12, "to_division": "Am", "driver_profile_id": 31,
-    "discord_user_id": "4242", "driver_name": "Lewis", "team_name": "Echo",
+    "discord_user_id": "4242", "driver_name": "Liam", "team_name": "Echo",
     "team_full_name": "Echo Racing",
 }
 
@@ -203,7 +203,7 @@ async def _reassign_checked(tmp_path, monkeypatch) -> None:
     driver = MagicMock()
     driver.judge_reassign_on = AsyncMock(side_effect=ValueError(BUG))
     await _reassign_change(driver).check(CheckContext(
-        payload={"old_user_id": "6501", "new_user_id": "6502", "new_name": "Lewis"},
+        payload={"old_user_id": "6501", "new_user_id": "6502", "new_name": "Liam"},
         bot=MagicMock(), db_path=db_path, origin=ChangeOrigin.MEMBER,
     ))
 
@@ -228,7 +228,7 @@ async def _reassign_merge_hook_faulted(tmp_path, monkeypatch) -> None:
     async with get_connection(db_path) as db:
         await change.steps[SAVE].run(db, StepContext(
             bot=MagicMock(), db_path=db_path, change_id=1, kind=change.kind,
-            payload={"old_user_id": A, "new_user_id": B, "new_name": "Lewis"},
+            payload={"old_user_id": A, "new_user_id": B, "new_name": "Liam"},
             what="the change", actor_id=77, actor_name="Admin", named="`Admin` (<@77>)",
             steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=SAVE,
         ))

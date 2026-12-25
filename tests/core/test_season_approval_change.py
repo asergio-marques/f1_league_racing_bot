@@ -45,11 +45,11 @@ from tests.support.change_queue import (
 from tests.support.season_league import (
     ADMIN_ID,
     AM,
-    CHARLES,
+    CONOR,
     DRIVER_ROLE,
     ECHO_ROLE,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     GOLF_ROLE,
     PRO,
     PRO_ROLE,
@@ -284,9 +284,9 @@ async def test_a_stop_after_the_season_is_saved_finishes_its_roles_lineups_calen
     await league.restart()
     await run_queue(league.bot)
 
-    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, ECHO_ROLE])
-    assert sorted(league.granted[MAX]) == sorted([PRO_ROLE, ECHO_ROLE])
-    assert sorted(league.granted[CHARLES]) == sorted([AM_ROLE, GOLF_ROLE])
+    assert sorted(league.granted[LIAM]) == sorted([PRO_ROLE, ECHO_ROLE])
+    assert sorted(league.granted[MARCO]) == sorted([PRO_ROLE, ECHO_ROLE])
+    assert sorted(league.granted[CONOR]) == sorted([AM_ROLE, GOLF_ROLE])
     for chans in (PRO_CH, AM_CH):
         assert len(league.texts(chans.lineup)) == 1
         assert len(league.texts(chans.calendar)) == 1
@@ -454,29 +454,29 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
     tmp_path, monkeypatch, signup, driver_role, give,
 ):
     """The season is in Placements, the signup module off or on and the league's driver role
-    (820) set or not. Discord refuses Lewis's roles. A league admin presses Approve and the queue
-    runs: it stops at Lewis's grant. Once the admin discards the job, the reply and the log line
-    tell the league to give Lewis his roles by hand: with the signup module off and a driver role
+    (820) set or not. Discord refuses Liam's roles. A league admin presses Approve and the queue
+    runs: it stops at Liam's grant. Once the admin discards the job, the reply and the log line
+    tell the league to give Liam his roles by hand: with the signup module off and a driver role
     set, "the driver role and their division's and team's roles" (#624); otherwise their
-    division's and team's, as today. Max's roles are granted."""
+    division's and team's, as today. Marco's roles are granted."""
     from tests.support.season_league import driver_role_set
 
     league = await _league_for(tmp_path, monkeypatch, signup=signup)
     if driver_role:
         await driver_role_set(league)
-    league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    league.grant_fails[LIAM] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     press = await _pressed(league)
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == "grant_roles"
-    assert f"granting `<@{LEWIS}>` the roles of **Pro** and Echo Racing" in league.log()
+    assert f"granting `<@{LIAM}>` the roles of **Pro** and Echo Racing" in league.log()
     await discard_job(league.bot)
 
-    line = f"<@{LEWIS}> — their roles could not be granted. Give them {give} by hand."
+    line = f"<@{LIAM}> — their roles could not be granted. Give them {give} by hand."
     assert line in _not_done(reply(press))
-    logged = line.replace(f"<@{LEWIS}>", f"`<@{LEWIS}>`")
+    logged = line.replace(f"<@{LIAM}>", f"`<@{LIAM}>`")
     assert f"not done: {logged}" in league.log()
-    assert MAX in league.granted
+    assert MARCO in league.granted
 
 
 # ── The checks ──────────────────────────────────────────────────────────────────────
@@ -833,8 +833,8 @@ async def test_the_approval_is_audited_with_the_season_and_the_placements_commit
 async def test_each_driver_s_roles_division_s_lineup_calendar_and_opening_posts_are_jobs_of_their_own(
     tmp_path, monkeypatch,
 ):
-    """Results and attendance on, Pro (tier 1) and Am (tier 2), Lewis and Max seated in Pro and
-    Charles in Am. Once the approval has run, its jobs are, in order: the save, the arming, each
+    """Results and attendance on, Pro (tier 1) and Am (tier 2), Liam and Marco seated in Pro and
+    Conor in Am. Once the approval has run, its jobs are, in order: the save, the arming, each
     driver's roles, the batch notice, then for Pro and then for Am its lineup, its calendar, its
     opening standings and its opening sheet, then the notice's deletion, the review's channel told
     and the closing line. The modules' jobs are planned through the placements confirmed hook,
@@ -862,7 +862,7 @@ async def test_each_driver_s_roles_division_s_lineup_calendar_and_opening_posts_
         + ["delete_batch_notice", "tell_review_channel", "close"]
     )
     assert handed == [(True, "ONGOING", PRO, "Pro"), (True, "ONGOING", AM, "Am")]
-    assert list(league.granted) == [LEWIS, MAX, CHARLES]
+    assert list(league.granted) == [LIAM, MARCO, CONOR]
     sends = [cid for kind, cid, _mid in league.events if kind == "send"]
     for pro, am in ((PRO_CH.lineup, AM_CH.lineup), (PRO_CH.calendar, AM_CH.calendar),
                     (PRO_CH.standings, AM_CH.standings),
@@ -874,14 +874,14 @@ async def test_a_driver_discord_reports_absent_is_passed_over_and_the_queue_runs
     tmp_path, monkeypatch,
 ):
     league = await _league_for(tmp_path, monkeypatch)
-    league.absent.add(LEWIS)
+    league.absent.add(LIAM)
     await _pressed(league)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    assert LEWIS not in league.granted
-    assert sorted(league.granted) == [MAX, CHARLES]
+    assert LIAM not in league.granted
+    assert sorted(league.granted) == [MARCO, CONOR]
     assert (await _approval(league))["state"] == "DONE"
 
 
@@ -889,29 +889,29 @@ async def test_a_driver_discord_cannot_fetch_for_another_reason_stops_the_queue(
     tmp_path, monkeypatch,
 ):
     league = await _league_for(tmp_path, monkeypatch)
-    league.fetch_fails[LEWIS] = http_error(status=503, text="Service Unavailable")
+    league.fetch_fails[LIAM] = http_error(status=503, text="Service Unavailable")
     await _pressed(league)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) == "grant_roles"
-    assert LEWIS not in league.granted
+    assert LIAM not in league.granted
 
 
 async def test_a_test_driver_is_granted_nothing(tmp_path, monkeypatch):
-    """A test driver (104) placed at Golf in Am beside Charles."""
+    """A test driver (104) placed at Golf in Am beside Conor."""
     league = await _league_for(tmp_path, monkeypatch, extra_drivers=True)
     await _pressed(league)
 
     await run_queue(league.bot)
 
-    assert CHARLES in league.granted
+    assert CONOR in league.granted
     assert TEST_DRIVER not in league.granted
     assert [job["name"] for job in await _jobs(league)].count("grant_roles") == 3
 
 
 async def test_a_seat_with_no_team_role_grants_the_division_role_alone(tmp_path, monkeypatch):
-    """Golf has no team role configured: Charles, seated there in Am, is granted Am's role
+    """Golf has no team role configured: Conor, seated there in Am, is granted Am's role
     alone, and the queue runs on."""
     from tests.support.season_league import GOLF
 
@@ -925,7 +925,7 @@ async def test_a_seat_with_no_team_role_grants_the_division_role_alone(tmp_path,
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    assert league.granted[CHARLES] == [AM_ROLE]
+    assert league.granted[CONOR] == [AM_ROLE]
 
 
 @pytest.mark.parametrize(
@@ -944,10 +944,10 @@ async def test_the_driver_role_is_given_at_approval_only_with_signup_off(
     """#624. With the signup module off a driver is placed straight from Not Signed Up, and is
     given the league's driver role, where one is set, when the placements are confirmed, beside
     their division's and team's; with it on, the driver role was given at signup approval and the
-    approval gives none. The season is in Placements: Lewis and Max at Echo in Pro, Charles and
+    approval gives none. The season is in Placements: Liam and Marco at Echo in Pro, Conor and
     a fake driver (104) at Golf in Am. The signup module is off or on, and the league's driver
-    role (820) set or not. A league admin presses Approve and the queue runs. Lewis and Max are
-    given Pro's and Echo's roles, Charles Am's and Golf's, each with the driver role only
+    role (820) set or not. A league admin presses Approve and the queue runs. Liam and Marco are
+    given Pro's and Echo's roles, Conor Am's and Golf's, each with the driver role only
     where the signup module is off and a driver role set; the fake driver is given nothing."""
     from tests.support.season_league import driver_role_set
 
@@ -960,9 +960,9 @@ async def test_the_driver_role_is_given_at_approval_only_with_signup_off(
 
     assert await _stopped_at(league) is None
     assert {user: sorted(roles) for user, roles in league.granted.items()} == {
-        LEWIS: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
-        MAX: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
-        CHARLES: sorted([AM_ROLE, GOLF_ROLE, *extra]),
+        LIAM: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        MARCO: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        CONOR: sorted([AM_ROLE, GOLF_ROLE, *extra]),
     }
 
 
@@ -1217,7 +1217,7 @@ async def test_the_approval_s_reply_names_a_calendar_s_notices_and_not_its_fallb
 
     league = await _league_for(tmp_path, monkeypatch, images=True)
     notice = "a fallback flag stood in for Monaco's"
-    lineup_notice = "a fallback portrait stood in for Charles's"
+    lineup_notice = "a fallback portrait stood in for Conor's"
     grouped = ("Artwork not supplied by the league", f"- `round_1_flag` — {notice}")
     lineup_grouped = (
         "Artwork not supplied by the league", f"- `driver_portrait_1` — {lineup_notice}"
@@ -1759,7 +1759,7 @@ async def _fail_arm(league: Any) -> None:
 
 
 async def _fail_grant(league: Any) -> None:
-    league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403,
+    league.grant_fails[LIAM] = http_error(discord.Forbidden, status=403,
                                            text="Missing Permissions")
 
 
@@ -1783,7 +1783,7 @@ async def _fail_sheet(league: Any) -> None:
 #: nor the letting go of the setup is among them: neither can be discarded (#439, slice 4b,
 #: amendment A; slice 8).
 _DISCARDED = {
-    "grant_roles": (_fail_grant, f"<@{LEWIS}> — their roles could not be granted. Give them "
+    "grant_roles": (_fail_grant, f"<@{LIAM}> — their roles could not be granted. Give them "
                     "their division's and team's roles by hand."),
     "post_batch_notice": (_fail_the_notice_post, "The notice that the season's posts were being "
                           "made could not be posted."),
@@ -1837,7 +1837,7 @@ async def test_each_discarded_post_is_named_under_not_everything_could_be_done(
     else:
         assert line in _not_done(reply(press))
     confirmed = _confirmed_lines(league)
-    logged = line.replace(f"<@{LEWIS}>", f"`<@{LEWIS}>`")  # the log's mentions are in backticks
+    logged = line.replace(f"<@{LIAM}>", f"`<@{LIAM}>`")  # the log's mentions are in backticks
     assert len(confirmed) == 1 and f"\n  not done: {logged}" in confirmed[0]
     assert (await _approval(league))["state"] == "DONE"
 
@@ -1986,7 +1986,7 @@ async def test_a_stop_before_the_save_approves_once_on_restart(tmp_path, monkeyp
 
     assert (await league.season())["stage"] == "ONGOING"
     assert len(_confirmed_lines(league)) == 1
-    assert sorted(league.granted[LEWIS]) == sorted([PRO_ROLE, ECHO_ROLE])
+    assert sorted(league.granted[LIAM]) == sorted([PRO_ROLE, ECHO_ROLE])
 
 
 # ── A save stopped and tried again is judged again ──────────────────────────────────

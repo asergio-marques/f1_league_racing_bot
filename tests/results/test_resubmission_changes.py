@@ -18,8 +18,8 @@ drafts surviving until then; where the channel is gone the notice completes, pos
 the resubmission still ends (results spec :417).
 
 The league, its channels and its queue are `test_review_open_change.py`'s: round 3 of Pro, a Normal
-round, its Feature Race won by Lewis (101) ahead of Max (102), its review open in submission channel
-702. The division's seats, as a paste's validation reads them, are Lewis and Max at team 3001,
+round, its Feature Race won by Liam (101) ahead of Marco (102), its review open in submission channel
+702. The division's seats, as a paste's validation reads them, are Liam and Marco at team 3001,
 shorthand ECH.
 """
 from __future__ import annotations
@@ -497,7 +497,7 @@ async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path,
 
 async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, monkeypatch):
     """Round 3's provisional Feature Race table was posted in Pro's results channel when its
-    review opened. Alex resubmits, types CANCELLED for Qualifying and then Max ahead of Lewis for
+    review opened. Alex resubmits, types CANCELLED for Qualifying and then Marco ahead of Liam for
     the Feature Race. When the queue runs, the review opens again and posts the amended race
     table, headed "Provisional Results" with no "(amended)", recorded as the race's results
     message, and only then is the earlier table deleted: the amended table replaces the original

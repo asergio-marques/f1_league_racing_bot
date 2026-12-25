@@ -42,8 +42,8 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import (
     DIVISION_ID,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     RESULTS_CHANNEL,
     ROUND_ID,
     SUBMISSION_CHANNEL,
@@ -85,9 +85,9 @@ async def _league(tmp_path: Any, **options: Any) -> ReviewLeague:
 def _payload(
     *, staged: Any = None, prompt: int = APPEALS_PROMPT, approval: int | None = None
 ) -> dict[str, Any]:
-    """One upheld appeal by default: Lewis's 5-second penalty taken back. Given *approval*, the
+    """One upheld appeal by default: Liam's 5-second penalty taken back. Given *approval*, the
     press was on that approval question of the appeals review (#783), not on its prompt."""
-    staged = [penalty(LEWIS, seconds=-5)] if staged is None else staged
+    staged = [penalty(LIAM, seconds=-5)] if staged is None else staged
     payload = {
         "round_id": ROUND_ID,
         "division_id": DIVISION_ID,
@@ -131,7 +131,7 @@ async def _appeal_penalty(db_path: str) -> int:
     return await one(
         db_path,
         "SELECT appeal_time_penalties_ms FROM race_session_results WHERE driver_user_id = ?",
-        LEWIS,
+        LIAM,
     )
 
 
@@ -238,7 +238,7 @@ async def test_a_stop_after_the_corrections_are_saved_announces_the_appeals_and_
 async def test_a_stop_part_way_through_the_reposts_finishes_them_and_announces_each_appeal_once(
     tmp_path,
 ):
-    """Round 3's appeals approval, Lewis's 5-second penalty taken back, stops just after its
+    """Round 3's appeals approval, Liam's 5-second penalty taken back, stops just after its
     first Final Results repost; the bot restarts and the queue runs again. The results channel
     holds exactly the reposts sent, the appeal is announced once under one heading, the
     submission channel is deleted once, and the appeal is recorded once with its 5 seconds."""
@@ -261,12 +261,12 @@ async def test_a_stop_part_way_through_the_reposts_finishes_them_and_announces_e
 
 
 async def test_a_restart_between_two_verdicts_announces_each_once_under_one_heading(tmp_path):
-    """Round 3's appeals approval carries two upheld appeals, Lewis's and Max's 5-second
+    """Round 3's appeals approval carries two upheld appeals, Liam's and Marco's 5-second
     penalties taken back, and stops just after the first verdict is announced; the bot restarts
     and the queue runs again. One heading and two verdicts stand in the verdicts channel, and
     each appeal is recorded once."""
     league = await _league(tmp_path)
-    await _approve(league, staged=[penalty(LEWIS, seconds=-5), penalty(MAX, seconds=-5)])
+    await _approve(league, staged=[penalty(LIAM, seconds=-5), penalty(MARCO, seconds=-5)])
     await run_until_done(league, "announce_verdict")
 
     await restart_queue(league.bot)
@@ -524,7 +524,7 @@ async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path, sp
     ),
 ])
 async def test_the_approval_s_closing_job_cannot_be_discarded(tmp_path, case, follows):
-    """Alex approves round 3's appeals in Pro, one upheld appeal taking Lewis's 5 seconds back.
+    """Alex approves round 3's appeals in Pro, one upheld appeal taking Liam's 5 seconds back.
     Either the approval goes through, or its save fails and a league admin discards it. Then the
     save of the approval's last job fails and stops the queue at `close`. A league admin's Discard
     on it is refused, saying, where the approval went through, that the approval of round 3 in Pro
@@ -671,7 +671,7 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     at once, naming the job. The approval deletes the submission channel, and with it the reply,
     which is never edited, no error logged for it; the interaction channel is told the round is
     final, who approved it, and the one correction applied, mentioning nobody. The log entry's
-    old= and new= give Lewis's Feature Race by name, its appeal correction reading 0 seconds
+    old= and new= give Liam's Feature Race by name, its appeal correction reading 0 seconds
     before and -5 after (#704)."""
     league = await _league(tmp_path)
     interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
@@ -697,9 +697,9 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     [line] = [line for line in league.bot.log_channel.sent if "APPEALS_REVIEW_APPROVED" in line]
     before, after = logged_drivers(line)
     for drivers in (before, after):
-        [lewis] = drivers
-        assert lewis["driver_user_id"] == LEWIS
-        assert [s["session_type"] for s in lewis["sessions"]] == ["FEATURE_RACE"]
+        [liam] = drivers
+        assert liam["driver_user_id"] == LIAM
+        assert [s["session_type"] for s in liam["sessions"]] == ["FEATURE_RACE"]
     assert before[0]["sessions"][0]["appeal_time_penalty_seconds"] == 0
     assert after[0]["sessions"][0]["appeal_time_penalty_seconds"] == -5
 
@@ -732,7 +732,7 @@ async def test_the_final_approval_deletes_the_channel_on_the_league_and_ends_the
 
 
 async def test_appeals_approve_is_refused_while_a_staging_is_in_hand(tmp_path):
-    """Round 3 awaits its appeal verdicts and its lane is stopped, so the correction for Lewis
+    """Round 3 awaits its appeal verdicts and its lane is stopped, so the correction for Liam
     Alex has just added is still waiting to be shown on the appeals prompt. Alex presses Approve
     on the appeals review: it is refused at the press, telling him a change to the review is still
     being shown; no appeal is recorded and round 3 still awaits its appeal verdicts."""

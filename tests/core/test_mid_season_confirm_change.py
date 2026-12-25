@@ -10,8 +10,8 @@ lineup follow as jobs of their own, each stopping the queue when Discord refuses
 outcome can no longer reach the manager, the review's channel is told. One log line and one audit
 entry record it (core :128-:138, :293-:338, :350-354; constitution V).
 
-The league is `placing_league`'s: season 3 ongoing, placements; Lewis committed at Echo in Pro;
-Max beside him and Charles at Golf in Am placed mid-season and not yet committed. Admin (77)
+The league is `placing_league`'s: season 3 ongoing, placements; Liam committed at Echo in Pro;
+Marco beside him and Conor at Golf in Am placed mid-season and not yet committed. Admin (77)
 runs the review in channel 610 and presses. Every test drives the real cog and the real queue
 through `tests/support/season_league.py`, with "now" pinned.
 """
@@ -40,12 +40,12 @@ from tests.support.season_league import (
     ADMIN_ID,
     AM,
     AM_ROLE,
-    CHARLES,
+    CONOR,
     DIVISIONS,
     DRIVER_ROLE,
     ECHO_ROLE,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     GOLF_ROLE,
     PLACEMENTS_CONFIRM_KIND as KIND,
     PRO,
@@ -268,7 +268,7 @@ async def test_a_stop_after_the_save_finishes_the_roles_and_lineups_on_restart(
     await league.restart()
     await run_queue(league.bot)
 
-    assert league.granted == {MAX: [PRO_ROLE, ECHO_ROLE], CHARLES: [AM_ROLE, GOLF_ROLE]}
+    assert league.granted == {MARCO: [PRO_ROLE, ECHO_ROLE], CONOR: [AM_ROLE, GOLF_ROLE]}
     assert len(league.texts(PRO_CH.lineup)) == 1
     assert len(league.texts(AM_CH.lineup)) == 1
     assert await _stage(league) == "ONGOING"
@@ -287,11 +287,11 @@ async def test_a_stop_after_the_save_finishes_the_roles_and_lineups_on_restart(
 async def test_the_driver_role_is_given_at_a_mid_season_confirmation_only_with_signup_off(
     tmp_path, monkeypatch, signup, extra,
 ):
-    """#624. The season is placing drivers mid-season: Max at Echo in Pro and Charles at
-    Golf in Am are unconfirmed, Lewis's placement confirmed; the league's driver role (820) is
+    """#624. The season is placing drivers mid-season: Marco at Echo in Pro and Conor at
+    Golf in Am are unconfirmed, Liam's placement confirmed; the league's driver role (820) is
     set, and the signup module off or on. A league admin presses Confirm placements and the queue
-    runs. Max is given Pro's and Echo's roles and Charles Am's and Golf's, each with the
-    driver role only where the signup module is off; Lewis, already confirmed, is given nothing."""
+    runs. Marco is given Pro's and Echo's roles and Conor Am's and Golf's, each with the
+    driver role only where the signup module is off; Liam, already confirmed, is given nothing."""
     from tests.support.season_league import driver_role_set
 
     league = await _league(tmp_path, monkeypatch)
@@ -302,8 +302,8 @@ async def test_the_driver_role_is_given_at_a_mid_season_confirmation_only_with_s
     await run_queue(league.bot)
 
     assert {user: sorted(roles) for user, roles in league.granted.items()} == {
-        MAX: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
-        CHARLES: sorted([AM_ROLE, GOLF_ROLE, *extra]),
+        MARCO: sorted([PRO_ROLE, ECHO_ROLE, *extra]),
+        CONOR: sorted([AM_ROLE, GOLF_ROLE, *extra]),
     }
 
 
@@ -357,36 +357,36 @@ async def test_a_role_discord_refuses_stops_the_queue_and_once_discarded_is_name
     tmp_path, monkeypatch,
 ):
     league = await _league(tmp_path, monkeypatch)
-    league.grant_fails[MAX] = http_error(discord.Forbidden, status=403,
+    league.grant_fails[MARCO] = http_error(discord.Forbidden, status=403,
                                          text="Missing Permissions")
     press = await _pressed(league)
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == "grant_roles"
-    assert f"granting `<@{MAX}>` the roles of **Pro** and Echo Racing" in league.log()
+    assert f"granting `<@{MARCO}>` the roles of **Pro** and Echo Racing" in league.log()
     await discard_job(league.bot)
 
-    line = (f"<@{MAX}> — their roles could not be granted. Give them their division's and "
+    line = (f"<@{MARCO}> — their roles could not be granted. Give them their division's and "
             "team's roles by hand.")
     assert CONFIRMED in reply(press)
     assert line in _not_done(reply(press))
-    assert f"not done: {line.replace(f'<@{MAX}>', f'`<@{MAX}>`')}" in league.log()
-    assert CHARLES in league.granted
+    assert f"not done: {line.replace(f'<@{MARCO}>', f'`<@{MARCO}>`')}" in league.log()
+    assert CONOR in league.granted
     assert await _stage(league) == "ONGOING"
 
 
 async def test_a_driver_discord_cannot_fetch_for_another_reason_stops_the_queue(
     tmp_path, monkeypatch,
 ):
-    """Discord answers 500 for Max: today the confirmation passes him over in silence."""
+    """Discord answers 500 for Marco: today the confirmation passes him over in silence."""
     league = await _league(tmp_path, monkeypatch)
-    league.fetch_fails[MAX] = http_error(status=500, text="Internal Server Error")
+    league.fetch_fails[MARCO] = http_error(status=500, text="Internal Server Error")
     await _pressed(league)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) == "grant_roles"
-    assert MAX not in league.granted
+    assert MARCO not in league.granted
     assert await _uncommitted(league) == 0
 
 
@@ -482,7 +482,7 @@ async def test_a_second_press_while_the_confirmation_is_in_hand_is_refused_at_on
             await run_queue(league.bot)
         assert await _stopped_at(league) == "apply"
     elif first == "stopped at a role":
-        league.grant_fails[MAX] = http_error(discord.Forbidden, status=403)
+        league.grant_fails[MARCO] = http_error(discord.Forbidden, status=403)
         await run_queue(league.bot)
         assert await _stopped_at(league) == "grant_roles"
 
@@ -577,21 +577,21 @@ async def test_each_driver_s_roles_and_each_division_s_lineup_are_jobs_of_their_
     assert names[-2:] == ["tell_review_channel", "close"]
     assert names.count("grant_roles") == 2
     assert names.count("post_lineup") == 2
-    assert list(league.granted) == [MAX, CHARLES]
-    assert LEWIS not in league.granted
+    assert list(league.granted) == [MARCO, CONOR]
+    assert LIAM not in league.granted
     sends = [cid for kind, cid, _mid in league.events if kind == "send"]
     assert sends.index(PRO_CH.lineup) < sends.index(AM_CH.lineup)
 
 
 async def test_only_a_division_a_new_driver_joins_has_its_lineup_posted(tmp_path, monkeypatch):
-    """#865. Charles's placement in Am is already confirmed, so Max, placed in Pro, is the only
+    """#865. Conor's placement in Am is already confirmed, so Marco, placed in Pro, is the only
     new driver. A league admin presses ✅ Confirm placements and the queue runs. Pro's lineup is
     posted in its lineup channel and Am's lineup channel is left alone: one lineup job, Pro's."""
     from tests.support.season_league import profile_id
 
     league = await _league(tmp_path, monkeypatch)
     await league.write("UPDATE driver_season_assignments SET committed = 1 "
-                       "WHERE driver_profile_id = ?", profile_id(CHARLES))
+                       "WHERE driver_profile_id = ?", profile_id(CONOR))
     await _pressed(league)
 
     await run_queue(league.bot)
@@ -605,19 +605,19 @@ async def test_a_driver_discord_reports_absent_is_passed_over_and_the_queue_runs
     tmp_path, monkeypatch,
 ):
     league = await _league(tmp_path, monkeypatch)
-    league.absent.add(MAX)
+    league.absent.add(MARCO)
     await _pressed(league)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    assert MAX not in league.granted
-    assert CHARLES in league.granted
+    assert MARCO not in league.granted
+    assert CONOR in league.granted
     assert (await _confirmation(league))["state"] == "DONE"
 
 
 async def test_a_test_driver_is_granted_nothing(tmp_path, monkeypatch):
-    """The test driver (104), placed at Golf in Am beside Charles, is committed with the
+    """The test driver (104), placed at Golf in Am beside Conor, is committed with the
     others and granted nothing."""
     league = await _league(tmp_path, monkeypatch, extra_drivers=True)
     await _pressed(league)

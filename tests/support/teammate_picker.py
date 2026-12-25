@@ -1,7 +1,7 @@
 """A driver's pick on the preferred teammate question (#864).
 
 A real driver answers that question on Discord's member picker, `PickTeammateView`. These give the
-pick as Discord does, on the leagues of `tests/support/season_league.py` where Kimi (`SIGNING_UP`)
+pick as Discord does, on the leagues of `tests/support/season_league.py` where Kevin (`SIGNING_UP`)
 is part-way through signing up, and set the league's base role, which decides who may be picked.
 """
 from __future__ import annotations
@@ -34,9 +34,9 @@ async def pick(view: discord.ui.View, press: Any, member: Any) -> None:
     await menu.callback(press)
 
 
-async def kimi_picks(league: SeasonLeague, member_id: int, *, view: Any = None,
+async def kevin_picks(league: SeasonLeague, member_id: int, *, view: Any = None,
                      message: Any = None) -> Any:
-    """Kimi picks member *member_id* in his signup channel, on *view* where given, else on a
+    """Kevin picks member *member_id* in his signup channel, on *view* where given, else on a
     picker built for him, and on *message* where given, as the question the picker sits on. Gives
     his press."""
     from leaguebot.signup.services.signup_views import PickTeammateView

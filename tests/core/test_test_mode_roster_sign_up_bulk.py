@@ -304,9 +304,9 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
 async def test_its_drivers_are_placed_as_any_approved_driver_is(league):
     """The core specification's test mode: a fake driver is placed by `/driver assign` once
     approved, indistinguishable thereafter from a real one. Signups are open, the season at
-    Signups, and Valtteri (106), a real driver approved and never placed, holds a signup whose lap
+    Signups, and Victor (106), a real driver approved and never placed, holds a signup whose lap
     times total 1:23.456. Admin (77) submits Mock Alpha and Mock Beta to `/test-mode roster
-    sign-up-bulk` and the queue runs it. Admin's `/signup unassigned list` lists Valtteri first,
+    sign-up-bulk` and the queue runs it. Admin's `/signup unassigned list` lists Victor first,
     seeded by his time, then Mock Alpha and Mock Beta, who hold none; and the placements review's
     list of unsettled signups names Mock Alpha and Mock Beta by their test names, each not yet
     placed. Signups then close, the season moving on to Placements, with Golf's second seat in Am
@@ -328,7 +328,7 @@ async def test_its_drivers_are_placed_as_any_approved_driver_is(league):
     listing = _asks(league)
     await _unassigned_list(league, listing)
     listed = "\n".join(said(listing))
-    assert listed.index("Valtteri") < listed.index("Mock Alpha") < listed.index("Mock Beta")
+    assert listed.index("Victor") < listed.index("Mock Alpha") < listed.index("Mock Beta")
     unsettled = await unsettled_signups(league.db_path, league.bot.driver_names_read)
     assert "**Mock Alpha** — not yet placed" in unsettled
     assert "**Mock Beta** — not yet placed" in unsettled

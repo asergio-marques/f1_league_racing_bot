@@ -179,7 +179,7 @@ async def test_a_review_being_approved_has_moved_on(tmp_path):
     from tests.support.change_queue import member_interaction
     from tests.support.review_league import (
         DIVISION_ID as LEAGUE_DIVISION,
-        LEWIS,
+        LIAM,
         PROMPT,
         ROUND_ID as LEAGUE_ROUND,
         SUBMISSION_CHANNEL,
@@ -194,7 +194,7 @@ async def test_a_review_being_approved_has_moved_on(tmp_path):
         "results.reports.approve",
         {
             "round_id": LEAGUE_ROUND, "division_id": LEAGUE_DIVISION,
-            "staged": [penalty(LEWIS).to_payload()], "pardons": [],
+            "staged": [penalty(LIAM).to_payload()], "pardons": [],
             "prompt_message_id": PROMPT, "approval_message_id": None,
         },
         interaction=member_interaction(league.bot), what="✅ Approve on round 3's penalty review",
@@ -293,7 +293,7 @@ async def test_an_amendments_pardons_close_with_its_reports(tmp_path, control):
             from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
             drivers = [DriverChoice(
-                user_id=4001, label="Max", account_name="maxv", accounts=frozenset({4001}),
+                user_id=4001, label="Marco", account_name="maxv", accounts=frozenset({4001}),
             )]
             await AddPardonModal(state, drivers).on_submit(interaction)
             replied = interaction.followup.send.await_args.args[0]

@@ -86,7 +86,7 @@ def _bot(*, test_mode: bool):
 
 
 def _told(press: Any) -> str:
-    """All Kimi was told: the acknowledgement, then the reply as updated."""
+    """All Kevin was told: the acknowledgement, then the reply as updated."""
     return "\n".join(part for part in (acknowledgement(press), updated_reply(press)) if part)
 
 
@@ -109,7 +109,7 @@ class TestTheSignUpButton:
     """Since #439 (slice 6b, C75) the button is handed the change queue when it is built (A23)
     and a press asks ``signup.start`` of it; the test-mode refusal is that change's check, made
     as it is asked and before every other, so these press it on a real queue: the league is
-    ``tests/signup/test_wizard_changes.py``'s, at Signups with the window open, Kimi (105)
+    ``tests/signup/test_wizard_changes.py``'s, at Signups with the window open, Kevin (105)
     pressing Sign Up in the signup channel. That a press with test mode off reaches the wizard
     is pinned by ``test_wizard_changes.py``'s
     ``test_sign_up_is_acknowledged_and_creates_the_channel_and_welcome_as_jobs``."""
@@ -121,8 +121,8 @@ class TestTheSignUpButton:
         return press
 
     async def test_it_is_refused_under_test_mode(self, tmp_path):
-        """Test mode is on and Kimi presses Sign Up: he is told signups are unavailable in test
-        mode, no signup is asked of the queue, and one refusal line names the button, Kimi and
+        """Test mode is on and Kevin presses Sign Up: he is told signups are unavailable in test
+        mode, no signup is asked of the queue, and one refusal line names the button, Kevin and
         test mode."""
         league = await _league(tmp_path)
         await league.set_test_mode(True)
@@ -137,7 +137,7 @@ class TestTheSignUpButton:
         assert f"<@{SIGNING_UP}>" in lines[0] and "test mode" in lines[0], lines[0]
 
     async def test_the_driver_state_is_not_even_read(self, tmp_path):
-        """Rejection at the earliest moment: the refusal precedes every other check. Kimi is
+        """Rejection at the earliest moment: the refusal precedes every other check. Kevin is
         already part-way through a signup, which would be refused on its own, but with test mode
         on he is told of test mode, not of his signup in progress."""
         league = await _league(tmp_path)

@@ -734,7 +734,7 @@ async def test_a_discarded_close_arming_names_the_commands_that_arm_it_again(tmp
 # (decision 31). A failed step stops the queue, and a Discard names what was not done (Q26).
 #
 # The league is `tests.support.season_league`'s `setup_league`: season 7 at its Signups stage,
-# signups open in the signup channel (620) with the Sign Up button (6201) standing. Kimi (105),
+# signups open in the signup channel (620) with the Sign Up button (6201) standing. Kevin (105),
 # and in some tests a second driver (107), are still filling in the wizard (Pending Signup
 # Completion), each with their signup channel standing (6300 + their id).
 
@@ -745,8 +745,8 @@ MODULE_OFF_KIND = "module.off:signup"
 SUBMIT_KIND = "signup.submit"
 #: A second driver still filling in the wizard.
 OTHER = 107
-KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
-KIMI_LANE = f"channel:{KIMI_CHANNEL}"
+KEVIN_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
+KEVIN_LANE = f"channel:{KEVIN_CHANNEL}"
 #: What the signup channel and a returned driver's channel are told.
 CLOSED_TEXT = "🔒 Signups are now closed."
 DRIVER_NOTICE = "🔒 Signups have closed."
@@ -833,11 +833,11 @@ def _closed_notices(league: SeasonLeague) -> list[Any]:
     return [message for message in signup.messages.values() if message.content == CLOSED_TEXT]
 
 
-def _told(league: SeasonLeague, cid: int = KIMI_CHANNEL) -> list[str]:
+def _told(league: SeasonLeague, cid: int = KEVIN_CHANNEL) -> list[str]:
     return [text for text in league.channel(cid).texts if text.startswith(DRIVER_NOTICE)]
 
 
-def _locked_in(league: SeasonLeague, cid: int = KIMI_CHANNEL) -> bool:
+def _locked_in(league: SeasonLeague, cid: int = KEVIN_CHANNEL) -> bool:
     return any(call.kwargs.get("send_messages") is False
                for call in league.channel(cid).set_permissions.call_args_list)
 
@@ -854,12 +854,12 @@ def _lane_of(change: dict[str, Any]) -> str:
 async def test_signup_close_returns_drivers_deletes_the_button_posts_the_notice_and_tells_each_as_jobs(
     tmp_path,
 ):
-    """Kimi is still filling in the wizard. Manager 77 runs `/signup close` and presses Confirm
-    Close. He is answered at once with an under-way line, and nothing has changed yet: Kimi is
+    """Kevin is still filling in the wizard. Manager 77 runs `/signup close` and presses Confirm
+    Close. He is answered at once with an under-way line, and nothing has changed yet: Kevin is
     still signing up and the Sign Up button stands. When the queue runs, the close's jobs are
-    done in order — `return_drivers`, `delete_button`, `post_closed`, then Kimi's
-    `signup_notice`, `close_signup` and `arm_deletion` — Kimi is Not Signed Up, the button is
-    deleted, the closed notice stands in the signup channel, Kimi's channel is told signups have
+    done in order — `return_drivers`, `delete_button`, `post_closed`, then Kevin's
+    `signup_notice`, `close_signup` and `arm_deletion` — Kevin is Not Signed Up, the button is
+    deleted, the closed notice stands in the signup channel, Kevin's channel is told signups have
     closed and locked, its deletion is armed, and the acknowledgement is updated with ✅."""
     league = await _close_league(tmp_path, SIGNING_UP)
 
@@ -896,7 +896,7 @@ EARLIER_PART = 6200
 async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_posted_in(
     tmp_path, close,
 ):
-    """Kimi is still filling in the wizard. The information message was posted in two parts,
+    """Kevin is still filling in the wizard. The information message was posted in two parts,
     6200 and the Sign Up button (6201), which stand in the channel they were posted in (621),
     recorded as their channel, and the signup channel has since been moved to 620. The window is
     closed: by manager 77 running `/signup close` and pressing Confirm Close, by the close time
@@ -1023,14 +1023,14 @@ async def test_a_close_s_window_and_season_move_are_saved_together(tmp_path):
 
 
 async def test_a_failed_close_step_stops_the_queue_and_a_discard_names_it(tmp_path):
-    """Kimi is still filling in the wizard, and Discord refuses every post in his signup channel.
-    Manager 77 confirms the close and the queue runs: Kimi is returned to Not Signed Up, the
-    button is deleted and the closed notice posted, then the queue stops at Kimi's
+    """Kevin is still filling in the wizard, and Discord refuses every post in his signup channel.
+    Manager 77 confirms the close and the queue runs: Kevin is returned to Not Signed Up, the
+    button is deleted and the closed notice posted, then the queue stops at Kevin's
     `signup_notice`, his channel neither told nor locked. A league admin discards it: the queue
-    is no longer stopped, and the close's outcome or the log channel names Kimi as not told
+    is no longer stopped, and the close's outcome or the log channel names Kevin as not told
     that signups had closed."""
     league = await _close_league(tmp_path, SIGNING_UP)
-    league.channel(KIMI_CHANNEL).send_fails = http_error(
+    league.channel(KEVIN_CHANNEL).send_fails = http_error(
         discord.Forbidden, status=403, text="Missing Permissions"
     )
 
@@ -1062,13 +1062,13 @@ NOT_LOCKED = (
 async def test_a_discarded_lock_says_the_channel_stays_open_to_typing_until_it_deletes_itself(
     tmp_path,
 ):
-    """Kimi is still filling in the wizard, and Discord refuses to change the permissions of his
-    signup channel. Manager 77 confirms the close and the queue stops at Kimi's `close_signup`.
+    """Kevin is still filling in the wizard, and Discord refuses to change the permissions of his
+    signup channel. Manager 77 confirms the close and the queue stops at Kevin's `close_signup`.
     A league admin discards it: the channel's deletion a day on is armed all the same, and the
-    reply and the log channel say that Kimi can still type in it until it deletes itself a day
+    reply and the log channel say that Kevin can still type in it until it deletes itself a day
     on, or that it may be deleted by hand sooner, never that it will not delete itself."""
     league = await _close_league(tmp_path, SIGNING_UP)
-    league.channel(KIMI_CHANNEL).set_permissions = AsyncMock(
+    league.channel(KEVIN_CHANNEL).set_permissions = AsyncMock(
         side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
     )
 
@@ -1122,10 +1122,10 @@ async def test_a_discarded_auto_close_is_closed_by_hand_at_once(tmp_path):
 
 
 async def test_a_confirm_after_the_window_changed_is_refused_when_it_runs(tmp_path):
-    """Kimi is still filling in the wizard. Manager 77 runs `/signup close` and presses Confirm
+    """Kevin is still filling in the wizard. Manager 77 runs `/signup close` and presses Confirm
     Close; before the queue reaches it, signups are reopened on another Sign Up message (7777).
     When the queue runs, the close is refused: his acknowledgement is updated saying signups
-    were reopened, nothing is closed — the window stays open, Kimi is still signing up, his
+    were reopened, nothing is closed — the window stays open, Kevin is still signing up, his
     channel is not told — and the queue is not stopped."""
     league = await _close_league(tmp_path, SIGNING_UP)
 
@@ -1142,11 +1142,11 @@ async def test_a_confirm_after_the_window_changed_is_refused_when_it_runs(tmp_pa
 
 
 async def test_the_close_timer_and_a_restart_past_the_close_time_ask_the_close(tmp_path):
-    """Two leagues, each with Kimi still filling in the wizard: in one the close timer fires, in
+    """Two leagues, each with Kevin still filling in the wizard: in one the close timer fires, in
     the other the bot starts after the close time (`close_signups_unattended` with the cause
     "timer", then "restart"). Each asks `signup.close` as the bot's own change and posts nothing
     itself: the window stays open until the queue runs. When it runs, the window is closed, the
-    closed notice posted and Kimi returned to Not Signed Up. The close is audited once, by the
+    closed notice posted and Kevin returned to Not Signed Up. The close is audited once, by the
     system, as an automatic close, from "open" to "closed" as JSON, and one "🔒 Signups closed
     automatically at their set time" line is written, its head showing the set time (and, for
     the restart, that it came at start-up); it names no member and states beneath it the one
@@ -1250,12 +1250,12 @@ async def _auto_close(league: SeasonLeague, cause: str) -> None:
 
 @pytest.mark.parametrize("kind", SEASON_ENDS)
 async def test_the_bot_s_close_leaves_a_season_whose_end_is_in_hand_to_it(tmp_path, kind):
-    """Two leagues, each with Kimi still filling in the wizard: in one the close timer fires, in
+    """Two leagues, each with Kevin still filling in the wizard: in one the close timer fires, in
     the other the bot starts after the close time, and each asks the close. Before it runs, the
     season's completion (or its wind-down to Pending completion, the season raced with both its
     divisions finished) comes to be in hand on the queue, behind it and stopped. When the close
     comes up to run it leaves the season to that end (signup :56): it is dropped, the season stays
-    at its stage, Kimi is not returned and not told,
+    at its stage, Kevin is not returned and not told,
     nothing is posted in the signup channel and no line of the close is written."""
     from tests.support.change_queue import queued_log_lines
 
@@ -1284,11 +1284,11 @@ async def test_the_bot_s_close_leaves_a_season_whose_end_is_in_hand_to_it(tmp_pa
 async def test_a_close_cut_off_after_returning_its_drivers_tells_them_and_leaves_the_season_to_its_end(
     tmp_path, kind, due, moved,
 ):
-    """The close timer fires with Kimi still filling in the wizard, and the bot stops once the
+    """The close timer fires with Kevin still filling in the wizard, and the bot stops once the
     close has returned him to Not Signed Up, before it has told him. While it is down, the
     season's completion (or its wind-down, the season raced with both its divisions finished)
     comes to be in hand on the queue, stopped. When the bot starts again the close carries on:
-    Kimi is told once and his channel locked, but the season is left to its end and stays at its
+    Kevin is told once and his channel locked, but the season is left to its end and stays at its
     stage (signup :56). A wind-down in hand while the season is still at Signups is one its check
     will drop, which closes nothing: it holds nothing back, and the close moves the season on to
     Placements."""
@@ -1319,7 +1319,7 @@ async def test_a_member_s_close_while_the_season_s_end_is_in_hand_is_refused_nam
     tmp_path, kind, asked,
 ):
     """The season's completion (cancellation, abort or wind-down) is in hand on the queue, stopped
-    at its first job. Manager 77 runs `/signup close` with nobody signing up, or with Kimi still
+    at its first job. Manager 77 runs `/signup close` with nobody signing up, or with Kevin still
     filling in the wizard, or is shown the confirmation before the end comes to be in hand and
     then presses Confirm Close. Each is refused at once (core, "Ending a season"): he is told the
     season's end is in hand and closes signups itself, naming its job and saying to press Retry
@@ -1457,12 +1457,12 @@ async def test_a_wind_down_its_check_will_drop_holds_no_close_back(tmp_path, ask
 
 
 async def test_disabling_signup_closes_the_window_and_switches_the_module_off_as_jobs(tmp_path):
-    """Kimi is still filling in the wizard, the window left open by a season's end whose close was
+    """Kevin is still filling in the wizard, the window left open by a season's end whose close was
     discarded, and the new season is in Configuration, the stage at which the signup module may
     be switched. Manager 77 runs `/module disable signup`. Until the
     queue runs, the module is still on and the window open. When it runs, the
-    `module.off:signup` change closes the window as its jobs — Kimi returned, the button
-    deleted, the closed notice posted, Kimi told — and its last job, `switch_off`, turns the
+    `module.off:signup` change closes the window as its jobs — Kevin returned, the button
+    deleted, the closed notice posted, Kevin told — and its last job, `switch_off`, turns the
     module off and keeps the signup channel, after which the channel's overwrites are narrowed
     and the one line is written."""
     from leaguebot.core.cogs.module_cog import ModuleCog
@@ -1557,13 +1557,13 @@ async def test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and
 
 
 async def test_a_close_posts_the_drivers_notices_on_the_league_lane(tmp_path):
-    """Kimi and a second driver are still filling in the wizard; Discord refuses posts in Kimi's
+    """Kevin and a second driver are still filling in the wizard; Discord refuses posts in Kevin's
     signup channel alone. Manager 77 confirms the close and the queue runs: the close is one
     change on the league lane, no change is asked on either driver's lane, and it stops the
-    league lane at Kimi's `signup_notice` — Kimi's own lane is not stopped. Which driver the
+    league lane at Kevin's `signup_notice` — Kevin's own lane is not stopped. Which driver the
     close tells first is not pinned: nothing behind the stopped job runs."""
     league = await _close_league(tmp_path, SIGNING_UP, OTHER)
-    league.channel(KIMI_CHANNEL).send_fails = http_error(
+    league.channel(KEVIN_CHANNEL).send_fails = http_error(
         discord.Forbidden, status=403, text="Missing Permissions"
     )
 
@@ -1575,14 +1575,14 @@ async def test_a_close_posts_the_drivers_notices_on_the_league_lane(tmp_path):
     assert all(_lane_of(row) == "league" for row in await change_rows(league.db_path))
     job = await stopped_job(league.db_path, "league")
     assert job is not None and job["name"] == "signup_notice"
-    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
 
 
 async def test_the_close_wins_over_a_last_answer_handed_over_behind_it(tmp_path):
-    """Kimi is still filling in the wizard. Manager 77 confirms the close; then Kimi's last
+    """Kevin is still filling in the wizard. Manager 77 confirms the close; then Kevin's last
     answer hands his signup to the league (`signup.submit`) behind it. When the queue runs, the
-    close is done and Kimi returned to Not Signed Up; his submission finds him returned and is
-    dropped as no longer due, saving no signup record. Kimi learns of the close from the close's
+    close is done and Kevin returned to Not Signed Up; his submission finds him returned and is
+    dropped as no longer due, saving no signup record. Kevin learns of the close from the close's
     own notice in his channel, the only one he is sent."""
     from leaguebot.framework.models.change import ChangeOrigin
 
@@ -1597,7 +1597,7 @@ async def test_the_close_wins_over_a_last_answer_handed_over_behind_it(tmp_path)
     await _confirm_close(league)
     await league.bot.change_queue.ask(
         SUBMIT_KIND,
-        {"user_id": str(SIGNING_UP), "channel_id": KIMI_CHANNEL},
+        {"user_id": str(SIGNING_UP), "channel_id": KEVIN_CHANNEL},
         what=f"submitting the signup of <@{SIGNING_UP}>",
         origin=ChangeOrigin.BOT,
     )

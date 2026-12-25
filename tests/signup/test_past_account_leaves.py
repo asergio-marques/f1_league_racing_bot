@@ -11,26 +11,26 @@ from __future__ import annotations
 from typing import Any
 
 from tests.support.change_queue import run_queue
-from tests.support.season_league import LEWIS, SeasonLeague, profile_id, setup_league
+from tests.support.season_league import LIAM, SeasonLeague, profile_id, setup_league
 
-#: Lewis's past account: he has moved to his current one, `LEWIS`.
+#: Liam's past account: he has moved to his current one, `LIAM`.
 PAST = 6101
 
 
 async def _league(tmp_path: Any) -> SeasonLeague:
-    """`setup_league` at Signups, Lewis Assigned on his current account with `PAST` recorded as
+    """`setup_league` at Signups, Liam Assigned on his current account with `PAST` recorded as
     an account of his he has moved on from."""
     league = await setup_league(tmp_path, stage="SIGNUPS")
     await league.write(
         "INSERT INTO driver_accounts (driver_profile_id, discord_user_id) VALUES (?, ?)",
-        profile_id(LEWIS), str(PAST),
+        profile_id(LIAM), str(PAST),
     )
     return league
 
 
 async def test_a_past_account_leaving_is_not_reported(tmp_path):
-    """Lewis's past account leaves the server, and the queue runs what the listener asked: no
-    line says a driver left, and Lewis is still Assigned."""
+    """Liam's past account leaves the server, and the queue runs what the listener asked: no
+    line says a driver left, and Liam is still Assigned."""
     from leaguebot.signup.cogs.signup_cog import SignupCog
 
     league = await _league(tmp_path)
@@ -42,6 +42,6 @@ async def test_a_past_account_leaving_is_not_reported(tmp_path):
 
     assert not any("Driver left server" in line for line in league.bot.log_channel.sent)
     rows = await league.rows(
-        "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(LEWIS)
+        "SELECT current_state FROM driver_profiles WHERE discord_user_id = ?", str(LIAM)
     )
     assert [row["current_state"] for row in rows] == ["ASSIGNED"]

@@ -56,11 +56,11 @@ from tests.support.season_league import (
     AM,
     CALENDAR_MESSAGE,
     CALL_MESSAGES,
-    CHARLES,
+    CONOR,
     DIVISIONS,
     ECHO,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     GOLF,
     PRO,
     PRO_ROLE,
@@ -2604,8 +2604,8 @@ async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_an
 ):
     """As a call given up once its take-down stood stopped past the deadline (Pro's round 3
     brought forward to three hours out, the last notice 7002 undeletable, an hour and ten minutes
-    on), Lewis having accepted the old call and Max not answered it, and the deadline's timer,
-    armed with the round, having placed Max in Echo meanwhile. The round's answers and its
+    on), Liam having accepted the old call and Marco not answered it, and the deadline's timer,
+    armed with the round, having placed Marco in Echo meanwhile. The round's answers and its
     placement go in the save that closes its check-in, so that the log channel's line, written
     once, holds true: no attendance rows stand for the round, and it counts nothing against
     anyone (owner, 2026-10-09: "Clear the answers, keep the line true")."""
@@ -2618,7 +2618,7 @@ async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_an
     await league.write(
         "UPDATE driver_round_attendance SET assigned_team_id = ? "
         "WHERE round_id = ? AND driver_profile_id = ?",
-        ECHO, R3, profile_id(MAX),
+        ECHO, R3, profile_id(MARCO),
     )
     league.clock.advance(hours=1, minutes=10)
     league.undeletable.clear()
@@ -2823,7 +2823,7 @@ async def test_no_phase_is_drawn_for_a_round_whose_race_passed_while_its_save_st
 async def test_a_check_in_taken_down_after_its_round_is_not_given_up_once_a_take_down_is_discarded(
     tmp_path, reposts,
 ):
-    """Attendance on. Pro's round 3, its call standing and answered (Lewis accepted, Max not),
+    """Attendance on. Pro's round 3, its call standing and answered (Liam accepted, Marco not),
     is brought forward to three hours out, so its call is to be taken down and posted again.
     Discord refuses to delete the last notice (7002), stopping the take-down. While it stands
     stopped, the round is run and its check-in taken down a day after it, as its clean-up does
@@ -2855,7 +2855,7 @@ async def test_a_check_in_taken_down_after_its_round_is_not_given_up_once_a_take
 async def test_a_call_posted_again_after_its_take_down_that_fails_says_its_answers_are_kept(
     tmp_path, monkeypatch, fault,
 ):
-    """Attendance on. Pro's round 3, its call standing and answered (Lewis accepted, Max not),
+    """Attendance on. Pro's round 3, its call standing and answered (Liam accepted, Marco not),
     is brought forward to three days out, so its call is taken down, which goes through, and
     posted again. Posting it fails, Discord refusing the message or the check-in channel gone:
     the queue stops at `post_call`, and its stop notice says no call stands and that the answers
@@ -3254,7 +3254,7 @@ async def test_a_superseded_forecast_that_will_not_delete_is_named_as_superseded
 
 
 async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeypatch):
-    """Attendance on. Pro's round 3, its call standing and answered (Lewis accepted, Max not), is
+    """Attendance on. Pro's round 3, its call standing and answered (Liam accepted, Marco not), is
     brought forward to three days out, so its call is taken down and posted again. The call posted
     again is recorded by the job that posted it, its message the one standing in Pro's check-in
     channel and the round's attendance rows kept, and the job is done with its record in one save:
@@ -3286,12 +3286,12 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     embed.assert_awaited_once()
     rows.assert_awaited_once()
     assert embed.await_args.args[0] is rows.await_args.args[0]
-    # The call drew the answers it kept: Lewis's accepted, Max's not given (#608).
+    # The call drew the answers it kept: Liam's accepted, Marco's not given (#608).
     [call] = league.channel(PRO_CH.checkin).send.await_args_list
     [field] = [f for f in call.kwargs["embed"].fields if "Driver Roster" in f.name]
-    [lewis] = [line for line in field.value.splitlines() if f"<@{LEWIS}>" in line]
-    [max_] = [line for line in field.value.splitlines() if f"<@{MAX}>" in line]
-    assert lewis.endswith("(✅)")
+    [liam] = [line for line in field.value.splitlines() if f"<@{LIAM}>" in line]
+    [max_] = [line for line in field.value.splitlines() if f"<@{MARCO}>" in line]
+    assert liam.endswith("(✅)")
     assert max_.endswith("()")
 
 
@@ -4523,7 +4523,7 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
     as a no-show after the new deadline put them on standby. A check-in the amendment leaves
     closed keeps its distribution: it is the one the division was told about.
 
-    Attendance on; Charles accepted Am's round 3 and was placed at Golf. The round, two days
+    Attendance on; Conor accepted Am's round 3 and was placed at Golf. The round, two days
     out or one hour out, is moved 40 days out or has its track amended. One hour out its check-in
     deadline has passed, and the rules refuse the amendment at the offer, so the placement
     stands."""
@@ -4533,7 +4533,7 @@ async def test_reopening_a_check_in_forgets_the_distribution_of_the_call_it_repl
         "INSERT INTO driver_round_attendance "
         "(round_id, division_id, driver_profile_id, rsvp_status, assigned_team_id, seat_kind) "
         "VALUES (?, ?, ?, 'ACCEPTED', ?, 'FULL_TIME')",
-        AM_3, AM, profile_id(CHARLES), GOLF,
+        AM_3, AM, profile_id(CONOR), GOLF,
     )
 
     await _amend(league, **_amend_change(league, changes, days_out))

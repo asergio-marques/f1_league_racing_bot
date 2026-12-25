@@ -4,8 +4,8 @@ change queue (#439, slice 4a; slice 4b extends it with an ongoing season and the
 `season_league(tmp_path, ...)` builds season 3 (id 7), in Placements, on a database built by the
 migrations. Pro (tier 1, role 801: lineup 600, calendar 601, standings 602, check-in 603,
 attendance 604, forecast 605, results 606, verdicts 607) and Am (tier 2, role 802: 700 to 707
-alike) each have rounds 1 to 4, round *n* falling 30 × *n* days after "now". Lewis (101) and Max
-(102) are seated at Echo (role 811) in Pro, Charles (103) at Golf (role 812) in Am, each
+alike) each have rounds 1 to 4, round *n* falling 30 × *n* days after "now". Liam (101) and Marco
+(102) are seated at Echo (role 811) in Pro, Conor (103) at Golf (role 812) in Am, each
 placement not yet committed. Each division's results and standings channels are set in
 `division_results_config`, its check-in and attendance channels in `attendance_division_config`.
 The season scores on `Standard`, attached and well ordered. The modules are as asked: results on
@@ -39,7 +39,7 @@ status ACTIVE, stage ONGOING, both divisions ACTIVE, every placement committed a
 in memory. Pro's round 1 is FINAL (raced 30 days ago), round 2 AWAITING_REPORT_VERDICTS (raced 3
 days ago), rounds 3 and 4 NOT_RUN; Am's four rounds are NOT_RUN. Round 3's check-in call stands
 in Pro's check-in channel (603) as messages 7001 to 7003 (`CALL_MESSAGES`, recorded in
-`rsvp_embed_messages`), Lewis having accepted and Max not answered; Pro's calendar was posted as message 6001 in 601
+`rsvp_embed_messages`), Liam having accepted and Marco not answered; Pro's calendar was posted as message 6001 in 601
 (`CALENDAR_MESSAGE`). The round jobs' double records each round `cancel_round` or `cancel_rounds` is
 handed in `league.unarmed` (`cancel_round`'s keyword arguments with it in `league.unarmed_with`),
 and gives the jobs it removed of each (`removed_jobs`); it reads the kinds the modules signed up,
@@ -115,7 +115,7 @@ PRO, AM = 21, 22
 PRO_ROLE, AM_ROLE = 801, 802
 ECHO, GOLF = 31, 32
 ECHO_ROLE, GOLF_ROLE = 811, 812
-LEWIS, MAX, CHARLES = 101, 102, 103
+LIAM, MARCO, CONOR = 101, 102, 103
 #: Seeded only with `extra_drivers`: a test driver at Golf.
 TEST_DRIVER = 104
 #: The league admin who runs the review and presses Approve.
@@ -153,8 +153,8 @@ TEAMS = {
     GOLF: (AM, "Golf", "Golf GP", GOLF_ROLE),
 }
 #: Each driver's team and seat.
-SEATS = {LEWIS: (ECHO, 1), MAX: (ECHO, 2), CHARLES: (GOLF, 1)}
-NAMES = {LEWIS: "Lewis", MAX: "Max", CHARLES: "Charles", TEST_DRIVER: "Tester",
+SEATS = {LIAM: (ECHO, 1), MARCO: (ECHO, 2), CONOR: (GOLF, 1)}
+NAMES = {LIAM: "Liam", MARCO: "Marco", CONOR: "Conor", TEST_DRIVER: "Tester",
          ADMIN_ID: "Admin"}
 
 
@@ -765,8 +765,8 @@ async def placing_league(
 ) -> SeasonLeague:
     """The season of the module docstring placing drivers mid-season (#439, slice 8, Part B).
 
-    Season 3 is ongoing, placements: its divisions active and their rounds not run. Lewis's
-    placement at Echo in Pro is committed; Max's beside him and Charles's at Golf in Am were
+    Season 3 is ongoing, placements: its divisions active and their rounds not run. Liam's
+    placement at Echo in Pro is committed; Marco's beside him and Conor's at Golf in Am were
     made by a mid-season window and are not yet committed (with *extra_drivers*, the test driver's
     at Golf too)."""
     league = await season_league(tmp_path, results=results, attendance=attendance,
@@ -779,7 +779,7 @@ async def placing_league(
     await league.write("UPDATE divisions SET status = 'ACTIVE' WHERE season_id = ?", SEASON_ID)
     await league.write("UPDATE rounds SET status = 'NOT_RUN'")
     await league.write("UPDATE driver_season_assignments SET committed = 1 "
-                       "WHERE driver_profile_id = ?", profile_id(LEWIS))
+                       "WHERE driver_profile_id = ?", profile_id(LIAM))
     if hasattr(league.cog, "_pending"):  # no setup held once approved, while the cog holds one
         league.cog._pending = {}
     return league
@@ -927,7 +927,7 @@ async def ongoing_league(
             (round_id(PRO, 3), PRO, str(call), str(DIVISIONS[PRO][3].checkin), now.isoformat(),
              str(notice), str(distribution)),
         )
-        for user_id, answer in ((LEWIS, "ACCEPTED"), (MAX, "NO_RSVP")):
+        for user_id, answer in ((LIAM, "ACCEPTED"), (MARCO, "NO_RSVP")):
             await db.execute(
                 "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
                 "rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
@@ -1053,7 +1053,7 @@ async def whole_call_posted(
 ) -> None:
     """Pro's round *round_* has its check-in call, its last notice and its distribution
     announcement standing in Pro's check-in channel as *messages*, in that order, and recorded,
-    Lewis having accepted; Discord refuses to delete one while its id is in
+    Liam having accepted; Discord refuses to delete one while its id is in
     `league.undeletable`."""
     checkin = league.channel(DIVISIONS[PRO][3].checkin)
     call, notice, distribution = messages
@@ -1066,7 +1066,7 @@ async def whole_call_posted(
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
         "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
-        round_, PRO, profile_id(LEWIS),
+        round_, PRO, profile_id(LIAM),
     )
     for message_id in messages:
         checkin.seed(message_id, "check-in")
@@ -1090,7 +1090,7 @@ SHEET_POSTED = {PRO: 9102, AM: 9202}
 
 async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
     """*division*'s round 1 is final, raced and scored, and both its tables stand: its Feature
-    Race's results (Pro: Lewis first on 25 points, Max second on 18; Am: Charles first on 25), its
+    Race's results (Pro: Liam first on 25 points, Marco second on 18; Am: Conor first on 25), its
     standings in its standings channel as `STANDINGS_POSTED[division]`, each of its drivers holding
     3 attendance points after it, and its attendance sheet in its attendance channel as
     `SHEET_POSTED[division]`, recorded as its live sheet. A cancellation now posts both again
@@ -1402,15 +1402,15 @@ SIGNUP_CHANNEL = 620
 SIGNUP_BUTTON = 6201
 #: A driver part-way through signing up (`signing_up`), with no placement.
 SIGNING_UP = 105
-NAMES[SIGNING_UP] = "Kimi"
+NAMES[SIGNING_UP] = "Kevin"
 #: Each signing-up driver's signup channel is `SIGNUP_CHANNEL_BASE` + their user id.
 SIGNUP_CHANNEL_BASE = 6300
 #: A driver approved for the season but never placed (`approved_unplaced`): Unassigned.
 UNASSIGNED = 106
-NAMES[UNASSIGNED] = "Valtteri"
+NAMES[UNASSIGNED] = "Victor"
 #: A member of the server holding no driver profile, never signed up.
 NEWCOMER = 108
-NAMES[NEWCOMER] = "Oscar"
+NAMES[NEWCOMER] = "Olivier"
 
 
 async def season_end_extras(league: SeasonLeague, tmp_path: Any, *, test_mode: bool = False,
@@ -1673,8 +1673,8 @@ async def driver_state(league: SeasonLeague, user_id: int) -> str | None:
 
 #: Each round with results accepted in `pending_completion_league`, and its standings: the
 #: last round with results of Pro is round 2, of Am round 1.
-RESULTS_ROUNDS = {round_id(PRO, 1): (LEWIS, MAX), round_id(PRO, 2): (LEWIS, MAX),
-                  round_id(AM, 1): (CHARLES,)}
+RESULTS_ROUNDS = {round_id(PRO, 1): (LIAM, MARCO), round_id(PRO, 2): (LIAM, MARCO),
+                  round_id(AM, 1): (CONOR,)}
 
 
 async def pending_completion_league(
@@ -1686,7 +1686,7 @@ async def pending_completion_league(
     finished, the season at *stage* and the members holding their roles (*held*).
 
     Results are accepted, with a standings snapshot for each driver, for Pro's rounds 1 and 2
-    and Am's round 1 (`RESULTS_ROUNDS`). Lewis is a former driver; Max and Charles are not, so
+    and Am's round 1 (`RESULTS_ROUNDS`). Liam is a former driver; Marco and Conor are not, so
     the driver pass deletes them. With *signups_open* the window stands open, with *test_mode*
     test mode is on with the test driver seated and a backup saved (`season_end_extras`).
     """
@@ -1707,7 +1707,7 @@ async def pending_completion_league(
                          (SEASON_ID,))
         await db.execute("UPDATE seasons SET stage = ? WHERE id = ?", (stage, SEASON_ID))
         await db.execute("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
-                         (str(LEWIS),))
+                         (str(LIAM),))
         for rid, standing in RESULTS_ROUNDS.items():
             await db.execute(
                 "INSERT INTO session_results (round_id, division_id, session_type, status, "

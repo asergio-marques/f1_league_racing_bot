@@ -146,11 +146,11 @@ async def test_a_test_driver_is_shown_with_their_display_name(tmp_path):
     """Test drivers share one Discord account, so the mention alone cannot tell them
     apart — the name is the only thing distinguishing a grid of them."""
     db_path = await _make_db(tmp_path)
-    await _add_test_driver(db_path, DRIVER_A, "Test Lewis")
+    await _add_test_driver(db_path, DRIVER_A, "Test Liam")
 
     result = await _build_test_driver_display(db_path, [DRIVER_A])
 
-    assert result[DRIVER_A] == f"<@{DRIVER_A}> (Test Lewis)"
+    assert result[DRIVER_A] == f"<@{DRIVER_A}> (Test Liam)"
 
 
 async def test_a_real_driver_is_not_in_the_test_driver_map(tmp_path):
@@ -185,22 +185,22 @@ async def test_asking_about_nobody_queries_nothing(tmp_path):
 async def test_a_cached_member_is_used_without_a_fetch(tmp_path):
     """Every standings post resolves the whole grid; fetching each would be a request per
     driver per round."""
-    guild = _guild({DRIVER_A: "Lewis"})
+    guild = _guild({DRIVER_A: "Liam"})
 
     result = await _build_member_display(guild, [DRIVER_A])
 
-    assert result[DRIVER_A] == "Lewis"
+    assert result[DRIVER_A] == "Liam"
     guild.fetch_member.assert_not_awaited()
 
 
 async def test_a_member_not_in_the_cache_is_fetched(tmp_path):
     """A driver who has not spoken since the bot started is absent from the cache but is
     still of the server."""
-    guild = _guild({}, fetchable={DRIVER_A: "Lewis"})
+    guild = _guild({}, fetchable={DRIVER_A: "Liam"})
 
     result = await _build_member_display(guild, [DRIVER_A])
 
-    assert result[DRIVER_A] == "Lewis"
+    assert result[DRIVER_A] == "Liam"
     guild.fetch_member.assert_awaited_once()
 
 
@@ -216,7 +216,7 @@ async def test_a_member_who_has_left_is_named_by_id(tmp_path):
 
 async def test_every_driver_asked_about_is_answered(tmp_path):
     """The caller indexes into this by id, so a missing key would raise while drawing."""
-    guild = _guild({DRIVER_A: "Lewis"})
+    guild = _guild({DRIVER_A: "Liam"})
 
     result = await _build_member_display(guild, [DRIVER_A, DRIVER_B])
 

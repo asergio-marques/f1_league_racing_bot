@@ -622,7 +622,7 @@ async def test_a_failing_appeals_re_post_does_not_stop_the_start_up(tmp_path):
 
 
 # These cases run on a real queue (`test_review_open_change.py`'s league: round 3 of Pro, a
-# Normal round, its Feature Race won by Lewis ahead of Max, its review open in submission
+# Normal round, its Feature Race won by Liam ahead of Marco, its review open in submission
 # channel 702 and resubmitting), because the abandon is the review opening's own jobs: the
 # restart asks one change, `results.review.open` returning from a restart, whose jobs take the
 # flag down and the drafts away (`abandon_resubmission`), take the Cancel button down

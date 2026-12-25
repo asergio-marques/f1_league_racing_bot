@@ -13,8 +13,8 @@ but a league manager is ignored.
 
 The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
-as the paste's validation reads them, are Lewis (101) and Max (102) at Echo, shorthand ECH;
-Charles (103) races in Am.
+as the paste's validation reads them, are Liam (101) and Marco (102) at Echo, shorthand ECH;
+Conor (103) races in Am.
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ from tests.support.review_league import block_queue
 from tests.support.season_league import (
     ADMIN_ID,
     DIVISIONS,
-    LEWIS,
+    LIAM,
     PRO,
     SEASON_NUMBER,
     SUBMISSION_CHANNEL,
@@ -78,7 +78,7 @@ QUALIFYING, RACE = (
 )
 QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
 RACE_PASTE = "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, 1:21.000, N/A"
-#: Charles races in Am, not Pro.
+#: Conor races in Am, not Pro.
 OUTSIDER_PASTE = "1, <@103>, ECH, Soft, 1:19.000, N/A"
 
 _SEATED = DivisionValidationData(
@@ -222,7 +222,7 @@ async def test_a_paste_while_its_turn_waits_is_turned_away_with_a_note(tmp_path,
 async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     tmp_path, monkeypatch,
 ):
-    """The admin pastes a qualifying naming Charles, who races in Am. When its turn comes nothing
+    """The admin pastes a qualifying naming Conor, who races in Am. When its turn comes nothing
     is saved, the channel is told he held no confirmed seat in this division when the round
     started (#947), the qualifying is asked for again, and the rejected input is logged (results
     spec :257)."""
@@ -250,7 +250,7 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
 async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refused(
     tmp_path, monkeypatch, round_format, recorded_in,
 ):
-    """Lewis is a reserve, so no seat pins his team: only the qualifying already saved does,
+    """Liam is a reserve, so no seat pins his team: only the qualifying already saved does,
     under Echo. The race pasted with him under Golf is refused, saying where he was
     recorded, and only the qualifying is saved. The refusal names that session as the round does
     (#720): "in Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint
@@ -399,7 +399,7 @@ async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_pa
     _names_the_paste(line, content=QUALI_PASTE, reason="Round 3 has been cancelled")
 
 
-#: The race with Max's Fastest Lap given as N/A.
+#: The race with Marco's Fastest Lap given as N/A.
 RACE_PASTE_MAX_NO_LAP = (
     "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, N/A, N/A"
 )
@@ -431,7 +431,7 @@ RACE_PASTE_MAX_NO_LAP = (
 )
 async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, paste, reason):
     """The qualifying is saved; the admin pastes the race with an `FL:` line the paste cannot
-    support: "FL: <@103>", Charles, who is not among its finishers, or "FL: <@102>", Max,
+    support: "FL: <@103>", Conor, who is not among its finishers, or "FL: <@102>", Marco,
     whose Fastest Lap is N/A, whether he finished second or is given as DSQ or DNS. When its
     turn comes nothing is saved, the channel is told the reason, and one
     `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the race, with
@@ -449,7 +449,7 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
 
 
 async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch):
-    """The admin pastes a qualifying naming Charles, who races in Am. The one
+    """The admin pastes a qualifying naming Conor, who races in Am. The one
     `RESULT_SUBMISSION_REJECTED` line logged when its turn comes reads as before: the admin, then
     season 3 and 'Pro', round 3 and the qualifying, then the paste quoted, with no `reason:` line
     (results :257)."""
@@ -503,11 +503,11 @@ async def test_a_cancellation_saved_between_the_settling_and_the_save_saves_no_s
 
 
 async def test_a_message_by_someone_other_than_a_league_manager_is_ignored(tmp_path, monkeypatch):
-    """Lewis, a driver without the league managers' role, types in the submission channel. The
+    """Liam, a driver without the league managers' role, types in the submission channel. The
     message is not marked, no turn is asked and nothing is posted."""
     league = await _league(tmp_path, monkeypatch)
 
-    message = await _type(league, QUALI_PASTE, author=LEWIS)
+    message = await _type(league, QUALI_PASTE, author=LIAM)
 
     assert message.marks == set()
     assert await _turns(league) == []

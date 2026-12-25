@@ -38,7 +38,7 @@ queue (Cancel Signup asks `signup.end`), acknowledged privately and the acknowle
 with its outcome; the answer is saved, and judged (a step already answered, a signup already
 ended), when the queue reaches it. The guard's refusals stay at the press and are tested here on
 doubles; what a press does once it passes is tested through a real queue, on the league of
-`tests/signup/test_preferred_teams_view.py`: Kimi (105) part-way through signing up, his signup
+`tests/signup/test_preferred_teams_view.py`: Kevin (105) part-way through signing up, his signup
 channel (6405) standing.
 """
 from __future__ import annotations
@@ -50,12 +50,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from tests.signup.test_preferred_teams_view import _answered, _changes, _driver_state, _team_step
-from tests.signup.test_wizard_advance import KIMI_CHANNEL, KIMI_LANE, _state, _typing
+from tests.signup.test_wizard_advance import KEVIN_CHANNEL, KEVIN_LANE, _state, _typing
 from tests.signup.test_wizard_availability import _slots
 from tests.support.change_queue import acknowledgement, member_interaction, run_queue
-from tests.support.season_league import LEWIS, MAX, SIGNING_UP, SeasonLeague
-from tests.support.slot_picker import SLOT_MENU, kimi_picks_slots, pick_slots
-from tests.support.teammate_picker import PICKER, base_role_held, kimi_picks, pick
+from tests.support.season_league import LIAM, MARCO, SIGNING_UP, SeasonLeague
+from tests.support.slot_picker import SLOT_MENU, kevin_picks_slots, pick_slots
+from tests.support.teammate_picker import PICKER, base_role_held, kevin_picks, pick
 
 SERVER_ID = 1
 DRIVER_ID = "7"
@@ -387,7 +387,7 @@ async def test_another_member_cannot_pick_a_driver_s_teammate():
     view = PickTeammateView(DRIVER_ID, queue)
     interaction = _interaction(OTHER_USER_ID)
 
-    await pick(view, interaction, SimpleNamespace(id=9, display_name="Lewis", name="lewis"))
+    await pick(view, interaction, SimpleNamespace(id=9, display_name="Liam", name="liam"))
 
     assert _refused(interaction)
     _assert_refusal_recorded(interaction, PICKER, control="menu")
@@ -445,25 +445,25 @@ CANCELS = [
 _ALREADY_ENDED = "This signup has already ended. Nothing was changed."
 
 
-async def _kimi_at(tmp_path: Any, state: str, **kwargs: Any) -> SeasonLeague:
-    """Kimi's wizard at *state*."""
+async def _kevin_at(tmp_path: Any, state: str, **kwargs: Any) -> SeasonLeague:
+    """Kevin's wizard at *state*."""
     return await _team_step(tmp_path, state=state, **kwargs)
 
 
 async def _press_on(league: SeasonLeague, view_name: str, button: str, *,
                     registered: bool = False, message: Any = None) -> Any:
-    """Kimi presses *button* on *view_name*, built for him and handed the change queue (A23),
+    """Kevin presses *button* on *view_name*, built for him and handed the change queue (A23),
     or re-registered at start with the queue and the signup service it finds his wizard
     through (#286), on *message* where given, as the question the buttons sit on; gives his
     press. A *button* ``pteam_<n>`` is the team step's *n*-th team."""
     from leaguebot.signup.services import signup_views
-    from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
+    from tests.signup.test_preferred_teams_view import KEVIN_CHANNEL, TEAMS
 
     press = member_interaction(league.bot, user=league._member(SIGNING_UP),
                                created_at=league.clock.now)
     press.guild = league.guild
-    press.channel_id = KIMI_CHANNEL
-    press.channel = league.channel(KIMI_CHANNEL)
+    press.channel_id = KEVIN_CHANNEL
+    press.channel = league.channel(KEVIN_CHANNEL)
     if message is not None:
         press.message = message
     account = None if registered else str(SIGNING_UP)
@@ -499,13 +499,13 @@ async def _draft(league: SeasonLeague) -> dict[str, Any]:
 
 def _one_refusal(league: SeasonLeague, label: str, reason: str, *,
                  control: str = "button") -> None:
-    """One ⛔ line in the log channel, naming *label*'s button (or *control*) on Kimi's signup
-    wizard, Kimi as the member who used it, and *reason*."""
+    """One ⛔ line in the log channel, naming *label*'s button (or *control*) on Kevin's signup
+    wizard, Kevin as the member who used it, and *reason*."""
     lines = [line for line in league.log().splitlines() if line.startswith("⛔")]
     assert len(lines) == 1, league.log()
     assert lines[0].startswith(f"⛔ the “{label}” {control}"), lines[0]
     assert "signup wizard" in lines[0]
-    assert f"refused for `Kimi` (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
+    assert f"refused for `Kevin` (`<@{SIGNING_UP}>`)" in lines[0], lines[0]
     assert reason in lines[0], lines[0]
 
 
@@ -515,10 +515,10 @@ def _one_refusal(league: SeasonLeague, label: str, reason: str, *,
 )
 async def test_each_platform_button_reports_its_own_platform(tmp_path, button, platform):
     """Four near-identical callbacks; one passing the wrong string would record a driver on a
-    platform they never chose. Kimi, at the platform question, presses each in turn (one
+    platform they never chose. Kevin, at the platform question, presses each in turn (one
     league each): he is answered at once that it is under way, and once the queue runs his
     platform is the one the button names."""
-    league = await _kimi_at(tmp_path, "COLLECTING_PLATFORM")
+    league = await _kevin_at(tmp_path, "COLLECTING_PLATFORM")
 
     press = await _press_on(league, "PlatformButtonView", button)
 
@@ -530,9 +530,9 @@ async def test_each_platform_button_reports_its_own_platform(tmp_path, button, p
 async def test_a_view_rebuilt_after_a_restart_finds_its_driver(tmp_path):
     """The view is re-registered at start with no stored driver — the process that knew has
     gone — and the change queue and the signup service, so the owner is found by looking the
-    wizard up by channel through that service: Kimi presses Steam on it, the answer is asked of the queue as his, and once it
+    wizard up by channel through that service: Kevin presses Steam on it, the answer is asked of the queue as his, and once it
     runs Steam is his platform."""
-    league = await _kimi_at(tmp_path, "COLLECTING_PLATFORM")
+    league = await _kevin_at(tmp_path, "COLLECTING_PLATFORM")
 
     await _press_on(league, "PlatformButtonView", "steam", registered=True)
     await run_queue(league.bot)
@@ -545,10 +545,10 @@ async def test_a_view_rebuilt_after_a_restart_finds_its_driver(tmp_path):
     [("full_time", "Full-Time Driver"), ("reserve", "Reserve Driver")],
 )
 async def test_each_driver_type_button_reports_its_own_type(tmp_path, button, driver_type):
-    """The answer that decides whether the driver is asked about teams at all. Kimi, at the
+    """The answer that decides whether the driver is asked about teams at all. Kevin, at the
     driver type question, presses each (one league each); once the queue runs his driver type
     is the one the button names."""
-    league = await _kimi_at(tmp_path, "COLLECTING_DRIVER_TYPE")
+    league = await _kevin_at(tmp_path, "COLLECTING_DRIVER_TYPE")
 
     await _press_on(league, "DriverTypeButtonView", button)
     await run_queue(league.bot)
@@ -562,39 +562,39 @@ async def test_each_driver_type_button_reports_its_own_type(tmp_path, button, dr
     pytest.param("PickTeammateView", True, id="picker posted before a restart"),
 ])
 async def test_no_preference_answers_the_teammate_question(tmp_path, view_name, registered):
-    """Kimi, at the teammate question, presses No Preference: on the form of the question a fake
+    """Kevin, at the teammate question, presses No Preference: on the form of the question a fake
     driver types at, on the member picker a real driver is given, or on the picker registered at
     start-up, which finds the wizard by its channel (one league each). The press asks
     signup.answer on the lane of his signup channel, and once the queue runs his wizard has moved
     past the teammate question with no teammate recorded."""
-    league = await _kimi_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
+    league = await _kevin_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
 
     await _press_on(league, view_name, "no_preference", registered=registered)
 
     [asked] = await _changes(league)
-    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KIMI_LANE)
+    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KEVIN_LANE)
     await run_queue(league.bot)
     assert await _state(league) != "COLLECTING_PREFERRED_TEAMMATE"
     assert (await _draft(league)).get("preferred_teammate") is None
 
 
-#: The question Kimi answers by a button, posted earlier in his signup channel.
+#: The question Kevin answers by a button, posted earlier in his signup channel.
 ANSWERED_QUESTION = 7101
 
 
 def _question_posted(league: SeasonLeague, view_name: str, **built: Any) -> Any:
-    """The question *view_name*'s buttons sit on, standing in Kimi's signup channel as the bot
+    """The question *view_name*'s buttons sit on, standing in Kevin's signup channel as the bot
     posted it, built for him as `build_step_view` builds it, and handed *built* besides."""
     from leaguebot.signup.services import signup_views
     from tests.support.change_queue import posted_earlier
-    from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
+    from tests.signup.test_preferred_teams_view import KEVIN_CHANNEL, TEAMS
     from tests.support.season_league import BOT_USER_ID
 
     queue = league.bot.change_queue
     view = (signup_views.PreferredTeamsButtonView(str(SIGNING_UP), queue, list(TEAMS))
             if view_name == "PreferredTeamsButtonView"
             else getattr(signup_views, view_name)(str(SIGNING_UP), queue, **built))
-    return posted_earlier(league.channel(KIMI_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
+    return posted_earlier(league.channel(KEVIN_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
                            content="the question", view=view)
 
 
@@ -628,13 +628,13 @@ def _button_ids(message: Any) -> list[str]:
 async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
     tmp_path, state, view_name, button, saved,
 ):
-    """Kimi's wizard asks a question answered by a button, posted in his signup channel with
+    """Kevin's wizard asks a question answered by a button, posted in his signup channel with
     its buttons: his platform (Steam), his driver type (Full-Time Driver), his teams (Echo,
     or No Preference), his teammate (No Preference, on the typed form and beside the member
     picker) or his notes (No Notes). He presses the answer on that question (one league each) and
     the queue runs. His answer is saved, and the question he answered is left carrying one
     control, Cancel Signup (`withdraw_button`), its answer buttons and any picker gone."""
-    league = await _kimi_at(tmp_path, state)
+    league = await _kevin_at(tmp_path, state)
     question = _question_posted(league, view_name)
 
     await _press_on(league, view_name, button, message=question)
@@ -649,16 +649,16 @@ async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
     pytest.param(True, id="posted before a restart"),
 ])
 async def test_the_time_slots_picked_are_kept_in_chronological_order(tmp_path, registered):
-    """Kimi, at the availability question, is offered Monday 19:00, Wednesday 20:00 and Friday
+    """Kevin, at the availability question, is offered Monday 19:00, Wednesday 20:00 and Friday
     21:00 and closes the menu with Friday and then Monday ticked: on the menu built for him, or on
     the one registered at start-up, which finds the wizard by its channel. The pick asks one
-    signup.answer on the lane of Kimi's signup channel and he is answered privately that it is
+    signup.answer on the lane of Kevin's signup channel and he is answered privately that it is
     under way. Once the queue runs Monday and Friday are kept, by their lasting ids and Monday
     first, his wizard asks his driver type, one log line names the two slots in that order, and
     the question he answered carries only Cancel Signup."""
     from leaguebot.signup.services.signup_views import PickAvailabilityView
 
-    league = await _kimi_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
+    league = await _kevin_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
     question = _question_posted(league, "PickAvailabilityView", slots=_slots())
     bot = league.bot
     view = PickAvailabilityView(
@@ -666,15 +666,15 @@ async def test_the_time_slots_picked_are_kept_in_chronological_order(tmp_path, r
         drivers=bot.driver_service,
     ) if registered else None
 
-    press = await kimi_picks_slots(league, "Fri_21_00", "Mon_19_00", view=view, message=question)
+    press = await kevin_picks_slots(league, "Fri_21_00", "Mon_19_00", view=view, message=question)
 
     assert acknowledgement(press).startswith("⏳")
     [asked] = await _changes(league)
-    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KIMI_LANE)
+    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KEVIN_LANE)
     await run_queue(bot)
     assert (await _draft(league))["availability_slot_ids"] == ["Mon_19_00", "Fri_21_00"]
     assert await _state(league) == "COLLECTING_DRIVER_TYPE"
-    [asked_next] = league.channel(KIMI_CHANNEL).texts
+    [asked_next] = league.channel(KEVIN_CHANNEL).texts
     assert "Driver Type" in asked_next
     lines = [line for line in league.log().splitlines() if "Availability" in line]
     assert len(lines) == 1, league.log()
@@ -685,15 +685,15 @@ async def test_the_time_slots_picked_are_kept_in_chronological_order(tmp_path, r
 
 
 async def test_the_same_slots_picked_again_in_another_order_are_refused_as_a_repeat(tmp_path):
-    """Kimi, at the availability question, picks Monday and Friday, and before the queue reaches
+    """Kevin, at the availability question, picks Monday and Friday, and before the queue reaches
     it opens the menu again and picks Friday and Monday. The second pick is the same answer: he is
     told it has already been asked for and has not started yet, one ⛔ line names the "Pick your
     time slots" menu and says so, and only the first pick is queued. Once the queue runs Monday
     and Friday are kept."""
-    league = await _kimi_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
+    league = await _kevin_at(tmp_path, "COLLECTING_AVAILABILITY", slots=_slots())
 
-    await kimi_picks_slots(league, "Mon_19_00", "Fri_21_00")
-    again = await kimi_picks_slots(league, "Fri_21_00", "Mon_19_00")
+    await kevin_picks_slots(league, "Mon_19_00", "Fri_21_00")
+    again = await kevin_picks_slots(league, "Fri_21_00", "Mon_19_00")
 
     repeated = "has already been asked for and has not started yet"
     assert repeated in _answered(again)
@@ -712,17 +712,17 @@ _PICKER_STANDING = ["tmmate_pick", "tmmate_nopref", "tmmate_cancel"]
     pytest.param(True, id="posted before a restart"),
 ])
 async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, registered):
-    """Kimi, at the teammate question, picks Lewis (username "lewis"), who holds the league's base
+    """Kevin, at the teammate question, picks Liam (username "liam"), who holds the league's base
     role: on the picker built for him, or on the one registered at start-up, which finds the
-    wizard by its channel. The pick asks one signup.answer on the lane of Kimi's signup channel
+    wizard by its channel. The pick asks one signup.answer on the lane of Kevin's signup channel
     and he is answered privately that it is under way. Once the queue runs his preferred teammate
-    is kept as the text "Lewis (lewis)", his wizard asks his notes, he may type again, one log
-    line gives the teammate picked without mentioning Lewis, and the question he answered carries
+    is kept as the text "Liam (liam)", his wizard asks his notes, he may type again, one log
+    line gives the teammate picked without mentioning Liam, and the question he answered carries
     only Cancel Signup."""
     from leaguebot.signup.services.signup_views import PickTeammateView
 
-    league = await _kimi_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
-    await base_role_held(league, LEWIS)
+    league = await _kevin_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
+    await base_role_held(league, LIAM)
     question = _question_posted(league, "PickTeammateView")
     bot = league.bot
     view = PickTeammateView(
@@ -730,27 +730,27 @@ async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, register
         drivers=bot.driver_service,
     ) if registered else None
 
-    press = await kimi_picks(league, LEWIS, view=view, message=question)
+    press = await kevin_picks(league, LIAM, view=view, message=question)
 
     assert acknowledgement(press).startswith("⏳")
     [asked] = await _changes(league)
-    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KIMI_LANE)
+    assert (asked["kind"], asked.get("lane")) == ("signup.answer", KEVIN_LANE)
     await run_queue(bot)
-    assert (await _draft(league))["preferred_teammate"] == "Lewis (lewis)"
+    assert (await _draft(league))["preferred_teammate"] == "Liam (liam)"
     assert await _state(league) == "COLLECTING_NOTES"
     assert _typing(league)[-1] is True
     lines = [line for line in league.log().splitlines() if "Preferred teammate" in line]
     assert len(lines) == 1, league.log()
-    assert lines[0].endswith("| Signup | Preferred teammate: `Lewis (lewis)`"), lines[0]
-    assert f"<@{LEWIS}>" not in league.log()
+    assert lines[0].endswith("| Signup | Preferred teammate: `Liam (liam)`"), lines[0]
+    assert f"<@{LIAM}>" not in league.log()
     assert _button_ids(question) == ["withdraw_button"]
 
 
 @pytest.mark.parametrize("picked, reason", [
-    pytest.param(LEWIS, "**`Lewis`** does not hold the league's base role, so they cannot be your "
+    pytest.param(LIAM, "**`Liam`** does not hold the league's base role, so they cannot be your "
                  "preferred teammate. Pick another member, or press **No Preference**.",
                  id="without the base role"),
-    pytest.param(MAX, "That member is no longer in the server. Pick another, or press "
+    pytest.param(MARCO, "That member is no longer in the server. Pick another, or press "
                  "**No Preference**.", id="no longer in the server"),
     pytest.param(SIGNING_UP, "You cannot pick yourself as your preferred teammate. Pick another "
                  "member, or press **No Preference**.", id="themself"),
@@ -758,25 +758,25 @@ async def test_a_picked_teammate_is_kept_by_name_and_username(tmp_path, register
 async def test_a_refused_pick_leaves_the_question_and_its_picker_standing(
     tmp_path, picked, reason
 ):
-    """The picker offers every member and cannot be limited to a role. Kimi, at the teammate
-    question and holding the base role himself, picks Lewis, who does not hold it; Max, who has
+    """The picker offers every member and cannot be limited to a role. Kevin, at the teammate
+    question and holding the base role himself, picks Liam, who does not hold it; Marco, who has
     left the server; or himself (one league each). He is told privately why the pick is refused,
-    one ⛔ line names the "Pick a member" menu, his signup wizard, Kimi as who picked and the
+    one ⛔ line names the "Pick a member" menu, his signup wizard, Kevin as who picked and the
     reason, nothing is kept, nothing is posted in his channel, and the question stands with its
     picker, No Preference and Cancel Signup."""
-    league = await _kimi_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
-    await base_role_held(league, SIGNING_UP, MAX)
-    league.absent.add(MAX)
+    league = await _kevin_at(tmp_path, "COLLECTING_PREFERRED_TEAMMATE")
+    await base_role_held(league, SIGNING_UP, MARCO)
+    league.absent.add(MARCO)
     question = _question_posted(league, "PickTeammateView")
 
-    press = await kimi_picks(league, picked, message=question)
+    press = await kevin_picks(league, picked, message=question)
     await run_queue(league.bot)
 
     assert f"⛔ {reason}" in _answered(press), _answered(press)
     _one_refusal(league, PICKER, reason.split(".")[0], control="menu")
     assert await _state(league) == "COLLECTING_PREFERRED_TEAMMATE"
     assert "preferred_teammate" not in await _draft(league)
-    assert league.channel(KIMI_CHANNEL).texts == []
+    assert league.channel(KEVIN_CHANNEL).texts == []
     assert _button_ids(question) == _PICKER_STANDING
 
 
@@ -784,9 +784,9 @@ async def test_a_refused_pick_leaves_the_question_and_its_picker_standing(
 async def test_cancelling_from_any_step_withdraws_the_signup(tmp_path, view_name, button):
     """Cancel Signup is the one button that destroys work, and a driver reaching it from the
     welcome message, the platform, availability, driver type, team, teammate or notes step is
-    treated the same. Kimi presses it (one league each): it asks signup.end of the league lane, and once
+    treated the same. Kevin presses it (one league each): it asks signup.end of the league lane, and once
     the queue runs he is Not Signed Up."""
-    league = await _kimi_at(tmp_path, "COLLECTING_PLATFORM")
+    league = await _kevin_at(tmp_path, "COLLECTING_PLATFORM")
 
     await _press_on(league, view_name, button)
 
@@ -809,11 +809,11 @@ async def test_cancelling_from_any_step_withdraws_the_signup(tmp_path, view_name
 async def test_a_button_on_a_step_already_answered_is_refused_and_recorded(
     tmp_path, view_name, button, label
 ):
-    """Kimi has submitted his signup (awaiting approval, his wizard parked) and scrolls up to
+    """Kevin has submitted his signup (awaiting approval, his wizard parked) and scrolls up to
     press a button from a step he has already answered. The answer is judged when the queue
-    reaches it: nothing changes, Kimi is told privately "That step has already been answered.",
+    reaches it: nothing changes, Kevin is told privately "That step has already been answered.",
     and one ⛔ line names the button, his signup wizard and the reason."""
-    league = await _kimi_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL")
+    league = await _kevin_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL")
 
     press = await _press_on(league, view_name, button)
     await run_queue(league.bot)
@@ -825,16 +825,16 @@ async def test_a_button_on_a_step_already_answered_is_refused_and_recorded(
 
 
 async def test_a_pick_on_a_teammate_question_already_answered_is_refused_and_recorded(tmp_path):
-    """Kimi has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
-    teammate question's picker, where he picks Max, who has left the server. He is told privately
-    "That step has already been answered.", not that Max has left, whom Discord is not asked
+    """Kevin has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
+    teammate question's picker, where he picks Marco, who has left the server. He is told privately
+    "That step has already been answered.", not that Marco has left, whom Discord is not asked
     about; one ⛔ line names the "Pick a member" menu, his signup wizard and the reason, and
     nothing changes."""
-    league = await _kimi_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL")
-    await base_role_held(league, MAX)
-    league.absent.add(MAX)
+    league = await _kevin_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL")
+    await base_role_held(league, MARCO)
+    league.absent.add(MARCO)
 
-    press = await kimi_picks(league, MAX)
+    press = await kevin_picks(league, MARCO)
     await run_queue(league.bot)
 
     assert _ALREADY_ANSWERED in _answered(press)
@@ -847,14 +847,14 @@ async def test_a_pick_on_a_teammate_question_already_answered_is_refused_and_rec
 async def test_a_pick_on_an_availability_question_already_answered_is_refused_and_recorded(
     tmp_path,
 ):
-    """Kimi has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
+    """Kevin has submitted his signup (awaiting approval, his wizard parked) and scrolls up to the
     availability question's menu, where he picks Monday. He is told privately "That step has
     already been answered.", one ⛔ line names the "Pick your time slots" menu, his signup wizard
     and the reason, and nothing changes."""
-    league = await _kimi_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL",
+    league = await _kevin_at(tmp_path, "UNENGAGED", driver_state="PENDING_ADMIN_APPROVAL",
                             slots=_slots())
 
-    press = await kimi_picks_slots(league, "Mon_19_00")
+    press = await kevin_picks_slots(league, "Mon_19_00")
     await run_queue(league.bot)
 
     assert _ALREADY_ANSWERED in _answered(press)
@@ -873,7 +873,7 @@ async def test_a_pick_on_an_availability_question_already_answered_is_refused_an
 async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recorded(
     tmp_path, view_name, button, driver_state
 ):
-    """Kimi presses a Cancel Signup left in his channel after his signup ended, his wizard
+    """Kevin presses a Cancel Signup left in his channel after his signup ended, his wizard
     parked: he is Not Signed Up; or he was approved and is Unassigned, holding the driver role;
     or he was placed and is Assigned, in Golf's second seat and holding the driver role and
     Golf's (#444). The press is judged as the change runs: he is told "⛔ This signup has
@@ -889,11 +889,11 @@ async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recor
         profile_id,
     )
 
-    league = await _kimi_at(tmp_path, "UNENGAGED", driver_state=driver_state)
+    league = await _kevin_at(tmp_path, "UNENGAGED", driver_state=driver_state)
     if driver_state != "NOT_SIGNED_UP":
         await league.write(
             "INSERT INTO signup_records (created_at, season_id, discord_user_id, server_display_name) "
-            "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'Kimi')", SEASON_ID, str(SIGNING_UP),
+            "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'Kevin')", SEASON_ID, str(SIGNING_UP),
         )
         league.roles_held.setdefault(SIGNING_UP, set()).add(DRIVER_ROLE)
     if driver_state == "ASSIGNED":
@@ -954,10 +954,10 @@ async def test_a_cancel_signup_press_after_the_signup_ended_is_refused_and_recor
     ],
 )
 async def test_who_may_answer_a_signup_wizard(tmp_path, who, owner, test_mode, may):
-    """The league at Signups, the window open: Kimi (105), a real driver, part-way through
+    """The league at Signups, the window open: Kevin (105), a real driver, part-way through
     signing up, and Mock Alpha, a fake driver, at Pending Signup Completion; test mode on or off
     as the case says. `may_answer` is asked whether *who* may answer the wizard of *owner*,
-    handed the configuration service and the driver service the wizard's views are handed: Kimi
+    handed the configuration service and the driver service the wizard's views are handed: Kevin
     himself, the league admin Admin (77), a league manager holding the manager role alone, or
     a member holding neither. The driver may answer their own wizard; a league admin may answer a
     fake driver's while test mode is on, and nobody else may answer anyone's."""
@@ -966,7 +966,7 @@ async def test_who_may_answer_a_signup_wizard(tmp_path, who, owner, test_mode, m
     from tests.support.change_queue import tier_member
     from tests.support.season_league import ADMIN_ID
 
-    league = await _kimi_at(tmp_path, "COLLECTING_PLATFORM")
+    league = await _kevin_at(tmp_path, "COLLECTING_PLATFORM")
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
         "test_display_name) VALUES (?, 'PENDING_SIGNUP_COMPLETION', 1, ?)",

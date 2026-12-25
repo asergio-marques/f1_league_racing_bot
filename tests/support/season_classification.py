@@ -108,7 +108,7 @@ async def first_round_id(path: str, division_id: int) -> int:
 
 
 async def second_round_with_results(path: str, division_id: int, *, message_id=None) -> int:
-    """Round 2 of the division, with an accepted session and Lewis (500) leading its standings,
+    """Round 2 of the division, with an accepted session and Liam (500) leading its standings,
     the standings message *message_id* recorded against it: the round a division's final
     classification is drawn against."""
     async with get_connection(path) as db:

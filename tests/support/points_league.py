@@ -4,7 +4,7 @@ queue (#439, slice 3).
 `points_league(tmp_path, ...)` builds season 1, being raced, on a database built by the
 migrations. Pro (tier 1: results 700, standings 701, verdicts 704, attendance 705) and Am (tier 2:
 results 710, standings 711) each have rounds 1 and 2 final and round 3 awaiting its report
-verdicts, raced, with Lewis (101) winning its Feature Race and Max (102) second, and round 4 not
+verdicts, raced, with Liam (101) winning its Feature Race and Marco (102) second, and round 4 not
 run. With *cancelled_division*, Beta (tier 3, cancelled: standings 720, results 721, attendance
 722) has its round 1 final and raced. The season scores on `Standard`, its Feature Race paying 25
 and 18 with one point for the fastest lap to the top ten. Each session's results and each round's
@@ -58,8 +58,8 @@ PRO, AM, BETA = 11, 12, 13
 PRO_RESULTS, PRO_STANDINGS, PRO_VERDICTS, PRO_ATTENDANCE = 700, 701, 704, 705
 AM_RESULTS, AM_STANDINGS = 710, 711
 BETA_STANDINGS, BETA_RESULTS, BETA_ATTENDANCE = 720, 721, 722
-LEWIS, MAX = 101, 102
-LEWIS_PROFILE, MAX_PROFILE = 31, 32
+LIAM, MARCO = 101, 102
+LIAM_PROFILE, MARCO_PROFILE = 31, 32
 #: The league admin who runs the review and presses Approve.
 ADMIN_ID = 77
 #: The bot's own member in the league's server: the channel check reads its permissions.
@@ -141,7 +141,7 @@ class PointsLeague:
                 raise http_error(discord.NotFound, status=404, text="Unknown Channel")
             return found
 
-        names = {LEWIS: "Lewis", MAX: "Max", ADMIN_ID: "Admin"}
+        names = {LIAM: "Liam", MARCO: "Marco", ADMIN_ID: "Admin"}
 
         def _member(user_id: int) -> Any:
             if user_id == BOT_USER_ID:
@@ -248,7 +248,7 @@ async def make_db(tmp_path: Any, *, attendance: bool, staged: dict[int, int],
             "fl_position_limit) VALUES (?, ?, 'FEATURE_RACE', 1, 10)",
             (SEASON_ID, CONFIG),
         )
-        for profile, driver in ((LEWIS_PROFILE, LEWIS), (MAX_PROFILE, MAX)):
+        for profile, driver in ((LIAM_PROFILE, LIAM), (MARCO_PROFILE, MARCO)):
             await db.execute(
                 "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
                 "VALUES (?, ?, 'ASSIGNED')",
@@ -299,7 +299,7 @@ async def make_db(tmp_path: Any, *, attendance: bool, staged: dict[int, int],
                      f"[{old_results(division_id, number)}]"),
                 )
                 for position, (profile, driver, points) in enumerate(
-                    ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+                    ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
                 ):
                     await db.execute(
                         "INSERT INTO race_session_results (session_result_id, driver_user_id, "

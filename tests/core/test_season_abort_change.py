@@ -17,7 +17,7 @@ go. The saved test-mode state is kept. Every failure stops the queue; a Discard 
 reply and beneath the closing line, which stays `| Success` with the drivers returned and deleted.
 
 Every test drives the real cog and the real queue through `tests/support/season_league.py`'s
-`setup_league`, with "now" pinned: season 3 (id 7) in Placements, Lewis, Max and Charles placed and
+`setup_league`, with "now" pinned: season 3 (id 7) in Placements, Liam, Marco and Conor placed and
 not yet confirmed, the setup held in memory. A test asking on that league asks `/season cancel`;
 one asking `/season abort` moves the season back to Configuration or Waiting first.
 """
@@ -45,10 +45,10 @@ from tests.support.change_queue import (
 )
 from tests.support.season_league import (
     offered_a_panel,
-    CHARLES,
+    CONOR,
     DRIVER_ROLE,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     SEASON_ABORT_KIND,
     SEASON_CANCEL_KIND,
     SEASON_COMPLETE_KIND,
@@ -120,7 +120,7 @@ FORECASTS_KEPT = (
     "forecast channel."
 )
 SIGNUP_KEPT = f"<@{SIGNING_UP}> — their signup channel could not be closed. Delete it by hand."
-DRIVER_ROLE_KEPT = f"<@{LEWIS}> — the driver role could not be taken back. Remove it by hand."
+DRIVER_ROLE_KEPT = f"<@{LIAM}> — the driver role could not be taken back. Remove it by hand."
 #: 2.11's refusal, for each other kind of a season's end in hand.
 IN_HAND = {
     SEASON_COMPLETE_KIND: (
@@ -402,10 +402,10 @@ def _forbidden() -> discord.HTTPException:
 
 
 async def _driver_role_held(league: Any) -> None:
-    """The league's driver role (820) is set, and Lewis, Max, Charles and the test driver hold
+    """The league's driver role (820) is set, and Liam, Marco, Conor and the test driver hold
     it on the server, as approved drivers do before their placements are confirmed."""
     await league.write("UPDATE server_configs SET driver_role_id = ?", DRIVER_ROLE)
-    for user_id in (LEWIS, MAX, CHARLES, TEST_DRIVER):
+    for user_id in (LIAM, MARCO, CONOR, TEST_DRIVER):
         league.roles_held.setdefault(user_id, set()).add(DRIVER_ROLE)
 
 
@@ -513,13 +513,13 @@ async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_tog
     with _deletion_failing():
         await run_queue(league.bot)
         assert await _stopped_at(league) == ("end", None)
-    for user_id in (LEWIS, MAX, TEST_DRIVER):
+    for user_id in (LIAM, MARCO, TEST_DRIVER):
         assert await driver_state(league, user_id) == "ASSIGNED"
     assert await _test_mode(league) == 1
     assert await _season_stands(league)
 
     await retry_job(league.bot)
-    assert await driver_state(league, LEWIS) is None
+    assert await driver_state(league, LIAM) is None
     assert await driver_state(league, TEST_DRIVER) == "NOT_SIGNED_UP"
     assert await _test_mode(league) == 0
     assert not await _season_stands(league)
@@ -674,7 +674,7 @@ _PRESS_REFUSALS = {
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     """`/season abort` is refused at once, before any panel is offered, with nothing asked of the
-    queue, the season standing and Lewis still placed: with no season, or with the season past its
+    queue, the season standing and Liam still placed: with no season, or with the season past its
     signup window's first opening, whether still being set up (taking signups, or in
     placements) or already confirmed."""
     setup, text = _PRESS_REFUSALS[case]
@@ -689,7 +689,7 @@ async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     assert _refusal_lines(league)[0].startswith(ABORT_REFUSAL)
     assert await season_end_changes(league) == []
     assert await _season_stands(league)
-    assert await driver_state(league, LEWIS) == "ASSIGNED"
+    assert await driver_state(league, LIAM) == "ASSIGNED"
 
 
 async def _window_opened(league: Any) -> None:
@@ -718,7 +718,7 @@ async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs
     window opens before the abort's turn comes; or `/season cancel` in its placements, and the
     placements are confirmed before its turn. When it runs it is refused: the reply says why,
     and never that the season is gone; one ⛔ line; the change is refused, the queue does not
-    stop, the season stands with Lewis placed, and a window that opened is still open."""
+    stop, the season stands with Liam placed, and a window that opened is still open."""
     _ack, done, _success, refusal, _discarded = WORDS[command]
     league = await setup_league(tmp_path, stage=stage)
     interaction = await _asked(league, command)
@@ -733,7 +733,7 @@ async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs
     assert (await _change(league))["state"] == "REFUSED"
     assert await stopped_job(league.db_path) is None
     assert await _season_stands(league)
-    assert await driver_state(league, LEWIS) == "ASSIGNED"
+    assert await driver_state(league, LIAM) == "ASSIGNED"
     if moved is _window_opened:
         assert await window_open(league)
 
@@ -800,22 +800,22 @@ async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number
 
 
 async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_path):
-    """Lewis, a former driver, holds British on his profile. Admin 77 runs `/season cancel` and
-    the queue runs: Lewis is back at Not Signed Up and still holds British; Max, never a former
+    """Liam, a former driver, holds British on his profile. Admin 77 runs `/season cancel` and
+    the queue runs: Liam is back at Not Signed Up and still holds British; Marco, never a former
     driver, is deleted by the driver pass; no history entry is written, and the pass is
     audited."""
     league = await setup_league(tmp_path)
     await league.write("UPDATE driver_profiles SET former_driver = 1, nationality = 'British' "
-                       "WHERE discord_user_id = ?", str(LEWIS))
+                       "WHERE discord_user_id = ?", str(LIAM))
     await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
-    assert await driver_state(league, LEWIS) == "NOT_SIGNED_UP"
+    assert await driver_state(league, LIAM) == "NOT_SIGNED_UP"
     assert await league.rows(
-        "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(LEWIS)
+        "SELECT nationality FROM driver_profiles WHERE discord_user_id = ?", str(LIAM)
     ) == [{"nationality": "British"}]
-    assert await driver_state(league, MAX) is None
+    assert await driver_state(league, MARCO) is None
     assert await league.rows("SELECT * FROM driver_history_entries") == []
     assert await league.rows("SELECT * FROM audit_entries WHERE change_type = 'DRIVER_PASS'")
     assert (await _change(league))["state"] == "DONE"
@@ -833,8 +833,8 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
 
     taken = sorted(uid for name, uid in map(_who, await _jobs(league))
                    if name == "take_driver_role")
-    assert taken == [LEWIS, MAX, CHARLES, UNASSIGNED]
-    assert league.revoked == {uid: [DRIVER_ROLE] for uid in (LEWIS, MAX, CHARLES, UNASSIGNED)}
+    assert taken == [LIAM, MARCO, CONOR, UNASSIGNED]
+    assert league.revoked == {uid: [DRIVER_ROLE] for uid in (LIAM, MARCO, CONOR, UNASSIGNED)}
     assert not await _season_stands(league)
 
 
@@ -877,21 +877,21 @@ async def test_a_discarded_save_aborts_nothing(tmp_path, command, stage):
     assert done not in reply(interaction)
     assert _success_lines(league, command) == []
     assert await _season_stands(league)
-    assert await driver_state(league, LEWIS) == "ASSIGNED"
+    assert await driver_state(league, LIAM) == "ASSIGNED"
     assert await driver_state(league, TEST_DRIVER) == "ASSIGNED"
     assert await _test_mode(league) == 1
 
 
 @pytest.mark.parametrize(("command", "stage"), _ASKED_AT)
 async def test_one_success_line_records_the_drivers_returned_and_deleted(tmp_path, command, stage):
-    """Lewis is a former driver. Admin 77 runs `/season abort` while the season waits for its
+    """Liam is a former driver. Admin 77 runs `/season abort` while the season waits for its
     signups, or `/season cancel` in its placements, and the queue runs: one closing line,
     "/season abort | Success" or "/season cancel | Success", counts three drivers returned to Not
     Signed Up and two deleted, names nothing not done, and is written by the last job."""
     success = WORDS[command][2]
     league = await setup_league(tmp_path, stage=stage)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
-                       str(LEWIS))
+                       str(LIAM))
     await _asked(league, command)
 
     await run_queue(league.bot)
@@ -926,7 +926,7 @@ async def _lock_refused(tmp_path: Any, _monkeypatch: Any) -> Any:
 async def _role_refused(tmp_path: Any, _monkeypatch: Any) -> Any:
     league = await setup_league(tmp_path)
     await _driver_role_held(league)
-    league.revoke_fails[LEWIS] = _forbidden()
+    league.revoke_fails[LIAM] = _forbidden()
     return league
 
 
@@ -936,7 +936,7 @@ _DISCARDS = {
     "post_closed": (_window_refused, ("post_closed", None), WINDOW_OPEN),
     "flush_forecasts": (_flush_refused, ("flush_forecasts", None), FORECASTS_KEPT),
     "close_signup": (_lock_refused, ("close_signup", SIGNING_UP), SIGNUP_KEPT),
-    "take_driver_role": (_role_refused, ("take_driver_role", LEWIS), DRIVER_ROLE_KEPT),
+    "take_driver_role": (_role_refused, ("take_driver_role", LIAM), DRIVER_ROLE_KEPT),
 }
 
 

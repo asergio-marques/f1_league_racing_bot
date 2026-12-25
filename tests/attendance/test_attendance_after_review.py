@@ -64,16 +64,16 @@ ATTENDANCE_CHANNEL = 7400
 OLD_SHEET = 7401
 #: Full-time drivers of team Alpha, and the one in the reserve team; each profile's Discord id
 #: is its own number.
-LEWIS, MAX, STAND_IN = 101, 103, 102
+LIAM, MARCO, STAND_IN = 101, 103, 102
 BOT_USER_ID = 9999
 #: The roles of division Pro, of team Alpha and of the Reserve team.
 PRO_ROLE, ALPHA_ROLE, RESERVE_ROLE = 555, 700, 701
 
 async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10,
               autosack: int | None = 20, reserve_team: bool = True) -> str:
-    """Season 51's division 61 (Pro): team Alpha seats Lewis and Max full-time, the Reserve team
+    """Season 51's division 61 (Pro): team Alpha seats Liam and Marco full-time, the Reserve team
     (where *reserve_team*) seats a stand-in. Rounds 3 and 7 are final and round 8 is still to run;
-    round 3's Feature Race classified Max alone. The attendance channel holds the sheet posted earlier. Every
+    round 3's Feature Race classified Marco alone. The attendance channel holds the sheet posted earlier. Every
     placement is confirmed, and team Alpha and the Reserve team each have a role."""
     db_path = os.path.join(str(tmp_path), "after_review.db")
     await run_migrations(db_path)
@@ -123,7 +123,7 @@ async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10
                 "is_reserve) VALUES (11, ?, 'Reserve', 'Reserve', 6, 1)",
                 (DIVISION_ID,),
             )
-        seats = [(20, 10, 1, LEWIS), (21, 10, 2, MAX)]
+        seats = [(20, 10, 1, LIAM), (21, 10, 2, MARCO)]
         if reserve_team:
             seats.append((22, 11, 1, STAND_IN))
         for seat_id, team_id, number, profile in seats:
@@ -155,7 +155,7 @@ async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10
             "INSERT INTO race_session_results (session_result_id, driver_user_id, "
             "team_instance_id, finishing_position, outcome, base_time_ms, points_awarded, "
             "driver_profile_id) VALUES (?, ?, 10, 1, 'CLASSIFIED', 3600000, 25, ?)",
-            (session.lastrowid, MAX, MAX),
+            (session.lastrowid, MARCO, MARCO),
         )
         await db.commit()
     return db_path
@@ -337,14 +337,14 @@ async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_auto
     """FR-025: autosack supersedes autoreserve; a driver over the autoreserve threshold alone is
     owed an autoreserve."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25, MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 25, MARCO: 12})
 
     candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
         LATEST_ROUND, DIVISION_ID
     )
 
-    assert _by_profile(candidates) == {LEWIS: "AUTOSACK", MAX: "AUTORESERVE"}
-    assert {c["driver_user_id"] for c in candidates} == {LEWIS, MAX}
+    assert _by_profile(candidates) == {LIAM: "AUTOSACK", MARCO: "AUTORESERVE"}
+    assert {c["driver_user_id"] for c in candidates} == {LIAM, MARCO}
 
 
 #: Who of the reserve team is owed a sanction: each case is ``(autoreserve, autosack, the case's
@@ -352,16 +352,16 @@ async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_auto
 #: reaches)``.
 RESERVE_TEAM_CASES = [
     # The stand-in, in Pro's Reserve team and full-time in Am, is over the auto-sack limit and
-    # owed it like anyone else, reaching Am too; Lewis, over it too but signed off, is not.
+    # owed it like anyone else, reaching Am too; Liam, over it too but signed off, is not.
     pytest.param(10, 20, "stand-in-over-the-autosack-limit",
                  {STAND_IN: ("AUTOSACK", [OTHER_DIVISION_ID])},
                  id="reserve-team-driver-over-the-autosack-limit"),
     # Auto-reserve alone: the stand-in is in the Reserve team already, and owed nothing.
     pytest.param(10, None, "stand-in-over-the-autoreserve-limit", {},
                  id="reserve-team-driver-over-the-autoreserve-limit"),
-    # Max, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
+    # Marco, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
     # earned no point since; he is sacked like anyone else.
-    pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: ("AUTOSACK", [])},
+    pytest.param(None, 10, "marco-moved-to-reserve-earlier", {MARCO: ("AUTOSACK", [])},
                  id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
 ]
 
@@ -373,17 +373,17 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
     """Owner's decision (#840): a driver in the Reserve team is exempt from the auto-reserve
     only. Pro's rounds 3 and 7 are final and round 8 is still to run; the auto-reserve and
     auto-sack limits are as given. In one case the stand-in (Pro's Reserve team, and full-time in
-    team Bravo of division Am) has 25 points at round 7 and Lewis, signed off, 25 too; in another the stand-in has 15; in the last Max was
+    team Bravo of division Am) has 25 points at round 7 and Liam, signed off, 25 too; in another the stand-in has 15; in the last Marco was
     moved to Reserve at round 3 (his row there marks it) and has 12 at round 7. Asked who is owed
     a sanction for round 7, attendance names each driver owed with the sanction given and the
     other divisions it reaches, each candidate saying the driver is in the Reserve team and
     naming round 7 as the round judged; a signed-off driver is never named."""
     db_path = await _db(tmp_path, autoreserve=autoreserve, autosack=autosack)
     if case == "stand-in-over-the-autosack-limit":
-        await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
+        await _totals(db_path, LATEST_ROUND, {LIAM: 25, STAND_IN: 25})
         async with get_connection(db_path) as db:
             await db.execute(
-                "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
+                "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LIAM,)
             )
             await db.execute(
                 "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
@@ -404,14 +404,14 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
     elif case == "stand-in-over-the-autoreserve-limit":
         await _totals(db_path, LATEST_ROUND, {STAND_IN: 15})
     else:
-        await _moved_to_reserve(db_path, MAX)
-        await _totals(db_path, AMENDED_ROUND, {MAX: 6})
-        await _totals(db_path, LATEST_ROUND, {MAX: 12})
+        await _moved_to_reserve(db_path, MARCO)
+        await _totals(db_path, AMENDED_ROUND, {MARCO: 6})
+        await _totals(db_path, LATEST_ROUND, {MARCO: 12})
         async with get_connection(db_path) as db:
             await db.execute(
                 "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
                 "WHERE round_id = ? AND driver_profile_id = ?",
-                (AMENDED_ROUND, MAX),
+                (AMENDED_ROUND, MARCO),
             )
             await db.commit()
 
@@ -428,8 +428,8 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
 
 
 #: A driver's total against the two thresholds, and what they are owed: each case is
-#: ``(autoreserve, autosack, Lewis's total at round 7, whether attendance has a config row,
-#: the sanction Lewis is owed or None)``.
+#: ``(autoreserve, autosack, Liam's total at round 7, whether attendance has a config row,
+#: the sanction Liam is owed or None)``.
 THRESHOLD_CASES = {
     # No configuration row at all is not a row of zeroes, and owes nobody anything.
     "no-configuration": (10, 20, 99, False, None),
@@ -453,12 +453,12 @@ THRESHOLD_CASES = {
 async def test_who_is_owed_a_sanction_turns_on_the_thresholds_and_the_total_recorded(
     tmp_path, autoreserve, autosack, total, configured, owed,
 ):
-    """Lewis, full-time in Pro, has the given attendance total after round 7, against the given
+    """Liam, full-time in Pro, has the given attendance total after round 7, against the given
     auto-reserve and auto-sack thresholds (or no attendance configuration at all). He is owed the
     sanction given, and nothing where none is given. These are the threshold rules
     `/attendance sync` and a round's review share, as the old sync's run pinned them."""
     db_path = await _db(tmp_path, autoreserve=autoreserve, autosack=autosack)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: total})
+    await _totals(db_path, LATEST_ROUND, {LIAM: total})
     if not configured:
         async with get_connection(db_path) as db:
             await db.execute("DELETE FROM attendance_config")
@@ -468,11 +468,11 @@ async def test_who_is_owed_a_sanction_turns_on_the_thresholds_and_the_total_reco
         LATEST_ROUND, DIVISION_ID
     )
 
-    assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
+    assert _by_profile(candidates) == ({} if owed is None else {LIAM: owed})
 
 
-#: The round-judged rule's cases: ``(round 7's status, round 8's status, Lewis's totals by round,
-#: the subject round, the sanction Lewis is owed or None)``. Rounds 3, 7 and 8 are Pro's, round 3
+#: The round-judged rule's cases: ``(round 7's status, round 8's status, Liam's totals by round,
+#: the subject round, the sanction Liam is owed or None)``. Rounds 3, 7 and 8 are Pro's, round 3
 #: always final; auto-reserve is at 10 and auto-sack at 20.
 ROUND_JUDGED_CASES = [
     # Mid-season a correction to round 3 is judged at the latest approved round, 7; a round
@@ -480,7 +480,7 @@ ROUND_JUDGED_CASES = [
     # the last.
     pytest.param("AWAITING_APPEAL_VERDICTS", "AWAITING_REPORT_VERDICTS", {3: 5, 7: 12}, 3,
                  "AUTORESERVE", id="mid-season-judged-at-the-latest-approved-round"),
-    # The subject is the division's last round: nobody is sanctioned, though Lewis was over the
+    # The subject is the division's last round: nobody is sanctioned, though Liam was over the
     # limit at round 7 already.
     pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 8, None,
                  id="the-last-round-autoreserve"),
@@ -505,11 +505,11 @@ ROUND_JUDGED_CASES = [
 async def test_who_is_owed_turns_on_the_round_judged(
     tmp_path, round_7, round_8, totals, subject, owed,
 ):
-    """Lewis, full-time in Pro, has the given attendance total after each of Pro's rounds 3, 7
+    """Liam, full-time in Pro, has the given attendance total after each of Pro's rounds 3, 7
     and 8, with round 3 final and rounds 7 and 8 in the given states; auto-reserve is at 10 and
     auto-sack at 20. Results asks attendance's hook who is owed a sanction for a change to the
     given subject round. Where the subject is the division's last round (no later round left
-    that is not cancelled), nobody is owed one; otherwise Lewis is owed the sanction his total
+    that is not cancelled), nobody is owed one; otherwise Liam is owed the sanction his total
     reaches at the division's latest approved round before the last, and nothing where it
     reaches neither threshold there."""
     db_path = await _db(tmp_path)
@@ -518,24 +518,24 @@ async def test_who_is_owed_turns_on_the_round_judged(
         await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (round_8, UPCOMING_ROUND))
         await db.commit()
     for number, total in totals.items():
-        await _totals(db_path, number, {LEWIS: total})
+        await _totals(db_path, number, {LIAM: total})
 
     candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
         subject, DIVISION_ID
     )
 
-    assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
+    assert _by_profile(candidates) == ({} if owed is None else {LIAM: owed})
 
 
 async def test_an_autoreserve_in_a_division_with_no_reserve_team_raises(tmp_path):
     """Attendance spec: "a failure of the autoreserve of each driver owed one, not a sanction
-    silently passed over". Pro has no Reserve team and Max is owed an autoreserve: the check
+    silently passed over". Pro has no Reserve team and Marco is owed an autoreserve: the check
     made before the sanction is saved refuses it, for the queue to stop on, and the save
     refuses it too should it be reached. The driver is still owed it, and nothing is moved."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     db_path = await _db(tmp_path, autosack=None, reserve_team=False)
-    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {MARCO: 12})
     hook = _hook(_bot(db_path), _real_placement(db_path))
     [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
 
@@ -547,16 +547,16 @@ async def test_an_autoreserve_in_a_division_with_no_reserve_team_raises(tmp_path
         await db.rollback()
 
     assert owed["sanction"] == "AUTORESERVE"
-    assert await _state(db_path, MAX) == ("ASSIGNED", 1)
+    assert await _state(db_path, MARCO) == ("ASSIGNED", 1)
 
 
 async def test_a_sanction_is_applied_through_the_placement_service_handed_in(tmp_path):
     """Plan 2.6: the hook uses the placement service it is handed, never `bot.placement_service`,
-    and saves each sanction on the save it is handed. Lewis (over the autosack threshold) is
-    sacked through its `sack_on`; Max (over the autoreserve threshold) is moved to the Reserve
+    and saves each sanction on the save it is handed. Liam (over the autosack threshold) is
+    sacked through its `sack_on`; Marco (over the autoreserve threshold) is moved to the Reserve
     team through its `move_on`, each on that save."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25, MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 25, MARCO: 12})
     placement = _real_placement(db_path)
     placement.sack_on = AsyncMock(wraps=placement.sack_on)
     placement.move_on = AsyncMock(wraps=placement.move_on)
@@ -570,21 +570,21 @@ async def test_a_sanction_is_applied_through_the_placement_service_handed_in(tmp
 
     placement.sack_on.assert_awaited_once()
     assert placement.sack_on.await_args.args[0] is db
-    assert placement.sack_on.await_args.kwargs["driver_profile_id"] == LEWIS
+    assert placement.sack_on.await_args.kwargs["driver_profile_id"] == LIAM
     placement.move_on.assert_awaited_once()
     assert placement.move_on.await_args.args[0] is db
-    assert placement.move_on.await_args.kwargs["driver_profile_id"] == MAX
+    assert placement.move_on.await_args.kwargs["driver_profile_id"] == MARCO
     assert placement.move_on.await_args.kwargs["team_name"] == "Reserve"
 
 
 async def test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing(tmp_path):
     """The queue writes a job's lines in the save that marks it done, so a stop between a line
-    posted from the job and that mark would leave a line for a job tried again. Saving Lewis's
-    autosack and Max's autoreserve on the save it is handed, the hook returns each line and the
-    roles to change, posting nothing and changing no role: Lewis's roles of Pro and Alpha to be
-    taken back, Max's Alpha role swapped for the Reserve team's."""
+    posted from the job and that mark would leave a line for a job tried again. Saving Liam's
+    autosack and Marco's autoreserve on the save it is handed, the hook returns each line and the
+    roles to change, posting nothing and changing no role: Liam's roles of Pro and Alpha to be
+    taken back, Marco's Alpha role swapped for the Reserve team's."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25, MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 25, MARCO: 12})
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
     bot = _bot(db_path, guild=guild)
     hook = _hook(bot, _real_placement(db_path))
@@ -598,18 +598,18 @@ async def test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothi
             )
         await db.commit()
 
-    assert saved[LEWIS]["line"].startswith("ATTENDANCE_AUTOSACK | ")
-    assert f"driver_profile_id={LEWIS}" in saved[LEWIS]["line"]
-    assert saved[MAX]["line"].startswith("ATTENDANCE_AUTORESERVE | ")
-    assert saved[MAX]["line"].endswith("→ moved to Reserve")
-    assert saved[LEWIS]["roles"]["user_id"] == LEWIS
-    assert {PRO_ROLE, ALPHA_ROLE} <= set(saved[LEWIS]["roles"]["revoke"])
-    assert saved[LEWIS]["roles"]["grant"] == []
-    assert saved[MAX]["roles"]["user_id"] == MAX
-    assert ALPHA_ROLE in saved[MAX]["roles"]["revoke"]
-    assert RESERVE_ROLE in saved[MAX]["roles"]["grant"]
-    assert ALPHA_ROLE not in saved[MAX]["roles"]["grant"]
-    assert RESERVE_ROLE not in saved[MAX]["roles"]["revoke"]
+    assert saved[LIAM]["line"].startswith("ATTENDANCE_AUTOSACK | ")
+    assert f"driver_profile_id={LIAM}" in saved[LIAM]["line"]
+    assert saved[MARCO]["line"].startswith("ATTENDANCE_AUTORESERVE | ")
+    assert saved[MARCO]["line"].endswith("→ moved to Reserve")
+    assert saved[LIAM]["roles"]["user_id"] == LIAM
+    assert {PRO_ROLE, ALPHA_ROLE} <= set(saved[LIAM]["roles"]["revoke"])
+    assert saved[LIAM]["roles"]["grant"] == []
+    assert saved[MARCO]["roles"]["user_id"] == MARCO
+    assert ALPHA_ROLE in saved[MARCO]["roles"]["revoke"]
+    assert RESERVE_ROLE in saved[MARCO]["roles"]["grant"]
+    assert ALPHA_ROLE not in saved[MARCO]["roles"]["grant"]
+    assert RESERVE_ROLE not in saved[MARCO]["roles"]["revoke"]
     bot.output_router.post_log.assert_not_awaited()
     guild.member.add_roles.assert_not_awaited()
     guild.member.remove_roles.assert_not_awaited()
@@ -644,11 +644,11 @@ JUDGED_TOTAL_CASES = [
     # The stand-in sat out rounds 7 and 8: their latest total, 25 at round 3, is the one judged.
     pytest.param(STAND_IN, {AMENDED_ROUND: 25}, True, 25, AMENDED_ROUND,
                  id="reserve-who-sat-out-the-round-judged"),
-    # Lewis is judged on his 25 at round 7, not the 27 he has at round 8 where it is applied.
-    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, True, 25, LATEST_ROUND,
+    # Liam is judged on his 25 at round 7, not the 27 he has at round 8 where it is applied.
+    pytest.param(LIAM, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, True, 25, LATEST_ROUND,
                  id="driver-whose-total-grew-after-the-round-judged"),
     # A sanction queued before the upgrade names no round judged: it reads at the round handed.
-    pytest.param(LEWIS, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, False, 27, UPCOMING_ROUND,
+    pytest.param(LIAM, {LATEST_ROUND: 25, UPCOMING_ROUND: 27}, False, 27, UPCOMING_ROUND,
                  id="candidate-naming-no-round-judged"),
 ]
 
@@ -689,27 +689,27 @@ async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row
 
 async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks(tmp_path):
     """Owner's decision (#840, "Keep both marks"). Pro's rounds 3 and 7 are final and round 8 is
-    still to run; auto-reserve is at 10 and auto-sack at 12. Max was moved to Reserve at round 7
+    still to run; auto-reserve is at 10 and auto-sack at 12. Marco was moved to Reserve at round 7
     on 12 points (his round-7 row notes it) and sits in Pro's Reserve team. Asked who is owed a
-    sanction for round 7, attendance names Max for an autosack on that same total, and it is
+    sanction for round 7, attendance names Marco for an autosack on that same total, and it is
     applied at round 7 and committed. Pro's sheet after round 7 then marks him Sacked while he
     holds no seat; once he is seated again in Pro's Reserve team it marks him Moved to Reserve;
     once he holds a full-time seat in Pro again it marks him nothing."""
     from leaguebot.attendance.services.sheet.attendance_sheet import _sheet_rows
 
     db_path = await _db(tmp_path, autoreserve=10, autosack=12)
-    await _moved_to_reserve(db_path, MAX)
-    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    await _moved_to_reserve(db_path, MARCO)
+    await _totals(db_path, LATEST_ROUND, {MARCO: 12})
     async with get_connection(db_path) as db:
         await db.execute(
             "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
             "WHERE round_id = ? AND driver_profile_id = ?",
-            (LATEST_ROUND, MAX),
+            (LATEST_ROUND, MARCO),
         )
         await db.commit()
     hook = _hook(_bot(db_path, guild=_role_guild()), _real_placement(db_path))
     [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
-    assert (owed["driver_profile_id"], owed["sanction"]) == (MAX, "AUTOSACK")
+    assert (owed["driver_profile_id"], owed["sanction"]) == (MARCO, "AUTOSACK")
     async with get_connection(db_path) as db:
         await hook.apply_sanction_on(db, LATEST_ROUND, DIVISION_ID, owed, now=NOW)
         await db.commit()
@@ -717,52 +717,52 @@ async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both
     async def _mark_on_the_sheet() -> str | None:
         async with get_connection(db_path) as db:
             rows = await _sheet_rows(db, LATEST_ROUND, DIVISION_ID)
-        return next(row["sanction"] for row in rows if row["driver_profile_id"] == MAX)
+        return next(row["sanction"] for row in rows if row["driver_profile_id"] == MARCO)
 
-    async def _seat_max(seat_id: int, team_id: int, number: int) -> None:
+    async def _seat_marco(seat_id: int, team_id: int, number: int) -> None:
         async with get_connection(db_path) as db:
             await db.execute(
-                "UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?", (MAX,)
+                "UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?", (MARCO,)
             )
             await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?",
-                             (MAX,))
+                             (MARCO,))
             await db.execute(
                 "INSERT INTO team_seats (id, team_instance_id, seat_number) VALUES (?, ?, ?) "
                 "ON CONFLICT (id) DO NOTHING",
                 (seat_id, team_id, number),
             )
             await db.execute(
-                "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?", (MAX, seat_id)
+                "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?", (MARCO, seat_id)
             )
             await db.execute(
                 "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
                 "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
-                (MAX, SEASON_ID, DIVISION_ID, seat_id),
+                (MARCO, SEASON_ID, DIVISION_ID, seat_id),
             )
             await db.execute(
-                "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", (MAX,)
+                "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", (MARCO,)
             )
             await db.commit()
 
-    assert await _state(db_path, MAX) == ("NOT_SIGNED_UP", 0)
+    assert await _state(db_path, MARCO) == ("NOT_SIGNED_UP", 0)
     assert await _mark_on_the_sheet() == "AUTOSACK"
-    await _seat_max(25, 11, 3)
+    await _seat_marco(25, 11, 3)
     assert await _mark_on_the_sheet() == "AUTORESERVE"
-    await _seat_max(21, 10, 2)
+    await _seat_marco(21, 10, 2)
     assert await _mark_on_the_sheet() is None
 
 
 #: Whose autosack is saved: each case is ``(the driver, the role of the team they sit in, the role
-#: the save must name to take back, or None where another test pins it)``. Lewis's Alpha role is
+#: the save must name to take back, or None where another test pins it)``. Liam's Alpha role is
 #: pinned by `test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing`.
 @pytest.mark.parametrize("profile,team_role,revoked", [
-    pytest.param(LEWIS, ALPHA_ROLE, None, id="full-time-driver"),
+    pytest.param(LIAM, ALPHA_ROLE, None, id="full-time-driver"),
     pytest.param(STAND_IN, RESERVE_ROLE, RESERVE_ROLE, id="reserve-team-driver"),
 ])
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(
     tmp_path, profile, team_role, revoked,
 ):
-    """The driver (Lewis, full-time in Alpha, or the stand-in, in the Reserve team) is over the
+    """The driver (Liam, full-time in Alpha, or the stand-in, in the Reserve team) is over the
     autosack threshold. Saving the autosack on the save handed takes them back to Not Signed Up
     with no placement on that save, records the sack on their attendance row for the round, and
     commits nothing: rolled back, they are still seated and their row records no sanction. The
@@ -800,12 +800,12 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
 
 
 async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tmp_path):
-    """Max is over the autoreserve threshold alone. Saving it on the save handed, then
+    """Marco is over the autoreserve threshold alone. Saving it on the save handed, then
     committing, moves him from Alpha to the Reserve team of Pro, still placed, and records the
     move to Reserve on his attendance row for the round; the result names Alpha's role to take
     back and the Reserve team's to give, and no role is changed yet."""
     db_path = await _db(tmp_path, autosack=None)
-    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {MARCO: 12})
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path))
     [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
@@ -820,11 +820,11 @@ async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tm
             "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
             "JOIN team_instances ti ON ti.id = ts.team_instance_id "
             "WHERE dsa.driver_profile_id = ?",
-            (MAX,),
+            (MARCO,),
         )).fetchone()
-        assert await _sanction_on(db, MAX) == "AUTORESERVE"
+        assert await _sanction_on(db, MARCO) == "AUTORESERVE"
     assert row["name"] == "Reserve"
-    assert saved["roles"]["user_id"] == MAX
+    assert saved["roles"]["user_id"] == MARCO
     assert ALPHA_ROLE in saved["roles"]["revoke"]
     assert RESERVE_ROLE in saved["roles"]["grant"]
     guild.member.add_roles.assert_not_awaited()
@@ -832,36 +832,36 @@ async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tm
 
 
 async def test_change_sanction_roles_raises_where_discord_refuses(tmp_path):
-    """Lewis's autosack is saved and he still holds the roles of Pro and Alpha. Discord refuses
+    """Liam's autosack is saved and he still holds the roles of Pro and Alpha. Discord refuses
     to take them (Missing Permissions): the role change raises `StepFailedOnDiscord`, for the
     queue to stop on."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     db_path = await _db(tmp_path)
-    await _sacked(db_path, LEWIS)
+    await _sacked(db_path, LIAM)
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE),
                         refuses=http_error(status=403, text="Missing Permissions"))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
     with pytest.raises(StepFailedOnDiscord):
-        await hook.change_sanction_roles(LEWIS, LEWIS, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
+        await hook.change_sanction_roles(LIAM, LIAM, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
 
 
 async def test_change_sanction_roles_passes_over_a_member_who_left(tmp_path):
-    """Lewis's autosack is saved and he has since left the server (Discord answers Unknown
+    """Liam's autosack is saved and he has since left the server (Discord answers Unknown
     Member): his roles went with him, so the change raises nothing, asks Discord for nothing,
     and says he was absent."""
     import discord
 
     db_path = await _db(tmp_path)
-    await _sacked(db_path, LEWIS)
+    await _sacked(db_path, LIAM)
     guild = _role_guild(fetch_fails=http_error(discord.NotFound, status=404,
                                                text="Unknown Member"))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
-    changed = await hook.change_sanction_roles(LEWIS, LEWIS, revoke=[PRO_ROLE, ALPHA_ROLE],
+    changed = await hook.change_sanction_roles(LIAM, LIAM, revoke=[PRO_ROLE, ALPHA_ROLE],
                                                grant=[])
 
     assert changed == {"absent": True}
@@ -869,51 +869,51 @@ async def test_change_sanction_roles_passes_over_a_member_who_left(tmp_path):
 
 
 async def test_change_sanction_roles_stops_where_the_member_cannot_be_fetched(tmp_path):
-    """Lewis's autosack is saved, and Discord fails to fetch him for a reason other than his
+    """Liam's autosack is saved, and Discord fails to fetch him for a reason other than his
     absence (a server error): the change raises `StepFailedOnDiscord`, rather than passing his
     roles over."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     db_path = await _db(tmp_path)
-    await _sacked(db_path, LEWIS)
+    await _sacked(db_path, LIAM)
     guild = _role_guild(fetch_fails=http_error(status=500, text="Internal Server Error"))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
     with pytest.raises(StepFailedOnDiscord):
-        await hook.change_sanction_roles(LEWIS, LEWIS, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
+        await hook.change_sanction_roles(LIAM, LIAM, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
 
 
 async def test_change_sanction_roles_stops_where_a_role_to_grant_is_gone(tmp_path):
-    """Max's autoreserve is saved, his seat now the Reserve team's, but the Reserve team's role
-    has been deleted from the server: the change raises `StepFailedOnDiscord`, and Max is given
+    """Marco's autoreserve is saved, his seat now the Reserve team's, but the Reserve team's role
+    has been deleted from the server: the change raises `StepFailedOnDiscord`, and Marco is given
     no role."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     db_path = await _db(tmp_path)
-    await _moved_to_reserve(db_path, MAX)
+    await _moved_to_reserve(db_path, MARCO)
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE), gone=(RESERVE_ROLE,))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
     with pytest.raises(StepFailedOnDiscord):
-        await hook.change_sanction_roles(MAX, MAX, revoke=[ALPHA_ROLE], grant=[RESERVE_ROLE])
+        await hook.change_sanction_roles(MARCO, MARCO, revoke=[ALPHA_ROLE], grant=[RESERVE_ROLE])
 
     guild.member.add_roles.assert_not_awaited()
 
 
 async def test_change_sanction_roles_leaves_a_role_the_driver_is_entitled_to_again(tmp_path):
-    """Lewis's autosack named the roles of Pro and Alpha to take back, but before its role
+    """Liam's autosack named the roles of Pro and Alpha to take back, but before its role
     change ran a manager placed him in Alpha again. A retried role change takes neither: he is
-    entitled to both. And the Reserve team's role, named to give Max for an autoreserve a
-    manager has since undone, is not given, Max being back in Alpha."""
+    entitled to both. And the Reserve team's role, named to give Marco for an autoreserve a
+    manager has since undone, is not given, Marco being back in Alpha."""
     db_path = await _db(tmp_path)
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
     hook = _hook(_bot(db_path, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
-    await hook.change_sanction_roles(LEWIS, LEWIS, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
-    await hook.change_sanction_roles(MAX, MAX, revoke=[], grant=[RESERVE_ROLE])
+    await hook.change_sanction_roles(LIAM, LIAM, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
+    await hook.change_sanction_roles(MARCO, MARCO, revoke=[], grant=[RESERVE_ROLE])
 
     for call in guild.member.remove_roles.await_args_list:
         assert not _role_ids(call) & {PRO_ROLE, ALPHA_ROLE}
@@ -922,24 +922,24 @@ async def test_change_sanction_roles_leaves_a_role_the_driver_is_entitled_to_aga
 
 
 async def test_a_sanction_s_roles_are_changed_even_once_attendance_is_off(tmp_path):
-    """Owner, check 1: "Change the roles anyway". Lewis's autosack was saved and attendance was
+    """Owner, check 1: "Change the roles anyway". Liam's autosack was saved and attendance was
     then turned off before its role change ran. The hook still takes back his roles of Pro and
     Alpha: of the methods that leave the switch alone, `enabled` reports it, `sync_hint` reads
     none, and `change_sanction_roles` acts whatever it says."""
     db_path = await _db(tmp_path, attendance=False)
-    await _sacked(db_path, LEWIS)
+    await _sacked(db_path, LIAM)
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
     hook = _hook(_bot(db_path, attendance=False, guild=guild), _real_placement(db_path),
                  roles=_real_roles(db_path))
 
-    await hook.change_sanction_roles(LEWIS, LEWIS, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
+    await hook.change_sanction_roles(LIAM, LIAM, revoke=[PRO_ROLE, ALPHA_ROLE], grant=[])
 
     taken = set().union(*(_role_ids(c) for c in guild.member.remove_roles.await_args_list))
     assert taken == {PRO_ROLE, ALPHA_ROLE}
 
 
 async def test_check_sanction_refuses_a_full_reserve_block(tmp_path):
-    """Max is owed an autoreserve, and the placement service's guard refuses the move to the
+    """Marco is owed an autoreserve, and the placement service's guard refuses the move to the
     Reserve team of Pro (its block in the lineup picture is full). The check made before the
     sanction is saved raises `StepFailedOnDiscord` carrying the guard's refusal, for the queue
     to stop on, and nothing is moved."""
@@ -947,7 +947,7 @@ async def test_check_sanction_refuses_a_full_reserve_block(tmp_path):
     from leaguebot.framework.models.refusal import Refused
 
     db_path = await _db(tmp_path, autosack=None)
-    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {MARCO: 12})
     placement = _real_placement(db_path)
     placement.guard_move = AsyncMock(side_effect=Refused("The Reserve block of Pro is full."))
     hook = _hook(_bot(db_path), placement)
@@ -957,15 +957,15 @@ async def test_check_sanction_refuses_a_full_reserve_block(tmp_path):
         await hook.check_sanction(LATEST_ROUND, DIVISION_ID, owed)
 
     placement.guard_move.assert_awaited_once()
-    assert await _state(db_path, MAX) == ("ASSIGNED", 1)
+    assert await _state(db_path, MARCO) == ("ASSIGNED", 1)
 
 
 async def test_an_unexpected_value_error_is_a_failure_not_a_refusal(tmp_path):
-    """Max is owed an autoreserve, and the placement service's guard raises a bug's `ValueError`
+    """Marco is owed an autoreserve, and the placement service's guard raises a bug's `ValueError`
     rather than a refusal. The check made before the sanction is saved lets it go on as a fault,
     in its own words, rather than wording it as a failure on Discord's side; nothing is moved."""
     db_path = await _db(tmp_path, autosack=None)
-    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    await _totals(db_path, LATEST_ROUND, {MARCO: 12})
     placement = _real_placement(db_path)
     placement.guard_move = AsyncMock(
         side_effect=ValueError("invalid literal for int() with base 10: 'x'")
@@ -977,7 +977,7 @@ async def test_an_unexpected_value_error_is_a_failure_not_a_refusal(tmp_path):
         await hook.check_sanction(LATEST_ROUND, DIVISION_ID, owed)
 
     assert type(raised.value) is ValueError
-    assert await _state(db_path, MAX) == ("ASSIGNED", 1)
+    assert await _state(db_path, MARCO) == ("ASSIGNED", 1)
 
 
 async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(tmp_path):
@@ -987,7 +987,7 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
     db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 3, MAX: 1})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 3, MARCO: 1})
     channel = _sheet_channel()
     channel.send = AsyncMock(side_effect=http_error(status=403, text="Missing Access"))
     hook = _hook(_bot(db_path, channel=channel), _placement())
@@ -1009,7 +1009,7 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
 
 async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     """Each method checks attendance's switch itself; the writers read it on the connection they
-    are handed. With attendance off and Lewis over the autosack threshold: no driver is owed a
+    are handed. With attendance off and Liam over the autosack threshold: no driver is owed a
     sanction, the check of his sanction refuses nothing, saving it writes nothing and gives
     None, nothing is posted or written, an amendment's review is offered no pardon, a reverted
     amendment has no pardon put back (not even one its snapshot kept while attendance was on), a
@@ -1018,13 +1018,13 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     that act whatever the switch, the change of a saved sanction's roles and the reads that write
     nothing, are pinned by their own tests."""
     db_path = await _db(tmp_path, attendance=False)
-    await _totals(db_path, AMENDED_ROUND, {LEWIS: 25, MAX: 0})
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25})
+    await _totals(db_path, AMENDED_ROUND, {LIAM: 25, MARCO: 0})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 25})
     channel = _sheet_channel()
     placement = _placement()
     lineups = _lineups()
     hook = _hook(_bot(db_path, attendance=False, channel=channel), placement, lineups=lineups)
-    owed = {"driver_profile_id": LEWIS, "driver_user_id": LEWIS, "sanction": "AUTOSACK",
+    owed = {"driver_profile_id": LIAM, "driver_user_id": LIAM, "sanction": "AUTOSACK",
             "other_divisions": []}
 
     assert await hook.enabled() is False
@@ -1034,14 +1034,14 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     await hook.post_sheet(LATEST_ROUND, DIVISION_ID, as_text=False)
     await hook.refresh_lineup(DIVISION_ID, as_text=False)
     async with get_connection(db_path) as db:
-        # A pardon of Lewis's, kept by an amendment's snapshot taken while attendance was on;
+        # A pardon of Liam's, kept by an amendment's snapshot taken while attendance was on;
         # then attendance is switched off and the pardon is gone.
         await db.execute("UPDATE attendance_config SET module_enabled = 1")
         await db.execute(
             "INSERT INTO attendance_pardons (attendance_id, pardon_type, justification, "
             "granted_by, granted_at) SELECT id, 'ABSENT', 'earlier', 1, '2026-02-02T00:00:00' "
             "FROM driver_round_attendance WHERE round_id = ? AND driver_profile_id = ?",
-            (AMENDED_ROUND, LEWIS),
+            (AMENDED_ROUND, LIAM),
         )
         saved = await hook.pardons_of_on(db, AMENDED_ROUND)
         await db.execute("UPDATE attendance_config SET module_enabled = 0")
@@ -1074,12 +1074,12 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
 @pytest.mark.parametrize("attendance", [True, False], ids=["on", "off"])
 async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, attendance):
     """The reads that write nothing answer whatever attendance's switch says. Round 3 of Pro
-    carries Lewis's attendance row and a recorded NO_SHOW pardon of his; round 7 carries none yet,
-    and Am has no rounds. The hook gives Lewis's row of round 3 (and none of Max's, who has none),
-    the pardon with Lewis's profile and Discord account, and round 3 as Pro's latest scored
+    carries Liam's attendance row and a recorded NO_SHOW pardon of his; round 7 carries none yet,
+    and Am has no rounds. The hook gives Liam's row of round 3 (and none of Marco's, who has none),
+    the pardon with Liam's profile and Discord account, and round 3 as Pro's latest scored
     round, then round 7 once it carries a total, newest first; Am has none."""
     db_path = await _db(tmp_path, attendance=attendance)
-    await _totals(db_path, AMENDED_ROUND, {LEWIS: 25})
+    await _totals(db_path, AMENDED_ROUND, {LIAM: 25})
     async with get_connection(db_path) as db:
         row = await (await db.execute(
             "SELECT id FROM driver_round_attendance WHERE round_id = ?", (AMENDED_ROUND,)
@@ -1092,20 +1092,20 @@ async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, at
         await db.commit()
     hook = _hook(_bot(db_path, attendance=attendance), _placement())
 
-    assert await hook.attendance_row_of(AMENDED_ROUND, DIVISION_ID, LEWIS) == {
+    assert await hook.attendance_row_of(AMENDED_ROUND, DIVISION_ID, LIAM) == {
         "id": row["id"], "rsvp_status": "ACCEPTED",
     }
-    assert await hook.attendance_row_of(AMENDED_ROUND, DIVISION_ID, MAX) is None
+    assert await hook.attendance_row_of(AMENDED_ROUND, DIVISION_ID, MARCO) is None
     assert await hook.recorded_pardons(AMENDED_ROUND) == [{
         "attendance_id": row["id"], "pardon_type": "NO_SHOW", "justification": "power cut",
-        "granted_by": 77, "granted_at": "2026-02-02T00:00:00", "driver_profile_id": LEWIS,
-        "discord_user_id": str(LEWIS),
+        "granted_by": 77, "granted_at": "2026-02-02T00:00:00", "driver_profile_id": LIAM,
+        "discord_user_id": str(LIAM),
     }]
     assert await hook.recorded_pardons(LATEST_ROUND) == []
     assert await hook.latest_scored_round(DIVISION_ID) == AMENDED_ROUND
     assert await hook.latest_scored_round(OTHER_DIVISION_ID) is None
 
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 50})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 50})
 
     assert await hook.latest_scored_round(DIVISION_ID) == LATEST_ROUND
 
@@ -1114,18 +1114,18 @@ async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, at
 async def test_the_drivers_called_to_a_round_s_check_in_are_read_whatever_the_switch(
     tmp_path, attendance,
 ):
-    """Round 3 of Pro holds attendance rows for Lewis and Max, and round 7 one for the stand-in;
-    Max has since moved to a new Discord account (9103). Attendance is on, or off. Asked who was
-    called to round 3's check-in, the hook gives Lewis and Max, each with their profile and their
-    current account, Max's new one, and not the stand-in, whose row is round 7's; round 8, which
+    """Round 3 of Pro holds attendance rows for Liam and Marco, and round 7 one for the stand-in;
+    Marco has since moved to a new Discord account (9103). Attendance is on, or off. Asked who was
+    called to round 3's check-in, the hook gives Liam and Marco, each with their profile and their
+    current account, Marco's new one, and not the stand-in, whose row is round 7's; round 8, which
     nobody has been called to, gives nobody. The read writes nothing, so it answers whatever
     attendance's switch says (#720)."""
     db_path = await _db(tmp_path, attendance=attendance)
-    await _totals(db_path, AMENDED_ROUND, {LEWIS: 0, MAX: 0})
+    await _totals(db_path, AMENDED_ROUND, {LIAM: 0, MARCO: 0})
     await _totals(db_path, LATEST_ROUND, {STAND_IN: 0})
     async with get_connection(db_path) as db:
         await db.execute(
-            "UPDATE driver_profiles SET discord_user_id = '9103' WHERE id = ?", (MAX,)
+            "UPDATE driver_profiles SET discord_user_id = '9103' WHERE id = ?", (MARCO,)
         )
         await db.commit()
     hook = _hook(_bot(db_path, attendance=attendance), _placement())
@@ -1134,7 +1134,7 @@ async def test_the_drivers_called_to_a_round_s_check_in_are_read_whatever_the_sw
 
     assert sorted(
         (row["driver_profile_id"], row["discord_user_id"]) for row in called
-    ) == [(LEWIS, str(LEWIS)), (MAX, "9103")]
+    ) == [(LIAM, str(LIAM)), (MARCO, "9103")]
     assert list(await hook.called_to_check_in(UPCOMING_ROUND, DIVISION_ID)) == []
 
 
@@ -1161,17 +1161,17 @@ async def test_the_amended_round_s_attendance_is_rebuilt_both_ways_on_the_save_i
     tmp_path,
 ):
     """FR-028 (was test_the_recompute_rebuilds_the_amended_rounds_attendance): round 3's
-    corrected classification has Max and not Lewis, so Lewis is marked absent and Max present,
+    corrected classification has Marco and not Liam, so Liam is marked absent and Marco present,
     and round 7's running total is carried from round 3's. Rolled back, nothing stays: the hook
     commits nothing of its own."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, AMENDED_ROUND, {LEWIS: 0, MAX: 0})
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 0, MAX: 0})
+    await _totals(db_path, AMENDED_ROUND, {LIAM: 0, MARCO: 0})
+    await _totals(db_path, LATEST_ROUND, {LIAM: 0, MARCO: 0})
     async with get_connection(db_path) as db:
         await db.execute(
             "UPDATE driver_round_attendance SET attended = 0 WHERE driver_profile_id = ? "
             "AND round_id = ?",
-            (MAX, AMENDED_ROUND),
+            (MARCO, AMENDED_ROUND),
         )
         await db.commit()
 
@@ -1187,14 +1187,14 @@ async def test_the_amended_round_s_attendance_is_rebuilt_both_ways_on_the_save_i
         rows = await _rows(db)
         await db.rollback()
 
-    assert rows[(AMENDED_ROUND, LEWIS)]["attended"] == 0
-    assert rows[(AMENDED_ROUND, MAX)]["attended"] == 1
-    lewis_3, lewis_7 = rows[(AMENDED_ROUND, LEWIS)], rows[(LATEST_ROUND, LEWIS)]
-    assert lewis_7["total_points_after"] == (
-        (lewis_3["total_points_after"] or 0) + (lewis_7["points_awarded"] or 0)
+    assert rows[(AMENDED_ROUND, LIAM)]["attended"] == 0
+    assert rows[(AMENDED_ROUND, MARCO)]["attended"] == 1
+    liam_3, liam_7 = rows[(AMENDED_ROUND, LIAM)], rows[(LATEST_ROUND, LIAM)]
+    assert liam_7["total_points_after"] == (
+        (liam_3["total_points_after"] or 0) + (liam_7["points_awarded"] or 0)
     )
     async with get_connection(db_path) as db:
-        assert (await _rows(db))[(AMENDED_ROUND, LEWIS)]["attended"] == 1
+        assert (await _rows(db))[(AMENDED_ROUND, LIAM)]["attended"] == 1
 
 
 async def test_recording_a_round_carries_every_later_round_s_total_on_the_save_it_is_handed(
@@ -1202,18 +1202,18 @@ async def test_recording_a_round_carries_every_later_round_s_total_on_the_save_i
 ):
     """#238, on the hook (was test_finalize_reviews.py's
     test_an_amended_round_redistributes_every_later_round): round 7, already final, holds a
-    running total for Max worked out before round 3 was recorded. Recording round 3 carries
+    running total for Marco worked out before round 3 was recorded. Recording round 3 carries
     round 7's total on from round 3's, on the connection handed in; rolled back, round 7 keeps
     the total it held."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, AMENDED_ROUND, {MAX: 0})
-    await _totals(db_path, LATEST_ROUND, {MAX: 99})
+    await _totals(db_path, AMENDED_ROUND, {MARCO: 0})
+    await _totals(db_path, LATEST_ROUND, {MARCO: 99})
 
     async def _total(db: Any, round_id: int) -> Any:
         cursor = await db.execute(
             "SELECT points_awarded, total_points_after FROM driver_round_attendance "
             "WHERE round_id = ? AND driver_profile_id = ?",
-            (round_id, MAX),
+            (round_id, MARCO),
         )
         return await cursor.fetchone()
 
@@ -1238,11 +1238,11 @@ async def test_the_round_carries_exactly_the_pardons_handed_in_on_the_save_it_is
     """An amendment's pardons: the round's pardons go and the approved set is written whole, a
     pardon staged now stamped with the time handed in. Rolled back, the earlier pardon stands."""
     db_path = await _db(tmp_path)
-    await _totals(db_path, AMENDED_ROUND, {LEWIS: 1})
+    await _totals(db_path, AMENDED_ROUND, {LIAM: 1})
     async with get_connection(db_path) as db:
         attendance_id = (await (await db.execute(
             "SELECT id FROM driver_round_attendance WHERE round_id = ? AND driver_profile_id = ?",
-            (AMENDED_ROUND, LEWIS),
+            (AMENDED_ROUND, LIAM),
         )).fetchone())["id"]
         await db.execute(
             "INSERT INTO attendance_pardons (attendance_id, pardon_type, justification, "
@@ -1250,7 +1250,7 @@ async def test_the_round_carries_exactly_the_pardons_handed_in_on_the_save_it_is
             (attendance_id,),
         )
         await db.commit()
-    pardon = StagedPardon(driver_user_id=LEWIS, driver_profile_id=LEWIS,
+    pardon = StagedPardon(driver_user_id=LIAM, driver_profile_id=LIAM,
                           attendance_id=attendance_id, pardon_type="NO_SHOW",
                           justification="late start", grantor_id=555)
 
@@ -1295,7 +1295,7 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
     tmp_path, sanction, flag, justification,
 ):
     """Image spec, verdict banner: one heading per approval over its verdicts and its sanctions.
-    Round 3's verdicts went out under the written heading, recorded against the round; Max's
+    Round 3's verdicts went out under the written heading, recorded against the round; Marco's
     sanction is announced beneath it, with no second heading, even from a fresh hook (as after
     a restart). The card's justification follows the candidate: an autoreserve (limit 10) says
     he was demoted; an autosack (limit 20) of a candidate marked as a Reserve-team driver says
@@ -1304,8 +1304,8 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
     another driver."""
     from tests.support.review_league import (
         DIVISION_ID as PRO,
-        MAX as MAX_ID,
-        MAX_PROFILE,
+        MARCO as MARCO_ID,
+        MARCO_PROFILE,
         ROUND_ID,
         VERDICTS_CHANNEL,
         candidate,
@@ -1328,7 +1328,7 @@ async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
 
     with in_a_job():
         await _hook(league.bot, _placement()).announce_sanction(
-            ROUND_ID, PRO, {**candidate(MAX_PROFILE, MAX_ID, sanction), **flag}, as_text=False
+            ROUND_ID, PRO, {**candidate(MARCO_PROFILE, MARCO_ID, sanction), **flag}, as_text=False
         )
 
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 1
@@ -1397,11 +1397,11 @@ def test_a_sanction_card_names_the_driver_the_limit_and_what_became_of_them(
     names no full-time seat. A card asked for with no word of the reserve is the full-timer's."""
     handed = {"reserve": True} if reserve else {}
     got_label, description, justification = sanction_card_texts(
-        sanction, "<@101> (Lewis)", 20, **handed
+        sanction, "<@101> (Liam)", 20, **handed
     )
 
     assert got_label == label
     assert description == f"{label} due to accumulation of attendance points."
-    assert justification.startswith("<@101> (Lewis) has reached the 20 attendance point limit")
+    assert justification.startswith("<@101> (Liam) has reached the 20 attendance point limit")
     assert outcome in justification
     assert ("full-time seat" in justification) is not reserve

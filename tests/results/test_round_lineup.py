@@ -11,9 +11,9 @@ Nothing of the seats or of the validation is stubbed here: the seats change thro
 placement writers and each paste goes through the results cog and the queue.
 
 The league is `test_submission_open_change`'s, results on, with more of Pro seated. At its round 3's
-start Lewis (101) and Max (102) hold confirmed seats at Echo ("Echo Racing"), and Nico (111)
-one at Reserve; George (112) is placed at IND ("India Motorsport"), not yet confirmed; and
-Oscar (113) is approved and holds no seat. Admin 77 is a league manager.
+start Liam (101) and Marco (102) hold confirmed seats at Echo ("Echo Racing"), and Noah (111)
+one at Reserve; Gianni (112) is placed at IND ("India Motorsport"), not yet confirmed; and
+Olivier (113) is approved and holds no seat. Admin 77 is a league manager.
 """
 from __future__ import annotations
 
@@ -48,8 +48,8 @@ from tests.support.review_league import block_queue
 from tests.support.season_league import (
     ADMIN_ID,
     ECHO,
-    LEWIS,
-    MAX,
+    LIAM,
+    MARCO,
     PRO,
     SEASON_ID,
     SeasonLeague,
@@ -59,12 +59,12 @@ from tests.support.season_league import (
 
 LINEUP_KIND = "results.submission.lineup"
 IND, RESERVE = 33, 34
-NICO, GEORGE, OSCAR = 111, 112, 113
-#: Max's account after he changes it.
-MAX_NOW = 202
+NOAH, GIANNI, OLIVIER = 111, 112, 113
+#: Marco's account after he changes it.
+MARCO_NOW = 202
 
 #: The lineup round 3 starts with.
-FIRST_LINEUP = {LEWIS: "Echo", MAX: "Echo", NICO: "Reserve"}
+FIRST_LINEUP = {LIAM: "Echo", MARCO: "Echo", NOAH: "Reserve"}
 
 Change = Callable[[SeasonLeague], Awaitable[None]]
 
@@ -100,14 +100,14 @@ async def _round_3_to_start(tmp_path: Any, **options: Any) -> SeasonLeague:
                     "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
                     (team, seat),
                 )
-        for user in (NICO, GEORGE, OSCAR):
+        for user in (NOAH, GIANNI, OLIVIER):
             await db.execute(
                 "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
                 "VALUES (?, ?, 'UNASSIGNED')", (profile_id(user), str(user)),
             )
         await db.commit()
-    await _seated(NICO, "Reserve")(league)
-    await _placed(GEORGE, "IND")(league)
+    await _seated(NOAH, "Reserve")(league)
+    await _placed(GIANNI, "IND")(league)
     return league
 
 
@@ -299,11 +299,11 @@ def _not_seated(user: int) -> str:
 
 
 MOVED_UNDER_THE_NEW_TEAM = (
-    f"driver <@{MAX}> submitted as IND but held a seat in **Echo Racing** when the round "
+    f"driver <@{MARCO}> submitted as IND but held a seat in **Echo Racing** when the round "
     "started."
 )
 TEAM_WITH_NO_ROLE = (
-    f"driver <@{MAX}> held a seat in **Echo Racing** when the round started, but that team "
+    f"driver <@{MARCO}> held a seat in **Echo Racing** when the round started, but that team "
     "has no role, so it cannot be entered."
 )
 
@@ -314,17 +314,17 @@ TEAM_WITH_NO_ROLE = (
 
 
 @pytest.mark.parametrize(("since", "driver", "typed", "team"), [
-    pytest.param(_sacked(MAX), MAX, "Echo", ECHO, id="sacked"),
-    pytest.param(_released(MAX), MAX, "Echo", ECHO, id="released"),
-    pytest.param(_moved(MAX, "IND"), MAX, "Echo", ECHO, id="moved, under the old team"),
-    pytest.param(_sacked(NICO), NICO, "IND", IND, id="a reserve sacked, under any team"),
+    pytest.param(_sacked(MARCO), MARCO, "Echo", ECHO, id="sacked"),
+    pytest.param(_released(MARCO), MARCO, "Echo", ECHO, id="released"),
+    pytest.param(_moved(MARCO, "IND"), MARCO, "Echo", ECHO, id="moved, under the old team"),
+    pytest.param(_sacked(NOAH), NOAH, "IND", IND, id="a reserve sacked, under any team"),
 ])
 async def test_a_first_submission_accepts_a_driver_seated_as_the_round_started(
     tmp_path, monkeypatch, since: Change, driver: int, typed: str, team: int,
 ):
-    """Round 3 starts with Max at Echo and Nico at Reserve. Before its first paste Max is sacked,
-    released, or moved to IND, or Nico is sacked. The qualifying pasted names that driver, Max under
-    Echo or Nico under IND: it is accepted and recorded so."""
+    """Round 3 starts with Marco at Echo and Noah at Reserve. Before its first paste Marco is sacked,
+    released, or moved to IND, or Noah is sacked. The qualifying pasted names that driver, Marco under
+    Echo or Noah under IND: it is accepted and recorded so."""
     league = await _started(tmp_path, monkeypatch)
     await since(league)
 
@@ -334,19 +334,19 @@ async def test_a_first_submission_accepts_a_driver_seated_as_the_round_started(
 
 
 @pytest.mark.parametrize(("since", "driver", "typed", "refusal"), [
-    pytest.param(_moved(MAX, "IND"), MAX, "IND", MOVED_UNDER_THE_NEW_TEAM,
+    pytest.param(_moved(MARCO, "IND"), MARCO, "IND", MOVED_UNDER_THE_NEW_TEAM,
                  id="moved, under the new team"),
-    pytest.param(_seated(OSCAR, "IND"), OSCAR, "IND", _not_seated(OSCAR), id="seated since"),
-    pytest.param(_confirmed(GEORGE), GEORGE, "IND", _not_seated(GEORGE), id="confirmed since"),
-    pytest.param(_echo_loses_its_role, MAX, "Echo", TEAM_WITH_NO_ROLE,
+    pytest.param(_seated(OLIVIER, "IND"), OLIVIER, "IND", _not_seated(OLIVIER), id="seated since"),
+    pytest.param(_confirmed(GIANNI), GIANNI, "IND", _not_seated(GIANNI), id="confirmed since"),
+    pytest.param(_echo_loses_its_role, MARCO, "Echo", TEAM_WITH_NO_ROLE,
                  id="a team with no role"),
 ])
 async def test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold(
     tmp_path, monkeypatch, since: Change, driver: int, typed: str, refusal: str,
 ):
-    """Round 3 has started. Before its first paste Max is moved from Echo to IND and pasted under
-    IND; or Oscar is seated at IND; or George's placement at IND is confirmed; or Echo loses its
-    role and Max is pasted under it. The paste is refused, the submission channel saying why in the
+    """Round 3 has started. Before its first paste Marco is moved from Echo to IND and pasted under
+    IND; or Olivier is seated at IND; or Gianni's placement at IND is confirmed; or Echo loses its
+    role and Marco is pasted under it. The paste is refused, the submission channel saying why in the
     round's own terms, the team by its full name, and nothing is recorded."""
     league = await _started(tmp_path, monkeypatch)
     await since(league)
@@ -358,14 +358,14 @@ async def test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold(
 
 
 async def test_a_first_submission_refuses_a_third_driver_under_one_team(tmp_path, monkeypatch):
-    """Round 3 has started with Lewis and Max at Echo and Nico at Reserve. A qualifying naming
+    """Round 3 has started with Liam and Marco at Echo and Noah at Reserve. A qualifying naming
     all three under Echo is refused, a reserve standing in counting against the team's two, and
     nothing is recorded."""
     league = await _started(tmp_path, monkeypatch)
 
     await _type(
         league, league.submission,
-        _qualifying((LEWIS, "Echo"), (MAX, "Echo"), (NICO, "Echo")),
+        _qualifying((LIAM, "Echo"), (MARCO, "Echo"), (NOAH, "Echo")),
     )
 
     said = "\n".join(league.texts(league.submission))
@@ -374,23 +374,23 @@ async def test_a_first_submission_refuses_a_third_driver_under_one_team(tmp_path
 
 
 @pytest.mark.parametrize("typed", [
-    pytest.param(MAX, id="the account he raced with"),
-    pytest.param(MAX_NOW, id="the account he uses now"),
+    pytest.param(MARCO, id="the account he raced with"),
+    pytest.param(MARCO_NOW, id="the account he uses now"),
 ])
 async def test_a_driver_whose_account_changed_since_the_start_is_accepted_by_either(
     tmp_path, monkeypatch, typed: int,
 ):
-    """Round 3 starts with Max at Echo, and he then changes from account 102 to 202. The
+    """Round 3 starts with Marco at Echo, and he then changes from account 102 to 202. The
     qualifying pasted names him by either account: it is accepted, recorded under 202 at Echo."""
     league = await _started(tmp_path, monkeypatch)
     await league.write(
         "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
-        str(MAX_NOW), profile_id(MAX),
+        str(MARCO_NOW), profile_id(MARCO),
     )
 
     await _type(league, league.submission, _qualifying((typed, "Echo")))
 
-    assert await _entered(league, "FEATURE_QUALIFYING") == {MAX_NOW: ECHO}
+    assert await _entered(league, "FEATURE_QUALIFYING") == {MARCO_NOW: ECHO}
 
 
 # ---------------------------------------------------------------------------
@@ -407,32 +407,32 @@ async def _drafted(league: SeasonLeague) -> list[str]:
 async def test_a_resubmission_accepts_a_driver_sacked_since_the_first_submission(
     tmp_path, monkeypatch,
 ):
-    """Round 3's sessions are in with Lewis and Max at Echo, and its penalty review is open. Max
-    is sacked, admin 77 presses Resubmit Initial Results and pastes the qualifying again with Max at
-    Echo ahead of Lewis. The paste is accepted and kept as the resubmission's qualifying."""
+    """Round 3's sessions are in with Liam and Marco at Echo, and its penalty review is open. Marco
+    is sacked, admin 77 presses Resubmit Initial Results and pastes the qualifying again with Marco at
+    Echo ahead of Liam. The paste is accepted and kept as the resubmission's qualifying."""
     league = await _started(tmp_path, monkeypatch)
-    await _both_sessions_in(league, LEWIS, MAX)
-    await _sacked(MAX)(league)
+    await _both_sessions_in(league, LIAM, MARCO)
+    await _sacked(MARCO)(league)
     await _resubmitting(league)
 
-    await _type(league, league.submission, _qualifying((MAX, "Echo"), (LEWIS, "Echo")))
+    await _type(league, league.submission, _qualifying((MARCO, "Echo"), (LIAM, "Echo")))
 
     assert await _drafted(league) == ["FEATURE_QUALIFYING"]
 
 
 async def test_a_resubmission_refuses_a_driver_seated_after_the_start(tmp_path, monkeypatch):
-    """Round 3's sessions are in with Lewis and Max, and its penalty review is open. Oscar is seated
-    at IND, admin 77 presses Resubmit Initial Results and pastes the qualifying again with Oscar in
+    """Round 3's sessions are in with Liam and Marco, and its penalty review is open. Olivier is seated
+    at IND, admin 77 presses Resubmit Initial Results and pastes the qualifying again with Olivier in
     it. The paste is refused, saying he held no confirmed seat when the round started, and nothing
     of the resubmission is kept."""
     league = await _started(tmp_path, monkeypatch)
-    await _both_sessions_in(league, LEWIS, MAX)
-    await _seated(OSCAR, "IND")(league)
+    await _both_sessions_in(league, LIAM, MARCO)
+    await _seated(OLIVIER, "IND")(league)
     await _resubmitting(league)
 
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (OSCAR, "IND")))
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (OLIVIER, "IND")))
 
-    assert _not_seated(OSCAR) in "\n".join(league.texts(league.submission))
+    assert _not_seated(OLIVIER) in "\n".join(league.texts(league.submission))
     assert await _drafted(league) == []
 
 
@@ -442,52 +442,52 @@ async def test_a_resubmission_refuses_a_driver_seated_after_the_start(tmp_path, 
 
 
 @pytest.mark.parametrize(("raced", "since", "driver", "typed", "team"), [
-    pytest.param((LEWIS, MAX), _sacked(MAX), MAX, "Echo", ECHO, id="raced, since sacked"),
-    pytest.param((LEWIS, MAX), _moved(MAX, "IND"), MAX, "Echo", ECHO,
+    pytest.param((LIAM, MARCO), _sacked(MARCO), MARCO, "Echo", ECHO, id="raced, since sacked"),
+    pytest.param((LIAM, MARCO), _moved(MARCO, "IND"), MARCO, "Echo", ECHO,
                  id="raced, since moved, under the old team"),
-    pytest.param((LEWIS,), _sacked(MAX), MAX, "Echo", ECHO,
+    pytest.param((LIAM,), _sacked(MARCO), MARCO, "Echo", ECHO,
                  id="left out of the results, since sacked"),
-    pytest.param((LEWIS,), _sacked(NICO), NICO, "IND", IND,
+    pytest.param((LIAM,), _sacked(NOAH), NOAH, "IND", IND,
                  id="a reserve left out, since sacked, under any team"),
 ])
 async def test_an_amendment_accepts_a_driver_seated_as_the_round_started(
     tmp_path, monkeypatch, raced: tuple[int, ...], since: Change, driver: int, typed: str,
     team: int,
 ):
-    """Round 3 started with Lewis and Max at Echo and Nico at Reserve, and is final. Max raced in
+    """Round 3 started with Liam and Marco at Echo and Noah at Reserve, and is final. Marco raced in
     it and has since been sacked, or moved to IND; or was left out of its results and has since been
-    sacked; or Nico was left out and has since been sacked. Admin 77 amends the race with that
-    driver ahead of Lewis, Max under Echo or Nico under IND: the amended race is recorded so."""
+    sacked; or Noah was left out and has since been sacked. Admin 77 amends the race with that
+    driver ahead of Liam, Marco under Echo or Noah under IND: the amended race is recorded so."""
     league = await _started(tmp_path, monkeypatch)
     await _both_sessions_in(league, *raced)
     await since(league)
     amendment = await _amending(league)
 
-    await _type(league, amendment, _race((driver, typed), (LEWIS, "Echo")))
+    await _type(league, amendment, _race((driver, typed), (LIAM, "Echo")))
 
     assert "failed validation" not in league.log()
-    assert await _entered(league, "FEATURE_RACE") == {driver: team, LEWIS: ECHO}
+    assert await _entered(league, "FEATURE_RACE") == {driver: team, LIAM: ECHO}
 
 
 @pytest.mark.parametrize(("since", "driver", "refusal"), [
-    pytest.param(_moved(MAX, "IND"), MAX, MOVED_UNDER_THE_NEW_TEAM, id="moved, under the new team"),
-    pytest.param(_seated(OSCAR, "IND"), OSCAR, _not_seated(OSCAR), id="seated since"),
+    pytest.param(_moved(MARCO, "IND"), MARCO, MOVED_UNDER_THE_NEW_TEAM, id="moved, under the new team"),
+    pytest.param(_seated(OLIVIER, "IND"), OLIVIER, _not_seated(OLIVIER), id="seated since"),
 ])
 async def test_an_amendment_refuses_what_the_round_s_lineup_does_not_hold(
     tmp_path, monkeypatch, since: Change, driver: int, refusal: str,
 ):
-    """Round 3 started with Lewis and Max at Echo, its results hold Lewis alone, and it is final.
-    Max has since moved to IND, or Oscar been seated there. Admin 77 amends the race with that driver
+    """Round 3 started with Liam and Marco at Echo, its results hold Liam alone, and it is final.
+    Marco has since moved to IND, or Olivier been seated there. Admin 77 amends the race with that driver
     under IND: the amendment is refused, the log channel saying why, and the race stands as it was."""
     league = await _started(tmp_path, monkeypatch)
-    await _both_sessions_in(league, LEWIS)
+    await _both_sessions_in(league, LIAM)
     await since(league)
     amendment = await _amending(league)
 
-    await _type(league, amendment, _race((driver, "IND"), (LEWIS, "Echo")))
+    await _type(league, amendment, _race((driver, "IND"), (LIAM, "Echo")))
 
     assert refusal in _logged(league)
-    assert await _entered(league, "FEATURE_RACE") == {LEWIS: ECHO}
+    assert await _entered(league, "FEATURE_RACE") == {LIAM: ECHO}
 
 
 # ---------------------------------------------------------------------------
@@ -511,25 +511,25 @@ async def _new_start_comes(league: SeasonLeague, monkeypatch: Any) -> None:
     await _fire_job(league, monkeypatch)
 
 
-async def _oscar_for_max(league: SeasonLeague) -> None:
-    """Between the two starts Max is sacked and Oscar seated at IND."""
-    await _sacked(MAX)(league)
-    await _seated(OSCAR, "IND")(league)
+async def _olivier_for_marco(league: SeasonLeague) -> None:
+    """Between the two starts Marco is sacked and Olivier seated at IND."""
+    await _sacked(MARCO)(league)
+    await _seated(OLIVIER, "IND")(league)
 
 
-NEW_LINEUP = {LEWIS: "Echo", NICO: "Reserve", OSCAR: "IND"}
+NEW_LINEUP = {LIAM: "Echo", NOAH: "Reserve", OLIVIER: "IND"}
 
 
 async def test_a_postponed_round_is_judged_by_the_seats_held_at_its_new_start(
     tmp_path, monkeypatch,
 ):
-    """Round 3 starts, and before any result is entered is moved a week on; Max is then sacked and
-    Oscar seated at IND. As the new start comes the lineup is taken again, with nothing posted and
-    the submission channel left as it is. A qualifying with Max is refused, saying he held no
-    confirmed seat when the round started; one with Oscar at IND is accepted."""
+    """Round 3 starts, and before any result is entered is moved a week on; Marco is then sacked and
+    Olivier seated at IND. As the new start comes the lineup is taken again, with nothing posted and
+    the submission channel left as it is. A qualifying with Marco is refused, saying he held no
+    confirmed seat when the round started; one with Olivier at IND is accepted."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
     said, logged = league.texts(league.submission), league.log()
 
     await _new_start_comes(league, monkeypatch)
@@ -539,61 +539,61 @@ async def test_a_postponed_round_is_judged_by_the_seats_held_at_its_new_start(
     assert league.created == [league.submission]
     assert (league.texts(league.submission), league.log()) == (said, logged)
 
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (MAX, "Echo")))
-    assert _not_seated(MAX) in "\n".join(league.texts(league.submission))
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (MARCO, "Echo")))
+    assert _not_seated(MARCO) in "\n".join(league.texts(league.submission))
     assert await _entered(league, "FEATURE_QUALIFYING") == {}
 
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (OSCAR, "IND")))
-    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: ECHO, OSCAR: IND}
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (OLIVIER, "IND")))
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LIAM: ECHO, OLIVIER: IND}
 
 
 async def test_a_paste_before_the_new_start_is_judged_by_the_first_lineup(tmp_path, monkeypatch):
-    """Round 3 starts and is moved a week on; Max is then sacked and Oscar seated at IND. Before the
-    new start comes, a qualifying with Oscar is refused, saying he held no confirmed seat when the
-    round started, and one with Max at Echo is accepted."""
+    """Round 3 starts and is moved a week on; Marco is then sacked and Olivier seated at IND. Before the
+    new start comes, a qualifying with Olivier is refused, saying he held no confirmed seat when the
+    round started, and one with Marco at Echo is accepted."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
 
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (OSCAR, "IND")))
-    assert _not_seated(OSCAR) in "\n".join(league.texts(league.submission))
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (OLIVIER, "IND")))
+    assert _not_seated(OLIVIER) in "\n".join(league.texts(league.submission))
 
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (MAX, "Echo")))
-    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: ECHO, MAX: ECHO}
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (MARCO, "Echo")))
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LIAM: ECHO, MARCO: ECHO}
 
 
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_already_entered(
     tmp_path, monkeypatch,
 ):
-    """Round 3's qualifying is entered with Lewis and Max at Echo, and the round is then moved a
-    week on. Lewis moves to IND, Max and Nico are sacked, and Oscar is seated at IND. As the new
-    start comes the lineup is taken again: Lewis and Max keep their places at Echo, Oscar is in
-    it, and Nico, in no session entered, is not. The race pasted with Nico is refused; with Lewis
-    and Max at Echo and Oscar at IND it is accepted."""
+    """Round 3's qualifying is entered with Liam and Marco at Echo, and the round is then moved a
+    week on. Liam moves to IND, Marco and Noah are sacked, and Olivier is seated at IND. As the new
+    start comes the lineup is taken again: Liam and Marco keep their places at Echo, Olivier is in
+    it, and Noah, in no session entered, is not. The race pasted with Noah is refused; with Liam
+    and Marco at Echo and Olivier at IND it is accepted."""
     league = await _started(tmp_path, monkeypatch)
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (MAX, "Echo")))
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (MARCO, "Echo")))
     await _postponed(league)
-    for change in (_moved(LEWIS, "IND"), _sacked(MAX), _sacked(NICO), _seated(OSCAR, "IND")):
+    for change in (_moved(LIAM, "IND"), _sacked(MARCO), _sacked(NOAH), _seated(OLIVIER, "IND")):
         await change(league)
 
     await _new_start_comes(league, monkeypatch)
     await run_queue(league.bot)
 
-    assert await _lineup(league) == {LEWIS: "Echo", MAX: "Echo", OSCAR: "IND"}
-    raced = [(LEWIS, "Echo"), (MAX, "Echo"), (OSCAR, "IND")]
-    await _type(league, league.submission, _race(*raced, (NICO, "IND")))
-    assert _not_seated(NICO) in "\n".join(league.texts(league.submission))
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "Echo", OLIVIER: "IND"}
+    raced = [(LIAM, "Echo"), (MARCO, "Echo"), (OLIVIER, "IND")]
+    await _type(league, league.submission, _race(*raced, (NOAH, "IND")))
+    assert _not_seated(NOAH) in "\n".join(league.texts(league.submission))
     await _type(league, league.submission, _race(*raced))
-    assert await _entered(league, "FEATURE_RACE") == {LEWIS: ECHO, MAX: ECHO, OSCAR: IND}
+    assert await _entered(league, "FEATURE_RACE") == {LIAM: ECHO, MARCO: ECHO, OLIVIER: IND}
 
 
 async def test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup(
     tmp_path, monkeypatch,
 ):
     """The season has two points configurations attached. Round 3's qualifying is pasted with
-    Lewis and Max at Echo, and waits for its configuration to be chosen. The round is moved a
-    week on, Max is moved to IND, and the new start comes, taking the lineup again with Max at IND.
-    The configuration is then chosen: the qualifying is saved and Max keeps his place at Echo,
+    Liam and Marco at Echo, and waits for its configuration to be chosen. The round is moved a
+    week on, Marco is moved to IND, and the new start comes, taking the lineup again with Marco at IND.
+    The configuration is then chosen: the qualifying is saved and Marco keeps his place at Echo,
     so the race with him there is accepted."""
     from unittest.mock import AsyncMock, MagicMock
 
@@ -614,40 +614,40 @@ async def test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_line
 
     league = await _started(tmp_path, monkeypatch)
     await _two_configs(league)
-    entries = [(LEWIS, "Echo"), (MAX, "Echo")]
+    entries = [(LIAM, "Echo"), (MARCO, "Echo")]
     await _type(league, league.submission, _qualifying(*entries))
     await _postponed(league)
-    await _moved(MAX, "IND")(league)
+    await _moved(MARCO, "IND")(league)
     await _new_start_comes(league, monkeypatch)
     await run_queue(league.bot)
-    assert await _lineup(league) == {LEWIS: "Echo", MAX: "IND", NICO: "Reserve"}
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "IND", NOAH: "Reserve"}
 
     await choose()
-    assert await _lineup(league) == {LEWIS: "Echo", MAX: "Echo", NICO: "Reserve"}
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "Echo", NOAH: "Reserve"}
     await _type(league, league.submission, _race(*entries))
     await choose()
 
-    assert await _entered(league, "FEATURE_RACE") == {LEWIS: ECHO, MAX: ECHO}
+    assert await _entered(league, "FEATURE_RACE") == {LIAM: ECHO, MARCO: ECHO}
 
 
 async def test_a_restore_the_save_asks_of_the_league_holds_back_no_new_lineup(
     tmp_path, monkeypatch,
 ):
     """The season has two points configurations attached. Round 3's qualifying is pasted with
-    Lewis and Max at Echo, the round is moved a week on, Max is moved to IND, and the new start
+    Liam and Marco at Echo, the round is moved a week on, Marco is moved to IND, and the new start
     comes. The round is moved a week on again, and the configuration is then chosen while the
-    lineup cannot be written: the qualifying is saved, and the league's queue stops at putting Max
+    lineup cannot be written: the qualifying is saved, and the league's queue stops at putting Marco
     back. The second new start comes and its lineup is asked beside the stopped restore. Once the
-    fault is lifted, Retry runs both, and Max keeps his place at Echo."""
+    fault is lifted, Retry runs both, and Marco keeps his place at Echo."""
     from unittest.mock import AsyncMock, MagicMock
 
     from tests.results.test_submission_turn_change import HEAVY, _button, _choice, _two_configs
 
     league = await _started(tmp_path, monkeypatch)
     await _two_configs(league)
-    await _type(league, league.submission, _qualifying((LEWIS, "Echo"), (MAX, "Echo")))
+    await _type(league, league.submission, _qualifying((LIAM, "Echo"), (MARCO, "Echo")))
     await _postponed(league)
-    await _moved(MAX, "IND")(league)
+    await _moved(MARCO, "IND")(league)
     await _new_start_comes(league, monkeypatch)
     await run_queue(league.bot)
     await _postponed(league)
@@ -667,10 +667,10 @@ async def test_a_restore_the_save_asks_of_the_league_holds_back_no_new_lineup(
     await _button(picker, HEAVY).callback(press)
     await run_queue(league.bot)
 
-    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: ECHO, MAX: ECHO}
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LIAM: ECHO, MARCO: ECHO}
     assert await stopped_job(league.db_path) is not None
     assert (await _lineup_changes(league))[-1]["lane"] == "league"
-    assert (await _lineup(league))[MAX] == "IND"
+    assert (await _lineup(league))[MARCO] == "IND"
 
     await _new_start_comes(league, monkeypatch)
     assert len(await _lineup_changes(league)) == 3
@@ -680,27 +680,27 @@ async def test_a_restore_the_save_asks_of_the_league_holds_back_no_new_lineup(
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert await _lineup(league) == {LEWIS: "Echo", MAX: "Echo", NICO: "Reserve"}
+    assert await _lineup(league) == {LIAM: "Echo", MARCO: "Echo", NOAH: "Reserve"}
 
 
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared(
     tmp_path, monkeypatch,
 ):
-    """Round 3's qualifying is entered with Lewis and Max at Echo, and the round is then moved a
-    week on. Lewis moves to IND, Max and Nico are sacked, and Oscar is seated at IND. The bot
+    """Round 3's qualifying is entered with Liam and Marco at Echo, and the round is then moved a
+    week on. Liam moves to IND, Marco and Noah are sacked, and Olivier is seated at IND. The bot
     restarts mid-submission: the qualifying is cleared and the submission opened afresh, the first
-    lineup standing. As the new start comes Lewis and Max keep their places at Echo, Oscar is in
-    the lineup and Nico is not; and so again when the round, with nothing entered since, is moved a
-    second week on and that start comes. The qualifying pasted again with Lewis and Max at Echo
+    lineup standing. As the new start comes Liam and Marco keep their places at Echo, Olivier is in
+    the lineup and Noah is not; and so again when the round, with nothing entered since, is moved a
+    second week on and that start comes. The qualifying pasted again with Liam and Marco at Echo
     is accepted."""
     from leaguebot.results.wiring import start_up_steps
 
     league = await _started(tmp_path, monkeypatch)
-    qualifying = _qualifying((LEWIS, "Echo"), (MAX, "Echo"))
+    qualifying = _qualifying((LIAM, "Echo"), (MARCO, "Echo"))
     await _type(league, league.submission, qualifying)
-    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: ECHO, MAX: ECHO}
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LIAM: ECHO, MARCO: ECHO}
     await _postponed(league)
-    for change in (_moved(LEWIS, "IND"), _sacked(MAX), _sacked(NICO), _seated(OSCAR, "IND")):
+    for change in (_moved(LIAM, "IND"), _sacked(MARCO), _sacked(NOAH), _seated(OLIVIER, "IND")):
         await change(league)
 
     await dict(start_up_steps(league.bot))["orphaned submission channels"]()
@@ -711,7 +711,7 @@ async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleare
     league.channel(league.submission).posted = []
     assert await _lineup(league) == FIRST_LINEUP
 
-    kept = {LEWIS: "Echo", MAX: "Echo", OSCAR: "IND"}
+    kept = {LIAM: "Echo", MARCO: "Echo", OLIVIER: "IND"}
     await _new_start_comes(league, monkeypatch)
     await run_queue(league.bot)
     assert await _lineup(league) == kept
@@ -723,7 +723,7 @@ async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleare
     assert await _lineup(league) == kept
 
     await _type(league, league.submission, qualifying)
-    assert await _entered(league, "FEATURE_QUALIFYING") == {LEWIS: ECHO, MAX: ECHO}
+    assert await _entered(league, "FEATURE_QUALIFYING") == {LIAM: ECHO, MARCO: ECHO}
 
 
 async def _opened_early(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
@@ -748,7 +748,7 @@ async def _opened_early_and_its_track_amended(tmp_path: Any, monkeypatch: Any) -
 async def _its_review_opened(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _both_sessions_in(league, LEWIS, MAX)
+    await _both_sessions_in(league, LIAM, MARCO)
     return league
 
 
@@ -765,11 +765,11 @@ async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     """Round 3 has started, and was either never moved; or opened a week before its start, as
     `/test-mode advance` opens one; or opened so and its track alone then changed with
     `/round amend`, which arms its `results` job again; or moved a week on and its last session
-    entered before then. Max is then sacked and Oscar seated at IND, the week passes, and the
+    entered before then. Marco is then sacked and Olivier seated at IND, the week passes, and the
     round's `results` job fires. No lineup is asked of the queue, and the round keeps the one it
     started with."""
     league = await before(tmp_path, monkeypatch)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
 
     await _new_start_comes(league, monkeypatch)
     await run_queue(league.bot)
@@ -785,13 +785,13 @@ async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
 async def test_a_restart_takes_the_lineup_of_a_new_start_the_bot_was_down_for(
     tmp_path, monkeypatch, test_mode: bool,
 ):
-    """Round 3 starts and is moved a week on; Max is sacked and Oscar seated at IND. The bot is down
+    """Round 3 starts and is moved a week on; Marco is sacked and Olivier seated at IND. The bot is down
     as the new start comes, and the round's `results` job is lost. As the bot starts again results'
     catch-up asks the lineup, under test mode too, the round being open already: once the queue runs
-    it holds Oscar and no longer Max."""
+    it holds Olivier and no longer Marco."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
     await league.set_test_mode(test_mode)
     league.clock.advance(days=8)
     league.bot.came_up_at = league.clock.now
@@ -813,7 +813,7 @@ async def test_a_new_lineup_that_cannot_be_saved_is_only_retried_and_asked_once(
     it."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
     await league.write(
         "CREATE TRIGGER refuse_the_lineup BEFORE INSERT ON round_lineups "
         "BEGIN SELECT RAISE(ABORT, 'disk fault'); END"
@@ -869,7 +869,7 @@ async def test_a_new_lineup_no_longer_due_when_its_turn_comes_is_dropped(
     lineup is dropped as no longer due: the queue runs on, and the round keeps the lineup it had."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
-    await _oscar_for_max(league)
+    await _olivier_for_marco(league)
     holder = await block_queue(league)
     await _new_start_comes(league, monkeypatch)
     assert len(await _lineup_changes(league)) == 1

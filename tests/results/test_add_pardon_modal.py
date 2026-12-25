@@ -439,7 +439,7 @@ async def test_the_reply_names_a_test_driver_beside_the_mention(tmp_path):
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Lewis' "
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Liam' "
             "WHERE id = ?",
             (PROFILE_ID,),
         )
@@ -449,12 +449,12 @@ async def test_the_reply_names_a_test_driver_beside_the_mention(tmp_path):
     interaction, _ = await _submit(state)
 
     assert (
-        f"\u2705 Pardon staged: <@{DRIVER_USER_ID}> (Test Lewis) \u2014 **No-RSVP**"
+        f"\u2705 Pardon staged: <@{DRIVER_USER_ID}> (Test Liam) \u2014 **No-RSVP**"
         in _replied(interaction)
     )
     logged = "\n".join(_logged(state))
     assert f"driver: <@{DRIVER_USER_ID}> | round: 3" in logged
-    assert "Test Lewis" not in logged
+    assert "Test Liam" not in logged
 
 
 async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
@@ -806,7 +806,7 @@ async def test_a_refusal_names_a_test_driver_beside_the_mention(
     )
     async with get_connection(db_path) as db:
         await db.execute(
-            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Lewis' "
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Liam' "
             "WHERE id = ?",
             (PROFILE_ID,),
         )
@@ -815,10 +815,10 @@ async def test_a_refusal_names_a_test_driver_beside_the_mention(
 
     interaction, _ = await _submit(state, pardon_type=pardon_type)
 
-    assert reply.format(who=f"<@{DRIVER_USER_ID}> (Test Lewis)") in _replied(interaction)
+    assert reply.format(who=f"<@{DRIVER_USER_ID}> (Test Liam)") in _replied(interaction)
     logged = "\n".join(_logged(state))
     assert reply.format(who=f"<@{DRIVER_USER_ID}>").removeprefix("❌ ") in logged
-    assert "Test Lewis" not in logged
+    assert "Test Liam" not in logged
 
 
 async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
@@ -920,7 +920,7 @@ _PARDON_REFUSALS = [
     _pardon_refusal("review-moved-on", db={"round_status": "AWAITING_APPEAL_VERDICTS"}),
     _pardon_refusal("group-mention", justification="@everyone agreed"),
     _pardon_refusal("no-profile-here", driver_id=900000009),
-    _pardon_refusal("typed-driver-matching-nobody", typed_driver="Lewis"),
+    _pardon_refusal("typed-driver-matching-nobody", typed_driver="Liam"),
     _pardon_refusal("no-attendance-row", db={"attendance_row": False}),
     _pardon_refusal("no-rsvp-but-answered", db={"rsvp_status": "ACCEPTED"}),
     _pardon_refusal("absent-but-accepted", db={"rsvp_status": "ACCEPTED"}, pardon_type="ABSENT"),
@@ -954,7 +954,7 @@ async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed
     replied = _replied(interaction)
     assert replied.startswith("❌ ")
     if "typed_driver" in typed:
-        assert "no driver" in replied.casefold() and "Lewis" in replied
+        assert "no driver" in replied.casefold() and "Liam" in replied
     reason = replied.splitlines()[0].removeprefix("❌ ")
     (line,) = _logged(state)
     assert line.startswith("⛔ the “Attendance Pardon” form"), line

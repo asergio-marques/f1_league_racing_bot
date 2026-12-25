@@ -1073,7 +1073,7 @@ async def test_an_unrelated_driver_does_not_reorder_two_tied_drivers(db_path):
     others = [
         (700000000000000002, "mike"),
         (700000000000000003, "november"),
-        (700000000000000004, "oscar"),
+        (700000000000000004, "olivier"),
     ]
 
     async with get_connection(db_path) as db:

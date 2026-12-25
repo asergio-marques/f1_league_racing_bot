@@ -37,10 +37,10 @@ from tests.support.review_league import (
     AMEND_CHANNEL,
     DIVISION_ID,
     LATER_ROUND_ID,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     OLD_RESULTS,
     RESULTS_CHANNEL,
     ROUND_ID,
@@ -81,7 +81,7 @@ async def _write(league: ReviewLeague, sql: str, *args: Any) -> None:
 
 
 async def _round_4_posted(league: ReviewLeague) -> None:
-    """Round 4 at Spa holds a Feature Race too, Lewis winning it, its results standing as
+    """Round 4 at Spa holds a Feature Race too, Liam winning it, its results standing as
     message 8810 in the results channel."""
     from leaguebot.framework.db.database import get_connection
 
@@ -93,7 +93,7 @@ async def _round_4_posted(league: ReviewLeague) -> None:
             (LATER_ROUND_ID, DIVISION_ID, OLD_LATER_RESULTS, f"[{OLD_LATER_RESULTS}]"),
         )
         for position, (profile, driver, points) in enumerate(
-            ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+            ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
         ):
             await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "

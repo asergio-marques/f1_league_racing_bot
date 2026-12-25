@@ -2,8 +2,8 @@
 posted and recorded by a job of its own.
 
 The league is `ongoing_league`'s with attendance on, its attendance service
-reading the database: Pro (role 801) has Lewis and Max seated at Echo, its check-in channel is
-603, and round 3's call stands there as message 7001, Lewis having accepted and Max not answered.
+reading the database: Pro (role 801) has Liam and Marco seated at Echo, its check-in channel is
+603, and round 3's call stands there as message 7001, Liam having accepted and Marco not answered.
 Round 3 is moved to three hours off, past the moment its last notice falls due and an hour before
 its check-in deadline (two hours before the race), and no last notice or reserve announcement is
 recorded for it yet. A test asks the last notice of the queue as its timer does, as the bot
@@ -46,7 +46,7 @@ CHECK_IN = DIVISIONS[PRO][3].checkin
 #: The check-in channel Pro's is moved to.
 MOVED = 608
 ROUND_3 = round_id(PRO, 3)
-LEWIS_MENTION, MAX_MENTION = "<@101>", "<@102>"
+LIAM_MENTION, MARCO_MENTION = "<@101>", "<@102>"
 
 
 async def _league(tmp_path: Any) -> SeasonLeague:
@@ -102,7 +102,7 @@ async def test_the_timer_asks_for_the_last_notice_and_the_queue_posts_it_in_the_
     tmp_path,
 ):
     """Nothing is posted as the last notice is asked; the queue posts it in Pro's check-in
-    channel, naming Max, who has not answered, and not Lewis, who has. The last-notice timer's
+    channel, naming Marco, who has not answered, and not Liam, who has. The last-notice timer's
     callback asks the queue rather than posting."""
     from leaguebot.attendance import wiring
 
@@ -114,7 +114,7 @@ async def test_the_timer_asks_for_the_last_notice_and_the_queue_posts_it_in_the_
 
     [posted] = _sent(league)
     text = league.texts(CHECK_IN)[-1]
-    assert MAX_MENTION in text and LEWIS_MENTION not in text
+    assert MARCO_MENTION in text and LIAM_MENTION not in text
     assert posted in league.channel(CHECK_IN).messages
     assert [row["kind"] for row in await _notice_changes(league)] == [KIND]
     assert await stopped_job(league.db_path) is None

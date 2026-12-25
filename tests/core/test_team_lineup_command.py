@@ -226,17 +226,17 @@ async def test_every_division_is_listed_in_tier_order(tmp_path):
     "public, named",
     [
         pytest.param(
-            False, "Seat 1: `_lewis_`", id="private",
+            False, "Seat 1: `_liam_`", id="private",
         ),
-        pytest.param(True, "Seat 1: _lewis_", id="public"),
+        pytest.param(True, "Seat 1: _liam_", id="public"),
     ],
 )
 async def test_a_seated_driver_is_named(tmp_path, public, named):
-    """The driver whose server name is `_lewis_` holds Alpha's first seat. A manager asks for the
+    """The driver whose server name is `_liam_` holds Alpha's first seat. A manager asks for the
     lineup privately, and the name is given in code, as it is written; asked for publicly, where
     the league's members read it, the name is plain."""
     member = MagicMock()
-    member.display_name = "_lewis_"
+    member.display_name = "_liam_"
     cog = _make_cog(teams=[_team("Alpha", 2, [(1, 55, "4242"), (2, None, None)])])
     interaction = _interaction(members={4242: member})
 
@@ -730,16 +730,16 @@ async def test_a_reserve_team_with_no_role_has_no_heading():
 
 async def test_every_seated_reserve_is_listed_under_the_reserve_heading():
     """The league does not draw its lineup, and its Reserve team has a role. Division 1's Reserve
-    team, whose seats have no limit (stored as -1), seats Lewis in seat 1 and Max in seat 3, seat 2
+    team, whose seats have no limit (stored as -1), seats Liam in seat 1 and Marco in seat 3, seat 2
     standing empty since a driver left it: the text names both under the Reserve heading."""
-    lewis, max_ = MagicMock(display_name="Lewis"), MagicMock(display_name="Max")
+    liam, max_ = MagicMock(display_name="Liam"), MagicMock(display_name="Marco")
     cog = _make_cog(teams=[
         _team("Alpha", 1, [(1, None, None)]),
         _team("Reserve", -1, [(1, 55, "4242"), (2, None, None), (3, 56, "4343")]),
     ])
-    interaction = _interaction(members={4242: lewis, 4343: max_})
+    interaction = _interaction(members={4242: liam, 4343: max_})
 
     await _lineup(cog, interaction)
 
     under = _sent(interaction).split("**Reserve**")[1]
-    assert "Lewis" in under and "Max" in under
+    assert "Liam" in under and "Marco" in under

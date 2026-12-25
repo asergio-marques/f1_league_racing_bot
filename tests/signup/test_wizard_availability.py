@@ -190,8 +190,8 @@ class TestReviewPanel:
         assert f"**Preferred teams:** {shown}" in panel
 
     def test_the_names_a_driver_gave_are_shown_as_written(self):
-        """A driver known on the server as "*Max*", username "_max_", signs up with the platform
-        ID "__max__" and picks "_lewis_ (lewis_44_)" as teammate. The panel shows each of the four
+        """A driver known on the server as "*Marco*", username "_marco_", signs up with the platform
+        ID "__marco__" and picks "_liam_ (liam_44_)" as teammate. The panel shows each of the four
         in code, so that Discord formats none of them; a second driver, who named no teammate, is
         shown "No Preference" as plain text."""
         import dataclasses
@@ -199,14 +199,14 @@ class TestReviewPanel:
         from leaguebot.signup.services.wizard_service import WizardService
 
         named = dataclasses.replace(
-            _record([]), discord_username="_max_", server_display_name="*Max*",
-            platform_id="__max__", preferred_teammate="_lewis_ (lewis_44_)",
+            _record([]), discord_username="_marco_", server_display_name="*Marco*",
+            platform_id="__marco__", preferred_teammate="_liam_ (liam_44_)",
         )
         panel = WizardService._format_review_panel(named, {}).splitlines()
-        assert "**Driver:** <@7> (`_max_`)" in panel
-        assert "**Display name:** `*Max*`" in panel
-        assert "**Platform ID:** `__max__`" in panel
-        assert "**Preferred teammate:** `_lewis_ (lewis_44_)`" in panel
+        assert "**Driver:** <@7> (`_marco_`)" in panel
+        assert "**Display name:** `*Marco*`" in panel
+        assert "**Platform ID:** `__marco__`" in panel
+        assert "**Preferred teammate:** `_liam_ (liam_44_)`" in panel
 
         alone = WizardService._format_review_panel(_record([]), {}).splitlines()
         assert "**Preferred teammate:** No Preference" in alone

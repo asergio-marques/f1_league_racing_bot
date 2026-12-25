@@ -36,23 +36,23 @@ SEASON_ID = 51
 DIVISION_ID = 61
 #: Full-time drivers of team Alpha, and the stand-in of the Reserve team; each profile's Discord
 #: id is its own number.
-LEWIS, STAND_IN, MAX = 101, 102, 103
+LIAM, STAND_IN, MARCO = 101, 102, 103
 ALPHA, RESERVE = 10, 11
 #: The penalties: no RSVP 2, absent 3, no-show 4. Auto-reserve is at 6 and auto-sack at 10.
 NO_RSVP_PENALTY, ABSENT_PENALTY, NO_SHOW_PENALTY = 2, 3, 4
 UNDER_REVIEW = "AWAITING_REPORT_VERDICTS"
 
-#: Who missed what. Round 1: Lewis accepted and did not race (4 points), Max did not RSVP and
+#: Who missed what. Round 1: Liam accepted and did not race (4 points), Marco did not RSVP and
 #: did not race (5). Round 2: both raced. Round 3: as each test gives it.
 ROUNDS_1_AND_2 = {
-    1: {LEWIS: ("ACCEPTED", False), MAX: ("NO_RSVP", False)},
-    2: {LEWIS: ("ACCEPTED", True), MAX: ("ACCEPTED", True)},
+    1: {LIAM: ("ACCEPTED", False), MARCO: ("NO_RSVP", False)},
+    2: {LIAM: ("ACCEPTED", True), MARCO: ("ACCEPTED", True)},
 }
-#: Round 3, which carries both over a limit: Lewis is a no-show (4 + 4 = 8, auto-reserve) and Max
+#: Round 3, which carries both over a limit: Liam is a no-show (4 + 4 = 8, auto-reserve) and Marco
 #: again neither RSVPs nor races (5 + 5 = 10, auto-sack).
-BOTH_MISS_ROUND_3 = {LEWIS: ("ACCEPTED", False), MAX: ("NO_RSVP", False)}
+BOTH_MISS_ROUND_3 = {LIAM: ("ACCEPTED", False), MARCO: ("NO_RSVP", False)}
 #: Round 3 with both racing, which carries neither anywhere.
-BOTH_RACE_ROUND_3 = {LEWIS: ("ACCEPTED", True), MAX: ("ACCEPTED", True)}
+BOTH_RACE_ROUND_3 = {LIAM: ("ACCEPTED", True), MARCO: ("ACCEPTED", True)}
 
 
 async def _league(
@@ -60,7 +60,7 @@ async def _league(
     pardons: dict[tuple[int, int], str] | None = None, attendance_on: bool = True,
     autoreserve: int | None = 6, autosack: int | None = 10, signed_off: tuple[int, ...] = (),
 ) -> str:
-    """Season 51, ongoing, with division Pro: team Alpha seats Lewis and Max full-time and the
+    """Season 51, ongoing, with division Pro: team Alpha seats Liam and Marco full-time and the
     Reserve team a stand-in, every placement confirmed. Round *n* has id *n* and the status
     *statuses* gives it. *attendance* gives, by round, each driver's RSVP and whether they raced
     (a Feature Race result); a stand-in given a round is allocated to Alpha for it. *pardons*
@@ -99,7 +99,7 @@ async def _league(
                 "is_reserve) VALUES (?, ?, ?, ?, 6, ?)",
                 (team_id, DIVISION_ID, name, name, is_reserve),
             )
-        for seat_id, team_id, seat, profile in ((20, ALPHA, 1, LEWIS), (21, ALPHA, 2, MAX),
+        for seat_id, team_id, seat, profile in ((20, ALPHA, 1, LIAM), (21, ALPHA, 2, MARCO),
                                                 (22, RESERVE, 1, STAND_IN)):
             state = "NOT_SIGNED_UP" if profile in signed_off else "ASSIGNED"
             await db.execute(
@@ -209,15 +209,15 @@ async def _recorded_attending(db_path: str, round_id: int, profile: int) -> None
 
 
 async def _amended_round_2(db_path: str) -> None:
-    """Round 2's corrected classification, without Lewis or Max, as an amendment's first stage
+    """Round 2's corrected classification, without Liam or Marco, as an amendment's first stage
     commits it."""
-    await _drop_results(db_path, 2, (LEWIS, MAX))
+    await _drop_results(db_path, 2, (LIAM, MARCO))
 
 
-async def _max_recorded_attending_round_3(db_path: str) -> None:
-    """Max is recorded as attending round 3 though he holds no result there, so he stays at 5: a
+async def _marco_recorded_attending_round_3(db_path: str) -> None:
+    """Marco is recorded as attending round 3 though he holds no result there, so he stays at 5: a
     rebuild of round 3 from its results would make him a no-show and take him to 9."""
-    await _recorded_attending(db_path, 3, MAX)
+    await _recorded_attending(db_path, 3, MARCO)
 
 
 def _hook(db_path: str) -> Any:
@@ -254,9 +254,9 @@ def _line_of(lines: list[str], profile: int) -> str:
 
 async def test_the_warning_names_each_driver_the_review_carries_over_the_limit(tmp_path):
     """Rounds 1 and 2 of Pro are final and round 3 is under review, round 4 still to race.
-    Round 3 takes Lewis, a no-show, to 8 points (auto-reserve at 6) and Max, who neither RSVPed
-    nor raced, to 10 (auto-sack at 10). The review's warning names Lewis as moved to Reserve and
-    Max as sacked, each line carrying the driver's total."""
+    Round 3 takes Liam, a no-show, to 8 points (auto-reserve at 6) and Marco, who neither RSVPed
+    nor raced, to 10 (auto-sack at 10). The review's warning names Liam as moved to Reserve and
+    Marco as sacked, each line carrying the driver's total."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
         attendance={**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3},
@@ -266,40 +266,40 @@ async def test_the_warning_names_each_driver_the_review_carries_over_the_limit(t
         DIVISION_ID, subject_round_id=3, latest_round_id=3, mode="review"
     )
 
-    assert _named(lines) == {LEWIS: "AUTORESERVE", MAX: "AUTOSACK"}
-    assert "8" in _line_of(lines, LEWIS)
-    assert "10" in _line_of(lines, MAX)
+    assert _named(lines) == {LIAM: "AUTORESERVE", MARCO: "AUTOSACK"}
+    assert "8" in _line_of(lines, LIAM)
+    assert "10" in _line_of(lines, MARCO)
 
 
 async def test_a_staged_pardon_keeping_a_driver_under_the_limit_drops_them(tmp_path):
-    """As above, but the manager has staged a no-show pardon for Lewis in round 3's review, which
-    keeps him at 4, and Max carries a no-RSVP pardon already recorded on round 3, which takes him
-    to 8 rather than 10. The warning no longer names Lewis, and names Max as moved to Reserve,
+    """As above, but the manager has staged a no-show pardon for Liam in round 3's review, which
+    keeps him at 4, and Marco carries a no-RSVP pardon already recorded on round 3, which takes him
+    to 8 rather than 10. The warning no longer names Liam, and names Marco as moved to Reserve,
     not sacked."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
-        attendance={**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, pardons={(3, MAX): "NO_RSVP"},
+        attendance={**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, pardons={(3, MARCO): "NO_RSVP"},
     )
-    staged = await _staged(db_path, 3, LEWIS, "NO_SHOW")
+    staged = await _staged(db_path, 3, LIAM, "NO_SHOW")
 
     lines = await _hook(db_path).sanction_warnings(
         DIVISION_ID, subject_round_id=3, latest_round_id=3, mode="review", pardons=[staged]
     )
 
-    assert _named(lines) == {MAX: "AUTORESERVE"}
+    assert _named(lines) == {MARCO: "AUTORESERVE"}
 
 
 async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
-    """Round 3 is under review and round 4 is cancelled, so round 3 is Pro's last round. Lewis was
+    """Round 3 is under review and round 4 is cancelled, so round 3 is Pro's last round. Liam was
     already at 8, over the auto-reserve limit, after round 2 (a sanction discarded then); round 3
-    takes Max to 10. The warning names both, each as reaching the limit with no sanction applied,
+    takes Marco to 10. The warning names both, each as reaching the limit with no sanction applied,
     and names nobody as moved to Reserve or sacked."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "CANCELLED"},
         attendance={
             1: ROUNDS_1_AND_2[1],
-            2: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", True)},
-            3: {LEWIS: ("ACCEPTED", True), MAX: ("NO_RSVP", False)},
+            2: {LIAM: ("ACCEPTED", False), MARCO: ("ACCEPTED", True)},
+            3: {LIAM: ("ACCEPTED", True), MARCO: ("NO_RSVP", False)},
         },
     )
 
@@ -307,20 +307,20 @@ async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
         DIVISION_ID, subject_round_id=3, latest_round_id=3, mode="review"
     )
 
-    assert _named(lines) == {LEWIS: "NONE", MAX: "NONE"}
+    assert _named(lines) == {LIAM: "NONE", MARCO: "NONE"}
 
 
 @pytest.mark.parametrize("autosack,named", [
-    pytest.param(10, {LEWIS: "AUTORESERVE"}, id="stand-in-over-the-autoreserve-limit-alone"),
-    pytest.param(8, {LEWIS: "AUTOSACK", STAND_IN: "AUTOSACK"}, id="stand-in-on-the-autosack-limit"),
+    pytest.param(10, {LIAM: "AUTORESERVE"}, id="stand-in-over-the-autoreserve-limit-alone"),
+    pytest.param(8, {LIAM: "AUTOSACK", STAND_IN: "AUTOSACK"}, id="stand-in-on-the-autosack-limit"),
 ])
 async def test_a_reserve_team_driver_is_named_for_an_autosack_only_and_a_signed_off_driver_never(tmp_path, autosack, named):
-    """Round 3 under review takes Lewis to 8 and Max to 10, as in the first test, but Max has
+    """Round 3 under review takes Liam to 8 and Marco to 10, as in the first test, but Marco has
     signed off; and the Reserve team's stand-in, allocated to Alpha in rounds 1 and 3 and a
     no-show in both, reaches 8. Auto-reserve is at 6. With auto-sack at 10, the warning names
-    Lewis alone, as moved to Reserve: a driver in the Reserve team is not moved there, and a
-    signed-off driver is not sacked. With auto-sack at 8, it names Lewis and the stand-in, each
-    as sacked: an autosack reaches a Reserve-team driver as any other, while Max, signed off,
+    Liam alone, as moved to Reserve: a driver in the Reserve team is not moved there, and a
+    signed-off driver is not sacked. With auto-sack at 8, it names Liam and the stand-in, each
+    as sacked: an autosack reaches a Reserve-team driver as any other, while Marco, signed off,
     is still not named."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
@@ -329,7 +329,7 @@ async def test_a_reserve_team_driver_is_named_for_an_autosack_only_and_a_signed_
             2: ROUNDS_1_AND_2[2],
             3: {**BOTH_MISS_ROUND_3, STAND_IN: ("ACCEPTED", False)},
         },
-        signed_off=(MAX,), autosack=autosack,
+        signed_off=(MARCO,), autosack=autosack,
     )
 
     lines = await _hook(db_path).sanction_warnings(
@@ -352,8 +352,8 @@ RESERVE_CORRECTED_CASES = [
 async def test_a_reserve_taken_over_the_limit_by_a_correction_is_named_though_they_sat_out_the_round_judged(  # noqa: E501
     tmp_path, round_4, raced_round_2, subject, named,
 ):
-    """Rounds 1 to 3 of Pro are final; auto-reserve is at 6 and auto-sack at 8, and Lewis (4) and
-    Max (5) stay under both. The Reserve team's stand-in was allocated to Alpha in rounds 1 and 2
+    """Rounds 1 to 3 of Pro are final; auto-reserve is at 6 and auto-sack at 8, and Liam (4) and
+    Marco (5) stay under both. The Reserve team's stand-in was allocated to Alpha in rounds 1 and 2
     and accepted both, a no-show in round 1 (4 points), and sat out round 3.
 
     With round 4 still to race, the stand-in raced round 2, and an amendment of round 2 has
@@ -383,77 +383,77 @@ async def test_a_reserve_taken_over_the_limit_by_a_correction_is_named_though_th
     assert "8 points, limit 8" in _line_of(lines, STAND_IN)
 
 
-#: Rounds 1 to 3 final with both drivers racing rounds 2 and 3: Lewis at 4 and Max at 5 after
-#: each. Lewis carries a no-show pardon recorded on round 2, which changed nothing while he raced.
+#: Rounds 1 to 3 final with both drivers racing rounds 2 and 3: Liam at 4 and Marco at 5 after
+#: each. Liam carries a no-show pardon recorded on round 2, which changed nothing while he raced.
 ALL_FINAL = {**ROUNDS_1_AND_2, 3: BOTH_RACE_ROUND_3}
 
 
 async def test_an_amendment_projects_its_rebuild_and_exact_pardons(tmp_path):
-    """Rounds 1 to 3 of Pro are final, round 4 still to race; Lewis has a no-show pardon recorded
-    on round 2. An amendment of round 2 has committed a classification without Lewis or Max, and
-    its last stage keeps exactly the pardons it stages: a no-show pardon for Max, Lewis's dropped.
-    Round 2 is rebuilt both ways, so both are no-shows there: Max is pardoned and stays at 5,
-    Lewis goes to 8, carried to round 3. The warning of the amendment's last stage names Lewis
+    """Rounds 1 to 3 of Pro are final, round 4 still to race; Liam has a no-show pardon recorded
+    on round 2. An amendment of round 2 has committed a classification without Liam or Marco, and
+    its last stage keeps exactly the pardons it stages: a no-show pardon for Marco, Liam's dropped.
+    Round 2 is rebuilt both ways, so both are no-shows there: Marco is pardoned and stays at 5,
+    Liam goes to 8, carried to round 3. The warning of the amendment's last stage names Liam
     alone, as moved to Reserve."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"},
-        attendance=ALL_FINAL, pardons={(2, LEWIS): "NO_SHOW"},
+        attendance=ALL_FINAL, pardons={(2, LIAM): "NO_SHOW"},
     )
-    await _drop_results(db_path, 2, (LEWIS, MAX))
-    staged = await _staged(db_path, 2, MAX, "NO_SHOW")
+    await _drop_results(db_path, 2, (LIAM, MARCO))
+    staged = await _staged(db_path, 2, MARCO, "NO_SHOW")
 
     lines = await _hook(db_path).sanction_warnings(
         DIVISION_ID, subject_round_id=2, latest_round_id=3, mode="amendment", pardons=[staged]
     )
 
-    assert _named(lines) == {LEWIS: "AUTORESERVE"}
+    assert _named(lines) == {LIAM: "AUTORESERVE"}
 
 
-async def _max_moved_to_reserve(db_path: str) -> None:
-    """Max leaves his seat in Alpha for a seat of the Reserve team, his placement committed, as a
+async def _marco_moved_to_reserve(db_path: str) -> None:
+    """Marco leaves his seat in Alpha for a seat of the Reserve team, his placement committed, as a
     manager's move after round 3 leaves him; his attendance rows are untouched."""
     async with get_connection(db_path) as db:
         await db.execute("UPDATE team_seats SET driver_profile_id = NULL WHERE id = 21")
         await db.execute(
             "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
             "VALUES (23, ?, 2, ?)",
-            (RESERVE, MAX),
+            (RESERVE, MARCO),
         )
         await db.execute(
             "UPDATE driver_season_assignments SET team_seat_id = 23 WHERE driver_profile_id = ?",
-            (MAX,),
+            (MARCO,),
         )
         await db.commit()
 
 
 async def test_an_amendment_s_warning_rescores_a_driver_moved_to_reserve_since(tmp_path):
-    """Rounds 1 to 3 of Pro are final, round 4 still to race; auto-sack is at 9. Max held a
+    """Rounds 1 to 3 of Pro are final, round 4 still to race; auto-sack is at 9. Marco held a
     full-time seat in Alpha for all three, so his rows are recorded full-time: round 1 he neither
     RSVPed nor raced (5 points), rounds 2 and 3 he raced, and he carries a no-show pardon recorded
     on round 2. After round 3 he is moved to the Reserve team. An amendment of round 2 commits a
-    classification without him, and its last stage stages no pardon, so Max's is dropped: round 2
-    makes him a no-show (4), taking him to 9. The warning of the amendment's last stage names Max
+    classification without him, and its last stage stages no pardon, so Marco's is dropped: round 2
+    makes him a no-show (4), taking him to 9. The warning of the amendment's last stage names Marco
     as sacked on 9 points: the round is re-scored by the seat he held for it, not the one he holds
-    now. Lewis, at 4, is not named."""
+    now. Liam, at 4, is not named."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"},
-        attendance=ALL_FINAL, pardons={(2, MAX): "NO_SHOW"}, autosack=9,
+        attendance=ALL_FINAL, pardons={(2, MARCO): "NO_SHOW"}, autosack=9,
     )
-    await _max_moved_to_reserve(db_path)
-    await _drop_results(db_path, 2, (MAX,))
+    await _marco_moved_to_reserve(db_path)
+    await _drop_results(db_path, 2, (MARCO,))
 
     lines = await _hook(db_path).sanction_warnings(
         DIVISION_ID, subject_round_id=2, latest_round_id=3, mode="amendment", pardons=[]
     )
 
-    assert _named(lines) == {MAX: "AUTOSACK"}
-    assert "9 points, limit 9" in _line_of(lines, MAX)
+    assert _named(lines) == {MARCO: "AUTOSACK"}
+    assert "9 points, limit 9" in _line_of(lines, MARCO)
 
 
 async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
-    """Rounds 1 to 3 of Pro are final, round 4 still to race, and the season is ongoing: Lewis was
-    a no-show in round 1 (4 points) and Max neither RSVPed nor raced (5). Raising the no-show
-    penalty to 6 would take Lewis to 6 from round 1 on. The penalty command's warning names Lewis
+    """Rounds 1 to 3 of Pro are final, round 4 still to race, and the season is ongoing: Liam was
+    a no-show in round 1 (4 points) and Marco neither RSVPed nor raced (5). Raising the no-show
+    penalty to 6 would take Liam to 6 from round 1 on. The penalty command's warning names Liam
     alone, as moved to Reserve, and reading it changes neither the penalty nor any total."""
     from leaguebot.attendance.services.settings.penalty_recalculation import (
         penalty_change_warnings,
@@ -466,21 +466,21 @@ async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
 
     lines = await penalty_change_warnings(db_path, SEASON_ID, "no-show-penalty", 6)
 
-    assert _named(lines) == {LEWIS: "AUTORESERVE"}
+    assert _named(lines) == {LIAM: "AUTORESERVE"}
     async with get_connection(db_path) as db:
         config = await (await db.execute(
             "SELECT no_show_penalty FROM attendance_config"
         )).fetchone()
         total = await (await db.execute(
             "SELECT total_points_after FROM driver_round_attendance "
-            "WHERE round_id = 3 AND driver_profile_id = ?", (LEWIS,)
+            "WHERE round_id = 3 AND driver_profile_id = ?", (LIAM,)
         )).fetchone()
     assert config["no_show_penalty"] == NO_SHOW_PENALTY
     assert total["total_points_after"] == 4
 
 
 async def test_the_projection_is_empty_where_attendance_holds_no_configuration(tmp_path):
-    """Rounds 1 and 2 of Pro are final and round 3 is under review, taking Lewis to 8 and Max to
+    """Rounds 1 and 2 of Pro are final and round 3 is under review, taking Liam to 8 and Marco to
     10. Projected with the configuration stored, the review leaves totals for round 3; once the
     configuration row is gone, the projection of the same review is empty, so nobody is warned.
     Pins what the projection does where no penalties are stored, which reading them through one
@@ -504,12 +504,12 @@ async def test_the_projection_is_empty_where_attendance_holds_no_configuration(t
             db, DIVISION_ID, from_round_id=3, latest_round_id=3, mode=REVIEW
         )
 
-    assert configured[3][MAX] == 10
+    assert configured[3][MARCO] == 10
     assert unconfigured == {}
 
 
 async def _returned_on_5(db_path: str, capped: tuple[int, ...], scored: int) -> None:
-    """Max came back from an auto-sack at a limit of 6 (auto-reserve off): his rows of the rounds
+    """Marco came back from an auto-sack at a limit of 6 (auto-reserve off): his rows of the rounds
     *capped* carry the cap of 5 a return sets, and his total after round *scored*, the latest
     scored at the return, reads 5."""
     async with get_connection(db_path) as db:
@@ -519,23 +519,23 @@ async def _returned_on_5(db_path: str, capped: tuple[int, ...], scored: int) -> 
         await db.execute(
             "UPDATE driver_round_attendance SET total_cap = 5 WHERE driver_profile_id = ? "
             f"AND round_id IN ({', '.join('?' for _ in capped)})",
-            (MAX, *capped),
+            (MARCO, *capped),
         )
         await db.execute(
             "UPDATE driver_round_attendance SET total_points_after = 5 "
             "WHERE driver_profile_id = ? AND round_id = ?",
-            (MAX, scored),
+            (MARCO, scored),
         )
         await db.commit()
 
 
-async def _max_returned_after_round_2(db_path: str) -> None:
-    """Max, on 7 after round 2, came back with his round-2 row capped at 5."""
+async def _marco_returned_after_round_2(db_path: str) -> None:
+    """Marco, on 7 after round 2, came back with his round-2 row capped at 5."""
     await _returned_on_5(db_path, (2,), 2)
 
 
-async def _max_returned_with_round_4_raced(db_path: str) -> None:
-    """Max, on 7 after round 3, came back once round 4 was raced: his rows of rounds 3 and 4 are
+async def _marco_returned_with_round_4_raced(db_path: str) -> None:
+    """Marco, on 7 after round 3, came back once round 4 was raced: his rows of rounds 3 and 4 are
     capped at 5, round 4's not yet scored."""
     await _returned_on_5(db_path, (3, 4), 3)
 
@@ -567,7 +567,7 @@ async def _warned_and_owed(
             "review-out-of-order": (2, 3, "review", ()),
             "review-after-a-return": (3, 3, "review", ()),
             "review-of-a-round-capped-at-a-return": (4, 4, "review", ()),
-            "amendment": (2, 3, "amendment", (await _staged(db_path, 2, MAX, "NO_SHOW"),)),
+            "amendment": (2, 3, "amendment", (await _staged(db_path, 2, MARCO, "NO_SHOW"),)),
             "points": (3, 3, "points", ()),
         }[case]
         warned = await hook.sanction_warnings(
@@ -613,14 +613,14 @@ async def _warned_and_owed(
     }, list(warned)
 
 
-#: A round in which Lewis races and Max races without having RSVPed (2 points).
-AFTER_A_RETURN = {LEWIS: ("ACCEPTED", True), MAX: ("NO_RSVP", True)}
+#: A round in which Liam races and Marco races without having RSVPed (2 points).
+AFTER_A_RETURN = {LIAM: ("ACCEPTED", True), MARCO: ("NO_RSVP", True)}
 
 #: The changes the warning is held to, each with Pro's rounds and attendance:
 #: ``(case, round statuses, attendance, recorded pardons, a step on the league before the
 #: change)``.
 CONSISTENCY_CASES = [
-    # Round 3's review in order: Lewis to 8 and Max to 10.
+    # Round 3's review in order: Liam to 8 and Marco to 10.
     pytest.param("review", {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
                  {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, None, id="review"),
     # The same review where round 4 is cancelled, so round 3 is the last and nobody is
@@ -629,36 +629,36 @@ CONSISTENCY_CASES = [
                  {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "CANCELLED"},
                  {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, None,
                  id="review-at-the-last-round"),
-    # Round 2 reviewed after round 3 is already final: Lewis, a no-show in round 2, reaches 8
+    # Round 2 reviewed after round 3 is already final: Liam, a no-show in round 2, reaches 8
     # there, and round 3's total is whatever the approval carries to it.
     pytest.param("review-out-of-order",
                  {1: "FINAL", 2: UNDER_REVIEW, 3: "FINAL", 4: "NOT_RUN"},
-                 {1: ROUNDS_1_AND_2[1], 2: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", True)},
+                 {1: ROUNDS_1_AND_2[1], 2: {LIAM: ("ACCEPTED", False), MARCO: ("ACCEPTED", True)},
                   3: BOTH_RACE_ROUND_3}, {}, None, id="review-out-of-order"),
-    # Round 2 amended without Lewis or Max, Lewis's recorded pardon dropped and Max pardoned.
+    # Round 2 amended without Liam or Marco, Liam's recorded pardon dropped and Marco pardoned.
     pytest.param("amendment", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"}, ALL_FINAL,
-                 {(2, LEWIS): "NO_SHOW"}, _amended_round_2, id="amendment"),
-    # A points amendment once round 3, a no-show for Lewis, left him at 8, and Max, with no
+                 {(2, LIAM): "NO_SHOW"}, _amended_round_2, id="amendment"),
+    # A points amendment once round 3, a no-show for Liam, left him at 8, and Marco, with no
     # result in round 3 but recorded as attending it, at 5.
     pytest.param("points", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"},
-                 {**ROUNDS_1_AND_2, 3: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", False)}},
-                 {}, _max_recorded_attending_round_3, id="points"),
-    # The no-show penalty raised from 4 to 6, taking Lewis to 6 from round 1.
+                 {**ROUNDS_1_AND_2, 3: {LIAM: ("ACCEPTED", False), MARCO: ("ACCEPTED", False)}},
+                 {}, _marco_recorded_attending_round_3, id="points"),
+    # The no-show penalty raised from 4 to 6, taking Liam to 6 from round 1.
     pytest.param("penalties", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"}, ALL_FINAL,
                  {}, None, id="penalties"),
-    # Max, on 7 after rounds 1 and 2 (5 and 2), came back from an auto-sack at 6 with his
+    # Marco, on 7 after rounds 1 and 2 (5 and 2), came back from an auto-sack at 6 with his
     # round-2 total set to 5. Round 3's review charges him 2: 7, not the raw sum's 9.
     pytest.param("review-after-a-return",
                  {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
                  {1: ROUNDS_1_AND_2[1], 2: AFTER_A_RETURN, 3: AFTER_A_RETURN}, {},
-                 _max_returned_after_round_2, id="review-after-a-return"),
-    # Max, on 7 after round 3, came back after round 4 was raced: his rows of rounds 3 and 4
+                 _marco_returned_after_round_2, id="review-after-a-return"),
+    # Marco, on 7 after round 3, came back after round 4 was raced: his rows of rounds 3 and 4
     # are capped at 5. Round 4's review charges him 2, and he stays on 5.
     pytest.param("review-of-a-round-capped-at-a-return",
                  {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: UNDER_REVIEW, 5: "NOT_RUN"},
                  {1: ROUNDS_1_AND_2[1], 2: ROUNDS_1_AND_2[2], 3: AFTER_A_RETURN,
                   4: AFTER_A_RETURN}, {},
-                 _max_returned_with_round_4_raced, id="review-of-a-round-capped-at-a-return"),
+                 _marco_returned_with_round_4_raced, id="review-of-a-round-capped-at-a-return"),
 ]
 
 
@@ -667,15 +667,15 @@ async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
     tmp_path, case, statuses, attendance, pardons, before,
 ):
     """For each kind of change in Pro (a round's review, in order, at the division's last round,
-    after a later round is already final, after a return from an auto-sack set Max's total to 5,
-    and of a round raced before that return, whose row carries the cap; an amendment of round 2 that drops Lewis and Max
-    from its classification; a points amendment, with Max recorded as attending round 3 though he
+    after a later round is already final, after a return from an auto-sack set Marco's total to 5,
+    and of a round raced before that return, whose row carries the cap; an amendment of round 2 that drops Liam and Marco
+    from its classification; a points amendment, with Marco recorded as attending round 3 though he
     has no result there, whom a rebuild of round 3 would take over the limit; and the no-show
     penalty raised to 6), the warning is read first, then the change's own writes are made and
     attendance asked whom the change sanctions. The drivers the warning names as moved to Reserve
     or sacked, and the sanction for each, are exactly those. A points amendment's heading names
     the division, its panel carrying one warning for each; a review's does not. After the return,
-    round 3 takes Max to 7 and both name him sacked on 7, not the raw sum's 9; round 4's review
+    round 3 takes Marco to 7 and both name him sacked on 7, not the raw sum's 9; round 4's review
     holds him on 5, and neither names anybody."""
     db_path = await _league(tmp_path, statuses=statuses, attendance=attendance, pardons=pardons)
     if before is not None:
@@ -685,8 +685,8 @@ async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
 
     assert warned == owed
     if case == "review-after-a-return":
-        assert warned == {MAX: "AUTOSACK"}
-        assert "7 points, limit 6" in _line_of(lines, MAX)
+        assert warned == {MARCO: "AUTOSACK"}
+        assert "7 points, limit 6" in _line_of(lines, MARCO)
     elif case == "review-of-a-round-capped-at-a-return":
         assert lines == []
     named = len(lines) - 1
@@ -709,7 +709,7 @@ async def test_no_warning_while_attendance_is_off_or_no_threshold_is_set(
     tmp_path, attendance_on, autoreserve, autosack, round_3,
 ):
     """Round 3 of Pro is under review, round 4 still to race. With attendance off, or with
-    neither threshold set, though round 3 would take Lewis to 8 and Max to 10; or with both
+    neither threshold set, though round 3 would take Liam to 8 and Marco to 10; or with both
     racing round 3, so neither reaches a limit: the hook gives no warning lines at all."""
     db_path = await _league(
         tmp_path, statuses={1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},

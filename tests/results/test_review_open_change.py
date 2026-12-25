@@ -67,10 +67,10 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import (
     APPROVAL,
-    LEWIS,
-    LEWIS_PROFILE,
-    MAX,
-    MAX_PROFILE,
+    LIAM,
+    LIAM_PROFILE,
+    MARCO,
+    MARCO_PROFILE,
     PROMPT,
     ReviewLeague,
     block_queue,
@@ -123,7 +123,7 @@ async def _make_db(
 ) -> str:
     """Division 11 (Pro) of season 1, its round 3 at Silverstone with its submission channel open,
     a round of *round_format*.
-    Lewis (101) won each race session and Max (102) came second. Where *results_posted* is set, the
+    Liam (101) won each race session and Marco (102) came second. Where *results_posted* is set, the
     interim results went out before, as message 8800 in the results channel."""
     db_path = os.path.join(str(tmp_path), f"{name}.db")
     await run_migrations(db_path)
@@ -164,7 +164,7 @@ async def _make_db(
                 "standings_channel_id, reserves_in_standings) VALUES (?, ?, ?, 1)",
                 (DIVISION_ID, results_channel, standings_channel),
             )
-        for profile, driver in ((LEWIS_PROFILE, LEWIS), (MAX_PROFILE, MAX)):
+        for profile, driver in ((LIAM_PROFILE, LIAM), (MARCO_PROFILE, MARCO)):
             await db.execute(
                 "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
                 "VALUES (?, ?, 'ASSIGNED')",
@@ -181,7 +181,7 @@ async def _make_db(
             if not session_type.endswith("RACE"):
                 continue
             for position, (profile, driver, points) in enumerate(
-                ((LEWIS_PROFILE, LEWIS, 25), (MAX_PROFILE, MAX, 18)), start=1,
+                ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
             ):
                 await db.execute(
                     "INSERT INTO race_session_results (session_result_id, driver_user_id, "
@@ -414,7 +414,7 @@ async def test_the_standings_are_ordered_by_the_names_they_are_posted_under(tmp_
             "ORDER BY standing_position",
             (ROUND_ID,),
         )
-        assert [row[0] for row in await cursor.fetchall()] == [LEWIS, MAX]
+        assert [row[0] for row in await cursor.fetchall()] == [LIAM, MARCO]
 
 
 LATER_ROUND_ID = 22
@@ -422,9 +422,9 @@ LATER_STANDINGS = 8870
 
 
 async def _round_four_raced_and_posted(league: ReviewLeague) -> None:
-    """Round 4 of Pro at Spa raced and final before round 3's review opens: Max (102) won with 25
-    points and Lewis (101) came second with 15, its standings counting round 4 alone (Max 25,
-    Lewis 15) and posted as message 8870 in the standings channel; the league keeping only the
+    """Round 4 of Pro at Spa raced and final before round 3's review opens: Marco (102) won with 25
+    points and Liam (101) came second with 15, its standings counting round 4 alone (Marco 25,
+    Liam 15) and posted as message 8870 in the standings channel; the league keeping only the
     latest round's standings."""
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -443,7 +443,7 @@ async def _round_four_raced_and_posted(league: ReviewLeague) -> None:
             (LATER_ROUND_ID, DIVISION_ID),
         )
         for position, (profile, driver, points) in enumerate(
-            ((MAX_PROFILE, MAX, 25), (LEWIS_PROFILE, LEWIS, 15)), start=1,
+            ((MARCO_PROFILE, MARCO, 25), (LIAM_PROFILE, LIAM, 15)), start=1,
         ):
             await db.execute(
                 "INSERT INTO race_session_results (session_result_id, driver_user_id, "
@@ -469,9 +469,9 @@ async def _round_four_raced_and_posted(league: ReviewLeague) -> None:
 async def test_with_only_the_latest_kept_an_earlier_round_s_review_recomputes_the_latest_standings_it_posts(
     tmp_path
 ):
-    """Round 4 of Pro raced and posted (Max 25, Lewis 15) before round 3's results come in late,
-    the league keeping only the latest. Round 3's review opens (Lewis 25, Max 18): round 4's
-    standings are worked out again to count round 3 (Max 43, Lewis 40), and those are the
+    """Round 4 of Pro raced and posted (Marco 25, Liam 15) before round 3's results come in late,
+    the league keeping only the latest. Round 3's review opens (Liam 25, Marco 18): round 4's
+    standings are worked out again to count round 3 (Marco 43, Liam 40), and those are the
     standings posted, as round 4's, under its own number; round 3's own standings are not
     posted."""
     league = await _league(tmp_path, name="open_latest")
@@ -486,7 +486,7 @@ async def test_with_only_the_latest_kept_an_earlier_round_s_review_recomputes_th
             "WHERE round_id = ? ORDER BY standing_position",
             (LATER_ROUND_ID,),
         )
-        assert [tuple(row) for row in await cursor.fetchall()] == [(MAX, 43), (LEWIS, 40)]
+        assert [tuple(row) for row in await cursor.fetchall()] == [(MARCO, 43), (LIAM, 40)]
     posted = await get_standings_message_id(league.db_path, DIVISION_ID, LATER_ROUND_ID)
     content = league.channel(STANDINGS_CHANNEL).messages[posted].content
     assert "Pro Round 4 " in content
@@ -1242,7 +1242,7 @@ async def _ask_report_approval(league: ReviewLeague) -> None:
     await league.bot.change_queue.ask(
         "results.reports.approve",
         {"round_id": ROUND_ID, "division_id": DIVISION_ID,
-         "staged": [penalty(LEWIS).to_payload()], "pardons": [],
+         "staged": [penalty(LIAM).to_payload()], "pardons": [],
          "prompt_message_id": PROMPT, "approval_message_id": None},
         actor=tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="✅ Approve on round 3's penalty review",
@@ -1530,11 +1530,11 @@ async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_pat
 
 async def _ask_appeals_approval(league: ReviewLeague) -> None:
     """Approve on round 3's appeals review, pressed by the league manager Alex on the standing
-    appeals prompt: one upheld appeal, Lewis's 5-second penalty taken back. Not yet run."""
+    appeals prompt: one upheld appeal, Liam's 5-second penalty taken back. Not yet run."""
     await league.bot.change_queue.ask(
         "results.appeals.approve",
         {"round_id": ROUND_ID, "division_id": DIVISION_ID,
-         "staged": [penalty(LEWIS, seconds=-5).to_payload()],
+         "staged": [penalty(LIAM, seconds=-5).to_payload()],
          "appeals_prompt_message_id": OLD_APPEALS_PROMPT},
         actor=tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="✅ Approve on round 3's appeals review",

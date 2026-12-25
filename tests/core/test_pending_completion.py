@@ -145,18 +145,18 @@ async def test_a_season_with_no_division_is_not_pending_completion(tmp_path):
 # ── Leaving the ongoing stages with every division done ────────────────────────────
 #
 # The wind-down is a change on the queue (#439), asked here as the bot asks it and run through
-# the real queue on `pending_completion_league`'s season: both divisions finished, Lewis's
-# placement committed, and Max's and Charles's left uncommitted.
+# the real queue on `pending_completion_league`'s season: both divisions finished, Liam's
+# placement committed, and Marco's and Conor's left uncommitted.
 
 
 async def _wind_down_league(tmp_path, *, stage, signups_open=False):
-    from tests.support.season_league import CHARLES, MAX, pending_completion_league
+    from tests.support.season_league import CONOR, MARCO, pending_completion_league
 
     league = await pending_completion_league(tmp_path, stage=stage, signups_open=signups_open)
     await league.write(
         "UPDATE driver_season_assignments SET committed = 0 WHERE driver_profile_id IN "
         "(SELECT id FROM driver_profiles WHERE discord_user_id IN (?, ?))",
-        str(MAX), str(CHARLES),
+        str(MARCO), str(CONOR),
     )
     return league
 
@@ -194,7 +194,7 @@ async def _placements(league):
 async def test_a_season_whose_divisions_are_done_is_wound_down_to_pending_completion(tmp_path, stage):
     """No round is left to place anyone into: pending placements are turned down at once."""
     from tests.support.season_league import (
-        CHARLES, LEWIS, MAX, SIGNING_UP, driver_state, signing_up,
+        CONOR, LIAM, MARCO, SIGNING_UP, driver_state, signing_up,
     )
 
     league = await _wind_down_league(tmp_path, stage=stage)
@@ -204,14 +204,14 @@ async def test_a_season_whose_divisions_are_done_is_wound_down_to_pending_comple
 
     assert not league.errors, league.errors
     assert await _league_stage(league) == "PENDING_COMPLETION"
-    assert await driver_state(league, LEWIS) == "ASSIGNED"
-    for user_id in (MAX, CHARLES, SIGNING_UP):
+    assert await driver_state(league, LIAM) == "ASSIGNED"
+    for user_id in (MARCO, CONOR, SIGNING_UP):
         assert await driver_state(league, user_id) == "NOT_SIGNED_UP"
-    assert await _placements(league) == [(LEWIS, 1)]
+    assert await _placements(league) == [(LIAM, 1)]
     seats = await league.rows(
         "SELECT COUNT(*) AS n FROM team_seats WHERE driver_profile_id IN "
         "(SELECT id FROM driver_profiles WHERE discord_user_id IN (?, ?))",
-        str(MAX), str(CHARLES),
+        str(MARCO), str(CONOR),
     )
     assert seats[0]["n"] == 0
 
@@ -255,7 +255,7 @@ async def test_an_open_window_is_closed_before_the_pending_placements_are_turned
 async def test_a_season_with_a_division_still_running_is_not_wound_down(tmp_path):
     """Pro is still running, its last round not yet raced: the wind-down is not due, so nothing
     is asked and nobody's placement is touched."""
-    from tests.support.season_league import CHARLES, LEWIS, MAX, PRO, driver_state, round_id
+    from tests.support.season_league import CONOR, LIAM, MARCO, PRO, driver_state, round_id
 
     league = await _wind_down_league(tmp_path, stage="ONGOING_PLACEMENTS")
     await league.write("UPDATE divisions SET status = 'ACTIVE' WHERE id = ?", PRO)
@@ -264,8 +264,8 @@ async def test_a_season_with_a_division_still_running_is_not_wound_down(tmp_path
     assert await _wind_down(league) is None
 
     assert await _league_stage(league) == "ONGOING_PLACEMENTS"
-    assert await driver_state(league, MAX) == "ASSIGNED"
-    assert await _placements(league) == sorted([(LEWIS, 1), (MAX, 0), (CHARLES, 0)])
+    assert await driver_state(league, MARCO) == "ASSIGNED"
+    assert await _placements(league) == sorted([(LIAM, 1), (MARCO, 0), (CONOR, 0)])
 
 
 async def test_a_season_that_moves_on_meanwhile_is_not_made_pending_completion(tmp_path):
