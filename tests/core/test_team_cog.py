@@ -177,8 +177,8 @@ class TestTeamLineupSendsItsPictures:
         return TeamCog(bot), bot
 
     async def test_the_pictures_of_every_division_go_out_in_one_message(self, tmp_path):
-        """Two divisions, both drawn: the two pictures go out in one message, which names each
-        division in bold on a line of its own."""
+        """Two divisions, both drawn: the two pictures go out in one message, which carries
+        nothing else: each picture names its own division (#929)."""
         from tests.support.lineup_drawing import LineupDrawingStub
 
         divisions = [self._division(1, 1), self._division(2, 2)]
@@ -192,7 +192,8 @@ class TestTeamLineupSendsItsPictures:
         await _unwrap(cog.team_lineup)(cog, interaction, division=None, public=False)
 
         interaction.followup.send.assert_awaited_once()
-        assert interaction.followup.send.await_args.args[0] == "**Division 1**\n**Division 2**"
+        assert interaction.followup.send.await_args.args == ()
+        assert "content" not in interaction.followup.send.await_args.kwargs
         assert [each.filename for each in interaction.followup.send.await_args.kwargs["files"]] == [
             "lineup_template.png", "lineup_template.png"
         ]
