@@ -145,6 +145,11 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
     pytest.param(
         SCOPE_SEASON, False, {1: 8101}, [8101], id="season, Phase 1 out",
     ),
+    pytest.param(
+        SCOPE_SEASON, False, {4: 8104}, [8104], id="season, invalidation notice alone out",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
+    ),
 ])
 async def test_a_round_s_note_is_planned_at_cancellation_only_where_a_forecast_stands(
     tmp_path, scope, not_held, out, deleted,

@@ -1912,23 +1912,35 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
     assert "not done:" not in line
 
 
-@pytest.mark.parametrize("refused", [
-    pytest.param(False, id="deleted"), pytest.param(True, id="refused and discarded"),
+@pytest.mark.parametrize("refused, phase, what", [
+    pytest.param(False, 3, "Phase 3 forecast", id="deleted"),
+    pytest.param(True, 3, "Phase 3 forecast", id="refused and discarded"),
+    pytest.param(
+        False, 4, "invalidation notice", id="invalidation notice deleted",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
+    ),
+    pytest.param(
+        True, 4, "invalidation notice", id="invalidation notice refused and discarded",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
+    ),
 ])
 async def test_the_test_mode_clearing_still_deletes_a_finished_division_s_forecast(
-    tmp_path, refused,
+    tmp_path, refused, phase, what,
 ):
     """The season ongoing under test mode with weather on: Pro is still racing, its round 3's
-    Phase 1 forecast (8101) up, and Am has finished, its round 4's Phase 3 forecast (8203) still
-    up. The season is cancelled: Pro's forecast is deleted straight after Pro's note, and Am,
-    which is told nothing, has its forecast deleted by the clearing of the forecasts posted under
-    test mode. Or Discord refuses to delete Am's, and a league admin discards it: the season still
-    ends cancelled, and the forecast is named once, with its link, under Not everything could be
-    done in the reply and as not done in the closing line."""
+    Phase 1 forecast (8101) up, and Am has finished, its round 4's Phase 3 forecast, or the notice
+    that its forecasts no longer stand (8203), still up. The season is cancelled: Pro's forecast is
+    deleted straight after Pro's note, and Am, which is told nothing, has its forecast or notice
+    deleted by the clearing of the forecasts posted under test mode. Or Discord refuses to delete
+    Am's, and a league admin discards it: the season still ends cancelled, and the forecast is
+    named once, as the Phase 3 forecast or the invalidation notice, with its link, under Not
+    everything could be done in the reply and as not done in the closing line."""
     league = await ongoing_league(tmp_path, weather=True, test_mode=True)
     await _am_finished(league)
     await posted_forecast(league, R3, 1, 8101)
-    await posted_forecast(league, round_id(AM, 4), 3, 8203)
+    await posted_forecast(league, round_id(AM, 4), phase, 8203)
     if refused:
         league.undeletable.add(8203)
     interaction = await _asked(league)
@@ -1956,7 +1968,7 @@ async def test_the_test_mode_clearing_still_deletes_a_finished_division_s_foreca
         assert NOT_EVERYTHING not in told
         assert "not done:" not in line
         return
-    named = ("The Phase 3 forecast of round 4 could not be deleted: delete it by hand "
+    named = (f"The {what} of round 4 could not be deleted: delete it by hand "
              f"(https://discord.com/channels/{SERVER_ID}/{AM_CH.forecast}/8203).")
     assert _not_done(told) == [named]
     assert line.count(f"\n  not done: {_logged(named)}") == 1
