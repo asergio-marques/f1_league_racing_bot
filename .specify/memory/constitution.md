@@ -6501,8 +6501,8 @@ point:
   saying why.
 
 - **Configurable teams**: The bot ships no team but the Reserve team, and a league adds its own,
-  each carrying exactly 2 seats by default. A league manager MAY add a configurable team to the league's
-  default set and MAY change its names and its role through a single command, and a
+  each carrying exactly 2 seats by default. A league manager MAY add a configurable team to the
+  league's default set and MAY change its names and its role through a single command, and a
   league admin MAY remove one — a removed team taking its seats with it,
   and nothing putting it back — only while no season is live or while the live season is in
   **Configuration**. From the confirmation of a season's configuration to that season's end the
