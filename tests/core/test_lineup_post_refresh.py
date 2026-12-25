@@ -350,7 +350,6 @@ async def test_a_refused_lineup_picture_and_text_stop_the_lane(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the text lineup puts capitals before lower case")
 async def test_the_lineup_lists_each_team_and_its_drivers(tmp_path):
     """Pro's lineup as text, two drivers at "Red" and one at "blue", in lower case: one line per
     team naming its drivers, the teams alphabetically ignoring case, so blue first (#909)."""

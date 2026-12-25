@@ -67,7 +67,6 @@ def test_team_lineup_does_not_ask_for_missing_portraits():
 # ── The picture and the text agree on the order of the teams (#909) ───────
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the picture and the text list the teams in different orders")
 async def test_the_picture_and_the_text_list_the_teams_in_one_order(tmp_path):
     """Season 1 is active and its division Pro holds Merc, "Mercedes", made first, and Sauber,
     "Kick Sauber", a driver in each. The teams the lineup picture draws, the lines of the lineup

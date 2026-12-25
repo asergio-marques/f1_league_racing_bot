@@ -91,7 +91,6 @@ def _held(teams) -> dict[tuple[str, int], str | None]:
     }
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the seating is in the order the teams were made")
 async def test_the_seating_lists_regular_teams_first_with_every_seat(tmp_path):
     """Asked with no filter, the reader hands back "mastercard McLaren" and then "Scuderia
     Ferrari", alphabetically by full name ignoring case though Ferrari was made first (#909),

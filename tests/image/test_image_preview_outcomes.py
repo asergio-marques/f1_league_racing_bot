@@ -783,7 +783,6 @@ class TestStandingsPreview:
         assert "row_5_position_change_marker" not in spec.image_data
         assert "row_4_position_change_marker" in spec.image_data
 
-    @pytest.mark.xfail(strict=True, reason="#909: the invented standings take the teams in the order they were made")
     async def test_a_driver_is_absent_and_a_reserve_stands_in_for_one_round(
         self, bot, league, db_path
     ):
@@ -909,9 +908,6 @@ class TestStandingsPreview:
             pytest.param(
                 (9_100_001, 9_100_003), True, 1, ["Bluewave 1", "Redline 1"],
                 id="no-round-run",
-                marks=pytest.mark.xfail(
-                    strict=True, reason="#909: the invented standings take the teams in the order they were made"
-                ),
             ),
         ],
     )
@@ -1628,20 +1624,8 @@ class TestAttendancePreview:
         "case",
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
-            pytest.param(
-                "names-against-teams", id="names-against-teams",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#909: the invented attendance takes the teams in the order they were made",
-                ),
-            ),
-            pytest.param(
-                "named-teams-against-names", id="named-teams-against-names",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#909: the invented attendance takes the teams in the order they were made",
-                ),
-            ),
+            pytest.param("names-against-teams", id="names-against-teams"),
+            pytest.param("named-teams-against-names", id="named-teams-against-names"),
             pytest.param("reserve-against-name", id="reserve-against-name"),
         ],
     )
