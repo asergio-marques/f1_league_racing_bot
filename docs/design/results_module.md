@@ -847,7 +847,8 @@ appeals stage's `close` follows it and can be discarded; Cancel Amendment has no
 too, and answers no press: it holds no reply, and the refusal said in the channel is what goes. Its
 hook takes the line from its own payload (`told`), which `judge`'s refusal and stage one's put
 there and `end_amendment` carries. The deletion is its last job, and nothing is told while the
-channel stands.
+channel stands. What the line says, and when, is the results specification's ("Amending a submitted
+session").
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
