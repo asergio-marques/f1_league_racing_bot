@@ -203,12 +203,17 @@ async def _notice_stands_beside(db: aiosqlite.Connection, rnd: Round) -> bool:
 
 async def _notice_stands_alone(db: aiosqlite.Connection, round_id: int) -> bool:
     """Whether the invalidation notice is up with no forecast of the round beside it: an earlier
-    amendment's, no updated forecast being out yet."""
+    amendment's, no updated forecast being out yet. A record of a phase no longer drawn is no
+    forecast beside it: that forecast was withdrawn, and a league admin discarded its
+    deletion."""
     cursor = await db.execute(
         "SELECT phase_number FROM forecast_messages WHERE round_id = ?", (round_id,)
     )
     standing = {int(row["phase_number"]) for row in await cursor.fetchall()}
-    return INVALIDATION_NOTICE in standing and not standing & {1, 2, 3}
+    drawn: Mapping[int, bool] = (await phases_drawn_on(db, [round_id])).get(round_id, {})
+    return INVALIDATION_NOTICE in standing and not any(
+        number in standing and drawn.get(number, False) for number in (1, 2, 3)
+    )
 
 
 async def round_armed(

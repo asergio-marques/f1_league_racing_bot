@@ -856,6 +856,27 @@ async def test_no_second_invalidation_notice_is_posted_where_nothing_new_was_wit
     assert await _forecasts(league) == standing
 
 
+async def test_a_withdrawn_forecast_left_recorded_does_not_stop_the_notice_being_replaced(
+    tmp_path,
+):
+    """Weather on; Pro's round 3 has an earlier amendment's notice (message 8004) standing, and
+    still the record of the phase 1 forecast (message 8001) that amendment withdrew, a league
+    admin having discarded its deletion, so that phase 1 is not performed. It is moved to Suzuka.
+    A new notice is posted and then 8004 deleted; the record of 8001 is left as it is."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await posted_forecast(league, R3, 4, 8004)
+    await posted_forecast(league, R3, 1, 8001)
+    await league.write("UPDATE rounds SET phase1_done = 0 WHERE id = ?", R3)
+    await _amended(league, track=SUZUKA)
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    [(kind, notice), deleted] = _forecast_events(league)
+    assert kind == "send" and deleted == ("delete", 8004)
+    assert await _forecasts(league) == {1: 8001, 4: notice}
+
+
 @pytest.mark.parametrize("which, job, name", [
     pytest.param("replaced", "delete_forecast_part",
                  "deleting the earlier invalidation notice of **Pro**",
