@@ -210,7 +210,7 @@ class PlacementService:
         """
         cursor = await db.execute(
             """
-            SELECT ti.is_reserve FROM team_instances ti
+            SELECT ti.is_reserve, ti.full_name FROM team_instances ti
             WHERE ti.division_id = ? AND ti.name = ?
             """,
             (division_id, team_name),
@@ -239,7 +239,7 @@ class PlacementService:
         if seat_row is not None:
             return seat_row["id"], is_reserve
         if not is_reserve:
-            raise Refused(f"**{team_name}** in this division has no available seats.")
+            raise Refused(f"**{ti_row['full_name']}** in this division has no available seats.")
         return None, is_reserve
 
     @staticmethod
@@ -753,7 +753,8 @@ class PlacementService:
                     raise Refused(f"Driver is already assigned to a team in **{name}**.")
                 free = await self._free_seats_on(db, division_id, team_name)
                 if free is not None and seats_taken.get((division_id, team_name), 0) >= free:
-                    raise Refused(f"**{team_name}** in this division has no available seats.")
+                    full_name = await self._team_full_name(db, division_id, team_name)
+                    raise Refused(f"**{full_name}** in this division has no available seats.")
             except Refused as refusal:
                 faults.append(f"Line {line['line']}: {refusal}")
                 continue
