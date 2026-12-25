@@ -1,6 +1,28 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-25 — v14.30.0 → v14.31.0: MINOR — a second amendment replaces a standing invalidation notice, and the notice comes down (issue #917)]
+  Version change    : 14.30.0 → 14.31.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-23 and
+                      2026-12-25 on #917 add one case in which an invalidation notice is posted
+                      with no phase withdrawn, and say what it may promise and when it is deleted.
+                      No principle is added or removed.
+
+  Modified sections :
+    - Principle IV, Amendment invalidation: a round amended again while an earlier notice stands
+      and no forecast does has the notice replaced, the new one posted first; the notice promises
+      an updated forecast only where one will follow, and is deleted once that forecast is posted
+      or the round is cancelled.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+  Templates checked : .specify/templates/*.md name no invalidation notice — no change needed.
+  Documents to follow: the weather and core specifications, the README, the guides and the design
+                      files, on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-22 — v14.29.0 → v14.30.0: MINOR — a Reserve team with no role means the league runs without reserves (issue #746)]
   Version change    : 14.29.0 → 14.30.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-11-29 and
@@ -6136,8 +6158,12 @@ round always stood at its amended moment.
 - A phase that would have been performed but never was MUST be executed immediately.
 
 The bot MUST post an invalidation notice to the division channel where any phase has been
-withdrawn, and MUST NOT post one where none has — the forecast the division holds being, in
-that case, still the one that stands. The division holds the latest phase that stands.
+withdrawn. Where none has, it MUST NOT post one, the forecast the division holds being still the
+one that stands, save where the round is amended again while an earlier invalidation notice
+stands and no forecast of the round does: a new notice then MUST replace the earlier one, posted
+first and the earlier one deleted after. The notice MUST promise an updated forecast only where
+one will follow, and MUST be deleted once the updated forecast is posted or the round is
+cancelled. The division holds the latest phase that stands.
 
 Every path that arms a phase or judges whether its horizon has passed MUST use the league's own
 configured horizons, not the packaged defaults. This governs the arming of a season's phases at
@@ -9579,4 +9605,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.30.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-22
+**Version**: 14.31.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-25
