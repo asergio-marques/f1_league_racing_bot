@@ -727,8 +727,6 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
 
 
 @pytest.mark.parametrize("occasion", ["opening", "final"])
-@pytest.mark.xfail(strict=True, reason="#930: an opening or final sheet posted as text for want of "
-                                       "Inkscape still names a command that does not post it again")
 async def test_a_season_sheet_posted_as_text_for_want_of_inkscape_names_no_command(
     tmp_path, monkeypatch, occasion,
 ):
