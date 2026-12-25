@@ -877,10 +877,10 @@ _FL_JUDGED_LAST = "#975: the `FL:` line is judged only once all else is right"
 async def test_the_fl_line_s_mistake_is_listed_last_among_the_others(
     tmp_path, monkeypatch, paste, mistakes,
 ):
-    """Round 3's qualifying is saved; the admin then pastes a race whose `FL:` line is mistaken
-    and which has another mistake: a driver (999) from outside the division, a row short of a
-    field, or a driver listed twice. The one refusal gives every mistake, the `FL:` line's last. A
-    driver not found is not called missing while a row cannot be read, one listed twice has a lap
+    """Round 3's qualifying is saved; the admin then pastes a race carrying an `FL:` line,
+    in most cases beside another mistake: a driver (999) from outside the division, a row short of
+    a field, or a driver listed twice. The one refusal gives every mistake, the `FL:` line's last.
+    A driver not found is not called missing while a row cannot be read, one listed twice has a lap
     where either row does, and the `FL:` line pasted alone is told only that there are no
     results."""
     league = await _paste_league(tmp_path, monkeypatch)
