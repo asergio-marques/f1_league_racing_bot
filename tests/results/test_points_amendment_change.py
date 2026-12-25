@@ -673,7 +673,6 @@ def _told(panel: Any) -> list[str]:
     return [str(call.args[0]) for call in panel.interaction.followup.send.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a review is not refused while an approval is in hand")
 @pytest.mark.parametrize("state", ["waiting", "names", "post", "close"])
 async def test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_job(
     tmp_path, state,
@@ -701,7 +700,6 @@ async def test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_
     assert (await points_state(league))["points"] == APPROVED_TABLE
 
 
-@pytest.mark.xfail(strict=True, reason="#922: a review is not refused while an approval is in hand")
 async def test_an_approval_pressed_while_another_review_is_drawn_refuses_that_review(tmp_path):
     """Admin's review is open when Sam (user 78) runs `/results amend review`, and Admin presses
     Approve while Sam's is still being drawn: Sam's is refused naming the job the approval waits

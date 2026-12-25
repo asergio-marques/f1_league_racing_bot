@@ -110,6 +110,7 @@ from leaguebot.results.services.standings.standings_service import cascade_recom
 
 __all__ = [
     "KIND",
+    "already_approving_refusal",
     "approval_in_hand",
     "held_text",
     "points_amendment_change",
@@ -194,6 +195,15 @@ async def approval_in_hand(
     return None
 
 
+def already_approving_refusal(job: int) -> str:
+    """What a second approval, and `/results amend review`, are told while the season's approval is
+    in hand, naming the job it waits on (not named where only its close is left, *job* 0)."""
+    return (
+        f"⏳ This points amendment is already being approved{_job(job)}. If it has stopped, "
+        "press Retry or Discard on its notice in the log channel."
+    )
+
+
 def staging_refusal(season_number: int, job: int) -> str:
     """What a command that stages points changes is told while the season's approval is in hand,
     naming the job it waits on (not named where only its close is left, *job* 0)."""
@@ -274,10 +284,7 @@ def points_amendment_change(
 
         job = await approval_in_hand(db_path, season_id, excluding=ctx.change_id)
         if job is not None:
-            return Verdict.refuse(
-                f"⏳ This points amendment is already being approved{_job(job)}. If it has "
-                "stopped, press Retry or Discard on its notice in the log channel."
-            )
+            return Verdict.refuse(already_approving_refusal(job))
 
         state = await get_amendment_state(db_path, season_id)
         if state is None or not state.amendment_active:
