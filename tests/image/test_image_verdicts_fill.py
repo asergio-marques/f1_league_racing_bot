@@ -199,25 +199,21 @@ def test_a_mystery_round_reads_mystery_grand_prix():
 
 def test_a_league_that_collects_no_nationality_removes_the_flag_quietly():
     """XIV.4's configured absence: nothing has degraded, so nothing is reported."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_flag_fields  # noqa: PLC0415
-
     drawing = _penalty(driver_nationality=None, nationality_collected=False)
     spec = build_fill_spec(drawing, _root())
 
     assert "driver_flag" in spec.remove
-    assert suppressed_flag_fields(drawing) == {"driver_flag"}
+    assert _reported_empty(spec) == []
 
 
 def test_the_switch_beats_a_nationality_the_driver_already_stated():
     """The switch is read before the value, so no driver keeps a flag the others lost."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_flag_fields  # noqa: PLC0415
-
     drawing = _penalty(driver_nationality="British", nationality_collected=False)
     spec = build_fill_spec(drawing, _root())
 
     assert "driver_flag" not in spec.image_data
     assert "driver_flag" in spec.remove
-    assert suppressed_flag_fields(drawing) == {"driver_flag"}
+    assert _reported_empty(spec) == []
 
 
 def test_a_driver_who_stated_none_removes_the_flag_loudly():
@@ -230,13 +226,11 @@ def test_a_driver_who_stated_none_removes_the_flag_loudly():
 
 def test_a_sanction_names_no_team_so_its_image_removal_is_quiet():
     """Nothing degraded: this kind of verdict has no team, and the graphic says so."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_team_fields  # noqa: PLC0415
-
     drawing = _sanction()
     spec = build_fill_spec(drawing, _root())
 
     assert "team_image" in spec.remove
-    assert suppressed_team_fields(drawing) == {"team_image"}
+    assert "team_image" not in _reported_empty(spec)
 
 
 # ── A template declaring less than the full set ───────────────────────────

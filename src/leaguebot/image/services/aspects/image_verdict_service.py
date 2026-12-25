@@ -182,33 +182,6 @@ class VerdictDrawing:
         return self.team_slug_source or self.team_name
 
 
-def suppressed_flag_fields(drawing: VerdictDrawing) -> set[str]:
-    """The flag field, where its absence is one the league configured (XIV.4).
-
-    A league that switched nationality collection off draws no flag and is told nothing;
-    reporting a setting back to the person who chose it, on every verdict, would bury the
-    notices that mean something. A league that *does* collect nationality and holds none
-    for this driver has an ordinary emptied optional field, and is told.
-    """
-    if drawing.nationality_collected:
-        return set()
-    # Every driver's flag goes when the switch is off, including one who stated a
-    # nationality before it was turned off — so every one of those removals is configured,
-    # and none of them is reported.
-    return {"driver_flag"}
-
-
-def suppressed_team_fields(drawing: VerdictDrawing) -> set[str]:
-    """The team image, where the kind of verdict names no team at all.
-
-    Nothing has degraded: an attendance sanction has no team, and the graphic draws exactly
-    that. This is the determined-empty of XIV.3 rather than a value that went missing.
-    """
-    if drawing.names_a_team:
-        return set()
-    return {"team_image"}
-
-
 # ── The fill spec ─────────────────────────────────────────────────────────
 
 

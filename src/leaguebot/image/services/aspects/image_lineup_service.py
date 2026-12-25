@@ -113,10 +113,6 @@ class LineupDrawing:
     #: ``reserve_group`` in its entirety (FR-004).
     reserve: LineupTeam | None = None
 
-    #: False where the league has switched nationality collection off at its source. A
-    #: lineup with no flags at all is then exactly what was configured, and raises nothing.
-    nationality_collected: bool = True
-
 
 # ── 1. Resolution ─────────────────────────────────────────────────────────
 
@@ -234,7 +230,6 @@ def resolve_drawing(
         season_number=None if season_number is None else str(season_number),
         teams=resolved,
         reserve=reserve,
-        nationality_collected=nationality_collected,
     )
 
 
@@ -471,35 +466,3 @@ def build_fill_spec(
     if asset_directories:
         spec.asset_directories = dict(asset_directories)
     return spec
-
-
-# ── 3. Verification against a division, and against a stand-in ────────────
-
-
-def suppressed_flag_fields(drawing: LineupDrawing) -> set[str]:
-    """Flag fields removed for an absence the league configured (FR-009).
-
-    Where nationality collection is switched off at its source, the removal is exactly
-    what the league asked for and raises no notice — reporting a setting back to the
-    person who chose it, once per driver, on every render, would bury the notices that
-    mean something (Constitution XIV.4, v4.3.0).
-    """
-    if drawing.nationality_collected:
-        return set()
-
-    fields: set[str] = set()
-    for team in drawing.teams:
-        # Positional, as the fill draws them. A block smaller than the team's configured
-        # seats sheds the *unoccupied* ones, so an occupied seat can sit at a lower
-        # position than its seat number — the enumeration below, and never the number.
-        for position, seat in enumerate(team.seats, start=1):
-            if seat.occupied and seat.flag_datum is None:
-                fields.add(
-                    f"{_TEAM_PREFIX}_{team.ordinal}_{_SEAT_PREFIX}_{position}_flag"
-                )
-    if drawing.reserve is not None:
-        occupied = [seat for seat in drawing.reserve.seats if seat.occupied]
-        for position, seat in enumerate(occupied, start=1):
-            if seat.flag_datum is None:
-                fields.add(f"{RESERVE_KEY}_{_SEAT_PREFIX}_{position}_flag")
-    return fields
