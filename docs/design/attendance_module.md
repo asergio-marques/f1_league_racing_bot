@@ -783,9 +783,10 @@ are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture al
 never differ. When a mark stands and when it drops is the attendance specification's, "Updating
 attendance sheets"; the design point is that the rule is read off the seats at posting and is not
 stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only the sheet
-posted with the sanction could mark. *Rejected:* a record of each team seat held at each round, for
-a rule that needs only the seats now. The price is the hand-removal case the same section accepts,
-which a seat history would be needed to tell apart.
+posted with the sanction could mark. *Rejected:* reading the lineup core records for each round
+(`core.md`, "Core's tables") for a rule that needs only the seats now: that record is for judging
+results, and the sheet's marks do not read it. The price is the hand-removal case the same section
+accepts, which a history of seats would be needed to tell apart.
 
 ---
 
