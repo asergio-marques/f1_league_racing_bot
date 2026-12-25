@@ -229,7 +229,7 @@ class AssignBulkModal(LeagueModal, title="Assign drivers in bulk"):
     entries: discord.ui.TextInput = discord.ui.TextInput(
         label="<@driver>, division, team — one per line",
         style=discord.TextStyle.paragraph,
-        placeholder="<@123456789012345678>, Pro, McLaren\n<@234567890123456789>, Am, Williams",
+        placeholder="<@123456789012345678>, Pro, GLF\n<@234567890123456789>, Am, KLO",
         required=True,
         max_length=4000,
     )

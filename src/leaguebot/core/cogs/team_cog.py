@@ -656,10 +656,10 @@ class _TeamAddModal(LeagueModal, title="Add a team"):
         super().__init__()
         self._cog = cog
         self.shorthand: discord.ui.TextInput = discord.ui.TextInput(
-            placeholder="RBR", min_length=1, max_length=SHORTHAND_MAX,
+            placeholder="IND", min_length=1, max_length=SHORTHAND_MAX,
         )
         self.full_name: discord.ui.TextInput = discord.ui.TextInput(
-            placeholder="Oracle Red Bull Racing", min_length=1, max_length=FULL_NAME_MAX,
+            placeholder="India Motorsport", min_length=1, max_length=FULL_NAME_MAX,
         )
         self.role: discord.ui.RoleSelect = discord.ui.RoleSelect(
             placeholder="The team's role", required=True,
