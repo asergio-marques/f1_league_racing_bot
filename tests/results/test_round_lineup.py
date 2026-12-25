@@ -602,6 +602,17 @@ async def _opened_early(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     return league
 
 
+async def _opened_early_and_its_track_amended(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
+    """The track alone, which `/round amend` changes only while the round's moment is to come."""
+    league = await _opened_early(tmp_path, monkeypatch)
+    assert await amend_round(league, "Pro", 3, track="Hungaroring") is not None
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is None
+    [row] = await league.rows("SELECT track_name, status FROM rounds WHERE id = ?", ROUND_3)
+    assert (row["track_name"], row["status"]) == ("Hungaroring", "AWAITING_RESULTS")
+    return league
+
+
 async def _its_review_opened(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
@@ -613,13 +624,17 @@ async def _its_review_opened(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
 @pytest.mark.parametrize("before", [
     pytest.param(_started, id="never moved, its job fired again"),
     pytest.param(_opened_early, id="opened before its start by the advance"),
+    pytest.param(_opened_early_and_its_track_amended,
+                 id="opened early, its track alone then amended"),
     pytest.param(_its_review_opened, id="postponed, its last session in before the new start"),
 ])
 async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     tmp_path, monkeypatch, before: Any,
 ):
     """Round 3 has started, and was either never moved; or opened a week before its start, as
-    `/test-mode advance` opens one; or moved a week on and its last session entered before then. Max is then sacked and Oscar seated at RBR, the week passes, and the
+    `/test-mode advance` opens one; or opened so and its track alone then changed with
+    `/round amend`, which arms its `results` job again; or moved a week on and its last session
+    entered before then. Max is then sacked and Oscar seated at RBR, the week passes, and the
     round's `results` job fires. No lineup is asked of the queue, and the round keeps the one it
     started with."""
     league = await before(tmp_path, monkeypatch)
