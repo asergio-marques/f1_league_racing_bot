@@ -670,14 +670,12 @@ Two of the nine *add* a picture rather than replacing anything, so switching the
 > same phrase — they belong to the results and attendance modules, and the pictures are only how
 > they are dressed.
 >
-> A cancellation before any round is raced draws the opening classification again, and one before
-> any round is scored the opening sheet, with the cancelled rounds veiled, and deletes the earlier
-> one.
->
-> Neither replaces anything on the standings side, so `/results standings sync` leaves both alone.
-> On the attendance side the opening sheet replaces the previous one as usual, but the **final sheet
-> is posted beside the last round's and both stay** — the one place the module leaves two sheets in
-> a channel on purpose.
+> `/results standings sync` leaves both standings pairs alone, and neither replaces anything on the
+> standings side, with one exception: a cancellation before any round is raced draws the opening
+> classification again, with the cancelled rounds veiled, and deletes the earlier one. On the
+> attendance side the opening sheet replaces the previous one as usual, and a cancellation before
+> any round is scored draws it again in the same way, but the **final sheet is posted beside the
+> last round's and both stay** — the one place the module leaves two sheets in a channel on purpose.
 
 > **A picture Discord refuses is handled by what it is.** A refused calendar, attendance sheet or forecast picture stops the change queue, and the next try posts its text. A refused lineup, results table or standings picture, the opening and final classifications included, is replaced by its text in the same try, and nothing stops; the log channel records that the picture was refused, with Discord's reason. In every case the new message is posted before the old one is deleted. For a calendar, a lineup, an attendance sheet, a results table or a forecast, that deletion is a job of its own on the change queue; a standings picture's replaced messages are deleted by a job of their own too, one per picture, after the new one: a deletion Discord refuses stops the queue, the old picture standing meanwhile, and one a league admin discards is named in the log for you to delete by hand. The season review's pictures are posted on the queue as well, after a notice that the graphics are being drawn; a picture that will not draw stops nothing, but the review then posts no approval question and tells you privately which picture failed.
 
