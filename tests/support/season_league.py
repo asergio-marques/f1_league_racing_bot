@@ -1135,6 +1135,49 @@ async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
     league.channel(channels.attendance).seed(SHEET_POSTED[division], "attendance sheet")
 
 
+#: Each division's opening classification, the drivers' picture then the constructors', as
+#: `opening_posts_up` leaves it.
+OPENING_POSTED = {PRO: (9103, 9104), AM: (9203, 9204)}
+
+
+async def opening_posts_up(league: SeasonLeague, division: int = PRO) -> None:
+    """No round of *division* is raced yet, and the opening posts its approval made still stand:
+    its rounds 1 and 2 are yet to run, its opening classification stands in its standings channel
+    as the two pictures `OPENING_POSTED[division]`, and its opening attendance sheet in its
+    attendance channel as `SHEET_POSTED[division]`, recorded as its live sheet. A cancellation
+    posts both again (#930)."""
+    from leaguebot.core.models.classification_occasion import ClassificationOccasion
+    from leaguebot.results.services.publishing.results_post_service import (
+        STANDINGS_CONSTRUCTORS,
+        STANDINGS_DRIVERS,
+        set_classification_message_id_on,
+    )
+
+    channels = DIVISIONS[division][3]
+    async with get_connection(league.db_path) as db:
+        for number in (1, 2):
+            when = league.clock.now + timedelta(days=10 * number)
+            await db.execute(
+                "UPDATE rounds SET status = 'NOT_RUN', scheduled_at = ? WHERE id = ?",
+                (when.astimezone(timezone.utc).isoformat(), round_id(division, number)),
+            )
+        for championship, message_id in zip(
+            (STANDINGS_DRIVERS, STANDINGS_CONSTRUCTORS), OPENING_POSTED[division]
+        ):
+            await set_classification_message_id_on(
+                db, division, ClassificationOccasion.SEASON_OPENING, message_id, championship,
+                message_ids=f"[{message_id}]", channel_id=channels.standings,
+            )
+        await db.execute(
+            "UPDATE attendance_division_config SET attendance_message_id = ? "
+            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+        )
+        await db.commit()
+    for message_id in OPENING_POSTED[division]:
+        league.channel(channels.standings).seed(message_id, "opening classification")
+    league.channel(channels.attendance).seed(SHEET_POSTED[division], "opening attendance sheet")
+
+
 def removed_jobs(rid: int) -> list[str]:
     """The jobs `ongoing_league`'s round jobs' double says it removed of round *rid*: its results
     submission and its two clean-ups, as a cancellation's removal of its timed work gives them."""
