@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Iterable, Mapping
 
-from leaguebot.image.models.image_constants import TEMPLATE_COLUMNS
+from leaguebot.image.models.image_constants import TEMPLATE_COLUMNS, template_words
 from leaguebot.image.models.image_module import DrawingRefused
 
 
@@ -2086,8 +2086,8 @@ def row_capacity_problem(template_key: str, root, would_hold: int) -> str | None
     if would_hold <= capacity:
         return None
     return (
-        f"the division would hold {would_hold} drivers but the configured "
-        f"`{template_key}` declares {capacity} row(s)"
+        f"the division would hold {would_hold} drivers but "
+        f"{template_words(template_key)} declares {capacity} row(s)"
     )
 
 

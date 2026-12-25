@@ -171,7 +171,7 @@ async def test_drivers_past_the_rows_are_a_problem(tmp_path):
     answer = await _drawing(template).standings_capacity_problem(3)
 
     assert (answer.problem, answer.remedy) == (
-        "the division would hold 3 drivers but the configured `standings_drivers_template` "
+        "the division would hold 3 drivers but the drivers' standings template "
         "declares 2 row(s)",
         REMEDY,
     )
@@ -210,7 +210,7 @@ async def test_a_race_placement_past_the_rows_is_refused_through_guard_assign(tm
         await _assign(db_path, season_id, division_id, ORDINARY, _drawing(template))
 
     assert str(refused.value) == (
-        "the division would hold 3 drivers but the configured `standings_drivers_template` "
+        "the division would hold 3 drivers but the drivers' standings template "
         "declares 2 row(s). The driver was **not** assigned. Enlarge the template, or the "
         "standings would silently drop a driver."
     )

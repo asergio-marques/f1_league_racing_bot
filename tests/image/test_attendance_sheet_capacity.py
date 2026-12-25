@@ -150,7 +150,7 @@ async def test_drivers_past_the_rows_are_a_problem(tmp_path):
     answer = await _drawing(template).sheet_capacity_problem(3)
 
     assert (answer.problem, answer.remedy) == (
-        "the division would hold 3 drivers but the configured `attendance_template` "
+        "the division would hold 3 drivers but the attendance sheet template "
         "declares 2 row(s)",
         REMEDY,
     )
@@ -195,7 +195,7 @@ async def test_a_reserve_placement_past_the_rows_is_refused_through_guard_assign
         )
 
     assert str(refused.value) == (
-        "the division would hold 3 drivers but the configured `attendance_template` declares "
+        "the division would hold 3 drivers but the attendance sheet template declares "
         "2 row(s). The driver was **not** assigned. Enlarge the template, or the sheet would "
         "silently drop a driver."
     )
