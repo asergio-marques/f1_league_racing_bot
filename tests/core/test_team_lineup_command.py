@@ -352,11 +352,11 @@ async def test_a_rejected_graphic_refuses_rather_than_falling_back(tmp_path, bef
 @pytest.mark.parametrize("public", [False, True], ids=["private", "public"])
 async def test_a_drawn_lineup_is_sent_as_files(tmp_path, public):
     """The league draws its lineup, and Division 1's lineup is drawn, with no notice. The manager
-    is sent the picture in place of the text, under the division's name in bold, seen by them
-    alone unless they asked for it publicly, and nothing besides it; the picture is handed back to
-    the drawing to release once sent, its file already closed, so that the release can remove it;
-    and the command itself posts nothing to the log channel, the drawing being the one to report
-    a picture's notices there."""
+    is sent the picture in place of the text, with no text above it, not even the division's name,
+    which the picture carries (#929), seen by them alone unless they asked for it publicly, and
+    nothing besides it; the picture is handed back to the drawing to release once sent, its file
+    already closed, so that the release can remove it; and the command itself posts nothing to the
+    log channel, the drawing being the one to report a picture's notices there."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     drawing = LineupDrawingStub(picture=png)
@@ -375,7 +375,7 @@ async def test_a_drawn_lineup_is_sent_as_files(tmp_path, public):
     await _lineup(cog, interaction, public=public)
 
     [call] = interaction.followup.send.await_args_list
-    assert call.args[0] == "**Division 1**"
+    assert call.args == () and "content" not in call.kwargs
     assert [each.filename for each in call.kwargs["files"]] == ["lineup.png"]
     assert call.kwargs["ephemeral"] is (not public)
     assert "Seat 1" not in _sent(interaction)
@@ -414,9 +414,10 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     flag standing in for Zara's, which the drawing reported to the log channel and hands back
     grouped under its kind's heading, naming its field. Asked for
     privately or publicly, the manager is sent the picture as asked, and the picture's post
-    carries neither the notice nor a link; the manager is also sent, seen by them alone whatever
-    `public` says, one follow-up listing the notice, grouped as it came, under "Image notices",
-    labelled as the log line names the picture (`lineup — Division 1`) and linked to the log channel's message holding it
+    carries no text at all, so neither the notice nor a link; the manager is also sent, seen by them
+    alone whatever `public` says, one follow-up listing the notice, grouped as it came, under "Image
+    notices", labelled as the log line names the picture (`lineup — Division 1`) and linked to the
+    log channel's message holding it
     (image spec, Lineup; Constitution XIV.4: no notice in a channel the drivers read). Where
     Division 2 is then refused (the template is missing a field), no picture is sent, and the
     manager is told the refusal and, seen by them alone, the notice already logged, linked. Asked
@@ -480,9 +481,8 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     if not linked:
         assert not any("see them in the log" in _content(call) for call in calls), calls
     [picture] = pictures
-    assert picture.args[0] == "**Division 1**"
+    assert picture.args == () and "content" not in picture.kwargs
     assert picture.kwargs["ephemeral"] is (asked != "public")
-    assert _NOTICE not in picture.args[0] and "see them in the log" not in picture.args[0]
 
 
 @pytest.mark.parametrize("refused", [False, True], ids=["both_drawn", "division_2_refused"])
@@ -537,9 +537,9 @@ async def test_a_notices_section_over_the_message_limit_is_sent_in_parts(tmp_pat
         assert f"([see them in the log]({links[division]}))" in told
         for notice in notices[division][1:]:
             assert notice in told
-    assert [str(call.args[0]) for call in calls if str(call.args[0]) == refusal] == (
-        [refusal] if refused else []
-    )
+    # The pictures' own message has no text to read.
+    texts = [str(call.args[0]) for call in calls if "files" not in call.kwargs]
+    assert [text for text in texts if text == refusal] == ([refusal] if refused else [])
 
 
 async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):

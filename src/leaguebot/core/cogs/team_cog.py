@@ -507,10 +507,8 @@ class TeamCog(commands.Cog):
                         for path in lineups.paths
                     ]
                     try:
-                        text = "\n".join(f"**{div.name}**" for div in all_divisions)
-                        await interaction.followup.send(
-                            text, files=files, ephemeral=not public
-                        )
+                        # No text: each picture names its own division.
+                        await interaction.followup.send(files=files, ephemeral=not public)
                         acknowledgement.sent()
                         await self._tell_notices(interaction, section)
                         return
