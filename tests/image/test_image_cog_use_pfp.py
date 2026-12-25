@@ -63,10 +63,10 @@ STORED_AT_RESTART = (
     "the next time the bot starts with the image module on, or when the module is next switched "
     "on."
 )
-#: The two lines beneath a cancel or a lapse of the confirmation.
+#: The line beneath a cancel or a lapse of the confirmation.
 ENDED = (
-    "\n  Daily driver-portrait updates are unchanged."
-    "\n  Run `/images use-pfp daily-toggle` again to enable them."
+    "\n  Nothing was done from this confirmation. "
+    "Run `/images use-pfp daily-toggle` again if it is still needed."
 )
 #: The confirmation's two buttons: its act, and the shared "Keep it" (#830).
 ENABLE = "\u23f0 Enable daily updates"
@@ -74,10 +74,10 @@ KEEP = "Keep it"
 #: What the confirmation itself reads once answered or lapsed, its buttons gone (#750); kept,
 #: the shared panel's kept line (#830).
 CONFIRMED = "✅ Confirmed. The outcome follows."
-KEPT = "\u21a9\ufe0f Kept. Daily driver-portrait updates are unchanged."
+KEPT = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
 LAPSED = (
-    "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
-    "Run `/images use-pfp daily-toggle` again to enable them."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/images use-pfp daily-toggle` again if it is still needed."
 )
 #: The log channel's line where Discord would not let the confirmation's buttons be removed.
 BUTTONS_LEFT = (
@@ -421,9 +421,12 @@ def _http_error() -> discord.HTTPException:
     return discord.HTTPException(MagicMock(status=500, reason="Server Error"), "gone")
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     """Race Control presses "Keep it" on the confirmation for 19:00: one cancel line records it,
-    and the confirmation itself reads "↩️ Kept. Daily driver-portrait updates are unchanged."
+    and the confirmation itself reads "↩️ Kept. Nothing was done from this confirmation."
     with no buttons, no separate reply sent (#750, #830)."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
@@ -438,11 +441,14 @@ async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     assert view.is_finished()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_down(tmp_path):
     """Race Control submits 19:00 and answers nothing until the confirmation lapses: one lapse
-    line records it as started by Race Control, its two lines beneath, and the form's own reply
-    itself reads "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. Run
-    `/images use-pfp daily-toggle` again to enable them." with no buttons (#750). The confirmation
+    line records it as started by Race Control, its line beneath, and the form's own reply
+    itself reads "⏱️ This confirmation lapsed. Nothing was done from it. Run `/images use-pfp
+    daily-toggle` again if it is still needed." with no buttons (#750). The confirmation
     noted itself open on the queue as it was posted, so that a stop while it stood would have the
     next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     cog, league = await _league(tmp_path, use_pfp=True)
