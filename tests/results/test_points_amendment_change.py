@@ -28,14 +28,18 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.points.amendment_mode_service import get_amendment_state
 from tests.support.change_queue import (
     acknowledgement,
+    assert_only_the_newer_stands,
     change_rows,
     discard_job,
     http_error,
+    panel_closings,
     restart_queue,
     retry_job,
     run_queue,
+    settle_background,
     step_rows,
     stopped_job,
+    tier_member,
     updated_reply,
 )
 from tests.support.points_league import (
@@ -57,6 +61,7 @@ from tests.support.points_league import (
     LEWIS,
     LEWIS_PROFILE,
     NOW,
+    ask_approval,
     audit_rows,
     old_results,
     old_standings,
@@ -67,6 +72,7 @@ from tests.support.points_league import (
     race_points,
     round_id,
     run_staging,
+    staged_lines,
     write,
 )
 from tests.support.review_league import block_queue, candidate, run_until_done, stopped_at
@@ -85,6 +91,16 @@ SUCCESS = "✅ Amendment approved. All standings recomputed and reposted."
 MODE_OFF = (
     "❌ Amendment mode is not active. Nothing was changed: these changes were already "
     "approved, or amendment mode was turned off after this panel was drawn."
+)
+#: What an approval whose panel listed other changes than are now staged is told (#922).
+NOT_AS_LISTED = (
+    "❌ The staged changes are no longer those this review listed. Nothing was approved. "
+    "Run `/results amend review` again."
+)
+#: What an open review reads once a change to the staging or the mode has closed it (#922).
+STAGED_SINCE = (
+    "ℹ️ The staged changes or amendment mode changed after this review was drawn, so it has "
+    "closed. Nothing has been approved. Run `/results amend review` again."
 )
 NOT_PUBLISHED = "⛔ Amendment not approved — the result could not be published:"
 OUT_OF_ORDER = "❌ Amendment not approved — the points would be out of order:"
@@ -287,14 +303,15 @@ async def test_a_standings_recompute_that_fails_changes_nothing_and_can_be_appro
 async def test_a_second_approval_from_an_older_panel_is_refused_and_the_season_keeps_its_points(
     tmp_path,
 ):
-    """#507: an older panel's Approve, pressed after the changes were approved, is refused at
-    once and does not empty the season's points."""
+    """#507: two panels are drawn and the newer one's Approve is pressed and carried out. The older
+    panel's approval, asked of the queue after it (the panel itself, replaced, can no longer be
+    pressed), is refused at once and does not empty the season's points."""
     league = await points_league(tmp_path)
     first, second = await open_panel(league), await open_panel(league)
 
-    await press_approve(league, first)
+    await press_approve(league, second)
     await run_queue(league.bot)
-    refused = await press_approve(league, second)
+    refused = await ask_approval(league, first)
 
     assert acknowledgement(refused) == MODE_OFF
     assert len(_refusal_lines(league)) == 1
@@ -303,15 +320,16 @@ async def test_a_second_approval_from_an_older_panel_is_refused_and_the_season_k
 
 
 async def test_an_approval_pressed_after_amendment_mode_was_turned_off_is_refused(tmp_path):
-    """#507's second route: the staged changes reverted and amendment mode turned off while the
-    panel stood open; its Approve is refused and the season's tables are untouched."""
+    """#507's second route: the staged changes reverted and amendment mode turned off after the
+    panel was drawn; the approval it would ask, asked of the queue (the panel itself has closed),
+    is refused and the season's tables are untouched."""
     league = await points_league(tmp_path)
     panel = await open_panel(league)
     await run_staging(league, "revert")
     await run_staging(league, "toggle")
     before = await points_state(league)
 
-    press = await press_approve(league, panel)
+    press = await ask_approval(league, panel)
 
     assert acknowledgement(press) == MODE_OFF
     assert await _approvals(league) == []
@@ -416,7 +434,7 @@ async def _mode_off(league: Any) -> None:
 
 async def _already_in_hand(league: Any) -> None:
     await block_queue(league)
-    await press_approve(league)
+    await ask_approval(league)
 
 
 async def _round_amended(league: Any) -> None:
@@ -427,11 +445,17 @@ async def _round_amended(league: Any) -> None:
     )
 
 
-async def _out_of_order(league: Any) -> None:
+async def _staged_again(league: Any) -> None:
+    """P1 staged at 27 in place of 26, written directly: no command, which would close the panel
+    or be refused, stands between it and the approval."""
     await write(
         league,
-        "UPDATE season_modification_entries SET points = 30 WHERE position = 2",
+        "UPDATE season_modification_entries SET points = 27 WHERE position = 1",
     )
+
+
+async def _as_drawn(_league: Any) -> None:
+    """Nothing changes after the panel is drawn: what refuses the approval stood already."""
 
 
 async def _undeliverable(league: Any) -> None:
@@ -458,14 +482,6 @@ async def _cannot_post(league: Any) -> None:
     league.channel(PRO_RESULTS).permissions_for.return_value = denied
 
 
-async def _out_of_order_and_undeliverable(league: Any) -> None:
-    """Both refusals apply. The ordering is the staged table's own fault, which the manager
-    repairs from the panel, where an unreachable channel is the server's and may right itself,
-    so the ordering is the one the press names."""
-    await _out_of_order(league)
-    await _undeliverable(league)
-
-
 @pytest.mark.parametrize("setup, options, expected, detail", [
     pytest.param(_results_off, {},
                  "❌ The Results & Standings module is not enabled on this server.", None,
@@ -486,7 +502,12 @@ async def _out_of_order_and_undeliverable(league: Any) -> None:
     pytest.param(_round_amended, {},
                  "⏸️ Not approved yet. Round 3 of **Pro** is being amended in <#706>.", None,
                  id="round-amendment-open"),
-    pytest.param(_out_of_order, {}, OUT_OF_ORDER, ORDERING_ERROR, id="out-of-order"),
+    pytest.param(_staged_again, {}, NOT_AS_LISTED, None, id="staged-since-drawn",
+                 marks=pytest.mark.xfail(
+                     strict=True,
+                     reason="#922: an approval installs what is staged, not what its panel listed")),
+    pytest.param(_as_drawn, {"staged": {1: 26, 2: 30}}, OUT_OF_ORDER, ORDERING_ERROR,
+                 id="out-of-order"),
     pytest.param(_undeliverable, {}, NOT_PUBLISHED,
                  "**Pro** — the results channel (id 700) is not in the server.",
                  id="undeliverable"),
@@ -499,19 +520,24 @@ async def _out_of_order_and_undeliverable(league: Any) -> None:
     pytest.param(_live_attendance_lost, {"attendance": True}, NOT_PUBLISHED,
                  "**Pro** — the attendance channel (id 705)", id="live-attendance-lost"),
     pytest.param(_cannot_post, {}, NOT_PUBLISHED, "Send Messages", id="cannot-post"),
-    pytest.param(_out_of_order_and_undeliverable, {}, OUT_OF_ORDER, ORDERING_ERROR,
+    # Both refusals apply. The ordering is the staged table's own fault, which the manager repairs
+    # from the panel, where an unreachable channel is the server's and may right itself, so the
+    # ordering is the one the press names.
+    pytest.param(_undeliverable, {"staged": {1: 26, 2: 30}}, OUT_OF_ORDER, ORDERING_ERROR,
                  id="out-of-order-and-undeliverable"),
 ])
 async def test_the_press_is_refused_at_once_in_today_s_words(
     tmp_path, setup, options, expected, detail,
 ):
-    """A panel drawn while the approval could be made; then the condition changes, and Approve
-    is pressed. The press is answered with the refusal, one ⛔ line names it with its detail
-    (the positions at fault, the channel lost, the permission missing) written beneath, nothing
-    is queued, no success is logged and the season, its working copy and amendment mode stay as
-    they stood. The ordering's reply and line say nothing of publishing, so the two refusals are
-    told apart, and a table both out of order and undeliverable is refused on its ordering. A
-    refusal for a channel fault still ends by saying to repair the channels."""
+    """A panel is drawn; then the condition changes, and Approve is pressed. A table out of order
+    was so as the panel was drawn, and the staged changes altered since, whatever they now hold,
+    are refused as no longer those the panel listed (#922). The press is answered with the
+    refusal, one ⛔ line names it with its detail (the positions at fault, the channel lost, the
+    permission missing) written beneath, nothing is queued, no success is logged and the season,
+    its working copy and amendment mode stay as they stood. The ordering's reply and line say
+    nothing of publishing, so the two refusals are told apart, and a table both out of order and
+    undeliverable is refused on its ordering. A refusal for a channel fault still ends by saying
+    to repair the channels."""
     league = await points_league(tmp_path, **options)
     panel = await open_panel(league)
     await setup(league)
@@ -550,13 +576,18 @@ async def _cancelled_results_lost(league: Any) -> None:
     pytest.param(_live_channel_lost, NOT_PUBLISHED, id="live-channel-lost"),
     pytest.param(_cancelled_results_lost, NOT_PUBLISHED, id="cancelled-results-lost"),
     pytest.param(_mode_off, MODE_OFF, id="mode-off-written-directly"),
+    pytest.param(_staged_again, NOT_AS_LISTED, id="staged-again-written-directly",
+                 marks=pytest.mark.xfail(
+                     strict=True,
+                     reason="#922: an approval installs what is staged, not what its panel listed")),
 ])
 async def test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on(
     tmp_path, setup, expected,
 ):
-    """Queued behind a stopped blocker; before it runs, the condition changes. When it runs it
-    is refused: the reply is updated with the refusal, one ⛔ line names it, the queue goes on
-    and the season stands as it was."""
+    """Queued behind a stopped blocker; before it runs, the condition changes: a channel goes,
+    amendment mode ends, or the staged changes are no longer those the panel listed (#922). When
+    it runs it is refused: the reply is updated with the refusal, one ⛔ line names it, the queue
+    goes on and the season stands as it was."""
     league = await points_league(tmp_path, cancelled_division=True)
     holder = await block_queue(league)
     press = await press_approve(league)
@@ -595,15 +626,18 @@ async def test_the_save_refuses_where_amendment_mode_ended_after_the_check(tmp_p
     assert before["points"] == SEASON_TABLE
 
 
+@pytest.mark.xfail(strict=True, reason="#922: a staging leaves the open review live")
 async def test_a_table_repaired_after_the_panel_was_drawn_is_approved(tmp_path):
-    """The panel was drawn while P2 was staged above P1; the table is repaired before the press,
-    and the press approves it (the check reads at the press, not the panel's reading)."""
+    """The panel was drawn while P2 was staged above P1; the table is then repaired, which closes
+    the panel, telling the admin to run the review again. Run again, it lists the repaired table
+    and its Approve approves it."""
     league = await points_league(tmp_path, staged={1: 26, 2: 30})
     panel = await open_panel(league)
     assert "out of order" in panel.text
     await run_staging(league, "session", position=2, points=18)
+    assert panel_closings(panel.message.edit) == [STAGED_SINCE]
 
-    press = await press_approve(league, panel)
+    press = await press_approve(league)
     await run_queue(league.bot)
 
     assert acknowledgement(press).startswith("⏳ Approving season 1's points amendment.")
@@ -615,8 +649,9 @@ async def test_a_table_repaired_after_the_panel_was_drawn_is_approved(tmp_path):
 async def test_a_second_press_while_the_approval_is_in_hand_is_refused_at_once_naming_its_job(
     tmp_path, state,
 ):
-    """Owner, "Refuse at once": a second Approve while the first is waiting, stopped before its
-    save or stopped after it is refused at once, naming the job the first waits on, or naming
+    """Owner, "Refuse at once": a second approval, asked of the queue as an older panel would (the
+    panel itself, replaced, can no longer be pressed), while the first is waiting, stopped before
+    its save or stopped after it is refused at once, naming the job the first waits on, or naming
     none where only the first's close is left; the first finishes as it would have."""
     league = await points_league(tmp_path)
     second = await open_panel(league)
@@ -624,7 +659,7 @@ async def test_a_second_press_while_the_approval_is_in_hand_is_refused_at_once_n
         clear = await _approval_in_hand(league, state, stack)
         job = await _waits_on(league)
 
-        refused = await press_approve(league, second)
+        refused = await ask_approval(league, second)
 
         assert acknowledgement(refused) == _naming(IN_HAND, job)
         assert len(_refusal_lines(league)) == 1
@@ -634,6 +669,92 @@ async def test_a_second_press_while_the_approval_is_in_hand_is_refused_at_once_n
 
     assert len(_success_lines(league)) == 1
     assert (await points_state(league))["points"] == APPROVED_TABLE
+
+
+# ---------------------------------------------------------------------------
+# A change to the staging or the mode closes the open review (#922)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("command, args, staged", [
+    ("session", {"position": 1, "points": 27}, {1: 26}),
+    ("bulk-session-form", {"entries": "1, 27"}, {1: 26}),
+    ("fl", {"points": 2}, {1: 26}),
+    ("fl-plimit", {"limit": 5}, {1: 26}),
+    ("revert", {}, {1: 26}),
+    ("toggle", {}, {}),
+], ids=["session", "bulk-session", "fl", "fl-plimit", "revert", "toggle-off"])
+@pytest.mark.xfail(strict=True, reason="#922: a staging leaves the open review live")
+async def test_a_change_to_the_staging_closes_the_open_review(tmp_path, command, args, staged):
+    """Sam (user 78) has `/results amend review` open when Admin (user 77) stages a change,
+    reverts what is staged, or, nothing being staged, turns amendment mode off. Sam's panel closes
+    in place with no buttons, saying the staged changes or the mode changed and to run the review
+    again, and one line names both members and both commands; no lapse is recorded, then or once
+    the panel's time runs out. What Admin is told once it is done, and the log line, are word for
+    word those of a league with no review open."""
+    leagues = []
+    for name in ("open", "none"):
+        (tmp_path / name).mkdir()
+        leagues.append(await points_league(tmp_path / name, staged=staged))
+    league, without = leagues
+    sam = tier_member("admin", member_id=78, display_name="Sam")
+    panel = await open_panel(league, user=sam)
+
+    done = await run_staging(league, command, **args)
+    await panel.view.on_timeout()
+    await settle_background()
+
+    assert panel_closings(panel.message.edit) == [STAGED_SINCE]
+    assert panel.view.is_finished()
+    sent = league.bot.log_channel.sent
+    [closed] = [line for line in sent if line.startswith("↪️ ")]
+    named = command.removesuffix("-form")
+    assert closed.splitlines()[:2] == [
+        "↪️ `/results amend review` started by `Sam` (`<@78>`) was closed by "
+        f"`/results amend {named}` from `Admin` (`<@77>`)",
+        "  Nothing has been approved. Run /results amend review again.",
+    ]
+    plain = await run_staging(without, command, **args)
+    assert last_said(plain.interaction).startswith("✅")
+    assert last_said(done.interaction) == last_said(plain.interaction)
+    assert [line for line in sent if line != closed and "Review posted" not in line] == (
+        without.bot.log_channel.sent)
+
+
+@pytest.mark.parametrize("command, args, staged", [
+    ("session", {"position": 1, "points": 26}, {1: 26}),
+    ("revert", {}, {}),
+], ids=["a-value-already-staged", "nothing-to-revert"])
+async def test_a_staging_that_changes_nothing_leaves_the_open_review_live(
+    tmp_path, command, args, staged
+):
+    """The review is open when the admin stages the value P1 is already staged at, or reverts
+    with nothing staged: each changes nothing and says so, and the review stays live (#922)."""
+    league = await points_league(tmp_path, staged=staged)
+    panel = await open_panel(league)
+
+    done = await run_staging(league, command, **args)
+    await settle_background()
+
+    assert "Nothing changed" in done.reply
+    assert panel_closings(panel.message.edit) == []
+    assert not panel.view.is_finished()
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_review_run_again_replaces_the_older_whatever_each_listed(tmp_path):
+    """The review is open listing P1 at 26 when another change is written to the staging; run
+    again, it lists P1 at 27. The two decide the same season's points, so the older closes saying
+    a newer confirmation has replaced it, and the newer stays live (#922)."""
+    league = await points_league(tmp_path)
+    older = await open_panel(league)
+    await _staged_again(league)
+
+    newer = await open_panel(league)
+    await settle_background()
+
+    assert older.listed != newer.listed
+    assert_only_the_newer_stands(older.view, newer.view, older.message.edit)
 
 
 _STAGING = [
@@ -1669,9 +1790,10 @@ async def _approve(path: str, season_id: int, bot):
         season_number = (await cursor.fetchone())["season_number"]
         await db.commit()
     league_queue(bot, path, now=_APPROVE_NOW)
+    listed = await staged_lines(path, season_id)
     press = member_interaction(bot, user=tier_member("admin", member_id=99))
     await bot.change_queue.ask(
-        KIND, {"season_id": season_id, "season_number": season_number},
+        KIND, {"season_id": season_id, "season_number": season_number, "listed": listed},
         interaction=press, what="`/results amend review`",
     )
     await run_queue(bot)

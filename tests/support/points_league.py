@@ -19,6 +19,7 @@ unless *images*.
 
 `press_approve` runs `/results amend review` and presses ✅ Approve on its panel through an
 interaction of its own; `open_panel` draws a panel and leaves it open for a later press;
+`ask_approval` asks the queue what a panel's press would, for a panel no longer open;
 `run_staging` runs one of the commands that stage points changes and then the queue, reading every
 word the member saw. The season is seeded through `tests/support/saves.py`.
 """
@@ -381,6 +382,10 @@ class Panel:
 
     interaction: Any
     task: "asyncio.Task[None] | None"
+    #: The staged changes standing as the panel was drawn, one line each: what it lists (#922).
+    listed: list[str] = field(default_factory=list)
+    #: The message the panel is posted as, whose `edit` closes it in place.
+    message: Any = field(default_factory=lambda: MagicMock(edit=AsyncMock()))
     text: str = ""
     view: Any = None
     pressed: list[Any] = field(default_factory=list)
@@ -393,8 +398,17 @@ async def _run_recording(league: PointsLeague, call: Any) -> None:
         league.errors.append(error)
 
 
-async def open_panel(league: PointsLeague) -> Panel:
-    """Run `/results amend review` and leave its panel open, for a later press.
+async def staged_lines(db_path: str, season_id: int = SEASON_ID) -> list[str]:
+    """The changes staged over *season_id*'s points, one line each, as the review lists them."""
+    from leaguebot.results.services.points.season_points_service import staged_points_changes_on
+
+    async with get_connection(db_path) as db:
+        return list((await staged_points_changes_on(db, season_id)).lines())
+
+
+async def open_panel(league: PointsLeague, *, user: Any = None) -> Panel:
+    """Run `/results amend review` as the league admin Admin (user 77), or as *user*, and leave its
+    panel open, for a later press.
 
     The command waits on its panel, so it runs as a task of its own; where it answers without
     drawing one (a refusal), the panel holds no view and its task has ended.
@@ -402,14 +416,17 @@ async def open_panel(league: PointsLeague) -> Panel:
     from leaguebot.results.cogs.results_cog import ResultsCog
 
     interaction = admin_interaction(league, "results amend review")
+    if user is not None:
+        interaction.user = user
     drawn = asyncio.Event()
-    panel = Panel(interaction=interaction, task=None)
+    panel = Panel(interaction=interaction, task=None, listed=await staged_lines(league.db_path))
 
     async def _send(content: str = "", **kwargs: Any) -> Any:
         if kwargs.get("view") is not None:
             panel.text = content
             panel.view = kwargs["view"]
             drawn.set()
+            return panel.message
         return MagicMock()
 
     interaction.followup.send = AsyncMock(side_effect=_send)
@@ -440,6 +457,23 @@ async def press_approve(league: PointsLeague, panel: Panel | None = None, *,
     panel.pressed.append(press)
     if panel.task is not None:
         await asyncio.wait_for(panel.task, timeout=60)
+    return press
+
+
+async def ask_approval(league: PointsLeague, panel: Panel | None = None) -> Any:
+    """Ask the queue for the approval of the season's points as a press of *panel* would, naming
+    what that panel listed, without pressing it: for a panel already closed, whose own press is
+    refused before it asks anything (#922). With no *panel*, what is staged now is named. The
+    interaction asked through is returned, a league admin's (user 77); the queue is not run."""
+    from leaguebot.results.services.points.points_amendment_change import KIND
+
+    press = member_interaction(league.bot, user=tier_member("admin", member_id=ADMIN_ID))
+    press.command = None
+    listed = await staged_lines(league.db_path) if panel is None else panel.listed
+    await league.bot.change_queue.ask(
+        KIND, {"season_id": SEASON_ID, "season_number": 1, "listed": listed},
+        interaction=press, what="`/results amend review`",
+    )
     return press
 
 

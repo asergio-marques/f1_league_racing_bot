@@ -482,3 +482,36 @@ async def test_a_removal_that_finds_nothing_is_reported_not_raised(tmp_path):
     assert line.startswith("⛔ "), line
     assert "`/results config remove`" in line, line
     assert line.endswith(f"refused for {NAMED} — Config **{CONFIG}** not found."), line
+
+
+@pytest.mark.parametrize("again", [
+    pytest.param(CONFIG, marks=pytest.mark.xfail(
+        strict=True, reason="#922: a second confirmation leaves the first one live")),
+    "50%",
+])
+async def test_a_removal_asked_again_replaces_only_the_same_configuration_s_question(
+    tmp_path, again
+):
+    """A season in setup is built on "100%" and "50%". Admin asks to remove "100%", answers
+    nothing, and asks again. For "100%", the first question closes in place saying a newer
+    confirmation has replaced it, and the second stays live; for "50%", both stay live. Neither
+    configuration is removed (#922)."""
+    from tests.support.change_queue import assert_both_stand, assert_only_the_newer_stands
+
+    league = await _league(tmp_path)
+    await _add(league, "50%")
+    await run_queue(league.bot)
+    with patch(
+        "leaguebot.results.services.points.points_config_service.setup_seasons_linking",
+        AsyncMock(return_value=[(1, 3)]),
+    ):
+        first, second = await _remove(league), await _remove(league, again)
+    await settle_background()
+
+    questions = _view_of(first), _view_of(second)
+    if again == CONFIG:
+        assert_only_the_newer_stands(*questions, first.edit_original_response)
+    else:
+        assert_both_stand(
+            *questions, first.edit_original_response, second.edit_original_response)
+    assert sorted(await _held(league.db_path)) == sorted([CONFIG, "50%"])

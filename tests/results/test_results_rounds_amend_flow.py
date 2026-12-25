@@ -37,6 +37,7 @@ gone, the queue serialising what they raced.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any
@@ -77,6 +78,7 @@ from tests.support.change_queue import (
     panel_closings,
     reply_lost,
     run_queue,
+    settle_background,
     stopped_job,
     tier_member,
     updated_reply,
@@ -1126,3 +1128,38 @@ async def test_every_refused_press_of_results_rounds_amend_is_recorded(
         )
     else:
         assert "Continue" in line and "`/results rounds amend`" in line
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_replaced_session_picker_starts_no_amendment_even_with_sessions_ticked(tmp_path):
+    """Manager runs `/results rounds amend` of round 3 of Pro naming no session, and ticks the
+    race at the session picker without pressing Continue; then runs the command again. The first
+    picker closes in place saying a newer confirmation has replaced it, and its command ends
+    there: no amendment is asked of the queue for the session ticked. The second picker stays
+    live (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    db_path = await _command_db(tmp_path, name="amend_picker_again")
+    cog = await _command_cog(db_path)
+    ran = [_command_interaction(cog), _command_interaction(cog)]
+    messages, commands = [MagicMock(edit=AsyncMock()) for _ in ran], []
+    try:
+        for interaction, message in zip(ran, messages):
+            interaction.followup.send = AsyncMock(return_value=message)
+            commands.append(asyncio.create_task(_command(cog, interaction, session=None)))
+            for _ in range(200):
+                if interaction.followup.send.await_args is not None:
+                    break
+                await asyncio.sleep(0.01)
+            await settle_background()
+            interaction.followup.send.await_args.kwargs["view"].selected = ["FEATURE_RACE"]
+        older, newer = (i.followup.send.await_args.kwargs["view"] for i in ran)
+        await settle_background()
+
+        assert_only_the_newer_stands(older, newer, messages[0].edit)
+        await asyncio.wait_for(commands[0], 5)
+        assert await _nothing_opened(db_path)
+    finally:
+        for command in commands:
+            command.cancel()
+        await asyncio.gather(*commands, return_exceptions=True)

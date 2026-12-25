@@ -1223,3 +1223,20 @@ async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path)
     assert line.startswith("⌛ "), line
     _assert_appeals_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
     assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
+
+
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_an_appeals_clear_confirmation_asked_again_replaces_the_older(tmp_path):
+    """Round 3's appeals review holds one staged correction. Alex presses No Changes / Confirm
+    twice, answering neither question: the first closes in place saying a newer confirmation has
+    replaced it, the second stays live, and the correction stays staged (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    state = _state(await _make_db(tmp_path, name="appeals_clear_again"), appeals=[_penalty()])
+
+    older, first = await _clear_asked(state)
+    newer, _second = await _clear_asked(state)
+    await settle_background()
+
+    assert_only_the_newer_stands(older, newer, first.edit_original_response)
+    assert len(state.staged_appeals) == 1
