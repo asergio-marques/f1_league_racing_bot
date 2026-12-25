@@ -420,7 +420,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | `results.amend.stage_one` | the last amendment draft | `names`; **`record_stage_one`**: the round snapshotted, the classification rewritten, points and standings recomputed, nothing posted |
 | `results.submission.lineup` | a session's save, where the round's lineup no longer holds its drivers under the teams they were judged by | **`record`**†: those drivers put back. It posts nothing |
 | `results.amend.prompt` | stage one's save, and the report stage's `close` | a stage's prompt put up, on the amendment's lane |
-| `results.amend.close` | an amendment ending itself (a refused paste, stage one refused) | the channel deleted, on the amendment's lane |
+| `results.amend.close` | an amendment ending itself (a refused paste, stage one refused) | the channel deleted, on the amendment's lane, and, once it is, the interaction channel told of the refusal (below, "Three presses delete the channel they were answered in") |
 | `results.standings.kept_apply` | the save of the standings setting where it changed the value, through `ask_apply`, once for each division of the live season | `plan_apply`: the sync's plan of the division's standings (`plan_division_posts`, `standings_only`), which reads the setting; `close`. On the league lane, behind any stopped job as a sync is. Repeatable, its key the division and the value |
 | `results.channel.carry` | the save of a results or standings channel where the channel the posts stand in still stands, through `ask_carry` | `note_old_channel`: the old channel, as `channel_settings._where_posts_stand` found it when the carry was asked, recorded on posts that name none; `plan_carry`: the sync's plan of the division's tables or standings, each post followed by the deletion of its old message (where only the latest round's standings are kept, the standings are the latest raced round's alone); `close`. On the league lane, behind any stopped job as a sync is |
 
@@ -698,7 +698,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
 | An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: the image specification's "Verdict banner image generation"; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
-| The line told where a reply went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser is named, not pinged) | not kept | leaves it |
+| The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
 | The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
 | A submission or amendment channel | bot-owned channel | beside the interaction channel | — | `round_submission_channels.channel_id`, `round_amend_channels.channel_id`, saved in the job's `record` | takes it down |
 | The submission's opening line | in a bot-owned channel | the submission channel | the manager role | the job's result | goes with the channel |
@@ -842,6 +842,12 @@ log channel as any stop's does, and the change tells its line once it ends, whic
 (Retry, Discard or a restart). What follows the deletion differs by change: the appeals approval's
 `close` follows it and cannot be discarded, so a stop at it ends only through Retry; the amendment's
 appeals stage's `close` follows it and can be discarded; Cancel Amendment has no job after it.
+
+`results.amend.close`, the close of an amendment ending itself on a refusal, deletes its channel
+too, and answers no press: it holds no reply, and the refusal said in the channel is what goes. Its
+hook takes the line from its own payload (`told`), which `judge`'s refusal and stage one's put
+there and `end_amendment` carries. The deletion is its last job, and nothing is told while the
+channel stands.
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),

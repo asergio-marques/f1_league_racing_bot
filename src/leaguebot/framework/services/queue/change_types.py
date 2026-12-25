@@ -264,7 +264,8 @@ class DiscardedContext:
 @dataclass(frozen=True)
 class TakenDown:
     """What a change's `reply_taken_down` says once the change has deleted a channel: its id, and
-    *told*, the line the interaction channel is told in place of the reply that stood in it."""
+    *told*, the line the interaction channel is told in place of the reply that stood in it, or,
+    for a change holding no reply, of its message to the member that did."""
 
     channel_id: int
     told: str
@@ -333,9 +334,11 @@ class ChangeType:
     (`TakenDown`), or None while the channel stands. A reply that stood in that channel is gone
     with it and is never updated, a stop included; once the change is done, the line is told in the
     interaction channel, as a change of the bot's (`channel.tell`), where the reply cannot be
-    updated otherwise: it stood in that channel, or none is held. A hook that raises is logged and
-    the reply is updated as for any other change. The press is not followed up on either, where the
-    log channel fails to take a stop notice or a job's lines.
+    updated otherwise: it stood in that channel, or none is held. A change holding no reply may
+    give the hook too, where it deletes the channel its message to the member stood in (a refused
+    amendment's close). A hook that raises is logged and the reply is updated as for any other
+    change. The press is not followed up on either, where the log channel fails to take a stop
+    notice or a job's lines.
 
     *on_check_fault*, where set, makes a check that raises as a **member's** change starts end the
     change instead of stopping the lane: it is handed the change's `what`, its payload and the error, and returns
