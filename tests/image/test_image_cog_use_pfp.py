@@ -458,6 +458,24 @@ async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_do
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+@pytest.mark.parametrize("time", ["19:00", "20:30"])
+async def test_the_daily_portraits_asked_again_replace_the_older_confirmation(time, tmp_path):
+    """Race Control submits 19:00, answers nothing, and submits the form again, for 19:00 or for
+    20:30: the first confirmation closes in place saying a newer one has replaced it, whatever
+    time each asks for, the second stays live, and the setting is unchanged (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    cog, league = await _league(tmp_path, use_pfp=True)
+    older, first = await _confirmation(cog, league, "19:00")
+
+    newer, _second = await _confirmation(cog, league, time)
+    await settle_background()
+
+    assert_only_the_newer_stands(older, newer, first.edit_original_response)
+    assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
+
+
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
 async def test_an_ending_is_recorded_though_the_buttons_cannot_be_taken_down(ending, tmp_path):
     """Race Control cancels the confirmation, or lets it lapse, and Discord refuses to edit it:

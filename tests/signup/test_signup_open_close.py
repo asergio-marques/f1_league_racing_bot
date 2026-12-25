@@ -1105,6 +1105,26 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#922: a second confirmation leaves the first one live")
+async def test_a_close_run_again_replaces_the_older_confirmation(tmp_path):
+    """A driver is mid-signup and Manager runs `/signup close` twice, answering neither: the first
+    confirmation closes in place saying a newer one has replaced it, the second stays live, and
+    signups stay open (#922)."""
+    from tests.support.change_queue import assert_only_the_newer_stands
+
+    db_path, cog, first, older = await _confirmation(tmp_path)
+    second = _interaction(members={})
+    second.client = cog.bot
+    second.edit_original_response = AsyncMock()
+
+    await _close(cog, second)
+    await settle_background()
+
+    newer = second.response.send_message.await_args.kwargs["view"]
+    assert_only_the_newer_stands(older, newer, first.edit_original_response)
+    assert await _is_open(db_path)
+
+
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_path, button):
     """A driver is mid-signup and Manager (42) runs `/signup close`, which asks. Sam (43), another
