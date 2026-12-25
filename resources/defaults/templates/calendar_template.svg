@@ -15,7 +15,7 @@
        is cut at the Y of the crop point of its final round, so the canvas ends
        where the season does. The crop points of the two rounds of a row stand
        together on the foot of that row, and those of the last row stand on
-       1164, the declared height, so a division of 12 rounds is drawn whole.
+       1260, the declared height, so a division of 12 rounds is drawn whole.
 
        Two columns is why this file declares "round_<x>_group", which a single
        column would not need. A crop takes a tail off the canvas and nothing
@@ -32,7 +32,7 @@
        take rounds 4 to 6 away and rounds 10 to 12 with them, leaving 7 and 8
        stranded at the top of a column whose foot had gone.
 
-       Two further constraints on anyone editing this file:
+       Three further constraints on anyone editing this file:
 
        - Nothing may be drawn below the last row. A footer, a legend, a mark of
          authorship: whatever stands there is on the graphic of a 12-round
@@ -40,6 +40,10 @@
          carries no footer for that reason, alone among the eleven.
        - No rule may run the height of the table, and no card may span two rows.
          Either is severed in mid-air by the cut.
+       - A card's border stays inside the card. A border is drawn half to each side
+         of the edge it follows, and a row begins on the crop point of the row above,
+         so each card is drawn half a pixel in. Drawn on the edge itself, half the
+         border would show as a line along the foot of a calendar cut there.
 
        Column positions are dimensioned for DejaVu Sans, not for the Inter the
        root asks for, on the reasoning set out in lineup_template.svg: DejaVu is
@@ -131,7 +135,7 @@
   <line x1="48" y1="216" x2="1448" y2="216" stroke="#262B33" stroke-width="1"/>
 
   <!-- ================= the rounds =================
-       One card per round, 676 x 136, at a row pitch of 152 px. No column
+       One card per round, 676 x 152, at a row pitch of 168 px. No column
        headers: each card carries its own round label, which is what lets the
        right-hand column stand on its own.
 
