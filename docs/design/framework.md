@@ -618,8 +618,8 @@ claim nothing of how things stand (core specification, "The record of what chang
 handed only `again`, so it has no way to add words of its own about that; `again` also names the
 target where the core specification asks for it, as for a round's or a division's cancellation. The
 backup question and the session choice write their own words to the same rule. *Rejected:* reading
-the state as the panel closes and saying what it finds, which needs a lookup and wordings for each
-panel, adds a lookup that can fail, and has nothing to say for a panel left open at a stop.
+the state as the panel closes and saying what it finds; `ConfirmOrKeepView`'s docstring gives the
+reasons.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its
