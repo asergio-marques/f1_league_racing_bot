@@ -31,9 +31,6 @@ async def test_the_team_listing_still_shows_every_seat_by_default(db_path):
     assert [seat["discord_user_id"] for seat in teams[0]["seats"]] == ["1001", "1002", "1003"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#947: a paste's validation reads the seats held now, not the round's lineup"
-)
 async def test_the_submission_roster_does_not_admit_an_uncommitted_driver(db_path):
     """The round started with 1002's seat at Alpha not yet confirmed: they are not among the drivers
     a paste may name."""

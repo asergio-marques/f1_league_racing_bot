@@ -497,7 +497,7 @@ async def _merge(
     accounts with them; the former-driver flag is kept if either held it; the nationality is the
     kept profile's, else the absorbed one's; and the absorbed profile is deleted. The modules
     re-point their own rows through *profiles_merged*, called on this connection with the kept
-    and absorbed ids before core's own five tables, which keep their order. The refusals before this guarantee no two rows collide on a key. Nothing
+    and absorbed ids before core's own six tables, which keep their order. The refusals before this guarantee no two rows collide on a key. Nothing
     naming a driver by account is touched. The merge's audit entry is stamped *now*.
     """
     await profiles_merged.call(db, kept["id"], absorbed["id"])
@@ -516,6 +516,9 @@ async def _merge(
     await db.execute(
         "UPDATE driver_history_entries SET driver_profile_id = ? WHERE driver_profile_id = ?",
         moved,
+    )
+    await db.execute(
+        "UPDATE round_lineups SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
     )
     await db.execute(
         "UPDATE driver_accounts SET driver_profile_id = ? WHERE driver_profile_id = ?", moved

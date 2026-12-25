@@ -29,7 +29,6 @@ from tests.core.test_driver_move import (
 
 ROUND_ID = 1
 STARTS_AT = "2026-10-04T18:00:00+00:00"
-NO_LINEUP = "#947: a round keeps no lineup of the seats held as it started"
 
 #: The lineup of the module docstring, as `_lineup` reads it.
 AS_IT_STARTED = {"Alpha": ["4242"], "Bravo": [], "Reserve": ["4343"]}
@@ -85,7 +84,6 @@ async def _recorded_for(path: str) -> str | None:
     return row["lineup_recorded_for"]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_round_s_lineup_holds_each_confirmed_driver_under_their_team(db_path):  # noqa: F811
     """Round 1's lineup is recorded: 4242 stands at Alpha and 4343 at Reserve, and 4444, whose
     seat at Bravo is not yet confirmed, is left out. The round notes the moment the lineup was
@@ -113,7 +111,6 @@ async def _move(service: Any, db: Any) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize("change", [
     pytest.param(_sack, id="sacked"),
     pytest.param(_release, id="released"),
@@ -131,7 +128,6 @@ async def test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was(db_pat
     assert await _lineup(db_path) == AS_IT_STARTED
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_round_s_lineup_names_a_driver_by_the_account_they_use_now(db_path):  # noqa: F811
     """Round 1's lineup is recorded, and 4242 then changes to account 5252. The lineup gives them
     at Alpha under 5252."""
@@ -144,7 +140,6 @@ async def test_a_round_s_lineup_names_a_driver_by_the_account_they_use_now(db_pa
     assert await _lineup(db_path) == {**AS_IT_STARTED, "Alpha": ["5252"]}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_lineup_recorded_again_replaces_the_first(db_path):  # noqa: F811
     """Round 1's lineup is recorded; 4242 is sacked, 4444's seat at Bravo is confirmed and the
     round is moved a week on. Recorded again, the lineup holds 4444 at Bravo and 4343 at Reserve

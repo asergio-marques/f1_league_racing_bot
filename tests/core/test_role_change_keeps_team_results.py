@@ -303,7 +303,6 @@ async def test_submission_resolves_a_shorthand_to_the_division_team(tmp_path, fe
     assert [row.team_instance_id for row in parsed] == [teams["Ferrari"], teams["Rival"]]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_submission_rejects_a_shorthand_of_no_team_in_the_division(tmp_path):
     db_path, _teams = await _league(tmp_path)
 
@@ -318,7 +317,6 @@ async def test_submission_rejects_a_shorthand_of_no_team_in_the_division(tmp_pat
     assert "Row 2: No team of this division has the shorthand `Ghost`." in errors
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_submission_refuses_a_role_mention_in_the_team_column(tmp_path):
     """A team is typed by its shorthand alone; its role is only for mentioning it (#381,
     decided 2026-09-22). A mention of the team's own role is refused, saying so."""
@@ -401,7 +399,6 @@ async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_rol
 # ── A team is typed by its shorthand (#381) ────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_submission_refuses_the_shorthand_of_a_team_with_no_role(tmp_path):
     """Decided 2026-09-22, and reconfirmed when the role stopped naming a team: a team with no
     role stays out of a submission."""
@@ -417,7 +414,6 @@ async def test_submission_refuses_the_shorthand_of_a_team_with_no_role(tmp_path)
     assert any("No team of this division has the shorthand `Ferrari`" in e for e in errors)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_submission_refuses_the_reserve_team_by_its_shorthand(tmp_path):
     """A reserve stands in for a team's car and is recorded under that team."""
     db_path, _teams = await _league(tmp_path)
@@ -429,7 +425,6 @@ async def test_submission_refuses_the_reserve_team_by_its_shorthand(tmp_path):
     assert any("`Reserve`" in e for e in errors)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 @pytest.mark.parametrize(
     "typed,said",
     [
@@ -451,7 +446,6 @@ async def test_submission_refuses_everyone_here_and_a_user_mention_as_a_team(
     assert any(e.startswith("Row 1: ") and said in e for e in errors)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_an_empty_team_column_is_refused(tmp_path):
     db_path, _teams = await _league(tmp_path)
 

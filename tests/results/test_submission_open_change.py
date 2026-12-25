@@ -258,7 +258,6 @@ async def test_a_round_starting_while_the_queue_is_stopped_opens_when_it_clears_
     assert await _submission(league) == [{"channel_id": made, "closed": 0}]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LINEUP)
 async def test_a_round_with_results_off_asks_the_wind_down(tmp_path):
     """The results module is off when round 3 starts. The queue makes round 3 FINAL, creates no
     channel, and asks for the season's wind-down, as the bot. It never takes results, so no lineup
