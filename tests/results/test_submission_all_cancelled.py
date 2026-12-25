@@ -52,8 +52,10 @@ from tests.support.season_league import (
     RENAMED_JOB,
     CALL_MESSAGES,
     DIVISIONS,
+    OPENING_POSTED,
     PRO,
     SEASON_ID,
+    SHEET_POSTED,
     SUBMISSION_CHANNEL,
     SeasonLeague,
     accept_session,
@@ -61,6 +63,7 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    opening_posts_up,
     rename_module_job,
     reply,
     round_id,
@@ -1283,6 +1286,80 @@ async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the
     assert line.count(said) == 1, line
     if discarded != "the repost":
         assert "delete it by hand" in line, line
+
+
+#: Why each test of the opening posts' repost fails until it is built.
+OPENING_NOT_REPOSTED = "#930: a round ended not held does not post the opening posts again yet"
+ATTENDANCE = DIVISIONS[PRO][3].attendance
+
+
+async def _first_to_race(tmp_path: Any) -> SeasonLeague:
+    """`_league`'s league with attendance on, round 3 being Pro's first to come to its results:
+    rounds 1 and 2 were cancelled, and Pro's opening posts stand (`opening_posts_up`)."""
+    league = await _league(tmp_path, attendance=True)
+    await opening_posts_up(league)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id IN (?, ?)",
+                       round_id(PRO, 1), round_id(PRO, 2))
+    return league
+
+
+@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
+async def test_a_first_round_ended_not_held_reposts_the_opening_posts(tmp_path):
+    """No round of Pro has been raced, rounds 1 and 2 having been cancelled, and its opening
+    classification and opening attendance sheet stand. Round 3 ends cancelled when the admin types
+    CANCELLED for its race, the last of its sessions. Its change posts both again before the
+    calendar, the sheet first: one new message in each channel, headed "Opening Classification",
+    and the old sheet and both old standings pictures deleted."""
+    league = await _first_to_race(tmp_path)
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [change] = [row for row in await change_rows(league.db_path)
+                if row["kind"] == ALL_CANCELLED_KIND]
+    names = [row["name"] for row in await step_rows(league.db_path, change["id"])]
+    assert (names.index("redraw_opening_sheet") < names.index("redraw_opening_standings")
+            < names.index("post_calendar"))
+    for channel_id, old in ((ATTENDANCE, (SHEET_POSTED[PRO],)), (STANDINGS, OPENING_POSTED[PRO])):
+        messages = league.channel(channel_id).messages
+        assert not set(old) & set(messages)
+        headed = [each for each in messages.values()
+                  if "Opening Classification" in str(each.content)]
+        assert len(headed) == 1, messages
+
+
+@pytest.mark.parametrize("refused, job, target", [
+    pytest.param(STANDINGS, "redraw_opening_standings", "standings",
+                 id="the opening classification"),
+    pytest.param(ATTENDANCE, "redraw_opening_sheet", "attendance sheet", id="the opening sheet"),
+])
+@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
+async def test_a_discarded_opening_repost_is_named_once_beneath_a_round_ended_not_held(
+    tmp_path, refused, job, target,
+):
+    """No round of Pro has been raced and its opening posts stand. Round 3 ends cancelled when the
+    admin types CANCELLED for its race. Discord refuses the opening classification's repost, or the
+    opening sheet's; the queue stops there and a league admin discards the job. The round's one
+    `ROUND_CANCELLED` line names it once: "**Pro** — standings (or attendance sheet): the repost
+    could not be made, and a league admin discarded it; the earlier post stands", and never a
+    second time in other words."""
+    league = await _first_to_race(tmp_path)
+    channel = league.channel(refused)
+    channel.fail_when = lambda content, _kwargs: "Opening Classification" in (content or "")
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == job
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [line] = _ended_lines(league)
+    named = (f"**Pro** — {target}: the repost could not be made, and a league admin discarded it; "
+             "the earlier post stands")
+    assert line.count(named) == 1, line
+    assert line.count("opening") == 0, line
+    assert line.count("could not be") == 1, line
 
 
 def test_every_change_that_posts_standings_hands_its_step_the_driver_names_hook(tmp_path):
