@@ -2305,10 +2305,12 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The admin (admin, id 7) runs /bot pack and is offered its panel, then presses "Keep it" or
-    leaves it to lapse. Kept, the panel closes reading "↩️ Kept. The bot still serves this
-    server." and the log channel records "↩️ `/bot pack` cancelled by `admin` (<@7>)"; lapsed, it
-    closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot pack` lapsed
-    unconfirmed (started by `admin` (<@7>))". Either way the server is still the league's, no
+    leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was done from
+    this confirmation." and the log channel records "↩️ `/bot pack` cancelled by `admin` (<@7>)";
+    lapsed, it closes saying nothing was done from it and to run `/bot pack` again if it is still
+    needed, and the log records "⌛ `/bot pack` lapsed unconfirmed (started by `admin` (<@7>))".
+    Beneath either line the log says the same, and claims nothing of how the league stands (#979).
+    Either way the server is still the league's, no
     scheduled job is cancelled and nothing is audited."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
@@ -2326,22 +2328,29 @@ async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
         press = _a_press(bot, "bot pack")
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
-        expected = "↩️ Kept. The bot still serves this server."
+        expected = "↩️ Kept. Nothing was done from this confirmation."
         line = "↩️ `/bot pack` cancelled by `admin` (<@7>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
-        expected = "⏱️ This confirmation lapsed."
+        expected = (
+            "⏱️ This confirmation lapsed. Nothing was done from it. "
+            "Run `/bot pack` again if it is still needed."
+        )
         line = "⌛ `/bot pack` lapsed unconfirmed (started by `admin` (<@7>))"
     await _settle()
 
-    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["content"] == expected, closed
     assert closed.kwargs["view"] is None
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     bot.scheduler_service.cancel_all.assert_not_called()
     assert await _audit_rows(db_path) == []
     lines = _log_lines(bot)
-    assert len(lines) == 1 and lines[0].startswith(line), lines
+    beneath = (
+        "\n  Nothing was done from this confirmation. "
+        "Run `/bot pack` again if it is still needed."
+    )
+    assert lines == [line + beneath]
 
 
 async def _queue_open_note(
@@ -3048,10 +3057,11 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
 async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
     "Keep it" or leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was
-    erased." and the log channel records "↩️ `/bot factory-reset` cancelled by `admin` (<@77>)";
-    lapsed, it closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot
-    factory-reset` lapsed unconfirmed (started by `admin` (<@77>))". Either way no backup is
-    taken, the league is still configured and no scheduled job is cancelled."""
+    done from this confirmation." and the log channel records "↩️ `/bot factory-reset` cancelled
+    by `admin` (<@77>)"; lapsed, it closes saying nothing was done from it and to run `/bot
+    factory-reset` again if it is still needed, and the log records "⌛ `/bot factory-reset` lapsed
+    unconfirmed (started by `admin` (<@77>))". Beneath either line the log says the same, and
+    claims nothing of how the league stands (#979). Either way no backup is taken, the league is still configured and no scheduled job is cancelled."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
@@ -3064,23 +3074,30 @@ async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, endi
         press = _owner_press(bot, interaction)
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
-        expected = "↩️ Kept. Nothing was erased."
+        expected = "↩️ Kept. Nothing was done from this confirmation."
         line = f"↩️ `/bot factory-reset` cancelled by `admin` (<@{OWNER_ID}>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
-        expected = "⏱️ This confirmation lapsed."
+        expected = (
+            "⏱️ This confirmation lapsed. Nothing was done from it. "
+            "Run `/bot factory-reset` again if it is still needed."
+        )
         line = f"⌛ `/bot factory-reset` lapsed unconfirmed (started by `admin` (<@{OWNER_ID}>))"
     await _settle()
 
-    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["content"] == expected, closed
     assert closed.kwargs["view"] is None
     assert _backups(tmp_path) == []
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
     bot.scheduler_service.cancel_all.assert_not_called()
     assert cog._clean_up is None
     lines = _log_lines(bot)
-    assert len(lines) == 1 and lines[0].startswith(line), lines
+    beneath = (
+        "\n  Nothing was done from this confirmation. "
+        "Run `/bot factory-reset` again if it is still needed."
+    )
+    assert lines == [line + beneath]
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
@@ -3124,7 +3141,11 @@ async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log
     "claimed,button",
     [
         pytest.param(False, "confirm", id="unclaimed-erase"),
-        pytest.param(False, "cancel", id="unclaimed-keep"),
+        pytest.param(
+            False,
+            "cancel",
+            id="unclaimed-keep",
+        ),
         pytest.param(True, "confirm", id="another-server"),
     ],
 )
@@ -3188,7 +3209,9 @@ async def test_a_factory_reset_panel_answers_a_press_while_no_server_is_claimed(
         bot.scheduler_service.cancel_all.assert_called_once_with()
     else:
         closed = press.response.edit_message.await_args
-        assert closed.kwargs["content"].startswith("↩️ Kept. Nothing was erased."), closed
+        assert closed.kwargs["content"] == (
+            "↩️ Kept. Nothing was done from this confirmation."
+        ), closed
         assert _backups(tmp_path) == []
         bot.output_router.post_log.assert_not_awaited()
         owner = re.compile(rf"(?<!\d){OWNER_ID}(?!\d)")
@@ -3216,8 +3239,8 @@ async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_c
     owner (admin, id 77) /bot factory-reset: once the hold ends, the private panel comes as a
     follow-up to the deferred command, posted so that it can be edited later, and nothing is
     sent through the command's own response. Left to lapse, that follow-up is the message that
-    closes, reading "⏱️ This confirmation lapsed." with its buttons gone, and the server is still
-    the league's."""
+    closes, saying nothing was done from it and to run the command again if it is still needed,
+    with its buttons gone, and the server is still the league's."""
     from tests.support.change_queue import response_in_its_slot
 
     db_path = await _make_db(tmp_path)
@@ -3250,7 +3273,10 @@ async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_c
     await _settle()
 
     closed = panel.edit.await_args
-    assert closed.kwargs["content"].startswith("⏱️ This confirmation lapsed."), closed
+    assert closed.kwargs["content"] == (
+        "⏱️ This confirmation lapsed. Nothing was done from it. "
+        f"Run `/bot {command}` again if it is still needed."
+    ), closed
     assert closed.kwargs["view"] is None
     interaction.edit_original_response.assert_not_awaited()
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID

@@ -32,8 +32,9 @@ the `edit` of a followup posted with `wait=True`.
 **The view is handed what it uses** and looks nothing up on the bot: the change queue, the output
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
 its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
-not fit it. A panel that no command opened is `named_as_panel`: its `what` is its name, and the
-queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
+not fit it. A confirm-or-keep panel is handed only what to do again, and composes those words
+itself (`ConfirmOrKeepView`). A panel that no command opened is `named_as_panel`: its `what` is its
+name, and the queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
 
 **Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
 `confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
@@ -87,6 +88,8 @@ ALREADY_ANSWERED = "ℹ️ This confirmation has already been answered."
 NOT_YOUR_ACTION = "⛔ Not your action."
 CONFIRMED = "✅ Confirmed. The outcome follows."
 REPLACED = "ℹ️ A newer confirmation has replaced this one. Nothing was done from this one."
+#: What a confirm-or-keep panel reads once "Keep it" is pressed.
+KEPT = "↩️ Kept. Nothing was done from this confirmation."
 
 #: Replaces the panel's text and takes its buttons away, as `discord.Message.edit` takes them.
 PanelEdit = Callable[..., Awaitable[object]]
@@ -353,10 +356,22 @@ class ConfirmOrKeepView(OneShotView):
 
     The act's button (*confirm_label*, danger unless *confirm_style* says otherwise: an act that
     destroys nothing, as switching a daily update on, is green) is answered by `_on_confirm`, which the subclass
-    holds. "Keep it" closes the panel with *kept_text*, which names what still stands, does
-    nothing and records the cancel in the log with *not_done_detail* beneath it. A press by anyone
-    but the member who opened the panel is refused, and the panel is left as it was; a second
-    press is refused as `claim` refuses it.
+    holds. "Keep it" closes the panel (`KEPT`), does nothing and records the cancel in the log. A
+    press by anyone but the member who opened the panel is refused, and the panel is left as it
+    was; a second press is refused as `claim` refuses it.
+
+    **Its closing words say only that nothing was done from this confirmation**, and claim nothing
+    of how things stand, since the same change may have been made another way while the panel
+    stood. They are composed here from *again*, what to do again if it is still needed, as a
+    sentence with no full stop ("Run `/signup close` again"), which also names the target where
+    the core specification asks for it, as for a round's or a division's cancellation. The lapsed
+    panel says it, and so does the detail beneath the cancel or the lapse in the log, which the
+    open note holds too.
+
+    *Rejected:* reading the state as the panel closes and saying what it finds. It needs wordings
+    for each panel and a lookup that can fail; and a lapse recorded at the next start is written
+    from the detail stored as the panel opened, so it could not carry a state read as the panel
+    closes.
 
     The change is named by *what*, as the log and the queue's notes call it; *named_as_panel* is
     `OneShotView`'s, for a panel no command opened.
@@ -375,25 +390,24 @@ class ConfirmOrKeepView(OneShotView):
         what: str,
         about: str,
         confirm_label: str,
-        kept_text: str,
-        not_done_detail: str,
+        again: str,
         confirm_style: discord.ButtonStyle = discord.ButtonStyle.danger,
-        lapse_text: str | None = None,
         named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
+        advice = f"{again} if it is still needed."
+        not_done_detail = f"Nothing was done from this confirmation. {advice}"
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=what,
             lapse_detail=not_done_detail,
-            lapse_text=lapse_text,
+            lapse_text=f"⏱️ This confirmation lapsed. Nothing was done from it. {advice}",
             named_as_panel=named_as_panel,
             timeout=timeout,
             about=about,
         )
-        self._kept_text = kept_text
         self._not_done_detail = not_done_detail
         self.confirm.label = confirm_label
         self.confirm.style = confirm_style
@@ -412,7 +426,7 @@ class ConfirmOrKeepView(OneShotView):
         """Carry out the act the press of its button asks, the press already claimed.
 
         It closes the panel, and ends the view whichever way the press goes: left running, it
-        would lapse two minutes later and record that nothing was changed.
+        would lapse two minutes later and record that nothing was done from it.
         """
         raise NotImplementedError
 
@@ -426,7 +440,7 @@ class ConfirmOrKeepView(OneShotView):
             return
         # Closed first, which stops the view, so that a reply that cannot be sent is not followed
         # by a lapse too.
-        await self.close(interaction, self._kept_text)
+        await self.close(interaction, KEPT)
         await self._record_cancel(interaction)
 
     async def _record_cancel(self, interaction: discord.Interaction) -> None:
@@ -492,12 +506,10 @@ class AskOnConfirmView(ConfirmOrKeepView):
         question_kind: str,
         payload: dict[str, Any],
         confirm_label: str,
-        kept_text: str,
-        not_done_detail: str,
+        again: str,
         confirm_style: discord.ButtonStyle = discord.ButtonStyle.danger,
         ask_what: str | None = None,
         refusal_what: str | None = None,
-        lapse_text: str | None = None,
         timeout: float = 120,
     ) -> None:
         super().__init__(
@@ -506,10 +518,8 @@ class AskOnConfirmView(ConfirmOrKeepView):
             member=member,
             what=what,
             confirm_label=confirm_label,
-            kept_text=kept_text,
-            not_done_detail=not_done_detail,
+            again=again,
             confirm_style=confirm_style,
-            lapse_text=lapse_text,
             timeout=timeout,
             about=about,
         )
@@ -525,7 +535,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
         # A fault anywhere in the press is reported naming the change, and the view ends whichever
         # way the press goes: left running, it would lapse two minutes later and record that
-        # nothing was changed beside the failure already recorded for the same press.
+        # nothing was done from it beside the failure already recorded for the same press.
         try:
             await self.close(interaction, CONFIRMED)
             await self._change_queue.ask(

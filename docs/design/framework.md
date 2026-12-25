@@ -520,12 +520,13 @@ press claims the panel first, so a second arriving before the first has closed i
 does nothing, and a lapse after a claim does nothing (the core specification, "The record of what
 changed"). The view is handed the queue, the router, the member, the command's name, what it is
 about (`about`) and the lapse's detail, and optionally the text its lapse says where "This
-confirmation lapsed." does not fit it (`lapse_text`, as for the points amend review's five minutes),
-and looks nothing up on the bot. A panel no command opened takes `named_as_panel`, so that the notes
-name it as it is and not as "<name>'s confirmation". An edit Discord refuses leaves the outcome
-standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
-carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel,
-and a message beside it, for the reasons the constitution's Principle VII, "Buttons", gives.
+confirmation lapsed." does not fit it (`lapse_text`, as for the two panels that offer another
+choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what to do again in place
+of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it is and
+not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and writes one
+line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a reply is not
+a job, so the refusal stops no lane. *Rejected:* deleting the panel, and a message beside it, for
+the reasons the constitution's Principle VII, "Buttons", gives.
 
 **One panel is open on one thing** (core specification, "The record of what changed"). Each panel
 names what it decides, `about`: the act and its target, never the member, so that a newer panel
@@ -580,36 +581,45 @@ unrecorded.
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
 such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
 cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
-the core specification's "The record of what changed". Each panel names its act (`confirm_label`),
-what still stands once kept (`kept_text`) and what a cancel and a lapse leave beneath their line
-(`not_done_detail`), and keeps its question specific to what it asks; the act's button is danger
-unless the panel passes another `confirm_style`. An `AskOnConfirmView` asks the change through the
-press, so that the queue's acknowledgement and the outcome land on the panel. The queue keeps the
-change under `ask_what`, which is the `what` unless the change is named apart from the command that
-asked it, and names a refusal of the press, and a fault in it, `refusal_what`, which is the
-`ask_what` unless that too is named apart: the results disable logs its cancel and lapse as
-`/module disable` and its queued act as `/module disable results`, and the confirmed `/signup close`
-is kept as "Closing signups", as the unconfirmed and the timed close are, while its refusal names
-the command. A refusal of another member's press names the command. The payload asked is
-`_payload_at_press`'s, which a panel adds to where only the press can know a value, as the purge
-adds the time of the press by the queue's clock. Four of the six destructive commands judge their
-request through `ChangeQueue.refused_now` before any panel is offered, and the press's ask judges it
-again; the others refuse through their own checks, some when the command runs (as `/signup close`
-and the purge do), and at the press's ask. The log lines of a cancel, a lapse and a replacement are
-written by `_record_cancel`, `_record_lapse` and `_record_replaced`, which a panel with no log
-channel to write to replaces. Where the press carries out its act itself and asks no change, the
-panel subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's, the reset's and a
-restore's do. Where the press asks one change but first reads what the fixed ask cannot carry, as
-`/round amend`'s reads the round again for its number and division and refuses where it has gone
-(`_ConfirmView`'s docstring), the panel subclasses `ConfirmOrKeepView` with its own `_on_confirm`
-too. A panel whose press asks two changes holds its own `_on_confirm`, and one whose presser is not
-the member who opened it holds its own `_may_confirm` and `_may_keep`, which refuse the press
-themselves, as the review clear panels' league-manager check does; each takes the shared buttons and
-closing lines. The shared panels are the six destructive commands', the results disable's, the
-config removal's, `/round amend`'s, the restore's, the purge's, the attendance penalty change's, the
-points amend review's, the two review clear panels', `/signup close`'s and the daily portraits'. A
-panel offering three choices (the approval's backup question) or a session picker with Continue
-(`_AmendSessionsView`) cannot take the pair and keeps its own as a `OneShotView`.
+the core specification's "The record of what changed". Each panel names its act (`confirm_label`)
+and what to do again (`again`, a sentence with no full stop), and keeps its question specific to
+what it asks; the act's button is danger unless the panel passes another `confirm_style`. An
+`AskOnConfirmView` asks the change through the press, so that the queue's acknowledgement and the
+outcome land on the panel. The queue keeps the change under `ask_what`, which is the `what` unless
+the change is named apart from the command that asked it, and names a refusal of the press, and a
+fault in it, `refusal_what`, which is the `ask_what` unless that too is named apart: the results
+disable logs its cancel and lapse as `/module disable` and its queued act as `/module disable
+results`, and the confirmed `/signup close` is kept as "Closing signups", as the unconfirmed and the
+timed close are, while its refusal names the command. A refusal of another member's press names the
+command. The payload asked is `_payload_at_press`'s, which a panel adds to where only the press can
+know a value, as the purge adds the time of the press by the queue's clock. Four of the six
+destructive commands judge their request through `ChangeQueue.refused_now` before any panel is
+offered, and the press's ask judges it again; the others refuse through their own checks, some when
+the command runs (as `/signup close` and the purge do), and at the press's ask. The log lines of a
+cancel, a lapse and a replacement are written by `_record_cancel`, `_record_lapse` and
+`_record_replaced`, which a panel with no log channel to write to replaces. Where the press carries
+out its act itself and asks no change, the panel subclasses `ConfirmOrKeepView` with its own
+`_on_confirm`, as the pack's, the reset's and a restore's do. Where the press asks one change but
+first reads what the fixed ask cannot carry, as `/round amend`'s reads the round again for its
+number and division and refuses where it has gone (`_ConfirmView`'s docstring), the panel subclasses
+`ConfirmOrKeepView` with its own `_on_confirm` too. A panel whose press asks two changes holds its
+own `_on_confirm`, and one whose presser is not the member who opened it holds its own
+`_may_confirm` and `_may_keep`, which refuse the press themselves, as the review clear panels'
+league-manager check does; each takes the shared buttons and closing lines. The shared panels are
+the six destructive commands', the results disable's, the config removal's, `/round amend`'s, the
+restore's, the purge's, the attendance penalty change's, the points amend review's, the two review
+clear panels', `/signup close`'s and the daily portraits'. A panel offering three choices (the
+approval's backup question) or a session picker with Continue (`_AmendSessionsView`) cannot take the
+pair and keeps its own as a `OneShotView`, with closing words of its own.
+
+**The closing words of a confirm-or-keep panel are composed by the shared panel.** "Keep it", the
+lapse and the line beneath a cancel or a lapse say that nothing was done from that confirmation and
+claim nothing of how things stand (core specification, "The record of what changed"). A panel is
+handed only `again` for them, and no closing text of its own; `again` also names the target where
+the core specification asks for it, as for a round's or a division's cancellation. The backup
+question and the session choice write their own words to the same rule. *Rejected:* reading the
+state as the panel closes and saying what it finds; `ConfirmOrKeepView`'s docstring gives the
+reasons.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its

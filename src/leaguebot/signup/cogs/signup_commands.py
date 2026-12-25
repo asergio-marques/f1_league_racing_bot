@@ -195,9 +195,6 @@ class ConfirmCloseView(AskOnConfirmView):
     #: confirmation and the timed close are named, so one change is named one way however asked.
     _CLOSING = "Closing signups"
 
-    #: What a cancel and a lapse leave beneath their line: nothing was closed, and what to do.
-    _STAYS_OPEN = "Signups remain open. Run /signup close again to close them."
-
     def __init__(
         self,
         *,
@@ -221,8 +218,7 @@ class ConfirmCloseView(AskOnConfirmView):
                 "audit_action": AUDIT_FORCE_CLOSE,
             },
             confirm_label="\U0001f512 Close signups",
-            kept_text="\u21a9\ufe0f Kept. Signups remain open.",
-            not_done_detail=self._STAYS_OPEN,
+            again="Run `/signup close` again",
             timeout=300,
             about="signup.close",
         )

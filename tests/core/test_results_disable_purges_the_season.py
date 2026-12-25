@@ -927,8 +927,8 @@ async def test_the_warning_says_verdicts_are_taken_down(tmp_path) -> None:
 
 
 async def test_cancelling_erases_nothing(tmp_path) -> None:
-    """"Keep it" erases nothing, and the panel itself reads "↩️ Kept. Results & Standings remains
-    enabled and nothing was deleted.", with no buttons left (#750)."""
+    """"Keep it" erases nothing, and the panel itself reads "↩️ Kept. Nothing was done from this
+    confirmation.", with no buttons left (#750)."""
     db_path, _, (round_id,) = await _seed(tmp_path, round_statuses=("AWAITING_RESULTS",))
     cog = await _make_cog(db_path)
     view = _view(cog)
@@ -940,7 +940,7 @@ async def test_cancelling_erases_nothing(tmp_path) -> None:
     assert await _count(db_path, "session_results") == 1
     [closed] = interaction.response.edit_message.await_args_list
     assert closed.kwargs["content"] == (
-        "↩️ Kept. Results & Standings remains enabled and nothing was deleted."
+        "↩️ Kept. Nothing was done from this confirmation."
     )
     assert closed.kwargs["view"] is None
 

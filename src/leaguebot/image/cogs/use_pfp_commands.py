@@ -116,21 +116,9 @@ class PortraitTimeConfirm(AskOnConfirmView):
             payload={"time": normalised},
             confirm_label="\u23f0 Enable daily updates",
             confirm_style=discord.ButtonStyle.success,
-            kept_text="\u21a9\ufe0f Kept. Daily driver-portrait updates are unchanged.",
-            not_done_detail=_UNCHANGED_DETAIL,
-            lapse_text=(
-                "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
-                f"Run `{DAILY_TOGGLE}` again to enable them."
-            ),
+            again=f"Run `{DAILY_TOGGLE}` again",
             about=DAILY_PORTRAITS,
         )
-
-
-#: What a cancelled or lapsed confirmation leaves, and what to do next, as the log line says.
-_UNCHANGED_DETAIL = (
-    "Daily driver-portrait updates are unchanged.\n"
-    f"Run `{DAILY_TOGGLE}` again to enable them."
-)
 
 
 class UsePfpCommands(ImageSubgroup):

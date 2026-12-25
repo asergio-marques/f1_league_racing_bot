@@ -607,8 +607,7 @@ class BotCog(commands.Cog):
             member=interaction.user,
             what=what,
             confirm_label="📦 Pack",
-            kept_text="↩️ Kept. The bot still serves this server.",
-            not_done_detail="Nothing was cleared. Run `/bot pack` again to start over.",
+            again="Run `/bot pack` again",
             about="bot.pack",
         )
         await _offer_panel(
@@ -739,8 +738,7 @@ class BotCog(commands.Cog):
             member=interaction.user,
             what=what,
             confirm_label="💥 Erase everything",
-            kept_text="↩️ Kept. Nothing was erased.",
-            not_done_detail="Nothing was erased. Run `/bot factory-reset` again to start over.",
+            again="Run `/bot factory-reset` again",
             about="bot.factory-reset",
         )
         await _offer_panel(

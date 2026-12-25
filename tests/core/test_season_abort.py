@@ -186,31 +186,35 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
 async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort, is offered its
     panel, and either presses "Keep it" or leaves the panel to lapse. Kept, the panel closes
-    reading "↩️ Kept. Season 2 still stands." and the log channel records "↩️ `/season abort`
-    cancelled by `Admin` (<@42>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the
-    log records "⌛ `/season abort` lapsed unconfirmed (started by `Admin` (<@42>))". Either way
-    nothing is asked of the change queue."""
+    reading "↩️ Kept. Nothing was done from this confirmation." and the log channel records "↩️
+    `/season abort` cancelled by `Admin` (<@42>)"; lapsed, it closes saying nothing was done from
+    it and to run `/season abort` again if it is still needed, and the log records "⌛ `/season
+    abort` lapsed unconfirmed (started by `Admin` (<@42>))". Beneath either line the log says the
+    same, and claims nothing of how the season stands (#979). Either way nothing is asked of the change queue."""
     cog, interaction, _text, view = await _offered(tmp_path)
 
     if ending == "kept":
         press = _answered_as_discord_does(cog, _interaction())
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
-        expected, line = "↩️ Kept. Season 2 still stands.", (
+        expected, line = "↩️ Kept. Nothing was done from this confirmation.", (
             "↩️ `/season abort` cancelled by `Admin` (<@42>)")
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
-        expected, line = "⏱️ This confirmation lapsed.", (
+        expected, line = (
+            "⏱️ This confirmation lapsed. Nothing was done from it. "
+            "Run `/season abort` again if it is still needed."), (
             "⌛ `/season abort` lapsed unconfirmed (started by `Admin` (<@42>))")
     await _settle()
 
-    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["content"] == expected, closed
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
-    logged = _logged(cog)
-    assert len(logged) == 1, logged
-    assert logged[0].startswith(line), logged
+    assert _logged(cog) == [
+        f"{line}\n  Nothing was done from this confirmation. "
+        "Run `/season abort` again if it is still needed."
+    ]
 
 
 async def test_a_season_abort_run_again_replaces_the_older_panel(tmp_path):

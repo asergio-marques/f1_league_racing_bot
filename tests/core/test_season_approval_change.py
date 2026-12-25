@@ -627,7 +627,7 @@ async def test_cancelling_at_the_backup_question_asks_nothing(tmp_path, monkeypa
 
     await _pressed(league, backup="cancel")
 
-    assert any("Nothing has been approved, and nothing has been saved." in line
+    assert any("Nothing was approved or saved from this question." in line
                for line in _log_lines(league))
     # The question's own bookkeeping (`confirmation.open`) is no change of the season's.
     assert [row for row in await change_rows(league.db_path)

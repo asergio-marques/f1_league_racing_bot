@@ -583,7 +583,9 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
     ("ending", "said"),
     [
         pytest.param(
-            "cancelled", "Nothing has been approved, and nothing has been saved.", id="cancelled"
+            "cancelled",
+            "Nothing was approved or saved from this question.",
+            id="cancelled",
         ),
         pytest.param(
             "replaced", REPLACED_PANEL, id="replaced",
@@ -595,7 +597,7 @@ async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standi
 ):
     """Under test mode Alex presses Approve and either cancels at the backup question, or leaves
     it open while Sam's approval of the same season asks it again (#922). The question itself
-    tells Alex nothing has been approved or saved (#750), or that a newer confirmation has
+    tells Alex nothing was approved or saved from it (#750), or that a newer confirmation has
     replaced it; nothing of the season is asked of the queue; and the review stands with its row,
     to be pressed again."""
     from datetime import datetime, timedelta, timezone
@@ -642,7 +644,7 @@ async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
 ):
     """Under test mode Alex presses Approve and leaves the backup question unanswered until the
     review's five minutes, counted from its question's posting, are up. The question itself tells
-    him the review expired while it went unanswered (#750); no approval is asked; and the review's
+    him the review expired while it went unanswered and nothing was approved from it (#750); no approval is asked; and the review's
     take-down is asked of the queue once, ending expired and naming Q and its report, the button
     deleting and posting nothing itself."""
     from datetime import datetime, timedelta, timezone
@@ -671,8 +673,9 @@ async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
 
     await type(view).approve(view, interaction, MagicMock())
 
-    assert "expired while the backup question went unanswered" in _closed_with(
-        interaction.followup.send.return_value.edit
+    assert (
+        "expired while the backup question went unanswered. Nothing was approved from it."
+        in _closed_with(interaction.followup.send.return_value.edit)
     )
     assert _asked(cog, "season.approve") == []
     [payload] = _asked(cog, "season.review.take_down")

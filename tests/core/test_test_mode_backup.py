@@ -40,10 +40,15 @@ MANAGER = member(USER_ID, "Manager")
 
 STAGING = "♻️ Staging the restore…"
 #: What the panel reads once the maintainer presses Keep it, the shared panel's kept line (#830).
-NOTHING_CHANGED = "\u21a9\ufe0f Kept. Nothing has been changed."
+NOTHING_DONE = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
 LAPSED = (
-    "⏱️ This confirmation lapsed. Nothing was restored. Run `/test-mode backup restore` again "
-    "to restore."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/test-mode backup restore` again if it is still needed."
+)
+#: What the log channel says beneath the cancel or the lapse.
+BENEATH = (
+    "  Nothing was done from this confirmation. "
+    "Run `/test-mode backup restore` again if it is still needed."
 )
 #: The staged reply's sentence saying the bot now takes nothing until it is restarted (#826).
 TAKES_NOTHING = (
@@ -494,8 +499,8 @@ async def test_status_reports_an_unreadable_backup(live):
 async def test_restore_asks_before_it_does_anything(live):
     """One word from `/test-mode backup save`, and it replaces everything the bot holds. The
     confirmation is offered in a follow-up sent as a message the panel is bound to, so that, left
-    for its two minutes, the panel itself says it lapsed and nothing was restored, with no buttons
-    left (#750). It is the bot's shared confirm-or-keep panel whose press does the work itself
+    for its two minutes, the panel itself says it lapsed and nothing was done from it, with no
+    buttons left (#750). It is the bot's shared confirm-or-keep panel whose press does the work itself
     (`ConfirmOrKeepView`), with "♻️ Restore" and "Keep it" (#830)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
@@ -590,9 +595,9 @@ async def test_only_the_requester_may_confirm(live):
 
 
 async def test_cancelling_changes_nothing(live):
-    """Keep it stages nothing, and is recorded with "Nothing was restored." and what to do next
-    beneath it (#482). The panel itself reads "↩️ Kept. Nothing has been changed.", with no
-    buttons left, and no separate reply is sent (#750, #830)."""
+    """Keep it stages nothing, and is recorded, saying beneath it that nothing was done from this
+    confirmation and what to do next (#482, #979). The panel itself reads "↩️ Kept. Nothing was done
+    from this confirmation.", with no buttons left, and no separate reply is sent (#750, #830)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -604,21 +609,20 @@ async def test_cancelling_changes_nothing(live):
     await _settle()
 
     assert not bs.staged_path(live.db).exists()
-    assert _closings(interaction.response.edit_message) == [NOTHING_CHANGED]
+    assert _closings(interaction.response.edit_message) == [NOTHING_DONE]
     interaction.response.send_message.assert_not_awaited()
     assert view.is_finished()
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
     assert first == f"↩️ `/test-mode backup restore` cancelled by `Manager` (<@{USER_ID}>)"
-    assert any("Nothing was restored." in text for text in beneath)
-    assert any("Run `/test-mode backup restore` again" in text for text in beneath)
+    assert beneath == [BENEATH]
 
 
 async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live):
-    """A lapse is recorded as started by the maintainer, with what became of it beneath (#482).
-    The panel itself says it lapsed, that nothing was restored and how to restore, with no
-    buttons left (#750)."""
+    """A lapse is recorded as started by the maintainer, saying beneath that nothing was done
+    from it and what to run again (#482, #979). The panel itself says the same, with no buttons
+    left (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -635,7 +639,7 @@ async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live
     first, *beneath = line.splitlines()
     assert first.startswith("⌛ `/test-mode backup restore` lapsed unconfirmed (started by ")
     assert f"<@{USER_ID}>" in first
-    assert any("Nothing was restored." in text for text in beneath)
+    assert beneath == [BENEATH]
 
 
 async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):

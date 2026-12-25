@@ -471,7 +471,7 @@ The team list is fixed, but a team's role is not.
     **Then press** `Keep it`.
 
     **Expect:**
-    - **The panel** closes, its buttons gone, reading `↩️ Kept. Season 1 still stands.`
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. Nothing was done from this confirmation.`
     - **Log:** a line beginning ``↩️ `/season cancel` cancelled by <you>``.
     - Nothing cancelled: season 1 runs on as it did.
 

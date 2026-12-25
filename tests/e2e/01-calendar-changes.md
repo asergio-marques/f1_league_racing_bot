@@ -108,7 +108,7 @@ round anything it has already been given.
    - **Log**, once the two minutes are up:
      ```
      ⌛ `/round amend` of round 2 lapsed unconfirmed (started by <you>)
-       Nothing was changed. Run `/round amend` again to start over.
+       Nothing was done from this confirmation. Run `/round amend` again if it is still needed.
      ```
    - Nothing changed.
 

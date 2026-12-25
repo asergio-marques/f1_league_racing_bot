@@ -1194,11 +1194,7 @@ class SeasonCog(commands.Cog):
             question_kind=kind,
             payload=payload,
             confirm_label=confirm_label,
-            kept_text=f"\u21a9\ufe0f Kept. Season {season_number} still stands.",
-            not_done_detail=(
-                f"Nothing was {'cancelled' if act == 'cancel' else 'aborted'}. "
-                f"Run `/season {act}` again to start over."
-            ),
+            again=f"Run `/season {act}` again",
             about=f"{kind}:{payload['season_id']}",
         )
         await interaction.response.send_message(

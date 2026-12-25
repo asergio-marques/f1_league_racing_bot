@@ -733,11 +733,6 @@ class _ConfirmClearView(ConfirmOrKeepView):
     buttons are a league manager's.
     """
 
-    _KEPT = (
-        "Nothing was cleared; the staged list stands. "
-        "Press “No Penalties / Confirm” again to clear it."
-    )
-
     def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
         super().__init__(
             change_queue=state.queue,
@@ -746,8 +741,7 @@ class _ConfirmClearView(ConfirmOrKeepView):
             what=_clear_confirmation(state, "penalty"),
             about=f"results.clear.penalties:{state.round_id}",
             confirm_label="🗑️ Clear and proceed with no penalties",
-            kept_text="↩️ Kept. The staged penalties stand.",
-            not_done_detail=self._KEPT,
+            again="Press “No Penalties / Confirm” again",
             named_as_panel=True,
             timeout=60,
         )

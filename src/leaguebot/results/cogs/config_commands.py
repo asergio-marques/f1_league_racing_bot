@@ -180,10 +180,10 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
     it does rather than "Confirm".
 
     The shared confirm-or-keep panel (`AskOnConfirmView`): a cancel and a lapse are each recorded
-    (#482), the change not having been made, and the line says what stands and to run the command
-    again. The queue keeps the removal as the command's; a refusal of the press as the queue is
-    asked names the button, the command and the configuration, so that the log says which removal
-    was turned away.
+    (#482), and the line says nothing was done from the confirmation and to run the command again
+    for the configuration, which it names. The queue keeps the removal as the command's; a refusal
+    of the press as the queue is asked names the button, the command and the configuration, so that
+    the log says which removal was turned away.
     """
 
     #: The act's button, which a refusal of its press names.
@@ -209,11 +209,7 @@ class _ConfirmRemoveConfigView(AskOnConfirmView):
             payload={"config": config_name, "confirmed": True},
             about=f"{CONFIG_REMOVE}:{config_name}",
             confirm_label=self._REMOVE_ANYWAY,
-            kept_text=f"\u21a9\ufe0f Kept. **{config_name}** is untouched and still attached.",
-            not_done_detail=(
-                f"Nothing was removed; {config_name} is still attached. "
-                "Run `/results config remove` again to remove it."
-            ),
+            again=f"Run `/results config remove` for {config_name} again",
         )
 
 

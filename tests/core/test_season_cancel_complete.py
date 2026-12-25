@@ -270,30 +270,36 @@ async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
 async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 3 is being raced. The admin (Admin, id 77) runs /season cancel and is offered its
     panel, then either presses "Keep it" or leaves it to lapse. Kept, the panel closes reading
-    "↩️ Kept. Season 3 still stands." and the log channel records "↩️ `/season cancel` cancelled
-    by `Admin` (<@77>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the log records
-    "⌛ `/season cancel` lapsed unconfirmed (started by `Admin` (<@77>))". Either way nothing is
-    asked of the change queue."""
+    "↩️ Kept. Nothing was done from this confirmation." and the log channel records "↩️ `/season
+    cancel` cancelled by `Admin` (<@77>)"; lapsed, it closes saying nothing was done from it and to
+    run `/season cancel` again if it is still needed, and the log records "⌛ `/season cancel`
+    lapsed unconfirmed (started by `Admin` (<@77>))". Beneath either line the log says the same,
+    and claims nothing of how the season stands (#979). Either way nothing is asked of the change queue."""
     cog, interaction, _text, view = await _offered_by_a_season(tmp_path, SeasonStage.ONGOING)
 
     if ending == "kept":
         press = _pressed_by_the_admin(cog)
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
-        expected = "↩️ Kept. Season 3 still stands."
+        expected = "↩️ Kept. Nothing was done from this confirmation."
         line = f"↩️ `/season cancel` cancelled by `Admin` (<@{ACTOR_ID}>)"
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
-        expected = "⏱️ This confirmation lapsed."
+        expected = (
+            "⏱️ This confirmation lapsed. Nothing was done from it. "
+            "Run `/season cancel` again if it is still needed."
+        )
         line = f"⌛ `/season cancel` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))"
     await _settle()
 
-    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["content"] == expected, closed
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
-    logged = _logged(cog)
-    assert len(logged) == 1 and logged[0].startswith(line), logged
+    assert _logged(cog) == [
+        f"{line}\n  Nothing was done from this confirmation. "
+        "Run `/season cancel` again if it is still needed."
+    ]
 
 
 def test_the_complete_command_s_description_is_in_british_english():

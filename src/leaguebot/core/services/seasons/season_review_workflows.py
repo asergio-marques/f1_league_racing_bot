@@ -283,15 +283,17 @@ async def confirm_mid_season_placements(
 
 #: How the approval names itself in its lines.
 _APPROVAL = "`/season placements-review`"
-#: What the question says, and the log holds beneath its lapse, where the review runs out while it
-#: goes unanswered.
-_EXPIRED_DETAIL = (
-    "This review expired while the backup question went unanswered. Run "
-    "`/season placements-review` again. Nothing has been approved."
+#: What the log holds beneath the backup question's cancel or its lapse. Like the question's own
+#: closing words, it claims nothing of how the season stands, which may have been approved by
+#: another review meanwhile.
+_NOT_APPROVED = (
+    "Nothing was approved or saved from this question. "
+    "Run `/season placements-review` again if it is still needed."
 )
+#: What the question says where the review runs out while it goes unanswered.
 _EXPIRED = (
-    "⏱️ This review expired while the backup question went unanswered. Run "
-    "`/season placements-review` again. **Nothing has been approved.**"
+    "⏱️ This review expired while the backup question went unanswered. Nothing was approved "
+    "from it. Run `/season placements-review` again if it is still needed."
 )
 
 #: What became of a backup that a fault stopped: the approval goes on without it.
@@ -341,7 +343,7 @@ class BackupBeforeApprovalView(OneShotView):
             output_router=output_router,
             member=member,
             what=_APPROVAL,
-            lapse_detail=_EXPIRED_DETAIL,
+            lapse_detail=_NOT_APPROVED,
             lapse_text=_EXPIRED,
             timeout=timeout,
             about=f"season.backup-question:{season_id}",
@@ -440,7 +442,7 @@ class BackupBeforeApprovalView(OneShotView):
             return
         self.answer = "cancel"
         await self.close(
-            interaction, "❌ Cancelled. Nothing has been approved, and nothing has been saved."
+            interaction, "❌ Cancelled. Nothing was approved or saved from this question."
         )
 
 
@@ -471,9 +473,10 @@ async def offer_backup_before_approving(
 
     Each way the approval ends here is recorded in the log channel: a cancel as a cancel,
     and the question left unanswered, or the review expiring before it was asked, as a
-    lapse, with the reply's own words beneath. The question says its cancel and its expiry in
-    itself, closed in place with no buttons left (`BackupBeforeApprovalView`), and sends no reply
-    beside it.
+    lapse. Beneath a cancel or an unanswered question the log says nothing was approved or saved
+    from the question (`_NOT_APPROVED`); beneath an expiry before it was asked, the reply's own
+    words. The question says its cancel and its expiry in itself, closed in place with no buttons
+    left (`BackupBeforeApprovalView`), and sends no reply beside it.
 
     A question that a newer one of season *season_id* replaces is left unanswered: the approval
     stops there and the review stands, and the question and the log say it was replaced.
@@ -530,12 +533,7 @@ async def offer_backup_before_approving(
         # or that a newer question replaced it (`_record_replaced`).
         return False
     if view.answer == "cancel":
-        await _record_backup_question_ended(
-            interaction,
-            "Nothing has been approved, and nothing has been saved. "
-            "Run the review again.",
-            lapsed=False,
-        )
+        await _record_backup_question_ended(interaction, _NOT_APPROVED, lapsed=False)
         return False
     return True
 
@@ -546,7 +544,8 @@ async def _record_backup_question_ended(
 ) -> None:
     """Record that the approval ended at the backup question: cancelled, or lapsed.
 
-    The reply's own words go beneath the line, less the marks a message carries.
+    *detail* goes beneath the line, less the marks a message carries, which a reply's own words
+    bring with them.
     """
     await record_abandoned(
         bot_of(interaction),

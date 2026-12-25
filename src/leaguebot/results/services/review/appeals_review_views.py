@@ -403,11 +403,6 @@ class _AppealsConfirmClearView(ConfirmOrKeepView):
     panel was posted. Pressing the act is a league manager's; Keep it is anyone's who was shown it.
     """
 
-    _KEPT = (
-        "Nothing was cleared; the staged list stands. "
-        "Press “No Changes / Confirm” again to clear it."
-    )
-
     def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
         super().__init__(
             change_queue=state.queue,
@@ -416,8 +411,7 @@ class _AppealsConfirmClearView(ConfirmOrKeepView):
             what=_clear_confirmation(state, "appeals"),
             about=f"results.clear.appeals:{state.round_id}",
             confirm_label="🗑️ Clear and proceed with no corrections",
-            kept_text="↩️ Kept. The staged corrections stand.",
-            not_done_detail=self._KEPT,
+            again="Press “No Changes / Confirm” again",
             named_as_panel=True,
             timeout=60,
         )

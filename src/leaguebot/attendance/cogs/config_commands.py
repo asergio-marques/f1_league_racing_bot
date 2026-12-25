@@ -49,9 +49,6 @@ class _ConfirmPenaltyChangeView(AskOnConfirmView):
         question_kind: str,
         payload: dict[str, Any],
     ) -> None:
-        standing = (
-            f"The penalty is unchanged. Run `/attendance config {command}` again to change it."
-        )
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
@@ -60,8 +57,7 @@ class _ConfirmPenaltyChangeView(AskOnConfirmView):
             question_kind=question_kind,
             payload=payload,
             confirm_label="⚖️ Change the penalty",
-            kept_text=f"↩️ Kept. {standing}",
-            not_done_detail=standing,
+            again=f"Run `/attendance config {command}` again",
             about=question_kind,
         )
 

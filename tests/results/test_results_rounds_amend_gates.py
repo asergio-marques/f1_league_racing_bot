@@ -72,8 +72,13 @@ ROUND_ID = 21
 #: What the session picker reads once Manager presses its Cancel, or leaves it five minutes.
 CANCELLED = "ℹ️ Amendment cancelled."
 LAPSED = (
-    "⌛ The choice of sessions lapsed, so nothing was amended. Run `/results rounds amend` again "
-    "to amend a round."
+    "⌛ The choice of sessions lapsed. Nothing was amended from it. "
+    "Run `/results rounds amend` again if it is still needed."
+)
+#: What the log says beneath the choice's cancel or its lapse.
+NOT_AMENDED = (
+    "Nothing was amended from this choice. "
+    "Run `/results rounds amend` again if it is still needed."
 )
 
 

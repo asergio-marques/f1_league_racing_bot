@@ -33,7 +33,11 @@ from leaguebot.framework.utils.member_names import member_named
 from tests.support.change_queue import http_error, member, member_interaction
 
 WHAT = "`/thing do`"
-DETAIL = "Nothing was changed. Run `/thing do` again to start over."
+#: What a confirm-or-keep panel says to do again.
+AGAIN = "Run `/thing do` again"
+DETAIL = (
+    "Nothing was done from this confirmation. Run `/thing do` again if it is still needed."
+)
 DONE = "✅ Done."
 ALREADY = "ℹ️ This confirmation has already been answered."
 OPENER = member(4242, "Admin")
@@ -604,20 +608,27 @@ async def test_closing_a_thing_with_no_panel_open_on_it_changes_nothing(standing
 
 # ---------------------------------------------------------------------------
 # `AskOnConfirmView`: a panel whose one decision is to ask the queue one change (#830)
+#
+# Its closing words, and those of every confirm-or-keep panel, are the panel's own, composed from
+# what to do again: nothing was done from this confirmation, and nothing of how things stand (#979).
 # ---------------------------------------------------------------------------
 
 QUESTION_KIND = "thing.do"
 QUESTION_PAYLOAD = {"thing_id": 7}
 ACT_LABEL = "🗑️ Do the thing"
-KEPT = "↩️ Kept. The thing still stands."
+KEPT = "↩️ Kept. Nothing was done from this confirmation."
+LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/thing do` again if it is still needed."
+)
 CONFIRMED = "✅ Confirmed. The outcome follows."
 NOT_YOURS = "⛔ Not your action."
 
 
 def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
     """An `AskOnConfirmView` opened by admin 4242, asking `QUESTION_KIND` with `QUESTION_PAYLOAD`
-    on the act's button and closing with `KEPT` on Keep it; *style* is its `confirm_style`, where
-    given."""
+    on the act's button and given `AGAIN` alone for its closing words; *style* is its
+    `confirm_style`, where given."""
     from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     return AskOnConfirmView(
@@ -628,16 +639,16 @@ def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
         question_kind=QUESTION_KIND,
         payload=QUESTION_PAYLOAD,
         confirm_label=ACT_LABEL,
-        kept_text=KEPT,
-        not_done_detail=DETAIL,
+        again=AGAIN,
         about=ABOUT,
         **style,
     )
 
 
 def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
-    """A bare `ConfirmOrKeepView` opened by admin 4242, its act labelled `ACT_LABEL`; *style* is
-    its `confirm_style`, where given. Its act is never pressed here."""
+    """A bare `ConfirmOrKeepView` opened by admin 4242, its act labelled `ACT_LABEL`, given
+    `AGAIN` alone for its closing words; *style* is its `confirm_style`, where given. Its act is
+    never pressed here."""
     from leaguebot.framework.services.posting.one_shot_view import ConfirmOrKeepView
 
     return ConfirmOrKeepView(
@@ -646,8 +657,7 @@ def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
         member=OPENER,
         what=WHAT,
         confirm_label=ACT_LABEL,
-        kept_text=KEPT,
-        not_done_detail=DETAIL,
+        again=AGAIN,
         about=ABOUT,
         **style,
     )
@@ -701,11 +711,14 @@ async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
     assert not router.post_log.await_args_list
 
 
-async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel():
-    """The opener pressing "Keep it" closes the panel with the text naming what still stands, asks
-    the queue no change, and records the cancel in the log with what was not done beneath it."""
+@pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
+                         ids=["confirm_or_keep", "ask_on_confirm"])
+async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel(build):
+    """The opener pressing "Keep it", on a bare confirm-or-keep panel or on one that asks the queue
+    its change, closes it saying nothing was done from this confirmation, asks the queue no change,
+    and records the cancel in the log with the same words and what to run again beneath it."""
     queue, router = _queue(), _router()
-    view = _ask_on_confirm(queue=queue, router=router)
+    view = build(queue=queue, router=router)
     _bound(view)
     await _settle()
     press = _press(router)
@@ -751,3 +764,23 @@ async def test_an_ask_on_confirm_press_by_another_member_is_refused_and_leaves_t
     await view.confirm.callback(owner)
     await _settle()
     assert len(_asks(queue, QUESTION_KIND)) == 1
+
+
+@pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
+                         ids=["confirm_or_keep", "ask_on_confirm"])
+async def test_a_confirm_or_keep_panel_left_unanswered_says_nothing_was_done_from_it(build):
+    """Admin leaves a confirm-or-keep panel unanswered, a bare one or one that asks the queue its
+    change. It closes, with no buttons, saying that nothing was done from it and what to run again
+    if it is still needed. The lapse line in the log, and the note a restart would record the lapse
+    from, carry the same words, and the queue is asked no change."""
+    queue, router = _queue(), _router()
+    view = build(queue=queue, router=router)
+    edit = _bound(view)
+
+    await view.on_timeout()
+    await _settle()
+
+    assert [_closed_with(call, LAPSED) for call in edit.await_args_list] == [True]
+    assert _logged(router) == [abandoned_line(NAMED, WHAT, lapsed=True, detail=DETAIL)]
+    assert [call.args[1]["detail"] for call in _asks(queue, "confirmation.open")] == [DETAIL]
+    assert not _asks(queue, QUESTION_KIND)

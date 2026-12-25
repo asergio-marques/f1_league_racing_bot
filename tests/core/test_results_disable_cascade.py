@@ -51,23 +51,19 @@ STOPPED_AT = "❌ The queue is stopped at job #"
 #: The admin who ran `/module disable results`, handed to its confirmation as the member it names.
 ADMIN = member(ACTOR_ID, "Admin")
 
-#: What stands once the confirmation is not given, with attendance going with results or not.
-BOTH_STAND = "Both modules remain enabled."
-RESULTS_STAND = "Results & Standings remains enabled and nothing was deleted."
 CONFIRMED = "✅ Confirmed. The outcome follows."
-
-
-def _cancelled(stands: str) -> str:
-    """The panel's text once its "Keep it" is pressed."""
-    return f"↩️ Kept. {stands}"
-
-
-def _lapsed(stands: str) -> str:
-    """The panel's text once it is left for its two minutes."""
-    return (
-        f"⏱️ This confirmation lapsed. {stands} Run `/module disable` again to disable "
-        "results."
-    )
+#: The panel's text once its "Keep it" is pressed, and once it is left for its two minutes, with
+#: attendance going with results or not: nothing was done from it, and no module "remains enabled".
+KEPT = "↩️ Kept. Nothing was done from this confirmation."
+LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/module disable results` again if it is still needed."
+)
+#: What the log channel says beneath the cancel or the lapse.
+BENEATH = (
+    "  Nothing was done from this confirmation. "
+    "Run `/module disable results` again if it is still needed."
+)
 
 
 def _acknowledges(text: str) -> bool:
@@ -267,8 +263,8 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
 async def test_the_warning_carries_a_confirmation(tmp_path):
     """The warning carries the confirmation, bound to the command's own reply: the bot's shared
     confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable both" beside "Keep it". Left
-    for its two minutes, that reply itself says it lapsed and what stands, with no buttons
-    left."""
+    for its two minutes, that reply itself says it lapsed, that nothing was done from it and
+    what to run again, with no buttons left."""
     from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     db_path = await _make_db(tmp_path, attendance_enabled=True)
@@ -284,7 +280,7 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
     assert view.cancel.label == "Keep it"
     await view.on_timeout()
     await _settle()
-    assert _closings(interaction.edit_original_response) == [_lapsed(BOTH_STAND)]
+    assert _closings(interaction.edit_original_response) == [LAPSED]
 
 
 # ---------------------------------------------------------------------------
@@ -293,9 +289,10 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 
 
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
-    """"Keep it" changes nothing, and is recorded as a cancel with what stands and what to do
-    next beneath it (#482). The panel itself reads "↩️ Kept. Both modules remain enabled.", with
-    no buttons left, and no separate reply is sent (#750)."""
+    """"Keep it" changes nothing, and is recorded as a cancel with what to do next beneath
+    it (#482). The panel itself reads "↩️ Kept. Nothing was done from this confirmation.", with no
+    buttons left, and no separate reply is sent (#750). Neither says a module remains enabled,
+    since another command may have switched one off meanwhile (#979)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     view = _view(cog)
@@ -306,21 +303,20 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     await _settle()
 
     assert await _module_flags(db_path) == (1, 1, 1)
-    assert _closings(interaction.response.edit_message) == [_cancelled(BOTH_STAND)]
+    assert _closings(interaction.response.edit_message) == [KEPT]
     interaction.response.send_message.assert_not_awaited()
     assert view.is_finished()
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
     assert first == f"↩️ `/module disable` cancelled by `Admin` (<@{ACTOR_ID}>)"
-    assert any("Both modules remain enabled." in text for text in beneath)
-    assert any("Run `/module disable` again" in text for text in beneath)
+    assert beneath == [BENEATH]
 
 
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
-    """With attendance off, "Keep it" is recorded as a cancel with results still enabled and
-    nothing deleted beneath it, and what to do next (#482). The panel reads "↩️ Kept. Results &
-    Standings remains enabled and nothing was deleted." in place (#750)."""
+    """With attendance off, "Keep it" is recorded as a cancel with what to do next beneath it
+    (#482). The panel reads "↩️ Kept. Nothing was done from this confirmation." in place (#750).
+    Neither says results remains enabled (#979)."""
     db_path = await _make_db(tmp_path, attendance_enabled=False)
     cog = await _make_cog(db_path, attendance_enabled=False)
     view = _view(cog, cascade_attendance=False)
@@ -331,23 +327,19 @@ async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     await _settle()
 
     assert (await _module_flags(db_path))[0] == 1
-    assert _closings(interaction.response.edit_message) == [_cancelled(RESULTS_STAND)]
+    assert _closings(interaction.response.edit_message) == [KEPT]
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
     assert first == f"↩️ `/module disable` cancelled by `Admin` (<@{ACTOR_ID}>)"
-    assert any(
-        "Results & Standings remains enabled and nothing was deleted." in text
-        for text in beneath
-    )
-    assert any("Run `/module disable` again" in text for text in beneath)
+    assert beneath == [BENEATH]
 
 
 async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     """Left unanswered until it times out, the confirmation changes nothing and is recorded as
-    lapsed, naming the admin who started it, with what stands and to run the command again
-    beneath it (#482). The panel itself says it lapsed, what stands and to run the command again,
-    with no buttons left (#750)."""
+    lapsed, naming the admin who started it and saying beneath that nothing was done from it
+    and what to run again (#482). The panel itself says the same, with no buttons left (#750). Neither
+    says a module remains enabled (#979)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     view = _view(cog)
@@ -358,15 +350,14 @@ async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     await _settle()
 
     assert await _module_flags(db_path) == (1, 1, 1)
-    assert _closings(edit) == [_lapsed(BOTH_STAND)]
+    assert _closings(edit) == [LAPSED]
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
     assert first == (
         f"⌛ `/module disable` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))"
     )
-    assert any("Both modules remain enabled." in text for text in beneath)
-    assert any("/module disable" in text for text in beneath)
+    assert beneath == [BENEATH]
 
 
 async def test_confirming_disables_both_and_names_both(tmp_path):
