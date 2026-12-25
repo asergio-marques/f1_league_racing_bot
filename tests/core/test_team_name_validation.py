@@ -390,8 +390,9 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
 
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
-    """No longer fatal at render (047), so the review is where it must be caught. "Red Bull" sorts
-    first, so Red-Bull is at fault, its line naming the team by its full name, "Team 2" (#744)."""
+    """No longer fatal at render (047), so the review is where it must be caught. Red Bull,
+    "Team 1", is listed before Red-Bull, "Team 2", by full name (#909), so Red-Bull is at fault, its
+    line naming the team by its full name (#744)."""
     problems = await _review_problems(tmp_path, [], ["Red Bull", "Red-Bull"])
 
     assert problems == [
