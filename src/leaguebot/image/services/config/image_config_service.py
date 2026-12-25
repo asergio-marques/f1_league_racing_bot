@@ -397,6 +397,36 @@ def portrait_configuration_fault(config) -> str | None:
     )
 
 
+def portrait_setting_lines(config: ImageConfig | None) -> list[str]:
+    """How driver portraits are being obtained, as both season reviews state it.
+
+    Always stated, including when the feature is off: a manager reading the review is
+    deciding whether the season is configured, and "the bot is not obtaining portraits"
+    is an answer to that rather than an absence of one. Off is also what a league holding no
+    image configuration (*config* None) reads.
+
+    Indented as an entry of a section, at two spaces, with the fault at six beneath it, so that a
+    long message is never divided between the two.
+    """
+    if config is None or not getattr(config, "use_pfp", False):
+        return ["  ❌ Driver portraits from Discord: disabled"]
+
+    triggers = []
+    if getattr(config, "pfp_prerender", False):
+        triggers.append("before each render")
+    if getattr(config, "pfp_daily", False):
+        triggers.append(f"daily at {getattr(config, 'pfp_daily_time', '?')} UTC")
+
+    lines = [
+        "  ✅ Driver portraits from Discord: enabled"
+        + (f" — updated {', and '.join(triggers)}" if triggers else "")
+    ]
+    fault = portrait_configuration_fault(config)
+    if fault is not None:
+        lines.append(f"      ⛔ {fault}")
+    return lines
+
+
 def pfp_change_refusal(config: ImageConfig, column: str, enabled: bool) -> str | None:
     """Why this change to a portrait toggle must be refused, or None where it may proceed.
 

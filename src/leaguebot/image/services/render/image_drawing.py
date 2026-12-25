@@ -96,6 +96,7 @@ from leaguebot.image.services.aspects import (
 from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
     nationality_accepted,
+    portrait_setting_lines,
     read_config_on,
 )
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
@@ -1433,7 +1434,7 @@ class ImageDrawing:
                     f"`/images config view` names the fault."
                 )
 
-        lines += await self._portrait_review_lines(config)
+        lines += portrait_setting_lines(config)
 
         # The nationality switch, read from the stored value, which defaults to on where no
         # configuration is held.
@@ -1460,33 +1461,6 @@ class ImageDrawing:
         unreadable in its own words, as `review_section` does.
         """
         return [self._nationality_review_line(await self._config.get_config())]
-
-    async def _portrait_review_lines(self, config: Any) -> list[str]:
-        """How driver portraits are being obtained, for `review_section`.
-
-        Always stated, including when the feature is off: a manager reading the review is
-        deciding whether the season is configured, and "the bot is not obtaining portraits"
-        is an answer to that rather than an absence of one.
-        """
-        from leaguebot.image.services.config.image_config_service import portrait_configuration_fault
-
-        if config is None or not getattr(config, "use_pfp", False):
-            return ["  ❌ Driver portraits from Discord: disabled"]
-
-        triggers = []
-        if getattr(config, "pfp_prerender", False):
-            triggers.append("before each render")
-        if getattr(config, "pfp_daily", False):
-            triggers.append(f"daily at {getattr(config, 'pfp_daily_time', '?')} UTC")
-
-        lines = [
-            "  ✅ Driver portraits from Discord: enabled"
-            + (f" — updated {', and '.join(triggers)}" if triggers else "")
-        ]
-        fault = portrait_configuration_fault(config)
-        if fault is not None:
-            lines.append(f"      ⛔ {fault}")
-        return lines
 
     async def template_faults(self) -> list[str]:
         """Every broken template a switched-on output draws (core/services/modules/image_drawing.py).
