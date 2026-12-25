@@ -289,17 +289,18 @@ docstring says), `fastest_lap` (who set the fastest lap, held once for scoring a
 posted results), `points_ordering` (the ordering rule, held once for its four callers),
 `tyre_compound` (the compounds a session's rows name, which the image module's preview takes through
 `PreviewSources`), `mistake_list` (a refusal's mistakes set out under a heading, one to a line
-where there are several, so that a long list divides only between them: an amendment's refusal and
-the points import's log line use it, and a submission's refusal its putting of a mistake on one
-line) and `xml_import`. `fastest_lap` lives in `utils` because the table formatter
-may not import a service. Scoring compares every row and the posted holder only the rows of
-drivers who started and were not disqualified (results specification, "After submission of
-results" and "Sprint Race and Feature Race"). `results/models/` holds plain data: a session's result, a points
-configuration, a standings snapshot, the amendment mode's state, `PointsChanged` (what a points
-amendment changes: read by the review's diff, and formed by its approval, from one comparison),
-`RecoveryFailed` (below, "Errors and failures"), `StandingsKept` (`standings_kept.py`, whether a
-standings channel keeps every round's standings or only the latest, tied to its column's `CHECK`),
-and `SWITCH_KEY` (`switch.py`), the key results' switch is read by.
+where there are several, so that a long list divides only between them, unless one is longer than a
+message by itself: an amendment's refusal and the points import's log line use it, and a
+submission's refusal its putting of a mistake on one line) and `xml_import`. `fastest_lap` lives in
+`utils` because the table formatter may not import a service. Scoring compares every row and the
+posted holder only the rows of drivers who started and were not disqualified (results
+specification, "After submission of results" and "Sprint Race and Feature Race"). `results/models/`
+holds plain data: a session's result, a points configuration, a standings snapshot, the amendment
+mode's state, `PointsChanged` (what a points amendment changes: read by the review's diff, and
+formed by its approval, from one comparison), `RecoveryFailed` (below, "Errors and failures"),
+`StandingsKept` (`standings_kept.py`, whether a standings channel keeps every round's standings or
+only the latest, tied to its column's `CHECK`), and `SWITCH_KEY` (`switch.py`), the key results'
+switch is read by.
 
 ---
 
