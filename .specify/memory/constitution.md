@@ -1,6 +1,26 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-25 — v14.31.0 → v14.31.1: PATCH — the examples name no real motorsport team (issue #943)]
+  Version change    : 14.31.0 → 14.31.1
+  Bump rationale    : PATCH: the owner's decision of 2026-12-25 on #943 that no example names a
+                      real motorsport team. Wording only: no rule changes, and the list withdrawn
+                      described teams the bot has not shipped for some time.
+
+  Modified sections :
+    - Principle IX, Configurable teams: ten real constructors are no longer named as the standard
+      teams. The bot ships the Reserve team alone and a league adds its own, 2 seats each.
+    - Principle XIV, Rules 12 and 13: the examples of a withdrawn keyed field and of a normalised
+      filename use the made-up teams of the end-to-end specs.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+  Templates checked : .specify/templates/*.md name no team — no change needed.
+  Documents to follow: the specifications, the README and the guides already do so on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-25 — v14.30.0 → v14.31.0: MINOR — a second amendment replaces a standing invalidation notice, and the notice comes down (issue #917)]
   Version change    : 14.30.0 → 14.31.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-23 and
@@ -6480,9 +6500,8 @@ point:
   holds no permission to manage roles MUST be refused at the moment the role is chosen, each
   saying why.
 
-- **Configurable teams**: The standard ten constructor teams (Alpine, Aston Martin, Ferrari,
-  Haas, McLaren, Mercedes, Racing Bulls, Red Bull, Sauber, Williams) each carry exactly 2 seats
-  by default. A league manager MAY add a configurable team to the league's
+- **Configurable teams**: The bot ships no team but the Reserve team, and a league adds its own,
+  each carrying exactly 2 seats by default. A league manager MAY add a configurable team to the league's
   default set and MAY change its names and its role through a single command, and a
   league admin MAY remove one — a removed team taking its seats with it,
   and nothing putting it back — only while no season is live or while the live season is in
@@ -8154,7 +8173,7 @@ different team in another division and for a differently named team in another l
 nothing of the block save the name and the badge varies with the team.
 
 The **keyed** collection — a member discriminated by a datum of the league normalised by the rule
-of Rule 13, of which `team_red_bull_name` was the shape and the lineup's team block the only
+of Rule 13, of which `team_golf_gp_name` was the shape and the lineup's team block the only
 instance — is **withdrawn**. It existed so that a member could be hand-designed as itself, and
 the cost was that such a template was authored against one league's data rather than against a
 shape: no file shipped with the bot could serve a league whose teams it did not know, and every
@@ -8285,7 +8304,7 @@ asset class. Resolution MUST be deterministic and documented:
 - The filename is the datum **normalised**, with the `.svg` extension. Normalisation is: trim,
   lowercase, decompose and strip diacritics, replace every run of characters that is neither a
   letter nor a digit with a single **underscore**, and drop leading and trailing underscores.
-  `Red Bull Racing` resolves to `red_bull_racing.svg`; `São Paulo` to `sao_paulo.svg`.
+  `India Motorsport` resolves to `india_motorsport.svg`; `São Paulo` to `sao_paulo.svg`.
 - **One rule serves every class**: a team's **shorthand**, a country, a track, a tyre
   compound and a condition of weather are all normalised by it. A team is **drawn** by its
   full name and its badge **found** by its shorthand, the two being read apart wherever a
@@ -9608,4 +9627,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.31.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-25
+**Version**: 14.31.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-25
