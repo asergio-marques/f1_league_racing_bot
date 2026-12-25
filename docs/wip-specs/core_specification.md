@@ -641,7 +641,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 
 ### Teams elsewhere
 - Every team other than Reserve shall hold two seats.
-- Teams shall be ordered as they were added and not alphabetically, so that adding or renaming one never moves those already drawn.
+- Wherever a division's teams or the server's list are listed, they shall be ordered alphabetically by full name, ignoring case, the reserve team last. The standings and the attendance sheets keep their own order. Decided 2026-12-22 and 2026-12-23 (#909).
 - The placements review shall display every team, the drivers seated in each, and every signup still unsettled.
 
 ## Drivers
