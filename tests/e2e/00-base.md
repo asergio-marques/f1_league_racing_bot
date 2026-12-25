@@ -316,7 +316,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
     **Expect:**
     - **Reply:** headed `**Server team list:**`, then one line per team in the form
-      ``  <full name> — `<shorthand>` → <@&<role id>>``: the eleven teams of the Fixture, in shorthand order (`ALP` to `KLO`), then
+      ``  <full name> — `<shorthand>` → <@&<role id>>``: the eleven teams of the Fixture, alphabetically by full name (`ALP` to `KLO`), then
       ``  Reserve — `Reserve` → <@&<Reserve role id>>`` last.
     - **Log:** nothing; it is a view.
 
@@ -397,8 +397,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         `  <Module>: ✅ Enabled — can be switched off later, but not back on once placements are
         confirmed`; then `**Roles**` with `  Base role: <@&<Members role id>>` and
         `  Driver role: <@&<Driver role id>>`; then `**Teams**`, one line per team of the form
-        ``  <full name> — `<shorthand>` → <@&<role id>>``: the eleven teams of the Fixture, in shorthand
-        order (`ALP` to `KLO`), then ``  Reserve — `Reserve` → <@&<Reserve role id>>``.
+        ``  <full name> — `<shorthand>` → <@&<role id>>``: the eleven teams of the Fixture,
+        alphabetically by full name (`ALP` to `KLO`), then ``  Reserve — `Reserve` → <@&<Reserve role id>>``.
       - one message per module's settings, and one headed `**Image output**`;
       - no message opening `⛔ **The configuration cannot be confirmed yet.**`;
       - last, the question, with a **✅ Confirm configuration** button:
