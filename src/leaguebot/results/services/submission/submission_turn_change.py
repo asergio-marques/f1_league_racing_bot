@@ -68,7 +68,7 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.core.models.round import RoundFormat
-from leaguebot.core.services.drivers.team_service import TeamService
+from leaguebot.core.services.drivers.team_service import TeamService, restore_to_lineup_on
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue import queue_records, typed_turns
 from leaguebot.framework.services.queue.change_queue import (
@@ -167,10 +167,11 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
         season_id=facts.season_id, season_number=facts.season_number,
     )
 
-#: The tables a turn's saves may write.
+#: The tables a turn's saves may write. `round_lineups` is core's, written for the round in hand
+#: alone, through `restore_to_lineup_on`.
 _WRITES = (
     "session_results", "qualifying_session_results", "race_session_results",
-    "round_submission_channels", "resubmission_drafts", "config_choices",
+    "round_submission_channels", "resubmission_drafts", "config_choices", "round_lineups",
 )
 
 ServerConfig = Callable[[], Awaitable[Any]]
@@ -518,6 +519,11 @@ def turn_steps(
                 submissions._row_dict_from_race(r)
                 for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
             ]
+        # Each driver's team in the lineup the paste was judged by, for the save to keep.
+        judged_teams = [
+            [each["driver_user_id"], data.driver_team_map[each["driver_user_id"]]]
+            for each in driver_rows if each["driver_user_id"] in data.driver_team_map
+        ]
         accepted = (
             f"{ctx.named} | RESULT_SUBMISSION_ACCEPTED | Success\n"
             f"  season: {row.season_number}, division: {row.division_name!r}\n"
@@ -526,6 +532,7 @@ def turn_steps(
         )
         settle_paste = {
             **base, "status": "ACTIVE", "rows": driver_rows, "fl_override": fl_override,
+            "judged_teams": judged_teams,
             "held_then": f"Paste **{label}** again then.",
             "saved_text": f"✅ **{label}** results {held_verb}.",
             "accepted_line": accepted,
@@ -629,6 +636,7 @@ def turn_steps(
             payload["config_name"], int(payload["submitted_by"]), list(payload["rows"]),
             payload["fl_override"], now=now(),
         )
+        await restore_to_lineup_on(db, round_id, payload.get("judged_teams", ()))
         if payload["config_name"] is not None:
             await scoring._apply_points_in_tx(
                 db, saved_id, int(payload["season_id"]), str(payload["config_name"]), session

@@ -587,6 +587,49 @@ async def test_a_postponed_round_keeps_the_drivers_of_a_session_already_entered(
     assert await _entered(league, "FEATURE_RACE") == {LEWIS: FERRARI, MAX: FERRARI, OSCAR: RBR}
 
 
+async def test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup(
+    tmp_path, monkeypatch,
+):
+    """The season has two points configurations attached. Round 3's qualifying is pasted with
+    Lewis and Max at Ferrari, and waits for its configuration to be chosen. The round is moved a
+    week on, Max is moved to RBR, and the new start comes, taking the lineup again with Max at RBR.
+    The configuration is then chosen: the qualifying is saved and Max keeps his place at Ferrari,
+    so the race with him there is accepted."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from tests.results.test_submission_turn_change import HEAVY, _button, _choice, _two_configs
+
+    async def choose() -> None:
+        *_, picker = [
+            message for message in league.channel(league.submission).messages.values()
+            if message.view is not None
+            and "Select the points configuration" in str(message.content)
+        ]
+        press = _choice(league, picker)
+        press.channel_id = league.submission
+        press.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
+        await _button(picker, HEAVY).callback(press)
+        await run_queue(league.bot)
+        assert await stopped_job(league.db_path) is None
+
+    league = await _started(tmp_path, monkeypatch)
+    await _two_configs(league)
+    entries = [(LEWIS, "Ferrari"), (MAX, "Ferrari")]
+    await _type(league, league.submission, _qualifying(*entries))
+    await _postponed(league)
+    await _moved(MAX, "RBR")(league)
+    await _new_start_comes(league, monkeypatch)
+    await run_queue(league.bot)
+    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "RBR", NICO: "Reserve"}
+
+    await choose()
+    assert await _lineup(league) == {LEWIS: "Ferrari", MAX: "Ferrari", NICO: "Reserve"}
+    await _type(league, league.submission, _race(*entries))
+    await choose()
+
+    assert await _entered(league, "FEATURE_RACE") == {LEWIS: FERRARI, MAX: FERRARI}
+
+
 async def test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared(
     tmp_path, monkeypatch,
 ):

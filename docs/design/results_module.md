@@ -135,7 +135,8 @@ no column of results'. Results keeps its switch in its own settings table, as `a
 round's status is core's: results moves it through core's writers (`set_round_status_on`,
 `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's tables through core's
 readers (`season_service.round_facts_on` among them). A round's lineup is core's too: results records
-it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, and reads it
+it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, restores a
+saved session's through `restore_to_lineup_on`, and reads it
 through `lineup_owed_on`, `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
 
 ### Links, and what stops a delete
@@ -319,7 +320,12 @@ The code gives a results change one of three lanes:
 The new lineup is on the league lane so that it is taken in order with the changes of seat. A paste's
 turn is on the round's lane, so it is judged by the lineup saved when it runs: one made past a new
 start while the league lane is stopped is judged by the first lineup, a refusal being seen and Retry
-clearing it.
+clearing it. A new lineup can also be taken between a paste's judging and its session's save, most
+plainly while the points configuration is being chosen, so the save puts its drivers back under the
+teams they were judged by (`restore_to_lineup_on`). It does so on the round's lane, the one write of
+a core table a conversation makes, confined to the round in hand. *Rejected:* asking the league lane
+to restore them, which the next session's paste could be judged ahead of; and refusing the save so
+that the paste is sent again, which refuses a paste already accepted.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an

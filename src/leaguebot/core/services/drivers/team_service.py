@@ -324,6 +324,23 @@ async def keep_in_lineup_on(
     )
 
 
+async def restore_to_lineup_on(
+    db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
+) -> None:
+    """Put each driver of *team_of_account*, pairs of (account, team instance), in *round_id*'s
+    lineup under that team, on *db*, committing nothing. For a session being saved, whose drivers
+    were judged by the lineup as it then stood: a new lineup taken while the save waited keeps only
+    the drivers of sessions entered by then, and they are entered now, so they keep those places.
+    Pinned by ``test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup``."""
+    await db.executemany(
+        "INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id) "
+        "SELECT ?, driver_profile_id, ? FROM driver_accounts WHERE discord_user_id = ? "
+        "ON CONFLICT (round_id, driver_profile_id) "
+        "DO UPDATE SET team_instance_id = excluded.team_instance_id",
+        [(round_id, team_id, str(account)) for account, team_id in team_of_account],
+    )
+
+
 #: A round owed a new lineup, as `r`: it awaits its results, its moment has come, and that moment
 #: is not the one its lineup was recorded for, the round having been moved ahead since it started.
 _OWED_A_LINEUP = (

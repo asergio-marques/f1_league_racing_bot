@@ -84,9 +84,12 @@ comment on `team_instances`).
 with them: it is what the round's results are judged by (core specification, "Rounds"). Its one
 writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
 and in the save that takes a postponed round's lineup at its new start; besides it, only
-`keep_in_lineup_on` marks a row and a merge moves one. The moment is stored beside it so that a new
-start can be told from the start already recorded, across restarts and in a division with nobody
-seated.
+`keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives a session's drivers, in the save that
+enters it, the places they were judged by, and a merge moves one. The restore is owed because a
+paste is judged on the round's lane and a new lineup taken on the league's, so one can be taken
+between the two, holding no record of a session not yet entered. The moment is stored beside the
+rows so that a new start can be told from the start already recorded, across restarts and in a
+division with nobody seated.
 
 **`team_role_configs` is linked to the list by name.** A team's rename re-keys its role through
 `TeamRoleService.rename_team_role_config_on`.
@@ -971,6 +974,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
 | A later change of seat never alters a round's lineup | `record_round_lineup_on`'s docstring | `test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was` |
+| A session entered keeps its drivers' places as judged, a new lineup taken since it was pasted or not | `restore_to_lineup_on`'s docstring | `test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup` |
 | A lineup is recorded again only where the round's moment differs from the one recorded, and then replaced, save the drivers kept | `lineup_owed_on`'s and `record_round_lineup_on`'s docstrings | `test_a_lineup_recorded_again_replaces_the_first`, `test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with`, `test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared` |
 | A clearing of the Reserve team's role is judged again in its save, before anything is deleted | `team_reserve_role_change`'s `save` docstring | `test_clearing_the_reserve_role_is_judged_again` |
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
