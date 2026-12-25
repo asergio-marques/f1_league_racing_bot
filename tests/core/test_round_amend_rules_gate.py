@@ -36,10 +36,10 @@ ROUND_AMEND_KIND = "season.round.amend"
 MANAGER = member(USER_ID, "Manager", "Manager#0001")
 
 CONFIRMED = "\u2705 Confirmed. The outcome follows."
-CANCELLED = "\u21a9\ufe0f Kept. Round 1 is unchanged."
+CANCELLED = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
 LAPSED = (
-    "\u23f1\ufe0f This confirmation lapsed. Nothing was changed. Run `/round amend` again to "
-    "start over."
+    "\u23f1\ufe0f This confirmation lapsed. Nothing was done from it. Run `/round amend` again "
+    "if it is still needed."
 )
 
 
@@ -272,6 +272,9 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
     """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
     follow-up sent as a message the panel is bound to. It is the bot's shared confirm-or-keep
@@ -875,12 +878,15 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     "cancelled",
     "lapsed",
 ])
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):
     """`/round amend`'s confirmation of round 1, kept with "Keep it" or left for its two
     minutes: one line in the standard form, naming the member who ran it, and nothing amended.
-    Beneath it the line says what became of the round, and what to do next. The panel itself
-    reads "↩️ Kept. Round 1 is unchanged.", or that it lapsed and how to start over, with no
-    buttons left; no separate "Amendment cancelled." message is sent."""
+    Beneath it the line says nothing was done from this confirmation, and what to do next. The
+    panel itself reads "↩️ Kept. Nothing was done from this confirmation.", or that it lapsed and
+    what to run again, with no buttons left; neither claims how the round stands (#979); no separate "Amendment cancelled." message is sent."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     cog = await _cog(path)
     interaction = _interaction()
@@ -900,7 +906,10 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
     assert await _amendments(path) == []
     [line] = _lines(cog)
     head, *beneath = line.splitlines()
-    assert beneath == ["  Nothing was changed. Run `/round amend` again to start over."]
+    assert beneath == [
+        "  Nothing was done from this confirmation. "
+        "Run `/round amend` again if it is still needed."
+    ]
     if how == "cancelled":
         assert head.startswith("↩️ ")
         assert "/round amend" in head

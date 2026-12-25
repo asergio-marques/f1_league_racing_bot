@@ -46,11 +46,16 @@ _VIEW = "leaguebot.core.services.seasons.season_review_workflows.BackupBeforeApp
 #: The question's text once each of its buttons is pressed, its buttons taken away.
 SAVING = "💾 Saving the databases, then approving."
 SKIPPING = "✅ Approving without saving."
-CANCELLED = "❌ Cancelled. Nothing has been approved, and nothing has been saved."
+CANCELLED = "❌ Cancelled. Nothing was approved or saved from this question."
 #: The question's text once the review runs out while it goes unanswered.
 EXPIRED = (
-    "⏱️ This review expired while the backup question went unanswered. Run "
-    "`/season placements-review` again. **Nothing has been approved.**"
+    "⏱️ This review expired while the backup question went unanswered. Nothing was approved from "
+    "it. Run `/season placements-review` again if it is still needed."
+)
+#: What the log channel says beneath the question's cancel or its lapse.
+NOT_APPROVED = (
+    "Nothing was approved or saved from this question. "
+    "Run `/season placements-review` again if it is still needed."
 )
 
 
@@ -355,9 +360,12 @@ async def test_a_decided_question_lets_the_approval_go_on(answer):
     assert await _offer(cog, _interaction(), answer=answer) is True
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the backup question's closing words still claim how things stand"
+)
 async def test_cancelling_stops_the_approval():
     """Cancel stops the approval, and the question itself says it was cancelled and that
-    nothing has been approved or saved, with no buttons left; no separate reply follows it
+    nothing was approved or saved from it, with no buttons left; no separate reply follows it
     (#750). Silence is said differently, as an expiry naming the way back
     (`test_a_backup_question_that_lapses_is_recorded`): one is a decision, the other a review
     that expired while nobody was looking, and a maintainer needs to know which happened."""
@@ -371,7 +379,7 @@ async def test_cancelling_stops_the_approval():
     assert _closings(press.response.edit_message, interaction.followup.send.return_value.edit) == [
         CANCELLED
     ]
-    assert "Nothing has been approved" not in _replied(interaction)
+    assert "Nothing was approved" not in _replied(interaction)
 
 
 # ---------------------------------------------------------------------------
@@ -494,7 +502,8 @@ async def test_cancelling_is_distinguishable_from_declining_the_backup():
 @pytest.mark.parametrize(("name", "said"), [
     ("save", SAVING),
     ("skip", SKIPPING),
-    ("cancel", CANCELLED),
+    pytest.param("cancel", CANCELLED, marks=pytest.mark.xfail(
+        strict=True, reason="#979: the backup question's closing words still claim how things stand")),
 ], ids=["save", "skip", "cancel"])
 async def test_every_button_closes_the_panel(name, said):
     """A view left running holds the approval open past the answer it already has: each
@@ -577,11 +586,14 @@ def _logged(cog) -> list[str]:
     return [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the backup question's closing words still claim how things stand"
+)
 async def test_cancelling_the_backup_question_is_recorded():
     """Alex approves a test-mode season, is asked about a backup, and presses ❌ Cancel.
 
-    Nothing is approved, as today, and the log gets one cancel line naming Alex, with what became
-    of it and what to do next beneath it.
+    Nothing is approved, as today, and the log gets one cancel line naming Alex, saying
+    beneath it that nothing was approved or saved from this question and what to do next.
     """
     cog = _recording_cog()
     interaction = _alex_approving(cog)
@@ -595,26 +607,42 @@ async def test_cancelling_the_backup_question_is_recorded():
     assert "/season placements-review" in head, head
     assert head.endswith("cancelled by `Alex` (<@77>)"), head
     detail = " ".join(text.strip() for text in beneath)
-    assert detail == "Nothing has been approved, and nothing has been saved. Run the review again."
+    assert detail == NOT_APPROVED
 
 
 @pytest.mark.parametrize(
-    "minutes_left,said",
+    "minutes_left,said,recorded",
     [
-        pytest.param(5, "expired while the backup question went unanswered", id="unanswered"),
-        pytest.param(-1, "expired before the season could be approved", id="expired_before_asked"),
+        pytest.param(
+            5,
+            "expired while the backup question went unanswered",
+            NOT_APPROVED,
+            id="unanswered",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#979: the backup question's closing words still claim how things stand",
+            ),
+        ),
+        pytest.param(
+            -1,
+            "expired before the season could be approved",
+            "This review expired before the season could be approved. "
+            "Run `/season placements-review` again. Nothing has been approved.",
+            id="expired_before_asked",
+        ),
     ],
 )
-async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said):
+async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said, recorded):
     """Alex approves a test-mode season and the review runs out: either the backup question is
     left unanswered until the review's five minutes are up, or they were already up before it
     could be asked. The review is stale by then, so holding it open would approve a season the
     report no longer describes.
 
     Nothing is approved, as today, and the log gets one lapse line naming Alex as the member who
-    started the approval, with the reply's own words beneath it. A question left unanswered says
-    its expiry in itself, posted as a message it is bound to, with no buttons left and no reply
-    beside it (#750); a review that ran out before the question was asked is told so in a reply.
+    started the approval. A question left unanswered says its expiry in itself, posted as a
+    message it is bound to, with no buttons left and no reply beside it (#750), and beneath its
+    line the log says that nothing was approved or saved from it (#979); a review that ran out
+    before the question was asked is told so in a reply, whose own words go beneath its line.
     """
     cog = _recording_cog()
     interaction = _alex_approving(cog)
@@ -636,8 +664,8 @@ async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said):
     assert head.startswith("⌛ "), head
     assert "/season placements-review" in head, head
     assert head.endswith("lapsed unconfirmed (started by `Alex` (<@77>))"), head
-    detail = " ".join(beneath)
-    assert said in detail and "Nothing has been approved" in detail, detail
+    detail = " ".join(text.strip() for text in beneath)
+    assert detail == recorded
 
 
 async def test_a_backup_saved_before_approving_writes_its_own_line():

@@ -1455,10 +1455,14 @@ async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     cog.bot.change_queue.ask.assert_not_awaited()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_the_cancellation_is_never_deferred(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro twice. The first time they press
-    "Keep it" on the panel: it closes reading "↩️ Kept. **Pro** still stands.", the log channel
-    records "↩️ `/division cancel` cancelled by `Manager` (<@77>)", and nothing is asked of the
+    "Keep it" on the panel: it closes reading "↩️ Kept. Nothing was done from this confirmation.",
+    the log channel records "↩️ `/division cancel` cancelled by `Manager` (<@77>)" and beneath it
+    names Pro as the division to run the command for again (#979), and nothing is asked of the
     change queue. The second time they press "🗑️ Cancel the division", and the cancellation is
     asked of the queue, once. Nothing is deferred, neither command nor press: the panel answers
     the command, closes in place on the press, and the queue's acknowledgement, naming the
@@ -1475,12 +1479,14 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     await _settle()
 
     closed = keeping.response.edit_message.await_args
-    assert closed.kwargs["content"] == "↩️ Kept. **Pro** still stands."
+    assert closed.kwargs["content"] == "↩️ Kept. Nothing was done from this confirmation."
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
-    logged = _logged(cog)
-    assert len(logged) == 1
-    assert logged[0].startswith(f"↩️ `/division cancel` cancelled by `Manager` (<@{ACTOR_ID}>)")
+    assert _logged(cog) == [
+        f"↩️ `/division cancel` cancelled by `Manager` (<@{ACTOR_ID}>)"
+        "\n  Nothing was done from this confirmation. "
+        "Run `/division cancel` for Pro again if it is still needed."
+    ]
 
     allowed = _as_discord(_run_by_the_manager(cog, "division cancel"))
     press = await _cancel_pressed(cog, allowed)
@@ -1490,10 +1496,14 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     assert len(_changes_asked(cog)) == 1
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro, is offered its panel, and leaves
-    it to lapse. The panel closes reading "⏱️ This confirmation lapsed.", the log channel records
-    "⌛ `/division cancel` lapsed unconfirmed (started by `Manager` (<@77>))", and nothing is asked
+    it to lapse. The panel closes saying nothing was done from it and to run `/division cancel`
+    for Pro again if it is still needed; the log channel records "⌛ `/division cancel` lapsed
+    unconfirmed (started by `Manager` (<@77>))" with the same beneath it (#979); and nothing is asked
     of the change queue: the division's rounds keep their timed work and the division is not
     recorded cancelled."""
     db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_lapse")
@@ -1508,13 +1518,17 @@ async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     await _settle()
 
     closed = interaction.edit_original_response.await_args
-    assert closed.kwargs["content"].startswith("⏱️ This confirmation lapsed."), closed
+    assert closed.kwargs["content"] == (
+        "⏱️ This confirmation lapsed. Nothing was done from it. "
+        "Run `/division cancel` for Pro again if it is still needed."
+    ), closed
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
-    logged = _logged(cog)
-    assert len(logged) == 1, logged
-    assert logged[0].startswith(
-        f"⌛ `/division cancel` lapsed unconfirmed (started by `Manager` (<@{ACTOR_ID}>))"), logged
+    assert _logged(cog) == [
+        f"⌛ `/division cancel` lapsed unconfirmed (started by `Manager` (<@{ACTOR_ID}>))"
+        "\n  Nothing was done from this confirmation. "
+        "Run `/division cancel` for Pro again if it is still needed."
+    ]
     cog.bot.round_jobs.cancel_round.assert_not_called()
     cog.bot.round_jobs.cancel_rounds.assert_not_called()
     cog.bot.season_service.cancel_division.assert_not_awaited()

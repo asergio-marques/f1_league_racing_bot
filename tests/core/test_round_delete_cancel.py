@@ -276,13 +276,18 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """A season being raced holds round 5 of Division 1, not yet run. The admin (Admin, id 77)
     runs /round cancel on it and is offered its panel, then either presses "Keep it" or leaves
-    the panel to lapse. Kept, the panel closes reading "↩️ Kept. Round 5 still stands." and the
-    log channel records "↩️ `/round cancel` cancelled by `Admin` (<@77>)"; lapsed, it closes with
-    "⏱️ This confirmation lapsed." and the log records "⌛ `/round cancel` lapsed unconfirmed
-    (started by `Admin` (<@77>))". Either way the queue is asked for no cancellation, and the
+    the panel to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was done from this
+    confirmation." and the log channel records "↩️ `/round cancel` cancelled by `Admin` (<@77>)";
+    lapsed, it closes saying nothing was done from it and to run `/round cancel` for round 5 of
+    Division 1 again if it is still needed, and the log records "⌛ `/round cancel` lapsed
+    unconfirmed (started by `Admin` (<@77>))". Beneath either line the log says the same, naming
+    the round and its division (#979). Either way the queue is asked for no cancellation, and the
     round's timed work and status are left alone."""
     cog = _make_cog()
     cog.bot.db_path = await _migrated(tmp_path)
@@ -297,20 +302,24 @@ async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
         press = _pressed_by_the_admin(cog)
         await view.cancel.callback(press)
         closed = press.response.edit_message.await_args
-        expected, line = "↩️ Kept. Round 5 still stands.", (
+        expected, line = "↩️ Kept. Nothing was done from this confirmation.", (
             f"↩️ `/round cancel` cancelled by `Admin` (<@{ACTOR_ID}>)")
     else:
         await view.on_timeout()
         closed = interaction.edit_original_response.await_args
-        expected, line = "⏱️ This confirmation lapsed.", (
+        expected, line = (
+            "⏱️ This confirmation lapsed. Nothing was done from it. "
+            "Run `/round cancel` for round 5 of Division 1 again if it is still needed."), (
             f"⌛ `/round cancel` lapsed unconfirmed (started by `Admin` (<@{ACTOR_ID}>))")
     await _settle()
 
-    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["content"] == expected, closed
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
-    logged = _logged(cog)
-    assert len(logged) == 1 and logged[0].startswith(line), logged
+    assert _logged(cog) == [
+        f"{line}\n  Nothing was done from this confirmation. "
+        "Run `/round cancel` for round 5 of Division 1 again if it is still needed."
+    ]
     cog.bot.round_jobs.cancel_round.assert_not_called()
     cog.bot.season_service.cancel_round.assert_not_awaited()
 

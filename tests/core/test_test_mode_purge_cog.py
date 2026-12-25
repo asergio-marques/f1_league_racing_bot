@@ -47,7 +47,11 @@ _YESTERDAY = _CONFIRMED - timedelta(days=1)
 DELETE = "\U0001f5d1\ufe0f Delete the old messages"
 KEEP = "Keep it"
 #: What the panel reads once Alex presses Keep it (#830).
-KEPT = "\u21a9\ufe0f Kept. Nothing has been deleted."
+KEPT = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
+LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/test-mode purge` again if it is still needed."
+)
 
 
 def _body():
@@ -279,16 +283,20 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
 
 
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
     tmp_path, ending
 ):
     """Alex runs `/test-mode purge`, then presses Keep it, or leaves the confirmation to lapse.
     Nothing is asked of the purge's change, and one line in the log channel records it: cancelled
-    by Alex, or lapsed unconfirmed having been started by Alex, with what became of it beneath.
-    Keep it closes the panel itself with "↩️ Kept. Nothing has been deleted.", no buttons left
-    (#830)."""
+    by Alex, or lapsed unconfirmed having been started by Alex, saying beneath that nothing was
+    done from this confirmation and what to run again. The panel closes itself saying the same, no
+    buttons left (#830, #979)."""
     league = await _league(tmp_path)
-    _, view = _offer(await _run(league))
+    asked = await _run(league)
+    _, view = _offer(asked)
 
     if ending == "cancel":
         press = await _press(league, view, "cancel")
@@ -296,6 +304,7 @@ async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_delete
     else:
         await view.on_timeout()
         await _settle()
+        asked.followup.send.return_value.edit.assert_awaited_once_with(content=LAPSED, view=None)
 
     assert _purges_asked(league) == []
     [line] = _log_lines(league)
@@ -305,7 +314,10 @@ async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_delete
         assert first == f"↩️ `/test-mode purge` cancelled by {named}"
     else:
         assert first == f"⌛ `/test-mode purge` lapsed unconfirmed (started by {named})"
-    assert beneath
+    assert beneath == [
+        "  Nothing was done from this confirmation. "
+        "Run `/test-mode purge` again if it is still needed."
+    ]
 
 
 async def test_purge_with_nothing_to_delete_says_so_by_follow_up_with_no_buttons_and_logs_nothing(

@@ -622,12 +622,15 @@ async def test_the_backup_question_is_put_after_every_gate_and_before_the_approv
     assert (await _approval(league))["state"] == "QUEUED"
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the backup question's closing words still claim how things stand"
+)
 async def test_cancelling_at_the_backup_question_asks_nothing(tmp_path, monkeypatch):
     league = await _league_for(tmp_path, monkeypatch, test_mode=True)
 
     await _pressed(league, backup="cancel")
 
-    assert any("Nothing has been approved, and nothing has been saved." in line
+    assert any("Nothing was approved or saved from this question." in line
                for line in _log_lines(league))
     # The question's own bookkeeping (`confirmation.open`) is no change of the season's.
     assert [row for row in await change_rows(league.db_path)
