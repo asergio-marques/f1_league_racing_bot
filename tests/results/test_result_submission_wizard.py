@@ -893,7 +893,6 @@ async def test_the_fl_line_s_mistake_is_listed_last_among_the_others(
     assert all(mistake in line for mistake, line in zip(mistakes, listed)), listed
 
 
-
 # ---------------------------------------------------------------------------
 # Cancelled sessions
 # ---------------------------------------------------------------------------
