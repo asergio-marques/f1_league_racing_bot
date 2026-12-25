@@ -373,6 +373,22 @@ async def test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold(
     assert await _entered(league, "FEATURE_QUALIFYING") == {}
 
 
+async def test_a_first_submission_refuses_a_third_driver_under_one_team(tmp_path, monkeypatch):
+    """Round 3 has started with Lewis and Max at Ferrari and Nico at Reserve. A qualifying naming
+    all three under Ferrari is refused, a reserve standing in counting against the team's two, and
+    nothing is recorded."""
+    league = await _started(tmp_path, monkeypatch)
+
+    await _type(
+        league, league.submission,
+        _qualifying((LEWIS, "Ferrari"), (MAX, "Ferrari"), (NICO, "Ferrari")),
+    )
+
+    said = "\n".join(league.texts(league.submission))
+    assert "has 3 drivers submitted — maximum is 2." in said
+    assert await _entered(league, "FEATURE_QUALIFYING") == {}
+
+
 @pytest.mark.parametrize("typed", [
     pytest.param(MAX, id="the account he raced with"),
     pytest.param(MAX_NOW, id="the account he uses now"),
