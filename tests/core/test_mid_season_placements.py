@@ -386,8 +386,8 @@ def _report_cog(*, placements, unsettled=(), channels=(), configuration=(), divi
     )
     cog.bot.team_service.get_division_teams = AsyncMock(
         return_value=[
-            {"name": "Alpha", "seats": [{"discord_user_id": "1001"}, {"discord_user_id": "1002"}]},
-            {"name": "Reserve", "seats": [{"discord_user_id": None}]},
+            {"name": "Alpha", "full_name": "Alpha Racing", "seats": [{"discord_user_id": "1001"}, {"discord_user_id": "1002"}]},
+            {"name": "Reserve", "full_name": "Reserve", "seats": [{"discord_user_id": None}]},
         ]
     )
     cog.placement_confirmation_faults = AsyncMock(
@@ -499,7 +499,7 @@ async def test_the_mid_season_review_names_each_driver_to_confirm_and_offers_the
     assert "Placements Review (Season #1) — mid-season" in text
     assert "<@1002> → **Alpha Racing** in **Pro**" in text
     assert "Test Bravo → **Reserve** in **Pro**" in text
-    assert "**Alpha**: <@1001>, <@1002>" in text
+    assert "**Alpha Racing**: <@1001>, <@1002>" in text
     assert "**Reserve**: *(empty)*" in text
     assert "Old" not in text, "a cancelled division has no lineup to confirm"
     assert "**Modules**" not in text, "the mid-season review confirms no module choice"
@@ -522,21 +522,21 @@ async def test_the_mid_season_review_of_a_league_without_reserves_heads_no_reser
     monkeypatch,
 ):
     """The Reserve team has no role, so the league runs without reserves. Season 1 is placing one
-    driver mid-season to Alpha Racing in Pro. The review's lineup of Pro names Alpha and carries
+    driver mid-season to Alpha Racing in Pro. The review's lineup of Pro names Alpha Racing and carries
     no Reserve heading."""
     cog = _report_cog(placements=[_placement("1002")])
     cog.bot.team_role_service.runs_reserves = AsyncMock(return_value=False)
     cog.bot.team_service.get_division_teams = AsyncMock(
         return_value=[
-            {"name": "Alpha", "is_reserve": False, "seats": [{"discord_user_id": "1001"}]},
-            {"name": "Reserve", "is_reserve": True, "seats": [{"discord_user_id": None}]},
+            {"name": "Alpha", "full_name": "Alpha Racing", "is_reserve": False, "seats": [{"discord_user_id": "1001"}]},
+            {"name": "Reserve", "full_name": "Reserve", "is_reserve": True, "seats": [{"discord_user_id": None}]},
         ]
     )
 
     await _mid_season_report(cog, monkeypatch)
 
     text = "\n".join(cog.review_asked["report"])
-    assert "**Alpha**: <@1001>" in text
+    assert "**Alpha Racing**: <@1001>" in text
     assert "**Reserve**" not in text
 
 
@@ -658,7 +658,7 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
     pro, am = pictures
     for picture, name in ((pro, "Pro"), (am, "Am")):
         assert picture["include_uncommitted"] is True
-        assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
+        assert "**Alpha Racing**: <@1001>, <@1002>" in picture["text"]
         assert f"**{name}** — lineup once confirmed" not in picture["text"], (
             "the heading is not repeated"
         )
@@ -670,7 +670,7 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
     assert am["after_sections"] <= _section_of(report, "Drivers to confirm") == len(report) - 1, (
         "the drivers to confirm come after the last lineup, as the report's last section"
     )
-    assert not any("**Alpha**:" in section for section in report), "no lineup is shown as text"
+    assert not any("**Alpha Racing**:" in section for section in report), "no lineup is shown as text"
     assert _offered(cog)
 
 
@@ -682,7 +682,7 @@ async def test_a_fake_driver_in_a_text_lineup_is_named_as_the_posted_lineup_name
     cog = _report_cog(placements=[_placement("1002")])
     cog.bot.team_service.get_division_teams = AsyncMock(
         return_value=[
-            {"name": "Alpha", "seats": [
+            {"name": "Alpha", "full_name": "Alpha Racing", "seats": [
                 {"discord_user_id": "1001", "is_test_driver": False, "test_display_name": None},
                 {"discord_user_id": "9000000000000000001", "is_test_driver": True,
                  "test_display_name": "Mock Alpha"},
@@ -692,7 +692,7 @@ async def test_a_fake_driver_in_a_text_lineup_is_named_as_the_posted_lineup_name
 
     text = "\n".join(m for m, _ in await _mid_season_report(cog, monkeypatch))
 
-    assert "**Alpha**: <@1001>, <@9000000000000000001> (Mock Alpha)" in text
+    assert "**Alpha Racing**: <@1001>, <@9000000000000000001> (Mock Alpha)" in text
 
 
 async def test_nothing_is_drawn_or_announced_where_the_lineup_graphic_is_off(monkeypatch):
@@ -710,7 +710,7 @@ async def test_nothing_is_drawn_or_announced_where_the_lineup_graphic_is_off(mon
     am = _section_of(report, "\U0001f4c2 **Am** — lineup once confirmed")
     assert pro < am
     for index in (pro, am):
-        assert "**Alpha**: <@1001>, <@1002>" in report[index], "the lineup is shown as text"
+        assert "**Alpha Racing**: <@1001>, <@1002>" in report[index], "the lineup is shown as text"
 
 
 async def test_only_the_image_checks_of_the_configuration_review_are_repeated(monkeypatch):
