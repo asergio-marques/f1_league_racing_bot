@@ -78,12 +78,13 @@ TEAM_SIZE_WEIGHTS = [60, 30, 10]
 #: reserves, so every run exercises a full grid and the reserve path.
 MIN_GUARANTEED_RESERVE_DRIVERS = 1
 
-#: Typed in place of the team list to stand for the current grid.
+#: Typed in place of the team list to stand for a full grid.
 DEFAULT_TEAMS_TOKEN = "<<<DEFAULT>>>"
 
 DEFAULT_TEAMS = [
-    "Alpine", "Aston Martin", "Audi", "Cadillac", "Ferrari", "Haas",
-    "McLaren", "Mercedes", "Red Bull", "VCARB", "Williams",
+    "Alpha Racing", "Bravo Motorsport", "Charlie GP", "Delta Racing", "Echo Racing",
+    "Foxtrot Motorsport", "Golf GP", "Hotel Racing", "India Motorsport", "Juliett GP",
+    "Kilo Racing",
 ]
 
 COMMAND_TEMPLATE = "/test-mode roster add driver_name:{name}"
@@ -229,7 +230,7 @@ def split_entries(raw):
 
     Only a single space immediately following a comma is stripped — everything else,
     including internal and trailing spaces, is left alone so that names such as
-    "Red Bull " survive intact.
+    "Golf GP " survive intact.
     """
     entries = []
     for index, part in enumerate(raw.split(",")):
@@ -477,7 +478,7 @@ def main(argv=None):
     )
     teams = prompt_entries(
         f"Teams to generate rosters for (comma-separated, or {DEFAULT_TEAMS_TOKEN} "
-        "for the current grid): ",
+        "for a full grid): ",
         "team",
         reject_reserve=True,
         expand_default=True,

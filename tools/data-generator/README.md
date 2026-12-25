@@ -47,9 +47,9 @@ scripts read:
 
 ```
 ID,Driver name,Team,Division,Nationality
-9000000000000000001,Juggernaut,Red Bull,Division 1,Brazilian
-9000000000000000002,Deadbolt,Red Bull,Division 1,Finnish
-9000000000000000003,Saltire,Ferrari,Division 1,British
+9000000000000000001,Juggernaut,India Motorsport,Division 1,Brazilian
+9000000000000000002,Deadbolt,India Motorsport,Division 1,Finnish
+9000000000000000003,Saltire,Echo Racing,Division 1,British
 ```
 
 Each row is where the driver is to be seated, with `/driver assign` once its signup is
@@ -86,9 +86,9 @@ Written beside `seating.csv` by the same `--record` run, one team name per line 
 they were typed:
 
 ```
-Alpine
-Aston Martin
-Audi
+Alpha Racing
+Bravo Motorsport
+Charlie GP
 ```
 
 **The seating cannot answer "which teams exist".** It lists drivers, so a team whose two seats
@@ -145,15 +145,16 @@ drivers it holds as they are, but either refuses a driver already signed up.
 | `teams.txt` | read by the results generator |
 
 **Naming your divisions and teams.** Only a single space *after* a comma is stripped, so
-`Division 1, Division 2` gives you exactly those two names, and a team called `Red Bull`
+`Division 1, Division 2` gives you exactly those two names, and a team called `Golf GP`
 survives with its space intact. Everything else you type is kept verbatim — a trailing space
 is a trailing space. Empty entries, doubled commas and duplicate names are refused and the
 question is asked again.
 
-**`<<<DEFAULT>>>` stands for the current grid.** Type it at the team question and it expands
-to the eleven constructors — Alpine, Aston Martin, Audi, Cadillac, Ferrari, Haas, McLaren,
-Mercedes, Red Bull, VCARB and Williams — which saves typing them out for the common case. It
-expands in place, so `<<<DEFAULT>>>, My Team` gives you the eleven plus yours, and naming one
+**`<<<DEFAULT>>>` stands for a full grid.** Type it at the team question and it expands
+to the eleven made-up teams the end-to-end specs use — Alpha Racing, Bravo Motorsport,
+Charlie GP, Delta Racing, Echo Racing, Foxtrot Motorsport, Golf GP, Hotel Racing,
+India Motorsport, Juliett GP and Kilo Racing — which saves typing them out for the common case.
+It expands in place, so `<<<DEFAULT>>>, My Team` gives you the eleven plus yours, and naming one
 of the eleven alongside the token is caught as the duplicate it is.
 
 **The reserve team is added for you.** Every division gets a `Reserve` alongside the teams
@@ -269,7 +270,7 @@ run before the question, with the roster generator command to fix it.
 
 **`<<<DEFAULT>>>` stands for every division in the file.** Type it at the question and it expands
 to all of them, which is the common case and saves typing the names out. It is the same token the
-roster generator uses for the current grid. Because it already covers everything, naming a
+roster generator uses for a full grid. Because it already covers everything, naming a
 division alongside it — `<<<DEFAULT>>>, Elite` — is the duplicate it looks like and is refused.
 
 **Who does not check in.** Nought to a fifth of the division, drawn from the division at large
@@ -336,15 +337,15 @@ Each file holds nothing but result lines, in the format the round-results wizard
 `Position, Driver, Team, Total Time, Fastest Lap, Time Penalties` for a race:
 
 ```
-1, <@9000000000000000017>, @Red Bull, Soft, 1:11.606, N/A
-2, <@9000000000000000009>, @Ferrari, Soft, 1:11.645, +0.039
-3, <@9000000000000000023>, @Haas, N/A, DNF, N/A
+1, <@9000000000000000017>, @India Motorsport, Soft, 1:11.606, N/A
+2, <@9000000000000000009>, @Echo Racing, Soft, 1:11.645, +0.039
+3, <@9000000000000000023>, @Foxtrot Motorsport, N/A, DNF, N/A
 ```
 
 ```
-1, <@9000000000000000017>, @Red Bull, 46:23.569, 1:14.523, 0.000
-2, <@9000000000000000009>, @Ferrari, +5.321, 1:14.232, 3.000
-3, <@9000000000000000023>, @Haas, +1 Lap, 1:15.011, 0.000
+1, <@9000000000000000017>, @India Motorsport, 46:23.569, 1:14.523, 0.000
+2, <@9000000000000000009>, @Echo Racing, +5.321, 1:14.232, 3.000
+3, <@9000000000000000023>, @Foxtrot Motorsport, +1 Lap, 1:15.011, 0.000
 ```
 
 **The winner's race time is absolute and everyone else's is a gap to it.** That is how a
@@ -354,7 +355,7 @@ A gap past a minute is written `+1:09.321` rather than `+69.321` — both parse,
 is what a timing screen shows.
 
 **The team is a name, not a tag.** The driver is a raw `<@ID>` because that is a mention
-already, but a role has no such form that survives being typed out, so `@Red Bull` is left for
+already, but a role has no such form that survives being typed out, so `@India Motorsport` is left for
 Discord to resolve as you paste. Everything else is exactly what the wizard parses.
 
 **It reads the check-in files, so results follow the RSVPs.** `<slug>_initial.txt` with
