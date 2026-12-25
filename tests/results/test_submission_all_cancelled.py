@@ -1288,8 +1288,6 @@ async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the
         assert "delete it by hand" in line, line
 
 
-#: Why each test of the opening posts' repost fails until it is built.
-OPENING_NOT_REPOSTED = "#930: a round ended not held does not post the opening posts again yet"
 ATTENDANCE = DIVISIONS[PRO][3].attendance
 
 
@@ -1303,7 +1301,6 @@ async def _first_to_race(tmp_path: Any) -> SeasonLeague:
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_a_first_round_ended_not_held_reposts_the_opening_posts(tmp_path):
     """No round of Pro has been raced, rounds 1 and 2 having been cancelled, and its opening
     classification and opening attendance sheet stand. Round 3 ends cancelled when the admin types
@@ -1334,7 +1331,6 @@ async def test_a_first_round_ended_not_held_reposts_the_opening_posts(tmp_path):
                  id="the opening classification"),
     pytest.param(ATTENDANCE, "redraw_opening_sheet", "attendance sheet", id="the opening sheet"),
 ])
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_a_discarded_opening_repost_is_named_once_beneath_a_round_ended_not_held(
     tmp_path, refused, job, target,
 ):

@@ -1359,7 +1359,6 @@ async def test_a_season_cancelled_reposts_each_running_division_in_order_before_
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason="#930: a cancellation does not post the openings again yet")
 async def test_a_season_cancelled_with_nothing_raced_reposts_each_division_s_opening_before_end(
     tmp_path,
 ):

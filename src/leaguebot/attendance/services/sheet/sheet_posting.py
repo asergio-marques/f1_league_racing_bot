@@ -17,6 +17,9 @@ The opening sheet is drawn against the division's first round, read through core
 `division_first_round`; the final sheet is drawn against the round the completion hands its
 step, the division's last round with results, which results reads for itself and hands on.
 Neither reads `rounds` itself, and each raises where it cannot post, for the queue to stop on.
+
+**The opening sheet is posted a second way**, by a cancellation that finds no round scored
+(`sheet_redraw`, #930), through the same :func:`post_opening`.
 """
 
 from __future__ import annotations

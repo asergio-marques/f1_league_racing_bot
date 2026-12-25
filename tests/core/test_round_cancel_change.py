@@ -125,8 +125,6 @@ ALL_JOBS_ALL_DUE = ["unarm", "apply", "notify_checkin", "take_down_call", "notif
                     "delete_forecast", "notify_results", "notify_standings", "post_calendar",
                     "delete_replaced", "close"]
 WIND_DOWN = "season.wind_down"
-#: Why each test of the opening posts' repost fails until it is built.
-OPENING_NOT_REPOSTED = "#930: a cancellation does not post the opening posts again yet"
 #: The case of a job discarded under a name of the test's own (`rename_module_job`).
 _RENAMED = pytest.param("discarded under another name")
 #: Every channel a cancellation in Pro posts in: its check-in, forecast, results and calendar.
@@ -1308,7 +1306,6 @@ async def test_a_round_cancelled_reposts_in_order(tmp_path):
     assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_a_round_cancelled_with_nothing_raced_reposts_the_opening_posts_in_order(tmp_path):
     """Every module is on, pictures off. No round of Pro is raced: its opening classification
     stands in its standings channel as two pictures, and its opening attendance sheet in its
@@ -1349,7 +1346,6 @@ async def test_a_round_cancelled_with_nothing_raced_reposts_the_opening_posts_in
     pytest.param(PRO_CH.attendance, "redraw_opening_sheet", "attendance sheet",
                  (SHEET_POSTED[PRO],), id="the opening sheet"),
 ])
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_a_discarded_opening_repost_is_named_once_saying_the_earlier_post_stands(
     tmp_path, refused, job, target, old,
 ):
@@ -1397,8 +1393,7 @@ async def _cancel_the_season(league: Any) -> Any:
 ])
 @pytest.mark.parametrize("posts_up", [
     pytest.param(tables_posted, id="round 1 raced"),
-    pytest.param(opening_posts_up, id="nothing raced",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(opening_posts_up, id="nothing raced"),
 ])
 async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_notices(
     tmp_path, monkeypatch, cancel, command, posts_up,

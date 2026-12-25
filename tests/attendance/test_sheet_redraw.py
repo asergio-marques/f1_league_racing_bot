@@ -41,10 +41,6 @@ from tests.support.season_league import (
 from tests.support.switches import answer_switch
 
 
-#: Why each test of the opening sheet's repost fails until it is built.
-OPENING_NOT_REPOSTED = "#930: a cancellation does not post the opening attendance sheet again yet"
-
-
 async def _unscored_league(tmp_path: Any, *, raced: bool = False, **options: Any) -> Any:
     """`ongoing_league`'s league with attendance on and no round of Pro scored: rounds 1 and 2 are
     yet to run, or with *raced* round 1 has an accepted Feature Race session, with no driver's
@@ -190,7 +186,6 @@ async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, red
     pytest.param(SCOPE_ROUND, "PENDING_COMPLETION", False, id="round, pending completion"),
     pytest.param(SCOPE_ROUND, None, True, id="round, round 1 raced and not yet scored"),
 ])
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_each_scope_plans_the_opening_sheet_again_where_no_round_is_scored(
     tmp_path, scope, stage, raced,
 ):
@@ -223,10 +218,8 @@ async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path):
 @pytest.mark.parametrize("opening, attendance_on, due", [
     pytest.param(False, True, True, id="attendance on, pictures off"),
     pytest.param(False, False, False, id="attendance off"),
-    pytest.param(True, True, True, id="the opening sheet, attendance on, pictures off",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
-    pytest.param(True, False, False, id="the opening sheet, attendance off",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, True, True, id="the opening sheet, attendance on, pictures off"),
+    pytest.param(True, False, False, id="the opening sheet, attendance off"),
 ])
 async def test_the_repost_drops_itself_only_where_attendance_is_off(
     tmp_path, opening, attendance_on, due,
@@ -246,8 +239,7 @@ async def test_the_repost_drops_itself_only_where_attendance_is_off(
 
 @pytest.mark.parametrize("opening", [
     pytest.param(False, id="the latest sheet"),
-    pytest.param(True, id="the opening sheet",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, id="the opening sheet"),
 ])
 async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_command(
     tmp_path, opening,
@@ -312,7 +304,6 @@ async def test_the_repost_replaces_the_live_sheet(tmp_path):
     })]
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_the_opening_repost_replaces_the_opening_sheet(tmp_path):
     """No round of Pro is scored and pictures are off. The repost runs: one message is posted in
     Pro's attendance channel as text, headed "Attendance — Opening Classification", Lewis (101) and
@@ -338,7 +329,6 @@ async def test_the_opening_repost_replaces_the_opening_sheet(tmp_path):
     })]
 
 
-@pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)
 async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     """Attendance's cancellation steps are the two reposts alone, the latest sheet's and the
     opening sheet's: the old sheet's deletion is core's `delete_replaced`, which core registers for
@@ -350,8 +340,7 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
 
 @pytest.mark.parametrize("opening", [
     pytest.param(False, id="the latest sheet"),
-    pytest.param(True, id="the opening sheet",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, id="the opening sheet"),
 ])
 @pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT", "DRAWING_FAULT"],
                          ids=["template fault", "converter absent", "the bot's fault"])
@@ -392,8 +381,7 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
 
 @pytest.mark.parametrize("opening", [
     pytest.param(False, id="the latest sheet"),
-    pytest.param(True, id="the opening sheet",
-                 marks=pytest.mark.xfail(strict=True, reason=OPENING_NOT_REPOSTED)),
+    pytest.param(True, id="the opening sheet"),
 ])
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(
     tmp_path, opening,

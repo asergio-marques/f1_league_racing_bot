@@ -6,25 +6,28 @@ the division's sheet again as it is told of a cancellation, whatever its scope.
 
 `redraw_on` is attendance's second subscriber to core's `cancellation_notices`, after its check-in
 notice (`cancellation_notice.notices_on`): for the division told, inside the save, it plans one
-job (`REDRAW_SHEET`) where the division has a live sheet recorded and a round with attendance
-scored. A division with no round scored holds only its opening sheet, which is left as it stands.
+job where the division has a live sheet recorded: `REDRAW_SHEET` where a round has attendance
+scored, and `REDRAW_OPENING_SHEET` where none has, the sheet standing then being the opening one.
 The job comes after the division's other module jobs and before its calendar
 (`after_with_division`).
 
-`redraw_steps` is signed up to `cancellation_steps` and gives the job itself: the sheet job of
-`/attendance sync` (`sheet_posting.sheet_step`) under its own name, so that a stop leaves both
-sheets standing and the old one is deleted after, by core's `delete_replaced` job, which core
-registers for its calendar and which this module therefore does not register again under the same
-name. **The job asks no aspect gate**: it is due while attendance is on, and posts the picture
-where the image module and the attendance switch say so and the text otherwise, as every sheet
-does, so that the picture's switch decides how the post is dressed, never whether it happens
-(Constitution XIV, rule 8). A division with no attendance channel stops the queue, naming the
-command that sets one, as every sheet job does.
+`redraw_steps` is signed up to `cancellation_steps` and gives the jobs themselves: the sheet job of
+`/attendance sync` (`sheet_posting.sheet_step`) under its own name, and the opening sheet posted as
+the season's approval posts it (`sheet_posting.post_opening`), listing the drivers seated when it
+runs. Either leaves both sheets standing on a stop, and the old one is deleted after, by core's
+`delete_replaced` job, which core registers for its calendar and which this module therefore does
+not register again under the same name. **Neither job asks an aspect gate**: each is due while
+attendance is on, and posts the picture where the image module and the attendance switch say so and
+the text otherwise, as every sheet does, so that the picture's switch decides how the post is
+dressed, never whether it happens (Constitution XIV, rule 8). A division with no attendance channel
+stops the queue, naming the command that sets one, as every sheet job does.
 
-**What a discard is named by** is read by core without naming attendance. The job carries
+**What a discard is named by** is read by core without naming attendance. Each job carries
 `picture_target` ("attendance sheet") and `redo`, chosen when it is planned: `/attendance sync`
 while the season is being raced; re-running the round's amendment once it is pending completion,
-the sync being refused; and, under a season's cancellation, that the earlier post stands.
+the sync being refused; and, under a season's cancellation, that the earlier post stands. The
+opening sheet's job always says that the earlier post stands, no command posting one again at any
+stage.
 """
 from __future__ import annotations
 
@@ -33,13 +36,14 @@ from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
+from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.scoring.attendance_scoring import latest_scored_round
-from leaguebot.attendance.services.sheet import sheet_posting
+from leaguebot.attendance.services.sheet import attendance_sheet, sheet_posting
 from leaguebot.core.models.cancellation import SCOPE_SEASON, CancellationNotices
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons.season_service import live_season_on
-from leaguebot.framework.models.change import PlannedStep
-from leaguebot.framework.services.queue.change_types import Step
+from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
+from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.utils.hooks import AwaitedHook
 
 if TYPE_CHECKING:
@@ -47,6 +51,7 @@ if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 REDRAW_SHEET = "redraw_sheet"
+REDRAW_OPENING_SHEET = "redraw_opening_sheet"
 
 #: What the job's discard is named by, in attendance's own word for it (read by core's
 #: `not_notified`).
@@ -65,11 +70,12 @@ async def redraw_on(
     """Attendance's repost of the live sheet, for the division *target* names (`division_id`,
     `division_name`), planned inside the cancellation's save and read on *db*.
 
-    Nothing is planned where the division has no live sheet recorded or no round scored. The sheet
-    is drawn against its latest scored round, which is where the sheet standing now stands. What
-    puts a discarded repost right is chosen here: `/attendance sync` while the season is being
-    raced, the round's amendment once it is pending completion, and, under a season's
-    cancellation, that the earlier post stands."""
+    Nothing is planned where the division has no live sheet recorded. With no round scored the
+    job posts the opening sheet again, and a discard of it is told that the earlier post stands.
+    Otherwise the sheet is drawn against the latest scored round, which is where the sheet standing
+    now stands, and what puts a discarded repost right is chosen here: `/attendance sync` while the
+    season is being raced, the round's amendment once it is pending completion, and, under a
+    season's cancellation, that the earlier post stands."""
     division_id = int(target["division_id"])
     row = await (await db.execute(
         "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?",
@@ -79,7 +85,10 @@ async def redraw_on(
         return CancellationNotices()
     round_id = await latest_scored_round(db, division_id)
     if round_id is None:
-        return CancellationNotices()
+        return CancellationNotices(after_with_division=(PlannedStep(REDRAW_OPENING_SHEET, {
+            "division_id": division_id, "division_name": target["division_name"],
+            "picture_target": PICTURE_TARGET, "redo": _REDO_SEASON, "earlier_post_stands": True,
+        }),))
     stands = scope == SCOPE_SEASON
     if stands:
         redo = _REDO_SEASON
@@ -100,10 +109,33 @@ async def redraw_on(
 def redraw_steps(
     *, modules: "ModuleService", drawing: "ImageDrawing", driver_names_read: AwaitedHook | None
 ) -> dict[str, Step]:
-    """The step `redraw_on` plans, by name, for `cancellation_steps`: the sheet job under
-    `REDRAW_SHEET`, due only while attendance is on and asking no aspect gate. The builder hands
-    in the *modules* service (the switch), the image module's *drawing* and the hook that
-    resolves driver names."""
-    return {REDRAW_SHEET: sheet_posting.sheet_step(
-        modules, drawing, driver_names_read, name=REDRAW_SHEET,
-    )}
+    """The steps `redraw_on` plans, by name, for `cancellation_steps`: the repost of the latest
+    sheet and that of the opening sheet, each due only while attendance is on and asking no aspect
+    gate. The builder hands in the *modules* service (the switch), the image module's *drawing* and
+    the hook that resolves driver names."""
+
+    async def run_opening(ctx: StepContext) -> StepResult:
+        return await sheet_posting.post_opening(ctx, drawing, driver_names_read)
+
+    async def record_opening(
+        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        await attendance_sheet.record_sheet_on(
+            db, int(ctx.step_payload["division_id"]), result.result
+        )
+
+    async def attendance_on(_ctx: StepContext) -> bool:
+        return await modules.is_enabled(SWITCH_KEY)
+
+    async def describe_opening(ctx: StepContext) -> str:
+        return f"posting the opening attendance sheet of **{ctx.step_payload['division_name']}**"
+
+    return {
+        REDRAW_SHEET: sheet_posting.sheet_step(
+            modules, drawing, driver_names_read, name=REDRAW_SHEET,
+        ),
+        REDRAW_OPENING_SHEET: Step(
+            REDRAW_OPENING_SHEET, StepKind.ACT, run_opening, still_due=attendance_on,
+            describe=describe_opening, record=record_opening,
+        ),
+    }
