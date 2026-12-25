@@ -24,6 +24,7 @@ from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.core.services.drivers.driver_service import write_transition
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+from leaguebot.core.services.drivers.team_service import team_order_key
 from leaguebot.core.services.drivers.template_capacity_service import SeatsAhead, TemplateCapacityService
 
 
@@ -62,30 +63,38 @@ async def holds_confirmed_seat_on(
 
 
 async def uncommitted_placements_on(db: aiosqlite.Connection, season_id: int) -> list[dict]:
-    """Every placement of *season_id* not yet committed, ordered by division and team, read on
-    *db* so that a save sees the placements it has written and not yet committed.
+    """Every placement of *season_id* not yet committed, ordered by the division's tier, then by
+    team (`team_order_key`, a placement with no seat first), then by driver, read on *db* so that
+    a save sees the placements it has written and not yet committed.
 
     Each row: driver_profile_id, discord_user_id, is_test_driver, test_display_name,
-    division_id, division_name, division_role_id, team_name (the shorthand, which keys the
-    role mapping) and team_full_name (what a review shows).
+    division_id, division_name, division_role_id, tier, team_name (the shorthand, which keys the
+    role mapping), team_full_name (what a review shows) and is_reserve. The last three are None
+    for a placement with no seat.
     """
     cursor = await db.execute(
         """
         SELECT dsa.driver_profile_id, dp.discord_user_id, dp.is_test_driver,
                dp.test_display_name, d.id AS division_id, d.name AS division_name,
-               d.mention_role_id AS division_role_id, ti.name AS team_name,
-               ti.full_name AS team_full_name
+               d.mention_role_id AS division_role_id, d.tier, ti.name AS team_name,
+               ti.full_name AS team_full_name, ti.is_reserve
         FROM driver_season_assignments dsa
         JOIN driver_profiles dp ON dp.id = dsa.driver_profile_id
         JOIN divisions d ON d.id = dsa.division_id
         LEFT JOIN team_seats ts ON ts.id = dsa.team_seat_id
         LEFT JOIN team_instances ti ON ti.id = ts.team_instance_id
         WHERE dsa.season_id = ? AND dsa.committed = 0
-        ORDER BY d.tier, ti.is_reserve, ti.full_name, dp.discord_user_id
         """,
         (season_id,),
     )
-    return [dict(row) for row in await cursor.fetchall()]
+    return sorted(
+        (dict(row) for row in await cursor.fetchall()),
+        key=lambda r: (
+            r["tier"],
+            team_order_key(r["is_reserve"], r["team_full_name"], r["team_name"]),
+            r["discord_user_id"],
+        ),
+    )
 
 
 class PlacementService:
@@ -121,25 +130,30 @@ class PlacementService:
     async def division_lineup(self, division_id: int) -> list[dict]:
         """Every driver assigned in *division_id*, committed or not, for the season review.
 
-        One row each, ordered by the team's full name and then the driver: *discord_user_id*,
-        *is_test_driver*, *test_display_name*, *team_name* (the team's full name) and
-        *is_reserve*. Read on a connection of its own.
+        One row each, ordered by team (`team_order_key`) and then by driver: *discord_user_id*,
+        *is_test_driver*, *test_display_name*, *team_name* (the team's full name),
+        *team_shorthand* and *is_reserve*. Read on a connection of its own.
         """
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
                 """
                 SELECT dp.discord_user_id, dp.is_test_driver, dp.test_display_name,
-                       ti.full_name AS team_name, ti.is_reserve
+                       ti.full_name AS team_name, ti.name AS team_shorthand, ti.is_reserve
                 FROM driver_season_assignments dsa
                 JOIN driver_profiles dp ON dp.id = dsa.driver_profile_id
                 JOIN team_seats ts ON ts.id = dsa.team_seat_id
                 JOIN team_instances ti ON ti.id = ts.team_instance_id
                 WHERE dsa.division_id = ? AND dp.current_state = 'ASSIGNED'
-                ORDER BY ti.full_name, dp.discord_user_id
                 """,
                 (division_id,),
             )
-            return [dict(row) for row in await cursor.fetchall()]
+            return sorted(
+                (dict(row) for row in await cursor.fetchall()),
+                key=lambda r: (
+                    team_order_key(r["is_reserve"], r["team_name"], r["team_shorthand"]),
+                    r["discord_user_id"],
+                ),
+            )
 
     # ------------------------------------------------------------------
     # The test-mode guard

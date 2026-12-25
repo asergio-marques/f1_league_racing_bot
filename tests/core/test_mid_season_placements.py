@@ -46,7 +46,6 @@ def _service(db_path) -> PlacementService:
 # ── The service ────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the placements are ordered with capitals before lower case")
 async def test_the_uncommitted_placements_are_listed(db_path):
     """The drivers the mid-season review asks to confirm, by division in tier order, then by team
     alphabetically by full name ignoring case, the reserve team last, then by driver (#909). In the
@@ -105,7 +104,6 @@ async def test_the_uncommitted_placements_are_listed(db_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the placements are ordered with capitals before lower case")
 async def test_a_division_s_lineup_is_its_assigned_drivers_by_team(db_path):
     """The lineup the season review shows, read of the placements service (#283). Beside the
     fixture's Alpha (1001 committed, 1002 uncommitted, 1003 seated with no placement), a reserve
