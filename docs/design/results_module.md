@@ -547,9 +547,10 @@ still ahead on the queue is among those refused.
 (`amendment_settings`) plans one step after its save, `close_review`, only where the save changed
 something. It calls `close_open` on the season's review, whose key `review_about` alone forms, for
 the panel and the settings alike, and returns its lines. A fault in it leaves the change saved and
-its reply as it was, and the panel left open is still held to what it listed. *Rejected:* closing
-the panel with no check at the approval, which lets through a staging saved while the panel was
-being drawn, or one already past its own check when Approve was pressed.
+its reply as it was, and the panel over: its buttons may still show, and a press of one is answered
+as no longer in use. *Rejected:* closing the panel with no check at the approval, which lets through
+a staging saved while the panel was being drawn, or one already past its own check when Approve was
+pressed.
 
 ### The recomputation path
 
