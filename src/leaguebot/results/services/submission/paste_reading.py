@@ -391,7 +391,7 @@ def validate_submission_block(
     ``resolve_team_reference`` once, onto ``team_instance_id``; *driver_team_map* and
     *other_active_assignments* name teams by the same id. A league may give a team another
     role mid-season, and the rounds recorded before stay the team's all the same. So a
-    refusal names a team by its name, from *team_names*: the role a driver's team holds now is
+    refusal names a team by its full name, from *team_names*: the role a driver's team holds now is
     not necessarily the one a round was recorded under. What was typed is echoed as typed.
     Another session is named as the round names it, *is_sprint* saying which round that is (#720).
 
@@ -479,7 +479,7 @@ def validate_submission_block(
     ]
 
     def _team(team_id: int) -> str:
-        # By name where one is known, as every caller supplies; the team's role otherwise.
+        # By full name where one is known, as every caller supplies; the team's role otherwise.
         name = (team_names or {}).get(team_id)
         return f"**{name}**" if name else f"<@&{role_of_team.get(team_id)}>"
 
@@ -687,7 +687,7 @@ class DivisionValidationData(NamedTuple):
     #: Drivers seated in the reserve team. They appear in ``division_driver_ids`` and
     #: ``driver_team_map`` too, but may stand in for any team.
     reserve_driver_ids: set[int]
-    #: Team id -> its name, for the messages that name a team.
+    #: Team id -> its full name, for the messages that name a team.
     team_names: dict[int, str]
     #: Each non-reserve team's shorthand, casefolded -> that team's id: how a submission names
     #: a team (#381). Only a team with a role is here, as in ``team_of_role``: a team with no
@@ -725,7 +725,7 @@ async def _build_division_validation_data(
         role_id = name_to_role.get(team["name"])
         if role_id is None:
             continue
-        team_names[team["id"]] = team["name"]
+        team_names[team["id"]] = team["full_name"]
         if team["is_reserve"]:
             reserve_team_role_id = role_id
         else:

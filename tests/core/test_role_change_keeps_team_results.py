@@ -71,14 +71,15 @@ async def _league(tmp_path) -> tuple[str, dict[str, int]]:
                 "VALUES (?, 1, ?, ?, 555)",
                 (division, name, tier),
             )
-        for name, role, is_reserve in (
-            ("Ferrari", OLD_ROLE, 0), ("Rival", RIVAL_ROLE, 0), ("Reserve", RESERVE_ROLE, 1),
+        for name, full_name, role, is_reserve in (
+            ("Ferrari", "Scuderia Ferrari", OLD_ROLE, 0), ("Rival", "Rival", RIVAL_ROLE, 0),
+            ("Reserve", "Reserve", RESERVE_ROLE, 1),
         ):
             # The Reserve team's row is the new database's own, where it already holds one.
             await db.execute(
                 "INSERT OR IGNORE INTO default_teams (name, full_name, max_seats, is_reserve) "
                 "VALUES (?, ?, ?, ?)",
-                (name, name, -1 if is_reserve else 2, is_reserve),
+                (name, full_name, -1 if is_reserve else 2, is_reserve),
             )
             await db.execute(
                 "INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES (?, ?, '2031-03-04T05:06:07+00:00')",
@@ -87,7 +88,7 @@ async def _league(tmp_path) -> tuple[str, dict[str, int]]:
             cursor = await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
                 "VALUES (?, ?, ?, 2, ?)",
-                (DIVISION_ID, name, name, is_reserve),
+                (DIVISION_ID, name, full_name, is_reserve),
             )
             teams[name] = cursor.lastrowid
         # The other division fields a Rival of its own, which a Pro result must never name.
@@ -250,7 +251,7 @@ async def test_results_post_names_a_team_after_its_role_is_replaced(tmp_path):
         )
 
     text = "\n".join(sent)
-    assert "(Ferrari)" in text and "(Rival)" in text
+    assert "(Scuderia Ferrari)" in text and "(Rival)" in text
     assert "<@&" not in text
 
 
@@ -263,7 +264,7 @@ async def test_results_graphic_names_a_team_after_its_role_is_replaced(tmp_path)
 
     names = await team_names_for_instances(db_path, [teams["Ferrari"]])
 
-    assert names == {teams["Ferrari"]: "Ferrari"}
+    assert names == {teams["Ferrari"]: "Scuderia Ferrari"}
 
 
 # ── The submission ───────────────────────────────────────────────────────────
@@ -331,7 +332,7 @@ async def test_the_shorthand_still_names_the_team_after_its_role_is_replaced(tmp
 
 @pytest.mark.parametrize("typed", ["Rival", "rival"])
 async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
-    """By name, while echoing the shorthand that was typed, as typed."""
+    """By its full name, while echoing the shorthand that was typed, as typed."""
     db_path, _teams = await _league(tmp_path)
 
     errors = await _validate(
@@ -340,7 +341,7 @@ async def test_a_refusal_names_the_team_a_driver_is_seated_in(tmp_path, typed):
 
     assert errors == [
         f"Row 1: driver <@{FERRARI_DRIVER}> submitted as {typed} "
-        "but is assigned to **Ferrari**."
+        "but is assigned to **Scuderia Ferrari**."
     ]
 
 
@@ -348,7 +349,7 @@ async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_rol
     tmp_path,
 ):
     """Qualifying was recorded while Ferrari held its old role. Once the role is replaced,
-    the refusal still names the team the session recorded, which is Ferrari. How it names the
+    the refusal still names the team the session recorded, by its full name. How it names the
     session is the round's to say (#720), and pinned where the round is read."""
     db_path, _teams = await _league(tmp_path)
     parsed = await _validate(
@@ -372,7 +373,7 @@ async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_rol
     )
 
     assert any(
-        error.startswith(f"Row 1: driver <@{FERRARI_DRIVER}> was recorded under **Ferrari** in ")
+        error.startswith(f"Row 1: driver <@{FERRARI_DRIVER}> was recorded under **Scuderia Ferrari** in ")
         and error.endswith(" of this round, but is submitted here as Rival.")
         for error in errors
     )

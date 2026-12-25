@@ -301,7 +301,7 @@ async def _as_built(_league):
     [
         pytest.param(
             _as_built, "<@108>, Am, McLaren",
-            "**McLaren** in this division has no available seats.", id="no-free-seat",
+            "**McLaren F1 Team** in this division has no available seats.", id="no-free-seat",
         ),
         pytest.param(
             _as_built, "<@103>, Am, Williams",
@@ -383,7 +383,7 @@ async def test_a_refused_line_places_nobody(tmp_path, arrange, second, reason):
     [
         pytest.param(
             "<@106>, Am, McLaren\n<@108>, Am, McLaren\n<@103>, Am, Williams",
-            [(2, "**McLaren** in this division has no available seats."),
+            [(2, "**McLaren F1 Team** in this division has no available seats."),
              (3, "Driver is already assigned to a team in **Am**.")],
             id="seats-and-states",
         ),
@@ -843,7 +843,7 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
     "meanwhile, refused",
     [
         pytest.param(
-            _fill_mclaren, [(1, "**McLaren** in this division has no available seats.")],
+            _fill_mclaren, [(1, "**McLaren F1 Team** in this division has no available seats.")],
             id="the-last-seat-taken",
         ),
         pytest.param(
@@ -916,7 +916,7 @@ async def test_a_paste_is_judged_again_by_its_save(tmp_path, monkeypatch):
     await run_queue(league.bot)
 
     assert placement.guard_assign_paste is guard, "the check did not run as the change started"
-    reason = "**McLaren** in this division has no available seats."
+    reason = "**McLaren F1 Team** in this division has no available seats."
     assert _names_line(last_said(asked), 1, reason)
     assert "Line 2:" not in last_said(asked)
     assert [p for p in await _placements(league) if p[0] in ("106", str(NEWCOMER))] == []

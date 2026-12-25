@@ -421,8 +421,8 @@ The team list is fixed, but a team's role is not.
     **Role**, and submit.
 
     **Expect:**
-    - **Reply:** `⛔ <@&<Bravo Motorsport role id>> is already the role of "BRV". A role belongs to one team only. Nothing was written.`
-    - **Log:** `⛔ the “Modify a team” form refused for <you> — <@&<Bravo Motorsport role id>> is already the role of "BRV". A role belongs to one team only. Nothing was written.`
+    - **Reply:** `⛔ <@&<Bravo Motorsport role id>> is already the role of "Bravo Motorsport". A role belongs to one team only. Nothing was written.`
+    - **Log:** `⛔ the “Modify a team” form refused for <you> — <@&<Bravo Motorsport role id>> is already the role of "Bravo Motorsport". A role belongs to one team only. Nothing was written.`
 
 24. **Do:** `/team modify team:ALP`. The form opens with **Role** filled with `@Lima Racing`, as
     step 22 left it. Choose `@Alpha Racing`, and submit.

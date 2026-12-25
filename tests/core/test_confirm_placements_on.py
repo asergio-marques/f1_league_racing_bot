@@ -158,3 +158,17 @@ async def test_a_driver_with_no_role_to_give_is_granted_nothing(db_path, monkeyp
                  {"user_id": "1002", "division_id": DIVISION_ID, "team_name": None})
 
     roles.grant_roles.assert_not_awaited()
+
+
+async def test_a_grant_planned_before_the_full_name_was_carried_names_the_shorthand(db_path):
+    """A grant left on the queue by an older bot carries the team's shorthand and no full name:
+    describing it, as the log line of a failed job does, names the team by the shorthand rather
+    than raising."""
+    from leaguebot.core.services.seasons.season_approval_change import driver_roles_step
+
+    step = driver_roles_step(MagicMock())
+    ctx = SimpleNamespace(db_path=db_path, step_payload={
+        "user_id": 1002, "division_id": DIVISION_ID, "division_name": "Pro", "team_name": "ALP",
+    })
+
+    assert await step.describe(ctx) == "granting <@1002> the roles of **Pro** and ALP"

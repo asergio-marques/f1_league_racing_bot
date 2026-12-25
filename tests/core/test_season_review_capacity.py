@@ -119,7 +119,7 @@ async def _seed(tmp_path, divisions):
                     await db.execute(
                         "INSERT INTO team_instances (division_id, name, full_name, max_seats, "
                         "is_reserve) VALUES (?, ?, ?, ?, ?)",
-                        (division_id, team, team, seats, int(is_reserve)),
+                        (division_id, team, f"{team} Racing", seats, int(is_reserve)),
                     )
                 ).lastrowid
                 for seat_number in range(1, seats + 1):
@@ -192,7 +192,7 @@ def _cog(db_path, drawing):
 
 async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order(tmp_path):
     """Each division in tier order, its race teams in the order they were made and the drivers
-    seated in each: an empty seat is not counted and the reserve team is not handed. What the
+    seated in each, a team named by its full name: an empty seat is not counted and the reserve team is not handed. What the
     drawing answers is the check's answer, unchanged."""
     from leaguebot.core.services.modules.image_drawing import DivisionTeams, TeamSeats
 
@@ -204,8 +204,8 @@ async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order
         (
             "lineup_review_problems",
             [
-                DivisionTeams("Elite", (TeamSeats("Red Bull", 2), TeamSeats("Ferrari", 1))),
-                DivisionTeams("Challenger", (TeamSeats("Haas", 1),)),
+                DivisionTeams("Elite", (TeamSeats("Red Bull Racing", 2), TeamSeats("Ferrari Racing", 1))),
+                DivisionTeams("Challenger", (TeamSeats("Haas Racing", 1),)),
             ],
         )
     ]

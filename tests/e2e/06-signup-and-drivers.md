@@ -671,7 +671,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         it `🏎️ **Lineup**` with a PNG: Division 2's lineup as it will stand, `Bravo Motorsport`
         holding Wade Walsh and Yuri Yashin and `Charlie GP` Aaron Abbott and Zeno Zappa, each by
         name;
-      - neither division's lineup as text: no line `  **<shorthand>**: <@<ID>> (<driver>), …`;
+      - neither division's lineup as text: no line `  **<full name>**: <@<ID>> (<driver>), …`;
       - the drivers to confirm:
         ```
         **Drivers to confirm**

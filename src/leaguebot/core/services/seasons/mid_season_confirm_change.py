@@ -351,6 +351,7 @@ def mid_season_confirm_change(
                         "division_id": division_id,
                         "division_name": division_name,
                         "team_name": driver["team_name"],
+                        "team_full_name": driver["team_full_name"],
                         **driver_role,
                     },
                 )

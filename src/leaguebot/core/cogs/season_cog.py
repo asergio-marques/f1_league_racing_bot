@@ -891,7 +891,7 @@ class SeasonCog(commands.Cog):
                     for seat in team["seats"]
                     if seat["discord_user_id"] is not None
                 ]
-                block.append(f"  **{team['name']}**: {', '.join(seated) or '*(empty)*'}")
+                block.append(f"  **{team['full_name']}**: {', '.join(seated) or '*(empty)*'}")
             if draws_lineup:
                 # The picture stands in its division's place: under the division's heading, which
                 # is a section of the report and so is not in the text that stands in for it.

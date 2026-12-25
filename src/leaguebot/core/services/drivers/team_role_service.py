@@ -240,19 +240,21 @@ class TeamRoleService:
     async def team_holding_role(
         self, role_id: int, *, other_than: str | None = None
     ) -> str | None:
-        """The team of the server's list mapped to *role_id*, other than *other_than*, or None."""
+        """The full name of the team of the server's list mapped to *role_id*, or None. *other_than*
+        is the shorthand of a team left out: the one the role is being set on."""
         async with get_connection(self._db_path) as db:
             return await self._team_holding_role(db, role_id, other_than)
 
     @staticmethod
     async def _team_holding_role(db, role_id: int, other_than: str | None) -> str | None:
         cursor = await db.execute(
-            "SELECT team_name FROM team_role_configs WHERE role_id = ? AND team_name != ? "
-            "LIMIT 1",
+            "SELECT COALESCE(dt.full_name, trc.team_name) AS shown FROM team_role_configs trc "
+            "LEFT JOIN default_teams dt ON dt.name = trc.team_name "
+            "WHERE trc.role_id = ? AND trc.team_name != ? LIMIT 1",
             (role_id, other_than or ""),
         )
         row = await cursor.fetchone()
-        return row["team_name"] if row else None
+        return row["shown"] if row else None
 
     async def set_team_role_config_on(
         self, db: aiosqlite.Connection, team_name: str, role_id: int, *, now: datetime,

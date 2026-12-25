@@ -651,7 +651,7 @@ async def _fill_mclaren(league):
             id="a-seat-taken-in-the-division-moved-into",
         ),
         pytest.param(
-            _fill_mclaren, "⛔ **McLaren** in this division has no available seats.",
+            _fill_mclaren, "⛔ **McLaren F1 Team** in this division has no available seats.",
             [("Pro", "Ferrari", True)], id="the-team-moved-into-filled",
         ),
     ],
@@ -699,11 +699,11 @@ async def test_a_driver_move_is_judged_again_as_it_starts(tmp_path, meanwhile, r
             id="a-seat-held-in-the-division-moved-into",
         ),
         pytest.param(
-            None, 101, "Ferrari", None, "⛔ Driver already sits in **Ferrari** in this division.",
+            None, 101, "Ferrari", None, "⛔ Driver already sits in **Scuderia Ferrari** in this division.",
             id="the-team-already-sat-in",
         ),
         pytest.param(
-            None, 103, "Ferrari", "Pro", "⛔ **Ferrari** in this division has no available seats.",
+            None, 103, "Ferrari", "Pro", "⛔ **Scuderia Ferrari** in this division has no available seats.",
             id="a-full-team",
         ),
     ],

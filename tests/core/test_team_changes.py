@@ -278,7 +278,7 @@ def _unmanaged(league):
             id="a-role-the-bot-cannot-grant",
         ),
         pytest.param(
-            None, "Alpine", "Alpine Racing", 811, _held_by(811, "Ferrari"),
+            None, "Alpine", "Alpine Racing", 811, _held_by(811, "Scuderia Ferrari"),
             id="a-role-another-team-holds",
         ),
         pytest.param(None, "Reserve", "Reserve Racing", ALPINE_ROLE, _PROTECTED,
@@ -406,7 +406,7 @@ async def _alpine_added_meanwhile(league):
         pytest.param(_configuration_confirmed, _FIXED.format(command="add"), _STANDING,
                      id="the-team-list-fixed"),
         pytest.param(
-            _mclaren_takes_alpine_s_role, _held_by(ALPINE_ROLE, "McLaren"),
+            _mclaren_takes_alpine_s_role, _held_by(ALPINE_ROLE, "McLaren F1 Team"),
             {**_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE)},
             id="the-role-taken-by-another-team",
         ),
@@ -462,7 +462,7 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_add_and_the_lane_go
     Admin submits the "Add a team" form for Alpine (813), then for Haas ("Haas F1 Team", 814),
     before the queue runs. As Alpine's change starts its check passes, and McLaren is then given 813
     before its save. Alpine's add ends in today's words, '⛔ <@&813> is already the role of
-    "McLaren". A role belongs to one team only.', its acknowledgement updated to them, and the log
+    "McLaren F1 Team". A role belongs to one team only.', its acknowledgement updated to them, and the log
     channel takes that refusal as a line: no Alpine row, no mapping of its own, no audit entry. The
     lane is not stopped, and Haas's add, asked after, goes through: Haas is on the list with 814,
     and its success line follows Alpine's refusal. Takes the place of `test_team_cog.py`'s "a role
@@ -478,7 +478,7 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_add_and_the_lane_go
     await run_queue(league.bot)
 
     assert taken == [True]
-    reply = _held_by(ALPINE_ROLE, "McLaren")
+    reply = _held_by(ALPINE_ROLE, "McLaren F1 Team")
     assert last_said(alpine) == reply
     assert await _server_list(league) == {
         **_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE),
@@ -1039,7 +1039,7 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
             id="a-role-the-bot-cannot-grant",
         ),
         pytest.param(
-            None, {"role_id": 811}, f"{_held_by(811, 'Ferrari')} Nothing was written.",
+            None, {"role_id": 811}, f"{_held_by(811, 'Scuderia Ferrari')} Nothing was written.",
             _STANDING, id="a-role-another-team-holds",
         ),
         pytest.param(
@@ -1199,7 +1199,7 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
         ),
         pytest.param(
             {"role_id": ALPINE_ROLE}, _ferrari_takes_alpine_s_role,
-            f"{_held_by(ALPINE_ROLE, 'Ferrari')} Nothing was written.",
+            f"{_held_by(ALPINE_ROLE, 'Scuderia Ferrari')} Nothing was written.",
             {**_STANDING, "Ferrari": ("Scuderia Ferrari", ALPINE_ROLE)},
             id="the-role-taken-by-another-team",
         ),
@@ -1732,7 +1732,7 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
             "⛔ <@&816> is managed by Discord or a bot, so it can't be given to a team.",
             id="a-role-the-bot-cannot-grant",
         ),
-        pytest.param(None, 811, _held_by(811, "Ferrari"), id="a-role-another-team-holds"),
+        pytest.param(None, 811, _held_by(811, "Scuderia Ferrari"), id="a-role-another-team-holds"),
     ],
 )
 async def test_a_team_reserve_role_is_refused_at_the_ask(tmp_path, setup, role_id, reply):
@@ -1800,7 +1800,7 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
             id="the-season-pending-completion",
         ),
         pytest.param(
-            _role_held_meanwhile, _held_by(RESERVES_ROLE, "Ferrari"),
+            _role_held_meanwhile, _held_by(RESERVES_ROLE, "Scuderia Ferrari"),
             {**_RESERVE_STANDING, "Ferrari": ("Scuderia Ferrari", RESERVES_ROLE)},
             id="the-role-taken-by-another-team",
         ),
@@ -1847,8 +1847,8 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     and the Reserve team is mapped to 815. Admin submits the Reserve team's `/team modify` form
     with 816, then the "Add a team" form for Haas ("Haas F1 Team", 814), before the queue runs. As the Reserve
     team's change starts its check passes, and Ferrari is then given 816 before its save. The
-    change ends in today's words, '⛔ <@&816> is already the role of "Ferrari". A role belongs to
-    one team only.', its acknowledgement updated to them, and the log channel takes that refusal
+    change ends in today's words, '⛔ <@&816> is already the role of "Scuderia Ferrari". A role
+    belongs to one team only.', its acknowledgement updated to them, and the log channel takes that refusal
     as a line, naming the form: the Reserve team keeps 815, and no audit entry of it is written. The lane is not
     stopped, and Haas's add, asked after, goes through: Haas is on the list with 814, and its
     success line follows the refusal."""
@@ -1862,7 +1862,7 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     await run_queue(league.bot)
 
     assert taken == [True]
-    reply = _held_by(RESERVES_ROLE, "Ferrari")
+    reply = _held_by(RESERVES_ROLE, "Scuderia Ferrari")
     assert last_said(reserve) == reply
     assert await _server_list(league) == {
         **_RESERVE_STANDING, "Ferrari": ("Scuderia Ferrari", RESERVES_ROLE),

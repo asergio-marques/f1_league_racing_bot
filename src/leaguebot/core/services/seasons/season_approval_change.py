@@ -256,13 +256,15 @@ def driver_roles_step(roles: "TeamRoleService", name: str = GRANT_ROLES) -> Step
     """The one job that gives a driver the roles of their division and their team.
 
     The season's approval and the mid-season confirmation both plan it, one per driver, with the
-    payload ``{user_id, division_id, division_name, team_name}`` and, where the confirmation gives
-    the driver role too (`driver_role_due_on`), ``driver_role: True``. It raises where Discord will not
-    (:meth:`TeamRoleService.grant_roles`), so the queue stops, and passes over a member Discord
-    reports absent. A driver seated with no team, or whose team has no role set, is given their
-    division's role alone, and one with no role to give is given nothing: Discord is not reached for
-    it. The driver role is read as the job runs, so one the league has put right since is the one
-    given.
+    payload ``{user_id, division_id, division_name, team_name, team_full_name}`` and, where the
+    confirmation gives the driver role too (`driver_role_due_on`), ``driver_role: True``.
+    *team_name* is the shorthand, which finds the team's role; *team_full_name* is what the log
+    names the team by, a job planned before it was carried falling back to the shorthand. It
+    raises where Discord will not (:meth:`TeamRoleService.grant_roles`), so the queue stops, and
+    passes over a member Discord reports absent. A driver seated with no team, or whose team has
+    no role set, is given their division's role alone, and one with no role to give is given
+    nothing: Discord is not reached for it. The driver role is read as the job runs, so one the
+    league has put right since is the one given.
     """
 
     async def grant_roles(ctx: StepContext) -> StepResult:
@@ -295,7 +297,8 @@ def driver_roles_step(roles: "TeamRoleService", name: str = GRANT_ROLES) -> Step
 
     async def describe_grant(ctx: StepContext) -> str:
         each = ctx.step_payload
-        team = f" and {each['team_name']}" if each.get("team_name") is not None else ""
+        full_name = each.get("team_full_name") or each.get("team_name")
+        team = f" and {full_name}" if full_name is not None else ""
         return f"granting <@{each['user_id']}> the roles of **{each['division_name']}**{team}"
 
     return Step(name, StepKind.ACT, grant_roles, describe=describe_grant)
@@ -475,7 +478,8 @@ def season_approval_change(
         driver_role = {"driver_role": True} if await driver_role_due_on(db, modules) else {}
         for division in divisions:
             cursor = await db.execute(
-                "SELECT dp.discord_user_id, ti.name AS team_name "
+                "SELECT dp.discord_user_id, ti.name AS team_name, "
+                "ti.full_name AS team_full_name "
                 "FROM driver_season_assignments dsa "
                 "JOIN driver_profiles dp ON dp.id = dsa.driver_profile_id "
                 "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
@@ -493,6 +497,7 @@ def season_approval_change(
                         "division_id": int(division["id"]),
                         "division_name": str(division["name"]),
                         "team_name": str(driver["team_name"]),
+                        "team_full_name": str(driver["team_full_name"]),
                         **driver_role,
                     },
                 )

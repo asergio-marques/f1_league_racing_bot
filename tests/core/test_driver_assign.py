@@ -29,7 +29,7 @@ _NOT_PLACING = (
     "while the drivers of a closed signup window are being placed or for a driver who already "
     "holds a confirmed seat."
 )
-_NO_SEAT = "⛔ **McLaren** in this division has no available seats."
+_NO_SEAT = "⛔ **McLaren F1 Team** in this division has no available seats."
 _NO_PROFILE = "⛓ No driver profile found for **`Oscar`**."
 _TEST_MODE = (
     "⛔ Test mode is active — a real driver cannot be assigned to a team. Turn it off with "
@@ -317,9 +317,9 @@ async def test_a_driver_assignment_is_judged_again_as_it_starts(
     module is switched on. The queue runs. The assignment is refused as it starts, in the words it
     would meet at the ask, its acknowledgement updated to them: "`/driver assign` is available only
     while the season is in placements, or mid-season while the drivers of a closed signup window
-    are being placed or for a driver who already holds a confirmed seat.", "**McLaren** in this
-    division has no available seats.", "Test mode is active — a real driver cannot be assigned to a
-    team. Turn it off with `/test-mode toggle` first.", the image module's own words for the
+    are being placed or for a driver who already holds a confirmed seat.", "**McLaren F1 Team** in
+    this division has no available seats.", "Test mode is active — a real driver cannot be assigned
+    to a team. Turn it off with `/test-mode toggle` first.", the image module's own words for the
     template's problem and its remedy, between them "The driver was **not** assigned.", or "No
     driver profile found for **`Oscar`**.". Every placement and every profile stand as the
     meanwhile left them, no audit entry is written, no role is touched, no lineup posted, the log
@@ -516,7 +516,7 @@ async def test_a_driver_assignment_is_refused_at_the_ask(
     season is ongoing, Lewis holds a confirmed seat at Ferrari in Pro, and the league admin runs
     `/driver assign` of Lewis to McLaren in Am while McLaren's seats are all taken, while test mode
     is on (Lewis being a real driver), or while the driver standings template cannot draw another
-    driver. They are refused at once: "**McLaren** in this division has no
+    driver. They are refused at once: "**McLaren F1 Team** in this division has no
     available seats.", "`/driver assign` is available only while the season is in placements, or
     mid-season while the drivers of a closed signup window are being placed or for a driver who
     already holds a confirmed seat.", "Driver is already assigned to a team in **Pro**.", "Test
