@@ -722,8 +722,9 @@ change, asking the posts of a moved results or standings channel to be carried a
 change, asking the standing posts that draw a date to be posted or drawn again as core's own change
 once the pictures' dates are restyled or the calendar output is switched, asking each division's
 standings channel to be put right as the bot's own change once the league's standings setting is
-switched, posting the signup information in the new signup channel where a window is open, or
-carrying the closed notice to it where signups are closed) is work nothing later depends on. The
+switched, closing the open review of a season's points amendment once its staging or the amendment
+mode has changed, posting the signup information in the new signup channel where a window is open,
+or carrying the closed notice to it where signups are closed) is work nothing later depends on. The
 redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
 and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
 and the image specification's. Work the save waits
@@ -1596,14 +1597,17 @@ request itself fails, and the queue once the change is under way.
 **A refusal is not a failure, and has helpers of its own.** A command, button or form that
 refuses answers the member itself through `refuse` (`framework/utils/log_lines.py`), which replies,
 seen by the member alone, and writes the refusal's one line to the log channel; a confirmation
-cancelled or left to lapse is recorded through `record_abandoned`, beside it. Each standard line
-is formed there and nowhere else, so that every refusal, cancel and lapse names its member alike,
-as the core specification's "The record of what changed" asks. `log_lines` lives apart from
-`interaction_errors` because `record_abandoned`, which a scheduled lapse calls with no interaction
-to name its member from, reaches the league's server through `league_guild`, and
-`framework/utils/league_server.py`, which defines that, imports `interaction_errors`. `refuse` sits
-beside it so that each standard line is formed in one place. Like
-`report_failure`, neither raises, and `refuse` attempts its reply and its line each on its own.
+cancelled or left to lapse is recorded through `record_abandoned`, beside it. One replaced by a
+newer one, or closed by a change to what it was drawn from, ends in one line naming both members
+(`replaced_line`, `closed_line`), posted by the panel or returned among the lines of the job that
+closed it (`framework.md`, "Posting to Discord"). Each standard line is formed there and nowhere else,
+so that every refusal, cancel and lapse names its member alike, as the core specification's "The
+record of what changed" asks. `log_lines` lives apart from `interaction_errors` because
+`record_abandoned`, which a scheduled lapse calls with no interaction to name its member from,
+reaches the league's server through `league_guild`, and `framework/utils/league_server.py`, which
+defines that, imports `interaction_errors`. `refuse` sits beside it so that each standard line is
+formed in one place. Like `report_failure`, neither raises, and `refuse` attempts its reply and its
+line each on its own.
 
 **Every line for the log channel goes through the log writer** (`OutputRouter.post_log`, or
 `queue_log_on` and `deliver_queued` for a line a change's step saves, `post_notice` for the stop

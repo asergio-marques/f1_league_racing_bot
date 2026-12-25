@@ -229,7 +229,12 @@ one whose press reads the round again and refuses where it has gone before it as
 which an `AskOnConfirmView`'s fixed payload cannot do. The approval's backup question
 (`BackupBeforeApprovalView`) offers three choices, so it stays a `OneShotView`. Each is handed the
 queue and the router by its maker, bound to the message it was posted in, and closes in place on an
-answer and a lapse.
+answer, a lapse and a newer panel on the same thing (`framework.md`, "Posting to Discord"). Each
+names that thing by its act and target: the purge's by the channel asked, or every channel; the
+restore's by the restore alone; `/round amend`'s by the round and the changes asked; the backup
+question's by the season. A backup question replaced by a newer one is left unanswered, so that its
+approval stops with nothing saved and the review standing, and it replaces `_record_replaced` so
+that the line names the backup question rather than the review.
 
 **The six destructive commands ask in a panel whose button names the act** (the core
 specification's "The record of what changed"). `/round cancel`, `/division cancel`, `/season cancel`
@@ -246,11 +251,12 @@ refuses while a reset's clean-up is still under way, through the cog's own `_cle
 press reads again. A panel that follows the start-up hold is sent as a follow-up and bound to its
 edit, not to the original response. `what_stops_a_pack` and `pack` take the panel's `open_key`, so
 that a pack passes over its own panel's note while it is still queued and not stopped
-(`architecture.md`, the exceptions to the queue); `_ConfirmFactoryResetView` replaces the two record
-hooks, since it may be cancelled with no server configured (`framework.md`, "Posting to Discord").
-*Rejected:* a pack that ignores every confirmation note, which would let a stopped job of the old
-server run after the pack; a typed word, which would ask differently from every other confirmation
-of the bot, and which the core specification's "The record of what changed" rules out.
+(`architecture.md`, the exceptions to the queue); `_ConfirmFactoryResetView` replaces the three
+record hooks (cancel, lapse and replacement), since any of them may come with no server configured
+(`framework.md`, "Posting to Discord"). *Rejected:* a pack that ignores every confirmation note,
+which would let a stopped job of the old server run after the pack; a typed word, which would ask
+differently from every other confirmation of the bot, and which the core specification's "The record
+of what changed" rules out.
 
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
