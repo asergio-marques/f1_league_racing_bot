@@ -13,6 +13,7 @@ from leaguebot.image.models.image_constants import (
     ASPECT_SOURCE_MODULE,
     ASPECT_TEMPLATES,
     ASPECTS,
+    template_words,
 )
 from leaguebot.image.models.image_module import (
     STATE_DISABLED,
@@ -189,7 +190,7 @@ def _aspect_problems(
     for report in reports:
         for line in (shortfall or {}).get(report.template_key, []):
             problems.append(
-                f"`{report.template_key}` needs a per-tier colour: {line}. "
+                f"{template_words(report.template_key)} needs a per-tier colour: {line}. "
                 f"Set it with `/images config per-tier-set-colour`."
             )
 

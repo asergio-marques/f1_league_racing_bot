@@ -322,13 +322,13 @@ async def test_a_broken_template_of_a_switched_on_output_refuses_and_commits_not
 
 async def test_a_tier_colour_shortfall_refuses_and_commits_nothing(db_path):
     cog = _images_on(
-        _cog(db_path), colours=["`calendar_template` — `accent` is not set for **Pro**"]
+        _cog(db_path), colours=["the calendar template — `accent` is not set for **Pro**"]
     )
     interaction = _interaction()
 
     await _run(cog, interaction)
 
-    assert "Tier colour: `calendar_template` — `accent` is not set for **Pro**" in _replies(
+    assert "Tier colour: the calendar template — `accent` is not set for **Pro**" in _replies(
         interaction
     )
     cog.bot.change_queue.ask.assert_not_awaited()

@@ -75,6 +75,7 @@ from leaguebot.image.models.image_constants import (
     ASSET_LABELS,
     TEMPLATE_COLUMNS,
     TEMPLATE_LABELS,
+    template_words,
 )
 from leaguebot.image.services.aspects import image_attendance_post
 from leaguebot.image.services.aspects.image_attendance_post import (
@@ -1491,7 +1492,7 @@ class ImageDrawing:
         """
         shortfall = await self._validity.colour_shortfall()
         return [
-            f"`{template_key}` — {line}"
+            f"{template_words(template_key)} — {line}"
             for template_key in sorted(shortfall)
             for line in shortfall[template_key]
         ]

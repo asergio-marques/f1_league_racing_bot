@@ -306,7 +306,7 @@ async def test_the_template_faults_let_a_fault_reading_the_templates_out():
 
 async def test_the_colour_problems_flatten_the_shortfall_by_template():
     """The per-tier colours no tier has set, flattened from the same map `/images config view`
-    renders, one line each, templates in order of their key. Takes the place of
+    renders, one line each, templates in order of their key and named in the league's words. Takes the place of
     `tests/image/test_per_tier_colour_validation.py`'s two approval-gate flattening tests."""
     drawing = _drawing(
         shortfall={
@@ -316,9 +316,9 @@ async def test_the_colour_problems_flatten_the_shortfall_by_template():
     )
 
     assert await drawing.colour_shortfall_problems() == [
-        "`attendance_template` — `accent` is not set for **Division 2**",
-        "`calendar_template` — `accent` is not set for **Division 1**",
-        "`calendar_template` — `base` is not set",
+        "the attendance sheet template — `accent` is not set for **Division 2**",
+        "the calendar template — `accent` is not set for **Division 1**",
+        "the calendar template — `base` is not set",
     ]
     drawing._validity.colour_shortfall.return_value = {}
     assert await drawing.colour_shortfall_problems() == []
