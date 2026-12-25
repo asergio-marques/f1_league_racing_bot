@@ -272,7 +272,7 @@
 - The team tagged in the Team column shall never be the reserve team. A reserve stands in for a team's car and is recorded under that team; the reserve team fields no cars of its own.
 - No more than two drivers shall be recorded under any one team within a single session, counting a reserve standing in for that team against its two.
 - If the results input for any session within a round are not valid, then they shall be requested once more.
-- **A refusal shall give every mistake that can be judged**, for a first submission, a resubmission and an amendment paste alike, so that one correction can answer them all. Decided 2026-12-25 (#975).
+- **A refusal shall give every mistake that can be judged**, for a first submission, a resubmission and an amendment paste alike. Decided 2026-12-25 (#975).
     - A row that cannot be read, or a mistake of one kind, shall hide no other: every row that can be read shall be checked for a repeated driver, its driver and team, the team recorded in another session of the round and the two drivers a team. A driver listed twice counts once towards a team's two.
     - Two checks shall wait, since they would otherwise report mistakes that are not there. A missing position shall be reported only once every row can be read, an unread row's position being unknown. The finishing or qualifying order shall be judged only once every row can be read and the positions are sound, the order being read from them. A missing position names only the first one found. A wrong order names the first row out of its group and, in a race, also the first lapped driver out of lap order, one slip shifting every row after it.
     - The `FL:` line's two refusals of a driver join the list, last (see "Sprint Race and Feature Race").
