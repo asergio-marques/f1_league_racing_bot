@@ -496,9 +496,6 @@ async def test_status_reports_an_unreadable_backup(live):
 # ── Restore ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_restore_asks_before_it_does_anything(live):
     """One word from `/test-mode backup save`, and it replaces everything the bot holds. The
     confirmation is offered in a follow-up sent as a message the panel is bound to, so that, left
@@ -597,9 +594,6 @@ async def test_only_the_requester_may_confirm(live):
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_changes_nothing(live):
     """Keep it stages nothing, and is recorded, saying beneath it that nothing was done from this
     confirmation and what to do next (#482, #979). The panel itself reads "↩️ Kept. Nothing was done
@@ -625,9 +619,6 @@ async def test_cancelling_changes_nothing(live):
     assert beneath == [BENEATH]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live):
     """A lapse is recorded as started by the maintainer, saying beneath that nothing was done
     from it and what to run again (#482, #979). The panel itself says the same, with no buttons

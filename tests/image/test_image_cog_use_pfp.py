@@ -421,9 +421,6 @@ def _http_error() -> discord.HTTPException:
     return discord.HTTPException(MagicMock(status=500, reason="Server Error"), "gone")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     """Race Control presses "Keep it" on the confirmation for 19:00: one cancel line records it,
     and the confirmation itself reads "↩️ Kept. Nothing was done from this confirmation."
@@ -441,9 +438,6 @@ async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     assert view.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_down(tmp_path):
     """Race Control submits 19:00 and answers nothing until the confirmation lapses: one lapse
     line records it as started by Race Control, its line beneath, and the form's own reply

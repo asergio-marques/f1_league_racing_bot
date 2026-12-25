@@ -1033,16 +1033,15 @@ class _ConfirmRestoreView(ConfirmOrKeepView):
             member=member,
             what=_BACKUP_RESTORE,
             confirm_label="♻️ Restore",
-            kept_text="↩️ Kept. Nothing has been changed.",
-            not_done_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
+            again=f"Run {_BACKUP_RESTORE} again",
             about="test-mode.backup.restore",
         )
         self._cog = cog
 
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
         # Closed as the press is accepted (it is claimed already), so a reply that fails later
-        # cannot leave a view to lapse with "Nothing was restored." over a staged restore, nor let
-        # a second press stage it again.
+        # cannot leave a view to lapse saying nothing was done from it over a staged restore, nor
+        # let a second press stage it again.
         await self.close(interaction, "♻️ Staging the restore…")
         bot = self._cog.bot
         what = self._what
@@ -1133,8 +1132,7 @@ class _ConfirmPurgeView(AskOnConfirmView):
             # A purge of one channel and a purge of every channel are two things.
             about=f"{_PURGE_KIND}:{channel}",
             confirm_label="🗑️ Delete the old messages",
-            kept_text="↩️ Kept. Nothing has been deleted.",
-            not_done_detail=f"Nothing was deleted. Run {_PURGE} again to clear the bot's old posts.",
+            again=f"Run {_PURGE} again",
         )
         self._cog = cog
 

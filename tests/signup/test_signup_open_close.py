@@ -1056,9 +1056,6 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     """A driver is mid-signup, `/signup close` asks, and the manager presses "Keep it": signups
     stay open, the confirmation itself reads "↩️ Kept. Nothing was done from this confirmation." with
@@ -1082,9 +1079,6 @@ async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     assert beneath[0] == CLOSE_NOT_DONE
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_taken_down(
     tmp_path,
 ):
@@ -1117,9 +1111,6 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 @pytest.mark.parametrize("ending", ["lapsed", "kept"])
 async def test_a_close_confirmation_never_says_signups_are_open_once_the_module_is_off(
     tmp_path, ending

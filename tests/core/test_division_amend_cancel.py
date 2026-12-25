@@ -1455,9 +1455,6 @@ async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     cog.bot.change_queue.ask.assert_not_awaited()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_the_cancellation_is_never_deferred(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro twice. The first time they press
     "Keep it" on the panel: it closes reading "↩️ Kept. Nothing was done from this confirmation.",
@@ -1496,9 +1493,6 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     assert len(_changes_asked(cog)) == 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro, is offered its panel, and leaves
     it to lapse. The panel closes saying nothing was done from it and to run `/division cancel`

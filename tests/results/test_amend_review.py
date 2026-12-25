@@ -514,9 +514,6 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_rejecting_leaves_amendment_mode_active():
     """Rejection, now "Keep it", is "not these changes", not "abandon the amendment" —
     conflating the two would throw away an evening's staging on a misread button. The panel
@@ -542,9 +539,6 @@ _NOTHING_DONE = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_rejection_is_recorded_as_a_cancel():
     """Nothing was done from the review, and the line says so and what to do next, claiming
     nothing of how the amendment stands (#482, #979)."""
@@ -560,9 +554,6 @@ async def test_a_rejection_is_recorded_as_a_cancel():
     assert not any(line.startswith(("⛔", "⌛")) for line in lines)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_panel_nobody_answers_changes_nothing():
     """The panel lapses after five minutes (#482): the panel itself, a follow-up sent as a
     message it is bound to, reads "⏱️ This confirmation lapsed. Nothing was done from it. Run

@@ -259,8 +259,7 @@ class DivisionCog(commands.Cog):
             question_kind=DIVISION_CANCEL,
             payload=payload,
             confirm_label="\U0001f5d1\ufe0f Cancel the division",
-            kept_text=f"\u21a9\ufe0f Kept. **{div.name}** still stands.",
-            not_done_detail="Nothing was cancelled. Run `/division cancel` again to start over.",
+            again=f"Run `/division cancel` for {div.name} again",
             about=f"{DIVISION_CANCEL}:{div.id}",
         )
         await interaction.response.send_message(

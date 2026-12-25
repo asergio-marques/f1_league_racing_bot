@@ -355,9 +355,6 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert detail == [_NOTHING_DONE], line
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
     and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
@@ -380,9 +377,6 @@ async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     _assert_removal_abandoned(line, f"cancelled by {NAMED}")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_removal_left_to_lapse_is_recorded(tmp_path):
     """Admin asks to remove the configuration "100%", which Season #3, in setup, is built on,
     and is asked to confirm, then answers nothing until the question lapses. Nothing is removed

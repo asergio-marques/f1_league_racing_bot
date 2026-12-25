@@ -926,9 +926,6 @@ async def test_the_warning_says_verdicts_are_taken_down(tmp_path) -> None:
     assert "cannot take those back" not in warning
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_erases_nothing(tmp_path) -> None:
     """"Keep it" erases nothing, and the panel itself reads "↩️ Kept. Nothing was done from this
     confirmation.", with no buttons left (#750)."""

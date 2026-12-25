@@ -183,9 +183,6 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort, is offered its
     panel, and either presses "Keep it" or leaves the panel to lapse. Kept, the panel closes

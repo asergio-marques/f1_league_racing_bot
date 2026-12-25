@@ -283,9 +283,6 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
 
 
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
     tmp_path, ending
 ):

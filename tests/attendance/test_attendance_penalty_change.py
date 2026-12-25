@@ -760,8 +760,7 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
 
 @pytest.mark.parametrize("press", [
     "Apply",
-    pytest.param("Cancel", marks=pytest.mark.xfail(
-        strict=True, reason="#979: the closing words still claim how things stand")),
+    pytest.param("Cancel"),
 ])
 async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
@@ -840,9 +839,6 @@ async def test_only_the_manager_who_asked_may_answer_the_penalty_change_panel(tm
     assert not panel.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recorded(tmp_path):
     """As above: manager 77 runs `/attendance config no-show-penalty 4` and nobody answers the
     panel before it lapses; the queue is run. The penalty is still 1, no change of it was asked,

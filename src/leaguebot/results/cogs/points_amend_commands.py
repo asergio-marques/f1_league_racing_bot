@@ -45,21 +45,8 @@ from leaguebot.core.utils.season_gate import season_for_command
 from leaguebot.utils.messages import chunk_message
 from leaguebot.image.services.render.image_drawing import as_image_drawing
 
-#: What Keep it, and the amend review panel's lapse, leave beneath their line in the log channel.
-_NOTHING_APPROVED = (
-    "Nothing has been approved. The staged changes and amendment mode remain. "
-    "Run /results amend review again."
-)
-
 #: How long the amend review panel waits for an answer before it lapses.
 _AMEND_REVIEW_LAPSE_SECONDS = 300
-#: What the amend review panel reads once Keep it is pressed.
-_AMEND_REVIEW_KEPT = "\u21a9\ufe0f Kept. Modification store and amendment mode remain active."
-#: What the lapsed amend review panel tells the admin who ran it.
-_AMEND_REVIEW_LAPSED = (
-    "\u231b This review lapsed after five minutes. Nothing has been approved. The staged "
-    "changes and amendment mode remain. Run `/results amend review` again."
-)
 
 
 class _AmendReviewView(AskOnConfirmView):
@@ -72,9 +59,8 @@ class _AmendReviewView(AskOnConfirmView):
 
     **A league admin's**, as the command that posts it is, and sent only to them. The panel is
     bound to the follow-up that carries it, so that its own text is what is replaced: the
-    command's token lasts fifteen minutes, and the lapse comes after five, in its own words
-    (`_AMEND_REVIEW_LAPSED`). The approval is the change's from the press on: every check, the
-    approval and its replies are the queue's (#439).
+    command's token lasts fifteen minutes, and the lapse comes after five. The approval is the
+    change's from the press on: every check, the approval and its replies are the queue's (#439).
     """
 
     def __init__(
@@ -100,9 +86,7 @@ class _AmendReviewView(AskOnConfirmView):
             },
             about=review_about(season.id),
             confirm_label="\U0001f4dd Approve the changes",
-            kept_text=_AMEND_REVIEW_KEPT,
-            not_done_detail=_NOTHING_APPROVED,
-            lapse_text=_AMEND_REVIEW_LAPSED,
+            again="Run `/results amend review` again",
             timeout=_AMEND_REVIEW_LAPSE_SECONDS,
         )
 

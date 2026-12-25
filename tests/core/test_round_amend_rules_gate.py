@@ -272,9 +272,6 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
     """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
     follow-up sent as a message the panel is bound to. It is the bot's shared confirm-or-keep
@@ -878,9 +875,6 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     "cancelled",
     "lapsed",
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):
     """`/round amend`'s confirmation of round 1, kept with "Keep it" or left for its two
     minutes: one line in the standard form, naming the member who ran it, and nothing amended.

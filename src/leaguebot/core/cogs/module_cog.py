@@ -122,11 +122,6 @@ class _ConfirmDisableResultsView(AskOnConfirmView):
         output_router: OutputRouter,
         cascade_attendance: bool = True,
     ) -> None:
-        standing = (
-            "Both modules remain enabled."
-            if cascade_attendance
-            else "Results & Standings remains enabled and nothing was deleted."
-        )
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
@@ -139,8 +134,7 @@ class _ConfirmDisableResultsView(AskOnConfirmView):
             confirm_label=(
                 "🔌 Disable both" if cascade_attendance else "🔌 Disable and delete the results"
             ),
-            kept_text=f"↩️ Kept. {standing}",
-            not_done_detail=f"{standing} Run `/module disable` again to disable results.",
+            again="Run `/module disable results` again",
         )
 
 

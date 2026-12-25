@@ -267,9 +267,6 @@ async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 3 is being raced. The admin (Admin, id 77) runs /season cancel and is offered its
     panel, then either presses "Keep it" or leaves it to lapse. Kept, the panel closes reading

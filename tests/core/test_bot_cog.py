@@ -2303,9 +2303,6 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The admin (admin, id 7) runs /bot pack and is offered its panel, then presses "Keep it" or
     leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was done from
@@ -3057,9 +3054,6 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
     "Keep it" or leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was
@@ -3151,9 +3145,6 @@ async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log
             False,
             "cancel",
             id="unclaimed-keep",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#979: the closing words still claim how things stand"
-            ),
         ),
         pytest.param(True, "confirm", id="another-server"),
     ],
@@ -3239,9 +3230,6 @@ async def test_a_factory_reset_panel_answers_a_press_while_no_server_is_claimed(
         "pack",
         "factory-reset",
     ],
-)
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
 )
 async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_closes_there(
     tmp_path, command

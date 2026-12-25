@@ -260,9 +260,6 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
     assert await _module_flags(db_path) == (1, 1, 1), "the warning wrote something"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_the_warning_carries_a_confirmation(tmp_path):
     """The warning carries the confirmation, bound to the command's own reply: the bot's shared
     confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable both" beside "Keep it". Left
@@ -291,9 +288,6 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     """"Keep it" changes nothing, and is recorded as a cancel with what to do next beneath
     it (#482). The panel itself reads "↩️ Kept. Nothing was done from this confirmation.", with no
@@ -319,9 +313,6 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     assert beneath == [BENEATH]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     """With attendance off, "Keep it" is recorded as a cancel with what to do next beneath it
     (#482). The panel reads "↩️ Kept. Nothing was done from this confirmation." in place (#750).
@@ -344,9 +335,6 @@ async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     assert beneath == [BENEATH]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     """Left unanswered until it times out, the confirmation changes nothing and is recorded as
     lapsed, naming the admin who started it and saying beneath that nothing was done from it

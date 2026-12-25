@@ -645,8 +645,7 @@ class RoundCog(commands.Cog):
             question_kind=ROUND_CANCEL,
             payload=payload,
             confirm_label=f"\U0001f5d1\ufe0f Cancel round {round_number}",
-            kept_text=f"\u21a9\ufe0f Kept. Round {round_number} still stands.",
-            not_done_detail=_CANCEL_NOT_DONE_DETAIL,
+            again=f"Run `/round cancel` for round {round_number} of {div.name} again",
             about=f"{ROUND_CANCEL}:{rnd.id}",
         )
         await interaction.response.send_message(
@@ -774,10 +773,6 @@ def _round_amend_named(round_number: int | None, division_name: str | None = Non
     return f"`/round amend` of round {round_number}{where}"
 
 
-_AMEND_LAPSE_DETAIL = "Nothing was changed. Run `/round amend` again to start over."
-_CANCEL_NOT_DONE_DETAIL = "Nothing was cancelled. Run `/round cancel` again to start over."
-
-
 class _ConfirmView(ConfirmOrKeepView):
     """The confirmation `/round amend` offers, for two minutes, before it amends anything.
 
@@ -809,12 +804,7 @@ class _ConfirmView(ConfirmOrKeepView):
                 if round_number is not None
                 else "\u270f\ufe0f Amend the round"
             ),
-            kept_text=(
-                f"\u21a9\ufe0f Kept. Round {round_number} is unchanged."
-                if round_number is not None
-                else "\u21a9\ufe0f Kept. The round is unchanged."
-            ),
-            not_done_detail=_AMEND_LAPSE_DETAIL,
+            again="Run `/round amend` again",
             # The changes asked are part of the thing: two amendments of one round asking for
             # different changes are each to be confirmed.
             about=f"round.amend:{round_id}:{sorted(amendments, key=lambda each: each[0])!r}",
@@ -829,7 +819,7 @@ class _ConfirmView(ConfirmOrKeepView):
         # A fault anywhere in the press, the defer included, is reported here rather than left to
         # the view's failure path, so that the reply and the line name the round (see
         # `report_failure`). Every way out stops the buttons, a fault included: left running, the
-        # view would lapse two minutes later and record that nothing was changed, beside the
+        # view would lapse two minutes later and record that nothing was done from it, beside the
         # failure already recorded for the same press, even where the round had been amended
         # before the fault.
         try:

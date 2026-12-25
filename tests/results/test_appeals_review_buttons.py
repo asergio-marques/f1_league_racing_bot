@@ -898,9 +898,6 @@ async def test_confirming_the_clear_discards_and_asks_the_approval_question(tmp_
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_going_back_keeps_the_corrections(tmp_path):
     """The whole purpose of the question: a steward who pressed Confirm by habit gets their
     work back.
@@ -1202,9 +1199,6 @@ def _assert_appeals_clear_abandoned(line: str, ending: str) -> None:
     assert detail == [_APPEALS_NOT_CLEARED], line
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path):
     """Round 3's appeals review (division Pro) has one correction staged. Alex presses No
     Changes / Confirm and is asked whether to clear it, then answers nothing until the question

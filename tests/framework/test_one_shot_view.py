@@ -663,9 +663,6 @@ def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
     )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: a confirm-or-keep panel does not yet compose its words from `again`"
-)
 @pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
                          ids=["confirm_or_keep", "ask_on_confirm"])
 @pytest.mark.parametrize(("style", "expected"), [
@@ -682,9 +679,6 @@ async def test_the_act_s_button_is_red_unless_its_style_says_otherwise(build, st
     assert view.cancel.style is discord.ButtonStyle.secondary
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: a confirm-or-keep panel does not yet compose its words from `again`"
-)
 async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
     """The panel offers the act's button, labelled as it was given, beside "Keep it", and lapses
     after two minutes. The opener pressing the act closes the panel with "✅ Confirmed. The outcome
@@ -717,9 +711,6 @@ async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
     assert not router.post_log.await_args_list
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: a confirm-or-keep panel does not yet compose its words from `again`"
-)
 @pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
                          ids=["confirm_or_keep", "ask_on_confirm"])
 async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel(build):
@@ -744,9 +735,6 @@ async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel(buil
     assert view.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: a confirm-or-keep panel does not yet compose its words from `again`"
-)
 async def test_an_ask_on_confirm_press_by_another_member_is_refused_and_leaves_the_panel():
     """A member other than the opener pressing either button is told "⛔ Not your action.", seen
     by them alone, and the refusal is recorded; the panel stays open with its buttons and asks
@@ -778,9 +766,6 @@ async def test_an_ask_on_confirm_press_by_another_member_is_refused_and_leaves_t
     assert len(_asks(queue, QUESTION_KIND)) == 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#979: a confirm-or-keep panel does not yet compose its words from `again`"
-)
 @pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
                          ids=["confirm_or_keep", "ask_on_confirm"])
 async def test_a_confirm_or_keep_panel_left_unanswered_says_nothing_was_done_from_it(build):

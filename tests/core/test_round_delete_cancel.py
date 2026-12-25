@@ -276,9 +276,6 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
 
 
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
-@pytest.mark.xfail(
-    strict=True, reason="#979: the closing words still claim how things stand"
-)
 async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """A season being raced holds round 5 of Division 1, not yet run. The admin (Admin, id 77)
     runs /round cancel on it and is offered its panel, then either presses "Keep it" or leaves
