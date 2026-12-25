@@ -122,7 +122,7 @@ def validate_team_name(
        comma-separated rows of a results submission, and why it holds no mention, emoji or
        markup but underscore formatting. The name is read in its NFC form and only the plain
        space counts;
-    4. no underscore formatting (``NAME``): ``_RB_`` and ``__RB__`` pass the character rule yet
+    4. no underscore formatting (``NAME``): ``_GP_`` and ``__GP__`` pass the character rule yet
        Discord shows them in italics or underlined;
     5. a name that, though it passes the character rule, normalises to no filename (a letter such
        as U+FE70, an Arabic isolated form, decomposes to a mark alone) gets the character rule's
