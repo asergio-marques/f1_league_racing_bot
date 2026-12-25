@@ -778,7 +778,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Posts**, in this order:
       - `#d1-verdicts`: the verdict banner, a picture, then the verdict, a picture with the text
         `<@9000000000000000018>`, for Rafael Rossi's +5s in the Race with its description and
-        justification;
+        justification, his team's name, `India Motorsport`, and its badge beside him;
       - `#d1-attendance`: the attendance sheet after Round 1, a picture with no message text:
         Adam Archer on 3 points (declined, did not race: the absent
         penalty), every other racing driver on 0, and Willem Wouters on 0 with a row of his own,
@@ -1072,8 +1072,9 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
       - `#d2-verdicts`: the verdict banner, then **five** verdicts, one per penalty in the order
         staged, each a picture with the text `<@<driver id>>`: Lucas Lambert `Disqualified` in
         the Qualifying, Bastien Blanc `5 seconds added`, Diego Duarte `3 seconds removed`,
-        Noah Novak `No further action` and Kevin Keller `5 seconds added` in the Race. No further action changes no result, but is a
-        verdict all the same;
+        Noah Novak `No further action` and Kevin Keller `5 seconds added` in the Race. Each shows
+        the name and badge of the driver's team in Division 2, Kevin Keller's being
+        `Bravo Motorsport`. No further action changes no result, but is a verdict all the same;
       - `#d2-attendance`: the attendance sheet, every row on 0 — Diego Duarte (tentative, raced),
         and Rory Reid and Stefan Sommer, placed reserves who raced, among them;
       - `#d2-results`: both pictures again, `Post-Race Penalty Results`. Qualifying: Lucas Lambert
@@ -1476,7 +1477,7 @@ ahead of the two teams with an empty seat.
     - **Reply:** `✅ Round 2's reports are approved (Division 1): 1 penalty applied and 1 pardon granted. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts**, in this order:
       - `#d1-verdicts`: the verdict banner and one verdict, Bruno Bianchi `5 seconds added` in
-        the Sprint Race;
+        the Sprint Race, with his team's name, `Alpha Racing`, and its badge;
       - `#d1-attendance`: the attendance sheet after Round 2. Pim Prasert 5, Dirk Dekker 4, Adam
         Archer 3, Ian Irwin 3, Victor Vance 2, every other row on 0 — Willem Wouters's no-show
         pardoned, Xavier Xu raced. Its plate reads `RESERVE AT 5`; Pim Prasert carries the
@@ -1493,7 +1494,7 @@ ahead of the two teams with an empty seat.
         Orsini and a blank seat, and Pim Prasert in the reserve block beside Willem Wouters and
         Xavier Xu. No role changes: a fake driver has no account;
       - `#d1-attendance`: the sheet posted again, the first deleted within seconds of going up, Pim
-        Prasert marked `Moved to Reserve` beneath his total;
+        Prasert's row reading `Moved to Reserve` in the sheet's **SANCTION** column, on the right;
       - `#d1-results`: the four pictures again, `Post-Race Penalty Results`, after the sanction,
         so that they show the seats as it leaves them. In the Sprint Race, Bruno Bianchi drops
         from fifth to sixth (`+16.000` against Samuel Shaw's `+14.250`); the other three sessions
@@ -1543,9 +1544,8 @@ ahead of the two teams with an empty seat.
         Sprint Race;
       - `#d1-standings`: `Final Results`: Bruno Bianchi 42, Samuel Shaw 35, as step 40;
       - `#d1-verdicts`: the correction's verdict, Bruno Bianchi `5 seconds removed` in the Sprint
-        Race;
-        it comes under a banner of its own, posted above it, not under step 44's, which keeps
-        the sanction's card beneath it;
+        Race, with `Alpha Racing` and its badge. It comes under a banner of its own, posted above
+        it, not under step 44's, which keeps the sanction's card beneath it;
       - the submission channel deleted.
     - **Log:**
       ```
@@ -1844,9 +1844,9 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       - `#d2-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Jonas
         Janssen and a blank seat; Kai Kimura nowhere, a sacked driver holding no seat in any
         division. No role changes: a fake driver has no account;
-      - `#d2-attendance`: the sheet posted again, the first deleted within seconds, Kai Kimura marked `Sacked`
-        beneath his total. He keeps his row at his total, his team column reading `Unseated`
-        beside the team folder's fallback badge, and no notice is logged for it;
+      - `#d2-attendance`: the sheet posted again, the first deleted within seconds, Kai
+        Kimura's row reading `Sacked` in the **SANCTION** column, on the right. He keeps his row at
+        his total, his team column reading `Unseated` beside the team folder's fallback badge, and no notice is logged for it;
       - `#d2-results` and `#d2-standings`: the four results and the standings again,
         `Post-Race Penalty Results`, unchanged, after the sanction, so that they show the seats as
         it leaves them;
@@ -2498,9 +2498,9 @@ of phase 0: the notice of step 62 is the one message in `#d1-weather`.
       Quinn Quayle 3, Felix Fournier 2, then the seven on 0 in countback order — Tomas Torres,
       Xavier Xu, Pim Prasert, Jari Jokinen, Niels Nygaard, Dirk Dekker and Victor Vance:
       twenty-four, both reserves having raced. Pim Prasert, sacked at step 72, is still
-      shown, having raced, and holds no seat: his team column reads `Unseated` beside the
-      team folder's fallback badge. Teams: Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP
-      75, Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo
+      shown, having raced. His team column still reads `Reserve`, the team he held when these
+      standings were posted: an attendance sync posts no standings again. Teams: Foxtrot
+      Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP 75, Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo
       Racing 22, Kilo Racing 18. Ian Irwin and Echo Racing carry the round Ian Irwin missed.
     - `#d2-standings`, drivers: Yuki Yamada 108, Finn Fischer 102, Aaron Abbott 85, Lucas Lambert
       66, Bastien Blanc 59, Diego Duarte 56, Hugo Hartley 45, Jonas Janssen 36, Noah Novak 29, Pablo
