@@ -271,10 +271,13 @@ def build_fill_spec(
         # The switch is read **first**. A driver who stated a nationality before the league
         # turned collection off still holds one, and drawing from the value alone would put
         # a flag on their verdict and none on the next driver's.
-        if drawing.nationality_collected and drawing.driver_nationality:
+        if not drawing.nationality_collected:
+            remove.append("driver_flag")
+        elif drawing.driver_nationality:
             image_data["driver_flag"] = ("flag", country_for_nationality(drawing.driver_nationality) or "")
         else:
-            remove.append("driver_flag")
+            # The league collects a nationality and holds none for this driver: reported.
+            empty.append("driver_flag")
 
     # The team, which an attendance sanction does not have.
     place("team_name", drawing.team_name if drawing.names_a_team else None, quiet=True)
