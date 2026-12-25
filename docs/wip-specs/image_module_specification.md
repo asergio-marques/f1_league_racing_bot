@@ -141,7 +141,7 @@ For this purpose, the Discord bot shall require three new dependencies: one with
     - The command shall fail where the images module is not enabled, and where "images use-pfp toggle" is disabled.
 - Where "images use-pfp toggle" is enabled, at least one of "images use-pfp prerender-toggle" and "images use-pfp daily-toggle" shall be enabled, and both may be. A configuration enabling neither obtains a portrait at no moment whatever, which is what disabling the feature outright already provides, and is not a configuration the module shall hold.
     - A command that would leave neither enabled shall be refused and the configuration left as it stood, naming the toggle that must be enabled first. A league exchanging one of the two for the other shall therefore enable the second before it disables the first.
-    - The configuration review and the placements review shall state all three settings, and shall withhold their confirmation while the configuration enables neither.
+    - The configuration review, the placements review and "images config view" shall state all three settings, in the same words, and the two reviews shall withhold their confirmation while the configuration enables neither. Decided 2026-12-25 (#932).
 - <NEW COMMAND> A new "images config marker-directory" command will take in a string standing for the directory in which the image files of every mark the bot draws over a cell will be searched: the direction of a change of standing position, the mark a standings result cell earns, and the mark an attendance total earns.
     - The directory will always be assumed to be a path relative to the project root.
     - By default, the marker image files will be searched in a "resources/league/markers" folder located at the project root.
