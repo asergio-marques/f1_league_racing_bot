@@ -7,7 +7,7 @@ that every one emitted is one the bot accepts (see load_nationalities), and draw
 weights that favour the nationalities a real sim-racing grid is thick with (see
 build_nationality_weights).
 
-Interactively asks for the division names and the team names, invents a plausible
+Interactively asks for the division names and the teams' shorthands, invents a plausible
 roster across them, then writes:
 
   - commands.txt  (always, beside this script) — one ready-to-paste command per driver, a name
@@ -21,7 +21,7 @@ roster across them, then writes:
     division / nationality mapping, for the sibling generator scripts to consume: the seat each
     driver is to be given with /driver assign once its signup is approved, and the nationality
     to answer in its wizard
-  - teams.txt     (only with --record, in tools/data-generator/) — the team names alone,
+  - teams.txt     (only with --record, in tools/data-generator/) — the teams' shorthands alone,
     because a team whose seats both went empty has no row in the seating to be found by
 
 Nothing here touches the database or needs a running bot. The synthetic IDs simply
@@ -81,10 +81,10 @@ MIN_GUARANTEED_RESERVE_DRIVERS = 1
 #: Typed in place of the team list to stand for a full grid.
 DEFAULT_TEAMS_TOKEN = "<<<DEFAULT>>>"
 
+#: The shorthands of the teams in tests/e2e/00-base.md: a team is typed by its shorthand alone,
+#: in /driver assign and in a results paste alike.
 DEFAULT_TEAMS = [
-    "Alpha Racing", "Bravo Motorsport", "Charlie GP", "Delta Racing", "Echo Racing",
-    "Foxtrot Motorsport", "Golf GP", "Hotel Racing", "India Motorsport", "Juliett GP",
-    "Kilo Racing",
+    "ALP", "BRV", "CHL", "DLT", "ECH", "FOX", "GLF", "HTL", "IND", "JLT", "KLO",
 ]
 
 COMMAND_TEMPLATE = "/test-mode roster add driver_name:{name}"
@@ -430,7 +430,7 @@ def write_seating(roster):
 
 
 def write_teams(teams):
-    """Write the team names to TEAMS_PATH, one per line, in input order.
+    """Write the teams' shorthands to TEAMS_PATH, one per line, in input order.
 
     The seating cannot answer "which teams exist" on its own: it lists drivers, so a team
     whose two seats both came out empty leaves no row behind. Those are precisely the
@@ -477,7 +477,7 @@ def main(argv=None):
         "Divisions to generate rosters for (comma-separated): ", "division"
     )
     teams = prompt_entries(
-        f"Teams to generate rosters for (comma-separated, or {DEFAULT_TEAMS_TOKEN} "
+        f"Teams to generate rosters for, by shorthand (comma-separated, or {DEFAULT_TEAMS_TOKEN} "
         "for a full grid): ",
         "team",
         reject_reserve=True,

@@ -19,7 +19,8 @@ The stamp is the moment the run started, as 20260817_091538, and every file the 
 carries the same one - so a run's output groups together and successive runs sit side by
 side rather than overwriting one another.
 
-Every file is a block of "Position, <@ID>, @Team, ..." lines, one driver per line, ready
+Every file is a block of "Position, <@ID>, Team, ..." lines, one driver per line, the
+team by its shorthand as the bot asks, ready
 to paste into the results channel the bot opens after a round. The reserve drivers are
 placed into teams by the same algorithm the bot uses at the RSVP deadline, so the teams
 they are listed under are the teams the bot expects them to be driving for.
@@ -111,7 +112,8 @@ MAX_SEATS = 2
 #: Every team is unranked here: an offline generator has no constructors' standings to
 #: read. The bot sorts teams with no standings snapshot after every ranked team, so with
 #: none of them ranked the tie-break falls through to team name in every case - which is
-#: also what the bot does before the first round of a season.
+#: also what the bot does before the first round of a season. The bot compares full names and
+#: this script knows only shorthands, so the two agree where both sort the teams alike.
 UNRANKED_SORT_POSITION = 0
 
 # ─── Attendance rules ────────────────────────────────────────────────────────
@@ -176,9 +178,9 @@ RACE_LAP_SPREAD_MS = 4_000
 PENALTY_SECONDS = [0, 3, 5, 10]
 PENALTY_WEIGHTS = [70, 12, 12, 6]
 
-QUALI_LINE_TEMPLATE = "{position}, <@{driver_id}>, @{team}, {tyre}, {best_lap}, {gap}"
+QUALI_LINE_TEMPLATE = "{position}, <@{driver_id}>, {team}, {tyre}, {best_lap}, {gap}"
 RACE_LINE_TEMPLATE = (
-    "{position}, <@{driver_id}>, @{team}, {total_time}, {fastest_lap}, {penalties}"
+    "{position}, <@{driver_id}>, {team}, {total_time}, {fastest_lap}, {penalties}"
 )
 
 

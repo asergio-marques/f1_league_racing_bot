@@ -47,9 +47,9 @@ scripts read:
 
 ```
 ID,Driver name,Team,Division,Nationality
-9000000000000000001,Juggernaut,India Motorsport,Division 1,Brazilian
-9000000000000000002,Deadbolt,India Motorsport,Division 1,Finnish
-9000000000000000003,Saltire,Echo Racing,Division 1,British
+9000000000000000001,Juggernaut,IND,Division 1,Brazilian
+9000000000000000002,Deadbolt,IND,Division 1,Finnish
+9000000000000000003,Saltire,ECH,Division 1,British
 ```
 
 Each row is where the driver is to be seated, with `/driver assign` once its signup is
@@ -82,13 +82,13 @@ file and never lands in a commit.
 
 ## `teams.txt` — the other half of the contract
 
-Written beside `seating.csv` by the same `--record` run, one team name per line in the order
-they were typed:
+Written beside `seating.csv` by the same `--record` run, one team per line, by its
+shorthand, in the order they were typed:
 
 ```
-Alpha Racing
-Bravo Motorsport
-Charlie GP
+ALP
+BRV
+CHL
 ```
 
 **The seating cannot answer "which teams exist".** It lists drivers, so a team whose two seats
@@ -150,11 +150,14 @@ survives with its space intact. Everything else you type is kept verbatim — a 
 is a trailing space. Empty entries, doubled commas and duplicate names are refused and the
 question is asked again.
 
+**Type each team by its shorthand**, exactly as the server's team list holds it: that is how
+`/driver assign` and a results paste name a team, and the bot refuses a full name or a role
+mention in either. Any team your server has will do, the made-up ones below being only a default.
+
 **`<<<DEFAULT>>>` stands for a full grid.** Type it at the team question and it expands
-to the eleven made-up teams the end-to-end specs use — Alpha Racing, Bravo Motorsport,
-Charlie GP, Delta Racing, Echo Racing, Foxtrot Motorsport, Golf GP, Hotel Racing,
-India Motorsport, Juliett GP and Kilo Racing — which saves typing them out for the common case.
-It expands in place, so `<<<DEFAULT>>>, My Team` gives you the eleven plus yours, and naming one
+to the shorthands of the eleven made-up teams the end-to-end specs use — `ALP`, `BRV`, `CHL`,
+`DLT`, `ECH`, `FOX`, `GLF`, `HTL`, `IND`, `JLT` and `KLO` — which saves typing them out for the
+common case. It expands in place, so `<<<DEFAULT>>>, My Team` gives you the eleven plus yours, and naming one
 of the eleven alongside the token is caught as the duplicate it is.
 
 **The reserve team is added for you.** Every division gets a `Reserve` alongside the teams
@@ -337,15 +340,15 @@ Each file holds nothing but result lines, in the format the round-results wizard
 `Position, Driver, Team, Total Time, Fastest Lap, Time Penalties` for a race:
 
 ```
-1, <@9000000000000000017>, @India Motorsport, Soft, 1:11.606, N/A
-2, <@9000000000000000009>, @Echo Racing, Soft, 1:11.645, +0.039
-3, <@9000000000000000023>, @Foxtrot Motorsport, N/A, DNF, N/A
+1, <@9000000000000000017>, IND, Soft, 1:11.606, N/A
+2, <@9000000000000000009>, ECH, Soft, 1:11.645, +0.039
+3, <@9000000000000000023>, FOX, N/A, DNF, N/A
 ```
 
 ```
-1, <@9000000000000000017>, @India Motorsport, 46:23.569, 1:14.523, 0.000
-2, <@9000000000000000009>, @Echo Racing, +5.321, 1:14.232, 3.000
-3, <@9000000000000000023>, @Foxtrot Motorsport, +1 Lap, 1:15.011, 0.000
+1, <@9000000000000000017>, IND, 46:23.569, 1:14.523, 0.000
+2, <@9000000000000000009>, ECH, +5.321, 1:14.232, 3.000
+3, <@9000000000000000023>, FOX, +1 Lap, 1:15.011, 0.000
 ```
 
 **The winner's race time is absolute and everyone else's is a gap to it.** That is how a
@@ -354,9 +357,9 @@ entry as its reference and adds each delta back onto it, so only the leader may 
 A gap past a minute is written `+1:09.321` rather than `+69.321` — both parse, but only one
 is what a timing screen shows.
 
-**The team is a name, not a tag.** The driver is a raw `<@ID>` because that is a mention
-already, but a role has no such form that survives being typed out, so `@India Motorsport` is left for
-Discord to resolve as you paste. Everything else is exactly what the wizard parses.
+**The team is its shorthand, not a tag.** The driver is a raw `<@ID>`, which is a mention
+already; the team is typed as the bot asks for it, `IND`, and a role mention there is refused.
+Every line is exactly what the wizard parses.
 
 **It reads the check-in files, so results follow the RSVPs.** `<slug>_initial.txt` with
 `<slug>_changed.txt` applied over it decides who was expected; a driver in neither never
@@ -369,7 +372,8 @@ the same demotion once a team holds a reserve so that no team takes a second whi
 still needs its first, and the same re-sort before every placement. Two things differ, both
 because this runs offline: there are no constructors' standings to break a tie with, so the
 tie-break falls through to team name, which is what the bot does before the first round of a
-season anyway; and the acceptance order the bot reads from its timestamps is taken from the
+season anyway, though by full name where this has only the shorthand, so keep the two in the same
+alphabetical order if the placements must match; and the acceptance order the bot reads from its timestamps is taken from the
 order the lines appear in, the initial file before the changed one, which is the order the
 two blocks are pasted in.
 
