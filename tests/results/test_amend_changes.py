@@ -1035,7 +1035,7 @@ async def test_a_lapsed_amendment_tells_the_manager_who_ran_it_that_it_expired(
     """Alex opens the amendment of round 3's Feature Race and types nothing. Its five minutes run
     out and the lapse runs: Alex, who ran `/results rounds amend`, is told privately that the
     amendment expired and that the command may be run again (results :460, #135), not only the
-    log channel."""
+    log channel. Nothing is sent to the interaction channel, a lapse being no refusal (#949)."""
     league = await _league(tmp_path, monkeypatch)
     interaction = await _ask_open(league)
 
@@ -1045,6 +1045,7 @@ async def test_a_lapsed_amendment_tells_the_manager_who_ran_it_that_it_expired(
     told = updated_reply(interaction)
     assert "expired" in told.lower()
     assert "/results rounds amend" in told
+    assert league.bot.interaction_channel.sent == []
 
 
 async def test_an_unanswered_configuration_choice_lapses_and_tells_the_manager_it_expired(
