@@ -18,7 +18,7 @@ from tests.attendance.test_uncommitted_drivers_outside_attendance import (
 )
 
 
-async def test_results_validation_reads_an_uncommitted_drivers_seat_as_empty(db_path):
+async def test_the_listing_of_confirmed_seats_reads_an_uncommitted_drivers_seat_as_empty(db_path):
     teams = await TeamService(db_path).get_division_teams(DIVISION_ID, committed_only=True)
 
     seated = [seat["discord_user_id"] for seat in teams[0]["seats"]]

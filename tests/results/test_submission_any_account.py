@@ -2,10 +2,10 @@
 
 The paste paths — the first submission, a resubmission and an amendment — hand
 `validate_submission_block` a map of past accounts to current ones, and it moves each row onto
-the current account before checking anything. A row is therefore validated against the seat
-the driver holds now, and stored under the account they use now. The FL override is mapped
-the same way by each caller, and `other_active_team_assignments` reads a session stored under
-an old account as the same driver.
+the current account before checking anything. A row is therefore judged by the lineup the round
+started with, which names each driver by their current account, and stored under that account.
+The FL override is mapped the same way by each caller, and `other_active_team_assignments` reads
+a session stored under an old account as the same driver.
 """
 from __future__ import annotations
 
