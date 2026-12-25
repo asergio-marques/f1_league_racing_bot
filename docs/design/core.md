@@ -101,7 +101,7 @@ These columns are the modules' own, as `architecture.md` allows, and `OWN_COLUMN
 
 | Table | Column | Module |
 |---|---|---|
-| `rounds` | `phase1_done`, `phase2_done`, `phase3_done`, `mystery_notice_given` | weather |
+| `rounds` | `phase1_done`, `phase2_done`, `phase3_done`, `mystery_notice_given`, `cancellation_note_given` | weather |
 | `rounds` | `checkin_cleared` | attendance |
 | `sessions` | `phase2_slot_type` | weather |
 | `divisions` | `forecast_channel_id` | weather |
