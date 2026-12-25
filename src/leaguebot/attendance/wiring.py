@@ -186,8 +186,8 @@ def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
     """Sign attendance's check-in notice, then the repost of its live sheet, up to the hook the
     notices told of a division are read through. They are two subscribers, in that order: the
     notice (`cancellation_notice.notices_on`) tells the check-in channel, and the repost
-    (`sheet_redraw.redraw_on`) plans the division's live sheet posted again, before the division's
-    other modules' notes and its calendar."""
+    (`sheet_redraw.redraw_on`) plans the division's live sheet posted again, the opening sheet
+    where no round is scored, before the division's other modules' notes and its calendar."""
     from leaguebot.attendance.services.hooks import cancellation_notice
     from leaguebot.attendance.services.sheet import sheet_redraw
 
@@ -198,7 +198,7 @@ def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
 def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
     """Sign attendance's steps up to the hook the steps a cancellation plans are read through, in
     the order they run: the take-down of a call, the reading of a round's check-in record, then
-    attendance's own notice and the job of its sheet's repost."""
+    attendance's own notice and the jobs of its sheets' repost."""
     from leaguebot.attendance.services.hooks import cancellation_notice
     from leaguebot.attendance.services.check_in import check_in_clean_up, check_in_record
     from leaguebot.attendance.services.sheet import sheet_redraw

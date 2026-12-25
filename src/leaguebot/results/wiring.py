@@ -183,11 +183,12 @@ def sign_up_to_rounds_called_off(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
-    """Sign results' note, then the repost of its latest standings, up to the hook the notices told
+    """Sign results' note, then the repost of its standings, up to the hook the notices told
     of a division are gathered through. They are two subscribers, in that order: the note
     (`cancellation_notice.notices_on`) posts the call's note in the results and standings
     channels, and the repost (`standings_redraw.redraw_on`) plans the latest raced round's
-    standings posted again, before the division's calendar."""
+    standings, or with none raced the opening classification, posted again, before the division's
+    calendar."""
     from leaguebot.results.services.publishing import cancellation_notice as results_cancellation_notice
     from leaguebot.results.services.publishing import standings_redraw
 

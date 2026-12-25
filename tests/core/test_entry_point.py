@@ -580,8 +580,10 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     check-in notice, then weather's forecast note, then results' results note; and the steps the
     modules plan, by name: results' deletion of a submission channel, attendance's take-down of a
     call, its reading of a round's check-in record and its check-in notice, weather's forecast note
-    and its deletions of a forecast and of a forecast's part, and results' results and standings
-    notes (#757). A round's leads read: attendance's check-in, then
+    and its deletions of a forecast and of a forecast's part, results' results and standings
+    notes (#757), and each module's reposts, attendance's of the latest sheet (#814) and of the
+    opening sheet, results' of the latest standings and of the opening classification (#930). A
+    round's leads read: attendance's check-in, then
     weather's forecasts, then results' submission; no round's timing windows read is made. A round
     amended: as it is judged,
     attendance's judgement of its check-in, then weather's of its forecasts; inside the
@@ -723,7 +725,8 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     assert sorted(name for steps in bot.cancellation_steps.call() for name in steps) == [
         "delete_channel", "delete_forecast", "delete_forecast_part", "delete_message",
         "notify_checkin", "notify_forecast", "notify_results", "notify_standings",
-        "read_check_in", "redraw_sheet", "redraw_standings", "take_down_call",
+        "read_check_in", "redraw_opening_sheet", "redraw_opening_standings", "redraw_sheet",
+        "redraw_standings", "take_down_call",
     ]
     called.clear()
     await bot.round_leads_read.call()

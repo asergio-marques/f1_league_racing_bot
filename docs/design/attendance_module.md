@@ -374,12 +374,13 @@ Attendance also contributes jobs to changes core owns, through the hooks of a ro
 cancellation and a season approved or completed: the reopening of a round's check-in inside the
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
 reading of its record before a cancellation, attendance's own notice of the cancellation
-(`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`), because a
-cancelled round is veiled on it. The sheet's job is filed by a second subscriber to
-`cancellation_notices` with the jobs that run after the division's check-in steps
-(`after_with_division`), and the entry point signs attendance up before weather and results: so
-the sheet comes after the check-in notice and the calls taken down, and first of what follows,
-then weather's note, results' note and standings, and core's calendar last.
+(`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`, or
+`REDRAW_OPENING_SHEET` where no round is scored), because a cancelled round is veiled on it. The
+sheet's job is filed by a second subscriber to `cancellation_notices` with the jobs that run after
+the division's check-in steps (`after_with_division`), and the entry point signs attendance up
+before weather and results: so the sheet comes after the check-in notice and the calls taken down,
+and first of what follows, then weather's note, results' note and standings, and core's calendar
+last.
 
 It also contributes the `swap_check_in_picture` jobs to core's change
 `core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
@@ -733,17 +734,20 @@ queue's, retried when the database can be read. Pinned by
 
 ### The sheet
 
-A division's sheet is posted by one of five jobs, each raising where it cannot post: results'
+A division's sheet is posted by one of six jobs, each raising where it cannot post: results'
 `attendance_sheet`, in a round's review, through `AttendanceAfterReview.post_sheet`; `post_sheet`,
 which the sync and a penalty's change plan among their jobs; and `opening_sheet` and `final_sheet`,
 attendance's jobs in core's approval of a season's placements and in its completion, under the
 occasion's heading; and `redraw_sheet`, which a cancellation of any scope, and a round ended as not
 held (core's `end_round_not_held_on` calls the same hook), plans for a division holding a live sheet
-and a round with attendance scored, and which posts that round's sheet afresh, so that a stop leaves
-both standing, the old one deleted after by the framework's `delete_replaced`, which core registers
-for its calendar, so that attendance does not register it again. It puts no aspect gate on whether
-it runs, being the module's own posting step: its posting still asks `attendance_wanted()` for the
-picture. What it is due for, and when, is the specification's "Changes to a round". Each stops the
+and a round with attendance scored, and which posts that round's sheet afresh; and
+`redraw_opening_sheet`, planned in its place where no round is scored, which posts the opening sheet
+through `post_opening`, the function `opening_sheet` posts it with. Each of the last two leaves both
+sheets standing on a stop, the old one deleted after by the framework's `delete_replaced`, which core
+registers for its calendar, so that attendance does not register it again. Neither puts an aspect
+gate on whether it runs, being the module's own posting step: its posting still asks
+`attendance_wanted()` for the picture. What each is due for, and when, is the specification's
+"Changes to a round". Each of the six stops the
 queue where Discord refuses the post or the division has no attendance channel, to be set and
 retried. The rows are the drivers core seats in the division (`seat_holders_on`: every driver
 holding a committed seat there, the Reserve team's included), and every driver with a total recorded
@@ -807,7 +811,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps as `architecture.md`, "Timed work and restarts", has it and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
 | `round_amended`, `round_armed`, `round_clean_ups_due` | `check_in_amendment.round_amended_on`, `amendment_posts`, `amendment_clean_ups` | reopens the check-in inside the amendment's save; answers the check-in leads the round is armed with (at the lead times its part kept, and only while attendance is on) and posts the call again, or posts it where none stands and it has fallen due; hands the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs the hook up, weather then attendance |
-| `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, in each division told, those of rounds not called off too, but not of one called off earlier), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`) |
+| `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, in each division told, those of rounds not called off too, but not of one called off earlier), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`, or `REDRAW_OPENING_SHEET` where no round is scored) |
 | `rounds_deleted`, `divisions_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | `attendance_hooks` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `attendance_hooks`, `division_channels` | its channels, read for the reviews, the channel registry (answering nothing while attendance is off) and the factory reset and the test-mode purge |
 | `held_messages_read` | `attendance_hooks.held_messages` | the ids of the check-in posts and sheets it holds, in any season and whatever the switch, which the test-mode purge leaves |

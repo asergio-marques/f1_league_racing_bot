@@ -121,7 +121,8 @@ async def post_attendance_sheet(
     sync` while the season is being raced; re-running the round's amendment once the season is
     pending completion, which refuses the sync; and, where *season_cancelled* (the sheet is posted
     by a season's cancellation, the season being cancelled after), that nothing does and the text
-    sheet stands (`_put_right_lines`).
+    sheet stands. No command posts an opening or final sheet again, so theirs says that and that
+    the text stands (`_put_right_lines`).
 
     *drawing* is the image module's, which the graphic is asked of; none draws no picture, as
     *as_text* does. What it hands back, the render's notices and the fault of a picture that was
@@ -561,9 +562,10 @@ async def _opening_attendance_rows(
 ) -> list[dict]:
     """The division's seated drivers, all on zero, shaped like the ordinary sheet's rows.
 
-    Posted once, when the season is approved. Selects the same drivers the sheet after a
-    round does — seated, non-reserve — and carries each driver's seat besides, which is what the
-    opening order is taken on. *holders* are the division's seats, as `_sheet_rows` takes them.
+    Posted when the season is approved, and again by a cancellation that finds no round scored.
+    Selects the same drivers the sheet after a round does — seated, non-reserve — and carries each
+    driver's seat besides, which is what the opening order is taken on. *holders* are the
+    division's seats, as `_sheet_rows` takes them.
     """
     if holders is None:
         holders = await TeamService.seat_holders_on(db, division_id)
@@ -738,7 +740,9 @@ async def _sheet_attachment(
         label = _sheet_label(division_name, facts, occasion, round_id)
         picture, drawn = await drawing.draw_attendance_sheet(sheet, what=label)
         if lines is not None:
-            lines.extend(await _put_right_lines(db_path, drawn, season_cancelled=season_cancelled))
+            lines.extend(await _put_right_lines(
+                db_path, drawn, occasion=occasion, season_cancelled=season_cancelled,
+            ))
         return picture
     except Exception as exc:  # noqa: BLE001 — the sheet must post whatever happens here
         _stop_on_unreadable_grid(exc)
@@ -766,19 +770,29 @@ _NOTHING_PUTS_IT_RIGHT = (
 
 
 async def _put_right_lines(
-    db_path: str, drawn: Sequence[str], *, season_cancelled: bool
+    db_path: str,
+    drawn: Sequence[str],
+    *,
+    occasion: ClassificationOccasion,
+    season_cancelled: bool,
 ) -> tuple[str, ...]:
     """*drawn*, the lines the sheet's drawing handed back, each of a picture not drawn given what
     puts it right: where *season_cancelled*, that nothing does, with no word of where the fault
     lies, as the calendar's line has it; otherwise,
-    where Inkscape is not installed, the command that posts the sheet again, which is the round's
-    amendment once the season is pending completion and `/attendance sync` is refused."""
+    where Inkscape is not installed, what posts the sheet again. For a sheet of a round that is
+    `/attendance sync`, or the round's amendment once the season is pending completion and the
+    sync is refused; an opening or final sheet (*occasion*) has no such command, and the line says
+    so and that the text stands."""
     if season_cancelled:
         return tuple(
             f"{line} To put it right: {_NOTHING_PUTS_IT_RIGHT}"
             if isinstance(line, FaultWords) else line
             for line in drawn
         )
+    if not occasion.names_a_round:
+        which = "opening" if occasion is ClassificationOccasion.SEASON_OPENING else "final"
+        tail = f"no command posts the {which} sheet again, and the text stands"
+        return tuple(with_host_remedy(line, otherwise=tail) for line in drawn)
     async with get_connection(db_path) as db:
         season = await live_season_on(db)
     pending = season is not None and season.stage is SeasonStage.PENDING_COMPLETION

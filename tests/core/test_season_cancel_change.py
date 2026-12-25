@@ -59,6 +59,7 @@ from tests.support.season_league import (
     LEWIS,
     MAX,
     MCLAREN_ROLE,
+    OPENING_POSTED,
     PRO,
     PRO_ROLE,
     RACED_CALL,
@@ -82,6 +83,7 @@ from tests.support.season_league import (
     driver_state,
     notices_handed,
     ongoing_league,
+    opening_posts_up,
     open_submission,
     posted_forecast,
     profile_id,
@@ -1355,6 +1357,44 @@ async def test_a_season_cancelled_reposts_each_running_division_in_order_before_
         assert SHEET_POSTED[division] not in league.channel(chans.attendance).messages
         assert STANDINGS_POSTED[division] not in league.channel(chans.standings).messages
     assert await _status(league) == "CANCELLED"
+
+
+async def test_a_season_cancelled_with_nothing_raced_reposts_each_division_s_opening_before_end(
+    tmp_path,
+):
+    """Results and attendance are on, pictures off. No round is raced in Pro or in Am: each
+    division's opening classification stands in its standings channel as two pictures, and its
+    opening attendance sheet in its attendance channel. The season is cancelled. Pro's opening sheet
+    is posted again, then its opening classification, then the same for Am, and only then are the
+    drivers' roles taken back and the season ended. In each division one new message stands in place
+    of the old sheet and one in place of the old classification, both headed "Opening
+    Classification"."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await opening_posts_up(league, PRO)
+    await opening_posts_up(league, AM)
+    await _asked(league)
+
+    await run_queue(league.bot)
+
+    assert await _status(league) == "CANCELLED"
+    jobs = await _jobs(league)
+    names = [job["name"] for job in jobs]
+    reposts = [(job["name"], int(job["payload"]["division_id"])) for job in jobs
+               if job["name"].startswith("redraw_")]
+    assert reposts == [
+        ("redraw_opening_sheet", PRO), ("redraw_opening_standings", PRO),
+        ("redraw_opening_sheet", AM), ("redraw_opening_standings", AM),
+    ]
+    last_repost = max(i for i, name in enumerate(names) if name.startswith("redraw_"))
+    assert last_repost < names.index("revoke_roles") < names.index("end")
+    for division, chans in ((PRO, PRO_CH), (AM, AM_CH)):
+        for channel_id, old in ((chans.attendance, (SHEET_POSTED[division],)),
+                                (chans.standings, OPENING_POSTED[division])):
+            messages = league.channel(channel_id).messages
+            assert not set(old) & set(messages)
+            headed = [each for each in messages.values()
+                      if "Opening Classification" in str(each.content)]
+            assert len(headed) == 1, messages
 
 
 async def test_a_division_cancelled_earlier_is_not_reposted_again(tmp_path):

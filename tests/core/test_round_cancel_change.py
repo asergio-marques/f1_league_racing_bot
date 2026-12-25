@@ -49,6 +49,7 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISION_CANCEL_KIND,
     DIVISIONS,
+    OPENING_POSTED,
     PRO,
     ROUND_CANCEL_KIND,
     SEASON_ABORT_KIND,
@@ -70,6 +71,7 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    opening_posts_up,
     picker_rows,
     posted_forecast,
     plant_picker,
@@ -1304,6 +1306,74 @@ async def test_a_round_cancelled_reposts_in_order(tmp_path):
     assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
 
 
+async def test_a_round_cancelled_with_nothing_raced_reposts_the_opening_posts_in_order(tmp_path):
+    """Every module is on, pictures off. No round of Pro is raced: its opening classification
+    stands in its standings channel as two pictures, and its opening attendance sheet in its
+    attendance channel. Round 3's check-in call stands, its Phase 1 forecast is up and its start
+    passed an hour ago. Round 3 is cancelled. Pro is told, and its opening posts made again, in this
+    order: the check-in notice and the call taken down; the opening sheet posted again, then the old
+    sheet deleted; the forecast note and the forecast deleted; the results note and the standings
+    note; the opening classification posted again, then both old pictures deleted; then the
+    calendar. The old sheet and the old classification are gone, and each new post is headed
+    "Opening Classification"."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    await opening_posts_up(league)
+    await _forecast_out_and_start_passed(league)
+    await _asked(league)
+
+    await _done(league)
+
+    assert _repeats_merged(await _names(league)) == [
+        "unarm", "apply", "notify_checkin", "take_down_call", "redraw_opening_sheet",
+        "delete_replaced", "notify_forecast", "delete_forecast", "notify_results",
+        "notify_standings", "redraw_opening_standings", "delete_message", "post_calendar",
+        "delete_replaced", "close",
+    ]
+    sent = [cid for kind, cid, _mid in league.events if kind == "send"]
+    assert _repeats_merged(sent) == [
+        PRO_CH.checkin, PRO_CH.attendance, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings,
+        PRO_CH.calendar,
+    ]
+    assert SHEET_POSTED[PRO] not in league.channel(PRO_CH.attendance).messages
+    assert not set(OPENING_POSTED[PRO]) & set(league.channel(PRO_CH.standings).messages)
+    assert "Opening Classification" in league.texts(PRO_CH.attendance)[-1]
+    assert "Opening Classification" in league.texts(PRO_CH.standings)[-1]
+
+
+@pytest.mark.parametrize("refused, job, target, old", [
+    pytest.param(PRO_CH.standings, "redraw_opening_standings", "standings", OPENING_POSTED[PRO],
+                 id="the opening classification"),
+    pytest.param(PRO_CH.attendance, "redraw_opening_sheet", "attendance sheet",
+                 (SHEET_POSTED[PRO],), id="the opening sheet"),
+])
+async def test_a_discarded_opening_repost_is_named_once_saying_the_earlier_post_stands(
+    tmp_path, refused, job, target, old,
+):
+    """Results and attendance are on, no round of Pro is raced and its opening posts stand. Round 3
+    is cancelled, and Discord refuses the opening classification's repost, or the opening sheet's;
+    a league admin discards it. The reply's "Not notified" section and the log's success line each
+    name it once: "**Pro** — standings (or attendance sheet): the repost could not be made, and a
+    league admin discarded it; the earlier post stands", naming no command, though the season is
+    still being raced. The earlier post still stands."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await opening_posts_up(league)
+    _refused(league, refused)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == job
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    named = (f"**Pro** — {target}: the repost could not be made, and a league admin discarded it; "
+             "the earlier post stands")
+    assert _not_notified(reply(interaction)) == [named]
+    [line] = _success_lines(league)
+    assert line.count("not notified: ") == 1 and f"\n  not notified: {named}" in line, line
+    assert "sync" not in line and "/results rounds amend" not in line, line
+    assert set(old) <= set(league.channel(refused).messages)
+
+
 async def _cancel_pro(league: Any) -> Any:
     """Cancel Pro, as admin 77; the queue is not run."""
     return await cancel_division(league, "Pro")
@@ -1321,12 +1391,17 @@ async def _cancel_the_season(league: Any) -> Any:
     pytest.param(_cancel_pro, "/division cancel", id="/division cancel"),
     pytest.param(_cancel_the_season, "/season cancel", id="/season cancel"),
 ])
+@pytest.mark.parametrize("posts_up", [
+    pytest.param(tables_posted, id="round 1 raced"),
+    pytest.param(opening_posts_up, id="nothing raced"),
+])
 async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_notices(
-    tmp_path, monkeypatch, cancel, command,
+    tmp_path, monkeypatch, cancel, command, posts_up,
 ):
     """Season 3 being raced with images, results and attendance on, the standings and attendance
     graphics switched on and their templates sound, the league drawing no calendar picture. Pro's
-    round 1 is raced, its standings and its attendance sheet standing. Admin cancels Pro's round 3,
+    round 1 is raced, its standings and its attendance sheet standing; or none of its rounds is
+    raced, its opening classification and its opening sheet standing. Admin cancels Pro's round 3,
     Pro, or season 3. Pro's drivers' and constructors' standings pictures and its attendance sheet
     are posted again, each drawn as a PNG with one font substituted, a font of its own. In the log
     channel each notice is held once, in a block opening with the member and the command
@@ -1342,7 +1417,7 @@ async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_not
     from tests.support.season_league import standings_pictures_are_due
 
     league = await ongoing_league(tmp_path, attendance=True, images=True)
-    await tables_posted(league)
+    await posts_up(league)
     draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(wanted=False))
     league.bot.image_config_service.is_aspect_enabled = AsyncMock(return_value=True)
     standings_pictures_are_due(monkeypatch)

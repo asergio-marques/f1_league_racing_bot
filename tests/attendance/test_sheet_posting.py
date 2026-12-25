@@ -726,6 +726,64 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
     ), pictures
 
 
+@pytest.mark.parametrize("occasion", ["opening", "final"])
+async def test_a_season_sheet_posted_as_text_for_want_of_inkscape_names_no_command(
+    tmp_path, monkeypatch, occasion,
+):
+    """Images and attendance on, the attendance graphic asked for, and Inkscape not installed on
+    the host. Season 3 is approved, which posts each division's opening sheet, or completed, which
+    posts each division's final sheet: each goes out as text. The log's line about each sheet's
+    picture keeps the render's words and says that the host must install Inkscape, that no command
+    posts the opening (or the final) sheet again, and that the text stands. It names neither
+    `/attendance sync` nor `/results rounds amend`, which post neither sheet."""
+    from leaguebot.image.models.image_module import Problem, RenderOutcome
+    from leaguebot.image.services.aspects.image_attendance_post import (
+        ATTENDANCE_ASPECT,
+        ATTENDANCE_TEMPLATE_KEY,
+    )
+    from tests.support.season_league import (
+        complete_season,
+        pending_completion_league,
+        press_approve,
+        season_league,
+    )
+
+    if occasion == "opening":
+        league = await season_league(
+            tmp_path, monkeypatch=monkeypatch, attendance=True, images=True,
+        )
+    else:
+        league = await pending_completion_league(tmp_path, attendance=True, images=True)
+    league.bot.image_config_service.get_toggles = AsyncMock(
+        return_value={ATTENDANCE_ASPECT: True}
+    )
+    league.bot.image_validity_service.template_reports = AsyncMock(
+        return_value={ATTENDANCE_TEMPLATE_KEY: MagicMock(valid=True)}
+    )
+    league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
+        problem=Problem(
+            kind="CONVERTER_ABSENT", detail=CONVERTER_ABSENT_WORDS,
+            template_key=ATTENDANCE_TEMPLATE_KEY,
+        ),
+    ))
+    if occasion == "opening":
+        await press_approve(league)
+    else:
+        await complete_season(league)
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert league.channel(SHEET).files == [None]
+    lines = [line for line in (await _said(league)).splitlines()
+             if CONVERTER_ABSENT_WORDS in line]
+    assert len(lines) == len(DIVISIONS), lines
+    for line in lines:
+        assert "the host must install it" in line, line
+        assert f"no command posts the {occasion} sheet again, and the text stands" in line, line
+        assert "/attendance sync" not in line and "/results rounds amend" not in line, line
+
+
 async def test_a_sheet_whose_images_switch_nobody_signed_up_for_stops_its_job(tmp_path):
     """The image module is on with the attendance graphic switched on, but the images module's
     switch reader was never signed up (`SwitchNotSignedUp`), a fault in the bot's own wiring.

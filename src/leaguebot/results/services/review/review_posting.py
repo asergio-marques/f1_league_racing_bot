@@ -96,7 +96,11 @@ from leaguebot.results.models.standings_snapshot import (
     TeamStandingsSnapshot,
 )
 from leaguebot.results.services.standings import standings_service
-from leaguebot.results.services.standings.season_standings_posts import final_round_on
+from leaguebot.results.services.standings.season_standings_posts import (
+    final_round_on,
+    nothing_puts_it_right,
+    with_nothing_to_put_right,
+)
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_drawing_composer import points_cell_map
@@ -431,22 +435,13 @@ def _put_right(
     picture after. A job with `NO_REMEDY` says that nothing does, whoever's the fault, and that the
     text stands, as the calendar's line does, with no word of where the fault lies."""
     if remedy == NO_REMEDY:
-        return _nothing_puts_it_right(picture)
+        return nothing_puts_it_right(picture)
     if at_discord:
         if remedy == _AMEND:
             return f"post the {picture} picture again by amending the round with `{_AMEND}`"
         return f"post the {picture} picture again with `{remedy}`"
     then = _then(remedy)
     return picture_remedy(source, template=f"fix the {picture} template, then {then}", then=then)
-
-
-def _nothing_puts_it_right(picture: str) -> str:
-    """What a *picture* posted as text during a season's cancellation has instead of a remedy: no
-    command posts it again once the season is cancelled, and the text stands."""
-    return (
-        "nothing does; no command posts the picture again now the season is cancelled, "
-        f"and the text {picture} stand"
-    )
 
 
 def _then(remedy: str) -> str:
@@ -460,11 +455,7 @@ def _with_host_remedy(lines: tuple[str, ...], remedy: str) -> tuple[str, ...]:
     must install it, and the job's own *remedy* then posts the picture (`with_host_remedy`). A job
     with `NO_REMEDY` says only that nothing does, with no word of the host (`_put_right`)."""
     if remedy == NO_REMEDY:
-        return tuple(
-            f"{line} To put it right: {_nothing_puts_it_right('standings')}"
-            if source_of(line) is FaultSource.HOST else line
-            for line in lines
-        )
+        return with_nothing_to_put_right(lines)
     return tuple(with_host_remedy(line, then=_then(remedy)) for line in lines)
 
 

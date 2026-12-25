@@ -414,13 +414,15 @@ round has started cannot be reached with a round dated years ahead.
 
 Division 2's round 3, which nothing has touched, is cancelled first; then Division 1's round 1,
 whose forecast and call are out. The bot announces nothing of its own, and the calendar is reposted
-with the round covered. Each enabled module tells a round called off in its own channel, silently
-and mentioning nobody, at the moment its own post would have come: the check-in notice at the
-call's, the forecast note at Phase 1's, or a mystery round's notice's, and the results and standings
-notes at the round's own time. A post already out is replaced at once: the call taken down and the
-check-in notice posted, the forecasts deleted and the forecast note posted, and where the round's
-time has passed, the results and standings notes posted. Under test mode the later notices come
-out through `/test-mode advance` in their turn (core specification, "Announcing a cancellation").
+with the round covered. No round having been raced, the division's opening classification and
+opening attendance sheet are posted again too, the round's heading veiled. Each enabled module tells
+a round called off in its own channel, silently and mentioning nobody, at the moment its own post
+would have come: the check-in notice at the call's, the forecast note at Phase 1's, or a mystery
+round's notice's, and the results and standings notes at the round's own time. A post already out is
+replaced at once: the call taken down and the check-in notice posted, the forecasts deleted and the
+forecast note posted, and where the round's time has passed, the results and standings notes posted.
+Under test mode the later notices come out through `/test-mode advance` in their turn (core
+specification, "Announcing a cancellation").
 
 ### A round nothing has touched
 
@@ -432,16 +434,21 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       with the buttons `🗑️ Cancel round 3` and `Keep it`; it lapses after two minutes.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
-      calendar.
+      sheet, the two standings tables and the calendar.
     - **Posts:**
       - `#d2-calendar`: a new calendar, a picture with no text, round 3 drawn dimmed
         under its cancellation overlay, `CANCELLED` across it in red; then step 7's calendar deleted.
-      - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results`, `#d2-standings` or
-        `#d2-attendance`: no call, forecast or result was out for the round, and its start is
-        years away. No round of Division 2 has been raced, so neither its standings nor its
-        attendance sheet is posted again. Its check-in call, Phase 1
-        and start keep their timers to carry the three notices at their own moments; Division 2
-        is cancelled in Part F before any of them comes up, and they are removed with it.
+      - `#d2-attendance`: the opening attendance sheet again, no round of Division 2 having been
+        scored: every racing driver on zero as at the base's approval, the **heading of round 3
+        veiled**, a dark panel with a red cross over its number and flag; then the approval's sheet
+        deleted.
+      - `#d2-standings`: the opening classification again, no round of Division 2 having been
+        raced: drivers then teams, all on zero as at the base's approval, the heading of round 3
+        veiled in both in the same way; then the approval's two pictures deleted.
+      - Nothing in `#d2-rsvp`, `#d2-weather` or `#d2-results`, and no notice in `#d2-standings`: no
+        call, forecast or result was out for the round, and its start is years away. Its check-in
+        call, Phase 1 and start keep their timers to carry the three notices at their own moments;
+        Division 2 is cancelled in Part F before any of them comes up, and they are removed with it.
     - **Log:**
       ```
       <you> | /round cancel | Success
@@ -449,7 +456,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         round: 3
       ```
       with nothing beneath: no call was posted, so there is no check-in to record. Any notice
-      block for the calendar.
+      blocks for the pictures.
 
 21. **A repeat.** **Do** step 20's command again: `/round cancel division_name:Division 2 round_number:3`
 
@@ -467,7 +474,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Panel:** as step 20, naming round 1 of **Division 1**.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
-      calendar.
+      sheet, the two standings tables and the calendar.
     - **Posts:**
       - `#d1-rsvp`: the notice, silently, mentioning nobody, the call standing:
         ```
@@ -482,11 +489,13 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         ```
         then the Phase 1 forecast of step 18 deleted, with its picture. No invalidation notice is
         left in the channel: step 18 deleted it.
-      - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is years away, and
+      - `#d1-attendance`: the opening attendance sheet again, every racing driver on zero, the
+        heading of round 1 veiled as step 20 describes; then the sheet of the base's approval
+        deleted.
+      - `#d1-standings`: the opening classification again, drivers then teams, all on zero, the
+        heading of round 1 veiled in both; then the approval's two pictures deleted.
+      - No notice in `#d1-results` or `#d1-standings` yet: the round's start is years away, and
         its notes wait for it (step 23).
-      - Nothing in `#d1-attendance`, and no standings posted again in `#d1-standings`: no round
-        of Division 1 has been raced, so the opening classification and the opening sheet
-        stand.
       - `#d1-calendar`: a new calendar, round 1 covered by its cancellation overlay; then step
         17's calendar deleted.
     - **Log:** the round's line, with the check-in it held beneath, read before the call came
@@ -502,7 +511,7 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
           no answer: <@9000000000000000004> (Dirk Dekker), <@9000000000000000005> (Emil Engel), … , <@9000000000000000024> (Xavier Xu)
       ```
       `no answer` names the other twenty-one drivers of Division 1, both reserves included, by ID.
-      No `reserves:` line: the deadline never ran. Any notice block for the calendar.
+      No `reserves:` line: the deadline never ran. Any notice blocks for the pictures.
 
 23. **Do:** `/test-mode advance`
 
@@ -550,7 +559,8 @@ stays ongoing.
     - **Panel:** a question, seen by you alone, naming **Division 2** and what its cancellation does, ending `**This cannot be undone.**`,
       with the buttons `🗑️ Cancel the division` and `Keep it`; it lapses after two minutes.
     - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
-    - **Reply:** `✅ Division **Division 2** cancelled.`, and any notices section for the calendar.
+    - **Reply:** `✅ Division **Division 2** cancelled.`, and any notices section for the sheet,
+      the two standings tables and the calendar.
     - **Posts:**
       - `#d2-rsvp`: the notice, mentioning the division role:
         ```
@@ -572,8 +582,10 @@ stays ongoing.
         then the Phase 1 forecast of step 24 deleted, with its picture.
       - `#d2-calendar`: a new calendar with rounds 1 and 2 covered by the cancellation overlay as
         well as round 3; then step 20's calendar deleted.
-      - Nothing in `#d2-standings` or `#d2-attendance`: no round of Division 2 has been raced,
-        so neither its standings nor its attendance sheet is posted again.
+      - `#d2-attendance`: the opening attendance sheet again, the headings of rounds 1 and 2 veiled
+        as well as round 3's; then step 20's sheet deleted.
+      - `#d2-standings`: the opening classification again, drivers then teams, the headings of all
+        three rounds veiled in both; then step 20's two pictures deleted. No notice.
       - One notice per channel: the division is told once, and round 3, called off at step 20,
         is not told on its own. Its kept timers are removed after the save, so none of its
         notices comes later either.
@@ -588,7 +600,7 @@ stays ongoing.
           no answer: <@9000000000000000025> (Yuki Yamada), <@9000000000000000026> (Zane Zeller), … , <@9000000000000000045> (Stefan Sommer)
       ```
       `no answer` names all twenty-one Division 2 drivers, by ID. Round 2 had no call, so it
-      records nothing. Any notice block for the calendar.
+      records nothing. Any notice blocks for the pictures.
     - Nothing else: Division 1 is still running, so the season is not wound down and stays
       ongoing.
 

@@ -24,6 +24,11 @@ are recorded the same way, but its season is complete and the purge never reads 
 already sent when a later one fails is not recorded: it is named on the failure (`result`), and
 the job keeps it: the next try is handed it as *kept* and removes that copy before it posts both
 again.
+
+**The opening classification is posted a second way**, by a cancellation that finds no round raced
+(`standings_redraw`, #930), through the same :func:`post_opening`. Under a season's cancellation
+no line about a picture that went out as text names a way to post it: nothing does
+(:func:`nothing_puts_it_right`).
 """
 
 from __future__ import annotations
@@ -46,10 +51,11 @@ from leaguebot.framework.models.change import (
     drawn_part,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
-from leaguebot.core.models.fault_source import source_of
+from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.services.switches.module_service import ModuleService
+from leaguebot.core.services.seasons.season_end_changes import SEASON_CANCEL
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import (
     division_first_round,
@@ -70,14 +76,36 @@ OPENING_STANDINGS = "opening_standings"
 FINAL_STANDINGS = "final_standings"
 
 
+def nothing_puts_it_right(picture: str) -> str:
+    """What a *picture* ("results", "standings") posted as text during a season's cancellation has
+    instead of a remedy: no command posts it again once the season is cancelled, and the text
+    stands."""
+    return (
+        "nothing does; no command posts the picture again now the season is cancelled, "
+        f"and the text {picture} stand"
+    )
+
+
+def with_nothing_to_put_right(lines: Iterable[str]) -> tuple[str, ...]:
+    """*lines* of standings pictures under a season's cancellation, each of one not drawn for
+    want of Inkscape saying that nothing puts it right, with no word of the host."""
+    return tuple(
+        f"{line} To put it right: {nothing_puts_it_right('standings')}"
+        if source_of(line) is FaultSource.HOST else line
+        for line in lines
+    )
+
+
 def _refused_picture_line(
-    ctx: StepContext, championship: str | None, fault: str, *, subject: str
+    ctx: StepContext, championship: str | None, fault: str, *, subject: str,
+    season_cancelled: bool = False,
 ) -> str:
     """The line a job writes to the log for a *championship* picture of its *subject* (the
     opening standings, the final classification) that went out as text: the member and the
     change it ran for, then the division, the championship, what failed (Discord's refusal and
     its reason, or the drawing's fault) and what puts it right, as the round's standings job
-    says it (image specification, "Errors"). No command posts these again, so none is named.
+    says it (image specification, "Errors"). No command posts these again, so none is named;
+    where *season_cancelled*, the line says only that nothing does.
 
     Where Discord refused the picture (an `UploadFault`) nothing of a template is at fault;
     otherwise the remedy reads by where the fault lies (`picture_remedy`): the template to fix,
@@ -85,9 +113,14 @@ def _refused_picture_line(
     from leaguebot.results.services.publishing.results_post_service import UploadFault
 
     tail = f"no command posts the {subject} again, and the text stands"
-    put_right = tail if isinstance(fault, UploadFault) else picture_remedy(
-        source_of(fault), template=f"fix the standings template; {tail}", otherwise=tail
-    )
+    if season_cancelled:
+        put_right = nothing_puts_it_right("standings")
+    elif isinstance(fault, UploadFault):
+        put_right = tail
+    else:
+        put_right = picture_remedy(
+            source_of(fault), template=f"fix the standings template; {tail}", otherwise=tail
+        )
     return (
         f"{ctx.named} | {ctx.what} | Standings posted as text\n"
         f"  division: {ctx.step_payload['division_name']}\n"
@@ -97,27 +130,37 @@ def _refused_picture_line(
     )
 
 
-def _with_host_remedy(lines: Iterable[str], *, subject: str) -> tuple[str, ...]:
+def _with_host_remedy(
+    lines: Iterable[str], *, subject: str, season_cancelled: bool = False
+) -> tuple[str, ...]:
     """*lines*, each of a picture of the *subject* not drawn for want of Inkscape given what puts
     it right: the host must install it, and no command then posts the picture again
-    (`with_host_remedy`)."""
+    (`with_host_remedy`); where *season_cancelled*, that nothing does
+    (:func:`with_nothing_to_put_right`)."""
+    if season_cancelled:
+        return with_nothing_to_put_right(lines)
     tail = f"no command posts the {subject} again, and the text stands"
     return tuple(with_host_remedy(line, otherwise=tail) for line in lines)
 
 
 def _refused_picture_lines(
-    ctx: StepContext, tables: "Sequence[PostedTable]", *, subject: str
+    ctx: StepContext, tables: "Sequence[PostedTable]", *, subject: str,
+    season_cancelled: bool = False,
 ) -> tuple[str, ...]:
     """The lines for each table of the *subject* whose picture went out as text
     (:func:`_refused_picture_line`)."""
     return tuple(
-        _refused_picture_line(ctx, table.championship, table.fault, subject=subject)
+        _refused_picture_line(
+            ctx, table.championship, table.fault, subject=subject,
+            season_cancelled=season_cancelled,
+        )
         for table in tables if table.fault is not None
     )
 
 
 def _raise_keeping_refused_pictures(
-    ctx: StepContext, failure: StepFailedOnDiscord | discord.HTTPException, *, subject: str
+    ctx: StepContext, failure: StepFailedOnDiscord | discord.HTTPException, *, subject: str,
+    season_cancelled: bool = False,
 ) -> NoReturn:
     """Raise what a job raises where the *subject*'s post failed: *failure*, but where a picture
     was refused or would not draw and the text that went out in its place failed too, a stop
@@ -137,7 +180,10 @@ def _raise_keeping_refused_pictures(
         cause = cause.__cause__
     faults: dict[str, str] = getattr(cause, PICTURE_FAULTS_ATTRIBUTE) if cause is not None else {}
     refused = tuple(
-        _refused_picture_line(ctx, name, fault, subject=subject) for name, fault in faults.items()
+        _refused_picture_line(
+            ctx, name, fault, subject=subject, season_cancelled=season_cancelled
+        )
+        for name, fault in faults.items()
     )
     if isinstance(failure, StepFailedOnDiscord):
         earlier = drawn_kept(ctx.kept)
@@ -226,7 +272,8 @@ _SUBJECTS = {"opening": "opening standings", "final": "final classification"}
 
 
 async def produce_stranding(
-    what: str, channel_id, posting, kept: dict[str, Any] | None = None
+    what: str, channel_id, posting, kept: dict[str, Any] | None = None, *,
+    season_cancelled: bool = False,
 ) -> "list[PostedTable]":
     """Await *posting*, results' ``produce_standings``, and hand back the tables it put up, naming
     on its failure a table already sent.
@@ -234,7 +281,8 @@ async def produce_stranding(
     The ids are recorded only once the posting is done, so a table already sent when a later one
     failed is put on the failure for the job to keep, and the next try removes it. What the
     pictures drawn for it said, on the failure or kept from an earlier try (*kept*), is kept
-    beside them, for the try that posts to hand back.
+    beside them, for the try that posts to hand back, worded for a season's cancellation where
+    *season_cancelled*.
     """
 
     from leaguebot.framework.models.change import StepFailedOnDiscord, drawn_lines_kept
@@ -245,7 +293,8 @@ async def produce_stranding(
     except Exception as failure:
         stranded = [int(each) for each in getattr(failure, "left_standing", None) or []]
         lines = drawn_lines_kept(kept) + _with_host_remedy(
-            getattr(failure, DRAWN_LINES_ATTRIBUTE, ()), subject=_SUBJECTS[what]
+            getattr(failure, DRAWN_LINES_ATTRIBUTE, ()), subject=_SUBJECTS[what],
+            season_cancelled=season_cancelled,
         )
         if stranded:
             raise StepFailedOnDiscord(
@@ -285,6 +334,7 @@ async def post_opening_standings(
     drawing: "ImageDrawing | None" = None,
     as_text: bool = False,
     kept: dict[str, Any] | None = None,
+    season_cancelled: bool = False,
 ) -> "list[PostedTable]":
     """Post one division's opening standings, both championships, raising where it cannot, and
     return the tables put up (none where nothing is posted).
@@ -300,7 +350,8 @@ async def post_opening_standings(
     what it still has to remove, where a message will not delete. Once that copy is down, any
     failure of the try names what the try left, even nothing, so that the job no longer keeps the
     copy removed. *drawing* is the image module's, which draws the pictures (none is drawn where it is None); *as_text* leaves the graphic out, which is how a job retries (Constitution XIV
-    rule 8).
+    rule 8). *season_cancelled* words a failed picture's lines for a season's cancellation
+    (:func:`produce_stranding`).
     """
     from leaguebot.framework.models.change import StepFailedOnDiscord
     from leaguebot.core.services.drivers.driver_names import read_driver_names
@@ -356,6 +407,7 @@ async def post_opening_standings(
                 occasion=ClassificationOccasion.SEASON_OPENING,
             ),
             kept,
+            season_cancelled=season_cancelled,
         )
 
 
@@ -576,6 +628,56 @@ async def season_completed_on(
     )
 
 
+async def post_opening(
+    ctx: StepContext, drawing: "ImageDrawing | None", driver_names_read: AwaitedHook
+) -> StepResult:
+    """Run a job that posts the opening standings of the division its step names
+    (`division_id`, `division_name`), and give it its result: what `record_posted` records, and
+    the job's log lines and picture notices.
+
+    Run by the approval's job and by a cancellation's repost (`standings_redraw`). It posts as
+    :func:`post_opening_standings` does, the picture where *drawing* (the image module's) has one
+    and as text on a later try, and raises for the queue to stop on."""
+    season_cancelled = ctx.kind == SEASON_CANCEL
+    guild = await require_guild(ctx.bot)
+    division_id = int(ctx.step_payload["division_id"])
+    channel_id = await standings_channel_of(ctx.db_path, division_id)
+    try:
+        tables = await post_opening_standings(
+            driver_names_read, guild, ctx.db_path, division_id, drawing=drawing,
+            as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now, season_cancelled=season_cancelled,
+        )
+    except (StepFailedOnDiscord, discord.HTTPException) as failure:
+        _raise_keeping_refused_pictures(
+            ctx, failure, subject="opening standings", season_cancelled=season_cancelled
+        )
+    drawn = framed_picture_lines(
+        ctx.named, ctx.what,
+        _with_host_remedy(
+            (line for table in tables for line in table.lines), subject="opening standings",
+            season_cancelled=season_cancelled,
+        ),
+        kept=ctx.kept, label="opening standings",
+    )
+    return StepResult(
+        result={
+            **posted_result(
+                division_id, ClassificationOccasion.SEASON_OPENING, tables, channel_id
+            ),
+            **drawn.result(),
+        },
+        lines=drawn.lines + _refused_picture_lines(
+            ctx, tables, subject="opening standings", season_cancelled=season_cancelled
+        ),
+        linked=drawn.linked,
+    )
+
+
+async def describe_opening(ctx: StepContext) -> str:
+    """What a job that posts the opening standings was doing, for the line its stop writes."""
+    return f"posting the opening standings of **{ctx.step_payload['division_name']}**"
+
+
 def opening_steps(
     modules: ModuleService, drawing: "ImageDrawing", driver_names_read: AwaitedHook
 ) -> dict[str, Step]:
@@ -586,39 +688,10 @@ def opening_steps(
     fit together")."""
 
     async def run(ctx: StepContext) -> StepResult:
-        guild = await require_guild(ctx.bot)
-        division_id = int(ctx.step_payload["division_id"])
-        channel_id = await standings_channel_of(ctx.db_path, division_id)
-        try:
-            tables = await post_opening_standings(
-                driver_names_read, guild, ctx.db_path, division_id, drawing=drawing,
-                as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now,
-            )
-        except (StepFailedOnDiscord, discord.HTTPException) as failure:
-            _raise_keeping_refused_pictures(ctx, failure, subject="opening standings")
-        drawn = framed_picture_lines(
-            ctx.named, ctx.what,
-            _with_host_remedy(
-                (line for table in tables for line in table.lines), subject="opening standings"
-            ),
-            kept=ctx.kept, label="opening standings",
-        )
-        return StepResult(
-            result={
-                **posted_result(
-                    division_id, ClassificationOccasion.SEASON_OPENING, tables, channel_id
-                ),
-                **drawn.result(),
-            },
-            lines=drawn.lines + _refused_picture_lines(ctx, tables, subject="opening standings"),
-            linked=drawn.linked,
-        )
+        return await post_opening(ctx, drawing, driver_names_read)
 
     async def still_due(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
-
-    async def describe(ctx: StepContext) -> str:
-        return f"posting the opening standings of **{ctx.step_payload['division_name']}**"
 
     def not_done(view: Any) -> str:
         """The lines a discarded opening standings job leaves for doing by hand, joined by a
@@ -642,7 +715,7 @@ def opening_steps(
 
     return {
         OPENING_STANDINGS: Step(
-            OPENING_STANDINGS, StepKind.ACT, run, still_due=still_due, describe=describe,
+            OPENING_STANDINGS, StepKind.ACT, run, still_due=still_due, describe=describe_opening,
             record=record_posted, not_done=not_done,
         ),
     }

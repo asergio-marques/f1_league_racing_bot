@@ -677,7 +677,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand,
     "first" where a command is to post the table again. Whether the remedy is instead that the
     earlier post stands, so that nothing is to come first, is the flag `earlier_post_stands` the
-    module sets on the repost (under a season's cancellation, where no command posts it again);
+    module sets on the repost (under a season's cancellation, where no command posts it again,
+    and on a repost of an opening post, which none posts again at any stage);
     core reads the flag, never the words of `redo`, and a payload with no `redo` counts as
     standing. A discarded
     deletion of an old post is named by what it was, to delete by hand: a replaced post by the
