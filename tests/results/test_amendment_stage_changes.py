@@ -1862,8 +1862,9 @@ async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_
 
 async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(tmp_path):
     """Results spec, amendment: "a decision removed in the stage is removed from the round". Alex
-    approves the report stage, removes Lewis's upheld appeal in the appeals stage and approves it
-    with nothing staged: the round holds no appeal, and Lewis's report alone counts."""
+    approves the report stage, removes Lewis's upheld appeal in the appeals stage, presses No
+    Changes / Confirm with nothing left staged, and Approve on the question it posts: the round
+    holds no appeal, and Lewis's report alone counts."""
     league, reports = await _amend_a_session_with_an_appeal(tmp_path)
     await reports.approve_btn.callback(_manager(league))
     await run_queue(league.bot)
@@ -1874,7 +1875,17 @@ async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(
     await remove.callback(_manager(league))
     await run_queue(league.bot)
     assert view.state.staged_appeals == []
-    await _approve_appeals(league)
+    [prompt] = _amend_appeals_prompts(league)
+    messages = league.channel(AMEND_CHANNEL).messages
+    await messages[prompt].view.no_changes_btn.callback(_manager(league))
+    await run_queue(league.bot)
+    [question] = [message for message in messages.values()
+                  if type(message.view).__name__ == "AppealsApprovalView"]
+    press = _manager(league)
+    press.channel_id = AMEND_CHANNEL
+    press.message.id = question.id
+    [approve] = [item for item in question.view.children if item.label == "✅ Approve"]
+    await approve.callback(press)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
