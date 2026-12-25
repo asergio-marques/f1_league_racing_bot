@@ -206,7 +206,6 @@ async def test_reading_the_team_list_writes_nothing(tmp_path, read):
     assert await _names(db_path) == ["Alpha"]
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
 @pytest.mark.parametrize("read", ["get_default_teams", "get_teams_with_roles"])
 async def test_the_reserve_team_sorts_last(tmp_path, read):
     """The server's list runs alphabetically by full name, ignoring case, then Reserve, so a
@@ -486,7 +485,6 @@ async def test_a_team_is_added_with_its_full_name_beside_its_shorthand(tmp_path)
     assert listed.full_name == "Oracle Red Bull Racing"
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
 @pytest.mark.parametrize(
     "full_name",
     [
@@ -611,7 +609,6 @@ async def test_a_team_may_carry_one_word_as_both_its_names(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#909: the server's list is in shorthand order")
 async def test_a_team_already_clashing_across_its_names_may_change_its_other_name(tmp_path):
     """Only a name that changes is held to the cross-comparison, so teams named before the rule
     can still be corrected (decided 2026-12-14). The server's list holds, written straight into

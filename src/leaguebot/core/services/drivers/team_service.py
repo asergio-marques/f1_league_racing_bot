@@ -200,6 +200,24 @@ def full_name_key(full_name: str) -> str:
     return unicodedata.normalize("NFC", (full_name or "").strip()).casefold()
 
 
+def team_order_key(
+    is_reserve: bool | int | None, full_name: str | None, shorthand: str | None
+) -> tuple[bool, bool, str, str]:
+    """The key every list of teams is sorted by: the reserve team last, then the full name
+    ignoring case (`full_name_key`), then the shorthand as the last tiebreak. A missing team, a
+    placement with no seat whose fields are all None, sorts first.
+
+    The sort is done here and never in SQL: SQLite's ``NOCASE`` folds only ASCII, and a team's
+    name may hold accented letters.
+    """
+    return (
+        shorthand is not None,
+        bool(is_reserve),
+        full_name_key(full_name or ""),
+        shorthand or "",
+    )
+
+
 def validate_full_name(
     full_name: str,
     taken: dict[str, str] | None = None,
@@ -465,10 +483,12 @@ class TeamService:
     @staticmethod
     async def _read_default_teams(db: aiosqlite.Connection) -> list[DefaultTeam]:
         cursor = await db.execute(
-            "SELECT id, name, full_name, max_seats, is_reserve "
-            "FROM default_teams ORDER BY is_reserve ASC, name ASC",
+            "SELECT id, name, full_name, max_seats, is_reserve FROM default_teams",
         )
-        return [_row_to_default_team(r) for r in await cursor.fetchall()]
+        return sorted(
+            (_row_to_default_team(r) for r in await cursor.fetchall()),
+            key=lambda team: team_order_key(team.is_reserve, team.full_name, team.name),
+        )
 
     async def judge_add_on(self, db: aiosqlite.Connection, name: str, *, full_name: str) -> None:
         """Raise Refused, in the words a league is told, where a team under the shorthand
@@ -668,7 +688,7 @@ class TeamService:
 
         Each entry: {name, full_name, max_seats, is_reserve, role_id} where role_id is
         int | None, and ``name`` is the team's shorthand.
-        Ordered: non-reserve alphabetically first, Reserve last.
+        Ordered by `team_order_key`: alphabetically by full name ignoring case, Reserve last.
 
         The read behind `/team list`, `/team modify` and team autocomplete: it writes
         nothing, the Reserve team being a row the baseline holds.
@@ -823,8 +843,11 @@ class TeamService:
             FROM default_teams dt
             LEFT JOIN team_role_configs trc
                    ON trc.team_name = dt.name
-            ORDER BY dt.is_reserve ASC, dt.name ASC
             """,
+        )
+        rows = sorted(
+            await cursor.fetchall(),
+            key=lambda r: team_order_key(r["is_reserve"], r["full_name"], r["name"]),
         )
         return [
             {
@@ -834,7 +857,7 @@ class TeamService:
                 "is_reserve": bool(r["is_reserve"]),
                 "role_id": r["role_id"],
             }
-            for r in await cursor.fetchall()
+            for r in rows
         ]
 
     async def resolve_division_team(self, division_id: int, text: str | None) -> TeamReference:
