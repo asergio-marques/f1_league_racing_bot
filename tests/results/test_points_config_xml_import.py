@@ -496,7 +496,6 @@ def _race_xml(positions: list[tuple[str, int]]) -> bytes:
     return f"<config><session><type>Feature Race</type>{rows}</session></config>".encode()
 
 
-@pytest.mark.xfail(strict=True, reason="#975: the log line joins a refused import's mistakes")
 @pytest.mark.parametrize("raw, heading, mistakes", [
     pytest.param(
         _race_xml([(f"x{n}", 1) for n in range(1, 41)]),
