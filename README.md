@@ -345,7 +345,8 @@ buttons could not be removed and that a press of one is refused. Noting that a c
 change queue: it adds no message and no line, unless its job fails and stops the queue, which then
 shows the usual notice naming it as *"recording that a confirmation opened"* or *"…ended"*. The
 notice of the second adds *"Discarding it may make the next start record this confirmation as
-lapsed."*, since the confirmation's note is then left behind though it was answered.
+lapsed."*, since the confirmation's note is then left behind though it was answered, replaced or
+closed by a change.
 
 **Only one confirmation is open on one thing.** Running a command again for the same thing, by you
 or by anyone else, closes the older message where it stands, with no buttons, reading *"ℹ️ A newer

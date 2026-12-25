@@ -550,8 +550,9 @@ refused.
 (`already_approving_refusal`). The command asks `approval_in_hand` once `review_panel` has returned
 and before anything is posted, so an approval pressed on an open review while the new one is drawn
 is caught; asked before the drawing, it would be missed. It asks ahead of the amendment-mode
-refusal, so that an approval with only its close left is named as such. A press between that check
-and the post is the moment left, and that panel's approval is refused as any second one is.
+refusal, so that an approval whose save has already turned the mode off is still named as in hand. A
+press between that check and the post is the moment left, and that panel's approval is refused as any
+second one is.
 
 **A change to the staging or the mode closes the open panel** (results specification,
 "Changing points system mid-season"). Each of the four amendment settings (`amendment_settings`)
@@ -1179,4 +1180,5 @@ Each is stated where it lives and pinned by the test named.
 | `/results rounds amend`'s session suggestions carry the round's own name as their value, mapped back through the round's format, so that a stored code names no session; the refusal itself is the results specification's, "Amending a submitted session" | `_amend_session_autocomplete`'s and `session_named`'s docstrings | the stored-code cases of `test_a_session_option_that_names_no_session_is_refused` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |
 | An approval of a points amendment installs only what its panel listed | `points_amendment_change`'s docstring | `test_the_press_is_refused_at_once_in_today_s_words` (staged since drawn), `test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on` |
+| `/results amend review` asks for an approval in hand once its panel is drawn, ahead of the amendment-mode refusal | `amend_review`'s docstring | `test_an_approval_pressed_while_another_review_is_drawn_refuses_that_review` (once drawn), `test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_job` (ahead of the mode's) |
 | The session picker's command goes on only on Continue | `_AmendSessionsView`'s docstring | `test_a_replaced_session_picker_starts_no_amendment_even_with_sessions_ticked` |

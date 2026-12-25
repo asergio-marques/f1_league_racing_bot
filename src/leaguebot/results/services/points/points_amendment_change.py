@@ -186,8 +186,8 @@ async def approval_in_hand(
     none is queued, running or stopped; 0 where every job is done and only its close is left.
 
     *excluding* leaves out the change with that id, so that the approval's own check does not find
-    itself. Read through core's `in_hand`: the check at the press, the staging commands and
-    `/results rounds amend` all ask it.
+    itself. Read through core's `in_hand`: the check at the press, `/results amend review`, the
+    staging commands and `/results rounds amend` all ask it.
     """
     for payload, job in await in_hand(db_path, [KIND], excluding=excluding):
         if payload.get("season_id") == season_id:

@@ -63,7 +63,8 @@ LAPSED_AT_START = "confirmation.lapsed_at_start"
 LAPSED_WHEN_STOPPED = "It lapsed when the bot stopped."
 
 #: What the end note's stop notice says of a Discard: the row stays, so the next start records the
-#: confirmation as lapsed though it was answered. A discarded open leaves no row, so says nothing.
+#: confirmation as lapsed though it was answered, replaced or closed by a change. A discarded open
+#: leaves no row, so says nothing.
 DISCARD_MAY_LAPSE = "Discarding it may make the next start record this confirmation as lapsed."
 
 #: What the stop notice calls the start-up's change: it covers every confirmation left open, so it

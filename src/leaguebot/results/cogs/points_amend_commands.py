@@ -413,8 +413,9 @@ class PointsAmendCommands(ResultsSubgroup):
         **Refused while an approval of the season's points is in hand**, posting no panel. It is
         asked once the panel is drawn and before anything is posted, so that an approval pressed
         on an open review while this one was drawn is caught, and ahead of the amendment-mode
-        refusal, so that an approval with only its close left is named as such. A press between
-        that check and the post is the moment left: that panel's approval is refused.
+        refusal, so that an approval whose save has already turned the mode off is still named as
+        in hand. A press between that check and the post is the moment left: that panel's approval
+        is refused.
         """
         if not await self._module_gate(interaction):
             return
