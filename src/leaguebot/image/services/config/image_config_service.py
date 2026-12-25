@@ -379,8 +379,8 @@ def portrait_configuration_fault(config) -> str | None:
     The standing form of the rule `pfp_change_refusal` enforces on each change. The commands
     make this state unreachable -- both sub-toggles refuse while portraits are disabled, and
     `pfp_prerender` defaults on -- so this is defence in depth against a hand-edited database
-    or a future path that writes the columns directly, and is what `/season placements-review` and
-    the confirmation of placements read.
+    or a future path that writes the columns directly, and is what both season reviews, their
+    confirmations and `/images config view` read.
 
     Total, and tolerant of a configuration object without the portrait settings: a missing field
     reads as off, which is what its default says.
@@ -398,9 +398,10 @@ def portrait_configuration_fault(config) -> str | None:
 
 
 def portrait_setting_lines(config: ImageConfig | None) -> list[str]:
-    """How driver portraits are being obtained, as both season reviews state it.
+    """How driver portraits are being obtained, as both season reviews and `/images config
+    view` state it.
 
-    Always stated, including when the feature is off: a manager reading the review is
+    Always stated, including when the feature is off: a manager reading a review is
     deciding whether the season is configured, and "the bot is not obtaining portraits"
     is an answer to that rather than an absence of one. Off is also what a league holding no
     image configuration (*config* None) reads.
