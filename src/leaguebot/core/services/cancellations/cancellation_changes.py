@@ -717,8 +717,9 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         elif call_target is not None:
             if _discarded(view):
                 # A discarded job may leave no result: a forecast's deletion names its message
-                # by its payload, a link its result kept, and a call that left no list of
-                # messages (a fault that is not Discord's) names none.
+                # by its payload, a link its result kept, or every message by the list its result
+                # kept where it was posted in several, and a call that left no list of messages
+                # (a fault that is not Discord's) names none.
                 if "undeleted" in result:
                     count = len(result["undeleted"])
                     links = [str(each) for each in result.get("links") or ()]

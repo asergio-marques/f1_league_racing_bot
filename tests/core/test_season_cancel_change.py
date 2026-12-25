@@ -699,23 +699,33 @@ async def test_a_discarded_calendar_repost_is_named_when_the_season_s_end_is_dis
     pytest.param(True, id="the season ended"),
     pytest.param(False, id="the last save discarded too"),
 ])
-@pytest.mark.parametrize("in_parts", [
-    pytest.param(False, id="a forecast in one message"),
-    pytest.param(True, id="the earlier part of a forecast in two"),
+@pytest.mark.parametrize("in_parts, refused", [
+    pytest.param(False, 8101, id="a forecast in one message"),
+    pytest.param(True, 8100, id="the earlier part of a forecast in two"),
+    pytest.param(True, 8101, id="the last part of a forecast in two"),
 ])
-async def test_a_discarded_deletion_of_a_forecast_is_named_once(tmp_path, in_parts, ended):
+async def test_a_discarded_deletion_of_a_forecast_is_named_once(
+    tmp_path, in_parts, refused, ended,
+):
     """Weather is on and test mode off. Pro's round 3 has its Phase 1 forecast up: as 8101 alone,
     or in two messages, 8100 then 8101. Discord refuses to delete 8101, or in two messages the
-    earlier 8100. The season is cancelled, the queue stops at that deletion, and a league admin
-    discards it. The season ends cancelled; or its last save fails and is discarded too, leaving
-    it not cancelled. Either way the message is named once, under Not notified, with its link, in
-    the reply and in the closing line (Success, or Incomplete), and never again as something not
-    done."""
+    earlier 8100 or the last, 8101. The season is cancelled, the queue stops at that deletion, and
+    a league admin discards it. The season ends cancelled; or its last save fails and is discarded
+    too, leaving it not cancelled. Either way what still stands is named once, under Not notified,
+    with its link, in the reply and in the closing line (Success, or Incomplete), and never again
+    as something not done: the one message, or both where the last of two was refused, the earlier
+    one never having been tried."""
     league = await ongoing_league(tmp_path, weather=True)
     await posted_forecast(league, R3, 1, 8101)
-    refused, link = 8101, f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101"
+    earlier_refused = refused == 8100
+    link = f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101"
+    standing = "1 message"
     if in_parts:
-        refused, link = 8100, f"https://discord.test/{PRO_CH.forecast}/8100"
+        if earlier_refused:
+            link = f"https://discord.test/{PRO_CH.forecast}/8100"
+        else:
+            standing = "2 messages"
+            link = f"https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8100, {link}"
         await league.write(
             "UPDATE forecast_messages SET message_ids = '[8100, 8101]' WHERE message_id = 8101"
         )
@@ -728,7 +738,7 @@ async def test_a_discarded_deletion_of_a_forecast_is_named_once(tmp_path, in_par
     with nullcontext() if ended else _failing("cancel_season_on"):
         await run_queue(league.bot)
         assert await _stopped_name(league) == (
-            "delete_forecast_part" if in_parts else "delete_forecast")
+            "delete_forecast_part" if earlier_refused else "delete_forecast")
         await discard_job(league.bot)
         if not ended:
             assert await _stopped_at(league) == ("end", None)
@@ -736,7 +746,8 @@ async def test_a_discarded_deletion_of_a_forecast_is_named_once(tmp_path, in_par
 
     assert await _stopped_at(league) is None
     assert await _status(league) == ("CANCELLED" if ended else "ACTIVE")
-    named = f"**Pro** — forecast: 1 message could not be deleted and must be removed by hand ({link})"
+    named = (f"**Pro** — forecast: {standing} could not be deleted and must be removed by hand "
+             f"({link})")
     told = reply(interaction)
     assert (CANCELLED if ended else END_DISCARDED) in told
     assert _not_notified(told).count(named) == 1
