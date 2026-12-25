@@ -39,6 +39,7 @@ import discord
 import pytest
 
 from leaguebot.utils.messages import discord_ts
+from leaguebot.weather.utils.message_builder import mystery_notice_message
 from tests.support.calendar_drawing import CalendarDrawingStub, draw_calendars_with
 from tests.support.change_queue import (
     discard_job,
@@ -877,18 +878,22 @@ async def test_a_withdrawn_forecast_left_recorded_does_not_stop_the_notice_being
     assert await _forecasts(league) == {1: 8001, 4: notice}
 
 
-@pytest.mark.parametrize("told", [
-    pytest.param(True, id="its notice posted"),
-    pytest.param(False, id="its notice not yet posted"),
+@pytest.mark.parametrize("told, days", [
+    pytest.param(True, 4, id="its notice posted"),
+    pytest.param(False, 91, id="its notice not yet posted"),
+    pytest.param(False, 3, id="its notice owed at once"),
 ])
 async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told_only_once(
-    tmp_path, told,
+    tmp_path, told, days,
 ):
     """Weather on; Pro's round 3 is a mystery round with an earlier amendment's notice (message
     8004) still standing, and is moved to another date, staying a mystery round. Where its own
     mystery round notice is posted, three days out, its deletion of 8004 having been discarded,
     nothing is posted or deleted and both stand. Where that notice is not yet posted, ninety days
-    out, a new invalidation notice is posted and then 8004 deleted."""
+    out, a new invalidation notice is posted and then 8004 deleted. Where the round, its notice not
+    yet posted, is moved from ninety days out to three, inside its first horizon, the mystery round
+    notice is posted after that and the new invalidation notice then deleted, so that the mystery
+    round notice alone is left."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     if told:
         notice = await _with_its_notice_posted(league, days=3)
@@ -897,7 +902,7 @@ async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told
             "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
     await posted_forecast(league, R3, 4, 8004)
     before = _forecast_events(league)
-    await _amended(league, scheduled_at=_at(league, days=4 if told else 91))
+    await _amended(league, scheduled_at=_at(league, days=days))
 
     await run_queue(league.bot)
 
@@ -906,6 +911,14 @@ async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told
     if told:
         assert _forecast_events(league) == before
         assert await _forecasts(league) == {0: notice, 4: 8004}
+    elif days == 3:
+        events = _forecast_events(league)
+        assert [kind for kind, _ in events] == ["send", "delete", "send", "delete"]
+        [replacement, old, notice, taken_down] = [mid for _, mid in events]
+        assert (old, taken_down) == (8004, replacement)
+        invalidation, given = league.texts(PRO_CH.forecast)
+        assert "Invalidated" in invalidation and given == mystery_notice_message()
+        assert await _forecasts(league) == {0: notice}
     else:
         [(kind, replacement), deleted] = _forecast_events(league)
         assert kind == "send" and deleted == ("delete", 8004)
@@ -1699,15 +1712,20 @@ async def test_the_arming_is_not_due_once_the_round_can_no_longer_be_cancelled(t
         assert await _moment(league) != _when(league, days=91)
 
 
-@pytest.mark.parametrize("weather", [True, False], ids=["weather on", "weather off"])
+@pytest.mark.parametrize("weather", [
+    pytest.param(True, id="weather on"),
+    pytest.param(False, id="weather off"),
+])
 async def test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_results_and_clean_up(
     tmp_path, weather,
 ):
-    """Horizons 5 days, 2 days, 2 hours; Pro's round 3 is a mystery round. It is brought forward
-    to three days out, inside its first horizon, so its forecasts are not armed again. Its results
-    submission is armed all the same, so that the round still opens its submission and can finish.
-    With weather on, its forecast clean-up is armed too, and no phase, for the clean-up a day after
-    the race takes its notice down; with weather off, no clean-up is armed."""
+    """Horizons 5 days, 2 days, 2 hours; Pro's round 3 is a mystery round 90 days out, its notice
+    not given. It is brought forward to three days out, inside its first horizon, so its forecasts
+    are not armed again. Its results submission is armed all the same, so that the round still
+    opens its submission and can finish. With weather on, its mystery round notice is posted at
+    once in Pro's forecast channel, once, notifying nobody, and recorded; its forecast clean-up is
+    armed too, and no phase, for the clean-up a day after the race takes the notice down. With
+    weather off, nothing is posted and no clean-up is armed."""
     league = await ongoing_league(tmp_path, weather=weather, horizons=HORIZONS)
     await league.write("UPDATE rounds SET format = 'MYSTERY' WHERE id = ?", R3)
     await _amended(league, scheduled_at=_at(league, days=3))
@@ -1723,8 +1741,15 @@ async def test_a_mystery_round_moved_inside_its_first_horizon_is_armed_its_resul
     cleanups = [lead for lead in leads if lead.kind == "cleanup"]
     if weather:
         assert cleanups and all(lead.clean_up for lead in cleanups)
+        assert league.texts(PRO_CH.forecast) == [mystery_notice_message()]
+        [(kind, notice)] = _forecast_events(league)
+        assert kind == "send"
+        assert await _forecasts(league) == {0: notice}
+        [sent] = league.channel(PRO_CH.forecast).send.await_args_list
+        assert notified(sent.kwargs.get("allowed_mentions")) == NOBODY
     else:
         assert cleanups == []
+        assert _forecast_events(league) == []
 
 
 async def test_a_mystery_round_whose_save_is_discarded_is_armed_again_with_its_mystery_notice(
@@ -2050,6 +2075,12 @@ _NAMED_JOBS = [
     pytest.param("the day after it passed while the save stood stopped", "clean_up_check_in",
                  "finding what is left of the check-in of round 3 in **Pro**",
                  id="clean_up_check_in"),
+    pytest.param("a mystery round's notice owed at once", "rerun_phase",
+                 "recording the mystery round notice of round 3 in **Pro**",
+                 id="rerun_phase of a mystery round notice"),
+    pytest.param("a mystery round's notice owed at once", "draw_forecast",
+                 "recording the mystery round notice of round 3 in **Pro**",
+                 id="draw_forecast of a mystery round notice"),
 ]
 
 
@@ -2073,13 +2104,17 @@ async def test_a_module_s_job_of_the_amendment_is_named_as_today_when_it_stops_t
     after it passed while the save stood stopped: weather on too, round 3, thirty minutes out, its
     phase 3 forecast (message 8003) posted, is moved a day later, the save stops, and a day and
     forty minutes on a league admin discards it, so what is left of its check-in is cleaned up.
+    A mystery round's notice owed at once: weather on too, round 3, a mystery round whose notice is
+    not given, is brought forward to three days out, so the notice is recorded, then posted.
     The log channel's notice that the queue stopped names the job word for word as it always
-    has."""
+    has, but for the mystery round notice's jobs, which it names as "recording the mystery round
+    notice", never as drawing a phase's forecast."""
     if scenario == "phase 1's forecast superseded at once":
         league, _ = await _drawn_at_once(tmp_path, days=1)
     else:
         forecasts = scenario in ("moved past round 4",
-                                 "the day after it passed while the save stood stopped")
+                                 "the day after it passed while the save stood stopped",
+                                 "a mystery round's notice owed at once")
         league = await ongoing_league(tmp_path, weather=forecasts, attendance=True,
                                       **({"horizons": HORIZONS} if forecasts else {}))
         await _no_last_notice(league)
@@ -2101,6 +2136,11 @@ async def test_a_module_s_job_of_the_amendment_is_named_as_today_when_it_stops_t
     elif scenario == "moved past round 4":
         await posted_forecast(league, R3, 2, 8002)
         await _amended(league, scheduled_at=_at(league, days=150))
+        await run_queue(league.bot)
+    elif scenario == "a mystery round's notice owed at once":
+        await league.write(
+            "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+        await _amended(league, scheduled_at=_at(league, days=3))
         await run_queue(league.bot)
     elif scenario == "round 4 brought before round 3":
         await _amended(league, number=4, scheduled_at=_at(league, days=3))
@@ -3426,6 +3466,48 @@ async def test_a_mystery_round_whose_date_is_moved_keeps_its_notice(tmp_path, da
     assert await _forecasts(league) == {0: notice}
 
 
+@pytest.mark.parametrize("case, posted", [
+    pytest.param("made a mystery round", True, id="made a mystery round inside its first horizon"),
+    pytest.param("its horizon passed", True, id="its horizon passed while its save stood stopped"),
+    pytest.param("its race passed", False, id="its race passed too while its save stood stopped"),
+])
+async def test_a_mystery_notice_an_amendment_finds_owed_is_posted_at_once(tmp_path, case, posted):
+    """Weather on, horizons 5 days, 2 days, 2 hours; no notice of Pro's round 3 given. Either the
+    round is a Normal round three days out with no forecast drawn, and is made a mystery round,
+    its moment as it stands; or it is a mystery round five days and thirty minutes out, moved to
+    ninety-one days out, whose save stops, and a league admin discards the save forty minutes on,
+    past its first horizon, or six days on, past its race too. The round stands at its old moment
+    where the save was discarded. Its mystery round notice is posted at once, once, and recorded;
+    where its race has passed, nothing is posted."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    if case == "made a mystery round":
+        await _place_r3(league, days=3)
+        await _amended(league, format="MYSTERY")
+        await run_queue(league.bot)
+    else:
+        await league.write(
+            "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+        await _place_r3(league, days=5, minutes=30)
+        before = await _moment(league)
+        await _amended(league, scheduled_at=_at(league, days=91))
+        with _renumbering_fails():
+            await run_queue(league.bot)
+            assert await _stopped_at(league) == "apply"
+            league.clock.advance(**({"minutes": 40} if posted else {"days": 6}))
+            await discard_job(league.bot)
+        assert await _moment(league) == before
+
+    assert await stopped_job(league.db_path) is None
+    if posted:
+        assert league.texts(PRO_CH.forecast) == [mystery_notice_message()]
+        [(kind, notice)] = _forecast_events(league)
+        assert kind == "send"
+        assert await _forecasts(league) == {0: notice}
+    else:
+        assert _forecast_events(league) == []
+        assert await _forecasts(league) == {}
+
+
 # ── Every job a league admin discards is named in today's words ────────────────────────────
 #
 # Each case is the steps of one amendment of Pro's round 3 as its outcome reads them: the step's
@@ -3615,6 +3697,24 @@ _UNDONE_STEPS = [
           "admin discarded it; delete it by hand (in <#6>)")],
         id="delete-a-part-of-a-forecast",
     ),
+    pytest.param(
+        [("rerun_phase", {"phase": 0}, _GONE)],
+        [("mystery round notice", "not posted, and a league admin discarded it; it is posted when "
+          "the bot next starts, while the round is still to be run")],
+        id="rerun-mystery-round-notice",
+    ),
+    pytest.param(
+        [("draw_forecast", {"phase": 0}, _GONE)],
+        [("mystery round notice", "not posted, and a league admin discarded it; it is posted when "
+          "the bot next starts, while the round is still to be run")],
+        id="draw-mystery-round-notice",
+    ),
+    pytest.param(
+        [("post_forecast", {}, {**_GONE, "phase": 0})],
+        [("mystery round notice", "not posted, and a league admin discarded it; nothing posts it "
+          "again")],
+        id="post-mystery-round-notice",
+    ),
 ]
 
 
@@ -3624,12 +3724,13 @@ async def test_each_module_job_left_undone_is_named_in_today_s_words(tmp_path, s
     is amended, and a league admin discards one of the jobs the amendment planned: the check-in
     call's take-down or repost, a forecast's deletion, the invalidation notice, a phase's redraw,
     the reserves' distribution, the call's lock, the reserve announcement, a clean-up of the
-    forecasts or of a mystery round's notice, a message's deletion, a forecast's draw or post, or
-    a part of a forecast left standing. The amendment's outcome reads "Round amended
-    successfully", then, under "Not done", one line per job naming Pro, the thing left undone and
-    what to do about it, word for word as today, a mystery round's notice named as "the mystery
-    round notice", never as a phase; a take-down whose repost is discarded too is named once, by
-    the take-down."""
+    forecasts or of a mystery round's notice, a message's deletion, a forecast's draw or post, a
+    mystery round notice's recording or post, or a part of a forecast left standing. The
+    amendment's outcome reads "Round amended successfully", then, under "Not done", one line per
+    job naming Pro, the thing left undone and what to do about it, word for word as today, but for
+    the planning, recording and post of a mystery round's notice, told in words of their own. Any
+    job of that notice names it as "the mystery round notice", never as a phase; a take-down whose
+    repost is discarded too is named once, by the take-down."""
     from leaguebot.framework.db.database import run_migrations
     from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
     from tests.support.change_queue import league_bot

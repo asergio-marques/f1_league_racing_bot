@@ -20,11 +20,14 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+import discord
 import pytest
 
+from leaguebot.weather.utils.message_builder import mystery_notice_message
 from tests.support.change_queue import (
     change_rows,
     discard_job,
+    http_error,
     member_interaction,
     run_queue,
     stopped_job,
@@ -219,6 +222,48 @@ async def test_a_re_arming_arms_the_round_as_it_stands_and_catches_up_the_phases
     assert ("attendance", [R3]) in league.armed
     assert sorted(phases.ran) == [(1, R3), (2, R3)]
     assert await _calls_posted(league) == [R3]
+
+
+@pytest.mark.parametrize("discarded", [
+    pytest.param(False, id="posted"),
+    pytest.param(True, id="refused and discarded"),
+])
+async def test_a_re_arming_posts_a_mystery_round_s_owed_notice_once(tmp_path, discarded):
+    """Weather on, horizons 5 days, 2 days, 2 hours. Pro's round 3 is a mystery round three days
+    out, inside its first horizon, its notice not given. (posted) Its re-arming posts the mystery
+    round notice at once in Pro's forecast channel and records it. Re-armed again, nothing more is
+    posted, and the notice and its record stand. (refused and discarded) Discord refuses the
+    notice, the queue stops at its post, and a league admin discards it. Discord then accepts
+    posts and the round is armed again: the notice is dropped for good, nothing being posted or
+    recorded, and the queue does not stop."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
+    await league.write("UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
+    await _place(league, days=3)
+    forecast = league.channel(PRO_CH.forecast)
+    if discarded:
+        forecast.send_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+
+    for times in (1, 2):
+        assert await _ask_rearm(league) is not None
+        await run_queue(league.bot)
+        if discarded and times == 1:
+            assert await _stopped_at(league) == "post_forecast"
+            await discard_job(league.bot)
+            forecast.send_fails = None
+
+        assert await stopped_job(league.db_path) is None
+        assert [row["state"] for row in await _rearmings(league)] == ["DONE"] * times
+        events = [(kind, mid) for kind, cid, mid in league.events if cid == PRO_CH.forecast]
+        recorded = await league.rows(
+            "SELECT phase_number, message_id FROM forecast_messages WHERE round_id = ?", R3
+        )
+        if discarded:
+            assert (league.texts(PRO_CH.forecast), events, recorded) == ([], [], [])
+            continue
+        assert league.texts(PRO_CH.forecast) == [mystery_notice_message()]
+        [(kind, notice)] = events
+        assert kind == "send"
+        assert recorded == [{"phase_number": 0, "message_id": notice}]
 
 
 async def test_a_re_arming_of_a_round_whose_moment_passed_runs_its_results_submission_at_once(
