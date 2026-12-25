@@ -501,11 +501,11 @@ A forecast is a standing post: posted through the standing-post handler (`post_s
 superseded by the next phase's, and deleted through the same handler (`delete_standing`) from the
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
 mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
-notice carrying the division's role mention and always text. Two posts are notices, sent through the
-notice handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`),
-both silent and mentioning nobody. The first is the note that a round, division or season was called
-off (`cancellation_notice`), as the weather specification's "Changes to a round after generation"
-has it. The second is the switch-off's note that the division's forecasts are withdrawn
+notice carrying the division's role mention and always text, as the weather specification's
+"Changes to a round after generation" has it. Two posts are notices, sent through the notice handler
+(`send_notice`, the cancellation note through core's `post_cancellation_notice`), both silent and
+mentioning nobody. The first is the note that a round, division or season was called off
+(`cancellation_notice`), as that same section has it. The second is the switch-off's note that the division's forecasts are withdrawn
 (`forecasts_withdrawn.post_withdrawal_note`), as the weather specification's opening rules have it.
 It goes through `send_notice` direct because it is not a cancellation notice, and
 `post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to Discord").
