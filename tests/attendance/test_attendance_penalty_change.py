@@ -680,6 +680,11 @@ CHANGE_IT = "\u2696\ufe0f Change the penalty"
 KEEP = "Keep it"
 #: What the panel reads once manager 77 presses Keep it on `/attendance config no-show-penalty`.
 KEPT = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
+#: What it reads once nobody has answered it in time.
+LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/attendance config no-show-penalty` again if it is still needed."
+)
 
 
 async def _settings_asked(db_path: str) -> list[Any]:
@@ -835,13 +840,18 @@ async def test_only_the_manager_who_asked_may_answer_the_penalty_change_panel(tm
     assert not panel.is_finished()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recorded(tmp_path):
     """As above: manager 77 runs `/attendance config no-show-penalty 4` and nobody answers the
     panel before it lapses; the queue is run. The penalty is still 1, no change of it was asked,
     the driver is still seated; the panel is closed in place through the message it was posted
-    as; one line in the log channel records the lapse, naming the command and the manager; and
-    the panel was noted open, so that a stop while it stood would be recorded as the same lapse
-    at the next start."""
+    as, reading "⏱️ This confirmation lapsed. Nothing was done from it. Run `/attendance config
+    no-show-penalty` again if it is still needed."; one line in the log channel records the lapse,
+    naming the command and the manager, and says beneath it that nothing was done from this
+    confirmation and what to run again if it is still needed (#979); and the panel was noted open,
+    so that a stop while it stood would be recorded as the same lapse at the next start."""
     league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
                            no_show_penalty=1)
     interaction, panel = await _opened_panel(league, 4)
@@ -854,11 +864,15 @@ async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recor
     assert await _seated(league.db_path) == [DRIVER_PROFILE]
     edits = [interaction.edit_original_response,
              *[message.edit for message in interaction.followup_messages]]
-    assert len(panel_closings(*edits)) == 1
+    assert panel_closings(*edits) == [LAPSED]
     lapses = [line for line in league.log_lines() if line.startswith("⌛ ")]
     assert len(lapses) == 1
     assert "/attendance config no-show-penalty" in lapses[0]
     assert f"lapsed unconfirmed (started by {NAMED})" in lapses[0]
+    assert lapses[0].splitlines()[1] == (
+        "  Nothing was done from this confirmation. "
+        "Run `/attendance config no-show-penalty` again if it is still needed."
+    )
     [at_next_start] = lapses_at_next_start(await change_rows(league.db_path))
     # The log channel's line carries the mention in backticks, as the output router writes it.
     lapse = lapses[0].splitlines()[0].replace(f"`<@{MANAGER_ID}>`", f"<@{MANAGER_ID}>")
