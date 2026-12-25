@@ -677,11 +677,11 @@ async def test_closing_signups_that_are_not_open_is_refused(tmp_path):
     assert "not currently open" in _replied(interaction)
 
 
-async def _close_league(tmp_path, *drivers: int):
-    """`setup_league` at Signups with the window open, on a real change queue; each of *drivers*
+async def _close_league(tmp_path, *drivers: int, stage: str = "SIGNUPS"):
+    """`setup_league` at *stage* with the window open, on a real change queue; each of *drivers*
     still filling in the wizard (Pending Signup Completion), their signup channel standing."""
     os.makedirs(str(tmp_path), exist_ok=True)
-    league = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
+    league = await setup_league(tmp_path, stage=stage, signups_open=True)
     for user_id in drivers:
         await signing_up(league, user_id, state="PENDING_SIGNUP_COMPLETION")
         cid = SIGNUP_CHANNEL_BASE + user_id
@@ -1009,9 +1009,15 @@ KEEP = "Keep it"
 #: What the close confirmation itself reads once answered or lapsed, its buttons gone (#750);
 #: kept, the shared panel's kept line (#830).
 CLOSE_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLOSE_KEPT = "\u21a9\ufe0f Kept. Signups remain open."
+CLOSE_KEPT = "\u21a9\ufe0f Kept. Nothing was done from this confirmation."
 CLOSE_LAPSED = (
-    "⏱️ This confirmation lapsed. Signups remain open. Run /signup close again to close them."
+    "⏱️ This confirmation lapsed. Nothing was done from it. "
+    "Run `/signup close` again if it is still needed."
+)
+#: What the log says beneath its cancel or its lapse.
+CLOSE_NOT_DONE = (
+    "  Nothing was done from this confirmation. "
+    "Run `/signup close` again if it is still needed."
 )
 
 
@@ -1050,11 +1056,14 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     """A driver is mid-signup, `/signup close` asks, and the manager presses "Keep it": signups
-    stay open, the confirmation itself reads "↩️ Kept. Signups remain open." with its buttons gone
-    and no separate message sent (#750, #830), and one line records the cancel by them, saying
-    signups remain open and to run `/signup close` again to close them."""
+    stay open, the confirmation itself reads "↩️ Kept. Nothing was done from this confirmation." with
+    its buttons gone and no separate message sent (#750, #830), and one line records the cancel by
+    them, saying the same and to run `/signup close` again if it is still needed."""
     db_path, cog, _asked, view = await _confirmation(tmp_path)
     press = _pressed(cog)
 
@@ -1070,17 +1079,20 @@ async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     assert first.startswith("↩️ ")
     assert "/signup close" in first
     assert first.endswith("cancelled by `Manager` (`<@42>`)")
-    assert any("Signups remain open." in text for text in beneath)
-    assert any("/signup close" in text and "again" in text for text in beneath)
+    assert beneath[0] == CLOSE_NOT_DONE
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
 async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_taken_down(
     tmp_path,
 ):
     """A driver is mid-signup, `/signup close` asks, and nobody presses anything for five
     minutes: signups stay open, one line records the lapse as started by the manager, saying
-    signups remain open, and the command's own reply itself reads "⏱️ This confirmation lapsed.
-    Signups remain open. Run /signup close again to close them.", its buttons gone (#750). The
+    nothing was done from this confirmation, and the command's own reply itself reads "⏱️ This
+    confirmation lapsed. Nothing was done from it. Run `/signup close` again if it is still
+    needed.", its buttons gone (#750). The
     confirmation noted itself open on the queue as it was posted, naming the manager and the
     command as its lapse line does, so that a stop while it stood would have the next start record
     the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
@@ -1097,12 +1109,57 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     assert first.startswith("⌛ ")
     assert "/signup close" in first
     assert first.endswith("lapsed unconfirmed (started by `Manager` (`<@42>`))")
-    assert any("Signups remain open." in text for text in beneath)
+    assert beneath[0] == CLOSE_NOT_DONE
     assert panel_closings(asked.edit_original_response) == [CLOSE_LAPSED]
     lapse = line.removesuffix("\n" + chr(0x2015) * 36).replace("`<@42>`", "<@42>")
     assert lapses_at_next_start(await change_rows(db_path)) == [
         f"{lapse}\n  It lapsed when the bot stopped."
     ]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#979: the closing words still claim how things stand"
+)
+@pytest.mark.parametrize("ending", ["lapsed", "kept"])
+async def test_a_close_confirmation_never_says_signups_are_open_once_the_module_is_off(
+    tmp_path, ending
+):
+    """The window stands open with the season in Configuration, the one stage a live season lets
+    the signup module be switched at, and Kimi (105) is mid-signup. Manager 77 runs
+    `/signup close` and leaves the confirmation unanswered; meanwhile `/module disable signup`
+    closes signups and returns Kimi. The confirmation then lapses, or Manager presses "Keep it".
+    Neither the panel nor the log says signups remain open: both say nothing was done from this
+    confirmation, and the lapse and the log line say to run `/signup close` again if it is still
+    needed (#979)."""
+    from leaguebot.core.cogs.module_cog import ModuleCog
+
+    league = await _close_league(tmp_path, 105, stage="CONFIGURATION")
+    asked = await _league_close(league)
+    view = asked.response.send_message.await_args.kwargs["view"]
+    switching = _league_manager(league)
+    switching.command = MagicMock(qualified_name="module disable")
+    modules = ModuleCog.__new__(ModuleCog)
+    modules.bot = league.bot
+    await modules._disable_signup(switching)
+    await run_queue(league.bot)
+    assert not await league.bot.module_service.is_enabled("signup")
+    [window] = await league.rows("SELECT signups_open FROM signup_module_config WHERE id = 1")
+    assert not window["signups_open"]
+
+    if ending == "lapsed":
+        await view.on_timeout()
+        closed, expected, mark = asked.edit_original_response, CLOSE_LAPSED, "⌛ "
+    else:
+        press = _league_manager(league)
+        await view.cancel.callback(press)
+        closed, expected, mark = press.response.edit_message, CLOSE_KEPT, "↩️ "
+    await settle_background()
+
+    assert panel_closings(closed) == [expected]
+    lines = [str(line) for line in league.bot.log_channel.sent]
+    [line] = [each for each in lines if each.startswith(f"{mark}`/signup close`")]
+    assert line.splitlines()[1] == CLOSE_NOT_DONE
+    assert not any("remain open" in each for each in lines)
 
 
 async def test_a_close_run_again_replaces_the_older_confirmation(tmp_path):
