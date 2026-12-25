@@ -53,7 +53,7 @@ card. Ones left standing are named, with a link, for deletion by hand.
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
 plain data), `pardons`, and for the report stage `appeals` (the upheld appeals the sessions already
 carry, which its save clears with the reports: they go on to the appeals stage's prompt in the job,
-as the pardons do, since no record holds them in between, #946), `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
+as the pardons do, since no verdict record holds them in between, #946), `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
 `approval_message_ids`, every part of either posted in several messages), for
 the appeals stage `appeals_prompt_message_id`; `round_number` and `division_name` too, where the
 review that asks knows them, which name the round in the acknowledgement. The time every writer
