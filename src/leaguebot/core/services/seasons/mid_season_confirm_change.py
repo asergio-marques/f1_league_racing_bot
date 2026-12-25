@@ -141,8 +141,8 @@ def every_division_done_refusal(season_number: Any) -> str:
 def channel_confirmed(actor_id: int | None) -> str:
     """What the review's channel is told of a confirmation its member could not be told of."""
     return (
-        f"✅ <@{actor_id}> — the placements are confirmed and the season is ongoing again. Your "
-        f"confirmation could not be sent to you privately; the log channel has what it said."
+        f"✅ <@{actor_id}> — the placements are confirmed. Your confirmation "
+        f"could not be sent to you privately; the log channel has what it said."
     )
 
 

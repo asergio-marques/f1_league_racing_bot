@@ -86,7 +86,8 @@ EVERY_DIVISION_DONE = (
 NO_LONGER_PLACING = "⛔ The season is no longer placing drivers. **Nothing has been confirmed.**"
 CHANGED = "⛔ The season has changed since this review"
 CHANNEL_CONFIRMED = (
-    f"<@{ADMIN_ID}> — the placements are confirmed and the season is ongoing again"
+    f"✅ <@{ADMIN_ID}> — the placements are confirmed. Your confirmation could not be sent to you "
+    "privately; the log channel has what it said."
 )
 CHANNEL_NOT_CONFIRMED = (
     f"⛔ <@{ADMIN_ID}> — Season #3's placements were not confirmed. Your reply could not be "
