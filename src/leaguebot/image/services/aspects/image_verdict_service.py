@@ -182,33 +182,6 @@ class VerdictDrawing:
         return self.team_slug_source or self.team_name
 
 
-def suppressed_flag_fields(drawing: VerdictDrawing) -> set[str]:
-    """The flag field, where its absence is one the league configured (XIV.4).
-
-    A league that switched nationality collection off draws no flag and is told nothing;
-    reporting a setting back to the person who chose it, on every verdict, would bury the
-    notices that mean something. A league that *does* collect nationality and holds none
-    for this driver has an ordinary emptied optional field, and is told.
-    """
-    if drawing.nationality_collected:
-        return set()
-    # Every driver's flag goes when the switch is off, including one who stated a
-    # nationality before it was turned off — so every one of those removals is configured,
-    # and none of them is reported.
-    return {"driver_flag"}
-
-
-def suppressed_team_fields(drawing: VerdictDrawing) -> set[str]:
-    """The team image, where the kind of verdict names no team at all.
-
-    Nothing has degraded: an attendance sanction has no team, and the graphic draws exactly
-    that. This is the determined-empty of XIV.3 rather than a value that went missing.
-    """
-    if drawing.names_a_team:
-        return set()
-    return {"team_image"}
-
-
 # ── The fill spec ─────────────────────────────────────────────────────────
 
 
@@ -271,10 +244,13 @@ def build_fill_spec(
         # The switch is read **first**. A driver who stated a nationality before the league
         # turned collection off still holds one, and drawing from the value alone would put
         # a flag on their verdict and none on the next driver's.
-        if drawing.nationality_collected and drawing.driver_nationality:
+        if not drawing.nationality_collected:
+            remove.append("driver_flag")
+        elif drawing.driver_nationality:
             image_data["driver_flag"] = ("flag", country_for_nationality(drawing.driver_nationality) or "")
         else:
-            remove.append("driver_flag")
+            # The league collects a nationality and holds none for this driver: reported.
+            empty.append("driver_flag")
 
     # The team, which an attendance sanction does not have.
     place("team_name", drawing.team_name if drawing.names_a_team else None, quiet=True)

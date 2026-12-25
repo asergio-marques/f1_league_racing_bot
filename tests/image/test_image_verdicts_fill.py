@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import pytest
 
+from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
 from leaguebot.image.services.aspects.image_verdict_service import (
     VerdictDrawing,
     VerdictKind,
     build_fill_spec,
 )
 from leaguebot.image.utils.svg_document import parse_svg_bytes
+from leaguebot.image.utils.svg_fill import fill
 
 FULL_TEMPLATE = (
     b'<svg xmlns="http://www.w3.org/2000/svg" '
@@ -60,6 +62,15 @@ def _penalty(**overrides) -> VerdictDrawing:
     )
     values.update(overrides)
     return VerdictDrawing(**values)
+
+
+def _reported_empty(spec) -> list[str]:
+    """The fields a manager is told were left empty, once the picture is really filled."""
+    return [
+        notice.field_id
+        for notice in fill(spec).notices
+        if notice.notice_kind == NOTICE_OPTIONAL_FIELD_EMPTIED
+    ]
 
 
 def _sanction(**overrides) -> VerdictDrawing:
@@ -188,47 +199,38 @@ def test_a_mystery_round_reads_mystery_grand_prix():
 
 def test_a_league_that_collects_no_nationality_removes_the_flag_quietly():
     """XIV.4's configured absence: nothing has degraded, so nothing is reported."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_flag_fields  # noqa: PLC0415
-
     drawing = _penalty(driver_nationality=None, nationality_collected=False)
     spec = build_fill_spec(drawing, _root())
 
     assert "driver_flag" in spec.remove
-    assert suppressed_flag_fields(drawing) == {"driver_flag"}
+    assert _reported_empty(spec) == []
 
 
 def test_the_switch_beats_a_nationality_the_driver_already_stated():
     """The switch is read before the value, so no driver keeps a flag the others lost."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_flag_fields  # noqa: PLC0415
-
     drawing = _penalty(driver_nationality="British", nationality_collected=False)
     spec = build_fill_spec(drawing, _root())
 
     assert "driver_flag" not in spec.image_data
     assert "driver_flag" in spec.remove
-    assert suppressed_flag_fields(drawing) == {"driver_flag"}
+    assert _reported_empty(spec) == []
 
 
 def test_a_driver_who_stated_none_removes_the_flag_loudly():
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_flag_fields  # noqa: PLC0415
-
     drawing = _penalty(driver_nationality=None, nationality_collected=True)
     spec = build_fill_spec(drawing, _root())
 
-    assert "driver_flag" in spec.remove
-    assert "driver_flag" not in spec.image_data
-    assert suppressed_flag_fields(drawing) == set()
+    assert _reported_empty(spec) == ["driver_flag"]
+    assert not spec.root.xpath("//*[@id='driver_flag']")
 
 
 def test_a_sanction_names_no_team_so_its_image_removal_is_quiet():
     """Nothing degraded: this kind of verdict has no team, and the graphic says so."""
-    from leaguebot.image.services.aspects.image_verdict_service import suppressed_team_fields  # noqa: PLC0415
-
     drawing = _sanction()
     spec = build_fill_spec(drawing, _root())
 
     assert "team_image" in spec.remove
-    assert suppressed_team_fields(drawing) == {"team_image"}
+    assert "team_image" not in _reported_empty(spec)
 
 
 # ── A template declaring less than the full set ───────────────────────────

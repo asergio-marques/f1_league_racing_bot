@@ -10,11 +10,12 @@ something under the one that cannot.
 from __future__ import annotations
 
 import inspect
-import xml.etree.ElementTree as ET
 
 import pytest
+from lxml import etree as ET
 
 from leaguebot.attendance.services.sheet import attendance_sheet
+from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
 from leaguebot.image.services.aspects import image_attendance_post, image_rsvp_post
 from leaguebot.image.services.aspects.image_attendance_service import (
     DriverRecord,
@@ -22,6 +23,7 @@ from leaguebot.image.services.aspects.image_attendance_service import (
     build_fill_spec,
     resolve_drawing,
 )
+from leaguebot.image.utils.svg_fill import fill
 
 SVG_NS = "http://www.w3.org/2000/svg"
 
@@ -57,6 +59,15 @@ def _drawing(**kwargs):
     return resolve_drawing(**base)
 
 
+def _reported_empty(spec) -> list[str]:
+    """The fields a manager is told were left empty, once the picture is really filled."""
+    return [
+        notice.field_id
+        for notice in fill(spec).notices
+        if notice.notice_kind == NOTICE_OPTIONAL_FIELD_EMPTIED
+    ]
+
+
 # ── The flag, in its three states (FR-031) ────────────────────────────────
 
 
@@ -71,8 +82,8 @@ def test_a_driver_who_stated_none_is_an_ordinary_emptied_optional_and_reports():
     spec = build_fill_spec(
         _drawing(nationalities={1: None}, nationality_collected=True), _sheet()
     )
-    assert "row_1_driver_flag" in spec.remove
-    assert "row_1_driver_flag" in spec.empty
+    assert _reported_empty(spec) == ["row_1_driver_flag"]
+    assert not spec.root.xpath("//*[@id='row_1_driver_flag']")
 
 
 def test_collection_switched_off_at_its_source_reports_nothing_at_all():

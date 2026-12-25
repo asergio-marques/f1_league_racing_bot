@@ -241,7 +241,6 @@ def test_a_missing_nationality_is_not_reportable_when_collection_is_off():
         nationality_collected=False,
     )
     assert drawing.teams[0].seats[0].flag_missing is False
-    assert drawing.nationality_collected is False
 
 # ── Overflow: the data measured against the template (047 FR-011, FR-012) ──
 

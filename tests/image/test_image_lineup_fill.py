@@ -16,12 +16,13 @@ from types import SimpleNamespace as NS
 import pytest
 from lxml import etree
 
+from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
 from leaguebot.image.services.aspects.image_lineup_service import (
     LineupDataError,
     build_fill_spec,
     resolve_drawing,
-    suppressed_flag_fields,
 )
+from leaguebot.image.utils.svg_fill import fill
 
 SVG_NS = "http://www.w3.org/2000/svg"
 
@@ -97,6 +98,15 @@ def _drawing(reserve_seats=(), **kwargs):
         ],
         **kwargs,
     )
+
+
+def _reported_empty(spec) -> list[str]:
+    """The fields a manager is told were left empty, once the picture is really filled."""
+    return [
+        notice.field_id
+        for notice in fill(spec).notices
+        if notice.notice_kind == NOTICE_OPTIONAL_FIELD_EMPTIED
+    ]
 
 
 # ── Ordinal and nested ids ────────────────────────────────────────────────
@@ -252,51 +262,48 @@ def test_asset_data_carries_the_right_class_for_each_field():
 
 
 def test_a_driver_with_no_nationality_has_the_flag_field_removed():
+    """Each such driver is reported, a reserve among them, and an empty seat never is."""
     drawing = resolve_drawing(
         division_name="Elite",
+        division_tier=1,
+        season_number=3,
         teams=[
-            _team("Red Bull", [_seat(1, "a", nationality=None)]),
-            _team("Reserve", [], True),
+            _team("Red Bull", [_seat(1, "a", nationality=None), _seat(2)]),
+            _team("Reserve", [_seat(1, "r", nationality=None)], True),
         ],
     )
-    spec = build_fill_spec(drawing, _template([1]))
-    assert "team_1_driver_1_flag" in spec.remove
-    assert "team_1_driver_1_flag" not in spec.image_data
+    spec = build_fill_spec(drawing, _template([2], reserve_slots=2))
+
+    assert _reported_empty(spec) == ["team_1_driver_1_flag", "reserve_driver_1_flag"]
+    assert not spec.root.xpath("//*[contains(@id, '_flag')]")
 
 
 # ── Notice suppression ────────────────────────────────────────────────────
 
 
-def test_no_flag_field_is_suppressed_while_the_league_collects_nationality():
-    drawing = resolve_drawing(
-        division_name="Elite",
-        teams=[
-            _team("Red Bull", [_seat(1, "a", nationality=None)]),
-            _team("Reserve", [], True),
-        ],
-    )
-    assert suppressed_flag_fields(drawing) == set()
-
-
 def test_flag_fields_are_suppressed_when_collection_is_switched_off():
     drawing = resolve_drawing(
         division_name="Elite",
+        division_tier=1,
+        season_number=3,
         teams=[
             _team("Red Bull", [_seat(1, "a", nationality=None)]),
             _team("Reserve", [_seat(1, "r", nationality=None)], True),
         ],
         nationality_collected=False,
     )
-    assert suppressed_flag_fields(drawing) == {
-        "team_1_driver_1_flag",
-        "reserve_driver_1_flag",
-    }
+    spec = build_fill_spec(drawing, _template([1], reserve_slots=1))
+
+    assert {"team_1_driver_1_flag", "reserve_driver_1_flag"} <= set(spec.remove)
+    assert _reported_empty(spec) == []
 
 
 def test_the_switch_beats_a_nationality_the_driver_already_stated():
     """The switch is read before the value, so no driver keeps a flag the others lost."""
     drawing = resolve_drawing(
         division_name="Elite",
+        division_tier=1,
+        season_number=3,
         teams=[
             _team(
                 "Red Bull",
@@ -307,10 +314,9 @@ def test_the_switch_beats_a_nationality_the_driver_already_stated():
     )
 
     assert [seat.flag_datum for seat in drawing.teams[0].seats] == [None, None]
-    assert suppressed_flag_fields(drawing) == {
-        "team_1_driver_1_flag",
-        "team_1_driver_2_flag",
-    }
+    spec = build_fill_spec(drawing, _template([2]))
+    assert {"team_1_driver_1_flag", "team_1_driver_2_flag"} <= set(spec.remove)
+    assert _reported_empty(spec) == []
 
 
 # ── Blocks the division fields no team at (047 FR-013) ────────────────────

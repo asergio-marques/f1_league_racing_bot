@@ -222,7 +222,8 @@ def build_fill_spec(
             elif entry.nationality:
                 image_data[flag_id] = ("flag", country_for_nationality(entry.nationality) or "")
             else:
-                remove.append(flag_id)
+                # Emptied and never removed as well: the removals run first, and would take
+                # the field away before its notice could be raised.
                 empty.append(flag_id)
 
         # The cells of the rounds actually drawn. Zero is empty (see ``cell_text``).
