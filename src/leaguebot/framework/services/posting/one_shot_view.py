@@ -127,11 +127,11 @@ class OneShotView(LeagueView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         lapse_detail: str,
         lapse_text: str | None = None,
         named_as_panel: bool = False,
         timeout: float = 120,
-        about: str | None = None,
     ) -> None:
         super().__init__(timeout=timeout)
         self._about = about
@@ -190,8 +190,6 @@ class OneShotView(LeagueView):
         """Hold this panel as the one open on what it is about, and close the older one where
         no press has claimed it."""
         self._opened_in = contextvars.copy_context()
-        if self._about is None:
-            return
         older = _OPEN.get(self._about)
         _OPEN[self._about] = self
         if older is None or older is self or older._claimed:
@@ -272,7 +270,7 @@ class OneShotView(LeagueView):
         left no queue to ask an end in (a pack): the end is then never asked, whichever way the
         view ends after.
         """
-        if self._about is not None and _OPEN.get(self._about) is self:
+        if _OPEN.get(self._about) is self:
             del _OPEN[self._about]
         self.stop()
         if note:
@@ -366,6 +364,7 @@ class ConfirmOrKeepView(OneShotView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
@@ -373,7 +372,6 @@ class ConfirmOrKeepView(OneShotView):
         lapse_text: str | None = None,
         named_as_panel: bool = False,
         timeout: float = 120,
-        about: str | None = None,
     ) -> None:
         super().__init__(
             change_queue=change_queue,
@@ -481,6 +479,7 @@ class AskOnConfirmView(ConfirmOrKeepView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
+        about: str,
         question_kind: str,
         payload: dict[str, Any],
         confirm_label: str,
@@ -491,7 +490,6 @@ class AskOnConfirmView(ConfirmOrKeepView):
         refusal_what: str | None = None,
         lapse_text: str | None = None,
         timeout: float = 120,
-        about: str | None = None,
     ) -> None:
         super().__init__(
             change_queue=change_queue,
