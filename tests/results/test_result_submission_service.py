@@ -314,8 +314,6 @@ def test_validate_submission_block_rejects_the_same_conflict_for_a_non_reserve_d
 # validate_submission_block — one refusal gives every mistake that can be judged (#975)
 # ---------------------------------------------------------------------------
 
-_STOPS_AT_THE_FIRST = "#975: the check stops at the first kind of mistake it finds"
-
 
 def _mistakes(
     lines: list[str], session_type: SessionType = SessionType.FEATURE_RACE,
@@ -344,7 +342,6 @@ def _are_exactly(mistakes: list[str], *fragments: str) -> bool:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
 @pytest.mark.parametrize("rows, mistake", [
     pytest.param(
         ["2, <@999>, T600, DNF, N/A, N/A", "3, <@300>, T700, +5.000, 1:27.000, N/A"],
@@ -388,7 +385,6 @@ def test_a_badly_written_row_hides_no_mistake_of_the_others(rows, mistake):
         ["1, <@100>, T500, 1:23:45.678, 1:25.000, N/A", "2, <@100>, T500, +3.000, 1:26.000, N/A",
          "3, <@999>, T600, +5.000, 1:27.000, N/A"],
         ["driver <@100> appears more than once", "driver <@999> held no confirmed seat"],
-        marks=pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST),
         id="another from outside the division",
     ),
     pytest.param(
@@ -423,7 +419,6 @@ _OUT_OF_ORDER = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
 @pytest.mark.parametrize("session_type, rows, _order", _OUT_OF_ORDER)
 def test_a_missing_position_holds_back_only_the_order(session_type, rows, _order):
     """A race, or a qualifying, has positions 1, 3 and 4: 3 is from outside the division, and
@@ -436,7 +431,6 @@ def test_a_missing_position_holds_back_only_the_order(session_type, rows, _order
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_STOPS_AT_THE_FIRST)
 @pytest.mark.parametrize("session_type, rows, order", _OUT_OF_ORDER)
 def test_a_wrong_order_is_given_beside_a_seat_mistake(session_type, rows, order):
     """A race, or a qualifying, has sound positions 1 to 3: 2 is from outside the division, and

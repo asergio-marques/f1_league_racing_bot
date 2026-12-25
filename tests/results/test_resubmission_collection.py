@@ -192,9 +192,6 @@ async def test_a_refused_paste_is_answered_and_the_session_asked_again(
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#975: a refusal gives one kind of mistake only, in a single message",
-)
 async def test_a_resubmission_s_long_refusal_gives_every_mistake_and_asks_again(
     tmp_path, monkeypatch,
 ):
