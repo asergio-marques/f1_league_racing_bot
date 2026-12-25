@@ -174,7 +174,7 @@ _NOTHING_CHANGED_LAPSED = (
 _VERDICT_COLUMNS = (
     "v.id AS id, v.race_result_id, v.qual_result_id, v.penalty_type, v.time_seconds, "
     "v.description, v.justification, r.driver_user_id AS driver_user_id, "
-    "r.team_instance_id AS team_instance_id, sr.session_type AS session_type"
+    "sr.session_type AS session_type"
 )
 
 
