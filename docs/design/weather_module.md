@@ -502,16 +502,15 @@ superseded by the next phase's, and deleted through the same handler (`delete_st
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
 mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
 notice carrying the division's role mention and always text. Two posts are notices, sent through the
-notice handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`).
-The first carries mentions as the weather specification's "Changes to a round after generation" has them:
-the note that a round, division or season was called off (`cancellation_notice`). The second is
-the switch-off's note that
-the division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
-mentioning nobody as the weather specification's opening rules have it. It goes through
-`send_notice` direct because it is not a cancellation notice, and `post_cancellation_notice` is
-core's own part of a cancellation (`core.md`, "Posting to Discord"). Neither is edited or deleted
-later, so neither keeps its id. A phase's calculation and BLOCKED lines are log lines ("The forecast
-change and its steps").
+notice handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`),
+both silent and mentioning nobody. The first is the note that a round, division or season was called
+off (`cancellation_notice`), as the weather specification's "Changes to a round after generation"
+has it. The second is the switch-off's note that the division's forecasts are withdrawn
+(`forecasts_withdrawn.post_withdrawal_note`), as the weather specification's opening rules have it.
+It goes through `send_notice` direct because it is not a cancellation notice, and
+`post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to Discord").
+Neither is edited or deleted later, so neither keeps its id. A phase's calculation and BLOCKED lines
+are log lines ("The forecast change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
 posted in parts deletes every part, and one posted before the channel was recorded is looked for in
