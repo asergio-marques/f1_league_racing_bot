@@ -6,6 +6,12 @@ All output is plain text (no embeds).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
+from typing import Any
+
+from leaguebot.core.models.round import RoundFormat, read_scheduled_at
+from leaguebot.framework.utils.log_lines import NOT_SET
+from leaguebot.utils.messages import discord_ts
 
 
 def format_rain_probability(rpc: float) -> str:
@@ -138,17 +144,55 @@ def phase3_message(
     return "\n".join(lines)
 
 
-def invalidation_message(track: str, division_role_id: int | None) -> str:
-    """Broadcast message when prior weather results are invalidated by an amendment.
+#: The invalidation notice's last line where an updated forecast will follow, and where the round
+#: is a mystery round now and none will.
+UPDATE_FOLLOWS = "An updated forecast will be posted automatically."
+NO_UPDATE_FOLLOWS = "It is now a mystery round, so no updated forecast will be posted."
+
+#: The round's fields the invalidation notice names, by their columns, in the order it lists them.
+_NOTICE_FIELDS = {"track_name": "Track", "scheduled_at": "Date", "format": "Format"}
+
+
+def _notice_value(field: str, value: Any) -> str:
+    """*value* of *field*, as stored, as the invalidation notice words it."""
+    if value is None:
+        return NOT_SET
+    if field == "scheduled_at":
+        return discord_ts(read_scheduled_at(str(value)))
+    if field == "format":
+        return RoundFormat(value).label
+    return str(value)
+
+
+def invalidation_message(
+    round_name: str,
+    changes: Sequence[Sequence[Any]],
+    follows: str | None,
+    division_role_id: int | None,
+) -> str:
+    """The notice that a round's posted forecasts no longer stand, its amendment having withdrawn
+    them.
+
+    It names the round (*round_name*, as `round_label` gives it), then each thing changed, old and
+    new: *changes* is what the amendment's save kept, ``[field, old, new]`` in the values stored.
+    Its last line is *follows* (`UPDATE_FOLLOWS` or `NO_UPDATE_FOLLOWS`), left out where None.
 
     It begins with the division's role mention, as a forecast does, and with nothing where the
     division has no role (`_role_prefix`): the notice names no one rather than the role `<@&0>`."""
-    return (
-        f"{_role_prefix(division_role_id)}⚠️ **Weather Forecast Invalidated**\n"
-        f"The configuration for **{track}** has been amended by an admin. "
-        f"All previously published forecasts for this round have been invalidated. "
-        f"An updated forecast will be posted automatically."
-    )
+    changed = {field: (old, new) for field, old, new in changes}
+    lines = [
+        f"{_role_prefix(division_role_id)}⚠️ **Weather Forecast Invalidated**",
+        f"{round_name} has been amended, and the forecasts posted for it no longer stand.",
+    ]
+    lines += [
+        f"**{label}:** {_notice_value(field, changed[field][0])} → "
+        f"{_notice_value(field, changed[field][1])}"
+        for field, label in _NOTICE_FIELDS.items()
+        if field in changed
+    ]
+    if follows is not None:
+        lines.append(follows)
+    return "\n".join(lines)
 
 
 def phase_log_message(

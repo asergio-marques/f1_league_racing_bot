@@ -651,7 +651,6 @@ async def test_the_invalidation_notice_notifies_the_division_s_role(
     ) == [{"phase_number": 4, "message_id": notice, "channel_id": PRO_CH.forecast}]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: the notice names neither the round nor the change")
 @pytest.mark.parametrize("track, sprint, days, number", [
     pytest.param(True, False, 91, 3, id="track and date"),
     pytest.param(False, True, 91, 3, id="format and date"),
@@ -685,7 +684,6 @@ async def test_the_invalidation_notice_names_the_round_and_each_thing_changed(
         f"Round {number} ({SUZUKA if track else 'Silverstone'})", *changes)]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: the notice always promises an updated forecast")
 @pytest.mark.parametrize("why", ["made a mystery round", "race passed"])
 async def test_the_invalidation_notice_promises_no_updated_forecast_where_none_will_follow(
     tmp_path, why,
@@ -716,7 +714,6 @@ async def test_the_invalidation_notice_promises_no_updated_forecast_where_none_w
     assert league.texts(PRO_CH.forecast) == [f"<@&{PRO_ROLE}> {said}"]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: the save keeps no record of what changed")
 async def test_an_amendment_saved_before_the_update_posts_its_notice_with_no_change_lines(tmp_path):
     """Weather on; Pro's round 3 has its phase 1 forecast posted and is moved a day later. The bot
     is updated once the amendment is saved: the save kept nothing of what changed, as the bot

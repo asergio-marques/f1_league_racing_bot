@@ -78,7 +78,10 @@ from leaguebot.framework.services.queue.change_types import (
     StepView,
 )
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
-from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
+from leaguebot.core.services.cancellations.cancellation_notice_service import (
+    failure_log_lines,
+    round_label,
+)
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
@@ -117,7 +120,9 @@ from leaguebot.weather.services.weather_config_service import windows_kept_or_re
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.image.models.forecast_values import ForecastSession, ForecastValues
 from leaguebot.weather.utils.message_builder import (
+    NO_UPDATE_FOLLOWS,
     PHASE_DESCRIPTIONS,
+    UPDATE_FOLLOWS,
     forecast_text,
     format_rain_probability,
     format_session_weather_type,
@@ -1170,16 +1175,27 @@ def amendment_steps(
         )
 
     async def notify_invalidation(ctx: StepContext) -> StepResult:
-        """Tell the division's forecast channel that its forecasts no longer stand, beginning with
-        a mention of the division's role and notifying that role alone (nobody where it has none),
-        read as the step runs. A channel never set is done and unnamed; one set and gone, or a send
-        Discord refuses, stops the queue."""
+        """Tell the division's forecast channel that its forecasts no longer stand, naming the
+        round and what the amendment changed, beginning with a mention of the division's role and
+        notifying that role alone (nobody where it has none). The round, its division and the
+        channel are read as the step runs, and what changed is what the save kept (`changed`). An
+        updated forecast is promised only where one will follow: none for a mystery round, and
+        nothing is said of one once the race has passed. A channel never set is done and unnamed;
+        one set and gone, or a send Discord refuses, stops the queue."""
         division_id = int(ctx.payload["division_id"])
         async with get_connection(ctx.db_path) as db:
             channels = await forecast_channels_on(db, [division_id])
             division = await division_on(db, division_id)
         if division_id not in channels or division is None:
             raise LookupError(f"division {ctx.payload['division_id']} is no longer there")
+        rnd = await seasons.get_round(int(ctx.payload["round_id"]))
+        if rnd is None:
+            raise LookupError(f"round {ctx.payload['round_id']} is no longer there")
+        follows: str | None = None
+        if rnd.scheduled_at > now():
+            follows = (
+                NO_UPDATE_FOLLOWS if rnd.format == RoundFormat.MYSTERY else UPDATE_FOLLOWS
+            )
         role_id = division.mention_role_id
         forecast_channel_id = channels[division_id]
         if not forecast_channel_id:
@@ -1195,7 +1211,10 @@ def amendment_steps(
         try:
             await send_notice(
                 channel,
-                invalidation_message(str(ctx.step_payload["track"]), role_id),
+                invalidation_message(
+                    round_label(rnd.round_number, rnd.track_name),
+                    ctx.step_payload.get("changed", []), follows, role_id,
+                ),
                 mentions=_role_mentions(role_id),
             )
         except discord.HTTPException as exc:

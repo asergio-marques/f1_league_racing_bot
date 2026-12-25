@@ -215,8 +215,8 @@ async def round_armed(
     whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
     deletion of each withdrawn forecast that was posted, the notice that
     the forecasts no longer stand, and the draw of each phase due at once. *kept* is what weather's
-    part of the save kept (`phase_withdrawal.round_amended_on`) with the track, and is empty where
-    the save was not made, with the horizons the judgement kept (`windows_kept`), read afresh where
+    part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment changed
+    (``changed``), and is empty where the save was not made, with the horizons the judgement kept (`windows_kept`), read afresh where
     it kept none. The phases due are drawn by a job of the amendment's, so the forecasts'
     timers skip them: armed with no lateness limit, a timer would draw the phase a second time.
 
@@ -238,7 +238,7 @@ async def round_armed(
     ) else []
     planned += [PlannedStep(DELETE_FORECAST, {"phase": n}) for n in posted]
     if posted:
-        planned.append(PlannedStep(NOTIFY_INVALIDATION, {"track": kept["track"]}))
+        planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": kept.get("changed", [])}))
     planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw]
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
     jobs: tuple[RoundLead, ...] | None = None

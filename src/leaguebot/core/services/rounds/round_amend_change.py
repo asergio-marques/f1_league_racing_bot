@@ -637,7 +637,6 @@ def _round_change(
         division = await sole_row(await db.execute(
             "SELECT calendar_message_id FROM divisions WHERE id = ?", (division_id,)
         ))
-        values = as_saved(_round_read(row), asked)
         return StepResult(
             result={
                 **verdict.kept,
@@ -646,11 +645,6 @@ def _round_change(
                 "changed": differences,
                 "calendar_posted": bool(division["calendar_message_id"]),
                 "round_number": row["round_number"],
-                "track": (
-                    "Mystery"
-                    if values.get("format", RoundFormat(row["format"])) is RoundFormat.MYSTERY
-                    else values.get("track_name") or row["track_name"] or "Unknown"
-                ),
             },
             lines=(
                 f"{ctx.named} | /round amend | Success\n"
