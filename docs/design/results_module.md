@@ -545,6 +545,14 @@ differ, at the press and as the change comes up to run. The save checks nothing 
 command is refused while the approval is in hand, and one still ahead on the queue is among those
 refused.
 
+**`/results amend review` is refused while an approval is in hand** (results specification,
+"Changing points system mid-season"), in the words a second press gets
+(`already_approving_refusal`). The command asks `approval_in_hand` once `review_panel` has returned
+and before anything is posted, so an approval pressed on an open review while the new one is drawn
+is caught; asked before the drawing, it would be missed. It asks ahead of the amendment-mode
+refusal, so that an approval with only its close left is named as such. A press between that check
+and the post is the moment left, and that panel's approval is refused as any second one is.
+
 **A change to the staging or the mode closes the open panel** (results specification,
 "Changing points system mid-season"). Each of the four amendment settings (`amendment_settings`)
 plans one step after its save, `close_review`, only where the save changed something. It calls
