@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
+from leaguebot.results.utils.fastest_lap import has_recorded_lap
 from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.core.services.drivers.team_service import TeamService, resolve_team_reference
 from leaguebot.utils.messages import USER_MENTION
@@ -334,6 +335,44 @@ def extract_current_fl_override(
     if fl_override is not None:
         fl_override = current_of.get(fl_override, fl_override)
     return fl_override, lines, refusal
+
+
+#: What an `FL:` line's driver is refused for, as `fl_override_fault` gives it: the words that
+#: follow "FL override <the driver>".
+FL_NOT_IN_RESULTS = "is not in the submitted results"
+FL_NO_RECORDED_LAP = "has no recorded fastest lap"
+
+
+def fl_override_fault(
+    lines: list[str], fl_driver_id: int, current_of: Mapping[int, int]
+) -> str | None:
+    """What refuses *fl_driver_id* as the `FL:` line's driver in a race paste, or None.
+
+    *lines* are the paste's, the `FL:` line stripped, and are read here with the row validator, so
+    that the mistake can be given beside `validate_submission_block`'s, which returns no row where
+    it returns a mistake (#975). *fl_driver_id* is already the current account, as
+    `extract_current_fl_override` gives it, and each row is moved onto its own by *current_of*.
+
+    A driver is in none of the rows only once every row can be read, an unread row being perhaps
+    theirs. A driver listed twice has a recorded lap where either row does. A paste with no result
+    lines earns neither: it is refused for that alone.
+    """
+    read = [
+        _validate_race_row_wizard(line, is_first=(i == 1))
+        for i, line in enumerate((ln for ln in lines if ln.strip()), start=1)
+    ]
+    if not read:
+        return None
+    theirs = [
+        row for row in read
+        if not isinstance(row, str)
+        and current_of.get(row.driver_user_id, row.driver_user_id) == fl_driver_id
+    ]
+    if not theirs:
+        return None if any(isinstance(row, str) for row in read) else FL_NOT_IN_RESULTS
+    if not any(has_recorded_lap(row.fastest_lap) for row in theirs):
+        return FL_NO_RECORDED_LAP
+    return None
 
 
 _Row = TypeVar("_Row", ParsedQualifyingRow, ParsedRaceRow)

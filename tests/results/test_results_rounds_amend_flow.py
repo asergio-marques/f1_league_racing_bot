@@ -444,7 +444,6 @@ async def test_a_refused_amendment_gives_every_mistake_in_both_channels(
         assert notified(sent.kwargs.get("allowed_mentions")) == NOBODY
 
 
-@pytest.mark.xfail(strict=True, reason="#975: the `FL:` line is judged only once all else is right")
 @pytest.mark.parametrize("paste, fl_mistake", [
     pytest.param(
         f"FL: <@104>\n{OUTSIDER_PASTE}",

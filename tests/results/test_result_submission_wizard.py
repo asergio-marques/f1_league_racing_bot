@@ -824,23 +824,18 @@ async def test_a_long_refusal_stopped_part_way_posts_only_the_rest_on_a_retry(
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
-_FL_JUDGED_LAST = "#975: the `FL:` line is judged only once all else is right"
-
-
 @pytest.mark.parametrize("paste, mistakes", [
     pytest.param(
         "FL: <@998>\n1, <@999>, ECH, 1:30:00.000, 1:20.000, N/A\n"
         "2, <@102>, ECH, +5.000, 1:21.000, N/A",
         ["driver <@999> held no confirmed seat",
          "FL override <@998> is not in the submitted results"],
-        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
         id="not in the results",
     ),
     pytest.param(
         "FL: <@102>\n1, <@999>, ECH, 1:30:00.000, 1:20.000, N/A\n"
         "2, <@102>, ECH, +5.000, N/A, N/A",
         ["driver <@999> held no confirmed seat", "FL override <@102> has no recorded fastest lap"],
-        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
         id="no recorded lap",
     ),
     pytest.param(
@@ -854,7 +849,6 @@ _FL_JUDGED_LAST = "#975: the `FL:` line is judged only once all else is right"
         "2, <@102>, ECH, +5.000, N/A, N/A",
         ["Row 1: Expected 6 comma-separated fields",
          "FL override <@102> has no recorded fastest lap"],
-        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
         id="no recorded lap, a row unreadable",
     ),
     pytest.param(
@@ -867,7 +861,6 @@ _FL_JUDGED_LAST = "#975: the `FL:` line is judged only once all else is right"
         "FL: <@101>\n1, <@101>, ECH, 1:30:00.000, N/A, N/A\n"
         "2, <@101>, ECH, +5.000, N/A, N/A",
         ["driver <@101> appears more than once", "FL override <@101> has no recorded fastest lap"],
-        marks=pytest.mark.xfail(strict=True, reason=_FL_JUDGED_LAST),
         id="listed twice, no lap on either",
     ),
     pytest.param("FL: <@101>", ["No result lines found"], id="the line alone"),

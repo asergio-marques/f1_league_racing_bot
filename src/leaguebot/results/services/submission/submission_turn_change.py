@@ -112,7 +112,6 @@ from leaguebot.results.services.submission.submission_steps import (
 )
 from leaguebot.results.utils import mistake_list, results_formatter
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
-from leaguebot.results.utils.fastest_lap import has_recorded_lap
 from leaguebot.utils.messages import chunk_message
 
 KIND = "results.submission.turn"
@@ -478,7 +477,13 @@ def turn_steps(
         )
         if fl_refusal is not None:
             errors.insert(0, fl_refusal)
+        fl_fault = None if fl_override is None else paste_reading.fl_override_fault(
+            lines, fl_override, current_of
+        )
+        fl_mistake = None if fl_fault is None else f"FL override <@{fl_override}> {fl_fault}"
         if errors:
+            if fl_mistake is not None:
+                errors.append(fl_mistake)
             if len(errors) > 1:
                 errors = [mistake_list.on_one_line(e) for e in errors]
             error_list = "\n".join(f"- {e}" for e in errors)
@@ -491,32 +496,12 @@ def turn_steps(
                     again, *clear,
                 ),
             )
-        if fl_override is not None and fl_override not in {r.driver_user_id for r in parsed}:
+        if fl_mistake is not None:
             return StepResult(
                 result={"refused": "fastest lap"},
-                lines=(refused(f"FL override <@{fl_override}> is not in the submitted results"),),
+                lines=(refused(fl_mistake),),
                 then=(
-                    _say(
-                        channel_id,
-                        f"❌ FL override <@{fl_override}> is not in the submitted results. "
-                        "Please correct and resubmit.",
-                    ),
-                    again, *clear,
-                ),
-            )
-        if fl_override is not None and any(
-            r.driver_user_id == fl_override and not has_recorded_lap(r.fastest_lap)
-            for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
-        ):
-            return StepResult(
-                result={"refused": "fastest lap"},
-                lines=(refused(f"FL override <@{fl_override}> has no recorded fastest lap"),),
-                then=(
-                    _say(
-                        channel_id,
-                        f"❌ FL override <@{fl_override}> has no recorded fastest lap. "
-                        "Please correct and resubmit.",
-                    ),
+                    _say(channel_id, f"❌ {fl_mistake}. Please correct and resubmit."),
                     again, *clear,
                 ),
             )
