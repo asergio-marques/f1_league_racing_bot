@@ -358,8 +358,9 @@ An amendment of the season's points rescores the rounds already raced, so one ro
 first. This part takes Division 1's round 1 to its final results, scored by **Standard**, with no penalty and no
 appeal. Everything it posts along the way is `08-full-season.md`'s to check; here
 nobody answers either division's check-in call, which changes nothing in the points: with no
-reserve having accepted, the deadline places nobody and posts no reserve announcement, and a
-reserve may still race for any team.
+reserve having accepted, the deadline places nobody and posts
+`⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: …`, naming all
+eleven teams, no driver of theirs having answered; and a reserve may still race for any team.
 
 17. **Do:** `/test-mode advance`, waiting for each step's posts before the next, until the channel
     `#s1-division-1-r1-results` appears with the **Qualifying** prompt: eleven advances. Division
