@@ -359,7 +359,9 @@ instead.
 
 **The invalidation notice is a standing post** (weather specification, "Changes to a round after
 generation"). `round_armed` plans it where a forecast was withdrawn, or where an earlier notice
-stands with no forecast beside it and this amendment changed something. What changed is core's
+stands with no forecast beside it and this amendment changed something. A record of a phase no
+longer drawn, left by a discarded deletion, is no forecast beside it, and a mystery round that
+stays one and whose own notice is posted is planned none. What changed is core's
 `changed`, kept with the save in the values stored and read with an empty default, so an amendment
 stopped across an update raises nothing; weather words it (`invalidation_message`). The job reads
 the round as it stands when it runs, so the notice bears the number the round has after the
