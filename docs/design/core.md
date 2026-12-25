@@ -209,6 +209,15 @@ its own inline check, which lets a rule written once per path drift, and a path 
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
 by id, so the order is the same however the rows are read.
 
+**One order of teams.** Core's readers hand teams back in the order `team_order_key`
+(`team_service`) sets, which is core_specification.md's "Teams elsewhere", so a caller lists what
+it is given. Attendance, where it orders rows of its own by team, sorts by the same key. The
+exception is `division_team_references`, a look-up that nothing lists as it comes. *Rejected:* a
+sort in SQL, whose `NOCASE` folds only ASCII, so that accented names would stand in another order;
+the order the teams were added, which a manager cannot read a team's place from; and each reader
+sorting for itself, which lets one list be ordered two ways, as a picture and the text it falls
+back to.
+
 **Core's other private confirmations are shared panels, bar one** (`framework.md`, "Posting to
 Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as
 `/module disable results` and logs its cancel and lapse as `/module disable`) and the purge's
@@ -973,6 +982,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| Teams are ordered in Python, never by SQL | `team_order_key`'s docstring | `test_a_division_s_teams_are_returned_by_full_name_ignoring_case` |
 | A later change of seat never alters a round's lineup | `record_round_lineup_on`'s docstring | `test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was` |
 | A session entered keeps its drivers' places as judged, a new lineup taken since it was pasted or not | `restore_to_lineup_on`'s docstring | `test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup` |
 | A lineup is recorded again only where the round's moment differs from the one recorded, and then replaced, save the drivers kept | `lineup_owed_on`'s and `record_round_lineup_on`'s docstrings | `test_a_lineup_recorded_again_replaces_the_first`, `test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with`, `test_a_postponed_round_keeps_the_drivers_of_a_session_a_restart_cleared` |
