@@ -576,7 +576,8 @@ the late job and the catch-up, in either order, ask once
 
 **For a round already open it asks the new lineup instead.** A round moved ahead after it started
 has this job armed again at its new moment, and core finds it owed a lineup once that moment has
-come (`lineup_owed_on`); the handler then asks `results.submission.lineup`, unless one is in hand.
+come (`lineup_owed_on`); the handler then asks `results.submission.lineup`, unless one taking
+a lineup is in hand; a saved session's restore, of the same kind, does not count.
 It is a change of its own because the opening is not run twice. A round opened early by
 `/test-mode advance` recorded its moment as it opened, so its own timer finds nothing owed. The
 test-mode rule below does not reach an open round, which the advance refuses; with weather off under
