@@ -1937,9 +1937,10 @@ its results and posts them. Each new message is posted before the one it replace
     **Expect:** the name is matched whatever its case, and given back as the season holds it.
     - **Reply:** `✅ Standings for **Division 1** synced to the standings channel.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts** (`#d1-standings`): both rounds' standings again, in round order, drivers and teams
-      for each, `Final Results`: Round 1's as step 21 left them (Kevin Keller 34, Hiro Hayashi
-      30), then Round 2's as step 46 left them (Kevin Keller 80, Hiro Hayashi 72); the four before
-      them deleted. The opening classification stands where it was, above them. Nothing in
+      for each, `Final Results`: Round 1's with the totals of step 21 (Kevin Keller 34, Hiro
+      Hayashi 30), Pim Prasert's team now reading `Reserve`, each picture being drawn from the
+      seats as they stand; then Round 2's as step 46 left them (Kevin Keller 80, Hiro Hayashi 72);
+      the four before them deleted. The opening classification stands where it was, above them. Nothing in
       `#d1-results`.
     - **Log:**
       ```
@@ -2732,8 +2733,10 @@ paste of step 84 ready before step 83.
       - `#d1-standings`: then every round's standings, in round order, drivers and teams, each a
         new picture, the old one deleted after it. After Round 1: Hiro Hayashi 35, Kevin Keller 29,
         Emil Engel 24, Rafael Rossi 22, …; teams Delta Racing 37, Foxtrot Motorsport 32, …. After
-        Round 3: Kevin Keller 109, Hiro Hayashi 107, the rest as step 81; teams
-        Foxtrot Motorsport 119, Delta Racing 114, the rest as step 81. Each picture's grid
+        Round 3: Kevin Keller 109, Hiro Hayashi 107, the other totals as step 81; teams
+        Foxtrot Motorsport 119, Delta Racing 114, the rest as step 81. Pim Prasert's team column
+        now reads `Unseated` beside the team folder's fallback badge in every round's drivers'
+        picture, each being drawn from the seats as they now stand. Each picture's grid
         stops at its own round: the After Round 1 pictures carry no result and no car in the
         Round 2 and Round 3 columns, and the After Round 2 pictures none in Round 3's;
       - the amendment channel is deleted.
