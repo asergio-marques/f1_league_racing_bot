@@ -137,8 +137,7 @@ async def test_the_withdrawal_s_steps_run_while_weather_is_off(tmp_path):
 
 @pytest.mark.parametrize("am_notice", [
     pytest.param(False, id="Am with nothing up"),
-    pytest.param(True, id="Am with an invalidation notice alone up", marks=pytest.mark.xfail(
-        strict=True, reason="#917: no invalidation notice can be recorded as standing")),
+    pytest.param(True, id="Am with an invalidation notice alone up"),
 ])
 async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_note_per_division(
     tmp_path, am_notice,

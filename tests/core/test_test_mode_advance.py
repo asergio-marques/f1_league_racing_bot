@@ -769,7 +769,6 @@ CLEANUPS_ASKED = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#917: a clean-up does not take in the invalidation notice")
 async def test_an_advanced_forecast_cleanup_is_asked_of_the_change_queue(tmp_path):
     """The forecast cleanup (8) of round 3 of Division 1 is next, no forecast row standing. It
     is asked of the change queue as a `weather.forecast.clean_up` of the round, replying

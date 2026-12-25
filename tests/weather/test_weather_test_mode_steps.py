@@ -127,10 +127,7 @@ def _round(*, format: str, scheduled_at: str, status: str = "NOT_RUN"):
                  id="a raced round with phase 1 still posted"),
     pytest.param({"scheduled_at": RACED, "standing": (4,)}, [(8, "cleanup")],
                  [(1, "weather_p1"), (2, "weather_p2"), (3, "weather_p3")],
-                 id="a raced round with only the invalidation notice still posted",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#917: no invalidation notice can be recorded as standing")),
+                 id="a raced round with only the invalidation notice still posted"),
     pytest.param({"done": (1, 2, 3), "standing": (3,)}, [(8, "cleanup")], [],
                  id="every phase posted, phase 3 still up"),
     pytest.param({"done": (1, 2, 3), "standing": (3,), "clean_up_in_hand": True}, [], [],

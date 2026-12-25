@@ -835,7 +835,6 @@ async def test_a_second_invalidation_notice_discord_refuses_leaves_the_first_sta
     assert await _forecasts(league) == {4: notice}
 
 
-@pytest.mark.xfail(strict=True, reason="#917: no invalidation notice can be recorded as standing")
 @pytest.mark.parametrize("case", ["a forecast stands beside the notice", "nothing changed"])
 async def test_no_second_invalidation_notice_is_posted_where_nothing_new_was_withdrawn(
     tmp_path, case,
@@ -3468,7 +3467,6 @@ _UNDONE_STEPS = [
         [("forecast channel", "the invalidation notice could not be deleted, and a league admin "
           f"discarded it; delete it by hand ({_LINK})")],
         id="delete-invalidation-notice",
-        marks=pytest.mark.xfail(strict=True, reason="#917: the notice is named as a phase"),
     ),
     pytest.param(
         [("delete_forecast", {"clean_up": True},
@@ -3538,7 +3536,6 @@ _UNDONE_STEPS = [
         [("forecast channel", "the invalidation notice was not deleted a day after the round, and "
           "a league admin discarded it; it is deleted when the bot next starts")],
         id="clean-up-invalidation-notice",
-        marks=pytest.mark.xfail(strict=True, reason="#917: the notice is named as a phase"),
     ),
     pytest.param(
         [("clean_up_check_in", {}, _GONE)],

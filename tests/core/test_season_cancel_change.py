@@ -1917,13 +1917,9 @@ async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_i
     pytest.param(True, 3, "Phase 3 forecast", id="refused and discarded"),
     pytest.param(
         False, 4, "invalidation notice", id="invalidation notice deleted",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
     ),
     pytest.param(
         True, 4, "invalidation notice", id="invalidation notice refused and discarded",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#917: no invalidation notice can be recorded as standing"),
     ),
 ])
 async def test_the_test_mode_clearing_still_deletes_a_finished_division_s_forecast(

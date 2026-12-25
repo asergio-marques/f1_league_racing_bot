@@ -55,7 +55,7 @@ CREATE TABLE "forecast_messages" (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     round_id     INTEGER NOT NULL REFERENCES rounds(id),
     division_id  INTEGER NOT NULL REFERENCES divisions(id),
-    phase_number INTEGER NOT NULL CHECK (phase_number IN (0, 1, 2, 3)),
+    phase_number INTEGER NOT NULL CHECK (phase_number IN (0, 1, 2, 3, 4)),
     message_id   INTEGER NOT NULL,
     posted_at    TEXT    NOT NULL,
     channel_id   INTEGER,

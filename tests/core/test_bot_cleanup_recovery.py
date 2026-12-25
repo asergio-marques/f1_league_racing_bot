@@ -275,8 +275,7 @@ async def test_only_what_is_standing_is_cleaned(tmp_path):
 
 @pytest.mark.parametrize(
     "phases",
-    [(2,), (1,), (1, 2), pytest.param((4,), marks=pytest.mark.xfail(
-        strict=True, reason="#917: no invalidation notice can be recorded as standing"))],
+    [(2,), (1,), (1, 2), pytest.param((4,))],
     ids=["phase-3-never-posted", "phase-2-never-posted", "phases-1-and-2-standing",
          "invalidation-notice-alone"],
 )

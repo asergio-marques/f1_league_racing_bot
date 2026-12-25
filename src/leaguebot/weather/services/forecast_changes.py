@@ -21,7 +21,8 @@ for the forecasts' timers of a round armed again and for the phases the amendmen
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`
   handler, for each earlier part of a forecast posted in more than one.
 - `plan_forecast_deletes`: finds the forecasts a clean-up (whichever of a round's Phase 1 to 3
-  forecasts, or its mystery round notice, still stands, a day after it) or a flush (every forecast, when test mode is switched off) deletes, and plans a
+  forecasts, its mystery round notice or its invalidation notice still stands, a day after it)
+  or a flush (every forecast, when test mode is switched off) deletes, and plans a
   `delete_forecast` for each, so that each deletion is a job of its own.
 
 A round called off is owed no forecast, and its first one's moment (Phase 1, or a mystery round's
@@ -92,7 +93,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
 )
 from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
 from leaguebot.weather.models.forecast_kinds import (
-    CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP, forecasts_named,
+    CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP, INVALIDATION_NOTICE, forecasts_named,
 )
 from leaguebot.weather.services import (
     forecast_cleanup_service,
@@ -156,6 +157,9 @@ def _value(ctx: StepContext, key: str, default: Any = None) -> Any:
 
 
 def _occasion(phase: int | None) -> str:
+    """The post of kind *phase* as a league reads it, the two notices never as a phase."""
+    if phase == INVALIDATION_NOTICE:
+        return "invalidation notice"
     return "mystery round notice" if phase == 0 else f"Phase {phase} forecast"
 
 
@@ -710,8 +714,8 @@ def _clean_up_doing(payload: dict[str, Any]) -> str:
 def forecast_clean_up_change(*, now: Callable[[], datetime], drawing: ImageDrawing) -> ChangeType:
     """`weather.forecast.clean_up`: the bot's change that deletes a round's forecast a day after its
     race, whichever of Phases 1 to 3 still stands (a Phase 3 never posted leaves Phase 2 standing),
-    or a mystery round's notice, one `delete_forecast` job for each, planned by
-    `plan_forecast_deletes`. The notice is taken down as a forecast is, and the round stays owed
+    a mystery round's notice or an invalidation notice, one `delete_forecast` job for each, planned
+    by `plan_forecast_deletes`. A notice is taken down as a forecast is, and the round stays owed
     no notice again (the job keeps `mystery_notice_given`). A round called off, or
     of a division called off, is owed none; a round that ended cancelled because every session was
     entered as not held (`rounds.not_held`) is owed it as any round is, its forecasts having
@@ -776,8 +780,8 @@ class CleanUpAsked:
 async def ask_forecast_clean_up(
     queue: ChangeQueue, db_path: str, round_id: int
 ) -> CleanUpAsked | None:
-    """Ask the queue to delete the forecast of *round_id* that still stands (Phase 1 to 3, or a
-    mystery round's notice), as its
+    """Ask the queue to delete the forecast of *round_id* that still stands (Phase 1 to 3, a
+    mystery round's notice or an invalidation notice), as its
     timer does a day after the race, and return what was asked; None where nothing was. A round
     that is not there asks nothing; the change's check drops a request that is no longer due. The
     phases standing as it is asked (`standing`) name the change; the jobs delete what stands when
@@ -954,8 +958,8 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
         )
         if view.payload.get("clean_up"):
             what = f"the {_occasion(phase)} could not be deleted a day after the round"
-        elif phase == 0:
-            what = "the mystery round notice could not be deleted"
+        elif phase in (0, INVALIDATION_NOTICE):
+            what = f"the {_occasion(phase)} could not be deleted"
         else:
             which = "superseded" if view.payload.get("superseded") else "withdrawn"
             what = f"the {which} Phase {result.get('phase')} forecast could not be deleted"
@@ -977,7 +981,9 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
                 f"{'they are' if several else 'it is'} deleted when the bot next starts")
     if view.name == DELETE_FORECAST_PART:
         link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-        return ("forecast channel", f"a part of the {view.payload['what']} could not be "
+        # A replaced invalidation notice is deleted by this job too, and whole: it is never in parts.
+        of = "" if view.payload["what"] == _occasion(INVALIDATION_NOTICE) else "a part of "
+        return ("forecast channel", f"{of}the {view.payload['what']} could not be "
                 f"deleted, and a league admin discarded it; delete it by hand ({link})")
     return None
 
@@ -987,13 +993,13 @@ async def amendment_clean_ups(
     **_context: Any,
 ) -> tuple[PlannedStep, ...]:
     """The clean-up of the round's forecast a day after the round, planned where that day has
-    come and a forecast stands (whichever of Phases 1 to 3, or a mystery round's notice), named
-    by the phases standing. Read on *db*. Subscribed to core's `round_clean_ups_due`."""
+    come and a forecast stands (whichever of Phases 1 to 3, a mystery round's notice or an
+    invalidation notice), named by what stands. Read on *db*. Subscribed to core's `round_clean_ups_due`."""
     if clean_up_moment(rnd.scheduled_at) > now():
         return ()
     cursor = await db.execute(
         "SELECT DISTINCT phase_number FROM forecast_messages "
-        "WHERE round_id = ? AND phase_number IN (?, ?, ?, ?) "
+        "WHERE round_id = ? AND phase_number IN (?, ?, ?, ?, ?) "
         "ORDER BY phase_number",
         (round_id, *CLEAN_UP_PHASES),
     )
@@ -1138,8 +1144,11 @@ def amendment_steps(
                 f"deleting the superseded Phase {ctx.step_payload['phase']} forecast of round "
                 f"{await round_number_now(seasons, ctx)} in **{ctx.payload['division_name']}**"
             )
-        if ctx.step_payload["phase"] == 0:
-            return await named("deleting the mystery round notice of round {number} in **{division}**")(ctx)
+        phase = ctx.step_payload["phase"]
+        if phase in (0, INVALIDATION_NOTICE):
+            return await named(
+                f"deleting the {_occasion(phase)} of round {{number}} in **{{division}}**"
+            )(ctx)
         return await named("deleting a withdrawn forecast of round {number} in **{division}**")(ctx)
 
     async def describe_clean_up(ctx: StepContext) -> str:

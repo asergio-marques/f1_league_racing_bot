@@ -1104,8 +1104,7 @@ async def test_a_clean_up_deletes_the_phase_3_forecast_by_a_job_and_a_refusal_st
     pytest.param((2,), id="phase 3 never posted"),
     pytest.param((1,), id="phase 2 never posted"),
     pytest.param((1, 2), id="phases 1 and 2 standing"),
-    pytest.param((4,), id="the invalidation notice alone", marks=pytest.mark.xfail(
-        strict=True, reason="#917: no invalidation notice can be recorded as standing")),
+    pytest.param((4,), id="the invalidation notice alone"),
 ])
 async def test_a_clean_up_deletes_whichever_phase_is_still_standing(tmp_path, standing):
     """A day after round 3's race, Pro's forecasts still recorded are the ones standing: Phase 3
@@ -1138,9 +1137,7 @@ async def test_a_clean_up_deletes_whichever_phase_is_still_standing(tmp_path, st
     pytest.param((0, 3), "the mystery round notice and the Phase 3 forecast",
                  id="mystery notice and phase 3 standing"),
     pytest.param((3, 4), "the invalidation notice and the Phase 3 forecast",
-                 id="invalidation notice and phase 3 standing", marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#917: no invalidation notice can be recorded as standing")),
+                 id="invalidation notice and phase 3 standing"),
 ])
 async def test_a_clean_up_is_named_by_the_phases_it_deletes(tmp_path, standing, named):
     """A day after round 3's race, Pro's clean-up is asked with Phase 3 standing, or Phase 2 alone
