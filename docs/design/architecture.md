@@ -574,7 +574,7 @@ would make the file's write wait on a record of it.
   `steward_module.md` §4 does for the cycle close. A round's approval is one such step: the
   penalties or corrections, the recalculated points, the round's attendance, the standings
   snapshots and the round's new status are saved together, and a fault in any of them rolls the
-  whole step back and stops its lane there [RES-REV-090].
+  whole step back and stops its lane there [RES-REV-092].
 - **One change at a time to a lane.** The queue is divided into lanes: the *league lane* and a
   *conversation lane* for each channel the bot opens for a conversation, keyed by that channel
   (`"channel:<id>"`). Which lane carries what is the core specification's ("How a change is
