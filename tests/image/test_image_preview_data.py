@@ -279,8 +279,8 @@ class TestStandingsScatter:
 
         Every position of the made-up configuration pays, so a non-finisher given its
         position's points cannot pass by accident of where it stands: a DNF, a DNS and a DSQ
-        score nothing, and a classified driver scores its position's points (image spec,
-        results pictures; ``compute_points_for_session``).
+        score nothing, and a classified driver scores its position's points ([IMG-RES-062];
+        ``compute_points_for_session``).
         """
         from leaguebot.results.models.session_result import OutcomeModifier
         from leaguebot.image.services.preview.image_preview_data import (
@@ -303,8 +303,7 @@ class TestStandingsScatter:
 
     def test_no_disqualified_driver_holds_a_grid_fastest_lap(self):
         """#839 — where the grid's fastest-lap cycle lands on the DSQ, the driver just above
-        takes the lap, so a six-driver grid still marks a cell outside the podium (image spec,
-        standings pictures).
+        takes the lap, so a six-driver grid still marks a cell outside the podium [IMG-STA-080].
 
         Fields of six and eleven are the two where the cycle reaches the last place, which a
         large enough field gives to the DSQ.

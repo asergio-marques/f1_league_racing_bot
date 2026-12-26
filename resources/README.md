@@ -80,7 +80,8 @@ Two different classes need not match each other, and flags and maps deliberately
 
 > **Re-shape a class and the bot's own artwork no longer fits it.** What ships keeps the
 > sizes in the table, and stands in for anything you have not drawn — so a 3:2 packaged flag
-> in a 2:1 box of yours is stretched. The bot raises a notice saying so, naming both shapes.
+> in a 2:1 box of yours is fitted whole, its edge
+> colour filling the rest. The bot raises a notice saying so, naming both shapes.
 > Drawing your own file for that class is what stops it.
 
 ## What ships here, and what does not
@@ -198,8 +199,8 @@ The packaged directory is consulted for a **fallback and nothing else**. A file 
 `defaults/teams/` under the same name as one of your teams is never drawn for you — only
 what you supplied, or a placeholder.
 
-> **Every file in `markers/` says which of the three it belongs to** — `position_change_*`,
-> `race_*`, `qualifying_*`, `attendance_*`. One folder holds three vocabularies, and a bare
+> **Every file in `markers/` says which of the four it belongs to** — `position_change_*`,
+> `race_*`, `qualifying_*`, `attendance_*`. One folder holds four vocabularies, and a bare
 > `p1.svg` beside `gained.svg` said which only by omission. The prefix is part of the name the
 > bot looks for, so keep it.
 
@@ -259,13 +260,13 @@ preference to the bot's own correct artwork for either.
 **What the bot named, the bot supplies** — the one exception, for the reason given above.
 Where a value is the bot's own vocabulary rather than one you chose, and your folder holds
 neither its file nor a fallback of your own, the bot draws its **own correct image** for that
-value — `lost.svg`, `very_wet.svg`, `mystery.svg`, `other.svg`, whichever it is — in
+value — `position_change_lost.svg`, `very_wet.svg`, `mystery.svg`, `other.svg`, whichever it is — in
 preference to the generic placeholder. This is the one respect in which the packaged
 directory is searched for a file under your value's own name and not only for a fallback.
 
 Two kinds of value qualify, which is one rule at two sizes rather than two rules:
 
-- **whole classes** — every marker and every weather icon, since every value those two can
+- **whole classes** — every marker, every weather icon and every tyre, since every value those three can
   ever be asked for is the bot's;
 - **two reserved filenames** — `mystery` and `other` — inside the flag and circuit-map
   classes, whose other values are the countries and circuits you chose.
@@ -292,7 +293,7 @@ any league's palette. Two things to keep if you do:
 
 A Mystery round records no track, so there is no name to look one up by — and no country
 either, the one being read from the other. The bot draws `mystery.svg` from the track directory where a circuit
-map belongs and `mystery.svg` from the flag directory where a round's flag belongs, and writes "Mystery GP"
+map belongs and `mystery.svg` from the flag directory where a round's flag belongs, and writes "Mystery Grand Prix"
 where the grand prix name belongs — a Mystery round appears like any other round, marked as
 such, and never leaves a hole.
 

@@ -4,7 +4,7 @@ switch, posts the standing calendars again in their new style (#829, slice 1).
 The calendar picture draws its rounds' dates and times in the zone and the formats the image module
 holds, so a change of any of the three that alters the value posts again the calendar of every
 division still racing whose calendar is posted, as a picture, while the calendar picture output is
-on (image specification, "When a graphic is drawn again"; Constitution XIV.8). Switching that output
+on ([IMG-CAL-021]; Constitution XIV.8). Switching that output
 on or off posts the same calendars again in their new form, picture or text. The setting saves as
 it always has and never holds up the queue; the calendars are posted again by a change of the bot's
 own asked after it, whose posts stop the queue as every calendar post does, for Retry or Discard.

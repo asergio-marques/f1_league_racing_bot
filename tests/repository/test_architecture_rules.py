@@ -1729,8 +1729,8 @@ TABLE_OWNER: dict[str, str] = {
     # results
     "session_results": "results", "qualifying_session_results": "results",
     "race_session_results": "results", "driver_standings_snapshots": "results",
-    "round_standings_posts": "results", "called_off_notes": "results",
-    "classification_posts": "results",
+    "session_results_posts": "results", "round_standings_posts": "results",
+    "called_off_notes": "results", "classification_posts": "results",
     "team_standings_snapshots": "results", "round_submission_channels": "results",
     "config_choices": "results",
     "round_amend_channels": "results", "resubmission_drafts": "results",

@@ -418,16 +418,16 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     alone whatever `public` says, one follow-up listing the notice, grouped as it came, under "Image
     notices", labelled as the log line names the picture (`lineup — Division 1`) and linked to the
     log channel's message holding it
-    (image spec, Lineup; Constitution XIV.4: no notice in a channel the drivers read). Where
+    ([IMG-LIN-028]; Constitution XIV.4: no notice in a channel the drivers read). Where
     Division 2 is then refused (the template is missing a field), no picture is sent, and the
     manager is told the refusal and, seen by them alone, the notice already logged, linked. Asked
     for publicly, the channel is shown neither: the public acknowledgement is deleted before
     anything is sent, and the refusal and then the notice are each seen by the manager alone
-    (Constitution XIV.4; image spec, Errors); where Discord refuses to delete the acknowledgement,
+    (Constitution XIV.4; [IMG-LIN-029]); where Discord refuses to delete the acknowledgement,
     the channel is shown one line naming no problem ("⛔ The lineup could not be shown.") and the
     manager is still told the refusal and the notice privately. Where
     the log channel would not take the notice, which costs the link and nothing else
-    (Constitution XIV.4; image spec, Errors), the picture is still sent privately and the
+    (Constitution XIV.4; [IMG-PST-026]), the picture is still sent privately and the
     follow-up still lists the notice under its label, with no link."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")

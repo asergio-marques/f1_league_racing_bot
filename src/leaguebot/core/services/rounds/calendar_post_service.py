@@ -442,7 +442,7 @@ def _fallen_back_to_text_line(
 
 def _drawn_as(division_name: str, season_number: int | None) -> str:
     """What the calendar's log line, and the reply listing its notices, call the picture: the
-    season and the division it is of (image spec, render notices), the season left out only where
+    season and the division it is of [IMG-PST-022], the season left out only where
     its number is unknown."""
     season = f"Season {season_number} " if season_number is not None else ""
     return f"calendar — {season}{division_name}"

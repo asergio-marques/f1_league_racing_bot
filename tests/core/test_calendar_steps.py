@@ -543,7 +543,7 @@ async def test_a_drawn_calendar_s_notices_reach_the_log_once_in_its_posting_job(
     handed it back, never bulleted again, which the posting job carries among its own lines (Constitution XIV.4; the owner's
     decision on #288: code inside a job never calls `post_log`). The admin's reply ends in one
     "Image notices" section listing the grouped notice under `calendar — Season 3 Pro`, linked to that
-    message (image spec, Calendar)."""
+    message [IMG-PST-025]."""
     from tests.support.change_queue import queued_log_lines
 
     league = await ongoing_league(tmp_path, images=True)
@@ -578,7 +578,7 @@ async def test_a_refused_calendar_s_notices_reach_the_log_once_when_it_is_retrie
     naming the calendar, season 3 and Pro and carrying the notice grouped as the drawing handed it
     back, never lost with the refused try. The admin's reply,
     after the Retry, still lists the notice under `calendar — Season 3 Pro`, linked to that
-    message (image spec, Calendar)."""
+    message [IMG-PST-025]."""
     from tests.support.change_queue import queued_log_lines
 
     league = await ongoing_league(tmp_path, images=True)
@@ -653,7 +653,7 @@ async def test_a_calendar_the_league_does_not_draw_is_posted_as_text_with_no_lin
 ], ids=["season known", "season unknown"])
 def test_the_calendar_is_named_by_its_season_and_division(season_number, drawn):
     """Pro's calendar of season 3 is named, in its notices' log line and the reply listing them,
-    by its season and its division (image spec, render notices); where the season's number is
+    by its season and its division [IMG-PST-022]; where the season's number is
     unknown, it is left out."""
     from leaguebot.core.services.rounds.calendar_post_service import _drawn_as
 

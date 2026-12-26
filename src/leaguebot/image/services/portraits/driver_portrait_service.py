@@ -1,8 +1,8 @@
 """Obtaining a driver's portrait from the server profile picture of their Discord account.
 
 The lineup already keys a portrait on the driver's Discord user ID and looks for it in the
-configured driver image directory (see the image module specification, "Lineup image
-generation"). This service is what puts a file there.
+configured driver image directory [IMG-ART-005].
+This service is what puts a file there.
 
 Four engineering decisions live here rather than in a specification, because a league
 experiences none of them:
@@ -535,7 +535,7 @@ async def refresh_before_render(
 
     *obtain_missing* obtains a portrait for each member who has **none**, whichever update
     trigger the league chose. Only the placements review sets it, through the lineup it draws
-    (image specification, "The drawing of placements under review"). A member who already has
+    [IMG-PLR-010]. A member who already has
     a portrait is left to the trigger: where the league updates before every render this
     brings them all up to date as any render does, and where it updates daily it touches
     only the missing. ``use_pfp`` still governs: a league not taking portraits from Discord
@@ -607,7 +607,7 @@ async def refresh_before_render(
         # Beneath this lie reads of the database and the directory, either of which can
         # raise. The lineup render would turn that into a drawing refused, and at the
         # placements review a refused drawing withholds the approve button — which the
-        # obtaining of a portrait must never do (image specification, decided 2026-09-23).
+        # obtaining of a portrait must never do [IMG-PLR-011].
         log.warning("driver portraits: the pre-render refresh failed", exc_info=True)
         return 0
 

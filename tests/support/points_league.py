@@ -47,6 +47,7 @@ from tests.support.change_queue import (
     tier_member,
 )
 from tests.support.review_league import AttendanceDouble, channel
+from tests.support.session_posts import record_session_post
 from tests.support.settings_league import record_followups, said
 from tests.support.teams import seed_team_instances
 from tests.support.undecorate import undecorate
@@ -292,11 +293,14 @@ async def make_db(tmp_path: Any, *, attendance: bool, staged: dict[int, int],
             for number, _status in raced:
                 await db.execute(
                     "INSERT INTO session_results (id, round_id, division_id, session_type, "
-                    "status, config_name, results_message_id, results_message_ids) "
-                    "VALUES (?, ?, ?, 'FEATURE_RACE', 'ACTIVE', ?, ?, ?)",
+                    "status, config_name) VALUES (?, ?, ?, 'FEATURE_RACE', 'ACTIVE', ?)",
                     (session_id(division_id, number), round_id(division_id, number),
-                     division_id, CONFIG, old_results(division_id, number),
-                     f"[{old_results(division_id, number)}]"),
+                     division_id, CONFIG),
+                )
+                await record_session_post(
+                    db, round_id(division_id, number), division_id, "FEATURE_RACE",
+                    old_results(division_id, number),
+                    message_ids=[old_results(division_id, number)],
                 )
                 for position, (profile, driver, points) in enumerate(
                     ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,

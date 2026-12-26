@@ -29,6 +29,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
+from tests.support.session_posts import record_session_post
 
 SERVER_ID = 12508
 SEASON_ID = 1
@@ -96,10 +97,14 @@ async def _make_db(
                 for session_type, sr_status, message_id in sessions:
                     await db.execute(
                         "INSERT INTO session_results (round_id, division_id, "
-                        "session_type, status, config_name, results_message_id) "
-                        "VALUES (?, ?, ?, ?, 'Standard', ?)",
-                        (number, DIVISION_ID, session_type, sr_status, message_id),
+                        "session_type, status, config_name) "
+                        "VALUES (?, ?, ?, ?, 'Standard')",
+                        (number, DIVISION_ID, session_type, sr_status),
                     )
+                    if message_id is not None:
+                        await record_session_post(
+                            db, number, DIVISION_ID, session_type, message_id
+                        )
         await db.commit()
     return db_path
 

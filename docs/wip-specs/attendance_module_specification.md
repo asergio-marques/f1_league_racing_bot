@@ -552,7 +552,7 @@
 - [ATT-SHT-005] Drivers shall be listed from most attendance points to least.
 - [ATT-SHT-006] Drivers level on points shall be ordered by team, then by name, then by their Discord user ID,
   - [ATT-SHT-007] teams standing in alphabetical order, whatever their capitals, with the Reserve team after them and drivers who hold no seat after that.
-- [ATT-SHT-008] Wherever the sheet orders drivers by name, it shall order them by the name the pictures draw for them, so that the text and the picture agree. A driver the server does not show, a test driver or one who has left, shall be ordered by the name the bot holds for them.
+- [ATT-SHT-008] Wherever the sheet orders drivers by name, it shall order them by the name the pictures draw for them [IMG-SHW-005], so that the text and the picture agree. A driver the server does not show, a test driver or one who has left, shall be ordered by the name the bot holds for them.
 
 ### The marks
 - [ATT-SHT-009] The sheet shall mark every driver against whom a sanction still stands, by its kind, on every sheet of the division, the final sheet included. The mark is "Moved to Reserve" or "Sacked".
@@ -693,7 +693,7 @@
   - [ATT-SYN-011] Rounds before the one given shall be left alone.
   - [ATT-SYN-012] The sanctions shall be judged as [ATT-SAN-010] has it. A sync given the division's last round applies none.
 - [ATT-SYN-013] It shall then post, each a job of its own: the heading over the sanctions applied; the announcement of each; each lineup a sanction touched; the sheet of the latest of those rounds; and the sheet of each other division a sack reached.
-  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel.
+  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel [IMG-BAN-014].
   - [ATT-SYN-015] Any of them that Discord refuses shall stop the queue.
   - [ATT-SYN-016] Once the save is made, a stop, a restart or a Retry shall finish the posts and never repeat the save.
 - [ATT-SYN-017] It shall be safe to run again: a sanction already applied shall be neither applied nor announced a second time.

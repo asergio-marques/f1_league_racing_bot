@@ -339,7 +339,7 @@ class ConfigCommands(ImageSubgroup):
         # already expired the token (404 Unknown interaction) with the toggle written.
         await interaction.response.defer(ephemeral=True)
 
-        # The flip is resolved here, from the state read now (image specification, Configuration):
+        # The flip is resolved here, from the state read now [IMG-SET-003]:
         # the change asked is the state opposite the one the member saw. Switching *off* is always
         # allowed, even while the module is off: the output reverts to text. Switching *on* needs
         # the module on, and is refused while the drawings behind it are unusable or a channel it

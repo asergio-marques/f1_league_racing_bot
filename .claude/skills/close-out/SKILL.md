@@ -54,18 +54,21 @@ simply removed when no asset is found. That is the failure this skill exists to 
 level where a rule has parts. Present tense for what holds, future for what the bot does.
 
 **State the decision, not the reasoning.** The specs record what was decided. Cut the why,
-even where a nearby section keeps it — the Lineup section of the image spec models the
-opposite and is not the pattern to follow. A short clause of justification is fine where a
+even where a nearby section keeps it. A short clause of justification is fine where a
 reader would otherwise think the rule a mistake; a paragraph is not.
 
-**Pitch it like the attendance or results spec, not the image one.** Those two are the register to aim for: declarative bullets, nested one level, a section per job. The image module spec is far longer and more granular than a wip-spec needs to be — treat it as an outlier rather than the standard to match.
+**Pitch it at what a league experiences:** declarative bullets, nested one level, a section per job.
+The image module spec is the longest because a template is authored from it; its field tables are its
+own and no pattern for another spec.
 
 **Put it where it belongs.** These documents have a shape; follow it rather than appending.
-The image module spec runs: `## Configuration`, `## Conventions of every graphic`, then one
-`## X image generation` per type, each with `### Resolution of the data to be placed`,
-`### Handling of mismatches between X and template`, `### Generation and posting`,
-`### Test data`. A rule that holds for every graphic goes in Conventions, once — not
-repeated into each type.
+The image module spec runs from the general to the particular: the outputs and the settings, what the
+reviews report, then `## Templates`, `## Text`, `## Artwork`, `## What a picture shows`,
+`## Posting a picture` and `## Previews`, then one `## X image generation` per kind of picture, with
+its field table, what is drawn, when it is posted, when it cannot be drawn and its preview. A rule
+that holds for every picture goes in a general section, once, and is cited by its ID from the rest.
+Every rule carries a permanent ID, `[IMG-<section>-NNN]`: a new rule takes the next free number of its
+section, and no number is reused or moved.
 
 **Edit it when it is wrong.** Building against a wip-spec is licence to correct it, not
 only to report the gap. If implementation showed a rule to be wrong, incomplete, or missing

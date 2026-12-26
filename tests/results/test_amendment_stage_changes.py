@@ -63,6 +63,7 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.season_league import picker_rows, plant_picker
+from tests.support.session_posts import record_session_post
 from tests.support.review_league import (
     attendance_after_review_of,
     AMEND_CHANNEL,
@@ -1042,7 +1043,7 @@ async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_noti
     told round 3 of Pro is amended, Alex named, and the channels rebuilt, and the line ends in one
     "Image notices" section listing the picture under the name its log line gives it, linked to
     the log channel's message holding it, and the notice beneath, once (owner decision
-    2026-11-24; image spec, Errors and the rejection of input, #550; issues #635, #705)."""
+    2026-11-24; [IMG-PST-025], #550; issues #635, #705)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn
 
@@ -1120,10 +1121,12 @@ async def _seed_round(
         )
         session = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', ?, 'Standard', ?, ?)",
-            (round_id, DIVISION_ID, "CANCELLED" if status == "CANCELLED" else "ACTIVE",
-             OLD_ROUND_RESULTS[round_id], json.dumps([OLD_ROUND_RESULTS[round_id]])),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', ?, 'Standard')",
+            (round_id, DIVISION_ID, "CANCELLED" if status == "CANCELLED" else "ACTIVE"),
+        )
+        await record_session_post(
+            db, round_id, DIVISION_ID, "FEATURE_RACE", OLD_ROUND_RESULTS[round_id],
+            message_ids=[OLD_ROUND_RESULTS[round_id]],
         )
         results: dict[int, int] = {}
         for position, driver in enumerate((LIAM, MARCO), start=1):
@@ -1331,7 +1334,7 @@ ROUND_4_HEADING = "**Season 1 Pro Round 4**"
 
 
 async def test_each_round_s_verdicts_are_announced_again_under_one_heading_of_its_own(tmp_path):
-    """Image spec, verdict banner: "One banner is posted per approval", naming its round, and a
+    """[IMG-BAN-008, IMG-BAN-005]: one heading is posted for each approval, naming its round, and a
     batch of verdicts is headed however the league is configured. In the rebuild, round 3's
     reports and its upheld correction sit under one heading for round 3, and round 4's report
     under one for round 4. The headings the rebuild posts are new, so the take-down of the
@@ -1579,7 +1582,7 @@ async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
 
 
 async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
-    """[RES-AMD-084]; image specification, verdict banner. A sanction card goes beneath the
+    """[RES-AMD-084, IMG-BAN-013]. A sanction card goes beneath the
     banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is
     amended in a division already at round 5, whose report for Marco stands under round 5's old
     banner. The rebuild carries the totals to round 5, where Marco is over a threshold. It announces
@@ -1620,7 +1623,7 @@ FIFTH_CARD = 8986
 async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_raises_its_own(
     tmp_path,
 ):
-    """Image spec, verdict banner: after an amendment, a sanction card falling due at a round the
+    """[IMG-BAN-013]: after an amendment, a sanction card falling due at a round the
     rebuild posted no banner for raises one of its own, so that it never reads as belonging to an
     earlier round. Round 3 is amended, its reports (Liam's and Marco's) announced again under a new
     round 3 heading. Round 5 is the division's latest round, with no verdict of its own: its old

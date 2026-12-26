@@ -182,8 +182,7 @@ async def test_every_aspect_gate_lets_a_switch_nobody_signed_up_for_through(aspe
 async def test_a_drawn_lineup_leaves_out_a_driver_not_yet_confirmed(db_path, monkeypatch, draw):
     """Pro, in a season being raced, seats Zara (placement confirmed), Yuri (placed mid-season and
     not yet confirmed) and a third seat with no placement. Pro's lineup is drawn, as the lineup of
-    record and as `/team lineup`'s output alike: Zara is drawn, Yuri is not (image spec, "A driver
-    whose placement is not yet committed shall not be drawn")."""
+    record and as `/team lineup`'s output alike: Zara is drawn, Yuri is not [IMG-LIN-003]."""
     from leaguebot.image.utils.svg_document import load_svg
 
     _portraits_spied(monkeypatch)
@@ -259,8 +258,8 @@ async def test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_chann
     command, as every entry does, then the lineup and the division and the notices grouped by kind,
     and never to the lineup channel (Constitution XIV.4, "reported in one message"; Constitution V).
     The same grouped notices come back for the command's reply.
-    It hands back the link to that message, for the command's reply to point to (image spec,
-    Lineup); where the log channel would not take it, and no message was posted, it hands back
+    It hands back the link to that message, for the command's reply to point to [IMG-LIN-028];
+    where the log channel would not take it, and no message was posted, it hands back
     no link."""
     _portraits_spied(monkeypatch)
     guild, channel, _ = _guild()

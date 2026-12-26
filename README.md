@@ -78,16 +78,27 @@ python -m leaguebot
 Run it from the repository's root, with the virtualenv active: a relative `DB_PATH` is read from
 the folder the bot is started in.
 
+**Upgrading before v1.0.0.** Until `v1.0.0`, a release that changes the database's layout needs
+the database created anew: the league's records are lost, and no backup saved before that release
+can be restored. `v0.5.0` and `v0.5.1` are both such releases, and this will recur until `v1.0.0`
+is released. Upgrade across such a release with no signups open and no season racing. To create the
+database anew, stop the bot and, before the first start, delete `bot.db` (or the file `DB_PATH`
+names), any `-wal` and `-shm` files beside it, and the scheduler's job store (`scheduler.db` beside
+it, or the file `SCHEDULER_DB_PATH` names).
+
+**Upgrading to v0.5.1.** Create the database anew, as above, before the first start. The bot does
+not refuse a `v0.5.0` database: it starts without a warning, and the first results table it goes to
+post stops the change queue.
+
 **Upgrading to v0.5.0.** The bot became an installed package in v0.5.0. After updating to it, run
 `pip install -e .` once in the virtualenv, and start the bot with `python -m leaguebot` rather
 than `python src/bot.py`, changing a service's start command to match. Timed work saved by an
 earlier version cannot be carried over, because each job names the code it runs by where that code
-used to be. Upgrade with no signups open and no season racing, and delete the scheduler's job store
-(`scheduler.db` beside `DB_PATH`, or the file `SCHEDULER_DB_PATH` names) before the first start:
-the bot re-arms its standing jobs, such as a signup's close time and the daily portrait refresh, as
-it starts. A job store left in place holds jobs the bot can no longer run, and one of them can stop
-the start from finishing. For the same reason, do not restore a backup saved before v0.5.0: it
-brings the old job store back with it.
+used to be. Upgrade with no signups open and no season racing, and create the database anew, as
+above, before the first start: that deletes the scheduler's job store with it. A job store left in
+place holds jobs the bot can no longer run, and one of them can stop the start from finishing. For
+the same reason, do not restore a backup saved before v0.5.0: it brings the old job store back with
+it.
 
 On first run the bot creates **two** database files and applies all schema migrations
 automatically:
@@ -127,14 +138,10 @@ cp bot.db bot.db-wal bot.db-shm  /your/backup/location/   # -wal/-shm may not ex
 Back both up in the same run, so the pair comes from one moment. Each `.backup` archive is
 self-contained and can be restored by copying it back into place under the original name.
 
-> **Upgrading from v0.4.0 or earlier.** The scheduler used to keep its jobs inside
-> `bot.db`. On the first start after upgrading it begins with an empty `scheduler.db`, and
-> the old jobs are **not** carried across — a season already under way therefore loses its
-> pending weather phases, RSVP notices and result submissions. A season cannot be approved again
-> once it is under way, but `/round rearm` and `/season rearm` arm what a round still owes again,
-> which is the remedy where an upgrade has to be made mid-season. Upgrading between seasons is still
-> kinder, with nothing to do. The abandoned `apscheduler_jobs` table is left inside `bot.db`, unread; drop it or
-> leave it as you prefer.
+> **Upgrading from v0.4.0 or earlier.** No season can go on after the upgrade. The bot refuses to
+> start on a database from `v0.4.0` or earlier, so the database is
+> [created anew](#3-run-the-bot): the league's records, and the weather phases, RSVP notices and
+> result submissions its seasons had scheduled, are not carried across. Upgrade between seasons.
 
 ---
 
@@ -2663,7 +2670,7 @@ The image module posts bot output as generated PNGs instead of text, by filling 
 
 Flips that aspect between a generated image and the text the bot has always posted. All nine start disabled the first time the module is switched on; switching it on again keeps each as you left it. It is a **toggle**: run it on an aspect that is off and it comes on, run it again and it goes back to text.
 
-**Switching one on checks its drawings first.** If any drawing that aspect needs is missing or unusable, the command is **refused** — it names each fault, and the aspect stays off. That is deliberate: an aspect switched on over a broken drawing posts nothing at all where your drivers would otherwise have read text, and it withholds your season's approval besides. Switching an aspect **off** is never refused, whatever state its drawings are in: text needs no drawing, so you can always retreat to it.
+**Switching one on checks its drawings first.** If any drawing that aspect needs is missing or unusable, the command is **refused** — it names each fault, and the aspect stays off. That is deliberate: an aspect switched on over a broken drawing posts text where your league expects a picture, and it withholds your season's approval besides. Switching an aspect **off** is never refused, whatever state its drawings are in: text needs no drawing, so you can always retreat to it.
 
 **Switching one on checks its channels too.** Every channel the output posts to that is set must be on the server and give the bot every permission its use needs there, Attach Files included, counting the output as a picture: the division's lineup channel for the lineup, its calendar channel for the calendar, the bot command channel for both of those, and each other output's channels as its module's commands set out. Where one is gone or lacks a permission the command is **refused** — *"⛔ **Lineup** image output was **not** switched on — channels it posts to cannot take it:"* — with a line for each channel naming it, what it serves and what it lacks (*"no longer on the server"* where it is gone), and saying to give the bot those permissions or set those channels again, then run `/images config toggle` again. The output is still posted as text, and a channel an output left as text posts to is never judged. The channels of a module that is off, of a cancelled division and of a finished season are passed over. Where the bot cannot tell, nothing changes and the reply says to run the command again.
 
@@ -2714,7 +2721,7 @@ The choice names above are exactly the names `/images config view` and `/season 
 > completion, one that cannot be posted stops the queue until it is retried, and once discarded is
 > named in your reply; a completion over a discarded one reads `Incomplete`.
 >
-> With `calendar` on (and the images module enabled), a division's calendar is posted as a generated image at season approval, by `/division calendar-sync` and when a round is amended or cancelled, and `/season placements-review` shows you that image in place of its text calendar. With it off, the calendar is posted as text exactly as it always has been. If a calendar cannot be drawn — a template missing a field, a track with no image and no fallback — that division falls back to the text and you are told why in the log channel, with what puts it right: fix the calendar template, then run `/division calendar-sync` while the season is still being raced, or, where the fault is in the bot or Inkscape is not installed, what is set out below for them. The other divisions are still posted as images. A calendar drawn with notices is named in the reply of the command that drew it — season approval, `/division calendar-sync`, `/round amend` and the cancellations that repost it — under **⚠️ Image notices**, with a *see them in the log* link.
+> With `calendar` on (and the images module enabled), a division's calendar is posted as a generated image at season approval, by `/division calendar-sync` and when a round is amended or cancelled, and `/season placements-review` shows you that image in place of its text calendar. With it off, the calendar is posted as text exactly as it always has been. If a calendar cannot be drawn — a template missing a field, a track with no image and no fallback — that division falls back to the text and you are told why in the log channel, with what puts it right (`/division calendar-sync` is the exception: it is refused with the reason, posts nothing, and leaves the calendar already posted where it is): fix the calendar template, then run `/division calendar-sync` while the season is still being raced, or, where the fault is in the bot or Inkscape is not installed, what is set out below for them. The other divisions are still posted as images. A calendar drawn with notices is named in the reply of the command that drew it — season approval, `/division calendar-sync`, `/round amend` and the cancellations that repost it — under **⚠️ Image notices**, with a *see them in the log* link.
 >
 > With `lineup` on, a division's lineup channel carries a drawn graphic instead of the text embed, redrawn on every occasion the text was redrawn before: season approval, a driver being assigned, unassigned or sacked, and the attendance module's auto-reserve and auto-sack. `/team lineup` answers with the graphic too — its notices going to the log channel once per division, opening with you and the command, and told to you, privately, under **⚠️ Image notices** with a *see them in the log* link, whether or not you asked for the lineup `public`: the picture's post carries nothing but the picture, and a drawing that fails gets the standard failure reply — and `/season placements-review` shows it *in place of* its text, so what you judge before approving is what your league will receive. The reserve distribution the attendance module does at each RSVP deadline does **not** redraw it — the graphic shows who is in which team for the season, not who is on the grid for one round.
 >
@@ -2905,7 +2912,7 @@ Giving a template the filename it already holds changes nothing: the reply says 
 
 > **A line ruled down the rows is shortened with the picture.** The separators between the round columns of a standings grid or an attendance sheet run past every crop point by design. Draw one to stop where you want it on a full-size picture — just above the caption band, say — and the bot brings its lower end up by exactly what the cut removed, so it stops in the same place on a short one. It works on a line, a rectangle, or a path drawing one straight vertical rule, wherever your editor put it — inside a positioned group is fine. What is left alone: anything inside `footer_group`, which moves as a whole; a shape you have scaled or rotated; and a path drawing more than that one rule, which the bot will not guess at.
 >
-> Both are entirely optional and go together: declare neither and your file is drawn at its full height exactly as it always was. The five shipped templates declare both. The calendar is the exception — it has always required a crop point per round.
+> Both are entirely optional and go together: declare neither and your file is drawn at its full height exactly as it always was. The six shipped templates that draw rows (the lineup, both results, both standings and the attendance sheet) declare both. The calendar is the exception — it has always required a crop point per round.
 
 > **The calendar needs a cancellation overlay on every round.** Give each round a `round_<x>_cancelled` element — a group or a shape drawn over that round, last in its group so it lies on top, and inside the round's own space, above its crop point. The bot leaves it on a cancelled round and removes it from every other, so draw it as you want a called-off round to look: the shipped calendar lays an almost opaque panel over the card with **CANCELLED** across it. It is **required**: a calendar drawing missing it for any round is refused, so a drawing of your own from before this change needs one added before the bot will accept it again. **Where you draw it is checked as well** — after the round's other fields, inside `round_<x>_group`, above that round's crop point, and big enough and near enough to cover the round. Copying one overlay into every round without moving it is refused by name.
 
@@ -2991,7 +2998,7 @@ The subcommands in the table above exist for the league that wants its files som
 
 Your own file always wins where you supply one — this only ever fills a gap. Country flags, circuit maps, team badges, portraits and division logos are **not** covered by any of this: they are yours, and a missing one draws the placeholder. Replace the reserved artwork freely; keep the filenames. See [resources/README.md](resources/README.md) for the naming rule and the shape each class is drawn at.
 
-> **The bot's own artwork has a fixed shape, and yours need not match it.** What ships is drawn at 3:2 for flags and square for everything else. If you re-shape a class in your templates — see *The shape of a picture is yours to choose* below — the packaged files keep their own shape and are stretched wherever they stand in for something you have not drawn. The bot says so once per graphic, naming both shapes. Drawing your own file for that class is what stops it.
+> **The bot's own artwork has a fixed shape, and yours need not match it.** What ships is drawn at 3:2 for flags and square for everything else. If you re-shape a class in your templates — see *The shape of a picture is yours to choose* below — the packaged files keep their own shape and are drawn whole, their edge colour carried across the room left over, wherever they stand in for something you have not drawn. The bot says so once per graphic, naming both shapes. Drawing your own file for that class is what stops it.
 
 **A division can carry its own logo, and nothing draws one until you ask.** `division-logo-directory` is the one artwork class no template the bot ships uses at all. To turn it on, add an image node with the id `division_logo` to a template of your own — anywhere on the canvas, at any size — and put one SVG per division in `resources/league/division-logos`, named for the division the same way every other file is named for its value: `Division 1` looks for `division_1.svg`. Every one of the sixteen kinds of graphic can carry one, so a league can brand its calendar and its standings differently, or brand nothing.
 
@@ -3030,9 +3037,9 @@ Either keep the literal on the element —
 <text class="colour-fill-ink">Driver Name</text>
 ```
 
-The second form states each colour once rather than on every element that uses it, which is how the drawings shipped in `resources/league/templates` do it. Both draw identically in Inkscape and both are overridden the same way.
+The second form states each colour once rather than on every element that uses it. No drawing shipped with the bot marks a slot. Both draw identically in Inkscape and both are overridden the same way.
 
-> **Once it is on, every slot needs a colour for every division.** A slot left unset for any division is reported by `/images config view` and by `/season placements-review`, stops the affected graphics posting, and refuses the approval of a season — the same way a lineup template that cannot draw does. Set the colour explicitly even where you want the tier drawn in the colour the template already carries; there is deliberately no command to clear one back to the default.
+> **Once it is on, every slot needs a colour for every division.** A slot left unset for any division is reported by `/images config view` and by `/season placements-review`, is drawn in the colour the template itself carries, and refuses the approval of a season — the same way a lineup template that cannot draw does. Set the colour explicitly even where you want the tier drawn in the colour the template already carries; there is deliberately no command to clear one back to the default.
 
 > **A colour is remembered by the division's *name*.** `Division 1` and `division_1` are the same tier, so your palette survives a new season — but renaming a division loses its colours, exactly as it loses its logo.
 
@@ -3190,11 +3197,11 @@ A report too long for one message arrives in parts, each beginning at a section 
 
 **Every fault names the command that fixes it.** A broken drawing names `/images template …` for *that* drawing, not for its group. A bad artwork folder names the `/images config …-directory` command that sets it. A source module that is off names `/module enable module_name:…`. The one exception is a missing rasteriser: no command of yours installs it, so the line says to ask whoever runs the bot rather than sending you after a command that will not help.
 
-> **Written for you, not for a developer.** Both this report and `/season placements-review` say what is wrong in terms of your drawings and your folders — no field ids, no file paths, no layer numbers. The exact fault goes to the bot's log, where whoever runs the bot can read it. Naming a template file with an `/images template …` command is the exception: that reply *does* name the field or the path, because you are looking at that one file at the moment you can fix it.
+> **Written for you, not for a developer.** Both this report and `/season placements-review` say what is wrong in terms of your drawings and your folders, with no field ids. Both do print the folders you set, that being your own configuration read back, and how deeply the templates were checked. The exact fault goes to the bot's log, where whoever runs the bot can read it. Naming a template file with an `/images template …` command is the exception: that reply *does* name the field or the path, because you are looking at that one file at the moment you can fix it.
 
-The report also states **how deeply templates were checked**. Layer 1 — the file resolves, parses as SVG, and declares a canvas — applies to all sixteen. Layer 2 checks that a template carries every field its image needs, and that it carries no field belonging to a different image type. Layer 3 checks that every wrapped field can actually be laid out: its rectangle exists, declares a width and a height, and the field has a line height. All three now apply to all sixteen types, the last of their field sets having been specified. A fourth layer — a trial render — is not yet in force and is reported as *not applied* rather than as passed. The report never claims a template was verified more deeply than it was.
+The report also states **how deeply templates were checked**. Layer 1 — the file resolves, parses as SVG, and declares a canvas — applies to all sixteen. Layer 2 checks that a template carries every field its image needs, and that it carries no field belonging to a different image type. Layer 3 checks that every wrapped field can actually be laid out: its rectangle exists, declares a width, and a height unless the field sets `max-lines`, and the field has a line height. All three now apply to all sixteen types, the last of their field sets having been specified. A fourth layer — a trial render — is not yet in force and is reported as *not applied* rather than as passed. The report never claims a template was verified more deeply than it was.
 
-The same summary is appended to `/season placements-review`, which additionally names each template that would block approval. **Pressing Approve refuses** while any of them is unusable — the review is where you see the problem, the approval is where the season stops.
+The same summary is appended to `/season placements-review`, which additionally names each template that would block approval. **The review withholds its Approve button** while any of them is unusable, and a button already standing when one breaks refuses when pressed.
 
 #### `/images test` — Preview a kind against your own league
 *Access: League manager*
@@ -3252,11 +3259,11 @@ Seven of the twelve draw no team and no driver — `calendar`, `rsvp`, `verdict-
 | Your server has no season at all | all twelve |
 | The division holds no configured round | `calendar` |
 | The division holds no round of that number | the ten that take one |
-| The division holds no team beyond Reserve | `lineup`, `results`, `standings`, `attendance` |
+| The division holds no team beyond Reserve | `lineup`, `results`, `standings`, `attendance`, `verdict` |
 | The round is a mystery round | `weather-p1`, `weather-p2`, `weather-p3` |
 | The round is **not** a mystery round | `weather-mystery` |
 
-**What the preview tells you it had to make do with.** A picture the bot could still draw, but not exactly as your templates and artwork asked, comes back with a **notices** block beneath it — a font it had to substitute, a text it had to shorten, a value it had no picture for. The notices are grouped by kind, each kind headed in plain words (*Font substituted*, *Text set smaller*, *Artwork not supplied by the league*, *Packaged artwork stretched*, *Field left empty*, *Crop point off the canvas*, *Tier colours not applied*), and repetitions are counted rather than listed, so twenty drivers all missing the same marker read as one line and not twenty; a notice standing alone names its field. A preview that draws several pictures says which each notice was met in. The same block is written to your log channel, opening with you and the preview's command, and the reply links to it so you can go back to it later.
+**What the preview tells you it had to make do with.** A picture the bot could still draw, but not exactly as your templates and artwork asked, comes back with a **notices** block beneath it — a font it had to substitute, a text it had to set smaller, a value it had no picture for. The notices are grouped by kind, each kind headed in plain words (*Font substituted*, *Text set smaller*, *Artwork not supplied by the league*, *Packaged artwork stretched*, *Field left empty*, *Crop point off the canvas*, *Tier colours not applied*), and repetitions are counted rather than listed, so twenty drivers all missing the same marker read as one line and not twenty; a notice standing alone names its field. A preview that draws several pictures says which each notice was met in. The same block is written to your log channel, opening with you and the preview's command, and the reply links to it so you can go back to it later.
 
 > A real posting writes them to the **log channel** — never to the channel your drivers are reading — so a picture that fell back to a placeholder never announces it to the league. The command that triggered the posting lists them in its own reply as well, as `/images test` does.
 

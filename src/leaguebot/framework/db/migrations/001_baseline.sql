@@ -206,7 +206,21 @@ CREATE TABLE session_results (
     config_name        TEXT,
     submitted_by       INTEGER,
     submitted_at       TEXT,
-    results_message_id INTEGER, fl_driver_override INTEGER,
+    fl_driver_override INTEGER,
+    UNIQUE (round_id, session_type)
+);
+
+-- session_results_posts: where a session's results table, or its cancelled line, stands, one row
+-- for each session of a round that has something posted. The ids sit here, not on a
+-- session_results row, because a resubmission deletes those rows and writes them again; hence no
+-- key to session_results, so that the record outlives the row.
+CREATE TABLE session_results_posts (
+    round_id     INTEGER NOT NULL
+                     REFERENCES rounds(id),
+    division_id  INTEGER NOT NULL
+                     REFERENCES divisions(id),
+    session_type TEXT    NOT NULL,
+    results_message_id INTEGER NOT NULL,
     -- results_message_ids: JSON array of *every* message the posting occupies, the
     -- anchor first. A table past 2000 characters is split across consecutive messages,
     -- and deletion takes down exactly the messages named here. NULL where no list was
@@ -217,7 +231,7 @@ CREATE TABLE session_results (
     -- moved afterwards never sends its deletion to the wrong one. NULL where none was recorded;
     -- the present results channel is then taken.
     results_message_channel_id INTEGER,
-    UNIQUE (round_id, session_type)
+    PRIMARY KEY (round_id, session_type)
 );
 
 -- driver_standings_snapshots
@@ -247,12 +261,12 @@ CREATE TABLE round_standings_posts (
     division_id INTEGER NOT NULL
                     REFERENCES divisions(id),
     -- The message carrying each championship, and the chunk list of every message it occupies,
-    -- as session_results' above.
+    -- as session_results_posts' above.
     standings_message_id              INTEGER,
     constructor_standings_message_id  INTEGER,
     standings_message_ids             TEXT,
     constructor_standings_message_ids TEXT,
-    -- The channel each championship was posted in, as session_results' above.
+    -- The channel each championship was posted in, as session_results_posts' above.
     standings_message_channel_id             INTEGER,
     constructor_standings_message_channel_id INTEGER
 );
