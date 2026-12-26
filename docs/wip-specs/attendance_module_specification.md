@@ -679,7 +679,9 @@
 ## Resynchronising attendance
 - [ATT-SYN-001] "attendance sync", a league manager's command, shall recalculate a division's attendance from a round onwards, taking the division's name and the round's number.
 - [ATT-SYN-002] It shall be refused, nothing being changed:
+  - [ATT-SYN-003] where the module is off;
   - [ATT-SYN-004] where the season is not in one of the three ongoing stages;
+  - [ATT-SYN-005] where the division or the round is not found;
   - [ATT-SYN-006] while a round of the division has an amendment of its results open, naming that round and its channel;
   - [ATT-SYN-007] where the round's penalties have not been approved; and
   - [ATT-SYN-008] where a channel the recalculation posts to cannot be used: an attendance channel or a verdicts channel no longer on the server, or lacking a permission the bot needs there.
