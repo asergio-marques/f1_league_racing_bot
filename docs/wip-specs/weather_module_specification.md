@@ -46,6 +46,13 @@
 - [WTH-MOD-036] The placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
 - [WTH-MOD-037] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
 
+## Concepts
+- [WTH-CON-001] Phase - One of the three forecasts of a round. Each is given at its own horizon, and each replaces the one before it.
+- [WTH-CON-002] Horizon - The interval before a round's scheduled start at which a phase is given. The commands and the reviews call it the phase's deadline.
+- [WTH-CON-003] Rain probability (`Rpc`) - The likelihood of rain at a round, from 0 to 1, drawn once in Phase 1 and used by Phases 2 and 3.
+- [WTH-CON-004] Slot type - The character of a session's weather as a whole: rain, mixed or sunny.
+- [WTH-CON-005] Weather slot - A stretch of a session with one weather of its own.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
