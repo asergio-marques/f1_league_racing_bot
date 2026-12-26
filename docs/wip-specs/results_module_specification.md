@@ -62,6 +62,34 @@
 - [RES-MOD-051] Amending mode shall not be switched on while the season is being set up.
 - [RES-MOD-052] Where a line tells a league manager how to finish a repost, it shall name a command they can use: the two sync commands while the season is being raced, and amending the round again once it is in Pending completion.
 
+## Concepts
+- [RES-CON-001] Session - A part of a round for which results are recorded. There are four: Sprint Qualifying, Sprint Race, Feature Qualifying and Feature Race.
+  - [RES-CON-002] On a round that is not a sprint round, Feature Qualifying and Feature Race are named "Qualifying" and "Race". Everything a league reads shall name a session as its round names it, and never by an internal code.
+- [RES-CON-003] Points configuration - A named set of points, giving for each kind of session the points of each finishing position and, for the two races, the points of the fastest lap and the lowest position that may earn them. The name identifies it.
+- [RES-CON-004] League's store - The points configurations the league keeps, belonging to no season.
+- [RES-CON-005] Season's store - The season's own copy of each configuration attached to it, taken when its placements are first confirmed. It is what the season scores by.
+- [RES-CON-006] Staged points - A copy of the season's store, made when amending mode is switched on, in which changes are prepared until they are approved.
+- [RES-CON-007] One configuration is chosen for each session of a round, so that a league may give partial points, as for a race that did not reach half its distance.
+- [RES-CON-008] Lineup - The drivers who held a confirmed seat in the division when the round started, each with the team they held it in, as the core specification's "Rounds" has it.
+- [RES-CON-009] Paste - The message in which a league manager gives the results of one session.
+- [RES-CON-010] Outcome - What became of a driver in a session: classified, did not finish (DNF), did not start (DNS) or disqualified (DSQ).
+- [RES-CON-011] Submission channel - The private channel the bot opens for a round as it starts, in which its results are given and its two reviews worked.
+- [RES-CON-012] First submission - The results of a round given for the first time.
+- [RES-CON-013] Resubmission - The results of a whole round given again, from its penalty review, before that review is approved.
+- [RES-CON-014] Amendment - The correction, by a league admin, of the results of a round already final.
+- [RES-CON-015] Penalty review - The first of a round's two reviews, in which the reports lodged against its results are settled.
+- [RES-CON-016] Appeals review - The second, in which the appeals against those are settled.
+- [RES-CON-017] Sanction - A time penalty, whether seconds added or taken away, or a disqualification.
+- [RES-CON-018] No further action - A finding that an incident was investigated and no penalty follows.
+- [RES-CON-019] Correction - What an appeal decides: a sanction, the lifting of one, or no further action.
+- [RES-CON-020] Verdict - The announcement, in the division's verdicts channel, of one penalty, one correction or one finding of no further action.
+- [RES-CON-021] State of the results - One of three, which every results and standings post names:
+  - [RES-CON-022] **Provisional Results** - every session is in and no sanction is applied.
+  - [RES-CON-023] **Post-Race Penalty Results** - the penalty review is approved.
+  - [RES-CON-024] **Final Results** - the appeals review is approved, and the round is settled.
+- [RES-CON-025] The states the round itself moves through are set out in the core specification.
+- [RES-CON-028] Results shall be kept indefinitely.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
