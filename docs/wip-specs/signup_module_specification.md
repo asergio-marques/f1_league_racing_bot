@@ -365,6 +365,76 @@
   - [SGN-REV-048] The driver's signup channel shall be told, naming the driver, whether the five minutes ran out or the bot restarted, and mentioning the league manager who asked for the changes.
 - [SGN-REV-049] A choice pressed after the request has ended — its five minutes lapsed, another answer chosen, or the signup ended — shall be refused, saying that the correction request has ended, and nothing changed. So shall one left from an earlier request, though a newer request's choices stand.
 
+## Ending a signup
+- [SGN-END-001] A signup under way ends when the driver withdraws, when it lapses, when a league manager rejects or cancels it, when the driver leaves the server, when its channel is deleted, or when the window or the season closes under it. The driver shall then be Not Signed Up.
+  - [SGN-END-002] A driver so left without the former-driver flag is pending deletion, as the core specification's "Leaving the league" sets out, and is not deleted at once.
+- [SGN-END-003] A signup shall be ended once, however many endings of it are asked for. An ending asked for while a different one of the same driver waits shall be judged when its turn comes: carried out where the signup is still under way, and otherwise refused, saying that it has ended, has moved on, or that the driver has none in progress. Only the same ending, asked for again while the first waits, shall be refused as a repeat.
+- [SGN-END-004] A signup shall be marked as ended in the same save as the change of the driver's state, whatever ended it, approval included, so that no driver whose signup has ended is ever told that it lapsed.
+
+### Withdrawing
+- [SGN-END-005] A Cancel Signup button shall be at hand to the driver throughout, on every question and while the signup is reviewed or corrected. It ends the signup.
+- [SGN-END-008] A press after the signup has ended, or been approved, shall be refused, saying so, and nothing posted or changed: a driver who is Unassigned or Assigned keeps their state, seat and roles.
+
+### Lapsing
+- [SGN-END-009] A driver in Pending Signup Completion or Pending Driver Correction who does not answer within 24 hours shall have their signup ended.
+  - [SGN-END-010] The 24 hours run from when the bot shows the question, for every question, the preferred teams a correction goes on to included.
+  - [SGN-END-011] An answer typed before they ran out counts, though it is saved after.
+
+### "signup cancel"
+- [SGN-END-013] "signup cancel" shall end the signup under way of the driver it names, whichever of the four states they are in. A league manager may cancel their own.
+  - [SGN-END-014] It opens a form with one optional reason. Submitting the form ends the signup at once. Closing it does nothing and records nothing.
+  - [SGN-END-016] The driver's signup channel shall be told that the signup was cancelled by the manager, with the reason where one was given.
+  - [SGN-END-017] The driver may press Sign Up again while signups are open.
+- [SGN-END-018] It shall be refused, saying why, and nothing changed:
+  - [SGN-END-019] for a driver with no signup under way;
+  - [SGN-END-020] for a driver already approved, pointing to "driver reject" where they are Unassigned;
+  - [SGN-END-021] while the module is off; and
+  - [SGN-END-022] while a manager who pressed Reject or Request Changes on the signup is still to give the reason, until it is given or lapses.
+    - [SGN-END-023] That is judged when the command is run and when its form is submitted, never when the cancellation comes to run. A Reject pressed after the cancellation is asked for lets it go ahead, and the reason typed then is refused, the signup having moved on.
+- [SGN-END-024] A cancellation that finds the signup approved, or the module off, by the time it runs shall be refused and recorded. The manager shall be told why, and the driver's channel told nothing.
+- [SGN-END-025] Where the driver's signup channel is gone, the signup ends and nothing is posted.
+
+### Leaving the server
+- [SGN-END-026] A driver who leaves the server while their signup is under way shall have it ended and their channel deleted, with no notice and no hold, as soon as the queue reaches it. A stopped queue leaves the channel standing until it clears.
+
+### A signup channel deleted or gone
+- [SGN-END-030] Where a driver's signup channel is deleted while their signup is under way, whether the bot sees it go or finds it gone, their signup shall end, nothing being posted.
+  - [SGN-END-031] The bot shall find it gone when it restarts, or when a review panel is due there, on the signup being submitted or a correction's five minutes lapsing.
+  - [SGN-END-032] A channel deleted after its signup has ended changes nothing.
+  - [SGN-END-033] A driver who has meanwhile withdrawn, left or signed up again, or whose signup channel is another, shall be left alone.
+  - [SGN-END-034] This ending shall not be discarded.
+- [SGN-END-035] Where the league's server cannot be found, or Discord cannot confirm that the channel is gone, no signup shall be ended for it:
+  - [SGN-END-036] a restart ends nothing;
+  - [SGN-END-037] the notice of a correction's lapse stops the league's queue until it is retried; and
+  - [SGN-END-038] the review panel stops the driver's own lane alone.
+
+### The notice and the hold
+- [SGN-END-039] However a signup ends, by approval included, the driver's signup channel shall be told, save where the driver has left the server or the channel is gone.
+- [SGN-END-040] Once the notice is posted, the channel shall be held: the driver can still read it and can no longer type in it, and it shall be deleted 24 hours later.
+- [SGN-END-042] Where Discord refuses the notice, the channel shall be neither locked nor set for deletion until the notice is retried or discarded.
+  - [SGN-END-043] It stops the driver's own lane where a withdrawal, an approval, a rejection or a league manager's cancellation asked for it, and the league's queue where a close of the window, a lapse or a season's end did.
+  - [SGN-END-044] A notice discarded leaves the channel locked and set for deletion without it, and shall be named in the outcome.
+- [SGN-END-045] As the channel is locked, every button and menu the bot left in it shall be taken down: Cancel Signup, the review panel's and a correction's choices.
+- [SGN-END-046] The deletion runs on the driver's own lane. Where Discord refuses it, that lane alone stops, the channel standing until it is retried or discarded.
+
+### Every state and event
+- [SGN-END-048] What becomes of a driver, by the state they are in and what happens, shall be as follows. The rules above govern where more is to be said.
+
+| What happens | Not Signed Up | Pending Signup Completion | Pending Admin Approval | Awaiting Correction Parameter | Pending Driver Correction | Unassigned or Assigned |
+|---|---|---|---|---|---|---|
+| Presses Sign Up | Signup starts | Refused | Refused | Refused | Refused | Refused |
+| Presses Cancel Signup | Refused | Signup ends | Signup ends | Signup ends | Signup ends | Refused |
+| Approve, Request Changes or Reject pressed | Refused | Refused | Carried out | Refused | Refused | Refused |
+| A correction's choice pressed | Refused | Refused | Refused | Carried out | Refused | Refused |
+| "signup cancel" | Refused | Signup ends | Signup ends | Signup ends | Signup ends | Refused |
+| 24 hours without an answer | Nothing | Signup ends | Nothing | Nothing | Signup ends | Nothing |
+| Five minutes without a choice | Nothing | Nothing | Nothing | Back to Pending Admin Approval | Nothing | Nothing |
+| Leaves the server | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Recorded only |
+| Their signup channel is deleted | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Nothing |
+| The window closes | Nothing | Signup ends | Nothing | Nothing | Nothing | Nothing |
+| The season ends | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
+| The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
