@@ -213,7 +213,7 @@ When a driver finishes, the bot posts a **Signup Review** panel in their channel
 
 **Reject** ends it. They are told, with your reason, and are back to Not Signed Up.
 
-Anyone holding the manager role or the league admin role can press these. The driver whose signup it is cannot — they can read the channel, so the buttons check who is pressing. Every refusal of a press, and each press that asks for a reason, is recorded in the log channel.
+Anyone holding the manager role or the league admin role can press these. A driver who is no league manager cannot — they can read the channel, so the buttons check who is pressing. Every refusal of a press, and each press that asks for a reason, is recorded in the log channel.
 
 **Only the latest review panel acts.** A fresh panel is posted after a correction is submitted or its five minutes lapse, and the earlier panel's buttons come off. Where Discord would not take them off, a press on the earlier panel is refused and recorded, with *"This review panel has been replaced by a newer one below. Nothing was changed."*: use the buttons on the panel below it. An approval pressed there before the fresh panel landed, or a reason typed after it, is refused in the same words.
 
@@ -243,7 +243,7 @@ There are no reminders. The bot never chases a driver who has not signed up, and
 /signup close
 ```
 
-If nobody is mid-signup it closes immediately. Otherwise you get a confirmation with **🔒 Close signups** and **Keep it** buttons. It lists everyone still going, each with a link to their signup channel, in two groups:
+If nobody is mid-signup it closes immediately. Otherwise you get a confirmation with **🔒 Close signups** and **Keep it** buttons. It lists the drivers still going, each with a link to their signup channel, in two groups, naming at most ten in each and counting the rest:
 
 - **Drivers still filling in the form** are returned to Not Signed Up by the close, and would have to start again. If you want them in, follow their links and nudge them to finish before you close.
 - **Drivers awaiting your approval or a correction** keep their place. You can still approve, reject or ask them for changes once the window has closed.
