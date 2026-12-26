@@ -312,7 +312,7 @@
 - [SGN-REV-001] Once a signup is submitted, its answers shall be kept as a signup of the season and of the window it came through, images excepted.
 - [SGN-REV-002] A signup awaiting review never lapses, however long the review takes.
 - [SGN-REV-003] Approve, Request Changes and Reject are a league manager's, whether or not the window is still open. A driver who is no league manager shall be refused them, though they can read the channel the buttons stand in.
-  - [SGN-REV-004] Nobody shall approve their own signup, a league admin included. A league manager may ask for changes to their own, or reject it.
+  - [SGN-REV-004] Nobody shall approve, reject or ask for changes to their own signup, a league admin included.
 - [SGN-REV-005] The first decision on a signup stands. Approve, Request Changes or Reject pressed on a signup no longer awaiting review — one decided, being corrected, or ended — shall be refused, saying that it has already been actioned.
 
 ### The review panel
