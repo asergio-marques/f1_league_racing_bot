@@ -454,15 +454,20 @@
 
 ### Who attended
 - [ATT-PTS-001] A driver listed in any session of a round has attended it,
+  - [ATT-PTS-002] whatever the outcome given them: one who did not start, did not finish or was disqualified has attended.
 - [ATT-PTS-003] Attendance shall be recorded, and points charged, in the save that approves the round's penalty review, and not before, so that no driver is sanctioned for having been left out of the results by mistake.
 - [ATT-PTS-004] Three things shall record it again from the round's results, and may set a driver recorded as attending back to absent:
   - [ATT-PTS-005] "attendance sync";
   - [ATT-PTS-006] an amendment of the round's results, a driver it removes from them not having attended; and
+  - [ATT-PTS-007] a penalty changed while the season is being raced.
+- [ATT-PTS-008] A cancelled round shall charge nobody.
+- [ATT-PTS-009] A round that holds no records, its call never having been posted or having been given up, shall charge nobody.
 
 ### Who is charged
 - [ATT-PTS-010] A round shall charge each driver by the seat they held for it, and not by the one they hold now: the seat recorded as their record was opened, taken again as the seats stood at the deadline, and standing from then on.
   - [ATT-PTS-011] A driver in a full-time seat shall be charged as set out below.
   - [ATT-PTS-012] A driver in the Reserve team shall be charged only where they accepted and were placed for the round,
+    - [ATT-PTS-013] and then only the no-show penalty, where they did not race.
   - [ATT-PTS-014] A driver who holds no seat in the division by the deadline shall keep their record and their answers, and shall not be charged.
   - [ATT-PTS-015] A driver full-time at the deadline and moved or sacked before the race shall be charged as full-time.
 - [ATT-PTS-016] Recalculating a round shall charge the same drivers in the same way. One moved to Reserve, sacked or moved out of the division since shall have the round corrected with the rest, their pardons included, and one promoted since shall not be charged for a round they sat out as a reserve.
@@ -478,6 +483,8 @@
 | Tentative or declined | nothing | the absent penalty |
 
 - [ATT-PTS-019] What a pardon waives shall not be charged, as [ATT-PAR-001] has it.
+- [ATT-PTS-020] A round shall never charge less than nothing.
+- [ATT-PTS-021] A round shall be charged at the penalties set when it is scored.
 
 ### Totals
 - [ATT-PTS-022] The total recorded for a round shall be the driver's total as at that round: the points of every earlier round of the division whose penalties have been approved, and that round's own. It is not the season's, so that a figure that looks wrong can be traced round by round.
@@ -488,12 +495,15 @@
 
 ### A total set at a return
 - [ATT-PTS-027] A driver sacked by auto-sack, and seated again in the division the sack came through, shall have their total there set to the lower of what the sheet shows and one less than the auto-sack limit then set.
+  - [ATT-PTS-028] A driver moved to Reserve by auto-reserve, and given a full-time seat again in that division, shall have theirs set in the same way against the auto-reserve limit.
 - [ATT-PTS-029] It shall be set by the placement that seats them again: a confirmation of placements, a seat confirmed at once, or a move into the division.
 - [ATT-PTS-030] The points of every round raced before that placement shall count within that figure and never take the driver past it, whether the round was approved before it or after. A round counts as raced once its moment has passed or its results have begun to be entered.
 - [ATT-PTS-031] Only rounds raced after it shall add to it.
 - [ATT-PTS-032] Recalculating an earlier round shall score the total again within that figure.
 - [ATT-PTS-033] Nothing shall be set for a driver sacked by command, for one seated again in another division only, or where the limit is off at that moment.
+- [ATT-PTS-034] A second return shall never raise a figure set by an earlier one.
 - [ATT-PTS-035] The change shall be recorded in the audit and stated in the placement's log line.
+  - [ATT-PTS-036] It shall post nothing of its own. The next sheet shows it.
 
 <!-- Below: the former text, until every section above is in place. -->
 
