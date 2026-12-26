@@ -955,3 +955,4 @@
   - [RES-TST-003] With the weather module off nothing else opens it.
   - [RES-TST-004] With it on, a round whose moment comes while the bot is running opens at that moment, and one whose moment passed while the bot was down is left to the advance.
   - [RES-TST-005] The advance shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
+  - [RES-TST-006] Once the results are in, the advance moves on to the next step whether or not the round's reviews are approved.
