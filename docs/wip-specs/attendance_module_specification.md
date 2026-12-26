@@ -366,9 +366,9 @@
 - [ATT-CHG-008] Where the last notice is set to 0 the round has none, and only the call and the deadline shall be judged.
 - [ATT-CHG-009] A round moved so far that its call's moment is ahead again shall be allowed even after its last notice has been posted.
 - [ATT-CHG-010] A refusal shall say why, and the remedy:
-  - [ATT-CHG-011] where the last notice's moment has passed, to move the round further out or to shorten the last notice;
-  - [ATT-CHG-012] where the last notice has been posted, to move the round far enough out that its call is still to come, a shorter last notice being no remedy; and
-  - [ATT-CHG-013] where the deadline has passed, to move the round further out or to shorten the deadline.
+  - [ATT-CHG-011] where the last notice's moment has passed, to move the round further out;
+  - [ATT-CHG-012] where the last notice has been posted, to move the round far enough out that its call is still to come; and
+  - [ATT-CHG-013] where the deadline has passed, to move the round further out.
 - [ATT-CHG-014] The confirmation of the amendment shall say whether the call will be posted at once, or posted again at once keeping every answer.
 
 ### The answers and the reserves
