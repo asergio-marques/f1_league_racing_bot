@@ -321,6 +321,79 @@
 - [IMG-POR-033] A lineup shall wait no more than two seconds for portraits. Those that have not arrived by then are left for the next time.
 - [IMG-POR-034] A portrait that cannot be obtained shall not keep the lineup from being drawn. The driver is drawn as if none had been sought, and it is tried again at the next occasion.
 
+## Templates
+- [IMG-TPL-001] A template is an SVG drawing whose fields the bot fills. One template serves every division of the league, naming none of its teams, drivers or tracks.
+- [IMG-TPL-002] A picture shall be drawn at the width and height its template declares, cut only as IMG-TPL-051 and IMG-TPL-054 have it.
+
+### When a template is valid
+- [IMG-TPL-004] A template is valid where:
+  - [IMG-TPL-005] its file is in the template folder and can be read, one that cannot being told apart from one that does not parse;
+  - [IMG-TPL-006] it parses as SVG. One that does not shall be reported as an invalid SVG file, naming the file and what is wrong in it, and never in the parser's own words;
+  - [IMG-TPL-008] it holds every mandatory field of its kind;
+  - [IMG-TPL-009] its collections are numbered as IMG-TPL-038 has it;
+  - [IMG-TPL-011] it holds no field for a circuit map, unless it is the calendar's or the check-in call's;
+  - [IMG-TPL-012] its picture slots keep to the shapes IMG-ART-019 asks; and
+  - [IMG-TPL-013] its text boxes are sound, as IMG-TXT-021 has it.
+- [IMG-TPL-014] It shall be judged when its command names it, when the template folder is changed, when its output is switched on, at the two reviews and their confirmations, and just before each picture is drawn, against the data to be drawn.
+
+### Fields
+- [IMG-TPL-018] A field is told by the identifier ("id") of an element of the drawing.
+  - [IMG-TPL-019] Where no element has the name of a field for its identifier but a layer has it for its label, that layer is the field.
+  - [IMG-TPL-020] Where both are there and are not the same element, the one with the identifier is the field.
+- [IMG-TPL-022] A field that is a layer or a group shall be filled through the one text element, or the one image, it holds. Where it holds none or several, the field cannot be filled: a fault where it is mandatory, reported and left alone where it is optional.
+  - [IMG-TPL-023] A text may be placed on a "text" element or on a "tspan" within one.
+- [IMG-TPL-024] A mandatory field that is missing, or whose value cannot be worked out, shall keep the picture from being drawn. An optional one shall not.
+- [IMG-TPL-025] A field with no value shall be emptied where it is text and removed where it is a picture.
+  - [IMG-TPL-026] An optional picture field that names no file of its own, and for which there is nothing to draw, may be left as it stands, drawing nothing.
+- [IMG-TPL-027] A value known to be empty, such as the name on a seat nobody holds, is no fault, and nothing shall be reported for it.
+- [IMG-TPL-028] A field may carry no value at all, serving by its place or its colour alone, as a crop point does.
+- [IMG-TPL-029] A field given a colour by the data shall still be filled as any other. The colour shall be seen whatever the template's own styles say.
+  - [IMG-TPL-030] Where the data decide which colour, the colours themselves shall be read from the template's stylesheet, by the class names given for the picture. One the template gives no rule for shall not be applied.
+- [IMG-TPL-031] Every template may hold a "division_logo" field, optional, on which the logo of the division is placed. No template shipped with the bot holds one.
+
+### Groups
+- [IMG-TPL-033] Any field may be wrapped in a group named after it with "_group" added. Wherever the field would be emptied or removed the whole group shall be removed instead, so that a label or a plate drawn round a value leaves with it.
+  - [IMG-TPL-034] A template need not declare such a group unless the tables below make it mandatory. Those they name are not the only ones it may declare.
+- [IMG-TPL-035] A group may wrap one field, one member of a collection, a block of fields that stand or fall together, or the heading of a column. One wrapping the heading of a column shall hold no cell of any row, a cell leaving with its row.
+- [IMG-TPL-036] Removing a group shall not resize the picture.
+
+### Collections
+- [IMG-TPL-037] A collection is a set of fields a template repeats: the rounds of a calendar, the rows of a classification, the teams of a lineup. Its members are told by a number alone.
+  - [IMG-TPL-038] They shall be numbered from 1 without a gap or a leading nought, or the template is at fault.
+  - [IMG-TPL-039] The reserve team of a lineup is a member with no number.
+- [IMG-TPL-040] The number of members a template declares is its capacity, whatever the picture.
+  - [IMG-TPL-041] Members beyond the data shall be removed, and nothing reported.
+  - [IMG-TPL-042] Data beyond the members is a fault: the picture shall not be drawn, neither cut short in silence nor carried on to a second picture. The report shall give the count of the data, the capacity of the template and what would have been left out.
+  - [IMG-TPL-043] A collection a template may leave out altogether shall not be exceeded by a template that declares no member of it.
+  - [IMG-TPL-044] A member the league has and has left empty, such as a team that has recruited nobody, shall be drawn empty and not removed.
+  - [IMG-TPL-045] Where a collection stands within a member of another and that member's own setting bounds it, as the seats of a team bound its cars, the members declared are the most that can be drawn. Those beyond the member's setting shall be removed, and nothing reported.
+- [IMG-TPL-046] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it.
+- [IMG-TPL-048] Where a review can measure a template only against the greatest number any division holds, too small a template shall be a warning, as each picture's section has it.
+- [IMG-TPL-049] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
+- [IMG-TPL-050] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
+
+### Cutting a picture to what it holds
+- [IMG-TPL-051] A calendar, a lineup, a results picture, a standings picture and an attendance sheet shall be cut below the last member drawn, so that a division of twenty drivers is not drawn on a picture built for fifty.
+  - [IMG-TPL-052] The cut is at the height of the last member's "<collection>_<x>_vertical_crop_point" field.
+  - [IMG-TPL-053] The field is mandatory on the calendar, for every round, and optional elsewhere. A template without it is drawn at full height.
+- [IMG-TPL-054] A standings picture and an attendance sheet shall be cut likewise beside the last round drawn.
+  - [IMG-TPL-055] The left edge of the round's "round_<x>_horizontal_crop_point" field marks the end of the round columns, and its right edge is where the picture is cut.
+  - [IMG-TPL-056] The field is optional. A template without it is drawn at full width.
+- [IMG-TPL-057] The band a template draws beneath its rows, in a "footer_group" field, shall be carried up to the cut and kept, on every picture that is cut but the calendar, which has no such band.
+- [IMG-TPL-058] What stands wholly beyond the round columns shall be carried in with the cut and kept.
+- [IMG-TPL-059] A line, a rectangle, or a path that is one straight rule, drawn across the cut shall be shortened so as to keep its distance from the edge.
+  - [IMG-TPL-060] Any other path, whatever has been scaled or rotated, and whatever stands in the drawing's definitions shall be left as it stands.
+- [IMG-TPL-061] Anything else drawn wholly below the cut is lost.
+- [IMG-TPL-062] The crop point of the last member a template declares shall stand at the edge of the drawing. Where it does not, the picture shall be cut there all the same, and the template reported.
+- [IMG-TPL-063] A picture with no member to draw, or no round, shall not be cut.
+
+### The veil over a cancelled round
+- [IMG-TPL-064] A "round_<x>_cancelled" field stands for the cancellation of its round, drawn over the round on a calendar and over its heading on a standings picture or an attendance sheet. It carries no value: it is kept where the round is cancelled and removed otherwise.
+  - [IMG-TPL-065] It shall be drawn after every other field of its round, and within the round's group where the template has one.
+  - [IMG-TPL-066] It shall stand above the round's crop point on a calendar, and to the left of it on the others.
+  - [IMG-TPL-067] Where it has a box, every other field drawn of its round, or of its heading, shall fall within that box, the group and the crop point apart. One with no box is not measured.
+  - [IMG-TPL-068] A template that places it otherwise is at fault.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
