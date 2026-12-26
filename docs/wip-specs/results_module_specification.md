@@ -907,3 +907,5 @@
 - [RES-RST-010] What else is picked up is set out in the core specification's "When the bot stops".
 
 ## Test mode
+- [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
+- [RES-TST-002] Under test mode a round's submission is opened by "test-mode advance", in the round's turn. It shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
