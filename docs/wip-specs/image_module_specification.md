@@ -766,10 +766,12 @@
 
 ### "team lineup"
 - [IMG-LIN-026] "team lineup" shall draw a picture for each division asked for, shown to the member alone or to the channel as its "public" option says.
+  - [IMG-LIN-027] Ten pictures at most go in a message, the rest following in others.
   - [IMG-LIN-028] What the pictures were drawn without shall be told to the member alone, whatever the option says.
 - [IMG-LIN-029] Where it is refused, whatever the cause, the member alone shall be told. The public acknowledgement shall be deleted first.
   - [IMG-LIN-030] Where Discord refuses that deletion, the channel shall be shown "The lineup could not be shown" and nothing of the problem.
   - [IMG-LIN-031] Where Discord refuses a later message of several, those sent shall stay and the member alone be told.
+- [IMG-LIN-032] Where the lineup of one division cannot be drawn, none shall be shown and that division shall be named.
 
 ### When it cannot be drawn
 - [IMG-LIN-033] A lineup posted as text for want of its picture shall be recorded in the log channel, naming the division, the problem and what puts it right:
