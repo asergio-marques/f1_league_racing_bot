@@ -308,11 +308,14 @@
 
 ## Reviewing a signup
 - [SGN-REV-001] Once a signup is submitted, its answers shall be kept as a signup of the season and of the window it came through, images excepted.
+- [SGN-REV-002] A signup awaiting review never lapses, however long the review takes.
 - [SGN-REV-003] Approve, Request Changes and Reject are a league manager's, whether or not the window is still open. A driver who is no league manager shall be refused them, though they can read the channel the buttons stand in.
   - [SGN-REV-004] A league manager may review signups, but shall not approve their own.
+- [SGN-REV-005] The first decision on a signup stands. Approve, Request Changes or Reject pressed on a signup no longer awaiting review — one decided, being corrected, or ended — shall be refused, saying that it has already been actioned.
 
 ### The review panel
 - [SGN-REV-006] The bot shall post the review panel in the driver's signup channel, with the Approve, Request Changes and Reject buttons.
+- [SGN-REV-007] It shall show the driver, their display name and username, nationality, platform, platform ID, availability by day and time, driver type, preferred teams in order, preferred teammate, the time for each signup track, and notes. It shall end by asking the driver to wait for an admin to validate the signup.
   - [SGN-REV-008] The display name, the username, the platform ID and the preferred teammate shall be given in code, so that each reads as it was written. "No Preference" is no name and stays plain.
   - [SGN-REV-009] "Not collected" shall stand for a reserve's preferred teams, and for a nationality the signup did not ask. "No Preference" for preferred teams is a full-time driver's who chose none.
 - [SGN-REV-010] It shall notify the driver whose signup it is and nobody else, whatever the answers it quotes hold.
@@ -330,22 +333,29 @@
   - [SGN-REV-020] The signup keeps its own answer whatever the driver comes to hold. A correction amends that answer before the approval makes it the driver's.
   - [SGN-REV-021] A signup that is rejected, withdrawn, cancelled or lapsed, or deleted with its season, shall leave the driver's nationality as it stands.
 - [SGN-REV-022] The driver's time sum shall be taken at that moment, as set out under Seeding.
+- [SGN-REV-023] The driver shall be told in their signup channel that they are approved and now Unassigned, by whom, and that the channel will be deleted in 24 hours.
 
 ### Rejecting and requesting changes: the reason
 - [SGN-REV-024] On Reject or Request Changes, the league manager shall be asked for a reason, and the next message they type in the channel shall be taken as it.
+  - [SGN-REV-025] That message shall be deleted, and its text given to the driver. One with no text shall count as "No specific reason given."
   - [SGN-REV-026] A manager who presses either button again is asked again, the later press replacing the earlier.
+  - [SGN-REV-027] Two managers may each be asked for a reason at once. The first to give one decides.
 - [SGN-REV-028] The reason shall be given within five minutes. Otherwise the request lapses, the manager is told that nothing was rejected, or that no changes were requested, and that the signup still awaits review.
   - [SGN-REV-029] Where the signup has moved on by then, the manager and the log channel shall be told that instead.
 - [SGN-REV-030] A reason that arrives after the signup has moved on shall be refused, naming the button pressed, and the driver shall keep their state.
 - [SGN-REV-031] Rejecting a signup shall end it, as set out under Ending a signup.
+  - [SGN-REV-032] The driver shall be told in their signup channel that they are rejected, by whom and why.
 
 ### Corrections
 - [SGN-REV-033] Requesting changes shall move the driver to Awaiting Correction Parameter. The bot shall then offer, in the driver's signup channel, a button for each answer that may be corrected.
   - [SGN-REV-034] Only an answer the signup asked for shall be offered: the nationality only where the settings the signup started under asked it, the times only where the window has signup tracks, and the preferred teams only for a full-time driver.
   - [SGN-REV-035] The choice is a league manager's, and need not be that of the manager who asked for the changes.
+  - [SGN-REV-036] One answer is chosen. Where several want correcting, each takes a request of its own, any number of times.
 - [SGN-REV-037] Once an answer is chosen, the driver shall be moved to Pending Driver Correction and the wizard shall put that question alone, under the same rules as at first.
   - [SGN-REV-038] The choices' buttons shall be taken down before the driver is asked.
+  - [SGN-REV-039] The driver shall be mentioned, and told which answer to give again and the manager's reason.
   - [SGN-REV-040] A question put again for a correction, and every later message of that correction, shall carry no number, its heading being the question's name alone.
+  - [SGN-REV-041] A correction of the times asks for every signup track's again, and one of the preferred teams starts with none picked.
 - [SGN-REV-042] A correction of the driver type which turns a reserve full-time shall go on to ask the preferred teams, as at first, before returning to review.
   - [SGN-REV-043] A full-time driver corrected to reserve keeps no preferred teams, and one corrected back is asked for them again. The same driver type given again asks nothing more and changes no teams.
 - [SGN-REV-044] Once the driver has answered, they shall be moved back to Pending Admin Approval and a fresh review panel posted.
