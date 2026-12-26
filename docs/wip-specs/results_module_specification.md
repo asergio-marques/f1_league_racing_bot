@@ -81,16 +81,17 @@
 - [RES-CON-016] Appeals review - The second, in which the appeals against those are settled.
 - [RES-CON-017] Sanction - A time penalty, whether seconds added or taken away, or a disqualification.
 - [RES-CON-018] No further action - A finding that an incident was investigated and no penalty follows.
-- [RES-CON-019] Correction - What an appeal decides: a sanction, the lifting of one, or no further action.
-- [RES-CON-020] Verdict - The announcement, in the division's verdicts channel, of one penalty, one correction or one finding of no further action.
-- [RES-CON-021] State of the results - One of three, which every results and standings post names:
-  - [RES-CON-022] **Provisional Results** - every session is in and no sanction is applied.
-  - [RES-CON-023] **Post-Race Penalty Results** - the penalty review is approved.
-  - [RES-CON-024] **Final Results** - the appeals review is approved, and the round is settled.
-- [RES-CON-025] The states the round itself moves through are set out in the core specification.
-- [RES-CON-026] Raced round - A round that has results.
-- [RES-CON-027] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
-- [RES-CON-028] Results shall be kept indefinitely.
+- [RES-CON-019] Penalty - What the penalty review decides of one driver in one session: a sanction, or no further action.
+- [RES-CON-020] Correction - What an appeal decides: a sanction, the lifting of one, or no further action.
+- [RES-CON-021] Verdict - The announcement, in the division's verdicts channel, of one penalty, one correction or one finding of no further action.
+- [RES-CON-022] State of the results - One of three, which every results and standings post names:
+  - [RES-CON-023] **Provisional Results** - every session is in and no sanction is applied.
+  - [RES-CON-024] **Post-Race Penalty Results** - the penalty review is approved.
+  - [RES-CON-025] **Final Results** - the appeals review is approved, and the round is settled.
+- [RES-CON-026] The states the round itself moves through are set out in the core specification.
+- [RES-CON-027] Raced round - A round that has results.
+- [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
+- [RES-CON-029] Results shall be kept indefinitely.
 
 ## Channels
 - [RES-CHN-001] Each division shall have three channels of this module, each set by a command that takes the division's name and a channel:
@@ -567,7 +568,7 @@
 - [RES-REV-032] The driver is chosen from a list of the drivers in the round's results, of any session, each once under their current account, by name and in the order of names, whatever their case, two of one name by their Discord user ID. A driver created by test mode is listed by their test name.
   - [RES-REV-033] Where the round has more than 25 drivers, the driver is typed instead: an account name, a test name or a mention of any account the driver has held. A typed Discord user ID, a name that matches nobody and a name that matches more than one shall be refused, the last asking for a mention instead.
   - [RES-REV-034] A driver may be given one whatever has become of their seat since.
-- [RES-REV-035] The sanction is "DSQ", a whole number of seconds, positive or negative, or "NFA" for no further action. Fractions of a second shall be refused.
+- [RES-REV-035] The sanction field shall take "DSQ", a whole number of seconds, positive or negative, or "NFA" for no further action. Fractions of a second shall be refused.
   - [RES-REV-036] It is read in any case, and seconds may carry a "+" and a trailing "s": `5`, `+5`, `5s`, `-3s`.
   - [RES-REV-037] No seconds shall be refused, pointing to no further action.
   - [RES-REV-038] For a qualifying session only "DSQ" and "NFA" are accepted.
