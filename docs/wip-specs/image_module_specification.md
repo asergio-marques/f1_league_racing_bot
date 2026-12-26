@@ -324,22 +324,29 @@
 ## Templates
 - [IMG-TPL-001] A template is an SVG drawing whose fields the bot fills. One template serves every division of the league, naming none of its teams, drivers or tracks.
 - [IMG-TPL-002] A picture shall be drawn at the width and height its template declares, cut only as IMG-TPL-051 and IMG-TPL-054 have it.
+  - [IMG-TPL-003] The size is the width and height of the drawing's outermost element, in pixels, points, picas, inches, centimetres or millimetres, or its view box where either is absent or a percentage. It is rounded to whole pixels.
 
 ### When a template is valid
 - [IMG-TPL-004] A template is valid where:
   - [IMG-TPL-005] its file is in the template folder and can be read, one that cannot being told apart from one that does not parse;
   - [IMG-TPL-006] it parses as SVG. One that does not shall be reported as an invalid SVG file, naming the file and what is wrong in it, and never in the parser's own words;
+  - [IMG-TPL-007] it declares a size;
   - [IMG-TPL-008] it holds every mandatory field of its kind;
   - [IMG-TPL-009] its collections are numbered as IMG-TPL-038 has it;
+  - [IMG-TPL-010] it holds no field that belongs only to another template of the same output or of the same module, which shows it is the wrong file for its place, the template it belongs to being named;
   - [IMG-TPL-011] it holds no field for a circuit map, unless it is the calendar's or the check-in call's;
   - [IMG-TPL-012] its picture slots keep to the shapes IMG-ART-019 asks; and
   - [IMG-TPL-013] its text boxes are sound, as IMG-TXT-021 has it.
 - [IMG-TPL-014] It shall be judged when its command names it, when the template folder is changed, when its output is switched on, at the two reviews and their confirmations, and just before each picture is drawn, against the data to be drawn.
+- [IMG-TPL-015] The faults are looked for in turn, and only the first kind met is reported. A template put right may be refused again for another.
+- [IMG-TPL-016] Where several mandatory fields are missing, the reply shall name the first eight and say how many more there are.
+- [IMG-TPL-017] A field name the bot does not know shall be neither a fault nor reported. A misspelt optional field is left as the template drew it.
 
 ### Fields
 - [IMG-TPL-018] A field is told by the identifier ("id") of an element of the drawing.
   - [IMG-TPL-019] Where no element has the name of a field for its identifier but a layer has it for its label, that layer is the field.
   - [IMG-TPL-020] Where both are there and are not the same element, the one with the identifier is the field.
+  - [IMG-TPL-021] An element in the drawing's definitions is never a field.
 - [IMG-TPL-022] A field that is a layer or a group shall be filled through the one text element, or the one image, it holds. Where it holds none or several, the field cannot be filled: a fault where it is mandatory, reported and left alone where it is optional.
   - [IMG-TPL-023] A text may be placed on a "text" element or on a "tspan" within one.
 - [IMG-TPL-024] A mandatory field that is missing, or whose value cannot be worked out, shall keep the picture from being drawn. An optional one shall not.
@@ -350,6 +357,7 @@
 - [IMG-TPL-029] A field given a colour by the data shall still be filled as any other. The colour shall be seen whatever the template's own styles say.
   - [IMG-TPL-030] Where the data decide which colour, the colours themselves shall be read from the template's stylesheet, by the class names given for the picture. One the template gives no rule for shall not be applied.
 - [IMG-TPL-031] Every template may hold a "division_logo" field, optional, on which the logo of the division is placed. No template shipped with the bot holds one.
+- [IMG-TPL-032] The fields that head a picture are the same on every template that holds them, and each table below lists only whether they are mandatory: "season_number", the number of the season; "division_name", the name of the division; and "division_tier", its tier.
 
 ### Groups
 - [IMG-TPL-033] Any field may be wrapped in a group named after it with "_group" added. Wherever the field would be emptied or removed the whole group shall be removed instead, so that a label or a plate drawn round a value leaves with it.
@@ -368,6 +376,7 @@
   - [IMG-TPL-044] A member the league has and has left empty, such as a team that has recruited nobody, shall be drawn empty and not removed.
   - [IMG-TPL-045] Where a collection stands within a member of another and that member's own setting bounds it, as the seats of a team bound its cars, the members declared are the most that can be drawn. Those beyond the member's setting shall be removed, and nothing reported.
 - [IMG-TPL-046] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it.
+  - [IMG-TPL-047] That shall be only while the output is on and its template can be used, and for each line of a list pasted in as for a single command.
 - [IMG-TPL-048] Where a review can measure a template only against the greatest number any division holds, too small a template shall be a warning, as each picture's section has it.
 - [IMG-TPL-049] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
 - [IMG-TPL-050] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
