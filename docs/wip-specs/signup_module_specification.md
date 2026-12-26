@@ -6,9 +6,10 @@
 ## Switching the module on and off
 - [SGN-MOD-004] The module shall be switched on by "module enable signup" and switched off by "module disable signup", each a league admin's command, taking the name of the module and nothing else.
 - [SGN-MOD-005] Switching on a module already on, and switching off one already off, shall be refused.
-- [SGN-MOD-006] The module shall be switched on, switched off and configured only while the server holds no active season, or while its active season is in Configuration. Confirming the season's configuration fixes all of it until that season ends.
+- [SGN-MOD-006] The module shall be switched on, switched off and configured only while the server holds no active season, or while its active season is in Configuration. Confirming the season's configuration fixes all of it until that season ends, with the exceptions below.
   - [SGN-MOD-007] A setting asked for after that shall be refused, naming the season and saying when the setting is available again.
-  - [SGN-MOD-008] The one exception is a signup channel no longer on the server, which may be replaced at any time, as set out under The signup channel.
+  - [SGN-MOD-008] A signup channel no longer on the server may be replaced at any time, as set out under The signup channel.
+  - [SGN-MOD-037] Time slots may be added and removed until the season's signups first open, as set out under Time slots.
 - [SGN-MOD-009] Switching the module on or off shall leave the nationality each driver holds as it stands.
 
 ### Switching on
@@ -111,6 +112,7 @@
 
 ### Time slots
 - [SGN-SET-040] No time slot is configured by default, and no more than 25 may be.
+  - [SGN-SET-056] A season's configuration may be confirmed with none configured. Time slots may be added and removed until the season's signups first open, and are then fixed until the season ends.
 - [SGN-SET-041] "signup time-slot add" shall add a time slot, taking a day of the week and a time of day, in 24-hour form or with am or pm.
   - [SGN-SET-042] The time is accepted in any common spelling — "14:30", "14.30", "14h30", "1430", "7pm", "2:30 pm", or an hour alone — and is always shown in 24-hour form. A time that cannot be read shall be refused.
   - [SGN-SET-043] A day and time already configured shall be refused.
@@ -491,7 +493,7 @@
 - [SGN-DAT-002] Every signup that reached Pending Admin Approval shall be kept, whatever became of it: approved, rejected when reviewed or afterwards, withdrawn, or cancelled. One abandoned, or lapsed, before it was submitted shall not be.
 - [SGN-DAT-003] A driver who signs up more than once in a season shall keep every signup, one record to each.
 - [SGN-DAT-004] The signups of a driver deleted by the driver pass shall stay with the season, under the driver's Discord account.
-- [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, and each window's signup tracks and close time with the window, so that a signup kept remains readable.
+- [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, the time slots as they stood when signups first opened, and each window's signup tracks and close time with the window, so that a signup kept remains readable.
   - [SGN-DAT-006] It is kept only where the module was on when the configuration was confirmed.
   - [SGN-DAT-007] Whether the season asked a nationality is kept by the image module, whether or not this module is on.
 - [SGN-DAT-008] The signups of a season aborted, or cancelled before it was raced, shall be deleted with it.
