@@ -810,7 +810,7 @@
   - [RES-STA-011] the most points;
   - [RES-STA-012] the most 1st places, then the most 2nd places, then the most 3rd, and so on until a difference arises;
   - [RES-STA-013] who first took the highest position either has taken and, if level there too, the next, and so on;
-  - [RES-STA-014] for drivers, having taken part in at least one session, of any kind, before having taken part in none; and
+  - [RES-STA-014] for drivers, having been entered in the results of at least one session, of any kind and whatever the outcome, one who did not start included, before having been entered in none; and
   - [RES-STA-015] the final tiebreak.
 - [RES-STA-016] Only the finishes of a Feature Race count for the second and the third.
   - [RES-STA-017] Only a classified finish counts: a driver who did not finish or was disqualified has taken no position.
@@ -827,7 +827,7 @@
 - [RES-STA-024] As text, the standings of a round are one post, the drivers' first and the teams' after, each entry giving its position, its name and its points. Its heading names the season, the division, the round and the last of its sessions to hold results, with the state of the results beneath.
 - [RES-STA-025] "results reserves toggle" shall show or hide the reserves in a division's driver standings. It is that division's alone, and they are shown by default.
   - [RES-STA-026] Hidden, a reserve gains points all the same.
-  - [RES-STA-027] Shown, a reserve is listed once they hold points or have taken part in a session.
+  - [RES-STA-027] Shown, a reserve is listed once they hold points or have been entered in the results of a session.
   - [RES-STA-028] A hidden reserve keeps their position, so that the positions listed pass over it.
   - [RES-STA-029] It shall switch to the state opposite the one that stood when the command was run. Where that already stands as it is carried out, it shall change nothing and say so.
   - [RES-STA-030] It posts nothing again: it takes effect with the next standings posted.
