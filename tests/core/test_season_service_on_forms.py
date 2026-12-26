@@ -439,8 +439,9 @@ END_NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 async def _end_seed(
     db_path, *, season_status="ACTIVE", stage=None, divisions=(("Div A", "ACTIVE"),)
 ):
-    """One season of *season_status*, at *stage* or the one the status defaults to, with *divisions*, each (name, status) holding two rounds
-    not yet run. Returns (season_id, {name: (division_id, [round_ids])})."""
+    """One season of *season_status*, at *stage* or the one the status defaults to, with
+    *divisions*, each (name, status) holding two rounds not yet run. Returns
+    (season_id, {name: (division_id, [round_ids])})."""
     await run_migrations(db_path)
     built: dict[str, tuple[int, list[int]]] = {}
     async with get_connection(db_path) as db:
