@@ -133,7 +133,7 @@
 - [RES-PTS-004] Changes to the league's store shall reach every season whose placements are first confirmed afterwards, whether or not the configuration was attached when it was changed. Once a season's placements are confirmed, no change to the league's store reaches that season.
 - [RES-PTS-005] A command that sets what the configuration already holds, a paste or an import included, shall change nothing and say so, and nothing shall be recorded beyond the line saying that nothing changed.
   - [RES-PTS-006] Where the request could not have been carried out in any case, as for a configuration not found or a fastest lap of a qualifying session, it is refused as ever.
-  - [RES-PTS-007] Where the points are out of order, the reply shall still name the positions at fault.
+  - [RES-PTS-007] Where the points are out of order, the reply to a command setting one position shall still name the positions at fault. That to a paste or an import that changes nothing does not.
   - [RES-PTS-008] A position with no points set holds no value: setting it, to 0 included, is a change.
 - [RES-PTS-009] A position once set may be set to 0, but never unset. A limit on the fastest lap, once set, may be changed but never lifted.
 
