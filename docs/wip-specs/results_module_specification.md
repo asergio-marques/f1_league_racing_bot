@@ -326,7 +326,7 @@
   - [RES-SUB-033] So shall a press made while an earlier one's choice is still being made, saying that the configuration is being chosen.
 - [RES-SUB-034] A choice refused or failed shall leave the buttons standing for another press, save where:
   - [RES-SUB-035] the session has been entered meanwhile, which closes the message; or
-  - [RES-SUB-036] an amendment of the division, or the closing of the submission, stops the session from being saved. The session shall then be pasted again.
+  - [RES-SUB-036] an amendment of the division, or the closing of the submission, stops the session from being saved. After an amendment the session shall be pasted again once it has ended; a submission that has closed takes nothing more.
 - [RES-SUB-037] Once a session is entered, however it was, every other message offering its configurations shall close in place, with no buttons: "ℹ️ This choice is closed: the Feature Race of round 3 (Pro) has been entered."
   - [RES-SUB-038] A press on one that has not closed yet shall be refused, seen by its presser alone, as "ℹ️ The Feature Race of round 3 (Pro) has already been entered. Nothing was changed.", and recorded.
   - [RES-SUB-039] A press caught by the entry of its session while its choice waited shall close its message, and not offer the buttons again.
