@@ -710,6 +710,76 @@
 ### Its preview
 - [IMG-CAL-038] "images test calendar" shall draw the rounds the division holds, exactly as they stand, and invent nothing.
 
+## Lineup image generation
+- [IMG-LIN-001] A lineup shows the teams of one division and the drivers in their seats, one lineup to a division.
+  - [IMG-LIN-002] It shows who is seated for the season, not who drives in one round. The reserves an attendance module gives a seat for a round do not change it.
+  - [IMG-LIN-003] A driver whose placement is not confirmed shall not be drawn, save at the placements review.
+  - [IMG-LIN-004] A driver seated in several divisions shall be drawn in each.
+- [IMG-LIN-005] It shall stand in place of the textual lineup in the division's lineup channel, in the reply to "team lineup" and at the placements review.
+- [IMG-LIN-006] A lineup template shall hold these fields, <x> being the place of a team and <y> of a seat, each from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| footer_group | optional | the band beneath the teams, the reserves with it where the template so draws them |
+| team_<x>_group | optional | everything of the team |
+| team_<x>_name | mandatory | the name of the team |
+| team_<x>_image | optional | its image |
+| team_<x>_vertical_crop_point | optional | no value: where the picture is cut when the team is the last |
+| team_<x>_driver_<y>_group | optional | everything of the seat |
+| team_<x>_driver_<y>_name | mandatory | the name of the driver in the seat |
+| team_<x>_driver_<y>_flag | optional | the flag of their nationality |
+| team_<x>_driver_<y>_image | optional | their portrait |
+| reserve_group | optional | everything of the reserve team |
+| reserve_name | optional | the name of the reserve team |
+| reserve_image | optional | its image |
+| reserve_driver_<y>_group | optional | everything of the reserve |
+| reserve_driver_<y>_name | mandatory for the first where the template draws any reserve, optional for the others | the name of the reserve |
+| reserve_driver_<y>_flag | optional | the flag of their nationality |
+| reserve_driver_<y>_image | optional | their portrait |
+
+- [IMG-LIN-007] The template shipped with the bot draws eleven teams of two seats, and ten reserves.
+
+### Teams and seats
+- [IMG-LIN-008] The teams shall be placed in the order core gives the teams of a division, the reserve team apart, the same order being used by the textual lineup, "team lineup", the preview and the placements review.
+- [IMG-LIN-009] The reserve team's image is found by its shorthand as any team's is.
+- [IMG-LIN-010] The drivers of a team, the reserve team included, shall be placed in the order of their seat numbers.
+- [IMG-LIN-011] A seat nobody holds shall be drawn with no name, no flag and no portrait. A team with no driver is drawn so, and not left out.
+- [IMG-LIN-012] Divisions may field different teams and different numbers of seats, one template serving them all. A place with no team, and a seat beyond those a team has, shall be removed.
+- [IMG-LIN-013] More teams than the template draws is a fault, naming the teams left out.
+- [IMG-LIN-014] More drivers in a team than its seats on the template is a fault, naming the drivers left out. Seats nobody holds do not count, and are the ones left out first.
+- [IMG-LIN-015] At the placements review the same shall be measured for every division, whether or not the lineup output is on, and a division that does not fit shall withhold the confirmation, naming it with the team or the seats at fault.
+
+### Reserves
+- [IMG-LIN-016] A template draws the reserves only where it declares a place for them. One that declares none draws none, and nothing shall be reported.
+- [IMG-LIN-017] The reserve team shall be left out altogether where it has no driver.
+- [IMG-LIN-018] Places beyond the division's reserves shall be drawn empty.
+- [IMG-LIN-019] More reserves than the template has places for is a fault, naming those left out.
+- [IMG-LIN-020] A command placing a driver in the reserve team, past the places the template has, shall be refused as IMG-TPL-046 has it. A placement in any other team, or under a template with no place for reserves, never is on this ground.
+
+### When it is posted
+- [IMG-LIN-021] The lineup of a division shall be posted, in place of the one before, when placements are confirmed, when a driver of it is moved, released or sacked, and when the attendance module moves a driver to the reserve team or removes them.
+- [IMG-LIN-022] A lineup channel shall hold one lineup of the division.
+- [IMG-LIN-023] A placements review held while the season is raced shall draw the lineup of every division, with the drivers the confirmation will place seated. One that cannot be drawn, in any division, shall withhold the confirmation. Confirming shall post only those of the divisions it changes.
+- [IMG-LIN-024] The review's warning of teams with no role shall be posted whichever form the lineup takes.
+- [IMG-LIN-025] The lineups that "team lineup" and the placements review draw are not the lineup of record. They shall replace nothing in a lineup channel.
+
+### "team lineup"
+- [IMG-LIN-026] "team lineup" shall draw a picture for each division asked for, shown to the member alone or to the channel as its "public" option says.
+  - [IMG-LIN-028] What the pictures were drawn without shall be told to the member alone, whatever the option says.
+- [IMG-LIN-029] Where it is refused, whatever the cause, the member alone shall be told. The public acknowledgement shall be deleted first.
+  - [IMG-LIN-030] Where Discord refuses that deletion, the channel shall be shown "The lineup could not be shown" and nothing of the problem.
+  - [IMG-LIN-031] Where Discord refuses a later message of several, those sent shall stay and the member alone be told.
+
+### When it cannot be drawn
+- [IMG-LIN-033] A lineup posted as text for want of its picture shall be recorded in the log channel, naming the division, the problem and what puts it right:
+  - [IMG-LIN-034] to correct the lineup template, the picture then being posted with the next change to the division's drivers;
+  - [IMG-LIN-035] where Discord refused the picture, that the next change to the division's drivers posts it, the template not being named; and
+  - [IMG-LIN-036] where the fault is the bot's or Inkscape is absent, what IMG-PST-013 says.
+
+### Its preview
+- [IMG-LIN-037] "images test lineup" shall draw the teams of the division, the reserve team included where the league runs with reserves, and the drivers seated in them, as IMG-PRE-010 has it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
