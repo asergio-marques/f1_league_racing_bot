@@ -202,17 +202,19 @@
   - [RES-PTS-060] Detaching one that is not attached shall do the same.
 
 ### Listing and viewing
-- [RES-PTS-061] "results config list" shall list the configurations a store holds, naming for each the sessions that have at least one position set. One with none shall be reported as holding no entries, rather than left out.
+- [RES-PTS-061] "results config list" shall list the configurations a store holds, naming for each the sessions that have at least one position set, and marking as such those that have a fastest-lap bonus alone. One with neither shall be reported as holding no entries, rather than left out.
 - [RES-PTS-062] "results config view" shall show one configuration of a store: all its sessions, or the one given.
   - [RES-PTS-063] For each session it shall give the points of each position, then the points of the fastest lap and its limit, where set.
-  - [RES-PTS-064] Where every position set from one onwards is worth nothing, they shall be given on one line, as "P11+".
-  - [RES-PTS-065] A position never set shall not be shown.
-- [RES-PTS-066] Both shall take the store as a mandatory choice with no default, "Season" or "Server", since the two part company once a season's placements are confirmed.
-- [RES-PTS-067] "Server", the league's store, needs no season.
-- [RES-PTS-068] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
-  - [RES-PTS-069] It is that of the league's latest season, a completed one included.
-  - [RES-PTS-070] Until the season's placements are first confirmed, each configuration attached to it shall be listed and shown with the league's figures as they stand, those the season would take if confirmed then. The reply shall say that they are the server's, to be copied into the season when its placements are confirmed.
-  - [RES-PTS-071] A configuration not attached to the season shall be refused as not in it.
+  - [RES-PTS-064] A session with a fastest-lap bonus and no position set shall be shown too, saying that no positions are set.
+  - [RES-PTS-065] Only where no session shown has either shall it say that no entries are configured.
+  - [RES-PTS-066] Where every position set from one onwards is worth nothing, they shall be given on one line, as "P11+".
+  - [RES-PTS-067] A position never set shall not be shown.
+- [RES-PTS-068] Both shall take the store as a mandatory choice with no default, "Season" or "Server", since the two part company once a season's placements are confirmed.
+- [RES-PTS-069] "Server", the league's store, needs no season.
+- [RES-PTS-070] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
+  - [RES-PTS-071] It is that of the league's latest season, a completed one included.
+  - [RES-PTS-072] Until the season's placements are first confirmed, each configuration attached to it shall be listed and shown with the league's figures as they stand, those the season would take if confirmed then. The reply shall say that they are the server's, to be copied into the season when its placements are confirmed.
+  - [RES-PTS-073] A configuration not attached to the season shall be refused as not in it.
 
 ## Changing a season's points
 - [RES-CHG-001] A season's points may be changed while it is raced, by preparing the change in amending mode and then having it approved.
