@@ -544,6 +544,62 @@
   - [IMG-SHW-021] "Mystery" for its country and for its track; and
   - [IMG-SHW-022] the file "mystery.svg" for its flag and for its circuit map, one being shipped for each and a league being free to place its own.
 
+## Posting a picture
+- [IMG-PST-001] A picture shall be drawn and posted on every occasion on which the text it stands for would be posted or posted again. Each picture's section names its own.
+
+### A picture that is replaced
+- [IMG-PST-003] Discord takes no new picture into a message already posted, so a posting that would have edited its text shall post a new message and delete the old one, the new one posted first, as the core specification's "How a change is carried out" has it.
+- [IMG-PST-004] Two pictures are drawn once, when their message is posted, and stay as they are while it stands, whatever is edited beneath them: the check-in call, a change of the zone or of a format apart, and the verdict with its banner.
+  - [IMG-PST-005] Neither carries a value that becomes false while its message stands. What a button of the check-in call changes is in the message beneath, and a verdict records what was decided when it was decided, a later decision being a verdict of its own.
+- [IMG-PST-006] A zone, a clock or a date format that changes shall draw again every picture already standing that shows a date or a time, as IMG-SET-047 has it. One that shows none, a forecast among them, shall be left.
+
+### When a picture cannot be drawn
+- [IMG-PST-007] A picture that cannot be drawn shall be posted as the text it stands for, so that what it says reaches the league all the same. That holds of every posting nobody commanded: one made at its hour, by a timer or when the bot starts.
+  - [IMG-PST-008] One picture that cannot be drawn shall not keep the others of the same occasion from being drawn and posted.
+  - [IMG-PST-009] The text posted for it shall carry its part alone, and not repeat what a picture already posted shows.
+  - [IMG-PST-010] Whether it is drawn or not shall never keep back, delay or change anything the module that owns the posting does.
+- [IMG-PST-012] One drawn but refused by Discord shall be posted as text: a lineup, a results table and standings in the same try, the refusal recorded with Discord's reason; a calendar, an attendance sheet and a forecast on the next, the queue being stopped until then.
+- [IMG-PST-013] What is wrong shall be told by whose it is to put right:
+  - [IMG-PST-014] a fault the league can put right is named in its own words, with what to correct;
+  - [IMG-PST-015] a fault in the bot is named by its kind in plain words, saying that it is the bot's, that its detail is in the host's log, and what posts the picture once it is cleared; and
+  - [IMG-PST-016] where Inkscape is absent, that the host must install it, and what posts the picture once it has.
+  - [IMG-PST-017] The raw message of a program shall never be shown.
+
+### What a picture had to do without
+- [IMG-PST-018] What a picture was drawn without, or drawn differently for, shall be a **notice**. It shall not keep the picture from being posted.
+- [IMG-PST-019] Notices shall be grouped by kind, each kind headed in plain words:
+| Heading | What it tells |
+|---|---|
+| Font substituted | the font named, that the machine lacks it, and what was used instead |
+| Text set smaller | a text set below half the size the template gives |
+| Artwork not supplied by the league | the class and the value with no file, and whether a fallback or the bot's own file was drawn |
+| Packaged artwork stretched | the shape of the bot's file and that of the slot it was fitted into |
+| Field left empty | an optional field whose value could not be worked out, or that could not be filled |
+| Crop point off the canvas | a last crop point that does not stand at the edge of the drawing |
+| Tier colours not applied | a division whose colours could not be applied |
+
+- [IMG-PST-020] The notices of a picture shall be recorded in the log channel, in one message, and never in a channel drivers read.
+  - [IMG-PST-021] The message shall open with the member and the change it was written for, or with the bot where no member caused it, and say what was drawn: the championship, the session or the round.
+  - [IMG-PST-022] One met once shall name its field. One met several times shall be told once, with how many.
+  - [IMG-PST-023] A template shall be named as the league knows it, "the calendar template", and no kind by a code.
+- [IMG-PST-024] A command that drew a picture shall list its notices in its reply too, under "Image notices", by the picture they were met in, each with a link to the message in the log channel.
+  - [IMG-PST-025] Where that message could not be written, the link alone shall be left out.
+  - [IMG-PST-026] It shall list those of every picture it drew: at the confirmation of placements; at the completion of a season; at the cancellation of a round, a division or a season; at the amendment of a round; at the approval of a penalty or appeals review, of an amendment's appeals stage and of an amendment of points; at each sync command, "attendance post-check-in" and the change of an attendance penalty; and at the reviews, the calendar's sync and "team lineup".
+  - [IMG-PST-027] The notices of a picture that then had to be posted as text, or whose command was refused for it, shall be listed all the same.
+
+### While pictures are being drawn
+- [IMG-PST-028] Where one command or button draws several pictures in turn, a message saying that pictures are being drawn shall be posted before the first and deleted after the last.
+  - [IMG-PST-029] It shall be posted where the person waiting is, and never where the pictures go: in the interaction channel for a command, and in the round's submission channel for a button of the results flow.
+  - [IMG-PST-030] It shall be deleted and not turned into a summary.
+  - [IMG-PST-031] Where posting or deleting it is a job of the change queue, a failure shall stop the queue as any other does. Otherwise it shall hold up nothing.
+
+### The name of the file
+- [IMG-PST-032] The file of a picture shall be named for what it shows, by these parts in this order, joined by underscores, one that is not known being left out:
+  - [IMG-PST-033] "season<N>", for the season;
+  - [IMG-PST-034] "division<T>", for the tier of the division, or its name, told as IMG-ART-004 has it and cut to forty characters, where it has no tier;
+  - [IMG-PST-035] "round<Z>", for the round, on every picture but the lineup and the calendar; and
+  - [IMG-PST-036] what it shows: "calendar", "lineup", the session of a results picture, "standings_drivers", "standings_constructors", "attendance", "checkin", "weather_p1", "weather_mystery", "verdict", "verdict_banner" and the like.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
