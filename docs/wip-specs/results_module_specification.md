@@ -179,7 +179,7 @@
 - [RES-PTS-041] An import is all or nothing: anything wrong in it leaves the configuration untouched.
   - [RES-PTS-042] It shall be refused for an unknown session, points below 0, a position or a limit below 1, or a fastest lap on a qualifying session.
   - [RES-PTS-043] It shall be refused where it gives the same session twice, naming the session.
-  - [RES-PTS-044] It shall be refused where the points it gives a session are themselves out of order.
+  - [RES-PTS-044] It shall be refused where the points it gives a session are themselves out of order, a position it does not name being left out of that judgement.
     - [RES-PTS-045] Where they are in order but leave the table out of order beside what it held, the import shall be saved, and the reply say so, naming every position at fault.
   - [RES-PTS-046] Several mistakes shall be listed one to a line in the log channel, none cut between two messages unless it is longer than a message by itself. A text that cannot be read is not then judged for order.
   - [RES-PTS-047] Where a fault stops it part-way, nothing of it is saved. The member shall be told so, and to run it again, and the queue goes on. The log line shall name the configuration it was writing.
@@ -940,7 +940,7 @@
 - [RES-RST-005] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
   - [RES-RST-006] The prompt shall say that the bot restarted, that anything staged before it was lost and is to be staged again, and that the log channel lists what was staged. It shall say so whether or not anything was staged, and keep saying so as items are staged and removed.
   - [RES-RST-007] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
-- [RES-RST-008] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
+- [RES-RST-008] A resubmission shall end, the earlier results kept and the penalty review posted again, with the notice of a restart. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
   - [RES-RST-009] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
   - [RES-RST-010] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
 - [RES-RST-011] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
