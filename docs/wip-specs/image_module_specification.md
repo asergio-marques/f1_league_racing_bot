@@ -1363,6 +1363,11 @@
 - [IMG-LOG-002] An import of colours shall be recorded whether it succeeds or fails.
 - [IMG-LOG-003] "images config view" and the previews change nothing and shall not be recorded, refused or not, save for the notices of what a preview drew.
 
+## When the bot restarts
+- [IMG-RST-001] Every setting of the module, and every portrait obtained, shall survive a restart.
+- [IMG-RST-002] A posting that fell due while the bot was stopped shall be drawn as it would have been. A daily update of portraits shall be skipped, as IMG-POR-025 has it.
+- [IMG-RST-003] A font installed on the machine shall be used from the next start of the bot.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
