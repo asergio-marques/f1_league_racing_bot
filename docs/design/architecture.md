@@ -574,8 +574,7 @@ would make the file's write wait on a record of it.
   `steward_module.md` §4 does for the cycle close. A round's approval is one such step: the
   penalties or corrections, the recalculated points, the round's attendance, the standings
   snapshots and the round's new status are saved together, and a fault in any of them rolls the
-  whole step back and stops its lane there (results specification, stage one: what the commit
-  writes shall be saved together).
+  whole step back and stops its lane there [RES-REV-085].
 - **One change at a time to a lane.** The queue is divided into lanes: the *league lane* and a
   *conversation lane* for each channel the bot opens for a conversation, keyed by that channel
   (`"channel:<id>"`). Which lane carries what is the core specification's ("How a change is
@@ -872,7 +871,7 @@ stop nobody yet holds the role to clear.
   its check failed, is dropped whole, unless its first job cannot be discarded. Where a discarded
   job leaves a review without what it stands on, the change's closing job asks, as a bot's request
   in a save of its own, for the review to open again (core specification, "How a change is carried
-  out"; the results specification says which jobs).
+  out"; the results specification says which jobs [RES-REV-018]).
 
   Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
   pressed on one, the core specification's "How a change is carried out" holds; what follows is the
@@ -1474,10 +1473,10 @@ The exceptions, each with its reason:
   the results picker's choice (`_ConfigSelectView`) replaces the text of a message in the
   submission or amendment channel and takes its buttons down. It is the interaction's own response
   to the press, Discord's one answer to it, and the buttons come down with it. A second press made
-  before they are down is refused by the view itself (results specification, "Submitting round
-  results"): the first press claims the choice before its edit, so the message names that press's
-  choice, and the press puts the message back, buttons and all, where the queue then refuses the
-  choice or fails on it. The `_ConfigSelectView` docstring says when the claim is released.
+  before they are down is refused by the view itself [RES-SUB-032]: the first press claims the
+  choice before its edit, so the message names that press's choice, and the press puts the message
+  back, buttons and all, where the queue then refuses the choice or fails on it. The
+  `_ConfigSelectView` docstring says when the claim is released.
 - **The factory reset's clean-up, its progress and its closing report.** The reset empties the
   database the queue lives in and leaves no log channel or roles for Retry and Discard, and its
   progress and closing report are the reply to the owner's own command.
@@ -1667,7 +1666,7 @@ stated exceptions below them:
    item, awaited together, is this place's too, each task catching its own item's failure and the
    batch going on (`driver_portrait_service.refresh_portraits`, one fetch for each member, a fault
    going to the host's log). Neither applies where an operation's own rule is all or nothing, as a
-   points amendment's save is (the results specification's "Changing points system mid-season");
+   points amendment's save is [RES-CHG-051];
 3. around reporting a failure or a refusal, or writing a line to the log channel, where that itself
    might fail:
    keeping a line for retry (`OutputRouter._enqueue_if_configured`), the retry worker's tries to
