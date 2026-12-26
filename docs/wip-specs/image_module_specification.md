@@ -1173,12 +1173,14 @@
 - [IMG-CHK-005] The format is "Normal", "Sprint", "Endurance" or "Mystery".
 - [IMG-CHK-006] The sessions are named as on a results picture, IMG-RES-008.
 - [IMG-CHK-007] The deadline is the one the attendance module holds full-time drivers to. That of the reserves is not shown.
+  - [IMG-CHK-008] Where it cannot be read the picture shall be drawn without it, and the log channel shall say so.
 - [IMG-CHK-009] A template that draws a card or a plate round the country, the flag or the map should put it in that field's group, IMG-TPL-033, so that it leaves with them.
 - [IMG-CHK-010] More sessions than the template has places for is a fault, naming those left out. Places beyond them shall be removed.
 - [IMG-CHK-011] At the placements review a template with fewer sessions than the round of the season with the most shall be a warning.
 
 ### When it is drawn
 - [IMG-CHK-012] It shall be drawn once, when the call is posted: when its notice falls due, when test mode advances to it, or when the bot starts after its time has passed.
+  - [IMG-CHK-013] So shall it when "attendance post-check-in" posts the call, and when an amendment of the round posts it again.
 - [IMG-CHK-014] The one change to it is that of the zone, the clock or the date format. While the output is on, each call standing with a picture, in a season neither completed nor cancelled, shall have it drawn again and swapped where it stands, before its deadline or after, the rest of the message being left alone.
   - [IMG-CHK-015] One that cannot be drawn shall leave the old picture standing, and be recorded in the log channel, naming the call.
   - [IMG-CHK-016] A call without a picture has none swapped, and switching the output on or off swaps none.
@@ -1187,6 +1189,7 @@
 
 ### When it cannot be drawn
 - [IMG-CHK-019] The call shall be posted without its picture, with its mention, its roster and its buttons, and the log channel shall say so, naming the season, the division and the round.
+- [IMG-CHK-020] A call that Discord refused shall be posted without its picture when it is tried again.
 
 ### Its preview
 - [IMG-CHK-021] "images test rsvp" shall draw the round as it stands, inventing nothing, with the deadline the attendance module gives it, or its default where none is set, whether or not that module is on.
