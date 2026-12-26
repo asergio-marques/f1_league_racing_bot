@@ -8,7 +8,7 @@ how it fails, and the constraints a later reader might tune away. Every path is 
 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
 its section heading; core's side of a seam is `core.md`'s; what a league sees is the signup
-specification's (`docs/wip-specs/signup_module_specification.md`), cited by its section heading,
+specification's (`docs/wip-specs/signup_module_specification.md`), cited by its rules' IDs,
 and the core specification's where a rule is core's. A constraint on one function lives in that
 function's docstring, pinned by its test, and is named here only where the shape depends on it.
 Where this file and the code disagree about what the code does, the code wins, and the file is
@@ -78,12 +78,12 @@ The league's base role and driver role are core's (`server_configs.base_role_id`
 `signup_records` holds `discord_user_id`, `season_id` and `window_id`, and no column names a
 profile. The signup that stands for a driver is chosen across every account core holds for them
 (`driver_signup_on`, through core's `accounts_of_profile`), in `SIGNUP_PRECEDENCE_SQL`'s order, as
-the specification's "Signup data" has it. The review, a correction and an approval act instead on
+the specification has it [SGN-DAT-011, SGN-DAT-015]. The review, a correction and an approval act instead on
 the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_on`,
 `set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
 approval also makes the signup's nationality the driver's, the one writer of that copy outside core
-(`core.md`, "The driver profile and its accounts"); the specification's "Wizard flow" says what
-that approval does with the answer.
+(`core.md`, "The driver profile and its accounts"); the specification says what
+that approval does with the answer [SGN-REV-019, SGN-REV-020].
 Records are inserted, never overwritten, save that a correction updates the one it was asked of
 (`save_record_on`; `SignupRecord`'s docstring).
 
@@ -136,13 +136,13 @@ would otherwise collide with.
 **Which questions a driver is asked is judged in one place.** `wizard_service.is_asked` judges it
 from the frozen configuration (below) and the answers so far, over the order `QUESTION_ORDER` holds.
 The first question is chosen by it, the wizard moves on by it, a correction's choices are offered by
-it and each question is numbered by it, as the specification's "Wizard flow" has the numbering. No
+it and each question is numbered by it, as the specification has the numbering [SGN-WIZ-047]. No
 number is stored: `step_number` counts it from the earlier answers as the question is posted. A
 correction is told by its draft's `_is_correction` mark, set as the choice is made, and
 `question_heading` then gives the question's name alone.
 
 A correction goes by the same judgement three times, so that it follows what a reserve is and is not
-asked, as the specification's "Wizard flow" has it. Its choices are judged with the driver type of
+asked, as the specification has it [SGN-REV-034, SGN-REV-042]. Its choices are judged with the driver type of
 the signup under review (with no answers where no signup is on record). After the answer, `_next`
 moves to a later question only where it is asked under the new answers and was not under the draft as
 it stood: in practice the preferred teams of a reserve corrected to full-time. For that comparison
@@ -152,7 +152,7 @@ Type and the teams in the correction's own move, which would be a second judgeme
 what; and ending the correction at the one answer, which leaves a full-time signup whose teams were
 never asked.
 
-**The teammate question has two forms,** as the specification's "Wizard flow" has it. A real driver
+**The teammate question has two forms,** as the specification has it [SGN-WIZ-037, SGN-TST-007]. A real driver
 picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
 (`NoPreferenceTeammateView`), as the core specification's "Fake drivers and rosters" has it, a fake
 driver being no member of the server. Both carry No Preference and Cancel Signup. `build_step_view`,
@@ -164,7 +164,7 @@ misspelt or ambiguous name; the menu for a fake driver's wizard, which could onl
 the server; and a select the bot fills with the base role's holders, which Discord caps at 25
 options. Discord's member menu cannot be limited to a role, so the pick is judged instead.
 
-**The availability question is one menu,** as the specification's "Wizard flow" has it, so the
+**The availability question is one menu,** as the specification has it [SGN-WIZ-029], so the
 wizard neither shows nor takes a slot's display ordinal. `PickAvailabilityView` takes its options
 from the wizard's frozen copy (below), one form serving a real driver and a fake one, and the pick
 is taken as the menu closes, with no Confirm step. The step is one of `_BUTTON_ONLY_STATES`, and
@@ -214,9 +214,9 @@ writer stores is handed in, from the queue's clock (`now=lambda: bot.change_queu
 ### The copies kept as history
 
 `season_signup_config` and the tracks and close time on each `signup_windows` row are copies the
-specification's "Signup data" requires kept with the season, so that a signup kept stays readable;
-`signup_windows.opened_at` and `signup_records.window_id` are kept for the same section's rule that
-a signup belongs to the window it came through. No code of the bot reads them back
+specification requires kept with the season, so that a signup kept stays readable [SGN-DAT-005];
+`signup_windows.opened_at` and `signup_records.window_id` are kept for its rule that
+a signup belongs to the window it came through [SGN-DAT-001]. No code of the bot reads them back
 (`get_season_config` and `get_windows` are called by tests alone, and nothing outside the record's
 own reader reads `window_id`): they are the stated exception of `architecture.md`'s "A column
 nothing reads is removed, not kept". The season's copy is taken in the configuration's confirmation,
@@ -233,7 +233,7 @@ The wizard's `config_snapshot_json` is not history: the wizard reads it for ever
 The switch-off's save (`signup_off_change`'s `switch_off`) calls `switch_off_on`, which clears only
 the window's state, the row reading the window closed with no Sign Up button and no close time, and
 stamps the open window's record closed. The configuration row is kept with its channel, as the
-specification's "Enabling signup flow" (the disable bullet) requires, as the modules that keep their
+specification requires [SGN-MOD-019], as the modules that keep their
 channels do: a channel can be deleted or given another job while the module is off, and the
 switch-on checks it (below). The window's state is cleared because a switch-off whose close job was
 discarded never ran the close, and a kept row reading an open window would bring signup back on with
@@ -249,7 +249,7 @@ roles are core's and stand (`test_disabling_signup_keeps_both_roles`).
 **What it narrows is the manager role's and the league admin role's overwrite**, by a job of
 its own after the save (`narrow_overwrites`), so that a switch-off that is refused or discarded
 leaves the channel as the module needs it. What it leaves on the channel is the signup
-specification's, "Enabling signup flow" (the disable bullet). `signup_channel_narrowed` holds the
+specification's [SGN-MOD-020, SGN-MOD-021]. `signup_channel_narrowed` holds the
 set, beside `signup_channel_overwrites` and reading the same roles, as the switch-off of a module
 sits next to the setup it undoes (architecture.md, "Each module turns itself on and off"). The
 design point is what it does not touch: everyone's deny, the bot's own overwrite and the base
@@ -276,7 +276,7 @@ a restore run again after a stop reads the first record and a take-back restores
 the first attempt, not what the stop left. The permissions are merged with what the league set by
 hand, which stands, and a take-back restores the exact recorded overwrite. The check is
 `kept_channels_check`'s own and `channel_needs` states what it holds the channel to, once, as the
-signup specification's "Enabling signup flow" gives it, and `/signup channel`'s check holds its new
+signup specification gives it [SGN-SET-014], and `/signup channel`'s check holds its new
 channel to all of it: `/signup open` reads the posting part and the ping (`POSTING_NEEDS`,
 `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel needs.
 *Rejected:* an `After` step, which would leave the module on while they are unset, where nothing may
@@ -291,11 +291,10 @@ kept rather than blanked (`module_switch_settings`' docstring;
 `test_re_enabling_signup_keeps_a_standing_row`). **Signup answers `channel_uses_read` only while it
 is on**, as weather's does, so that another setting may take its channel meanwhile and the switch-on
 clears it (`channel_uses`' docstring). **A base role changed while the module is off moves the kept
-channel's overwrite as it does while on** (the signup specification's "Enabling signup flow", the
-base-role bullet), because the switch-off leaves the base role's overwrite standing and the old role
-would otherwise see the channel for good. While off the move asks `channel_uses_read`, handed in by
-the wiring, who holds the kept channel, and skips one it names, the module answering for none of its
-channels then
+channel's overwrite as it does while on** [SGN-SET-013], because the switch-off leaves the base
+role's overwrite standing and the old role would otherwise see the channel for good. While off the
+move asks `channel_uses_read`, handed in by the wiring, who holds the kept channel, and skips one it
+names, the module answering for none of its channels then
 (`test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions`,
 `test_a_base_role_changed_while_signup_is_off_leaves_a_kept_channel_another_setting_took_alone`).
 
@@ -316,7 +315,7 @@ confirmation's lapse ("Timed work and restarts"), a timer in memory and no chang
 manager's pending reason** after Reject or Request Changes, awaiting the message they type
 (`_PENDING_REASONS` in `signup_views.py`, with its five-minute lapse an asyncio task kept in the
 entry), which `/signup cancel` also reads (`reason_pending_for`) to refuse a driver a manager is
-typing a reason about, as the specification's "Wizard flow" has it. That refusal reads memory,
+typing a reason about, as the specification has it [SGN-END-022, SGN-END-023]. That refusal reads memory,
 so it is made at the ask and at the form's submit and never in the change's check, which reads
 only the database and the queue. A restart drops the pending reason unrecorded;
 `clear_pending_reasons` drops every entry and cancels every lapse on `/bot pack` and
@@ -325,7 +324,7 @@ only the database and the queue. A restart drops the pending reason unrecorded;
 
 `/signup close`'s confirmation (`ConfirmCloseView`, five minutes) is an `AskOnConfirmView`, so it is not
 lost: a stop that leaves it open is recorded as lapsed at the next start (`framework.md`, "Posting to
-Discord"). What it records is the signup specification's ("Signup module configuration").
+Discord"). What it records is the signup specification's [SGN-WIN-066].
 
 Everything else is a row or a queue record: the wizard's answers, its timers' moments
 (`last_activity_at`, `correction_offered_at`, `held_until`) and the close time, from which the
@@ -410,7 +409,7 @@ the same rejection for `/driver` puts it (`core.md`); and `start` as a `/test-mo
 in the module's group, as `architecture.md` puts a module's test-mode tools.
 
 **One function judges who may answer a wizard**, `may_answer` (`signup_views.py`), by the core
-specification's rule ("Fake drivers and rosters") and the signup specification's ("Wizard flow").
+specification's rule ("Fake drivers and rosters") and the signup specification's [SGN-WIZ-059, SGN-TST-006].
 Every button and menu of the wizard and every typed answer calls it, so that the rule is written
 once and they cannot differ. It is handed what it reads rather than looking a service up: the
 listener passes the bot's config and driver services, and `WizardStepView` is handed them with the
@@ -496,7 +495,7 @@ the recollection and a reason's take-down. The signup record and the driver's st
 the league changes that ask them back.
 
 **An answer is judged on its turn, and counts from when it was typed.** The rule is the
-specification's "Wizard flow"; its consequence in the code is that the `judge` job reads the wizard
+specification's [SGN-WIZ-053, SGN-END-011]; its consequence in the code is that the `judge` job reads the wizard
 as it stands when the turn comes, and only the 24 hours count from the moment of typing: an expiry
 is not due while an answer typed inside them waits on the lane (`end_change`'s check;
 `wizard_answers`' module docstring). A message typed while an earlier answer waits is turned away
@@ -547,7 +546,7 @@ confirmed season); the close-time group's check reads the switch itself and judg
 configuration, and the switch-on refuses where the module is already on. **The close-time group
 judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
 `close_time_settings`, never the wall's); what a time already passed means for each command is
-the specification's, under "Signup module configuration". **A slot is removed by its identity,
+the specification's [SGN-WIN-039, SGN-WIN-040]. **A slot is removed by its identity,
 not its rank**, the command resolving the rank to a day and time at the ask
 (`test_removing_slot_n_twice_removes_one_slot`).
 
@@ -572,7 +571,7 @@ lane is stopped. Where a window is open, a second step (`POST_INFORMATION`) post
 message with its Sign Up button in the new channel and keeps its ids, and the channel it was posted
 in, as the window's, so drivers can sign up there at once, unless a close's notice is still to be
 posted (`job_waiting` on `POST_CLOSED`, stopped included), when no button goes up and the step says
-so in its result (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old
+so in its result (`HELD_BACK`), as the specification has it [SGN-SET-033]; the old
 message is not taken down, since a move while a window is open is allowed only once the old channel
 is gone from the server, and the message with it; a fault in it leaves the channel saved and the
 reply says what was not posted, the parts already up taken down first (`standing_posts.remove_kept`)
@@ -584,8 +583,8 @@ record, and `DELETE_CARRIED_CLOSED` takes the old one down through the standing-
 message or channel already gone counting as done. A failure of either step, refused or not, is named
 once in the reply and recorded as a failure line, the channel staying saved and the lane going on: a
 refused post leaves the old notice standing for the next opening (none, where its channel is gone),
-and a refused delete names the old message with its link (`channel_setting`'s module docstring; the
-specification's "Enabling signup flow"). Pinned by
+and a refused delete names the old message with its link (`channel_setting`'s module docstring;
+[SGN-SET-021, SGN-SET-024, SGN-SET-034]). Pinned by
 `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`,
 `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old`,
 `test_an_unforeseen_refusal_keeps_the_channel_and_names_the_fault`,
@@ -662,7 +661,7 @@ wiring, and each callback asks a change of the queue, as the bot, which reads th
 |---|---|---|---|---|
 | `signup.close_timer` | one key, `"window"` | `signup.open`'s `arm_close`, the close-time group, `signup.close_timer.arm` | the handler reads the stored close time against the queue's clock before it asks (`close_when_due`); `signup.close` then reads the window | the close is asked at start, or the timer armed again for a time still ahead (`recover_missed_close`) |
 | `signup_inactivity` | the account | the start, each answer, a correction's choice | `last_activity_at` plus 24 hours, and an answer typed in time still waiting (`end_change`'s check) | the expiry is asked at start (`recover_wizards`) |
-| `correction_lapse` | the account | `signup.choices`' `arm_lapse`, five minutes from `correction_offered_at` | the driver still Awaiting Correction Parameter, no choice pressed in time waiting (`lapse_change`'s check) | the lapse is asked at start for every driver awaiting a choice, as the specification's "Wizard flow" has a restart do (`recover_correction_timeouts`) |
+| `correction_lapse` | the account | `signup.choices`' `arm_lapse`, five minutes from `correction_offered_at` | the driver still Awaiting Correction Parameter, no choice pressed in time waiting (`lapse_change`'s check) | the lapse is asked at start for every driver awaiting a choice, as the specification has a restart do [SGN-RST-004] (`recover_correction_timeouts`) |
 | `signup_channel_delete` | the account | a closing's `arm_deletion`, or its `close_signup` at a season's end; the held channel's move | the wizard still naming the channel, `held_until` passed (`channel_delete_change`'s check) | the deletion is asked at start for each hold past its end (`recover_held_channels`) |
 
 A timer that fires early, or after its work changed, finds it not due and is dropped, so the row,
@@ -758,12 +757,12 @@ the same for every signup button once it has locked the channel. Each takes down
 that catches `discord.HTTPException` by name and hands back what Discord refused or found gone
 instead of raising; the job turns that into its lines under Signup in the log channel and goes on
 with the answer, the fresh panel, the next question, the prompt to re-submit or the lock and
-deletion, as the specification's "Wizard flow" has it. The reading back is the exception to
+deletion, as the specification has it [SGN-WIZ-061]. The reading back is the exception to
 `architecture.md`'s rule against scanning a channel, and the lane going on past a refusal its
 exception to "A job that fails stops its lane"; both, and their reasons, are there.
 
 **The latest review panel is known by an id the row keeps, not by reading the channel.** Which
-presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records
+presses on a replaced panel are refused is the specification's [SGN-REV-014, SGN-REV-016]. `post_panel` records
 the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`, in
 the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
 three changes compare the pressed message's id with it (`panel_superseded`). The kept id serves to
@@ -780,8 +779,8 @@ and a pressed channel. A row with no id is therefore still judged on the channel
 case of a row just taken over; a press carrying no id for a side is not judged on that side.
 
 **The information message is plain text, divided where it is long.** Discord notifies no one for a
-mention inside an embed, so the message is text, as the signup specification's "Signup module
-configuration" has it, and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
+mention inside an embed, so the message is text, as the signup specification
+has it [SGN-WIN-027], and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
 and Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
 outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`) and
 puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses after
@@ -792,7 +791,7 @@ takes every part down from the channel they were posted in (`delete_standing_par
 request where Discord allows). *Rejected:* the embed with only the ping moved to a line of message
 text above it, which holds a longer text in one message but keeps the Embed Links need. Whether the
 bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
-`channel_uses`), so that the commands and checks the specification's "Enabling signup flow" names
+`channel_uses`), so that the commands and checks the specification names [SGN-SET-019]
 refuse a role that would be shown and not pinged. The need carries the second way out every refusal
 for it offers, `/signup open`'s included, so that core words only what it is handed and the way out
 is worded once; where another permission is missing beside it, the refusal offers it for its own
@@ -804,7 +803,7 @@ channel always shows one or the other: an opening takes the notice down only onc
 before it posts the notice, from the channel the button was posted in
 (`planned_by_a_member_s_close`'s docstring), the notice going up in the signup channel as it stands when the post runs, read in the
 step and not frozen when the close is planned (`window_close_steps`' docstring), as the
-specification's "Signup module configuration" has it. A notice standing in another channel when
+specification has it [SGN-WIN-050]. A notice standing in another channel when
 `/signup channel` moves the signup channel while signups are closed is carried in the opening's
 order: posted anew in the new channel (`CARRY_CLOSED`), then taken down from the old one in a step
 of its own (`DELETE_CARRIED_CLOSED`), so that, once the copy is up, the channel is never empty. An
@@ -821,7 +820,7 @@ nobody else, a fake driver's panel nobody, since what it quotes may read as a me
 `test_a_fake_driver_s_review_panel_notifies_nobody`).
 
 **A departure is a line, not a post:** `signup.member_left` writes it in its `leave` save, naming a
-placed driver from their signup for the live season, as the specification's "Signup data" asks.
+placed driver from their signup for the live season, as the specification asks [SGN-DAT-014].
 
 ---
 
@@ -874,7 +873,7 @@ write the signup's own tables through `save_record_on` and `mark_approved_on`, a
 only through core's `transition_on`, so that no other path writes a driver's state. The one other
 write to core's driver is the nationality, which `mark_approved_on` makes through core's
 `set_nationality_on` on the same connection. No channel,
-wizard row, panel, role, post or timer is made (signup specification, "Wizard flow").
+wizard row, panel, role, post or timer is made [SGN-TST-023].
 The approval subscriber **raises** where the module is off or no window is open: core has refused
 the command before its first write on those faults, so that state in the save is a bug or a race,
 and the queue's own failure path (the stopped lane) is there for it, rather than a quiet success or
@@ -886,20 +885,20 @@ while the module is off (core specification, "Fake drivers and rosters").
 
 **Core reads what signup lacks for a season only through the two hooks signup signs up to**
 (`signup_prerequisites`): `confirmation_refusals` refuses a season's approval and withholds the
-placements review's Approve button on the signup channel (the signup specification, "Enabling signup
-flow"), and `configuration_faults` names every fault of signup's part of the configuration (the
-channel, the league's two roles, judged on the server). Both judge the channel against
-`channel_needs`, stated once, through `judged_presence`, so a channel the server could not be asked
-about is not refused, and with no server handed only whether it is set is judged. The wording is
-each reader's own: `configuration_faults` lays the channel's line in core's shared `channel_fault`
-(which also words a channel of no division), while `confirmation_refusals` words the review's and
-the approval's lines itself, since after the configuration is confirmed an unusable channel's line
-must say to give the bot the permissions and never offer `/signup channel`, which `channel_fault`
-always offers. Both read signup's switch and hand nothing while it is off, and neither catches a
-fault in reading, which reaches the caller's own failure path. The placements review and the
-approval judge the channel alone, since confirming the configuration already judged the roles and
-fixed them (`signup_prerequisites`' module docstring). Core's season checks
-neither import signup (the `core-uses-no-module` contract) nor name its tables (`TABLE_OWNER` in
+placements review's Approve button on the signup channel [SGN-MOD-032], and `configuration_faults`
+names every fault of signup's part of the configuration (the channel, the league's two roles, judged
+on the server). Both judge the channel against `channel_needs`, stated once, through
+`judged_presence`, so a channel the server could not be asked about is not refused, and with no
+server handed only whether it is set is judged. The wording is each reader's own:
+`configuration_faults` lays the channel's line in core's shared `channel_fault` (which also words a
+channel of no division), while `confirmation_refusals` words the review's and the approval's lines
+itself, since after the configuration is confirmed an unusable channel's line must say to give the
+bot the permissions and never offer `/signup channel`, which `channel_fault` always offers. Both
+read signup's switch and hand nothing while it is off, and neither catches a fault in reading, which
+reaches the caller's own failure path. The placements review and the approval judge the channel
+alone, since confirming the configuration already judged the roles and fixed them
+(`signup_prerequisites`' module docstring). Core's season checks neither import signup (the
+`core-uses-no-module` contract) nor name its tables (`TABLE_OWNER` in
 `tests/repository/test_architecture_rules.py`). Pinned by
 `test_the_signup_module_lacks_only_its_channel_while_it_is_on` and
 `test_the_builder_signs_signup_up_to_a_confirmation_refused_after_results`.
@@ -910,7 +909,7 @@ A driver's status and profile through `DriverService`, the accounts a driver hol
 `accounts_of_profile`, drivers by state through `drivers_in_states`, the live season's stage through
 `live_season_stage_on`, the league's roles and tiers through `ConfigService`, and the track registry
 through `track_service`. The base role is also what decides who may be picked as a preferred
-teammate, as the specification's "Wizard flow" has it, read as the pick is judged, the member
+teammate, as the specification has it [SGN-WIZ-038], read as the pick is judged, the member
 themself being asked of the league's server (`league_guild`). A league manager's tier at the
 review's buttons is `_may_review_signup`'s one question of core's `is_league_manager` ("Errors and
 failures", below).
