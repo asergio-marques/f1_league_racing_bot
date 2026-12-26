@@ -1147,6 +1147,50 @@
 - [IMG-ATT-058] The totals shall differ across the drivers, on both sides of the limit.
 - [IMG-ATT-059] Whoever the attendance module's rules would sanction at those totals shall be shown sanctioned, and nobody else.
 
+## Check-in image generation
+- [IMG-CHK-001] A check-in picture shows the call to check in for one round of one division.
+- [IMG-CHK-002] It shall be added to the message of the call, which keeps its mention, its roster and its buttons. It takes the place of none of them.
+- [IMG-CHK-003] The template shall hold these fields, <x> being the number of a session, in the order they are run, from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| round_number | mandatory | the number of the round |
+| race_name | mandatory | its grand prix name |
+| round_format | mandatory | its format |
+| round_date, round_time | mandatory | when it is held |
+| deadline_date, deadline_time | optional | when check-in closes |
+| track_name | optional | the name of its track |
+| country_name | optional | the country of its track |
+| track_flag | optional | the flag of that country |
+| track_image | optional | the circuit map |
+| session_<x>_group | mandatory where the session is declared | everything of the session |
+| session_<x>_name | mandatory where the session is declared | the name of the session |
+
+- [IMG-CHK-004] The sessions may be left out altogether.
+
+### What is drawn
+- [IMG-CHK-005] The format is "Normal", "Sprint", "Endurance" or "Mystery".
+- [IMG-CHK-006] The sessions are named as on a results picture, IMG-RES-008.
+- [IMG-CHK-007] The deadline is the one the attendance module holds full-time drivers to. That of the reserves is not shown.
+- [IMG-CHK-009] A template that draws a card or a plate round the country, the flag or the map should put it in that field's group, IMG-TPL-033, so that it leaves with them.
+- [IMG-CHK-010] More sessions than the template has places for is a fault, naming those left out. Places beyond them shall be removed.
+- [IMG-CHK-011] At the placements review a template with fewer sessions than the round of the season with the most shall be a warning.
+
+### When it is drawn
+- [IMG-CHK-012] It shall be drawn once, when the call is posted: when its notice falls due, when test mode advances to it, or when the bot starts after its time has passed.
+- [IMG-CHK-014] The one change to it is that of the zone, the clock or the date format. While the output is on, each call standing with a picture, in a season neither completed nor cancelled, shall have it drawn again and swapped where it stands, before its deadline or after, the rest of the message being left alone.
+  - [IMG-CHK-015] One that cannot be drawn shall leave the old picture standing, and be recorded in the log channel, naming the call.
+  - [IMG-CHK-016] A call without a picture has none swapped, and switching the output on or off swaps none.
+- [IMG-CHK-017] The reminder to those who have not answered, the announcement of who the reserves drive for, and the notice that no reserve is available shall stay text.
+- [IMG-CHK-018] A call's message is taken down as the attendance module has it, with its picture or without.
+
+### When it cannot be drawn
+- [IMG-CHK-019] The call shall be posted without its picture, with its mention, its roster and its buttons, and the log channel shall say so, naming the season, the division and the round.
+
+### Its preview
+- [IMG-CHK-021] "images test rsvp" shall draw the round as it stands, inventing nothing, with the deadline the attendance module gives it, or its default where none is set, whether or not that module is on.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
