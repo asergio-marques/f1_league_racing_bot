@@ -261,6 +261,7 @@
 - [WTH-AMD-016] Which forecasts are withdrawn shall be judged as the amendment is saved, and which phases are given at once as the round's timed work is armed again. A phase whose horizon passed while the amendment stood stopped is therefore given at once, whether or not the amendment was saved.
 - [WTH-AMD-017] Each deletion, the invalidation notice, and each phase given at once shall be a job of the amendment's own, and one Discord refuses shall stop the change queue until it is retried or discarded.
 - [WTH-AMD-018] Forecasts and notices whose deletion a day after the round fell due meanwhile shall be deleted then.
+- [WTH-AMD-019] "round rearm" and "season rearm" shall arm a round's phases and its clean-up again by these same rules: a phase whose horizon has passed and that was never given is given at once, and nothing already given is given twice. A re-arming withdraws nothing.
 
 ### The invalidation notice
 - [WTH-AMD-020] Where an amendment withdraws any forecast, the bot shall post in the division's forecast channel a notice that the forecasts posted for the round no longer stand.
@@ -274,6 +275,7 @@
   - [WTH-AMD-028] The earlier notice shall be deleted only once the new one is posted.
   - [WTH-AMD-029] A mystery round that stays one, and whose own notice is posted, shall get no new notice, and the earlier one shall stay.
 - [WTH-AMD-030] A mystery round moved, and staying one, shall keep its own notice as it stands: nothing is deleted and nothing posted again.
+- [WTH-AMD-031] An invalidation notice Discord refuses shall stop the change queue. One a league admin discards shall be named in the outcome of the amendment, and not posted later.
 
 <!-- Below: the former text, until every section above is in place. -->
 
