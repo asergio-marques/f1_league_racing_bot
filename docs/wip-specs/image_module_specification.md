@@ -169,6 +169,7 @@
 ## The colours of a tier
 - [IMG-COL-001] A league may give each division colours of its own, so that one template serves every tier. This is optional: no template shipped with the bot marks a colour slot.
 - [IMG-COL-002] "images config per-tier-colour-toggle" shall take whether pictures are drawn in each tier's colours. By default they are not, and while they are not no colour shall be applied to a template and none asked of a division.
+  - [IMG-COL-003] Switching them on shall never be refused. The reply shall name each slot that lacks a colour with the division lacking it, or say that every slot is set.
 
 ### The slots of a template
 - [IMG-COL-004] A template marks a slot by a class on an element: "colour-fill-<slot>" for its fill, "colour-stroke-<slot>" for its stroke and "colour-stop-<slot>" for the colour of a gradient stop, the rest of the name being the slot's.
@@ -188,6 +189,8 @@
 ### Setting one colour
 - [IMG-COL-015] "images config per-tier-set-colour" shall take a division, a slot and a colour, the colour in the form IMG-SET-049 gives.
 - [IMG-COL-016] The colour shall be kept under the division's name, told as IMG-ART-004 has it, so that a tier keeps its colours from one season to the next.
+  - [IMG-COL-017] A division given another name shall not take its colours with it.
+  - [IMG-COL-018] The division is typed freely, completed from those of the season. Colours may be set for one no season holds.
 - [IMG-COL-019] A slot's name shall be one to sixty-four letters, digits, hyphens or underscores, and shall be told without regard to case.
 - [IMG-COL-020] A slot or a colour out of its form, or a division whose name holds no letter and no digit, shall be refused and nothing saved.
 - [IMG-COL-021] A slot no template marks shall be saved all the same, the reply saying that none marks it yet.
@@ -199,12 +202,15 @@
 - [IMG-COL-025] A line shall hold a slot and a colour, parted by a space, a tab, an equals sign, a colon or a comma.
   - [IMG-COL-026] A line beginning with "#" shall be passed over, and so shall an empty one.
 - [IMG-COL-027] Every fault shall be reported at once, by its line, and where any line is at fault nothing shall be saved.
+  - [IMG-COL-028] A slot given twice with two colours is a fault, and so is a text naming no colour at all.
 - [IMG-COL-029] A slot the text does not name shall keep its colour.
+- [IMG-COL-030] The reply shall say how many colours changed and how many were already held.
 
 ### Importing the colours of several tiers
 - [IMG-COL-031] "images config colour-xml-import" shall take an XML file, or open a form to paste its text into where none is attached.
 - [IMG-COL-032] The text shall hold a "division" block for each tier, told by its "name", with a "colour" element for each slot, told by its "slot".
 - [IMG-COL-033] Text that cannot be parsed shall be refused whole.
+  - [IMG-COL-034] So shall text that holds no "division" block, and one of which every block is passed over, each reason named.
 - [IMG-COL-035] Otherwise a division shall be imported whole or not at all, and the others imported whatever becomes of it. A block shall be passed over where it:
   - [IMG-COL-036] names no division, or one with no letter and no digit in its name;
   - [IMG-COL-037] names a tier an earlier block named, under the same spelling or another, "Division 1" and "Division-1" being one tier, the reason naming the earlier block;
@@ -212,6 +218,7 @@
   - [IMG-COL-039] holds no colour.
 - [IMG-COL-040] The reply shall name every tier imported, and every block passed over with its reason.
 - [IMG-COL-041] A file shall be refused where it is empty, is not UTF-8, or is larger than 100 KB.
+- [IMG-COL-042] Where an import cannot be saved, none of its tiers shall be, and the reply shall say to run it again.
 - [IMG-COL-043] Either form shall be refused, and nothing saved, where the module was switched off while it stood open.
 
 <!-- Below: the former text, until every section above is in place. -->
