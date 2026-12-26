@@ -782,6 +782,117 @@
 ### Its preview
 - [IMG-LIN-037] "images test lineup" shall draw the teams of the division, the reserve team included where the league runs with reserves, and the drivers seated in them, as IMG-PRE-010 has it.
 
+## Results image generation
+- [IMG-RES-001] A results picture shows the classification of one session of one round of one division, with the sanctions applied and the points given.
+- [IMG-RES-002] It shall stand in place of the textual table of that session in the division's results channel, and nowhere else. The channel a round's results are entered in stays text.
+- [IMG-RES-003] Two templates draw it: the qualifying one for a sprint and a feature qualifying, the race one for a sprint and a feature race.
+- [IMG-RES-004] Both shall hold these fields, <x> being the number of a row from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| round_number | mandatory | the number of the round |
+| race_name | mandatory | its grand prix name |
+| session_name | mandatory | the name of the session |
+| result_status | mandatory | the stage the round's results stand at |
+| postrace_penalty_group | optional | the heading of the penalty column, removed while the penalty phase is open |
+| appeal_penalty_group | optional | the heading of the appeal column, removed while the appeal phase is open |
+| footer_group | optional | the band beneath the rows |
+| row_<x>_group | mandatory | everything of the row |
+| row_<x>_position | mandatory | the position |
+| row_<x>_driver_name | mandatory | the name of the driver |
+| row_<x>_driver_flag | optional | the flag of their nationality |
+| row_<x>_team_name | mandatory | the name of the team they drove for |
+| row_<x>_team_image | mandatory | its image |
+| row_<x>_postrace_penalty | mandatory | what the penalty phase applied |
+| row_<x>_appeal_penalty | mandatory | what the appeal phase applied |
+| row_<x>_points | mandatory | the points the session gave |
+| row_<x>_vertical_crop_point | optional | no value: where the picture is cut when the row is the last |
+
+- [IMG-RES-005] The qualifying template shall hold these too:
+| Field | Needed | What it carries |
+|---|---|---|
+| row_<x>_best_lap | mandatory | the best lap, or the outcome |
+| row_<x>_gap | mandatory | the gap to the reference lap |
+| row_<x>_tyre | optional | the image of the tyre compound; the fallback where none is recorded |
+
+- [IMG-RES-006] The race template shall hold these too:
+| Field | Needed | What it carries |
+|---|---|---|
+| row_<x>_time | mandatory | the race time, the interval, the laps behind or the outcome |
+| row_<x>_fastest_lap | mandatory | the fastest lap of the entry |
+| row_<x>_ingame_penalty | mandatory | the time penalty the game applied |
+| fastest_lap_group | optional | the fields of the fastest lap below, removed where the session has none |
+| fastest_lap_driver_name | optional | the driver holding the fastest lap |
+| fastest_lap_time | optional | their lap |
+| fastest_lap_legend_group | optional | a legend saying how the fastest lap is marked, removed with "fastest_lap_group" |
+
+### The heading
+- [IMG-RES-008] The session is named "Sprint Qualifying", "Sprint Race", "Feature Qualifying" or "Feature Race" in a sprint round, and "Qualifying" or "Race" in any other.
+- [IMG-RES-009] The stage is "Provisional Results", "Post-Race Penalty Results" or "Final Results".
+
+### The rows
+- [IMG-RES-010] Rows are placed and numbered by position, a disqualified driver having been moved to the bottom first.
+- [IMG-RES-011] The team of a row is the one the driver drove for in that session. For a reserve it is the team they stood in for, and never the reserve team.
+- [IMG-RES-012] A lap and a race time shall read as minutes, seconds and milliseconds, with the hours only where there are any.
+- [IMG-RES-013] The gap in qualifying is the driver's best lap less the reference lap, written with a plus sign in seconds and milliseconds, the minutes and hours only where there are any.
+  - [IMG-RES-014] The reference lap is that of the first-placed driver or, where they hold none, of the first in the classification who does. The driver holding it has no gap.
+  - [IMG-RES-015] Where nobody holds a lap, no gap shall be drawn.
+- [IMG-RES-016] In a race the first-placed driver shows their race time, and another who completed as many laps their interval to it, written as a gap is.
+  - [IMG-RES-017] One who finished laps behind shows how many: "+1 Lap", "+2 Laps".
+  - [IMG-RES-018] Where the first-placed driver has no time, every driver shows their own race time.
+- [IMG-RES-019] A driver who did not finish, did not start or was disqualified shall show that, as "DNF", "DNS" or "DSQ", in place of the best lap or of the time, whatever else is recorded for them.
+- [IMG-RES-020] The points are those the session gave, the fastest-lap bonus included.
+  - [IMG-RES-021] A driver who did not start or was disqualified shows none. One who did not finish shows none for their place, but keeps the bonus where they earned it.
+- [IMG-RES-022] The tyre is found by its compound. Where none is recorded the fallback shall be drawn and nothing reported.
+
+### The sanctions
+- [IMG-RES-023] A sanction field shall be:
+  - [IMG-RES-024] empty while its phase is open;
+  - [IMG-RES-025] a dash where the phase is closed and gave the driver nothing; and
+  - [IMG-RES-026] the time penalty, or "DSQ" where the phase disqualified the driver, otherwise.
+- [IMG-RES-027] The penalty phase is closed once the results are no longer provisional, and the appeal phase once they are final.
+- [IMG-RES-028] A time penalty shall be drawn in seconds with its sign, to the precision recorded and never rounded: "+5s", or "+5.500s".
+- [IMG-RES-029] A disqualification shall stand in one of the two fields alone. Where a driver was disqualified in both phases the appeal field carries "DSQ", and the penalty field the time penalty of its phase, if any.
+  - [IMG-RES-030] Where a disqualification of the penalty phase was lifted on appeal, neither field shall carry "DSQ": the penalty field carries the time penalty of its phase, the appeal field the one given in its place, and a field with none a dash.
+- [IMG-RES-031] Qualifying takes no time penalty, so its sanction fields carry "DSQ", a dash or nothing.
+- [IMG-RES-032] The penalty the game applied is drawn from the first posting on, as a time penalty is, and as a dash where there was none.
+
+### The fastest lap
+- [IMG-RES-033] The fastest lap of the session shall be drawn in the league's fastest-lap colour.
+  - [IMG-RES-034] It is that of the driver the results module names as holding it, whether or not it earned a point. One who was disqualified or did not start is passed over for the next fastest.
+  - [IMG-RES-035] Where the session has none, no row shall be coloured.
+- [IMG-RES-036] A template that draws a ground behind the lap times shall mark it with the class "fastest-lap-background", so that the contrast of the colour is measured against it.
+
+### Too many entries
+- [IMG-RES-037] More entries than the template has rows is a fault, naming the drivers left out.
+
+### When it is posted
+- [IMG-RES-039] A session's picture shall be posted, in place of the one before, when:
+  - [IMG-RES-040] its results are first posted as provisional;
+  - [IMG-RES-041] the penalty phase, or the appeal phase, of its round is closed;
+  - [IMG-RES-042] the results of its round are synced by command;
+  - [IMG-RES-043] an amendment of the round is approved; and
+  - [IMG-RES-044] the season's points are changed so that the round is worked out again.
+- [IMG-RES-045] The notice of a session that was cancelled shall stay text.
+- [IMG-RES-046] The results and the standings of a round shall be posted apart, a failure of one not keeping back the other.
+- [IMG-RES-047] The guide shall tell a league that a post with no text cannot be found by searching the channel, its file's name being all there is to go on, and that a league wanting tables it can search should leave the output off. That holds of the standings and the attendance sheet too.
+
+### Its preview
+- [IMG-RES-048] "images test results" shall draw one picture for each session the round is run over, each as "Final Results".
+- [IMG-RES-049] The entries are the drivers seated in the division's teams, each once, and not those of the reserve team.
+- [IMG-RES-051] The qualifying pictures shall hold, as far as the number of drivers goes:
+  - [IMG-RES-052] a leader with no gap, each other driver 0.4 seconds behind the one ahead;
+  - [IMG-RES-053] the second-placed driver with no tyre, the rest given the compounds in turn;
+  - [IMG-RES-054] from four drivers, one who did not start; and
+  - [IMG-RES-055] from five, one disqualified and placed last.
+- [IMG-RES-056] The race pictures shall hold, as far as the number of drivers goes:
+  - [IMG-RES-057] a leader with a race time of over an hour, each other driver on the lead lap 1.8 seconds behind the one ahead, the game's penalty counted;
+  - [IMG-RES-058] from four drivers, one a lap behind; from five, one who did not finish; and from six, one disqualified and placed last;
+  - [IMG-RES-059] the third-placed driver with a five-second penalty from the game, the others with none; and
+  - [IMG-RES-060] the fastest lap held by the second-placed driver.
+- [IMG-RES-061] Both shall hold drivers no phase sanctioned, and points as the results module's rules give them.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
