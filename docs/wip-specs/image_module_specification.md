@@ -1240,6 +1240,7 @@
   - [IMG-WEA-011] two sessions for any other and, in Phase 3, four slots in each, as an endurance race needs.
   - [IMG-WEA-012] One that has fewer is at fault, the round it could not draw being named.
 - [IMG-WEA-013] A short qualifying holds at most two slots, a sprint race one, a long race three and a full race four.
+  - [IMG-WEA-014] A full qualifying holds at most three.
 
 ### What is drawn
 - [IMG-WEA-015] The description is "Initial chance of rain" in Phase 1, "Initial session forecast" in Phase 2 and "Final session forecast" in Phase 3.
