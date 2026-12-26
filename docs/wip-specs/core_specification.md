@@ -583,6 +583,7 @@ it only to place it; the rules governing it belong to its own specification.
 ## Teams
 - A server shall hold a list of teams. The teams of a division shall be created from that list when the division is created, carrying the names the team holds then, so that a season keeps the names it ran under.
 - The list shall ship holding the Reserve team alone. A league shall build its own.
+- The list shall hold at most 20 teams, the Reserve team not counted. Adding another shall be refused, saying so. Decided 2026-12-26.
 - The Reserve team shall always exist upon the server and in every division. It shall not be added, renamed or removed, and it shall have no limit of seats. Its role shall be set or cleared with the command that changes a team, and whether it holds one decides whether the league runs with reserves.
 
 ### Running without reserves
