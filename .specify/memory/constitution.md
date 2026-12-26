@@ -6325,6 +6325,17 @@ unless explicitly permitted by an active module (see below):
    `/bot hub-channel`): receives only the hub's panel, which the bot edits in place and posts
    again where it has been deleted. It is a core channel, not one a module introduces, and no
    member but the bot may post in it (v14.3.0).
+4. **Interaction channel** (one for the league, configured at bot setup): receives only what
+   answers a member who commanded the bot, and only these:
+   - a season review, with its pictures and the question it asks;
+   - the notice that a batch of pictures is being drawn, deleted once they are posted;
+   - the outcome of a confirmation of placements, where the member's private reply can no longer
+     be updated;
+   - the outcome of a change that deleted the channel its reply stood in;
+   - what a command shows there because the member asked for it to be public.
+
+   Every other answer to a command is seen by the member alone. A failure of the log channel is
+   never posted here (v14.32.0).
 
 **Module-introduced channels**: Optional modules (Principle X) MAY register additional
 channel categories (e.g., a general signup channel, per-driver signup channels). Each such
@@ -6345,8 +6356,10 @@ them withdrawn when its time runs out or it is over. No restart may leave a butt
 bot cannot answer. A press on a button that has been withdrawn, but that Discord still shows,
 MUST be refused with a reply and recorded.
 
-The bot MUST NOT post to any other channel, including the interaction channel where commands
-are issued. Unsolicited messages in unregistered channels are not permitted.
+The bot MUST NOT post to any other channel, nor post anything in the interaction channel but what
+item 4 names. Unsolicited messages in unregistered channels are not permitted. The one exception
+is the answer to the bot owner's own command that syncs the command list, given where it was typed
+and deleted within seconds.
 
 **Rationale**: Keeping output in known, designated channels prevents noise in general server
 channels and makes it trivial for drivers and admins to find the right information.
