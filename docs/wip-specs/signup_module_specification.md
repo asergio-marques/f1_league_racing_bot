@@ -77,6 +77,7 @@
   - [SGN-SET-011] They replace every permission set on the channel before, those set by hand included.
   - [SGN-SET-012] The bot's Mention @everyone, @here and All Roles there shall be kept where the bot held it, and never given where it did not.
 - [SGN-SET-013] Setting the league's base role shall give the new role its permissions there and take away those of the role it replaces, leaving every other permission on the channel as it stands, whether the module is on or off. While the module is off, a kept channel that another setting has since taken shall be left alone.
+  - [SGN-SET-058] Where Discord refuses those permissions, the base role shall stay set, and the command's reply and the log channel shall both say that the signup channel's permissions could not be updated and are to be put right by hand.
 - [SGN-SET-057] Changing the manager role or the league admin role shall leave the permissions of the signup channel, and of the drivers' signup channels already open, as they stand. The league gives the new role its access there, and takes away the old one's, by hand. A driver's signup channel opened afterwards is given the roles as they then are.
 
 #### What the bot needs there
