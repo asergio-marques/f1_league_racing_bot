@@ -211,6 +211,8 @@
 - [RES-PTS-067] "Server", the league's store, needs no season.
 - [RES-PTS-068] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
   - [RES-PTS-069] It is that of the league's latest season, a completed one included.
+  - [RES-PTS-070] Until the season's placements are first confirmed, each configuration attached to it shall be listed and shown with the league's figures as they stand, those the season would take if confirmed then. The reply shall say that they are the server's, to be copied into the season when its placements are confirmed.
+  - [RES-PTS-071] A configuration not attached to the season shall be refused as not in it.
 
 ## Changing a season's points
 - [RES-CHG-001] A season's points may be changed while it is raced, by preparing the change in amending mode and then having it approved.
