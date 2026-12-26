@@ -302,6 +302,20 @@
   - [WTH-CAN-014] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
 - [WTH-CAN-015] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
 
+## What is recorded
+
+### The calculation of a phase
+- [WTH-LOG-001] Each phase shall be drawn, recorded and written to the log channel in one step, before its forecast is posted.
+- [WTH-LOG-002] The line of a calculation, and that of a blocked Phase 1, shall name the round by its number and division, as in "round 3 in **Pro**", and never by a database id.
+- [WTH-LOG-009] A withdrawn draw shall be kept, marked as invalidated, and not erased.
+
+### What the commands record
+- [WTH-LOG-013] So shall each of the three deadline commands, one carried out giving all three deadlines, and one that changed nothing saying so.
+- [WTH-LOG-014] "weather config view" shall not be written to the log channel.
+- [WTH-LOG-016] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
+
+### The status of a season
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
