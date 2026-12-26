@@ -444,6 +444,34 @@
 | The season ends | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
 | The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
 
+## Unsettled signups
+
+### The list
+- [SGN-UNS-001] "signup unassigned list" shall list the unsettled signups of the current season: every Unassigned driver, in seeding order, then every driver whose signup awaits review or correction, who holds no seed.
+  - [SGN-UNS-002] It shall answer as text, seen only by the member who ran it.
+  - [SGN-UNS-003] For each driver it shall give:
+    - [SGN-UNS-004] the seed;
+    - [SGN-UNS-006] the display name, in code, and the Discord user ID;
+    - [SGN-UNS-007] the platform;
+    - [SGN-UNS-008] the availability, in full;
+    - [SGN-UNS-010] the driver type;
+    - [SGN-UNS-011] the preferred teams of a full-time driver, in order;
+    - [SGN-UNS-012] the preferred teammate, in code, or "N/A" for no preference;
+    - [SGN-UNS-013] the time sum; and
+    - [SGN-UNS-014] the notes.
+
+### Seeding
+- [SGN-UNS-018] Unassigned drivers shall be seeded by the sum of their signup times, the lowest first: 3:40.055 is seed 1, 3:40.097 seed 2, and 3:41.423 seed 3.
+  - [SGN-UNS-019] A driver with no recorded time shall be seeded last.
+  - [SGN-UNS-020] Ties shall be broken by the order in which the signups were submitted, meaning when each first reached Pending Admin Approval, which neither approval nor a correction shall move.
+- [SGN-UNS-021] The sum shall be taken when the signup is approved, and not again thereafter.
+
+### The export
+- [SGN-UNS-023] "signup unassigned export" shall give the same drivers, in the same order, as a CSV file.
+  - [SGN-UNS-024] Its columns shall be the seed, the display name, the Discord user ID, the driver type, the time sum, one for each time slot configured, three for the preferred teams, the platform and the platform ID.
+  - [SGN-UNS-025] Each time slot's column shall mark the drivers who chose it.
+  - [SGN-UNS-027] The names in it are plain text, a file showing no formatting.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
