@@ -45,9 +45,20 @@
 - [SGN-MOD-036] With the module off, no signup is made or approved, and drivers are placed as the core specification's "Placement into a division and team" sets out.
 
 ## Concepts
+- [SGN-CON-001] Signup - What a driver submits, through the wizard, to take part in a season: their answers, the season and the window it came through, and whether it was approved.
+- [SGN-CON-002] Signup window - The time during which drivers may sign up, from its opening to its close. A season may have several, one at a time.
+- [SGN-CON-003] Signup channel - The one channel of the league, set by "signup channel", in which the "signups are open" and "signups are closed" messages stand, with the Sign Up button.
+- [SGN-CON-004] Driver's signup channel - The private channel the bot opens for one driver's signup, in which the wizard asks its questions and the signup is reviewed.
 - [SGN-CON-005] Wizard - The run of questions in a driver's signup channel. It stands at the question the driver is to answer, or is **unengaged**, asking nothing. Those are its only states.
   - [SGN-CON-006] Each driver has a wizard of their own, standing where that driver stands. Any number of drivers may sign up at once, each independently of the others.
   - [SGN-CON-007] The wizard is unengaged while a signup awaits review or a correction is being chosen, and once the driver becomes Unassigned or Not Signed Up.
+- [SGN-CON-008] Time slot - A day of the week and a time of day, in UTC, at which a driver may say they can race.
+- [SGN-CON-009] Signup track - A track chosen as the window opens, for which each driver is asked a time.
+- [SGN-CON-010] Signup under way - A signup whose driver is in one of four states, which the core specification names: Pending Signup Completion, while the wizard asks its questions; Pending Admin Approval, while the signup awaits review; Awaiting Correction Parameter, while a league manager chooses what is to be corrected; and Pending Driver Correction, while the driver corrects it.
+- [SGN-CON-011] Unsettled signup - As the core specification defines it: one whose driver is Unassigned, Pending Admin Approval, Awaiting Correction Parameter or Pending Driver Correction.
+- [SGN-CON-012] Review panel - The message in a driver's signup channel that shows their answers, with the Approve, Request Changes and Reject buttons.
+- [SGN-CON-013] Hold - The 24 hours for which a driver's signup channel is kept after the signup ends, readable by the driver but closed to their typing, before it is deleted.
+- [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A driver's lane is the lane of their signup channel.
 
 <!-- Below: the former text, until every section above is in place. -->
 
