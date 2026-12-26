@@ -826,7 +826,7 @@ def review_open_change(
         named = f"round {number}" + (f" ({division})" if division else "")
         if ctx.payload.get("returning") == "cancelled":
             # What the Cancel press was told before the review was asked for
-            # [RES-REV-063].
+            # [RES-REV-064].
             return "\n".join([
                 f"↩️ Resubmission of {named} cancelled. The earlier results stand.",
                 *_not_done(ctx),

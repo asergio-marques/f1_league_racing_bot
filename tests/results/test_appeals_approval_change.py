@@ -333,7 +333,7 @@ async def test_a_discarded_final_results_repost_is_named_in_the_interaction_chan
     approval then runs and the submission channel is deleted, and with it the reply, which is not
     edited again, no error logged for it. The interaction channel is told round 3 of Pro is final by
     Alex's approval, then that its results were not posted, and the command that posts them
-    [RES-REV-120]."""
+    [RES-REV-121]."""
     league = await _league(tmp_path)
     league.channel(RESULTS_CHANNEL).send_fails = http_error(text="Discord is down")
     interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
