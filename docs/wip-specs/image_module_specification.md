@@ -643,6 +643,70 @@
 - [IMG-PRE-032] A picture that cannot be drawn shall be named in the reply with the reason, no text being posted in its place.
   - [IMG-PRE-033] The others of the same preview shall still be sent. Where the fault is in the bot, none shall.
 
+## Calendar image generation
+- [IMG-CAL-001] A calendar shows the rounds of one division, one calendar to a division. It names no driver and no team, and carries no result.
+- [IMG-CAL-002] It shall stand in place of the textual calendar in the division's calendar channel and at the placements review.
+- [IMG-CAL-003] A calendar template shall hold these fields, <x> being the number of a round's place, from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| round_<x>_group | optional | everything of the round |
+| round_<x>_number | mandatory | the number of the round |
+| round_<x>_country_name | mandatory | the country of its track |
+| round_<x>_race_name | mandatory | the grand prix name of its track |
+| round_<x>_date | mandatory | its date |
+| round_<x>_time | optional | its time |
+| round_<x>_track_name | optional | the name of its track |
+| round_<x>_format | optional | its format |
+| round_<x>_flag | optional | the flag of its country |
+| round_<x>_image | optional | the circuit map of its track |
+| round_<x>_vertical_crop_point | mandatory | no value: where the picture is cut when the round is the last |
+| round_<x>_cancelled | mandatory | no value: the veil over the round, as IMG-TPL-064 has it |
+
+### What is drawn
+- [IMG-CAL-005] The rounds shall be placed in the order of their numbers.
+- [IMG-CAL-006] The country and the grand prix name are those the server's list of tracks gives for the round's track. A round whose track is not on that list, or whose track has no country or no grand prix name there, is a fault, naming the round and the track.
+- [IMG-CAL-007] The flag and the circuit map of a round shall be found as IMG-ART-030 and IMG-ART-005 have it, any report of them naming the round by its number.
+- [IMG-CAL-008] The format is "Sprint", "Endurance" or "Mystery", and is left empty for a normal round, nothing being reported.
+- [IMG-CAL-009] A division with no round is a fault.
+- [IMG-CAL-010] A template that places rounds side by side shall place them across and then down. Rounds the division does not hold that stand below the cut leave with it, and those standing above it are removed.
+- [IMG-CAL-011] Nothing of a calendar template but its background shall cross a crop point.
+- [IMG-CAL-012] A template should draw nothing between two fields that may be empty independently of each other, a mark drawn there staying when both are.
+
+### Too many rounds
+- [IMG-CAL-014] At the placements review a template that draws fewer rounds than the longest calendar of the season shall be a warning, naming that division.
+- [IMG-CAL-015] A calendar with more rounds than the template draws shall not be drawn.
+
+### When it is posted
+- [IMG-CAL-016] The calendar of a division shall be posted, in place of the one before, when:
+  - [IMG-CAL-017] the season's placements are first confirmed;
+  - [IMG-CAL-018] "division calendar-sync" is run for the division;
+  - [IMG-CAL-019] a round of the division is amended; and
+  - [IMG-CAL-020] a round of it is cancelled, by itself or with the division or the season.
+- [IMG-CAL-021] It shall also be posted again, for each division still being raced that has one posted:
+  - [IMG-CAL-022] where it is a picture, when the zone, the clock or the date format changes what is held, one posted as text being left; and
+  - [IMG-CAL-023] when the calendar output is switched on or off, as a picture or as text accordingly.
+  - [IMG-CAL-024] The calendar of a division cancelled or finished keeps the form it was posted in until "division calendar-sync" posts it again.
+  - [IMG-CAL-025] The command that changed the setting shall say that the calendars are being posted again.
+  - [IMG-CAL-026] Where those to post again cannot be found, the setting shall stay changed, and the reply shall say that they were not posted again and to run "division calendar-sync" for each division still being raced.
+  - [IMG-CAL-027] One that a league admin discards shall be recorded in the log channel, naming the division, saying that its old calendar still stands and that "division calendar-sync" posts it again.
+- [IMG-CAL-028] "division calendar-sync" takes the name of a division and shall post its calendar again, as a picture or as text, whichever the league's settings call for, and whether or not the image module is on.
+  - [IMG-CAL-029] It shall be refused where the division has no calendar channel.
+- [IMG-CAL-030] A calendar channel shall hold one calendar of the division, the one replaced being deleted in test mode too.
+- [IMG-CAL-031] The calendar a placements review draws is not the calendar of record. It shall be posted to no calendar channel and replace nothing.
+- [IMG-CAL-032] The textual calendar shall carry a heading; the picture has none beside it.
+
+### When it cannot be drawn
+- [IMG-CAL-033] A calendar posted as text for want of its picture shall be recorded in the log channel, naming the division, the problem and what puts it right:
+  - [IMG-CAL-034] to correct the calendar template, then run "division calendar-sync" while the season is still being raced;
+  - [IMG-CAL-035] where the fault is the bot's or Inkscape is absent, what IMG-PST-013 says; and
+  - [IMG-CAL-036] where a season's cancellation posted it, that nothing puts it right and the textual calendar stands.
+- [IMG-CAL-037] A cancelled round shall be struck through in the textual calendar.
+
+### Its preview
+- [IMG-CAL-038] "images test calendar" shall draw the rounds the division holds, exactly as they stand, and invent nothing.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
