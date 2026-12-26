@@ -1,4 +1,55 @@
 # Attendance module
+
+## Switching the module on and off
+- [ATT-MOD-004] The module shall be switched on by "module enable attendance" and switched off by "module disable attendance", each a league admin's command.
+- [ATT-MOD-005] The module shall be off until a league admin first switches it on.
+- [ATT-MOD-006] The module shall not be switched on once the season's placements have been confirmed, until that season ends.
+- [ATT-MOD-007] It shall not be switched on while the results module is off. The refusal shall name the results module.
+
+### Switching on
+- [ATT-MOD-011] The first time the module is switched on, it shall start from the default values of [ATT-SET-013]. Every later time it shall find its settings and each division's channels as they were left.
+- [ATT-MOD-012] Switching it on shall check the check-in channel and the attendance channel it kept for each division, as the core specification's "Modules" has it:
+  - [ATT-MOD-013] one no longer on the server shall be named, for the league to set again;
+  - [ATT-MOD-014] one another setting has taken meanwhile shall be cleared from the module and named, for the league to set again; and
+  - [ATT-MOD-015] one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires shall keep the module off, the reply naming what the bot lacks there.
+
+### Switching off
+- [ATT-MOD-022] Switching off the results module shall switch the attendance module off with it. That module's own specification says what the league is told first and when it is asked to confirm.
+  - [ATT-MOD-023] Where attendance is on, the league shall be told that attendance goes with it and what that costs, the check-in calls still posted being replaced by a note among it. Where attendance is already off, nothing shall be said of it.
+  - [ATT-MOD-024] The reply shall name both modules as switched off.
+- [ATT-MOD-025] Switching the module off shall stop every check-in call, last notice, deadline and placing of reserves still to come, for the rest of the season, however it would be reached: by its timer, by a restart, by a button on a call still posted, or by a test mode command.
+  - [ATT-MOD-026] The season's scheduled work shall stay armed, and shall do nothing while the module is off.
+- [ATT-MOD-027] Switching the module off, on its own or with the results module, shall keep its settings and each division's check-in and attendance channels.
+- [ATT-MOD-028] It shall keep every answer already recorded,
+- [ATT-MOD-030] The attendance sheet standing in each division shall not be taken down.
+
+### Withdrawing the calls
+- [ATT-MOD-033] Switching the module off, on its own or with the results module, shall withdraw every check-in call standing in the season. The withdrawal is final for the season, since the module cannot be switched on again before it ends.
+  - [ATT-MOD-035] Each division with a call standing shall first be told, once, in its check-in channel: that the attendance module has been switched off; that the check-in calls posted there are no longer valid; that there is nothing further to answer this season; and that no further attendance points will be charged.
+  - [ATT-MOD-036] That note shall be posted silently, notifying nobody. A division with no call standing shall get none.
+  - [ATT-MOD-037] Each call shall then be deleted, with its last notice and its reserve announcement, each from the channel it was posted in.
+  - [ATT-MOD-038] A division whose check-in channel is no longer set shall have its calls deleted with no note, the log channel naming the division and the command that sets the channel.
+  - [ATT-MOD-039] A deletion Discord refuses shall stop the change queue and be tried again. One a league admin discards shall be named, for deletion by hand.
+  - [ATT-MOD-041] The reply to the command shall say that the calls still posted will be replaced by a note, where any stands.
+
+## What the module needs of a season
+- [ATT-MOD-044] While the module is on, confirming a season's placements shall be refused where a division has no check-in channel or no attendance channel set.
+- [ATT-MOD-045] It shall be refused too where either channel is no longer on the server, or is one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires, naming the division and what the bot lacks there.
+- [ATT-MOD-046] While auto-reserve is on, a Reserve team holding no role shall refuse the confirmation of the season's configuration, the placements review and the season's approval. The refusal shall name both ways out: giving the Reserve team a role, or setting auto-reserve to 0.
+- [ATT-MOD-047] The first confirmation of a season's placements shall be refused where a round's call, last notice or deadline has already fallen due, nothing being confirmed.
+  - [ATT-MOD-048] One falling exactly at the moment of confirmation counts as passed.
+  - [ATT-MOD-049] A cancelled round shall not be considered.
+  - [ATT-MOD-050] The refusal shall name, for each division, the latest round with one passed, the earliest due of that round's that have passed, and when it was due. It shall name no other round and no other moment.
+  - [ATT-MOD-051] The league's remedy is to move the round or to shorten the notice. The bot shall neither post the call late nor confirm the placements without it.
+- [ATT-MOD-052] The placements review shall report this, and shall withhold the button that confirms the placements while it stands.
+- [ATT-MOD-053] The review and the confirmation shall judge it by the same rule, and the confirmation shall judge it afresh.
+
+## What the reviews show
+- [ATT-MOD-054] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
+- [ATT-MOD-056] While the module is on, that placements review shall show each division's check-in channel and attendance channel beside its other channels,
+
+<!-- Below: the former text, until every section above is in place. -->
+
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
 - <COMMAND CHANGE> The attendance module may be disabled via a "module disable" command akin to other modules. May only be used by league admins.
 - The attendance module is disabled by default.
