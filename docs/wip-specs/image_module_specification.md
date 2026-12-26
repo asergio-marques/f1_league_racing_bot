@@ -221,6 +221,52 @@
 - [IMG-COL-042] Where an import cannot be saved, none of its tiers shall be, and the reply shall say to run it again.
 - [IMG-COL-043] Either form shall be refused, and nothing saved, where the module was switched off while it stood open.
 
+## What the reviews and the view report
+- [IMG-REP-001] The state of the module's configuration shall be shown by "season config-review", "season placements-review" and "images config view".
+- [IMG-REP-002] The three shall read the same evaluation of it, and so shall the two confirmations, so that what a review shows as standing in the way is exactly what its confirmation is refused for.
+
+### What each shows
+- [IMG-REP-003] "images config view" shall show the whole of it:
+  - [IMG-REP-008] whether per-tier colours are on, and the colours set, by division; and
+- [IMG-REP-010] Each review shall state, under its image section:
+  - [IMG-REP-012] the nine outputs;
+  - [IMG-REP-015] the settings of driver portraits and the nationality switch, in the words "images config view" uses.
+- [IMG-REP-016] While the module is off, each review shall state the nationality switch alone there.
+
+### How an output is shown
+- [IMG-REP-018] Each output shall be shown as on (✅), as off (❌) or as on and at fault (⚠️).
+- [IMG-REP-019] One not on and sound shall say why beneath itself, each reason with the command that puts it right.
+  - [IMG-REP-020] A template at fault shall be named by itself: which phase of the forecast, whether for a sprint round or another, or the notice of a mystery round; qualifying or race results; driver or constructor standings.
+  - [IMG-REP-021] One that is off shall say that it is posted as text, the command that switches it on, and all that would have to be put right first: its templates at fault, the module it draws from being off, a missing tier colour, and the absence of Inkscape.
+  - [IMG-REP-022] That shall be what would be shown against it were it on, so that switching it on surprises no one.
+
+### What withholds a confirmation
+- [IMG-REP-023] Whatever can be judged without a division, a round, a lineup or a calendar shall be judged at the configuration review as at the placements review, and a fault there shall withhold the confirmation of the configuration as it does that of the placements:
+  - [IMG-REP-024] the absence of Inkscape;
+  - [IMG-REP-025] a template at fault that an output switched on draws;
+  - [IMG-REP-026] a missing tier colour, as IMG-COL-011 has it; and
+  - [IMG-REP-027] settings of driver portraits under which none would ever be fetched.
+- [IMG-REP-028] A template at fault that only outputs switched off draw shall be shown as a warning and withhold nothing.
+- [IMG-REP-030] Whatever needs the data of a division shall be judged by the placements review alone, as each picture's own section and IMG-PLR-001 have it.
+- [IMG-REP-031] The review and the confirmation shall each name every fault, and the confirmation shall be refused before anything of the season is saved.
+
+### How a fault is worded
+- [IMG-REP-032] The two reviews and "images config view" shall state each fault in plain words, in terms of the drawing and the folder the league configured, and in the same words as each other. They name no field, and no program but Inkscape.
+  - [IMG-REP-033] The exact fault shall be written to the bot's own log on the host.
+  - [IMG-REP-034] An "images template" command answers a manager who has just named one file, and shall name the field or the path at fault.
+- [IMG-REP-035] Each fault shall be followed by the command that puts it right, named in full:
+  - [IMG-REP-036] for a template, the "images template" command of that template;
+  - [IMG-REP-037] for a folder of artwork, the "images config" command of that folder;
+  - [IMG-REP-038] for an output that is off, "images config toggle" and the choice that names it; and
+  - [IMG-REP-039] for a module that is off, "module enable" and that module.
+  - [IMG-REP-040] Where no command puts it right, as where Inkscape is absent, it shall say so.
+- [IMG-REP-041] An output shall have one name in the choices of "images config toggle" and in every report.
+- [IMG-REP-042] A report too long for one message shall be divided over several, between its sections or between the entries of one, never parting an output from the reasons beneath it.
+
+### Where part of it cannot be read
+- [IMG-REP-043] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so.
+- [IMG-REP-044] Where the colours or the portrait settings cannot be read, that check alone shall be passed over, and nothing withheld for it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
