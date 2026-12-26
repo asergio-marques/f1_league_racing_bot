@@ -310,7 +310,9 @@
 - [SGN-WIZ-061] Where Discord refuses to take buttons down, on a question, a replaced review panel, a correction's choices or a signup that has ended, or to read the channel back to find them, the driver's lane shall not stop for it. The answer, the panel, the question asked again and the ending stand, one line in the log channel records the refusal, and a press of a button so left shall be refused. Any other fault still stops the lane.
 - [SGN-WIZ-062] A step of a driver's answers that Discord refuses shall stop that driver's lane alone, until it is retried or, where it may be, discarded. No other driver's signup, and no change of the league's, waits on it.
 - [SGN-WIZ-063] A change of the driver's status, and the sending of the signup for review, are the league's queue's. The driver sees only the mark on their message, or, where a button gave the last answer, that it was taken, until it has reached them.
-- [SGN-WIZ-064] These steps shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup.
+- [SGN-WIZ-064] These steps shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup. Two of them are excepted, as follows.
+  - [SGN-WIZ-067] Setting the first 24 hours of a new signup may be discarded. The log channel shall then say that the signup will not lapse until the driver gives a valid answer or the bot restarts, and that "signup cancel" ends it, and the driver shall be told likewise that it will not lapse meanwhile.
+  - [SGN-WIZ-068] Ending the signup of a driver who has left the server may be discarded. The log channel shall then say that the signup is still open, and that it is ended by rejecting it on its review panel, where it awaits review, or by deleting the driver's signup channel.
 
 ## Reviewing a signup
 - [SGN-REV-001] Once a signup is submitted, its answers shall be kept as a signup of the season and of the window it came through, images excepted.
@@ -419,7 +421,7 @@
   - [SGN-END-034] This ending shall not be discarded.
 - [SGN-END-035] Where the league's server cannot be found, or Discord cannot confirm that the channel is gone, no signup shall be ended for it:
   - [SGN-END-036] a restart ends nothing;
-  - [SGN-END-037] the notice of a correction's lapse stops the league's queue until it is retried; and
+  - [SGN-END-037] the notice of a correction's lapse stops the league's queue until it is retried or discarded; and
   - [SGN-END-038] the review panel stops the driver's own lane alone.
 
 ### The notice and the hold
