@@ -268,6 +268,7 @@
 ### The questions
 - [SGN-WIZ-023] The wizard shall put these questions one at a time and in this order, each only once the one before it has been answered:
   - [SGN-WIZ-024] **Nationality**, only where the image module's nationality switch is on. A nationality adjective ("British"), a country's name ("United Kingdom") or "other" is accepted, in any case. A two-letter country code is not. Every member state of the United Nations is known, and Palestine and Taiwan beside them.
+    - [SGN-WIZ-069] A country shall be known by the name the United Nations gives it and by its everyday names ("Türkiye" and "Turkey", "Cabo Verde" and "Cape Verde", "Great Britain" and "United Kingdom"), with or without its accents and hyphens, and with either form of apostrophe.
     - [SGN-WIZ-025] It is kept as one nationality adjective, whichever form was typed. "Other" is kept as "Other".
   - [SGN-WIZ-026] **Platform**, one of Steam, EA, Xbox and PlayStation, by button.
   - [SGN-WIZ-027] **Platform ID**, typed.
