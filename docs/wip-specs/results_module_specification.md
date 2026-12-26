@@ -301,7 +301,7 @@
 - [RES-SUB-003] It shall stand in the category of the interaction channel.
   - [RES-SUB-004] It is named for the season, the division and the round, as "S1-pro-R3-results". The division's name is written in lower case, with hyphens for its spaces, without any character but a to z, 0 to 9 and the hyphen, and in no more than 24 characters.
 - [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
-  - [RES-SUB-006] Changing either role leaves the submission channels already open as they stand: the league gives the new role its access there, and takes away the old one's, by hand.
+  - [RES-SUB-006] Changing either role leaves the submission and amendment channels already open as they stand: the league gives the new role its access there, and takes away the old one's, by hand.
 - [RES-SUB-007] The opening shall mention the manager role, and no other role.
   - [RES-SUB-008] It shall name the round, the division, the round's format and its sessions, and say how results are given.
 - [RES-SUB-009] The channel is created as a job of the queue when the round's start comes, and its first session asked for in it. A round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue reaches it.
