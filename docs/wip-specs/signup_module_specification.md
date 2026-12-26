@@ -237,6 +237,8 @@
 ### Starting a signup
 - [SGN-WIZ-001] A driver starts a signup with the Sign Up button, which is for members holding the league's base role.
 - [SGN-WIZ-002] The driver shall be in Not Signed Up. Starting shall move them to Pending Signup Completion.
+  - [SGN-WIZ-003] A driver whose earlier signup ended without their being approved may start another as often as they wish while signups are open.
+  - [SGN-WIZ-004] A signup starts with no answers, whatever the driver gave in an earlier one.
 - [SGN-WIZ-005] The button shall refuse, privately, naming what stands in the way:
   - [SGN-WIZ-006] a driver whose signup is under way, or already approved;
   - [SGN-WIZ-007] a past account of a driver of the league, naming the driver's current account: a signup is made from the account the driver uses now;
@@ -249,21 +251,29 @@
 
 #### The driver's signup channel
 - [SGN-WIZ-014] The bot shall open a private channel for the signup, named "username-signup", visible only to the driver, to holders of the manager role and to holders of the league admin role.
+  - [SGN-WIZ-015] The username is written in lower case, with a hyphen in place of any character but a letter, a digit, an underscore or a hyphen.
+  - [SGN-WIZ-016] The channel shall stand in the same category as the league's signup channel, or in none where that has none.
 - [SGN-WIZ-017] Holders of the manager role and of the league admin role may write in every driver's signup channel at any time.
 - [SGN-WIZ-018] A channel left by an earlier signup of the driver shall be deleted first, before the new one is made.
 - [SGN-WIZ-019] The channel is made when the league's queue reaches it. Where Discord refuses it all the same, the queue stops until it is retried or discarded.
+  - [SGN-WIZ-020] Where it is discarded, the driver stays Not Signed Up and shall be told to press Sign Up again.
+- [SGN-WIZ-021] Once the channel stands, the reply to the button shall link it.
+- [SGN-WIZ-022] The first message in the channel shall welcome the driver, mentioning them, and put the first question.
 
 ### The questions
 - [SGN-WIZ-023] The wizard shall put these questions one at a time and in this order, each only once the one before it has been answered:
   - [SGN-WIZ-024] **Nationality**, only where the image module's nationality switch is on. A nationality adjective ("British"), a country's name ("United Kingdom") or "other" is accepted, in any case. A two-letter country code is not. Every member state of the United Nations is known, and Palestine and Taiwan beside them.
+    - [SGN-WIZ-025] It is kept as one nationality adjective, whichever form was typed.
   - [SGN-WIZ-026] **Platform**, one of Steam, EA, Xbox and PlayStation, by button.
   - [SGN-WIZ-027] **Platform ID**, typed.
+    - [SGN-WIZ-028] An empty one shall be refused.
   - [SGN-WIZ-029] **Availability**, one or more time slots, picked from a menu that lists each by its day and time, in chronological order and without its number.
   - [SGN-WIZ-030] **Driver type**, Full-Time Driver or Reserve Driver, by button. It is asked whether or not the league runs with reserves, as the core specification has it.
   - [SGN-WIZ-031] **Preferred teams**, up to three of the league's teams, ranked. Asked of a full-time driver only, never of a reserve.
     - [SGN-WIZ-032] They are picked one at a time, by button, in order of preference, a team already picked not being offered again.
     - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order the core specification lists them, the Reserve team not among them. A team's shorthand, typed, shall be understood, and the full name recorded.
     - [SGN-WIZ-034] "No Preference" may be pressed instead of picking.
+      - [SGN-WIZ-035] Pressed after one or two picks, it ends the question and keeps the picks made.
     - [SGN-WIZ-036] A button shall record the team its label names, whichever message it is pressed on. A team already picked shall be refused.
   - [SGN-WIZ-037] **Preferred teammate**, a member of the server picked from Discord's own list of members, or "No Preference".
     - [SGN-WIZ-038] Only a member holding the league's base role shall be taken, and never the driver themself.
@@ -273,6 +283,7 @@
     - [SGN-WIZ-042] A time shall be typed as `M:SS.mmm`, `SS.mmm` or `H:MM:SS.mmm`: always a dot with exactly three digits after it, and seconds and minutes after a colon in two digits under sixty. Whitespace around it is ignored.
     - [SGN-WIZ-043] A time in any other form, such as `1:23:456` or `1:23.4`, shall be refused. It shall not be converted, padded or rounded.
     - [SGN-WIZ-044] Where an image is required, a time without one shall be refused.
+      - [SGN-WIZ-045] The image shall be attached to the same message as the time, and the question shall say that one is needed.
   - [SGN-WIZ-046] **Notes**, typed, of at most 50 characters, or none, by the "No Notes" button.
 - [SGN-WIZ-047] Each question shall be headed with its number, counting only the questions the driver is asked, so that the numbers run without a gap. The picks of preferred teams share one number, and so do the times of the tracks.
 - [SGN-WIZ-048] The platform ID and the notes are free text. One holding a role mention, "@everyone" or "@here", in any case, shall be refused, saying why. An emoji or markup in them shall be kept, the answers being shown only as text.
@@ -284,6 +295,7 @@
 - [SGN-WIZ-052] The wizard shall ignore a message by anyone but the driver.
 - [SGN-WIZ-053] A typed answer shall be marked at once as seen, and judged and answered on its turn on the driver's lane. The next question, or the refusal, follows when that lane reaches it.
 - [SGN-WIZ-054] An answer refused shall leave its question standing, to be answered again.
+  - [SGN-WIZ-055] It shall not start the driver's 24 hours again.
   - [SGN-WIZ-056] A refusal quoting a wrong answer shall quote only so much of it as fits one message.
 - [SGN-WIZ-057] An answer typed while an earlier one waits its turn shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken. It shall not be tried again.
 - [SGN-WIZ-058] A press of a button, or a pick from a menu, shall be acknowledged privately as under way, and the acknowledgement updated with what became of it.
