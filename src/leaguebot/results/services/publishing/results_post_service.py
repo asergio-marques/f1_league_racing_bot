@@ -795,7 +795,7 @@ async def produce_cancelled_session_line(
 ) -> PostedTable:
     """Send the line saying a session was cancelled, in the place its table would stand.
 
-    The results channel carries a note to that effect in place of a table [RES-OUT-023], posted
+    The results channel carries a note to that effect in place of a table [RES-OUT-024], posted
     with the round's Provisional Results and again wherever the round's tables are. Like
     :func:`produce_session_results` it saves and deletes nothing: the line's message is returned
     as *new*, for the caller to record as the session's results message, and what stood before as

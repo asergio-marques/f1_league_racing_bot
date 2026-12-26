@@ -513,7 +513,7 @@ round's lane and approved on the league lane:
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
   tied to it by a token: the clear leads to the approval question, not to the approval, as the
-  penalty review's does [RES-REV-115].
+  penalty review's does [RES-REV-116].
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
@@ -586,7 +586,7 @@ runs (`post_standings_afresh`).
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
-when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-062] and
+when missed is the results specification's [RES-SUB-009, RES-OUT-048, RES-CHG-034, RES-AMD-062] and
 the core specification's ("When the bot stops").
 
 ### The round's `results` job
@@ -798,7 +798,7 @@ docstring holds the shape:
   `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
   the old messages standing, and a discarded one is named for deletion by hand, as any replaced
-  message is [RES-OUT-033]. A withdrawn round that leaves no raced round
+  message is [RES-OUT-034]. A withdrawn round that leaves no raced round
   plans none [RES-STA-058].
 - **A cancellation plans one standings job of its own**, `REDRAW_STANDINGS` (`standings_redraw`),
   for the latest raced round of each division it tells, run by the same `_post_standings` made
@@ -845,7 +845,7 @@ failure for the next try to remove first
 a fresh repost and the standings channel is still the one they were posted in; a shorter table
 hands back the chunks it no longer fills for deletion (`produce_standings`). Where the channel has
 moved they are posted afresh in the present one and the old message is handed back for deletion
-from where it stands, as the results specification has it [RES-OUT-027].
+from where it stands, as the results specification has it [RES-OUT-028].
 
 ### Pictures and their fallbacks
 
@@ -871,7 +871,7 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's
-[RES-REV-125, RES-AMD-060, RES-AMD-068], and the mechanism is the framework's
+[RES-REV-126, RES-AMD-060, RES-AMD-068], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is

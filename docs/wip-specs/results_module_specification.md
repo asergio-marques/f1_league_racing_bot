@@ -496,46 +496,47 @@
 - [RES-OUT-017] A time penalty shall be shown in seconds, signed, and as precisely as it was recorded: a whole number with no decimals, "+5s", and any other to three decimals, "+5.500s". It shall never be rounded.
   - [RES-OUT-018] The text and the picture shall show it alike.
 - [RES-OUT-019] A disqualification given in a review shall read "DSQ" in the column of that review, and in that of the appeals where both gave one.
+  - [RES-OUT-020] One lifted on appeal shall show in neither column. That of the penalty review shows the seconds it gave, if any, and that of the appeals the seconds given in its place, if any.
 
 ### The state shown
-- [RES-OUT-020] Every posting of results or standings after a round shall carry the state its results have reached.
-- [RES-OUT-021] The posting of a new state shall replace that of the one before it, rather than stand beside it.
-- [RES-OUT-022] The results of a round given again shall be posted as Provisional Results, like any other's.
+- [RES-OUT-021] Every posting of results or standings after a round shall carry the state its results have reached.
+- [RES-OUT-022] The posting of a new state shall replace that of the one before it, rather than stand beside it.
+- [RES-OUT-023] The results of a round given again shall be posted as Provisional Results, like any other's.
 
 ### A session not held
-- [RES-OUT-023] A session entered as not held shall have a note saying so in place of its table, in its place among the tables.
-  - [RES-OUT-024] It is posted with the round's Provisional Results, and taken down and posted again whenever the round's tables are.
-  - [RES-OUT-025] In a resubmission, the table or note of each session shall take the place of the one it amends, the earlier coming down after it.
+- [RES-OUT-024] A session entered as not held shall have a note saying so in place of its table, in its place among the tables.
+  - [RES-OUT-025] It is posted with the round's Provisional Results, and taken down and posted again whenever the round's tables are.
+  - [RES-OUT-026] In a resubmission, the table or note of each session shall take the place of the one it amends, the earlier coming down after it.
 
 ### Replacing what is posted
-- [RES-OUT-026] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
-- [RES-OUT-027] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
-- [RES-OUT-028] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
-  - [RES-OUT-029] Where only one of the two standings cannot be drawn or posted as a picture, that one alone shall be posted as text.
-- [RES-OUT-030] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
-  - [RES-OUT-031] The league manager whose approval it followed shall be told the same in their reply, in place of a plain success.
-- [RES-OUT-032] A deletion or an edit Discord refuses, save because the message is already gone, shall stop the queue likewise. It shall never be passed over, nor met with a second table beside the old one. Where the message is gone, the replacement is posted afresh.
-  - [RES-OUT-033] One discarded shall be named with a link to each old message it left, for deletion by hand; one discarded before it ever ran names the several messages it covers by number in their channel, and a single one by its channel.
-- [RES-OUT-034] A channel a division has never been given shall not be reported: nothing is posted for it, and nothing is owed.
-- [RES-OUT-035] Whatever becomes of the posts, what they show stands: the sanctions are applied, the state of the round moves on, and the standings are worked out again.
+- [RES-OUT-027] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
+- [RES-OUT-028] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
+- [RES-OUT-029] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
+  - [RES-OUT-030] Where only one of the two standings cannot be drawn or posted as a picture, that one alone shall be posted as text.
+- [RES-OUT-031] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
+  - [RES-OUT-032] The league manager whose approval it followed shall be told the same in their reply, in place of a plain success.
+- [RES-OUT-033] A deletion or an edit Discord refuses, save because the message is already gone, shall stop the queue likewise. It shall never be passed over, nor met with a second table beside the old one. Where the message is gone, the replacement is posted afresh.
+  - [RES-OUT-034] One discarded shall be named with a link to each old message it left, for deletion by hand; one discarded before it ever ran names the several messages it covers by number in their channel, and a single one by its channel.
+- [RES-OUT-035] A channel a division has never been given shall not be reported: nothing is posted for it, and nothing is owed.
+- [RES-OUT-036] Whatever becomes of the posts, what they show stands: the sanctions are applied, the state of the round moves on, and the standings are worked out again.
 
 ### Posting a division's results again
-- [RES-OUT-036] "results rounds sync" shall post afresh the results of every session of every round of a division, in the order of the rounds, each under the state its round has reached, and delete the messages they replace.
-  - [RES-OUT-037] It is a league manager's.
-  - [RES-OUT-038] It shall be acknowledged at once, and the reply updated once done, saying that it synced or naming any table a league admin discarded.
-  - [RES-OUT-039] It shall be refused while an amendment of the division is open and once the season is in Pending completion or has ended, and again when its turn comes.
-  - [RES-OUT-040] With no round holding results, it shall post nothing and say so. With no results channel set, or one that is gone, it shall be refused.
+- [RES-OUT-037] "results rounds sync" shall post afresh the results of every session of every round of a division, in the order of the rounds, each under the state its round has reached, and delete the messages they replace.
+  - [RES-OUT-038] It is a league manager's.
+  - [RES-OUT-039] It shall be acknowledged at once, and the reply updated once done, saying that it synced or naming any table a league admin discarded.
+  - [RES-OUT-040] It shall be refused while an amendment of the division is open and once the season is in Pending completion or has ended, and again when its turn comes.
+  - [RES-OUT-041] With no round holding results, it shall post nothing and say so. With no results channel set, or one that is gone, it shall be refused.
 
 ### When something is cancelled
-- [RES-OUT-041] Where a round, a division or a season is cancelled, the bot shall post in the division's results channel that no results will be posted for that round, or no further results for that division or season.
-  - [RES-OUT-042] The note shall mention and notify nobody, and be posted only while the module is on.
-- [RES-OUT-043] For a round, a second note, silent too, shall say in the division's standings channel that the standings do not change for it.
-  - [RES-OUT-044] Both shall be posted at the round's own moment, in place of the opening of its submission, or at once where that moment has passed.
-  - [RES-OUT-045] Neither shall be posted once the division is cancelled, the season completed or the module switched off.
-  - [RES-OUT-046] A round ended cancelled for every session being entered as not held shall be given both as it ends.
-  - [RES-OUT-047] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
-- [RES-OUT-048] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
-- [RES-OUT-049] The standings of each division told shall be posted again, as set out under Standings.
+- [RES-OUT-042] Where a round, a division or a season is cancelled, the bot shall post in the division's results channel that no results will be posted for that round, or no further results for that division or season.
+  - [RES-OUT-043] The note shall mention and notify nobody, and be posted only while the module is on.
+- [RES-OUT-044] For a round, a second note, silent too, shall say in the division's standings channel that the standings do not change for it.
+  - [RES-OUT-045] Both shall be posted at the round's own moment, in place of the opening of its submission, or at once where that moment has passed.
+  - [RES-OUT-046] Neither shall be posted once the division is cancelled, the season completed or the module switched off.
+  - [RES-OUT-047] A round ended cancelled for every session being entered as not held shall be given both as it ends.
+  - [RES-OUT-048] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
+- [RES-OUT-049] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
+- [RES-OUT-050] The standings of each division told shall be posted again, as set out under Standings.
 
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
@@ -679,34 +680,35 @@
 - [RES-REV-108] "Add Correction" opens the form "Add Penalty" does, which takes and refuses the same values, no further action included, and takes "LIFT" besides, in any session.
   - [RES-REV-109] A correction adds to what the penalty review decided, and is how that is overturned: a penalty of seconds is taken back with a negative sanction.
   - [RES-REV-110] An appeal shall be able to lift a disqualification given in the penalty review, with "LIFT" as the sanction. The driver is ranked again as they were before it, any seconds they were given still counting, and the verdict says that it was lifted.
-    - [RES-REV-111] "LIFT" shall be refused in the penalty review, and for a driver with no such disqualification. One that came with the pasted results is corrected by amending the round.
-- [RES-REV-112] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
-  - [RES-REV-113] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
-  - [RES-REV-114] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
-  - [RES-REV-115] Once confirmed, the corrections are cleared, and the approval message is posted after it.
-  - [RES-REV-116] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
-- [RES-REV-117] "Approve", on the prompt, shall approve at once the corrections staged.
-  - [RES-REV-118] It shall be unavailable while none is.
-- [RES-REV-119] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.
-  - [RES-REV-120] The results and standings shall be posted first, then the verdicts under a heading of their own, and the channel deleted last.
-- [RES-REV-121] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
-  - [RES-REV-122] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
-- [RES-REV-123] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
-- [RES-REV-124] The league manager shall be told at once that the approval is under way, with the number of its job. Its outcome shall read "Round 3's appeals are approved (Division 1): 1 correction applied. The round is final.", naming any job discarded.
-  - [RES-REV-125] The channel being deleted, and the reply with it, the outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by anything not done and the notices of the pictures.
-  - [RES-REV-126] A reply in a channel the approval has deleted shall not be updated, nor an error recorded for it.
-- [RES-REV-127] A control of the appeals review shall act only while the round awaits its appeal verdicts. A second approval pressed while the first is in hand shall be refused, corrections being applied once, and once an approval is under way or done every other control shall be refused, saying why, and stage nothing.
-- [RES-REV-128] Where its prompt cannot be posted once the penalties are approved, the round's lane shall stop at the post.
-  - [RES-REV-129] Where a league admin discards it, the reply to that approval, while it can still be updated, shall say that the reports are approved and that the appeals review could not be posted, the approval shall be recorded `Incomplete`, and the appeals review shall be opened again at once.
+    - [RES-REV-111] "LIFT" followed by seconds, as "LIFT +5s", shall lift the disqualification and give a time penalty in its place, as one correction with one verdict. The seconds shall be a whole number above 0, and shall be refused for a qualifying session, where "LIFT" stands alone.
+    - [RES-REV-112] "LIFT" shall be refused in the penalty review, and for a driver with no such disqualification. One that came with the pasted results is corrected by amending the round.
+- [RES-REV-113] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
+  - [RES-REV-114] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
+  - [RES-REV-115] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
+  - [RES-REV-116] Once confirmed, the corrections are cleared, and the approval message is posted after it.
+  - [RES-REV-117] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
+- [RES-REV-118] "Approve", on the prompt, shall approve at once the corrections staged.
+  - [RES-REV-119] It shall be unavailable while none is.
+- [RES-REV-120] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.
+  - [RES-REV-121] The results and standings shall be posted first, then the verdicts under a heading of their own, and the channel deleted last.
+- [RES-REV-122] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
+  - [RES-REV-123] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
+- [RES-REV-124] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
+- [RES-REV-125] The league manager shall be told at once that the approval is under way, with the number of its job. Its outcome shall read "Round 3's appeals are approved (Division 1): 1 correction applied. The round is final.", naming any job discarded.
+  - [RES-REV-126] The channel being deleted, and the reply with it, the outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by anything not done and the notices of the pictures.
+  - [RES-REV-127] A reply in a channel the approval has deleted shall not be updated, nor an error recorded for it.
+- [RES-REV-128] A control of the appeals review shall act only while the round awaits its appeal verdicts. A second approval pressed while the first is in hand shall be refused, corrections being applied once, and once an approval is under way or done every other control shall be refused, saying why, and stage nothing.
+- [RES-REV-129] Where its prompt cannot be posted once the penalties are approved, the round's lane shall stop at the post.
+  - [RES-REV-130] Where a league admin discards it, the reply to that approval, while it can still be updated, shall say that the reports are approved and that the appeals review could not be posted, the approval shall be recorded `Incomplete`, and the appeals review shall be opened again at once.
 
 ### A control out of its time
-- [RES-REV-130] A control of the penalty review shall act only while the round awaits its report verdicts. Once they are approved, while a resubmission is collecting, or once a newer prompt has replaced the one pressed, a button or a form of it shall be refused, saying why, and change nothing.
-- [RES-REV-131] After a restart, every button of the prompt or approval message it left behind, of either review, shall be refused privately as "⛔ This is no longer in use. Nothing was changed.", and recorded. The message stands until the new prompt replaces it.
+- [RES-REV-131] A control of the penalty review shall act only while the round awaits its report verdicts. Once they are approved, while a resubmission is collecting, or once a newer prompt has replaced the one pressed, a button or a form of it shall be refused, saying why, and change nothing.
+- [RES-REV-132] After a restart, every button of the prompt or approval message it left behind, of either review, shall be refused privately as "⛔ This is no longer in use. Nothing was changed.", and recorded. The message stands until the new prompt replaces it.
 
 ## Verdicts
 - [RES-VER-001] Every penalty and every correction shall be announced in the division's verdicts channel, one verdict to each, and so shall every finding of no further action. The verdict is what tells a driver why their classification changed.
 - [RES-VER-002] A verdict shall give the season, the division, the round and the session, the driver, what was decided, the description and the justification. As a picture, it is as the image specification sets out.
-  - [RES-VER-003] What was decided reads in words: "5 seconds added", "3 seconds removed", "Disqualified", "Disqualification lifted" or "No further action".
+  - [RES-VER-003] What was decided reads in words: "5 seconds added", "3 seconds removed", "Disqualified", "Disqualification lifted", "Disqualification lifted, 5 seconds added" or "No further action".
   - [RES-VER-004] That of no further action shall name the driver and the incident and say that no penalty follows, never reading as a sanction. "No further action" stands where a sanction would, as text and as a picture alike.
   - [RES-VER-005] It shall name nobody who decided it, and as text it does not say which review it comes from.
 - [RES-VER-006] It shall mention its driver, under the account they use now, and notify nobody but the people it mentions, whatever its texts hold. A role mention, "@everyone" or "@here" in it notifies nobody.

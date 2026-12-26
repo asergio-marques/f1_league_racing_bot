@@ -10,7 +10,7 @@ refuses stops the queue and its next try posts the text (Constitution XIV, rule 
 **The gates are checked again when the change runs** (core specification, "How a change is carried
 out"), so a sync waiting behind a stopped queue is refused as the command would be: the module, the
 season's stage [RES-MOD-048], the division, its results channel and
-an amendment open in the division [RES-OUT-039]. The standings are `/results standings sync`'s and
+an amendment open in the division [RES-OUT-040]. The standings are `/results standings sync`'s and
 are not posted.
 """
 

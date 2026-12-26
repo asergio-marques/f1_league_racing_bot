@@ -880,7 +880,7 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     """**D3.** Round 3's appeals (Pro) are being approved with one correction staged, queued
     behind a stopped job or stopped themselves, and the appeals prompt and its clear confirmation
     are still on screen. Alex, a league manager, presses one of their buttons meanwhile. It is
-    refused as the approval under way [RES-REV-127]: nothing is staged, removed, cleared or asked a
+    refused as the approval under way [RES-REV-128]: nothing is staged, removed, cleared or asked a
     second time, and one line records the refusal, naming the button, the review, Alex and the
     reason. The clear confirmation, asked for before the approval, is closed in place with the
     refusal's words, its buttons gone (#750). Make Changes and Approve on the appeals review's

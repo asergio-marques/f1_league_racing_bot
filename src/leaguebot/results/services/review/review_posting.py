@@ -994,7 +994,7 @@ async def _post_session_results(
     is_sprint = str(await _round_format(ctx.db_path, row["round_id"])).upper() == "SPRINT"
     what = f"round {rnd['round_number']}'s {_session_name(row['session_type'])} results"
     if row["status"] == "CANCELLED":
-        # A cancelled session has no table: its line stands in its place [RES-OUT-023].
+        # A cancelled session has no table: its line stands in its place [RES-OUT-024].
         try:
             line = await produce_cancelled_session_line(
                 ctx.db_path, _sr_from_row(row), channel, rnd["round_number"], is_sprint,

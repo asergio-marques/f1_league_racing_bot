@@ -54,7 +54,7 @@ be discarded either: without it the round would take no results until the bot ne
 completes, doing nothing, where its round's row is gone.
 
 **`results.submission.all_cancelled`** is what a submission whose every session was entered as
-cancelled hands the league [RES-SUB-055, RES-OUT-023]. **It ends the round cancelled** (`end_round`,
+cancelled hands the league [RES-SUB-055, RES-OUT-024]. **It ends the round cancelled** (`end_round`,
 its first job, which cannot be discarded: without it the round would never finish and its season
 could never be completed): the status, its audit, the division's finishing and the season's move on
 are one save of core's, and the round is marked as not held, which sets it apart from a round
