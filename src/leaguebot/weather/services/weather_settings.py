@@ -8,7 +8,7 @@ each ask one `weather.setting.deadline` change, `{"column", "value"}`. The check
 in its order, and is run at the ask and again as the change starts: the module on, no season's
 placements confirmed, the value at least one, then the ordering against the configuration as it
 stands then, so a deadline set ahead of it on the queue is taken into account. A value already held
-is no refusal: the save judges it (weather specification, Phase deadlines).
+is no refusal: the save judges it (weather specification [WTH-SET-022]).
 
 **The forecast channel.** `/weather channel` asks one `weather.setting.forecast_channel` change,
 `{"division_id", "division_name", "value", "channel_name"}`, for the division by its id: the

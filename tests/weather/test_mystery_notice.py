@@ -60,7 +60,7 @@ class TestMysteryNoticeMessage:
         """It stands for no phase's forecast, so it is titled by none of the three.
 
         The mystery template declares no ``phase_description`` field either — the carve-out
-        the weather specification names, pinned on the textual side.
+        the weather specification names [WTH-MYS-004], pinned on the textual side.
         """
         from leaguebot.weather.utils.message_builder import PHASE_DESCRIPTIONS
 
@@ -419,7 +419,7 @@ async def test_the_notice_s_record_writes_only_on_the_connection_it_is_handed(tm
         assert (row["phase1_done"], row["mystery_notice_given"]) == (0, 1)
         await db.rollback()
 
-    # Nothing is drawn for a notice, and it writes no line (weather spec :128).
+    # Nothing is drawn for a notice, and it writes no line (weather spec [WTH-MYS-001]).
     assert drawn.payload is None
     assert drawn.line is None
     assert not drawn.blocked

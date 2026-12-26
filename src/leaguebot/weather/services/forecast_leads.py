@@ -8,8 +8,8 @@ apart (#544).
 Every lead is armed whatever the hour, with no lateness limit: a timer whose moment passed while
 the bot was down fires when it is back, and the handler of the phase judges what late means. The
 horizons are the league's own, never the packaged 5 days, 2 days and 2 hours: a round armed again
-by an amendment is armed at the horizons the league has (weather specification, "Changes to a
-round after generation").
+by an amendment is armed at the horizons the league has (weather specification
+[WTH-AMD-009]).
 
 `forecast_moments` places the same leads at a round's moment, for every read weather makes of when
 its events fall (recovery, the amendment's rules, its phases due), so those reads and core's

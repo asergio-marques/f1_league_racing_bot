@@ -3452,7 +3452,7 @@ Only the lines of what changed appear, and an empty value reads "not set". A rou
 The notice comes down once the updated forecast is up, or a mystery round's notice: after it, as a job of its own, so a forecast Discord refuses leaves the notice standing, and a deletion Discord refuses stops the queue until it is retried or discarded. Amend the round again while the notice stands with no forecast beside it, and a new notice names the latest change and pings the role again, the old one deleted once the new one is up; a mystery round whose mystery notice is up, and which stays a mystery round, gets none. It also comes down with the round's forecasts: a day after the round, at a cancellation, when weather is switched off and when test mode is switched off.
 
 **Mystery rounds.** No weather is generated for a Mystery round — nothing is drawn, nothing is
-computed, and nothing is logged. At the Phase 1 horizon your drivers still get a message: a fixed
+computed, and no calculation is logged. At the Phase 1 horizon your drivers still get a message: a fixed
 notice telling them the weather is not pre-generated and will be set by the game at race time. It
 tags no division role, since the conditions are unknown to everyone alike. Nothing is posted at the
 Phase 2 and Phase 3 horizons. The notice is taken down a day after the round, as a forecast is. A round amended to a mystery round after forecasts were posted gets the invalidation notice first, and this notice takes it down. An amendment or a re-arming that finds that horizon passed and the notice not yet posted posts it at once, while the race is ahead and weather is on. If Discord refuses the notice and a league admin discards it, nothing posts it again.

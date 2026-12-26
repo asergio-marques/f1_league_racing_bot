@@ -290,7 +290,7 @@ class TestAForecastNamesNoHorizon:
         }
 
     def test_the_earlier_phases_still_promise_a_closer_forecast(self):
-        """The weather spec obliges phase 1 to say a more detailed forecast follows.
+        """The weather spec obliges phase 1 to say a more detailed forecast follows [WTH-PST-007].
 
         Dropping the horizon does not drop the promise — only the hour it named.
         """
