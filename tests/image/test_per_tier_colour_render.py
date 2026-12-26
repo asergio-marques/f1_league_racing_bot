@@ -171,7 +171,7 @@ async def test_a_failing_palette_never_stops_a_graphic_posting(tmp_path, monkeyp
     """A graphic in the wrong shade beats no graphic at all, but the league is told: a tier's
     colours that cannot be written into the template, or cannot be read at all, still let the
     picture be drawn, and the render hands back one notice in the image specification's words
-    (Conventions: colours that cannot be applied)."""
+    [IMG-COL-010]."""
     outcome = await _render(tmp_path, monkeypatch, palette)
 
     assert outcome.problem is None, outcome.problem

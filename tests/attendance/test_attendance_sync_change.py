@@ -1028,7 +1028,7 @@ async def test_a_refused_sanction_card_s_picture_notice_reaches_the_log_once_whe
     with Manager 77 and the command, the card's heading naming Division 1 and round 1. The sync's
     reply lists the sanction applied, then ends in one "Image notices" section listing both the
     card and the sheet, each with a link to the log message holding its notice and its notice
-    beneath, once (issue #635; image spec, Errors and the rejection of input, #550; owner
+    beneath, once (issue #635; [IMG-PST-024], #550; owner
     decision 2026-11-24, amendment)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
     from leaguebot.image.services.aspects import image_verdict_post

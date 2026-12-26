@@ -1040,7 +1040,7 @@ async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kep
     picture's label and notices; its Retry draws nothing and hands back what was kept. The outcome
     gathers, in the jobs' order, the calendar's notices linked to its line, then each standings
     picture under its own label, both linked to the one line their job named, every notice once
-    (issue #635; image spec, Errors and the rejection of input, #550)."""
+    (issue #635; [IMG-PST-024], #550)."""
     from leaguebot.framework.models.change import (
         RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES, DrawnNotices, drawn_kept,
     )

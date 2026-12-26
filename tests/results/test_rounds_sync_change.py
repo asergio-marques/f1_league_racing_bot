@@ -303,7 +303,7 @@ async def test_a_rounds_sync_s_reply_names_the_session_picture_drawn_with_notice
     beneath "Font substituted", naming its field. The reply says the results synced and ends in
     one "Image notices" section listing the picture under the name its log line gives it, linked
     to the log channel's message holding it, and the notice beneath, once (owner decision
-    2026-11-24; image spec, Errors and the rejection of input, #550; issue #635)."""
+    2026-11-24; [IMG-PST-024], #550; issue #635)."""
     from leaguebot.image.models.image_module import RenderNotice
 
     league = await _league(tmp_path)

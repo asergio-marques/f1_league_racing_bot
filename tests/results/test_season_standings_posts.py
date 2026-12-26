@@ -210,8 +210,7 @@ async def test_a_division_with_no_standings_channel_set_posts_no_opening_standin
 #
 # Each division's final standings are a job of the season's completion on the change queue,
 # raising where they cannot post, as the opening's are. They are posted beside the last round's
-# (results spec :561, image spec :1025: "Neither posting replaces a standings message nor has its
-# ID recorded").
+# (results spec :561, [IMG-STA-073]).
 
 
 def _liam(round_id: int, division_id: int):
@@ -730,8 +729,8 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
     no picture. Either way the queue runs to the end, the log holds each block once, the job
     keeps every picture, the refused try's included, and the change's reply ends in one "Image
     notices" section listing each of the four pictures once, linked to the log message holding
-    its block, its notice beneath, once (issue #635; Constitution V; image spec, Errors and the
-    rejection of input; code-1-1, owner decision 2026-11-25)."""
+    its block, its notice beneath, once (issue #635; Constitution V; [IMG-PST-024];
+    code-1-1, owner decision 2026-11-25)."""
     from types import SimpleNamespace
 
     from leaguebot.framework.models.change import RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES

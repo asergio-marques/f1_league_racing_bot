@@ -1208,8 +1208,8 @@ async def test_the_approval_s_reply_names_a_calendar_s_notices_and_not_its_fallb
     it came, never bulleted again. The reply ends in one "Image notices" section listing Am's
     calendar and Am's lineup, each labelled as its log line names it, linked to the log channel's
     message holding its notice and listing it grouped, and not
-    Pro's fallback, which is its job's own line (Constitution XIV.4; image spec, Calendar and
-    Lineup). No line of the approval's own in the log channel names a notice or the fallback: the
+    Pro's fallback, which is its job's own line (Constitution XIV.4; [IMG-PST-024]).
+    No line of the approval's own in the log channel names a notice or the fallback: the
     drawing reports its notices itself (`tests/image/test_image_drawing_calendar.py`), and the job
     its fallback."""
     from tests.support.drawn_notices import logged_block, told_section
@@ -1275,7 +1275,7 @@ async def test_the_approval_s_reply_names_the_opening_standings_and_sheet_drawn_
     opens with the member and the change ("| the ✅ Approve button of `/season
     placements-review` |") and then "Image render notices — <picture>:". The reply ends in one "Image notices" section listing every one of the
     six pictures under the name its log line gives it, each linked to the log channel's message
-    holding it, and its notice beneath (image spec, Errors and the rejection of input; issue
+    holding it, and its notice beneath ([IMG-PST-024]; issue
     #635)."""
     from leaguebot.image.models.image_module import RenderNotice
     from leaguebot.image.services.aspects import image_attendance_post, image_standings_post

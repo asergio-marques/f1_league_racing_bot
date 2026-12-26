@@ -351,8 +351,8 @@ async def test_a_penalty_change_s_reply_names_the_sheet_drawn_with_notices(tmp_p
     Retry posts it as text. The notice reaches the log channel once, in a block opening with the
     manager and the command. The reply says the penalty was set and the season recalculated, and
     ends in one "Image notices" section listing the sheet under the name its log line gives it,
-    linked to the log message holding it, and the notice beneath, once (image spec, Errors and
-    the rejection of input, #550; issue #671)."""
+    linked to the log message holding it, and the notice beneath, once ([IMG-PST-024],
+    #550; issue #671)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
     from leaguebot.image.services.aspects.image_attendance_post import (
         ATTENDANCE_ASPECT,

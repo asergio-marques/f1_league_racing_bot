@@ -2339,7 +2339,7 @@ async def test_a_picture_sent_before_a_later_failure_is_removed_before_the_next_
 
 
 # ---------------------------------------------------------------------------
-# A picture that falls back to text says why in the log channel (image spec :822, :1035)
+# A picture that falls back to text says why in the log channel [IMG-PST-007, IMG-PST-013]
 # ---------------------------------------------------------------------------
 
 #: What the image module's posting step raises in these tests: a fault its own catches let
@@ -2704,8 +2704,8 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     Where *refused*, the picture's channel refuses every send on the first try, the picture and
     then its text, so the queue stops at that post; the channel is let accept and a Retry posts
     the table as text. The notice is still carried once, and still kept on the job's result,
-    never lost with the refused try (issue #635; Constitution V; image spec, Errors and the
-    rejection of input, #550)."""
+    never lost with the refused try (issue #635; Constitution V; [IMG-PST-024],
+    #550)."""
     league = await _built_league(tmp_path)
     target = RESULTS_CHANNEL if picture == "results" else STANDINGS_CHANNEL
     job_name = _POSTED_BY[picture]

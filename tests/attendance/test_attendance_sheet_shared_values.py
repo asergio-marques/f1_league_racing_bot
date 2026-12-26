@@ -28,8 +28,8 @@ def test_the_driver_name_is_resolved_by_the_shared_convention_not_a_second_one()
 
     ``post_attendance_sheet`` calls core's ``read_driver_names``, the chain the results and
     standings graphics use, and orders the text and draws the picture by what it hands back. A
-    private name resolver in either would be a second implementation of the wip-spec's "name of
-    a person", and would part the text's order from the picture's.
+    private name resolver in either would be a second implementation of [IMG-SHW-005],
+    and would part the text's order from the picture's.
     """
     text_source = inspect.getsource(attendance_sheet.post_attendance_sheet)
     picture_source = inspect.getsource(attendance_sheet._sheet_attachment)

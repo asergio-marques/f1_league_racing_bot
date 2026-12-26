@@ -2,7 +2,7 @@
 (``attendance/services/hooks/preview_sources.py``).
 
 A preview orders its fabricated rows by attendance's own rule rather than by one of the image
-module's: a graphic works out no ordering (image spec, What a graphic works out).
+module's: a graphic works out no ordering [IMG-SHW-002].
 """
 from __future__ import annotations
 

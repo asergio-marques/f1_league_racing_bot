@@ -463,8 +463,8 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2, and now sits in the
     reserve team, in no seat, or in Apex Racing on a placement not yet confirmed. Division 1's
     sheet after round 3 is posted with the images module on: the text's mark and the picture's
-    read the same words, the image module's label for the kind (image spec, Attendance: the sheet
-    re-presents the values the textual sheet shows), and the picture's row reads the reserve team
+    read the same words, the image module's label for the kind [IMG-SHW-003],
+    and the picture's row reads the reserve team
     for the driver in it and Unseated for a driver holding no seat, a placement not yet confirmed
     being no seat (core spec, "a driver whose placement is not yet committed shall stand outside
     it")."""
@@ -602,7 +602,7 @@ async def test_the_sheet_lists_the_most_points_first_then_by_name(sheet_db, monk
     and 111 and 333 level on 3, so the name decides between them. The name is the one the sheet
     draws (Aaron for 111, Zoe for 333), not the one the server's member cache shows (Zebra and
     Alpha), which sorts the other way, nor the Discord id; the text and the picture list them in
-    the same order (image spec, Attendance, Resolution of the data to be placed)."""
+    the same order [IMG-ATT-007]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
@@ -733,8 +733,8 @@ async def test_a_driver_off_the_server_is_ordered_by_the_name_the_bot_holds(
     """Division 1's textual sheet, with neither of its two drivers on the server: Alpha (333), a
     fake driver, and Zulu (111), seated in the same team and level with Alpha on 4 points. Zulu
     is a fake driver too, or a real driver who has left the server, named by their signup. The
-    sheet lists Alpha before Zulu, by the name the bot holds for each (image spec, "The name of a
-    person"), and not by account number, which sorts the other way (111 sorts before both 333 and
+    sheet lists Alpha before Zulu, by the name the bot holds for each [IMG-SHW-006],
+    and not by account number, which sorts the other way (111 sorts before both 333 and
     "Alpha"): on the opening sheet, within a team, and after a round and on the final sheet,
     among drivers level on points."""
     from types import SimpleNamespace
@@ -1244,7 +1244,7 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     assert list(posted.faults) == []
 
 
-# ── What the sheet is named and drawn for (image spec, Attendance) ───────────
+# ── What the sheet is named and drawn for [IMG-ATT-006] ───────────
 
 
 @pytest.mark.parametrize("occasion_name,track,named,grand_prix", [
@@ -1269,9 +1269,9 @@ async def test_the_sheet_is_drawn_and_named_for_its_season_division_and_occasion
     does not hold, at the season's opening, or at its end. The sheet is drawn with its season and
     its tier, and with its grand prix where it stands after a round: the registry's for
     Silverstone, "Mystery Grand Prix" for the mystery round, and none for the unknown track or at
-    a season boundary (image spec, Attendance and "A round of the mystery format"). The drawing is
+    a season boundary [IMG-ATT-006, IMG-SHW-020]. The drawing is
     asked to name the sheet, in the log's notices and fault lines, by the season, the division
-    and the occasion (image spec, render notices)."""
+    and the occasion [IMG-PST-021]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
@@ -1312,7 +1312,7 @@ async def test_the_opening_sheet_and_its_picture_list_drivers_by_team_then_name(
     """Division 1's opening sheet, the images module on: Zane (111) seated in Apex Racing and
     Aaron (222) in Bravo GP, both on nought. The text lists Zane before Aaron, team first, and the
     picture draws its rows in that same order rather than by name (attendance spec, Updating
-    attendance sheets; image spec, Attendance, Generation and posting)."""
+    attendance sheets; [IMG-ATT-033])."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names

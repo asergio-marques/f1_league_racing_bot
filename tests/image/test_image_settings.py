@@ -3,11 +3,11 @@
 Every `/images` command that changes the module's configuration asks one settings change:
 acknowledged at once naming what is being set, checked at the ask and again as it runs, and saving
 the value, its audit entry and its log line in one save (core specification, "The record of what
-changed" and "How a change is carried out"; image specification :20-41, :76-103, :119-137,
-:156-187). The work a setting does not need after its save (checking it against the templates,
-arming or removing the daily portrait job) runs as a job of its own, which may fail without
-holding up the queue; where the change arms the daily job, the Success line waits for the arming,
-so that a failed arming records no success (image :132).
+changed" and "How a change is carried out"; the image specification's "Settings",
+"The colours of a tier" and "Driver portraits"). The work a setting does not need after its save
+(checking it against the templates, arming or removing the daily portrait job) runs as a job of its
+own, which may fail without holding up the queue; where the change arms the daily job, the Success line waits for the arming,
+so that a failed arming records no success [IMG-POR-022].
 
 Each test drives the real command, form or button past its tier guard, on a database built by the
 migrations, with the real image services, the real queue and "now" pinned, and runs the queue.
@@ -62,7 +62,7 @@ from tests.support.undecorate import undecorate
 
 #: The member as a saved log line names them, the mention wrapped so it notifies nobody.
 NAMED = f"`Admin` (`<@{MEMBER_ID}>`)"
-#: What a daily job that cannot be armed says became of the change (image :132): stored, and
+#: What a daily job that cannot be armed says became of the change [IMG-POR-022]: stored, and
 #: scheduled at the next start with the module on or at the module's next switch-on.
 DAILY_JOB_NOT_SCHEDULED = (
     "⚠️ The setting is stored, but the daily update could not be scheduled. It will be scheduled "
@@ -1012,8 +1012,8 @@ def _remove_reports_the_job_still_there(scheduler) -> None:
 )
 async def test_a_daily_job_that_cannot_be_removed_says_so_and_the_lane_goes_on(tmp_path, refuse):
     """`/images use-pfp daily-toggle` turning daily updates off, the scheduler failing to remove
-    the job, whether its removal raises or logs the fault and leaves the job standing (image
-    spec: the league is told the update could not be removed): the setting stays off, the reply
+    the job, whether its removal raises or logs the fault and leaves the job standing
+    ([IMG-POR-023]: the league is told the update could not be removed): the setting stays off, the reply
     is the success followed by a note that the job could not be removed and does nothing while
     the setting is off, the Success line and one failure line are written, and
     `/images config time-format` asked behind it is saved."""

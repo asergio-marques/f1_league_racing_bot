@@ -1156,7 +1156,7 @@ def test_a_wrapped_portrait_survives_the_whole_fill_and_render_path(tmp_path):
 # the one moment a season is judged on a drawing, so it obtains the portrait of any driver
 # who has none, whichever trigger is on: a driver seated since the last daily run would
 # otherwise be judged as a placeholder the league will not see. A portrait already present
-# is left to the trigger (image specification, decided 2026-09-23).
+# is left to the trigger [IMG-PLR-009].
 
 
 async def test_the_review_obtains_a_missing_portrait_where_only_daily_updates_are_asked_for(
