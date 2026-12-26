@@ -988,7 +988,7 @@
   - [IMG-STA-027] one who is not drives, for each session, the car of the driver they replace, the lowest-numbered one that no driver seated in the team drove in it;
   - [IMG-STA-028] where there are several in a session, they take the cars left in the order of their Discord IDs;
   - [IMG-STA-029] nobody drives two cars in one session, nor for two teams in one round; and
-  - [IMG-STA-030] a car nobody drove is removed.
+  - [IMG-STA-030] a car nobody drove in a round is left out of it, whether the round was run, was cancelled or is still to come.
   - [IMG-STA-031] The name on a car is that of the driver who drove it or, where several did over the round, of each in the order they drove.
 
 ### The marks of a result
