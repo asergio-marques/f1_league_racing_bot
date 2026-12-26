@@ -602,6 +602,43 @@
   - [IMG-PST-035] "round<Z>", for the round, on every picture but the lineup and the calendar; and
   - [IMG-PST-036] what it shows: "calendar", "lineup", the session of a results picture, "standings_drivers", "standings_constructors", "attendance", "checkin", "weather_p1", "weather_mystery", "verdict", "verdict_banner" and the like.
 
+## Previews
+- [IMG-PRE-001] The "images test" commands shall draw a picture for a league manager to judge, posting nothing to any division's channel and changing no record of the league.
+- [IMG-PRE-002] There shall be one for each kind of picture: calendar, lineup, results, standings, attendance, rsvp, weather-p1, weather-p2, weather-p3, weather-mystery, verdict and verdict-banner.
+- [IMG-PRE-003] The commands for the calendar and the lineup shall take a division; the others shall take a division and a round. Each is mandatory.
+- [IMG-PRE-004] Each shall draw the league's own data, as a posting for that division and round would, inventing only what a league cannot have yet. Its section says what.
+  - [IMG-PRE-005] It shall find its artwork where a posting would, and fall back as one would.
+  - [IMG-PRE-006] Its files shall be named as a posting's are.
+
+### What a preview draws from
+- [IMG-PRE-007] It shall draw the season that is under way, whether or not its placements have been confirmed. One completed or cancelled shall not be drawn.
+  - [IMG-PRE-008] One whose placements are not confirmed shall be drawn exactly as one whose placements are.
+- [IMG-PRE-009] A cancelled division shall be offered and drawn as any other.
+- [IMG-PRE-010] The seats of a division that has seated any driver shall be drawn as they stand, an empty one empty.
+  - [IMG-PRE-012] Where the division has seated nobody, every seat shall be given an invented driver.
+  - [IMG-PRE-013] An invented driver's nationality shall be one the signup wizard accepts, and none where nationalities are not accepted.
+- [IMG-PRE-014] A test driver shall be drawn by the name it was created with, and is a driver as any other.
+- [IMG-PRE-015] A driver holding no nationality shall be drawn without a flag.
+- [IMG-PRE-016] It shall read the same data in the same way whether or not test mode is on.
+- [IMG-PRE-017] In a league that runs without reserves, no preview shall draw the reserve team or invent a driver for it.
+
+### What a preview is refused for
+- [IMG-PRE-018] A preview shall be refused with a clear error, before anything is drawn, where:
+  - [IMG-PRE-019] the server has no season under way, naming the command that starts one;
+  - [IMG-PRE-020] the season has no division of that name, the choices offered being its divisions;
+  - [IMG-PRE-021] the division has no round of that number;
+  - [IMG-PRE-022] for the calendar, the division has no round;
+  - [IMG-PRE-023] for the lineup, the results, the standings, the attendance sheet and the verdict, the division has no team beyond its reserve team;
+  - [IMG-PRE-024] for a phase of the forecast, the round is a mystery round; or
+  - [IMG-PRE-025] for the notice of a mystery round, it is not one.
+
+### The reply
+- [IMG-PRE-027] It shall say so where the season's placements are yet to be confirmed.
+- [IMG-PRE-029] It shall say how many seated drivers were drawn without a flag for holding no nationality.
+- [IMG-PRE-030] It shall carry the notices of what it drew, and record them in the log channel, so that every file that was missing is named with the reason.
+  - [IMG-PRE-031] A folder of artwork that could not be resolved shall be told apart from a folder that held no such file.
+- [IMG-PRE-032] A picture that cannot be drawn shall be named in the reply with the reason, no text being posted in its place.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
