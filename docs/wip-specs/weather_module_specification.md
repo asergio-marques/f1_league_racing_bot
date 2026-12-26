@@ -165,6 +165,7 @@
 ### Where and to whom
 - [WTH-PST-001] The module shall post in the forecast channel of the round's division and, for its records, in the log channel, and nowhere else. The calculation behind a phase shall be shown in the log channel alone.
 - [WTH-PST-002] Every forecast shall begin with a mention of the division's role, and shall notify it, posted as text and as a picture alike.
+  - [WTH-PST-003] It shall notify nobody else.
 - [WTH-PST-004] A forecast too long for one message shall be posted in several, all of them counting as the one forecast.
 
 ### What a forecast says
@@ -178,9 +179,12 @@
   - [WTH-PST-012] A session whose slots all have the same weather shall show that weather once.
   - [WTH-PST-013] Any other session shall show the weather of each slot in order, separated by arrows, each emphasised.
 - [WTH-PST-014] Neither the Phase 1 nor the Phase 2 forecast shall say when the next one follows.
+- [WTH-PST-015] A session shall be named "Qualifying" or "Race", and in a sprint round "Sprint Qualifying", "Sprint Race", "Feature Qualifying" or "Feature Race". Whether it is short, long or full shall not be said.
+- [WTH-PST-016] A slot type shall read "Rain", "Mixed" or "Sunny", each with an icon of its own in the text.
 
 ### As a picture
 - [WTH-PST-017] Where the image module is on and its weather output switched on, each forecast shall be posted as a picture in place of its text, on a message carrying the mention of the division's role and nothing else.
+- [WTH-PST-018] The pictures of Phases 2 and 3 shall also carry the chance of rain, where their template has a place for it. What else a picture shows is set out in the image module specification's "Weather image generation".
 - [WTH-PST-019] The picture shall be made only once the draw has been recorded and logged, so that it can hold nothing up.
 - [WTH-PST-020] Where a picture was due and could not be made, for any reason, the forecast shall be posted as text just as it would have been, and the reason written to the log channel alone.
   - [WTH-PST-021] That line shall name the round by its number and division, and the phase. Where the round cannot be read it shall name the phase alone. A mystery round's notice shall be named as the mystery round notice, never as a phase.
@@ -189,9 +193,11 @@
 
 ### When a post fails
 - [WTH-PST-024] A forecast, or a mystery round's notice, that Discord refuses, or whose forecast channel is not set or no longer on the server, shall stop the change queue. The notice of the stop shall say in plain words which of these it was.
+  - [WTH-PST-025] Where the channel is not set, it shall name the command that sets it.
 - [WTH-PST-026] A forecast tried again shall be posted as text.
 - [WTH-PST-027] A forecast a league admin discards shall not be posted, then or later. Its draw stands, recorded and logged.
 - [WTH-PST-028] A forecast whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
+- [WTH-PST-029] A draw a league admin discards shall be made when the bot next starts, while the race is still ahead.
 
 <!-- Below: the former text, until every section above is in place. -->
 
