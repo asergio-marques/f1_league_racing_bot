@@ -56,6 +56,101 @@
   - [IMG-MOD-043] Where the scheduled update cannot be removed the league shall be told that the setting is saved and that the update does nothing while the module is off.
 - [IMG-MOD-044] The reply shall say that every output goes back to text and that the configuration is kept.
 
+## Settings
+- [IMG-SET-001] A setting given the value it already holds shall change nothing and say so. The bulk form and the import of colours do likewise where every colour they name is already held, the import still naming each block it passed over.
+  - [IMG-SET-002] Every refusal shall be made before it.
+- [IMG-SET-003] A command that flips a setting shall switch it to the state opposite the one it read when it was run. Where it finds that state already there when it is carried out, it shall change nothing and say so.
+
+### Switching an output
+- [IMG-SET-008] "images config toggle" shall take one of the nine outputs and flip it.
+- [IMG-SET-009] Switching an output off shall never be refused, a league being always able to go back to text.
+- [IMG-SET-010] Switching an output on shall be refused, the output left off, while anything stands in the way of drawing it:
+  - [IMG-SET-011] a template it draws, looked for in the template folder, is missing or at fault;
+- [IMG-SET-015] The reply shall name each thing in the way, and say that the output is still posted as text.
+- [IMG-SET-016] Switching an output on shall also judge every channel it posts to that is set, as one a picture is posted to: each shall be on the server and give the bot every permission its use needs, Attach Files among them.
+  - [IMG-SET-017] Where one is gone or lacks a permission the command shall be refused, naming each such channel with the use it serves and what it lacks, or that it is no longer on the server. The output shall be left off.
+  - [IMG-SET-018] The channels of a module that is off, of a cancelled division and of a finished season shall be passed over.
+  - [IMG-SET-019] The channel the bot takes commands in shall be judged for the lineup and for the calendar, whose pictures are posted there too, and named once.
+  - [IMG-SET-020] Switching an output off shall judge no channel.
+  - [IMG-SET-021] Where the bot cannot tell, nothing shall change and the reply shall say to run the command again.
+- [IMG-SET-022] Switching the calendar output either way shall post again, in the form it now takes, the calendars already posted, as IMG-CAL-021 has it.
+- [IMG-SET-024] An output the bot cannot yet draw on the occasions it is posted shall be named as such by the reply to switching it on and by "images config view", and neither shall say so of one it can.
+
+### The template folder
+- [IMG-SET-025] "images config template-directory" shall set the folder the templates are looked for in, by default "resources/defaults/templates".
+- [IMG-SET-026] A template shall be looked for in that folder alone. Unlike a class of artwork, it has no packaged file behind it.
+- [IMG-SET-027] The folder shall be judged before it is saved, as the placements review judges it: every template of an output that is on shall be found in it and be valid. Otherwise it shall be refused, naming each template at fault with its reason, and the folder in force kept.
+  - [IMG-SET-028] A template that only outputs switched off draw shall not refuse the folder. It is judged when its output is switched on.
+
+### The template files
+- [IMG-SET-029] Each template shall have a command of its own under "images template", taking the name of the file:
+| Command | Draws | File by default |
+|---|---|---|
+| calendar | the calendar | calendar_template.svg |
+| lineup | the lineup | lineup_template.svg |
+| results-qualifying | a qualifying session's results | results_qualifying_template.svg |
+| results-race | a race session's results | results_race_template.svg |
+| standings-drivers | the driver standings | standings_drivers_template.svg |
+| standings-constructors | the constructor standings | standings_constructors_template.svg |
+| attendance | the attendance sheet | attendance_template.svg |
+| rsvp | the check-in call | rsvp_template.svg |
+| weather-p1 | the Phase 1 forecast | weather_p1_template.svg |
+| weather-p2 | the Phase 2 forecast | weather_p2_template.svg |
+| weather-p2-sprint | the Phase 2 forecast of a sprint round | weather_p2_sprint_template.svg |
+| weather-p3 | the Phase 3 forecast | weather_p3_template.svg |
+| weather-p3-sprint | the Phase 3 forecast of a sprint round | weather_p3_sprint_template.svg |
+| weather-mystery | the notice of a mystery round | weather_mystery_template.svg |
+| verdicts | a verdict | verdicts_template.svg |
+| verdict-banner | the heading of a batch of verdicts | verdict_banner_template.svg |
+
+- [IMG-SET-030] A sprint session and a feature session of the same kind shall share a template.
+- [IMG-SET-031] The name shall end in ".svg".
+- [IMG-SET-033] The file shall be looked for in the template folder and judged in full, as IMG-TPL-004 has it, whether its output is on or off. Where it is missing or at fault the command shall be refused, naming the fault, and the file in force kept.
+
+### The artwork folders
+- [IMG-SET-035] Each class of artwork shall have a command of its own under "images config" setting the folder its files are looked for in:
+| Command | Holds | Folder by default |
+|---|---|---|
+| track-image-directory | circuit maps | resources/league/tracks |
+| team-image-directory | team logos, badges and cars | resources/league/teams |
+| flag-directory | the flags of countries, for drivers and rounds alike | resources/league/flags |
+| driver-image-directory | portraits of drivers | resources/league/drivers |
+| marker-directory | the marks drawn over a cell: a change of position, and the marks of a standings result and of an attendance total | resources/league/markers |
+| weather-icon-directory | weather conditions | resources/league/weather |
+| tyre-directory | tyre compounds | resources/league/tyres |
+| division-logo-directory | logos of divisions | resources/league/division-logos |
+
+- [IMG-SET-036] A file a league places in the default folder of its class shall be drawn with nothing configured, and an update of the bot shall not overwrite it.
+- [IMG-SET-037] An update of the bot that changes a default shall change no folder a league's configuration already holds.
+- [IMG-SET-038] Every folder, the template folder included, shall be read as a path from the project's root.
+
+### Times and dates
+- [IMG-SET-041] "images config time-zone" shall set the zone times are shown in, by default "UTC".
+  - [IMG-SET-042] It shall be named in the IANA form, "Europe/Lisbon" and the like, typed freely and completed as it is typed.
+- [IMG-SET-044] "images config time-format" shall choose between the 24-hour clock, the default, and the 12-hour clock.
+- [IMG-SET-045] "images config date-format" shall choose how dates are written, each choice shown by example:
+- [IMG-SET-047] A zone, a clock or a date format that changes shall draw again the pictures already posted that carry a date, as IMG-CAL-021 and IMG-CHK-014 have it. One already held shall post nothing.
+
+### The colour of the fastest lap
+- [IMG-SET-048] "images config fastest-lap-colour" shall set the colour that marks the fastest lap of a race on its results, by default "#A020F0".
+- [IMG-SET-049] The colour shall be a "#" and exactly six hexadecimal digits, of either case. Anything else shall be refused with a clear error.
+- [IMG-SET-050] The reply shall state the contrast of the colour against the background the race results template draws behind it, and shall warn where it is below 4.5:1, under which text of that size is hard to read. The colour shall be saved all the same.
+  - [IMG-SET-051] The background is every shape the template marks with the class "fastest-lap-background". Where several are marked the lowest contrast shall be stated.
+  - [IMG-SET-052] Where the template marks none, or marks one whose colour cannot be read as a plain colour, the contrast shall be said not to have been measured, naming the class.
+- [IMG-SET-054] Where per-tier colours are on, the contrast shall be measured against the background each division of the season under way is drawn with, and the lowest stated once, naming its division.
+  - [IMG-SET-055] Where several divisions share the lowest, each shall be named, in the order of their tiers; where all do, the reply shall say it is the same for every division.
+  - [IMG-SET-056] The divisions whose background cannot be measured shall be named together with the reason, and the lowest of the others stated.
+- [IMG-SET-057] Where per-tier colours are off, it shall be measured once, against the background as the template has it, and no division named. Where they are on but no season is under way, or the season holds no division, it shall be measured so too and the reply shall say that no tier was measured.
+
+### Whether a nationality is accepted
+- [IMG-SET-058] "images config nationality-toggle" shall state whether a driver's nationality is accepted at all. By default it is.
+- [IMG-SET-059] While it is, a driver holding none shall be drawn without a flag and reported as IMG-ART-035 has it, whether or not the signup module is on.
+- [IMG-SET-060] While it is not, no driver's flag shall be drawn and nothing shall be reported.
+- [IMG-SET-061] It shall be changed whether the module is on or off, and hold in test mode as elsewhere.
+- [IMG-SET-062] It shall be fixed for a season from the confirmation of the season's configuration until the season ends. A change shall then be refused, naming the season and when the command is available again.
+- [IMG-SET-063] Every season shall keep whether a nationality was accepted, recorded when its configuration is confirmed whether or not the signup module is on, replaced if it is confirmed again, and deleted with the season.
+- [IMG-SET-064] The reply shall say what the signup wizard and the pictures now do.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
