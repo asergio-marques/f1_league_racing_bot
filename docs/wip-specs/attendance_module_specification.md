@@ -125,7 +125,7 @@
 - [ATT-SET-018] "attendance config show" shall show the settings to the one who asks alone, in any season or none: the timings, the penalties and the limits, a limit or a last notice that is off being shown as disabled.
 
 #### The timings
-- [ATT-SET-019] The call shall always come before the last notice, and the last notice before the deadline: the notice in days × 24 shall be more than the last notice in hours, which shall be more than the deadline in hours. A value that would break this shall be refused.
+- [ATT-SET-019] The call shall always come before the last notice, and the last notice before the deadline: the notice in days × 24 shall be more than the last notice in hours, which shall be more than the deadline in hours. A value that would break this shall be refused, the refusal naming each setting in words, with both values in hours.
   - [ATT-SET-020] Where the last notice is 0, the call shall still come before the deadline.
 - [ATT-SET-021] The three timings shall be refused from the moment the season's placements are confirmed
   - [ATT-SET-022] until that season ends, Pending completion included.
@@ -143,25 +143,26 @@
 - [ATT-SET-032] Its sanction announcements, lineups and sheets shall stop the queue where Discord refuses them, as the sync's do.
 - [ATT-SET-033] The reply shall say that the attendance was recalculated, naming the divisions, and shall report the sanctions applied and not applied as the sync does.
   - [ATT-SET-034] Where any was not applied, the reply and the log channel shall end with the "attendance sync" command for each division with one.
-- [ATT-SET-035] With no season in an ongoing stage, or no round whose penalties have been approved, the value alone shall be saved.
+  - [ATT-SET-035] A role change Discord refuses, and a post a league admin discards, shall be named in the reply and the log entry as [ATT-SYN-019] and [ATT-SYN-022] have it.
+- [ATT-SET-036] Outside Pending completion, with no season in an ongoing stage or no round whose penalties have been approved, the value alone shall be saved.
 
 ##### Asking first
-- [ATT-SET-036] A penalty command that would recalculate the season shall ask the league manager first, on a private panel with "⚖️ Change the penalty" and "Keep it". One that would save the value alone shall not ask.
-- [ATT-SET-037] The panel shall open "Changing the no-show penalty to 4 recalculates the season and would sanction:", naming the penalty and the value, and shall then name each driver the new value would sanction, as [ATT-SAN-024] has it.
-  - [ATT-SET-038] Where it would sanction nobody, it shall read "Changing the no-show penalty to 4 recalculates the season and would sanction nobody."
-- [ATT-SET-039] A panel too long for one message shall be sent as several, the buttons on the last, nothing being cut.
-- [ATT-SET-040] "⚖️ Change the penalty" shall close the panel, reading "✅ Confirmed. The outcome follows.", and carry the change out.
-- [ATT-SET-041] "Keep it" shall close it, reading "↩️ Kept. Nothing was done from this confirmation.", and change nothing. A panel left to lapse shall change nothing, and shall say so and that the command is to be run again if it is still needed.
-- [ATT-SET-042] The panel is advice: the change shall be judged again as it is carried out.
+- [ATT-SET-037] A penalty command that would recalculate the season shall ask the league manager first, on a private panel with "⚖️ Change the penalty" and "Keep it". One that would save the value alone shall not ask.
+- [ATT-SET-038] The panel shall open "Changing the no-show penalty to 4 recalculates the season and would sanction:", naming the penalty and the value, and shall then name each driver the new value would sanction, as [ATT-SAN-024] has it.
+  - [ATT-SET-039] Where it would sanction nobody, it shall read "Changing the no-show penalty to 4 recalculates the season and would sanction nobody."
+- [ATT-SET-040] A panel too long for one message shall be sent as several, the buttons on the last, nothing being cut.
+- [ATT-SET-041] "⚖️ Change the penalty" shall close the panel, reading "✅ Confirmed. The outcome follows.", and carry the change out.
+- [ATT-SET-042] "Keep it" shall close it, reading "↩️ Kept. Nothing was done from this confirmation.", and change nothing. A panel left to lapse shall change nothing, and shall say so and that the command is to be run again if it is still needed.
+- [ATT-SET-043] The panel is advice: the change shall be judged again as it is carried out.
 
 #### The limits
-- [ATT-SET-043] Auto-sack and auto-reserve shall never both be on. Setting one to more than 0 while the other is on shall be refused, naming the command that switches the other off.
-- [ATT-SET-044] A limit may be changed at any time, save while the season is Pending completion, when it shall be refused in the same way. Changing it shall sanction nobody by itself, and post nothing: the new limit applies from the next approval, penalty change or sync that judges the division.
-- [ATT-SET-045] Auto-sack shall remove a driver from every seat they hold in every division, whichever division's points brought them to the limit. A league that wants a driver moved to Reserve only where they missed rounds shall use auto-reserve.
-  - [ATT-SET-046] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
-- [ATT-SET-047] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
-- [ATT-SET-048] Auto-reserve shall move a driver from their seat to the Reserve team of the same division. It shall not act upon a driver already in the Reserve team.
-  - [ATT-SET-049] In a league that runs without reserves, as the core specification's "Running without reserves" has it, a value other than 0 shall be refused.
+- [ATT-SET-044] Auto-sack and auto-reserve shall never both be on. Setting one to more than 0 while the other is on shall be refused, naming the command that switches the other off.
+- [ATT-SET-045] A limit may be changed at any time, save while the season is Pending completion, when it shall be refused in the same way. Changing it shall sanction nobody by itself, and post nothing: the new limit applies from the next approval, penalty change or sync that judges the division.
+- [ATT-SET-046] Auto-sack shall remove a driver from every seat they hold in every division, whichever division's points brought them to the limit. A league that wants a driver moved to Reserve only where they missed rounds shall use auto-reserve.
+  - [ATT-SET-047] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
+- [ATT-SET-048] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
+- [ATT-SET-049] Auto-reserve shall move a driver from their seat to the Reserve team of the same division. It shall not act upon a driver already in the Reserve team.
+  - [ATT-SET-050] In a league that runs without reserves, as the core specification's "Running without reserves" has it, a value other than 0 shall be refused.
 
 ## The check-in call
 
@@ -200,7 +201,7 @@
 - [ATT-CAL-028] It shall name the drivers who have not answered team by team, in the order the core specification lists teams, and by seat within a team.
 - [ATT-CAL-029] It shall name and notify only drivers who were called, hold a full-time seat and have not answered. A driver in the Reserve team shall never be named.
 - [ATT-CAL-030] It shall say how long is left until the race, in a form Discord keeps current.
-- [ATT-CAL-031] Where nobody is to be reminded it shall be posted all the same, asking the drivers to review their attendance, and shall notify nobody.
+- [ATT-CAL-031] Where nobody is to be reminded it shall be posted all the same, saying that every full-time driver who was asked has responded and asking them to review their attendance, and shall notify nobody.
 - [ATT-CAL-032] A notice whose moment came while the bot was running shall be posted however long the change queue takes to reach it, while the deadline is still ahead, and dropped after. One whose moment came while the bot was stopped is dealt with by [ATT-RST-005].
 - [ATT-CAL-033] It shall be a job of the change queue, and one Discord refuses shall stop the queue.
   - [ATT-CAL-034] So shall one whose check-in channel is not set or is no longer on the server.
@@ -213,14 +214,14 @@
   - [ATT-CAL-039] that there are no answers either, and that the round will count nothing against anyone until its call is posted.
 - [ATT-CAL-040] Where the post timed out, it shall say that it may have landed, that the bot posts the call again on its next try, and that a second copy is to be deleted by hand.
 - [ATT-CAL-041] The log line of a call that could not be posted shall give "attendance post-check-in" with the division and the round already filled in.
-- [ATT-CAL-042] Where a round's deadline passes with no call standing, whether or not the bot restarts, the round shall count nothing against anyone and its check-in shall be over.
+- [ATT-CAL-042] Where a round's deadline passes with no call standing, whether or not the bot restarts, the round shall count nothing against anyone and its check-in shall be over. The log channel shall be told so.
   - [ATT-CAL-043] The answers kept for it from an earlier call, and the reserves placed on them, shall be cleared, and the log channel shall be told so.
 - [ATT-CAL-044] No call shall be posted for a round once its check-in is over, one that was waiting on the queue included.
 - [ATT-CAL-045] A round's check-in is over once its deadline passes with no call standing, its call is given up, its posts are taken down a day after the round, the notice of its cancellation is given, or its call is taken down with its division's or its season's cancellation or with the module switched off.
 
 ### Taking the call down
 - [ATT-CAL-046] 24 hours after a round's scheduled start, its call, its last notice and its reserve announcement shall be deleted, each from the channel it was posted in, whichever channel is set by then.
-  - [ATT-CAL-047] This holds whatever has become of the season, a completed one included.
+  - [ATT-CAL-047] This holds whatever has become of the season, a completed one included, save where test mode ends, as [ATT-TST-029] has it.
 - [ATT-CAL-048] The answers recorded for a round shall be kept, whatever becomes of its messages.
 - [ATT-CAL-049] A deletion Discord refuses shall stop the change queue. One a league admin discards shall be named in the log channel, for deletion by hand.
   - [ATT-CAL-050] A message already gone from Discord shall count as deleted.
@@ -330,7 +331,7 @@
   - [ATT-RSV-024] teams whose only open seats are those of tentative drivers, whether or not already given a reserve.
 - [ATT-RSV-025] A team of the first four shall fall to the fifth as soon as it is given a reserve, so that none is given a second while another still needs one.
 - [ATT-RSV-026] Between teams level in that order:
-  - [ATT-RSV-027] the one lowest in the division's Constructors' Championship comes first, a team with no standing yet, as before the first round of a season, coming after every team that has one; and
+  - [ATT-RSV-027] the one lowest in the division's Constructors' Championship comes first, as it stands after the latest round, by number, that has standings, a team with no standing yet, as before the first round of a season, coming after every team that has one; and
   - [ATT-RSV-028] then by the team's name, in alphabetical order.
 - [ATT-RSV-029] Reserves shall be placed in the order in which they accepted, the first to accept being the first placed.
   - [ATT-RSV-030] The time of a reserve who accepts again, after another answer, is that of the last acceptance.
@@ -418,7 +419,7 @@
 
 ### Every session entered as not held
 - [ATT-CAN-016] A round that ends cancelled because every session of it was entered as not held shall have its notice posted as it ends, in the same words.
-- [ATT-CAN-017] Its call, its last notice and its reserve announcement shall stay until 24 hours after its scheduled start, unless its division or season is cancelled first. An answer given on the call meanwhile shall be refused.
+- [ATT-CAN-017] Its call, its last notice and its reserve announcement shall stay until 24 hours after its scheduled start, unless its division or season is cancelled first, or test mode ends, as [ATT-TST-029] has it. An answer given on the call meanwhile shall be refused.
 - [ATT-CAN-018] The round shall add nothing to any total.
 
 ### Taking the calls down
@@ -446,7 +447,7 @@
 - [ATT-CAN-036] One a league admin discards shall be named in the reply and the log channel, with what puts it right:
   - [ATT-CAN-037] "attendance sync", while the season is being raced;
   - [ATT-CAN-038] amending the round again, while the season is Pending completion; or
-  - [ATT-CAN-039] nothing, the earlier sheet standing, under a season's cancellation and for an opening sheet.
+  - [ATT-CAN-039] nothing, the earlier sheet standing, under a division's or a season's cancellation and for an opening sheet.
 - [ATT-CAN-040] The deletion of an earlier sheet a league admin discards shall be named, to be deleted by hand.
 - [ATT-CAN-041] A part of the new sheet left standing shall be named with its channel and its messages, to be deleted by hand.
 
@@ -496,7 +497,7 @@
 ### A total set at a return
 - [ATT-PTS-027] A driver sacked by auto-sack, and seated again in the division the sack came through, shall have their total there set to the lower of what the sheet shows and one less than the auto-sack limit then set.
   - [ATT-PTS-028] A driver moved to Reserve by auto-reserve, and given a full-time seat again in that division, shall have theirs set in the same way against the auto-reserve limit.
-- [ATT-PTS-029] It shall be set by the placement that seats them again: a confirmation of placements, a seat confirmed at once, or a move into the division.
+- [ATT-PTS-029] It shall be set by the placement that seats them again: a confirmation of placements, a seat confirmed at once, a move into the division or, for a driver moved to Reserve, a move within it to a full-time seat.
 - [ATT-PTS-030] The points of every round raced before that placement shall count within that figure and never take the driver past it, whether the round was approved before it or after. A round counts as raced once its moment has passed or its results have begun to be entered.
 - [ATT-PTS-031] Only rounds raced after it shall add to it.
 - [ATT-PTS-032] Recalculating an earlier round shall score the total again within that figure.
@@ -584,7 +585,7 @@
 - [ATT-SHT-032] The sheet of every other division a sacked driver sat in shall be posted again too,
   - [ATT-SHT-033] save one that has no round scored, whose opening sheet is left as it stands.
 - [ATT-SHT-034] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
-- [ATT-SHT-035] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead.
+- [ATT-SHT-035] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead. A division that has been cancelled shall have its sheet named with no command, the earlier one standing.
 
 #### The opening sheet
 - [ATT-SHT-036] When a season's placements are first confirmed, each division shall be posted an opening sheet, listing every driver seated full-time in it on no attendance points.
@@ -721,7 +722,7 @@
 | "attendance test rsvp" | naming the division, the round, each answer set and each line passed over | no |
 | A pardon is staged | naming the driver, the round, the kind and the justification | no |
 | A staged pardon is removed | naming the driver and the kind | no |
-| A sanction is applied | naming the driver, the total and the limit | yes, as the move or the sack it is |
+| A sanction is applied | naming the driver, the sanction, the division, the round, the total and the limit; a driver passed over is named too | yes, as the move or the sack it is |
 | "attendance sync" | as [ATT-SYN-021] has it | for each sanction |
 | A total is set at a return | beneath the line of the placement | yes |
 
@@ -785,4 +786,4 @@
 ### When test mode ends
 - [ATT-TST-029] Switching test mode off shall delete at once every call standing, with its last notice and its reserve announcement, and the notice of every cancelled round, each deletion a job on the change queue.
 - [ATT-TST-030] So shall a season ending while test mode is on, whether completed, cancelled or aborted.
-- [ATT-TST-031] Clearing the bot's posts under test mode shall leave every call, last notice, reserve announcement and sheet the bot holds a record of.
+- [ATT-TST-031] Clearing the bot's posts under test mode shall leave every call, last notice, reserve announcement, notice of a cancelled round and sheet the bot holds a record of.
