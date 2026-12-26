@@ -443,6 +443,72 @@
 - [IMG-TXT-033] Two machines with different fonts may so draw one picture differently.
 - [IMG-TXT-034] A font installed while the bot runs shall be used once the bot is restarted.
 
+## Artwork
+- [IMG-ART-001] Artwork shall be a plain SVG file.
+- [IMG-ART-003] A template may carry pictures of its own on no field. Where one names a file that is not there, no picture shall be drawn, and the element and the file shall be named.
+
+### The name of a file
+- [IMG-ART-004] A file is named after what it stands for: trimmed, its accents removed, in small letters, every run of anything but letters and digits turned into one underscore, and none left at either end. "Golf GP" is found as "golf_gp.svg", and "Echo Racing (B)" as "echo_racing_b.svg".
+- [IMG-ART-005] What each class is named after:
+| Class | Named after |
+|---|---|
+| Circuit maps | the name of the track, or "mystery" |
+| Team images | the shorthand of the team |
+| Flags | the name of the country, or "mystery" or "other" |
+| Portraits | the Discord ID of the driver's account |
+| Marks of a change of position | "position_change_gained", "position_change_lost" or "position_change_none" |
+| Marks of a race result | "race_p1", "race_p2", "race_p3", "race_points" or "race_fastest_lap" |
+| Marks of a qualifying result | "qualifying_p1", "qualifying_p2", "qualifying_p3" or "qualifying_points" |
+| Marks of an attendance total | "attendance_limit_near" or "attendance_limit_reached" |
+| Weather conditions | "clear", "light_cloud", "sunny", "overcast", "mixed", "rain", "wet" or "very_wet" |
+| Tyre compounds | "soft", "medium", "hard", "intermediate" or "wet" |
+| Division logos | the name of the division |
+
+- [IMG-ART-006] The rules a team's shorthand is held to, so that it always names one file, are core's, and hold whether or not the image module is on.
+
+### Where a file is found
+- [IMG-ART-007] A file shall be looked for in this order, and the first found drawn:
+  - [IMG-ART-008] the file of that name in the league's folder for the class;
+  - [IMG-ART-009] the fallback in the league's folder;
+  - [IMG-ART-010] for what is the bot's own to name, the file of that name shipped with the bot; and
+  - [IMG-ART-011] the fallback shipped with the bot.
+- [IMG-ART-012] Where there is none the picture shall not be drawn.
+- [IMG-ART-013] Drawing any but the first shall be reported, naming what had no file, and saying which was drawn: a fallback, or the bot's own file, which is no fallback.
+- [IMG-ART-014] What is the bot's own to name is every mark, every weather condition, every tyre compound, and "mystery" and "other". Nothing else is: a league that supplies flags for most countries shall not be given the bot's for the rest.
+- [IMG-ART-015] The fallback of a class is "fallback.svg". The marks have two instead, "position_change_fallback.svg" for a change of position and "standings_attendance_fallback.svg" for the others, looked for before "fallback.svg" in the same folder.
+- [IMG-ART-016] Where there is nothing to draw, such as the flag of a driver who gave no nationality, no file shall be looked for. A field may be said, in the tables below, to draw its class's fallback then instead, and nothing shall be reported.
+- [IMG-ART-017] A folder that cannot be resolved shall be reported as such, naming it and the reason. One that is merely empty or missing is a folder with no file in it.
+- [IMG-ART-018] The logo of a division is the exception to IMG-ART-013. Where a league has supplied none the bot's own fallback, which draws nothing, shall be used, and nothing reported.
+
+### The shape of a slot
+- [IMG-ART-019] Every slot of one class on one template shall have the same proportions, for the circuit maps, team images, flags, portraits, weather conditions and tyres.
+  - [IMG-ART-020] Which proportions is the league's to choose: those most slots of the class have are taken, and any slot that differs is a fault, named as one of shape.
+  - [IMG-ART-022] Marks and division logos are not held to it.
+- [IMG-ART-023] A slot may be drawn stretched to its field, by 'preserveAspectRatio="none"', only where it is a mark's. One of any other class that says so is a fault.
+- [IMG-ART-024] Two templates may draw one class in different proportions, and nothing shall be said of it.
+- [IMG-ART-025] Artwork should have the proportions of its slot, with clear margins where its subject does not fill it. Artwork that has not shall be fitted within the slot, its outermost colour carried across the band left over. The bot adds no margin of its own.
+- [IMG-ART-026] The artwork shipped with the bot is drawn at one shape for each class:
+  - [IMG-ART-028] Where one is fitted into a slot of another shape it shall be reported, naming both shapes and saying that a file of the league's own ends it.
+
+### Flags
+- [IMG-ART-029] The flags of drivers and of rounds shall be drawn from one folder, each named after a country.
+- [IMG-ART-030] The flag of a round is that of the country of its track. Circuits in one country share its flag.
+- [IMG-ART-031] The flag of a driver is that of the country of the nationality they hold, whichever season is drawn, "British" giving "united_kingdom.svg".
+  - [IMG-ART-032] Every nationality the signup wizard accepts has its country, and every member state of the United Nations its nationality: "Bissau-Guinean", "Congolese (Kinshasa)" and "Dominican (Dominica)" tell those states from the ones they share a name with.
+  - [IMG-ART-033] A driver whose nationality is "Other" shall be drawn with "other.svg".
+  - [IMG-ART-034] A test driver's flag is found as any driver's is.
+- [IMG-ART-035] A driver holding no nationality shall be drawn without a flag, and reported while nationalities are accepted.
+- [IMG-ART-036] While they are not, no flag shall be drawn for any driver, one who holds a nationality from before included, and nothing shall be reported.
+
+### Circuit maps
+- [IMG-ART-037] A round is pictured by its flag, its circuit map, or both, each on a field of its own: one ending in "_flag" for the flag, and in "_image" for the map.
+- [IMG-ART-038] Only the calendar and the check-in call may draw a circuit map. Each may draw either, both or neither, and the calendar may choose differently for each round.
+- [IMG-ART-039] The two templates shipped with the bot draw both.
+- [IMG-ART-040] A flag not found shall never be replaced by a map, nor a map by a flag.
+
+### Portraits the bot obtains
+- [IMG-ART-041] Portraits are the one class the bot may obtain for the league, where the league asks for it, as IMG-POR-001 has it. They are written to the league's folder for them.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
