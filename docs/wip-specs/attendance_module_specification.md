@@ -312,10 +312,15 @@
   - [ATT-RSV-008] A role given to the Reserve team, or taken from it, after the deadline fell shall change nothing of this, however late the bot comes to it.
   - [ATT-RSV-009] That job shall not be discarded either, and shall be named for closing the check-in.
   - [ATT-RSV-010] Full-time drivers are charged attendance points as ever.
+- [ATT-RSV-011] A call deleted by hand before its deadline shall not stop it. The reserves shall be placed and announced, the log channel saying that the call was gone.
 
 ### Which seats are open
+- [ATT-RSV-012] The seats of a team open to a reserve are those that are empty and those whose full-time driver has declined, is tentative or has not answered. The seat of a driver who accepted is never open.
+- [ATT-RSV-013] A team shall be given no more reserves than it has seats open.
 - [ATT-RSV-014] A seat held on a placement not yet committed shall count as empty.
+- [ATT-RSV-015] A full-time driver placed after the call went out who has not answered shall count as an empty seat, as a driver who declined leaves one.
 - [ATT-RSV-016] A team whose seats are all filled by drivers who have accepted shall be given no reserve.
+- [ATT-RSV-017] The seat of a tentative driver may be given to a reserve, after every other. The tentative driver is not told.
 
 ### In what order
 - [ATT-RSV-018] Teams shall be given reserves in this order:
@@ -339,6 +344,8 @@
   - [ATT-RSV-034] one on standby, with that, so that they are ready to race should somebody not turn up.
 - [ATT-RSV-035] It shall name each team still short once the reserves are placed: one with more seats empty, declined or not answered for than reserves placed in it. A tentative driver leaves no team short.
 - [ATT-RSV-036] Where no reserve accepted, it shall say that none was placed and name the teams still short, or, where none is, that every seat is filled.
+- [ATT-RSV-037] It shall notify the reserves it names and nobody else.
+- [ATT-RSV-038] The reserves shall be named in the order of their seats in the Reserve team.
 - [ATT-RSV-039] A reserve is named with the team placed for them against the seats at the deadline, whatever has become of a seat since.
 - [ATT-RSV-040] An announcement Discord refuses shall stop the queue. One a league admin discards shall be named, and shall not be posted again; the placings stand.
 
