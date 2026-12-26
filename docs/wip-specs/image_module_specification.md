@@ -827,6 +827,8 @@
 | fastest_lap_time | optional | their lap |
 | fastest_lap_legend_group | optional | a legend saying how the fastest lap is marked, removed with "fastest_lap_group" |
 
+- [IMG-RES-007] The templates shipped with the bot draw twenty-two rows.
+
 ### The heading
 - [IMG-RES-008] The session is named "Sprint Qualifying", "Sprint Race", "Feature Qualifying" or "Feature Race" in a sprint round, and "Qualifying" or "Race" in any other.
 - [IMG-RES-009] The stage is "Provisional Results", "Post-Race Penalty Results" or "Final Results".
@@ -866,6 +868,7 @@
 
 ### Too many entries
 - [IMG-RES-037] More entries than the template has rows is a fault, naming the drivers left out.
+- [IMG-RES-038] A session with no entry cannot be drawn, and is a fault.
 
 ### When it is posted
 - [IMG-RES-039] A session's picture shall be posted, in place of the one before, when:
@@ -881,6 +884,7 @@
 ### Its preview
 - [IMG-RES-048] "images test results" shall draw one picture for each session the round is run over, each as "Final Results".
 - [IMG-RES-049] The entries are the drivers seated in the division's teams, each once, and not those of the reserve team.
+  - [IMG-RES-050] Where only reserves are seated, they are the entries.
 - [IMG-RES-051] The qualifying pictures shall hold, as far as the number of drivers goes:
   - [IMG-RES-052] a leader with no gap, each other driver 0.4 seconds behind the one ahead;
   - [IMG-RES-053] the second-placed driver with no tyre, the rest given the compounds in turn;
