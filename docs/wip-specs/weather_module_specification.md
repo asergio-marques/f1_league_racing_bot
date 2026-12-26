@@ -341,5 +341,9 @@
 - [WTH-TST-002] "test-mode advance" shall give the next pending phase or mystery round's notice at once, posting to the forecast channel and the log channel as at its horizon. The step's own timer shall be cancelled, so that it cannot be given twice.
 - [WTH-TST-003] It shall likewise carry out, in its turn, the deletion of what still stands of a round a day after it: its forecast, its mystery round's notice or its invalidation notice.
 - [WTH-TST-004] Its reply shall say that the step is on the change queue, the forecast following as soon as the queue reaches it. Where the queue drops the step, the reply shall say that it was not due.
+- [WTH-TST-005] It shall not offer a step already asked of the queue and not yet carried out.
 - [WTH-TST-006] A phase or a notice of a round whose race has been run shall not be given. The command shall pass over it to the next step, naming in its reply each step passed over, every time it is run, or saying that nothing else is due. Rehearsing the weather therefore needs rounds dated in the future.
+- [WTH-TST-007] For a round called off, the step offered shall be its cancellation note, while the note is owed and the race is ahead.
 - [WTH-TST-008] Switching test mode off shall delete every forecast, mystery round's notice and invalidation notice the bot holds a record of, each deletion a job on the change queue.
+- [WTH-TST-009] So shall a season ending while test mode is on, whether completed, cancelled or aborted.
+- [WTH-TST-010] Clearing the bot's posts under test mode shall leave every forecast and notice the bot holds a record of.
