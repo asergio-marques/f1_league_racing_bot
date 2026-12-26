@@ -728,11 +728,20 @@
 
 ## When the bot restarts
 - [ATT-RST-001] A call that fell due while the bot was stopped shall be posted when it next starts, provided the round's deadline is still ahead. Drivers shall answer it in the time left.
+  - [ATT-RST-002] The log channel shall say that it was posted late, and when the deadline is.
 - [ATT-RST-003] Where the deadline has passed as well, it shall not be posted, a call nobody could answer recording every driver as not having answered. The round's check-in shall be given up as [ATT-CAL-042] has it, and the log channel shall say that the round has no check-in.
 - [ATT-RST-004] A round whose results have begun to be entered, or whose check-in is already over, shall be left as it stands.
 - [ATT-RST-005] A last notice that fell due while the bot was stopped shall be posted when it next starts while the deadline is still ahead, and dropped after.
   - [ATT-RST-006] Where the round's call fell due then too and has not yet been posted, the notice shall wait and be posted once the call stands.
 - [ATT-RST-007] A deadline that passed while the bot was stopped shall be carried out when it next starts.
+  - [ATT-RST-008] This holds while test mode is on too.
+- [ATT-RST-009] So shall a check-in that fell due to be taken down.
+- [ATT-RST-010] The buttons of every call standing shall answer again.
+- [ATT-RST-011] These shall be done only while the module is on.
+- [ATT-RST-012] A round that cannot be recovered shall stop none of the others. The log channel shall name each that failed.
+- [ATT-RST-013] A pack shall leave every call, notice and sheet already posted where it is, and the bot shall no longer hold a record of any. Answers, attendance and points shall be kept with their rounds.
+- [ATT-RST-014] A factory reset shall clean the check-in channel and the attendance channel of every division, as it does every channel the bot posts to.
+- [ATT-RST-015] Completing or cancelling a season shall keep its answers, attendance, points, pardons and sanctions. Deleting a round or a driver shall delete theirs. Where two driver records are merged, as the core specification has it, the attendance of the one absorbed shall pass to the one kept.
 
 <!-- Below: the former text, until every section above is in place. -->
 
