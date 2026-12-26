@@ -509,12 +509,12 @@ it only to place it; the rules governing it belong to its own specification.
     - Normal: a short qualifying and a long race.
     - Sprint: a sprint qualifying, a sprint race, a feature qualifying and a feature race.
     - Endurance: a full qualifying and a full race.
-    - Mystery: no sessions at all.
+    - Mystery: a qualifying and a race, for which results are given as for a normal round. It has no sessions as far as the weather goes.
 - The sessions of every round shall be created when the season's placements are first confirmed.
 
 ### Mystery rounds
 - A mystery round shall name no track. A round of any other format shall name one the bot can resolve.
-- A mystery round shall hold no sessions.
+- A mystery round shall hold no sessions for the weather to be drawn for. It is raced all the same, and its results are given as those of a normal round.
 - What a mystery round receives in place of a forecast is specified by [the weather module](weather_module_specification.md).
 
 ### Amending and cancelling a round
