@@ -562,7 +562,7 @@ with it).
   `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
   refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
   calls still taken down. The attendance specification says what the note says and to
-  whom [ATT-MOD-035, ATT-MOD-036]. It goes through `send_notice` direct because it is not a
+  whom [ATT-MOD-034, ATT-MOD-035]. It goes through `send_notice` direct because it is not a
   cancellation notice, and `post_cancellation_notice` is core's own part of a cancellation
   (`core.md`, "Posting to Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
