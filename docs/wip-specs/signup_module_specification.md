@@ -351,7 +351,7 @@
 ### Corrections
 - [SGN-REV-033] Requesting changes shall move the driver to Awaiting Correction Parameter. The bot shall then offer, in the driver's signup channel, a button for each answer that may be corrected.
   - [SGN-REV-034] Only an answer the signup asked for shall be offered: the nationality only where the settings the signup started under asked it, the times only where the window has signup tracks, and the preferred teams only for a full-time driver.
-  - [SGN-REV-035] The choice is a league manager's, and need not be that of the manager who asked for the changes.
+  - [SGN-REV-035] The choice is a league manager's, and need not be that of the manager who asked for the changes. Nobody shall make it on their own signup.
   - [SGN-REV-036] One answer is chosen. Where several want correcting, each takes a request of its own, any number of times.
 - [SGN-REV-037] Once an answer is chosen, the driver shall be moved to Pending Driver Correction and the wizard shall put that question alone, under the same rules as at first.
   - [SGN-REV-038] The choices' buttons shall be taken down before the driver is asked.
