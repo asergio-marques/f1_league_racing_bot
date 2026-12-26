@@ -97,6 +97,7 @@
   - [RES-CHN-002] the results channel, set by "results channel results", in which the results of its rounds are posted;
   - [RES-CHN-003] the standings channel, set by "results channel standings", in which its standings are posted; and
   - [RES-CHN-004] the verdicts channel, set by "results channel verdicts", in which its penalty and appeal verdicts are announced, and automatic attendance sanctions with them.
+- [RES-CHN-005] Each command is a league manager's. When a division's channels may be set, and that no channel serves two purposes, are set out in the core specification.
 - [RES-CHN-006] The bot needs, in each, View Channel, Send Messages and Read Message History, to post there and take its own posts down, and Attach Files where that channel's graphic could be posted as a picture: the results, the standings, a verdict or the heading over a round's verdicts.
   - [RES-CHN-007] The command setting a channel shall refuse one that lacks any of them, as the core specification's "Channels" sets out.
   - [RES-CHN-008] The checks made before a repost or an approval shall judge a channel by the same.
@@ -122,6 +123,7 @@
 - [RES-CHN-026] A carry whose new channel has gone, or lacks what the bot needs of it, shall stop the queue, until the league sets the channel and presses Retry.
 - [RES-CHN-027] A post Discord refuses shall stop the lane and be tried again. One a league admin discards shall be named in the log channel, the carry being recorded `Incomplete`, with the posts not carried and the sync command that posts them.
 - [RES-CHN-028] A carry that is whole shall be recorded `Success`, naming both channels. The notices of a sync apply to its pictures.
+- [RES-CHN-029] Where the carry could not be asked for, the channel shall stay set, and the reply shall say that the posts were not moved and name the sync command that posts them.
 
 <!-- Below: the former text, until every section above is in place. -->
 
