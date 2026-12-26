@@ -342,6 +342,7 @@
 ### Rejecting and requesting changes: the reason
 - [SGN-REV-024] On Reject or Request Changes, the league manager shall be asked for a reason, and the next message they type in the channel shall be taken as it.
   - [SGN-REV-025] That message shall be deleted, and its text given to the driver. One with no text shall count as "No specific reason given."
+  - [SGN-REV-050] A reason longer than 1,000 characters shall be refused, the league manager being told the limit. Nothing is then decided, and the button is to be pressed again.
   - [SGN-REV-026] A manager who presses either button again is asked again, the later press replacing the earlier.
   - [SGN-REV-027] Two managers may each be asked for a reason at once. The first to give one decides.
 - [SGN-REV-028] The reason shall be given within five minutes. Otherwise the request lapses, the manager is told that nothing was rejected, or that no changes were requested, and that the signup still awaits review.
