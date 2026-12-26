@@ -286,7 +286,7 @@
 
 ### The submission channel
 - [RES-SUB-001] At the start of every round, the bot shall create a submission channel for the round, in which its results are given.
-  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as the core specification's "The states of a round" sets out.
+  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as the core specification's "The life of a season" sets out.
 - [RES-SUB-003] It shall stand in the category of the interaction channel.
   - [RES-SUB-004] It is named for the season, the division and the round, as "S1-pro-R3-results". The division's name is written in lower case, with hyphens for its spaces, without any character but a to z, 0 to 9 and the hyphen, and in no more than 24 characters.
 - [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
