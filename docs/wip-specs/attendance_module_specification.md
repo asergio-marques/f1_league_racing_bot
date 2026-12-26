@@ -349,6 +349,49 @@
 - [ATT-RSV-039] A reserve is named with the team placed for them against the seats at the deadline, whatever has become of a seat since.
 - [ATT-RSV-040] An announcement Discord refuses shall stop the queue. One a league admin discards shall be named, and shall not be posted again; the placings stand.
 
+## Changes to a round
+- [ATT-CHG-001] Where a round is amended while the module is on, its call, last notice and deadline shall be cancelled and armed again for the round as it then stands.
+  - [ATT-CHG-002] Only an amendment, "round rearm" and "season rearm" arm them again. A round whose check-in is not armed asks nobody whether they are racing, places no reserves and charges nobody.
+- [ATT-CHG-003] Each of the three shall be judged by one question: would it have been posted already, had the round always stood as it now does?
+  - [ATT-CHG-004] Where it would not, it shall be armed for its new moment.
+  - [ATT-CHG-005] Where it would, its moment shall not be honoured late and nothing shall be posted in its place, the call excepted, as the table below has it.
+- [ATT-CHG-006] What becomes of the check-in shall depend on where the round, as amended, leaves it:
+
+| Under the amended round | The round is moved | Only its circuit or format is corrected |
+|---|---|---|
+| The call's moment is still ahead | Allowed. A call standing is taken down, and the call is posted at its new moment. | Allowed. The call is posted at its moment, showing the correction. |
+| The call's moment has passed; the last notice is ahead and has not been posted | Allowed. The call is posted at once where none stands, and posted again at once where one does. | Allowed, with the same result. |
+| The last notice's moment has passed, or it has been posted; the deadline is ahead | Refused. | Allowed. The call is posted at once where none stands, and posted again at once where one does. |
+| The deadline has passed | Refused. | Allowed. Nothing is posted and nothing is taken down. Every answer stays, and so does every reserve placed. |
+
+- [ATT-CHG-007] Where the last notice is set to 0 the round has none, and only the call and the deadline shall be judged.
+- [ATT-CHG-008] A round moved so far that its call's moment is ahead again shall be allowed even after its last notice has been posted.
+- [ATT-CHG-009] A refusal shall say why, and the remedy:
+  - [ATT-CHG-010] where the last notice's moment has passed, to move the round further out or to shorten the last notice;
+  - [ATT-CHG-011] where the last notice has been posted, to move the round far enough out that its call is still to come, a shorter last notice being no remedy; and
+- [ATT-CHG-013] The confirmation of the amendment shall say whether the call will be posted at once, or posted again at once keeping every answer.
+
+### The answers and the reserves
+- [ATT-CHG-014] Where a call is posted again at once, every answer already recorded shall be carried over, and drivers may change them as usual until the deadline.
+  - [ATT-CHG-015] A driver of the division with no answer recorded shall be recorded as not having answered.
+  - [ATT-CHG-016] An answer recorded for a driver no longer of the division shall be discarded.
+
+### Posting the call again
+- [ATT-CHG-019] A call posted again shall carry what changed, the circuit, the format and the moment being named on it.
+- [ATT-CHG-020] Taking the old call down and posting the new shall each be a job of the change queue. A message Discord refuses to delete shall stop the queue, and so shall a call it refuses, or one whose check-in channel is not set or is gone. A stopped post shall be tried again whole.
+- [ATT-CHG-021] Where the earlier call still stands, it shall be taken down only once the call that replaces it has been posted.
+- [ATT-CHG-022] Where posting it again fails, the earlier call shall stand, with its answers, which count, those of drivers no longer of the division excepted. The log channel and the notice of the stop shall say so.
+- [ATT-CHG-023] Where the earlier call cannot be seen either, its message deleted or its channel gone, what is left of it shall be deleted or named and its answers kept, which count if a call is posted before the deadline. The log channel and the amendment's reply shall say that no call can be seen and that it is to be posted by hand with "attendance post-check-in", and never that the call was kept.
+- [ATT-CHG-024] Where a league admin discards the post, the amendment's reply shall say what is left for the round, the earlier call with its answers or none that can be seen, and that the call is to be posted by hand with "attendance post-check-in".
+
+### An amendment that waited
+- [ATT-CHG-026] Whether the call is to be posted shall be judged as the job that posts it runs. A round armed again, by an amendment or by command, after its change waited or stood stopped shall have what fell due meanwhile made good, as a restart does, under test mode too:
+  - [ATT-CHG-027] a call whose moment has passed shall be posted, where none stands and the deadline is still ahead;
+  - [ATT-CHG-028] where the deadline has passed with no call standing, none shall be posted: the round's check-in shall be closed, the log channel told, and the answers and the reserves placed that an amendment left behind cleared, so that the round counts nothing against anyone;
+  - [ATT-CHG-029] a deadline that passed with the call standing shall be carried out; and
+  - [ATT-CHG-030] a check-in due to be taken down a day after its round shall be taken down.
+- [ATT-CHG-031] A call shall be posted only where none has been since the amendment took the old one down, or since the round was armed again, and where the check-in is not over. None shall be given up while one stands, one whose taking down was discarded included, or once the check-in is over.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
