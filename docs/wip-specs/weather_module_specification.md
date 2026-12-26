@@ -283,6 +283,7 @@
 - [WTH-CAN-001] Where a round, a division or a season is cancelled, the bot shall post, in the forecast channel of each division told, a note that no forecast will be posted for that round, or that no further forecasts will be posted for that division or that season.
   - [WTH-CAN-002] It shall be posted silently, mentioning nobody and notifying nobody.
   - [WTH-CAN-003] It shall be posted only while the module is on.
+- [WTH-CAN-004] A note Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue until it is retried or discarded.
 
 ### A round called off
 - [WTH-CAN-005] Every phase of the round still to come shall be cancelled, save its first forecast, Phase 1 or a mystery round's notice, which is kept to bring the note.
@@ -291,8 +292,10 @@
 - [WTH-CAN-008] A note due while the bot was stopped shall be posted late only while the race is still ahead.
 - [WTH-CAN-009] A note still owed once the season has been completed, or its division cancelled, shall not be posted.
 - [WTH-CAN-010] A note posted at the first forecast's moment that finds no forecast channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
+- [WTH-CAN-011] The note of a cancelled round shall be deleted 24 hours after the round's scheduled start, as its forecast would have been. The note of a cancelled division or season shall stay.
 
 ### A round not held
+- [WTH-CAN-012] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-005] has it.
 
 ### A division or a season cancelled
 - [WTH-CAN-013] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
