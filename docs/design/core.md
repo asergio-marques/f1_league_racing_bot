@@ -1047,10 +1047,14 @@ the move is saved with whatever caused it:
 | Cancelled | `cancel_season_on` | `season.cancel`'s `end` |
 | Abandoned before it is raced | `SeasonService.delete_season` | `season.abort`'s `end` |
 
-The stage functions in `season_lifecycle_service` write through `_move_on`, which conditions the
-write on the stage it read and raises `InvalidStageTransition` where none matched. The status-only
-writers in `season_service` are guarded on the status (moving to Ongoing, on the stage as well), and
-the triggers carry the stage with them.
+**Every writer holds the move to the permitted ones itself**, rather than trust its caller's checks.
+The stage functions in `season_lifecycle_service` write through `_move_on`, which refuses a move the
+table does not permit and conditions the write on the stage it read. `complete_season_on` and
+`cancel_season_on` write only from the stages the table leads there from (`stages_leading_to`). Each
+raises `InvalidStageTransition` rather than give a result a caller may ignore, so that the save it is
+part of is undone whole. `transition_to_active_on` moves only a season in Placements, and the trigger
+carries its stage. The triggers hold a stage to its status and judge no move: the table would
+otherwise be kept twice, in SQL and in Python.
 `season_lifecycle_service` decides which move an event calls for, so that a command, a timer and a
 restart reaching the same event move the season alike (its docstring).
 

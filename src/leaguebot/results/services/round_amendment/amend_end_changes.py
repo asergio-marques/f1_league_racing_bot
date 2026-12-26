@@ -10,7 +10,7 @@ channel's deletion stops the league's lane where Discord refuses it, and not the
 amendment is too late to cancel; an amendment whose stage one is being recorded, or a stage of
 which is being approved, on the queue ahead of the cancel (`stage_in_hand`, stopped included) is
 left alone until that is done; one asked after it is not ahead, and is found no longer due once
-the cancel has ended the amendment (results specification, Amending a submitted session).
+the cancel has ended the amendment [RES-AMD-065].
 
 **The jobs.** `names` resolves the standings names a full tie is settled by, outside any save;
 `revert` is one save: the round put back from the amendment's snapshot with its standings
@@ -35,7 +35,7 @@ deleting the channel and forgetting the row, saying nothing.
 **The lapse is not due** where the amendment has ended (but a restart, finishing a closed row whose channel's deletion is not in hand on the amendment's
 own lane, which retries it), where
 a stage of it is in hand on the queue, stopped included, the recording of stage one and the
-putting up of a stage's prompt among them (results specification, Amending a submitted session),
+putting up of a stage's prompt among them [RES-AMD-070],
 where a timer finds stage one already written (the half-hour sweep has the amendment then) or
 finds a later prompt has replaced the one it was armed for, and where a paste or a choice typed
 in time waits on the amendment's lane (Q18): "in time" is typed before the five minutes ran out,
@@ -546,7 +546,7 @@ def amend_lapse_change(
             # Nothing to put back means one of two things, and the row cannot say which: the
             # corrected results were never entered, or the amendment had been approved and its
             # channels were being rebuilt when the bot stopped (#345). The second case names a
-            # command open at the season's stage (results specification, standings): the two
+            # command open at the season's stage [RES-MOD-053]: the two
             # syncs while it is raced, the amendment again once it is pending completion (#470).
             rebuilt = (
                 f"amend the round again with /results rounds amend — {PENDING_COMPLETION_REPOST}"

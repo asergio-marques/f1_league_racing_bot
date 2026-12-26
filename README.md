@@ -1706,7 +1706,7 @@ Also refused unless the signup channel, the league's base role and its driver ro
 #### `/signup close` — Close the signup window
 *Access: League manager*
 
-No parameters. If anyone is mid-signup you are asked to confirm first, and the confirmation lists every such driver with a link to their signup channel, in two groups. Drivers still filling in the form are returned to Not Signed Up by the close and would have to start again. Drivers awaiting approval, awaiting a correction parameter, or correcting keep their place and may still be approved, rejected or corrected after the window has closed. Where only the second group is waiting, the confirmation says nobody will lose their signup. Once you confirm, the reply says how many drivers were returned to Not Signed Up.
+No parameters. If anyone is mid-signup you are asked to confirm first, and the confirmation lists those drivers, each with a link to their signup channel, in two groups, naming at most ten in each and counting the rest. Drivers still filling in the form are returned to Not Signed Up by the close and would have to start again. Drivers awaiting approval, awaiting a correction parameter, or correcting keep their place and may still be approved, rejected or corrected after the window has closed. Where only the second group is waiting, the confirmation says nobody will lose their signup. Once you confirm, the reply says how many drivers were returned to Not Signed Up.
 
 The confirmation closes in place, with no buttons, and says what became of it: "✅ Confirmed. The outcome follows.", "↩️ Kept. Nothing was done from this confirmation." or, once its five minutes pass, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/signup close` again if it is still needed." Only the manager who ran the command may answer it; anyone else is told "⛔ Not your action." and the press is recorded. Pressing **Keep it**, or letting its five minutes pass, is recorded in the log channel and closes nothing; one left open when the bot stops is recorded as lapsed at the next start. **Closing checks the window again.** If signups have closed since you asked, if they were reopened (a different window), or if a close time still to come has been armed since, **🔒 Close signups** is refused and nothing is closed; in the last case the refusal names the armed time and `/signup close-time cancel`, as the command does.
 
@@ -1741,7 +1741,7 @@ It is a change of the change queue, its notice a job of the driver's own lane, a
 
 #### The signup review buttons — Approve, Request Changes, Reject
 
-*Access: League manager. Refused to the driver whose signup it is.*
+*Access: League manager. A driver who is no league manager is refused, though they can read the channel.*
 
 **Press Reject or Request Changes and type a reason within five minutes.** The press is recorded, and the next message you type in the channel is taken as the reason. If none comes within five minutes you are told that nothing was rejected, or that no changes were requested; the signup still awaits review, the lapse is recorded, and you press the button again. Where the signup moved on meanwhile — the driver withdrew, or another manager decided it — you are told that instead, and that nothing was rejected, or that no changes were requested. A restart drops the wait unrecorded. A reason typed after the signup has moved on — approved by someone else, or withdrawn — is refused (*"⛔ This signup has moved on since you pressed Reject. Nothing was rejected."*) and the driver keeps their state. So is a reason typed after a fresh panel replaced the one you pressed on (*"⛔ This review panel has been replaced by a newer one below. Nothing was changed."*).
 
@@ -2075,9 +2075,7 @@ Each position and fastest-lap bonus the import changes is recorded from what to 
 
 ##### Submission format — Race session
 
-Each line of a race submission block represents one driver. The number of fields depends on the context:
-
-**Event submission (6 fields):**
+Each line of a race submission block represents one driver, in six fields. The format is the same for a first submission, a resubmission and an amendment:
 ```
 {pos}, {driver}, {team}, {total time / gap}, {fastest lap}, {time penalties}
 ```
@@ -2093,48 +2091,23 @@ Each line of a race submission block represents one driver. The number of fields
 
 **Every time is written the one way the bot reads times everywhere:** a dot and exactly three digits after it, with seconds and minutes written after a colon as two digits under sixty. `1:75.000` is refused as a typo. It is the same form a driver's signup lap times are held to.
 
-**Results amend (8 fields):**
-```
-{pos}, {driver}, {team}, {total time / gap}, {fastest lap}, {ingame penalties}, {postrace penalty}, {appeal penalty}
-```
-
-All fields above apply, plus:
-
-| Field | Description |
-|-------|-------------|
-| `ingame penalties` | `N/A`, or an in-game time penalty in `M:SS.mmm` or `SS.mmm` format (e.g. `0:05.000`) |
-| `postrace penalty` | `N/A`; a penalty in seconds (e.g. `5.000`); or `DSQ` |
-| `appeal penalty` | `N/A`; a penalty in seconds (e.g. `5.000`); or `DSQ` |
-
 **Race ordering rules:**
 - Rows must be ordered: classified entries (lead-lap or lapped times) → `DNF` → `DNS` → `DSQ`. Any violation is rejected.
 - Among lapped drivers, the lap count must not decrease as the position increases — a driver two laps down cannot be placed ahead of one a single lap down.
 - No team may have more than two drivers, and the Reserve team is never a valid entry in the team column: a reserve is submitted under the team whose car they drove. A driver who held a full-time seat when the round started must be submitted under that team, and one who held no seat then cannot be entered (see [Round Results Commands](#round-results-commands)). A team with no role cannot be entered at all.
-- Setting both `postrace penalty` **and** `appeal penalty` to `DSQ` on the same row is invalid (amend only).
-- A driver whose either penalty field is `DSQ` has their outcome recorded as `DSQ` regardless of the `total time` value.
 
-**Example (event submission):**
+**Example:**
 ```
 1, @Driver,  IND,       1:23:45.678, 1:24.000, N/A
 2, @Other,   IND,       +5.321,      1:24.000, N/A
 3, @Driver3, IND,       +12.450,     1:25.100, N/A
 ```
 
-**Example (results amend):**
-```
-1, @Driver,  IND,       1:23:45.678, 1:24.000, N/A,       N/A,   N/A
-2, @Other,   IND,       +5.321,      1:24.000, 0:05.000,  N/A,   N/A
-3, @Driver3, IND,       +12.450,     1:25.100, N/A,       5.000, N/A
-4, @Driver4, IND,       DNF,         N/A,      N/A,       DSQ,   N/A
-```
-
 ---
 
 ##### Submission format — Qualifying session
 
-Each line of a qualifying submission block represents one driver. The number of fields depends on the context:
-
-**Event submission (6 fields):**
+Each line of a qualifying submission block represents one driver, in six fields. The format is the same for a first submission, a resubmission and an amendment:
 ```
 {pos}, {driver}, {team}, {tyre}, {best lap}, {gap}
 ```
@@ -2148,45 +2121,22 @@ Each line of a qualifying submission block represents one driver. The number of 
 | `best lap` | Lap time string (e.g. `1:20.456`); or `DNF`, `DNS`, `DSQ` for non-classified entries |
 | `gap` | `N/A` for P1; delta time (e.g. `+0.456`) for all other classified entries |
 
-**Results amend (8 fields):**
-```
-{pos}, {driver}, {team}, {tyre}, {best lap}, {gap}, {postrace penalty}, {appeal penalty}
-```
-
-All fields above apply, plus:
-
-| Field | Description |
-|-------|-------------|
-| `postrace penalty` | `N/A` or `DSQ` — disqualification applied after the session |
-| `appeal penalty` | `N/A` or `DSQ` — disqualification upheld on appeal |
-
 > **The tyre column takes one of five compounds, and nothing else.** `Soft`, `Medium`, `Hard`, `Intermediate` and `Wet` are what a session can be run on, so a row naming anything else — `Ultrasoft`, `C3`, a typo — is sent back naming the five, rather than quietly recorded and drawn as a grey placeholder later.
 >
 > **Write them however you like.** Case, spacing and punctuation are ignored, and each compound answers to its plural and its single letter: `Soft`/`Softs`/`S`, `Medium`/`Mediums`/`M`, `Hard`/`Hards`/`H`, `Intermediate`/`Intermediates`/`Inter`/`Inters`/`I`, `Wet`/`Wets`/`ExWets`/`W`. Whichever you type, the canonical name is what gets recorded and what the results table and the graphic show.
 >
 > **Leaving it out is fine.** An empty column, or `N/A`, records no compound — a qualifying submission does not oblige one — and the graphic draws that as its own state rather than reporting a gap.
 
-**Ordering rules (both formats):**
+**Ordering rules:**
 - Rows must be ordered: classified entries (valid lap time) → `DNF` → `DNS` → `DSQ`. Any violation is rejected.
 - No team may have more than two drivers, and the Reserve team is never a valid entry in the team column: a reserve is submitted under the team whose car they drove. A driver who held a full-time seat when the round started must be submitted under that team, and one who held no seat then cannot be entered (see [Round Results Commands](#round-results-commands)). A team with no role cannot be entered at all.
-- Setting both `postrace penalty` **and** `appeal penalty` to `DSQ` on the same row is invalid (amend only).
-- A driver whose either penalty field is `DSQ` has their outcome recorded as `DSQ` regardless of the `best lap` value (amend only).
 
-**Example (event submission):**
+**Example:**
 ```
 1, @Driver,  IND,       Soft,   1:20.456, N/A
 2, @Other,   IND,       Medium, 1:20.789, +0.333
 3, @Driver3, IND,       Soft,   DNF,      N/A
 4, @Driver4, IND,       Hard,   DNS,      N/A
-```
-
-**Example (results amend):**
-```
-1, @Driver,  IND,       Soft,   1:20.456, N/A,    N/A, N/A
-2, @Other,   IND,       Medium, 1:20.789, +0.333, N/A, N/A
-3, @Driver3, IND,       Soft,   DNF,      N/A,    N/A, N/A
-4, @Driver4, IND,       Hard,   DNS,      N/A,    N/A, N/A
-5, @Driver5, IND,       Soft,   1:19.000, N/A,    DSQ, N/A
 ```
 
 ---
@@ -2204,7 +2154,7 @@ After all sessions of a round are submitted, the submission channel enters **pen
 - **Remove #N** — a per-entry button appears for each staged penalty, allowing individual removals.
 - **Remove Pardon #N** — the same for each staged attendance pardon. Once the post-race penalties are approved the round's pardons stand and the button is refused; a granted pardon is changed with [`/results rounds amend`](#results-rounds-amend--re-submit-results-for-a-completed-session).
 
-Only members holding the configured manager role may use these buttons.
+Only members holding the manager role or the league admin role may use these buttons.
 
 > **The prompt warns of the sanctions approving applies.** With the attendance module on and an auto-reserve or auto-sack set, the prompt and the approval question carry, after the pardons, **Attendance limits reached on approval (N):** and a line for each driver approving carries to or over a limit, with their points, the limit and what befalls them: *"- @driver (Name) — 7 points, limit 6: approving moves them to Reserve."* or *"… approving sacks them from every seat in every division."* The pardons staged count, so a driver a pardon keeps under the limit is no longer named: pardon first, then approve. A driver already in the Reserve team is not named for an auto-reserve, though an auto-sack names them as any other; a signed-off driver is not named. At a division's **last round** nobody is sanctioned, and the line says so: *"- @driver (Name) — 7 points, limit 6; no sanction applies, this being the division's last round."* The warning is advisory: the approval judges again as it runs. Nothing is added where attendance is off, no limit is set or nobody reaches one.
 
@@ -2247,7 +2197,7 @@ If the appeals prompt cannot be posted after the penalty stage is approved, the 
 - Staging a penalty, a pardon or a correction, removing or clearing one, and the redraw of the review that shows it, are jobs of the round's lane. A staging made while the lane is stopped is kept and shown when it clears (a restart still loses staged items), a redraw Discord refuses stops the lane, and **Approve** is refused while a staging is still to be shown. An attendance sheet or a lineup whose channel is not set stops the queue, the notice naming the command that sets it.
 - Penalties can be positive (`+5s`, `5s`, `5`) or negative (`-3s`, `-3`) for race sessions.
 - A DSQ on the fastest-lap holder forfeits the bonus; no other driver receives it. The posted table and picture still name a fastest lap: the next fastest lap, with the DSQ driver passed over, so a driver may be shown in the fastest-lap colour with no bonus in the points column.
-- A round whose submission channel is open blocks `/test-mode advance`. While its results are still to be pasted, the refusal asks for them; once they are submitted, the round blocks `advance` until both review stages are approved, and the refusal names whichever review is standing.
+- A round whose results are still to be pasted blocks `/test-mode advance`, and the refusal asks for them. Once they are in, `advance` moves on to the next step whether or not the round's reviews are approved, as the next round of a real season comes round whatever the last one is waiting for.
 - `/round cancel` is refused once the round's results have been entered — from then on the drivers have reports and appeals to lodge, and cancelling would take that from them. A round whose submission channel stands open may be cancelled, by `/round cancel`, `/division cancel` or `/season cancel`, only while nothing has been accepted in it: no session's results and no session typed `CANCELLED`. Once anything has, all three are refused, naming the round. Cancelled with nothing accepted, its channel is closed and deleted, and anything typed into it is refused. `/division cancel` and `/season cancel` leave a round whose results have been entered as it is.
 - After a round's last session is pasted, the channel says that the provisional results and standings are being posted and the penalty review follows, with its job number, and where the queue is stopped, which job it is stopped at: the review opens as a change on the queue, the results first, as *Provisional Results*, then the prompt. A round whose review, or approval of it, is on the queue is left to the queue on a restart, which finishes it. Otherwise, on bot restart, a channel already in penalty or appeals review is restored and its prompt put back, in place of the old one and of any approval message the old one left, through the queue, and one left over from before with its round already final is closed, not reviewed again. A channel still **mid-submission** is not restored: the round's submitted sessions are discarded and collection restarts from the first session, with a notice in the log channel.
 - A restart during a **resubmission** loses the sessions pasted so far but not the round's results: the earlier results stand, the penalty prompt comes back, and the channel says what happened. Press **🔄 Resubmit Initial Results** again to start over. Any points-configuration buttons left standing close, saying the resubmission ended. The log channel records a lapse naming who started the resubmission.
@@ -2273,7 +2223,7 @@ Rules:
 - The named driver must appear in the submitted results with a recorded fastest lap. A driver who is not there is refused: "FL override <@user_id> is not in the submitted results. Please correct and resubmit." One whose Fastest Lap is `N/A` is refused: "FL override <@user_id> has no recorded fastest lap. Please correct and resubmit." A resubmission is refused the same way. In an amendment either refusal ends the amendment, and, where it is the paste's only mistake, the reply names the driver in bold, by display name: "Amendment rejected — FL override **`Name`** is not in the submitted results." or "Amendment rejected — FL override **`Name`** has no recorded fastest lap."
 - Where the paste has other mistakes too, the override's is listed last among them, the driver named by mention, in an amendment as in a submission: "FL override <@user_id> is not in the submitted results" or "FL override <@user_id> has no recorded fastest lap". That the driver is not in the results is said only once every row can be read. A driver listed twice has no recorded fastest lap only where neither row has one. A race paste holding only one `FL:` line is refused for having no result lines alone.
 - The override replaces automatic time-comparison entirely for that submission.
-- Omitting the header restores normal behaviour: the lowest lap time wins; ties fall to the driver listed highest (lowest finishing position).
+- Omitting the header restores normal behaviour: the lowest lap time wins; a tie falls to the driver whose line comes first.
 - The posted table and picture name the driver who set the fastest lap whether or not it scored the bonus: one who finished outside the points, one in a sprint that awards none, and one who retired are all shown. A driver who was disqualified or did not start, and has a lap time, is passed over for the next fastest lap, and so is an `FL:` header naming one. Only the points column shows whether the bonus was earned; this does not pass the bonus on, and the standings pictures still mark a fastest lap only where the bonus was awarded.
 - The header is for race sessions only. A qualifying paste carrying an `FL:` line, at either end or both, is refused as failing validation, with the reason "An `FL:` line is only for race sessions; remove it from the qualifying paste.", and the session is asked for again; any real errors in the rows are listed after it. A resubmission is refused the same way. In an amendment, that ends the amendment, as any refused paste does.
 
@@ -2312,7 +2262,7 @@ A **❌ Cancel Amendment** button is posted in the channel to abort at any time.
 
 > **Attendance is recalculated with it.** With the attendance module on, approving the amendment charges that round's attendance points again and carries the corrected totals through every later round whose penalties have been approved, then reposts the sheet and re-checks the auto-reserve and auto-sack thresholds, before any results or standings are reposted, so that the tables show the seats as the sanctions leave them. Each round's total is the driver's total **as at that round**, so the sheet posted is that of the division's **latest** approved round — where the totals now stand — and not that of the round you amended. The thresholds are checked at the latest approved round too, until the division's last round is approved: from then on they are checked at the round before it, and at the last round itself against nobody. Pardons already granted are kept unless you remove them in the report step. The round charges the drivers it charged, by the seat each held for it, whatever seat they hold now (see [Attendance Module](#attendance-module)). The amended round's attendance is **rebuilt from the corrected classification in both directions**: a driver added is marked present, and a driver taken out is marked absent and charged. Any auto-reserve or auto-sack the corrected totals warrant is applied **now**, against the latest round — never back-dated to the round where the limit would first have been crossed, and never undone where one already applied. An amendment is **judged at the round it corrects**: one to the division's last round sanctions nobody, as approving that round in time would not, and one to an earlier round sanctions everyone over the limit at the latest round before the last, a driver whose sanction was discarded earlier included. The report step carries no warning, as it sanctions nobody; the last step's prompt names each driver the approval sanctions. The sheet and each driver's sanction are jobs on the queue like any other: a sanction that does not apply stops it until it is retried or discarded, as in [When a sanction does not apply](#when-a-sanction-does-not-apply), and is not an exception to the amendment going through.
 
-> **The whole division is reposted, in order.** A repost is a new message at the bottom of a channel, so replacing only the amended round would leave a five-round division reading 2, 3, 4, 5, 1. Every round's verdicts go up again in round order, then the attendance sheet and any sanction it owes, and then every round's results and standings in round order, so that the tables show the seats as the sanctions leave them. In each channel the new messages are posted **before** the old ones come down, so both are briefly visible and a failure part-way leaves you the board you already had rather than half of two. Posting is paced to stay inside Discord's rate limits, so a large division takes up to a minute.
+> **The whole division is reposted, in order.** A repost is a new message at the bottom of a channel, so replacing only the amended round would leave a five-round division reading 2, 3, 4, 5, 1. The verdicts of the amended round and of every later round go up again in round order, those of earlier rounds staying as they are, then the attendance sheet and any sanction it owes, and then every round's results and standings in round order, so that the tables show the seats as the sanctions leave them. In each channel the new messages are posted **before** the old ones come down, so both are briefly visible and a failure part-way leaves you the board you already had rather than half of two. Posting is paced to stay inside Discord's rate limits, so a large division takes up to a minute.
 
 > **Verdicts are re-announced, and the superseded ones removed.** The bot records which message each verdict was posted in — and which header heads each round's run of them — so an amendment can replace them. All of a round's verdicts are announced again, in order, not only the ones that changed. A round's old announcements come down only once every one of its replacements is up: where one was discarded rather than posted, the originals are left standing rather than leaving a decision in no channel at all, and `RESULT_AMENDED | Incomplete` names them with a link to each so you can remove them once the verdict is posted. A round whose last verdict the amendment removed loses its old cards and their header. The one header that always stays is one heading an attendance sanction card: the amendment does not touch those cards, so their header stays with them.
 
@@ -3459,7 +3409,7 @@ Only the lines of what changed appear, and an empty value reads "not set". A rou
 The notice comes down once the updated forecast is up, or a mystery round's notice: after it, as a job of its own, so a forecast Discord refuses leaves the notice standing, and a deletion Discord refuses stops the queue until it is retried or discarded. Amend the round again while the notice stands with no forecast beside it, and a new notice names the latest change and pings the role again, the old one deleted once the new one is up; a mystery round whose mystery notice is up, and which stays a mystery round, gets none. It also comes down with the round's forecasts: a day after the round, at a cancellation, when weather is switched off and when test mode is switched off.
 
 **Mystery rounds.** No weather is generated for a Mystery round — nothing is drawn, nothing is
-computed, and nothing is logged. At the Phase 1 horizon your drivers still get a message: a fixed
+computed, and no calculation is logged. At the Phase 1 horizon your drivers still get a message: a fixed
 notice telling them the weather is not pre-generated and will be set by the game at race time. It
 tags no division role, since the conditions are unknown to everyone alike. Nothing is posted at the
 Phase 2 and Phase 3 horizons. The notice is taken down a day after the round, as a forecast is. A round amended to a mystery round after forecasts were posted gets the invalidation notice first, and this notice takes it down. An amendment or a re-arming that finds that horizon passed and the notice not yet posted posts it at once, while the race is ahead and weather is on. If Discord refuses the notice and a league admin discards it, nothing posts it again.

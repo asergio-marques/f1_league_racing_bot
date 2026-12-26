@@ -139,7 +139,7 @@ _READ_ONLY_BY_THE_OLD_PARSER = ["1:23.4", "83", "1:5.000", "1:75.000", "-5.000",
 def test_an_unreadable_time_never_wins(bad):
     """A cell the paste's time reader cannot read is no lap, so it loses to any real one — a
     malformed cell must not decide the fastest lap. That reader writes every time with three
-    digits of milliseconds (results spec :352), so a tenth, bare seconds or a sign is no lap
+    digits of milliseconds [RES-PAS-023], so a tenth, bare seconds or a sign is no lap
     either (#769)."""
     result = _detect([_row(DRIVER_A, bad), _row(DRIVER_B, "9:59.999")])
 
@@ -363,7 +363,7 @@ def test_an_override_naming_a_driver_with_no_lap_scores_nobody(lap, outcome):
     """The override names B, who set no lap. A is P1 on 1:22.000 and B P2 with no lap, N/A or,
     as a retirement, DNF in the Fastest Lap column; the bonus has no position limit. Neither
     scores the bonus: it goes to the holder of the fastest lap or to nobody, and never passes to
-    the next fastest (results spec :372, #769)."""
+    the next fastest ([RES-SCO-003], #769)."""
     rows = _compute(
         [
             _result(DRIVER_A, 1, fastest_lap="1:22.000"),

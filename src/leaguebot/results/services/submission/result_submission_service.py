@@ -572,7 +572,7 @@ class _ConfigSelectView(LeagueView):
     reads it in each line. It is optional so that a view built without one still names its
     button; the lines then say nothing of the session.
 
-    **The first press chooses** (results spec, "Submitting round results"). It claims the
+    **The first press chooses** [RES-SUB-034]. It claims the
     choice (`selected`) before anything is awaited, so a later press — made while the first
     press's check or edit is still on its way, or on a client still showing the buttons — is
     refused by the view itself, seen by its presser alone, naming the configuration claimed, and
@@ -969,9 +969,8 @@ async def replace_round_results_on(
     Where each old session's table stands is recorded apart from the session
     (``session_results_posts``) and is left as it is: the posting of the new session of the same
     type takes the old table down once the new one stands, so an amended table replaces the
-    original rather than standing beside it (results spec, Penalties and appeals are settled in
-    the submission channel). *now* is the time the new sessions are recorded as submitted at, the
-    queue's clock handed in by the swap."""
+    original rather than standing beside it [RES-REV-065]. *now* is the time the new sessions are
+    recorded as submitted at, the queue's clock handed in by the swap."""
     await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
     for session in collected:
         session_result_id = await _save_session_result_in_tx(

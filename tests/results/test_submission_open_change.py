@@ -2,8 +2,8 @@
 
 At a round's start its timer asks the queue for `results.submission.open`, as the bot. The change's
 jobs move the round off NOT_RUN in a save of their own (`start_round`), create the round's
-submission channel in the interaction channel's category and record it (`create_channel`, results
-spec :244), post
+submission channel in the interaction channel's category and record it (`create_channel`,
+[RES-SUB-001]), post
 the opening that pings the league managers' role (`post_opening`) and the first session's prompt
 (`post_prompt`). The channel's creation cannot be discarded: without it the round would never have
 its results submitted, so Discard on it is refused and only Retry clears it (core spec :130,
@@ -117,7 +117,7 @@ async def test_the_round_start_asks_and_the_queue_opens_the_channel_with_its_ope
     tmp_path,
 ):
     """Round 3's start asks the queue to open its submission: nothing is created as it is asked.
-    The queue then creates one channel in the interaction channel's category (results spec :244),
+    The queue then creates one channel in the interaction channel's category [RES-SUB-003],
     records it as round 3's open submission, and posts in it the opening ("Results submission
     open for **Round 3** (Pro)", naming its sessions, Qualifying and Race) and then the first
     session's prompt. The round-start timer's callback asks the queue rather than running the

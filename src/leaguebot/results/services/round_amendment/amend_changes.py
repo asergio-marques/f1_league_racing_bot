@@ -14,7 +14,7 @@ nothing.
 **The command's gates are the change's check**, judged when it is asked and again when it comes
 up to run: the module, the live season's stage, the round being FINAL, no job of the division's
 on the queue, the sessions chosen being results the round holds, and no other amendment open in
-the division (results specification, one amendment is open in a division at a time). A request
+the division [RES-AMD-017]. A request
 refused as it runs tells the manager why in the acknowledgement, and creates nothing.
 
 **A finished amendment's row gives way to the new one.** A row that carries ``closed_at`` has

@@ -22,7 +22,7 @@ and resumes after a stop:
    the owner, 2026-10-02, withdrawing the earlier "tried once"): the bot tries it again on the
    queue's schedule, and a league manager may Retry it. A league admin may Discard it, and the
    change's outcome then names the message with a link, for removal by hand, and does not count it
-   as removed (the results specification). A failure's ``left`` is kept on the job, so a discard
+   as removed [RES-MOD-032]. A failure's ``left`` is kept on the job, so a discard
    names only the messages still standing. A channel is named by its link, in the stop and, once
    discarded, in the reply and the closing line, for deletion by hand.
 4. **`close`**, one save: it counts what went, forgets the banners taken down so that one left

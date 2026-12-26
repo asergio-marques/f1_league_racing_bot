@@ -2203,8 +2203,8 @@ async def test_a_league_manager_may_cancel_their_own_signup(tmp_path):
     """League manager Admin (77) is signing up too, their signup awaiting review. Admin runs
     `/signup cancel` of themselves and submits the form with no reason. Nothing refuses it:
     when the queue runs, Admin is Not Signed Up, one `SIGNUP_CANCEL` audit entry by Admin names
-    Admin as the driver, and Admin is told the signup was cancelled (signup spec, Wizard flow:
-    a league manager may cancel their own signup)."""
+    Admin as the driver, and Admin is told the signup was cancelled (a league manager
+    may cancel their own signup, [SGN-END-013])."""
     league = await _league(tmp_path)
     await signing_up(league, REVIEWER, state="PENDING_ADMIN_APPROVAL")
 

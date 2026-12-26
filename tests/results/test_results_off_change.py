@@ -640,7 +640,7 @@ async def _move_the_division_s_channels(db_path: str, division_id: int) -> None:
 async def test_every_message_is_taken_down_by_the_ids_saved_with_the_switch_off(tmp_path, moved):
     """The rows naming the messages are gone with the switch-off; the steps keep their ids. The
     division's opening classification (messages 4000 and 4001 in the standings channel) goes with
-    the round's standings (results specification, the switch-off rule), and is counted as they
+    the round's standings [RES-MOD-022], and is counted as they
     are, one per championship's posting: five results and standings messages (1000, 2000, 3000,
     4000, 4001) and two verdicts, the banner apart, in the Success line, the closing line and the
     admin's reply. Where the division's results and standings channels were moved (to 9004 and
@@ -691,7 +691,7 @@ async def test_every_message_is_taken_down_by_the_ids_saved_with_the_switch_off(
 async def test_turning_results_off_deletes_a_session_cancelled_line(tmp_path):
     """The round's qualifying was cancelled, its line standing in the results channel as message
     1500, recorded as that session's results message. Turning results off deletes it with the
-    round's other results (results spec :16)."""
+    round's other results [RES-MOD-022]."""
     seeded = await _seed(tmp_path)
     async with get_connection(seeded.db_path) as db:
         await db.execute(
@@ -795,7 +795,7 @@ async def test_a_discarded_channel_take_down_names_the_channel_with_its_link(tmp
     """Division 1's round 1 is final, its submission channel 8000 still open and an amendment open
     in channel 9100; Discord refuses to delete either. Each removal stops the queue, naming the
     channel by its link; once a league admin discards both, the admin's reply and the closing line
-    list both channels, by link, for deletion by hand (results spec :16)."""
+    list both channels, by link, for deletion by hand [RES-MOD-032]."""
     seeded = await _seed(tmp_path, rounds=("FINAL",))
     await _set(
         seeded.db_path,

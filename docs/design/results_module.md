@@ -7,7 +7,7 @@ might tune away. Every path is under `src/leaguebot/` unless it says otherwise.
 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
 its section heading; core's side of a seam is `core.md`'s; what a league sees is the results
-specification's (`docs/wip-specs/results_module_specification.md`), cited by its section heading.
+specification's (`docs/wip-specs/results_module_specification.md`), cited by its rules' IDs.
 A constraint on one function lives in that function's docstring, pinned by its test, and is named
 here only where the shape depends on it. Where this file and the code disagree about what the code
 does, the code wins, and the file is corrected at close-out.
@@ -121,7 +121,7 @@ module docstring).
 a season in setup with it, for the reasons `points_config_service.remove_config_on`'s docstring
 gives (`test_remove_config_leaves_an_approved_seasons_link_alone`). `/results config remove`'s
 setting (`points_settings._config_remove`) refuses the removal while the running season holds the
-name (the results specification, "Adding, removing, modifying point configurations";
+name ([RES-PTS-016];
 `points_config_service.running_season_holding`), so only a finished season's link outlives the
 store row. **The season scores from its own copy**, taken by `snapshot_configs_to_season_on` inside
 the approval's save; only the approval of a points amendment replaces it
@@ -182,32 +182,30 @@ and works on the delete's own connection, in its save, committing nothing:
 ### What a restart loses
 
 What a penalty review stages (penalties, pardons and corrections) is held in memory, as the results
-specification's "Penalties and appeals are settled in the submission channel" lets a restart lose
-it, and as `architecture.md`'s "How a change is carried out" allows of state a specification lets a
-restart lose. A form or a press hands the review it stands for to `hold_review`
-(`results/services/review/review_state.py`, keyed by round and stage), and the staging change reads
-it there when it runs; a restart finds none, and the staging is then no longer due, as one staged
-against a prompt a restart replaced is (`review_stage_change`'s docstring;
-`test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from
-the database and the queue. Once Approve is pressed, what is staged travels in the approval's
-payload, so a stop loses none of it. `clear_held_reviews` empties the store on `/bot pack` and
-`/bot factory-reset` (`in_memory_state_cleared`;
+specification lets a restart lose it [RES-RST-005], and as `architecture.md`'s "How a change is
+carried out" allows of state a specification lets a restart lose. A form or a press hands the review
+it stands for to `hold_review` (`results/services/review/review_state.py`, keyed by round and
+stage), and the staging change reads it there when it runs; a restart finds none, and the staging is
+then no longer due, as one staged against a prompt a restart replaced is (`review_stage_change`'s
+docstring; `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still
+read from the database and the queue. Once Approve is pressed, what is staged travels in the
+approval's payload, so a stop loses none of it. `clear_held_reviews` empties the store on `/bot
+pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
 **A prompt, an appeals prompt or an approval question may be several messages**
 (`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit (results
-specification, "Penalties and appeals are settled in the submission channel"): the text is divided
-through `chunk_message`, the parts are posted one after another and the buttons sit on the last
-alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
-the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
-hold a prompt that needs a third. The post's `record`
-saves every id with its channel (`ids_as_text`), and a part Discord refuses after others stand
-raises `StepFailedOnDiscord` keeping the parts standing, which the next try takes down before it
-posts the whole again, so that a retry never leaves a half-prompt beside a whole one. A message
-always comes down, is replaced and is restored whole: the take-downs of an approval, a
-resubmission, an amendment's stage and a restart's old prompt delete every part, and a button's
-press carries only the last, so `parts_ending_at` reads the earlier parts from the row.
+sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the text
+is divided through `chunk_message`, the parts are posted one after another and the buttons sit on
+the last alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a
+driver the manager is about to sanction. *Rejected:* a second id column for a second message, which
+cannot hold a prompt that needs a third. The post's `record` saves every id with its channel
+(`ids_as_text`), and a part Discord refuses after others stand raises `StepFailedOnDiscord` keeping
+the parts standing, which the next try takes down before it posts the whole again, so that a retry
+never leaves a half-prompt beside a whole one. A message always comes down, is replaced and is
+restored whole: the take-downs of an approval, a resubmission, an amendment's stage and a restart's
+old prompt delete every part, and a button's press carries only the last, so `parts_ending_at` reads
+the earlier parts from the row.
 
 **A redraw posts afresh where the parts change in number, and deletes the superseded parts in a
 step after the post** (`redraw_in_parts`, `review_stage_change`): where the new text needs as many
@@ -232,9 +230,8 @@ no longer held would be a second place that refuses a press, which the fallback 
 out.
 
 The drafts are rows, and outlive a restart, but a restart ends the work that held them: a
-resubmission cut short is ended by the review's opening (results specification, "Penalties and
-appeals are settled in the submission channel"), and an amendment open at the restart is lapsed
-(results specification, "Amending a submitted session"), each clearing its drafts in its own save.
+resubmission cut short is ended by the review's opening [RES-RST-008], and an amendment open at the
+restart is lapsed [RES-RST-012], each clearing its drafts in its own save.
 
 ---
 
@@ -304,14 +301,13 @@ where there are several, so that a long list divides only between them, unless o
 message by itself: an amendment's refusal and the points import's log line use it, and a
 submission's refusal its putting of a mistake on one line) and `xml_import`. `fastest_lap` lives in
 `utils` because the table formatter may not import a service. Scoring compares every row and the
-posted holder only the rows of drivers who started and were not disqualified (results
-specification, "After submission of results" and "Sprint Race and Feature Race"). `results/models/`
-holds plain data: a session's result, a points configuration, a standings snapshot, the amendment
-mode's state, `PointsChanged` (what a points amendment changes: read by the review's diff, and
-formed by its approval, from one comparison), `RecoveryFailed` (below, "Errors and failures"),
-`StandingsKept` (`standings_kept.py`, whether a standings channel keeps every round's standings or
-only the latest, tied to its column's `CHECK`), and `SWITCH_KEY` (`switch.py`), the key results'
-switch is read by.
+posted holder only the rows of drivers who started and were not disqualified [RES-SCO-005,
+RES-OUT-007]. `results/models/` holds plain data: a session's result, a points configuration, a
+standings snapshot, the amendment mode's state, `PointsChanged` (what a points amendment changes:
+read by the review's diff, and formed by its approval, from one comparison), `RecoveryFailed`
+(below, "Errors and failures"), `StandingsKept` (`standings_kept.py`, whether a standings channel
+keeps every round's standings or only the latest, tied to its column's `CHECK`), and `SWITCH_KEY`
+(`switch.py`), the key results' switch is read by.
 
 ---
 
@@ -365,8 +361,8 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 |---|---|---|
 | `results.setting.config_*` (seven), `results.setting.reserves` | the `/results config` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
 | `results.setting.amend_*` (four) | the `/results amend` commands that change a value | a `Setting`: **the value and its audit entry**; and, where the save changed something, the `After` step `close_review`, which closes the season's open review ("The points amendment's approval") |
-| `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands (results specification, "Assigning channels to divisions"; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
-| `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate (results specification, "Standings"); and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
+| `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands ([RES-CHN-015]; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
+| `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate [RES-STA-053]; and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
 | `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`**; and, where cascaded and attendance was on, the follow-on that attendance's handed switch-off gave back, asked as given beside the hub's refresh |
@@ -403,7 +399,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 |---|---|---|
 | `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead (results specification, "Submitting round results") |
 | `results.resubmission.turn` | the round's | as above, with **`save_draft`** in place of the save; the last draft asks `results.resubmission.swap` |
-| `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again (results specification, "Amending a submitted session"). A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
+| `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again [RES-AMD-038]. A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
 | `results.review.lock` | the round's | the message deleted; the warning posted, its row saved with its mark; `arm_clear`. Repeatable |
 
 **A timer**
@@ -448,8 +444,8 @@ approval and completion, test mode turned on. The jobs results plans through a h
 and final classifications, the deletion of a called-off submission channel, the called-off note,
 the standings posted again on a cancellation) are core's change's jobs, each defined by results.
 
-**The carry of a moved channel is a change of its own, never a step of the setting** (results
-specification, "Assigning channels to divisions"). The setting saves the channel and stays a plain
+**The carry of a moved channel is a change of its own, never a step of the setting**
+[RES-CHN-012]. The setting saves the channel and stays a plain
 setting that never stops the queue; its check carries the refusal, and `ask_carry`, an `After`
 step, asks `results.channel.carry` only where the channel the posts stand in still stands (the
 channel replaced, or the old channel of a carry still waiting to move the posts into it) and the
@@ -465,20 +461,19 @@ post that records no channel is taken to stand in the present one (under the tab
 posting keeps the channel it was posted in"), so without the note the deletion of its old message
 would be aimed at the new channel, where it never stood, and the old message would be left up.
 **The carry's check splits its verdicts**: a carry no longer due is dropped (`Verdict.not_due`),
-not stopped, and carries its line so the log channel says why (results specification, "Assigning
-channels to divisions"); a new channel that has gone or that the bot cannot post in is refused,
-stopping the lane for the league to repair and press Retry. Its docstring
-(`publishing/channel_move`) holds the conditions and the line.
+not stopped, and carries its line so the log channel says why [RES-CHN-019]; a new channel that has
+gone or that the bot cannot post in is refused, stopping the lane for the league to repair and press
+Retry. Its docstring (`publishing/channel_move`) holds the conditions and the line.
 
 **Switching the standings setting is a change of its own beside the setting, as the carry is**
-(results specification, "Standings"). The setting saves the value and stays a plain setting that
+[RES-STA-060]. The setting saves the value and stays a plain setting that
 never stops the queue; its check refuses only where results is off, since the setting is the
 league's and no season gates it. `ask_apply`, an `After` step, asks `results.standings.kept_apply`
 once for each division of the live season, in setup, being raced or pending completion, a called-off division included, and none
 with no live season, a completed season being an archive that is never changed. *Rejected:* putting
 the channels right as steps of the setting, which would let a refused post or deletion stop the
 lane at a setting; and leaving the channels to the next post, which the results specification
-rules out ("Standings": changing the setting changes every division's standings channel at once). The apply reuses the sync's plan rather than deleting around
+rules out [RES-STA-060]. The apply reuses the sync's plan rather than deleting around
 the latest round's standings, so a channel is never left with nothing where a post is refused, and
 it takes down what is no longer kept in the posting job (below), not in a plan of its own, which
 keeps one reading of what is superseded for the sync, a correction and the apply. **The apply's check
@@ -486,30 +481,28 @@ is judged as it starts**: results off, the setting changed since (a later switch
 apply), no season or division left, a division with nothing raced and one with no standings channel
 are dropped with their reason in the log; **a division with an amendment open is dropped too**,
 since the amendment's rebuild applies the setting when approved and an apply now would publish
-unapproved standings (results specification, "A division with an amendment open shall commit
-nothing else"); a standings channel that is gone or lacks a permission is refused, which stops the
-lane for the league to put it right and press Retry, as the carry's does. Its docstring
-(`standings/standings_kept_apply`) holds the conditions and the lines. Where `ask_apply` itself
-fails, the setting stays saved and the reply names what was not done and the command that finishes
-it (`/results standings sync`, or `/results rounds amend` at pending completion, the sync being
-refused then).
+unapproved standings [RES-STA-065]; a standings channel that is gone or lacks a permission is
+refused, which stops the lane for the league to put it right and press Retry, as the carry's does.
+Its docstring (`standings/standings_kept_apply`) holds the conditions and the lines. Where
+`ask_apply` itself fails, the setting stays saved and the reply names what was not done and the
+command that finishes it (`/results standings sync`, or `/results rounds amend` at pending
+completion, the sync being refused then).
 
 Each file's docstring holds its change's check, its jobs and the reason for each.
 
 ### What a paste is judged by
 
 First submissions, resubmissions and amendments all judge a paste by the lineup its round started
-with (core's `get_round_lineup`, read by `paste_reading`), as the results specification's
-"Submitting round results" asks. *Rejected:* the seats held now, which refuse a driver sacked,
+with (core's `get_round_lineup`, read by `paste_reading`), as the results specification
+asks [RES-PAS-008]. *Rejected:* the seats held now, which refuse a driver sacked,
 released or moved since the round was raced, so that the round could no longer be corrected.
 *Rejected:* the attendance record, which a league need not keep, names no full-time driver's team,
 and settles at the check-in deadline rather than at the round's start.
 
 ### The two stages of a round's review
 
-Stage one is the report review and stage two the appeals review (results specification, "Penalties
-and appeals are settled in the submission channel"). Each is staged on the round's lane and
-approved on the league lane:
+Stage one is the report review and stage two the appeals review [RES-REV-001]. Each is staged on the
+round's lane and approved on the league lane:
 
 - **A staging is a change** that reads the review the press handed to `hold_review`, applies the
   item to it, withdraws the approval question and redraws the prompt, each a job of its own
@@ -531,8 +524,7 @@ approved on the league lane:
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
   tied to it by a token: the clear leads to the approval question, not to the approval, as the
-  penalty review's does (results specification, "Penalties and appeals are settled in the
-  submission channel", stage two's clearing rule).
+  penalty review's does [RES-REV-116].
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
@@ -541,7 +533,7 @@ approved on the league lane:
   (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
 - **A replaced question is withdrawn by a step after the new one is up**, on both stages, in the
   order `architecture.md` gives ("Posts are remembered") and with what a league sees as the results
-  specification says it ("Penalties and appeals are settled in the submission channel"). Results'
+  specification says it [RES-REV-082]. Results'
   own shape: the confirm job posts the new question and records it, and `withdraw_approval` is a
   step of that change; staging and Make Changes withdraw at once, since nothing replaces the
   question there; and the old question's Approve is refused by its id, which is no longer the
@@ -552,16 +544,16 @@ approved by `amendment_stage_changes`.
 
 ### The points amendment's approval
 
-**Approve on `/results amend review` installs only what its panel listed** (results specification,
-"Changing points system mid-season"). `review_panel` hands back the panel's text and `listed`, the
+**Approve on `/results amend review` installs only what its panel listed**
+[RES-CHG-043]. `review_panel` hands back the panel's text and `listed`, the
 staged changes' lines, from the one read the diff is written from. The panel carries `listed` in its
 payload, and `points_amendment_change`'s check reads the staged changes again and refuses where they
 differ, at the press and as the change comes up to run. The save checks nothing more: a staging
 command is refused while the approval is in hand, and one still ahead on the queue is among those
 refused.
 
-**`/results amend review` is refused while an approval is in hand** (results specification,
-"Changing points system mid-season"), in the words a second press gets
+**`/results amend review` is refused while an approval is in hand**
+[RES-CHG-030], in the words a second press gets
 (`already_approving_refusal`). The command asks `approval_in_hand` once `review_panel` has returned
 and before anything is posted, so an approval pressed on an open review while the new one is drawn
 is caught; asked before the drawing, it would be missed. It asks ahead of the amendment-mode
@@ -569,8 +561,8 @@ refusal, so that an approval whose save has already turned the mode off is still
 press between that check and the post is the moment left, and that panel's approval is refused as any
 second one is.
 
-**A change to the staging or the mode closes the open panel** (results specification,
-"Changing points system mid-season"). Each of the four amendment settings (`amendment_settings`)
+**A change to the staging or the mode closes the open panel**
+[RES-CHG-035]. Each of the four amendment settings (`amendment_settings`)
 plans one step after its save, `close_review`, only where the save changed something. It calls
 `close_open` on the season's review, whose key `review_about` alone forms, for the panel and the
 settings alike, and returns its lines. A fault in it leaves the change saved and its reply as it
@@ -605,8 +597,8 @@ runs (`post_standings_afresh`).
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
-when missed is the results specification's ("Submitting round results", "Amending a submitted
-session") and the core specification's ("When the bot stops").
+when missed is the results specification's [RES-SUB-009, RES-OUT-048, RES-CHG-034, RES-AMD-062] and
+the core specification's ("When the bot stops").
 
 ### The round's `results` job
 
@@ -754,7 +746,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | A log line | log line | the log channel | nobody, the router wrapping its mentions | the change's lines, saved with its step | — |
 
 Which of results' posts the switch-off takes down is the results specification's switch-off rule
-(the rules on disabling the module, under "Assigning channels to divisions"), and each it takes
+[RES-MOD-020], and each it takes
 down is a post that might later be deleted, with its id kept, as `architecture.md`'s "Every post
 keeps three things" has it. `results_purge_service.erase_season_on` reads every id first, from the
 rows the same save then erases, and hands one take-down item to each `take_down` job (its
@@ -762,10 +754,9 @@ docstring). The one case left standing, and why, is that module's docstring's.
 
 **Who a table may notify.** A table written out as text notifies the drivers it names and no role
 (`_TABLE_MENTIONS`), and a table drawn as a picture carries no mention text, so it notifies nobody.
-A verdict notifies the driver it names, whether drawn or written (the results specification,
-"Penalties and appeals are settled in the submission channel"). Every prompt in a submission or
-amendment channel mentions nobody; a dialogue line mentions only the roles and members its payload
-names (`submission_steps.post_step`).
+A verdict notifies the driver it names, whether drawn or written [RES-VER-006]. Every prompt in a
+submission or amendment channel mentions nobody; a dialogue line mentions only the roles and members
+its payload names (`submission_steps.post_step`).
 
 **A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
 decision"): config remove's confirmation, the points amendment's review (both `AskOnConfirmView`s),
@@ -818,13 +809,13 @@ docstring holds the shape:
   `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
   the old messages standing, and a discarded one is named for deletion by hand, as any replaced
-  message is (results specification, "Standings"). A withdrawn round that leaves no raced round
-  plans none (results specification, "Standings").
+  message is [RES-OUT-034]. A withdrawn round that leaves no raced round
+  plans none [RES-STA-058].
 - **A cancellation plans one standings job of its own**, `REDRAW_STANDINGS` (`standings_redraw`),
   for the latest raced round of each division it tells, run by the same `_post_standings` made
   afresh: the new standings are posted and the old messages taken down after, never edited in place,
   so that a stop leaves both standing. It is planned only where a standings channel is set and that
-  round has standings posted (results specification, "Submitting round results"). The job puts no
+  round has standings posted [RES-STA-069]. The job puts no
   aspect gate on whether it runs, being the module's own posting step, `_post_standings`, which
   still asks `aspect_wanted` for the picture. What a
   discard is named by is in its payload, read by core without naming results: `picture_target`, `redo`
@@ -833,8 +824,8 @@ docstring holds the shape:
   (`standings_redraw`'s docstring). A round ended as not held plans it through the same hook, and
   `end_round` drops it where the later-rounds repost it also plans already posts that round.
 - **Where no round is raced, the cancellation plans the opening classification's job instead**,
-  `REDRAW_OPENING_STANDINGS`, where one stands recorded with a message (results specification,
-  "Submitting round results"). It posts through `post_opening`, the function the season's approval
+  `REDRAW_OPENING_STANDINGS`, where one stands recorded with a message
+  [RES-STA-071]. It posts through `post_opening`, the function the season's approval
   posts it with, and plans the old messages' deletions after, one for each channel. It is a job of
   its own name, its payload naming no round, because a round ended as not held filters
   `REDRAW_STANDINGS` jobs by their round (`standings_redraw`'s docstring). Its payload always
@@ -865,7 +856,7 @@ failure for the next try to remove first
 a fresh repost and the standings channel is still the one they were posted in; a shorter table
 hands back the chunks it no longer fills for deletion (`produce_standings`). Where the channel has
 moved they are posted afresh in the present one and the old message is handed back for deletion
-from where it stands, as the results specification has it ("Amending a submitted session").
+from where it stands, as the results specification has it [RES-OUT-028].
 
 ### Pictures and their fallbacks
 
@@ -890,8 +881,8 @@ the section that lists them (`review_posting.with_drawn_notices`).
 appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_down` hook, which
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
-says is the results specification's ("Penalties and appeals are settled in the submission channel",
-"Amending a submitted session"), and the mechanism is the framework's
+says is the results specification's
+[RES-REV-126, RES-AMD-060, RES-AMD-068], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
@@ -905,8 +896,8 @@ appeals stage's `close` follows it and can be discarded; Cancel Amendment has no
 too, and answers no press: it holds no reply, and the refusal said in the channel is what goes. Its
 hook takes the line from its own payload (`told`), which `judge`'s refusal and stage one's put
 there and `end_amendment` carries. The deletion is its last job, and nothing is told while the
-channel stands. What the line says, and when, is the results specification's ("Amending a submitted
-session").
+channel stands. What the line says, and when, is the results specification's
+[RES-AMD-043].
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
@@ -998,10 +989,9 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-(results specification, "Penalties and appeals are settled in the submission channel" and "Changing
-points system mid-season"). The panel is sent through `chunk_message` as the prompts are, the view
-on its last part. The warning is read when the message is drawn, so it is advisory: every change
-judges again when it runs.
+[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel is sent through `chunk_message` as
+the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
+advisory: every change judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on
@@ -1039,7 +1029,7 @@ fallbacks").
 ### What results' channels need of the bot
 
 `division_channels.channel_needs` states it, the one source of it within results; the results
-specification, under "Assigning channels to divisions", says what each channel needs. The one thing
+specification says what each channel needs [RES-CHN-006]. The one thing
 the statement asks of the image module is whether a channel's pictures could attach a file, which
 the drawing answers by its switches (`results`, `standings`, and `verdicts` or `verdict_banner` for
 the verdicts channel, where attendance's sanction cards go too). The confirmation's faults
@@ -1092,7 +1082,8 @@ wrong seats, or a resubmission unrecorded: the opening's `start_round` and `crea
 new lineup's `record`, the restart's `clear`, the not-held
 end's `end_round`, the review's `close`, the prompt change's `close`, `results.appeals.open`'s
 `open` and `close`, both approvals' `close`, and the resubmission's `mark` (each reader says what
-dropping it would leave). The results specification says what each discard leaves a league.
+dropping it would leave). The results specification says what each discard leaves a league
+[RES-REV-022].
 
 **Refusals by name.** A change's refusals are its check's, worded where the check is written. Two
 are raised inside a save and caught by name there: `StagedPointsNotApprovable`, which refuses a
@@ -1109,8 +1100,7 @@ cannot be read is left off its picture, an optional field not being worth a fail
 `CATCH_ALLS_ALLOWED` names them with the three picture fallbacks.
 
 **What a restart does to interrupted work** (the core specification's "When the bot stops", and the
-results specification's "Penalties and appeals are settled in the submission channel" and
-"Amending a submitted session" say what a league sees):
+results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST-012]):
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that
   saved finishes its posts, every verdict announced once; **a stopped job** stays stopped;
@@ -1130,33 +1120,33 @@ results specification's "Penalties and appeals are settled in the submission cha
   approval question its row names.
 
 **A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
-league sees is the results specification's ("Submitting round results", and "Penalties and appeals
-are settled in the submission channel"); this is the mechanism. A first submission's and a
-resubmission's picker is recorded in `config_choices` with its post (`POST_CONFIG_CHOICE`'s
-`record`), so that the jobs which end its purpose can find it; an amendment's is not, its channel
-and its five-minute lapse ending it. The entry of a session (`save_session`, `save_draft`, a
-`CANCELLED` paste included) closes every other picker of that session with `take_down_choice`, an
-`EDIT` job of the round's lane; the pressed picker's row is dropped and its message left to the
-press's own edit. A resubmission's end (Cancel or a restart; the swap has none standing) comes back
-through `results.review.open`, whose opening plans `take_down_choice` for each of the round's
-resubmission pickers beside `take_down_cancel`. That opening reads the rows once, so a
-resubmission's picker is not posted once the resubmission has ended (its post's `still_due`). One
-narrow race is left: a picker whose post is already under way when the opening reads the rows lands
-after it, and its record is dropped (the post's `still_due` asked again as the record is saved), so
-it stands untracked with live buttons. A press on it is refused by the choice's check, which refuses
-any resubmission picker not recorded under the resubmission in hand
-(`round_submission_channels.resubmission_change`, the change that started it), so its paste cannot
-be entered into a later resubmission. The same holds for a picker whose take-down a league admin
-discarded, which keeps the record of the resubmission it was posted in. Each job is due only while
-its row stands, so no picker is edited twice, a picker or channel already gone completes it, and an
-edit Discord refuses stops the lane. A press on a picker whose session is entered is refused by the
-choice's check, before the picker's edit, so the picker is never edited to "Config selected" for a
-choice that cannot be saved; a press that passed the check and is caught by an entry made before the
-queue took it closes its picker in place, since its buttons would offer a choice that can only be
-refused. Every save that closes or deletes a submission calls `drop_choices_on`, and results' purge
-and the pack delete the rows with the submission's, so none outlives its channel or blocks its
-round's deletion (no cascade, per `architecture.md`, "The database"). A first submission's pickers
-get no start-up take-down: a restart deletes that channel and with it the pickers.
+league sees is the results specification's [RES-SUB-039, RES-REV-068]; this is the mechanism. A
+first submission's and a resubmission's picker is recorded in `config_choices` with its post
+(`POST_CONFIG_CHOICE`'s `record`), so that the jobs which end its purpose can find it; an
+amendment's is not, its channel and its five-minute lapse ending it. The entry of a session
+(`save_session`, `save_draft`, a `CANCELLED` paste included) closes every other picker of that
+session with `take_down_choice`, an `EDIT` job of the round's lane; the pressed picker's row is
+dropped and its message left to the press's own edit. A resubmission's end (Cancel or a restart; the
+swap has none standing) comes back through `results.review.open`, whose opening plans
+`take_down_choice` for each of the round's resubmission pickers beside `take_down_cancel`. That
+opening reads the rows once, so a resubmission's picker is not posted once the resubmission has
+ended (its post's `still_due`). One narrow race is left: a picker whose post is already under way
+when the opening reads the rows lands after it, and its record is dropped (the post's `still_due`
+asked again as the record is saved), so it stands untracked with live buttons. A press on it is
+refused by the choice's check, which refuses any resubmission picker not recorded under the
+resubmission in hand (`round_submission_channels.resubmission_change`, the change that started it),
+so its paste cannot be entered into a later resubmission. The same holds for a picker whose
+take-down a league admin discarded, which keeps the record of the resubmission it was posted in.
+Each job is due only while its row stands, so no picker is edited twice, a picker or channel already
+gone completes it, and an edit Discord refuses stops the lane. A press on a picker whose session is
+entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
+"Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
+an entry made before the queue took it closes its picker in place, since its buttons would offer a
+choice that can only be refused. Every save that closes or deletes a submission calls
+`drop_choices_on`, and results' purge and the pack delete the rows with the submission's, so none
+outlives its channel or blocks its round's deletion (no cascade, per `architecture.md`, "The
+database"). A first submission's pickers get no start-up take-down: a restart deletes that channel
+and with it the pickers.
 
 ---
 
@@ -1167,7 +1157,7 @@ Each is stated where it lives and pinned by the test named.
 | Constraint | Stated in | Pinned by |
 |---|---|---|
 | Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `track_fastest_lap_holder_id`'s docstring, beside `fastest_lap`'s module docstring | `test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on` (scoring), `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case, the posted holder) |
-| No mistake in a results paste ends its checking: a check waits only where it would report a mistake that is not there, the `FL:` line's "not in the results" among them (results specification, "Submitting round results") | `validate_submission_block`'s and `fl_override_fault`'s docstrings | `test_a_badly_written_row_hides_no_mistake_of_the_others`, `test_a_repeated_driver_hides_nothing_and_counts_once_in_their_team`, `test_a_missing_position_holds_back_only_the_order`, `test_a_wrong_order_is_given_beside_a_seat_mistake`, `test_the_fl_line_s_mistake_is_listed_last_among_the_others` (its unreadable-row cases) |
+| No mistake in a results paste ends its checking: a check waits only where it would report a mistake that is not there, the `FL:` line's "not in the results" among them [RES-PAS-059, RES-PAS-061, RES-PAS-065] | `validate_submission_block`'s and `fl_override_fault`'s docstrings | `test_a_badly_written_row_hides_no_mistake_of_the_others`, `test_a_repeated_driver_hides_nothing_and_counts_once_in_their_team`, `test_a_missing_position_holds_back_only_the_order`, `test_a_wrong_order_is_given_beside_a_seat_mistake`, `test_the_fl_line_s_mistake_is_listed_last_among_the_others` (its unreadable-row cases) |
 | A paste is judged by the lineup its round started with, never by the seats held now | `_build_division_validation_data`'s docstring | `test_a_first_submission_accepts_a_driver_seated_as_the_round_started`, `test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold`, `test_an_amendment_accepts_a_driver_seated_as_the_round_started` |
 | The lineup is saved with the round's start, and an opening run again by a restart records nothing | the comment in `submission_open_change`'s `start_round` | `test_starting_a_round_records_its_lineup_in_the_same_save`, `test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone` |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
@@ -1187,14 +1177,14 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
-| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; results specification, "Penalties and appeals are settled in the submission channel", "Amending a submitted session" and "Changing points system mid-season" | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-077, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
-| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; results specification, "Submitting round results" | `test_a_press_caught_by_the_entry_closes_its_picker` |
+| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; [RES-SUB-041] | `test_a_press_caught_by_the_entry_closes_its_picker` |
 | A review form's driver list reads the server's member cache and never fetches a member, so the form is sent within the press's three seconds | `review_driver_choices`' docstring | `test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fetched` |
 | An amendment names its sessions as the round does, through `format_session_label` (wrapped by `label_of` or by `session_label`) wherever it speaks, never by the stored code | `label_of`'s docstring | `test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse` |
-| `/results rounds amend`'s session suggestions carry the round's own name as their value, mapped back through the round's format, so that a stored code names no session; the refusal itself is the results specification's, "Amending a submitted session" | `_amend_session_autocomplete`'s and `session_named`'s docstrings | the stored-code cases of `test_a_session_option_that_names_no_session_is_refused` |
+| `/results rounds amend`'s session suggestions carry the round's own name as their value, mapped back through the round's format, so that a stored code names no session; the refusal itself is the results specification's [RES-AMD-008] | `_amend_session_autocomplete`'s and `session_named`'s docstrings | the stored-code cases of `test_a_session_option_that_names_no_session_is_refused` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |
 | An approval of a points amendment installs only what its panel listed | `points_amendment_change`'s docstring | `test_the_press_is_refused_at_once_in_today_s_words` (staged since drawn), `test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on` |
 | `/results amend review` asks for an approval in hand once its panel is drawn, ahead of the amendment-mode refusal | `amend_review`'s docstring | `test_an_approval_pressed_while_another_review_is_drawn_refuses_that_review` (once drawn), `test_a_review_run_while_the_approval_is_in_hand_is_refused_naming_its_job` (ahead of the mode's) |
