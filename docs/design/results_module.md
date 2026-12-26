@@ -20,7 +20,7 @@ Answers to `architecture.md`, "The database".
 
 ### Results' tables
 
-Results owns twenty-eight tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
+Results owns twenty-nine tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
 all declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written on a
 connection the change queue or a core hook hands in: nothing in `results/` commits.
 
@@ -39,7 +39,8 @@ connection the change queue or a core hook hands in: nothing in `results/` commi
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `session_results` | one session of a round as submitted: its status, the points configuration it is scored by, who submitted it, the fastest-lap override, and the messages its table occupies (the anchor and the chunk list) | `UNIQUE (round_id, session_type)` |
+| `session_results` | one session of a round as submitted: its status, the points configuration it is scored by, who submitted it, and the fastest-lap override | `UNIQUE (round_id, session_type)` |
+| `session_results_posts` | where a session's results table, or its "cancelled" line, stands: the anchor, the chunk list and the channel | `PRIMARY KEY (round_id, session_type)`; no key to `session_results`, so that it outlives the session's row |
 | `qualifying_session_results` | one driver's row in a qualifying session, naming the division's team, never its role | goes with its session by cascade |
 | `race_session_results` | one driver's row in a race session, with the game's, the review's and the appeals' time penalties kept apart | goes with its session by cascade |
 
@@ -65,12 +66,22 @@ there is one).
 | `classification_posts` | a division's opening or final classification as posted, each championship's anchor and chunk list | `PRIMARY KEY (division_id, occasion)`; `CHECK` on the occasion, `ClassificationOccasion`, tied to it by `test_a_classification_post_s_occasions_match_the_enum` |
 
 Each posting keeps the channel it was posted in beside its ids
-(`session_results.results_message_channel_id`, and `standings_message_channel_id` and
-`constructor_standings_message_channel_id` on both posting tables), as `architecture.md`
+(`session_results_posts.results_message_channel_id`, and `standings_message_channel_id` and
+`constructor_standings_message_channel_id` on both standings posting tables), as `architecture.md`
 ("Posting to Discord", "Every post keeps three things") has it: a replacement or a switch-off takes
 the old message down from where it stands (`standing_posts.posted_in`), and a post that recorded no
-channel falls back to the present one. A resubmission rebuilds `session_results`, so it carries each
-table's ids and channel across by hand.
+channel falls back to the present one.
+
+A session's posting is a row of its own, keyed by the round and the session type, and not columns on
+its `session_results` row: a resubmission deletes those rows and writes them again, and the record
+of what stands in the channel outlives them (`architecture.md`, "Posting to Discord", "Every post
+keeps three things"). `set_session_post_on` writes it, a new posting replacing it in place (its
+docstring), and the posting of the new session of the same type takes down what the row names once
+its own post stands. Where a resubmission leaves every session cancelled, its swap removes the rows
+of the sessions not entered again and hands their messages on to be taken down
+(`withdraw_unentered_session_posts_on`). *Rejected:* keeping the ids on the `session_results` row
+and copying them across at the swap, where a column added to a posting and missed in the copy would
+leave the earlier table standing beside the new one, with nothing able to take it down.
 
 A round's standings posting is a row of its own, keyed by the round, and not a column on the
 snapshot of whoever leads it: a posting's ids sit on a row whose identity is the posting
@@ -161,7 +172,7 @@ and works on the delete's own connection, in its save, committing nothing:
 
 | Hook | `results_purge_service`'s function | What it does |
 |---|---|---|
-| `rounds_deleted` | `rounds_deleted_on` | deletes the rounds' sessions with their verdicts, their standings and posting, their submission and amendment records, drafts, banners and called-off notes |
+| `rounds_deleted` | `rounds_deleted_on` | deletes the rounds' sessions with their verdicts, the records of their sessions' postings, their standings and posting, their submission and amendment records, drafts, banners and called-off notes |
 | `divisions_deleted` | `divisions_deleted_on` | deletes the divisions' channel settings, called-off notes and classification postings |
 | `season_deleted` | `season_deleted_on` | deletes the season's copy of its points, its amendment state and its working copy |
 | `profiles_deleted` | `profiles_deleted_on` | lets go of the drivers' profiles in the driver rows and standings, which keep naming them by account |
@@ -246,7 +257,7 @@ beside the configurations it amends. The table names a service by its file.
 | `round_amendment/` | `amend_changes` (the amendment opened), `amend_turn_change` (each paste a turn, stage one recorded, the channel closed), `amend_end_changes` (the cancel, the lapse, the lapse's timer and the restart's recovery), `amendment_stage_changes` (the two stages approved), `amendment_writes` (the snapshot, the rewrite, the revert, the holds and the sweep), `amend_views` (Cancel Amendment) | `round_amend_channels`, `amend_drafts` |
 | `points/` | `points_config_service` (the league's configurations), `points_settings` (`/results config` and the reserves toggle as settings), `points_paste` (a points table pasted at once), `season_points_service` (attaching, the season's copy, validation, the staged changes and their install, and test mode's seeding, which sits beside `attach_config_on` because it attaches through it), `amendment_mode_service` and `amendment_settings` (the amendment mode and its settings), `points_amendment_change` (its approval), `points_amendment_faults` (what stops its publication), `scoring` (points applied to a session's rows) | the points tables, the season's copy and the modification store |
 | `standings/` | `standings_service` (standings computed, the snapshots and the cascade), `season_standings_posts` (the opening and final classifications, the opening one's posting shared with a cancellation's repost, and the season's history reads), `standings_sync_change`, `standings_settings` (the standings setting's reader, writer and `Setting`), `standings_kept_apply` (a division's standings channel put right once the setting is switched) | the snapshots, `results_module_config`'s `standings_kept` |
-| `publishing/` | `results_post_service` (a table or standings posted, edited and deleted, the standings posting's and the classifications' ids, the reserves flag, the repost faults), `results_drawing_composer` and `standings_drawing_composer` (a session's results, and a round's two standings, composed into the models the image module declares), `preview_sources` (results' share of the image module's `PreviewSources`), `rounds_sync_change`, `channel_move` (the posts of a moved results or standings channel carried across), `cancellation_notice` (the called-off note), `standings_redraw` (the latest raced round's standings, or the opening classification where none is raced, posted again on a cancellation of any scope) | `round_standings_posts`, `classification_posts`, `called_off_notes` |
+| `publishing/` | `results_post_service` (a table or standings posted, edited and deleted, a session's posting's, the standings posting's and the classifications' ids, the reserves flag, the repost faults), `results_drawing_composer` and `standings_drawing_composer` (a session's results, and a round's two standings, composed into the models the image module declares), `preview_sources` (results' share of the image module's `PreviewSources`), `rounds_sync_change`, `channel_move` (the posts of a moved results or standings channel carried across), `cancellation_notice` (the called-off note), `standings_redraw` (the latest raced round's standings, or the opening classification where none is raced, posted again on a cancellation of any scope) | `session_results_posts`, `round_standings_posts`, `classification_posts`, `called_off_notes` |
 | `module/` | `module_switch_settings` (the switch-on and the switch reader), `results_off_change` (the switch-off), `results_purge_service` (the season erased, the delete, merge and pack hooks, and the messages it holds for the test-mode purge), `channel_settings` and `division_channels` (a division's channels), `fingerprint_areas`, `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `attendance_hook` (`AttendanceAfterReview`) | `division_results_config`, `results_module_config` |
 
 **Every service is module functions**, and every change type a factory the builder calls with what
@@ -410,7 +421,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.review.open`, `results.appeals.open`, `results.review.close_stale` | `review_recovery.recover_review` | the review put back at its stage, or a stale one closed; `results.appeals.open`'s `open`† and `close`† |
-| `results.submission.restart` | `recover_orphaned_submission_channels`, for a first paste cut short | **`clear`**†: the drivers of the round's sessions marked to keep their place in its lineup, the sessions and the submission row removed, with the line; `delete_channel`; `results.submission.open` asked afresh |
+| `results.submission.restart` | `recover_orphaned_submission_channels`, for a first paste cut short | **`clear`**†: the drivers of the round's sessions marked to keep their place in its lineup, the sessions and the submission row removed, with the line, the records of what the sessions posted left so that the next posting replaces it; `delete_channel`; `results.submission.open` asked afresh |
 | `results.submission.close_channel` | `recover_review`, for a round ended as not held | as under "A follow-on" |
 | `results.amend.lapse` | `recover_orphaned_amend_channels` | as under "A timer" |
 | `results.submission.open`, for a round called off `results.round.cancelled_notice`, or for a postponed round `results.submission.lineup` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
@@ -421,7 +432,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 |---|---|---|
 | `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs; the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
 | `results.review.prompt` | the review's or the report approval's `close` | the prompt (the appeals prompt for stage two) put up on the round's lane, with its line; `close`† |
-| `results.resubmission.swap` | the last resubmission draft | **`swap`**: the round's results replaced by the drafts, the drafts deleted, the review asked again |
+| `results.resubmission.swap` | the last resubmission draft | **`swap`**: the round's results replaced by the drafts, the records of what the sessions posted left standing, the drafts deleted, the review asked again. Where every session is cancelled, the records of the sessions not entered again are removed and their messages handed to `results.submission.all_cancelled`, asked in place of the review |
 | `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings (where only the latest round's are kept, the latest raced round's alone, which puts the round before back); the notices, with the live attendance sheet posted again by attendance's own subscriber to the same hook, and the latest raced round's standings, or the opening classification where no round is raced, posted again, the former dropped where the later-rounds repost already posts that round; the calendar; `ask_close` |
 | `results.submission.close_channel` | `results.submission.all_cancelled` | the closing line and the channel deleted, on the round's lane |
 | `results.amend.stage_one` | the last amendment draft | `names`; **`record_stage_one`**: the round snapshotted, the classification rewritten, points and standings recomputed, nothing posted |
@@ -726,7 +737,7 @@ results makes is a job of a change, and every function that posts carries `posts
 
 | Post | Kind | Channel | May mention | Found again by | The switch-off |
 |---|---|---|---|---|---|
-| A session's results table, or its "cancelled" line | standing post | the division's results channel | as text, the drivers it names; as a picture, nobody | `session_results.results_message_id` and `results_message_ids`, and the channel it was posted in, saved in the job's `record` (`_record_session_post`) | takes it down, from the channel it was posted in |
+| A session's results table, or its "cancelled" line | standing post | the division's results channel | as text, the drivers it names; as a picture, nobody | `session_results_posts`, with the channel it was posted in, saved in the job's `record` (`_record_session_post`) | takes it down, from the channel it was posted in |
 | A round's standings | standing post | the division's standings channel | as for a table | `round_standings_posts`, with each championship's channel, saved in the job's `record` (`set_standings_message_id_on`) | takes it down, from the channel it was posted in |
 | The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; a part posted before a failure is kept on the job and removed by its next try | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
@@ -1163,6 +1174,7 @@ Each is stated where it lives and pinned by the test named.
 | Switching results on or off upserts the switch's column and never replaces the row, which also holds the standings setting | the comments in `module_on_results`'s save and `results_off_change` | `test_turning_results_off_and_on_keeps_the_standings_kept_setting` |
 | Under "only the latest" the standings post decides what it supersedes when it runs, takes it down after its own post and clears its ids from its result alone, and never takes the final classification | `review_posting`'s `_superseded_standings` and `_record_standings_post` | `test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s`, `test_with_only_the_latest_kept_the_final_classification_is_left_standing` |
 | The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
+| A session's posting is kept on its own row, never on its `session_results` row, so a resubmission leaves it standing | `set_session_post_on`'s docstring, the baseline's comment on `session_results_posts` | `test_a_resubmission_leaves_where_each_table_stands_untouched` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
 | A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |
 | The opening re-judges the round as it comes up to run; nothing holds it back | `ask_round_start`, `submission_changes`' docstring | `test_a_round_whose_amendment_stopped_across_the_restart_moves_its_start_ahead_is_not_opened`, `test_the_late_job_and_the_catch_up_both_firing_open_the_round_once` |
