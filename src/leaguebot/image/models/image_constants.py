@@ -79,8 +79,8 @@ TEMPLATE_LABELS: dict[str, str] = {
 
 def template_words(template_key: str) -> str:
     """The template as a league reads it, "the calendar template", for a message that names one
-    in a sentence: no message carries the template's internal key (image specification, the
-    notices of a generation). A label of two parts is turned about as a league says it, "the race
+    in a sentence: no message carries the template's internal key [IMG-PST-023].
+    A label of two parts is turned about as a league says it, "the race
     results template" and "the drivers' standings template", not "the results — race template"."""
     label = TEMPLATE_LABELS.get(template_key)
     if label is None:
@@ -339,7 +339,7 @@ NOTICE_TIER_COLOURS_NOT_APPLIED = "TIER_COLOURS_NOT_APPLIED"
 #: The words each notice kind is headed by wherever notices are reported, in the log and in a
 #: reply alike: a league never reads a kind's code. A true fallback and the bot's own artwork
 #: (a weather icon, a position arrow, the mystery flag) share the one neutral heading, each
-#: notice's own sentence saying which was drawn (image spec, The fallback image; XIV.13).
+#: notice's own sentence saying which was drawn ([IMG-ART-013]; XIV.13).
 #: A kind added above is added here (`test_every_notice_kind_has_a_heading_case`). Not named
 #: `NOTICE_...`: that test reads every such name as a kind.
 KIND_WORDS = {
@@ -494,7 +494,7 @@ MYSTERY_ASSET_NAME = "mystery.svg"
 MYSTERY_DATUM = "Mystery"
 
 #: The grand prix a mystery round is named as, its track being concealed until it is run
-#: (image spec, "A round of the mystery format").
+#: [IMG-SHW-020].
 MYSTERY_GRAND_PRIX = "Mystery Grand Prix"
 
 #: The reserved filename standing in for a driver who stated no nationality in particular

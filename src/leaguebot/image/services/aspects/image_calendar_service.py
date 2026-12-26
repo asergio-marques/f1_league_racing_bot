@@ -41,7 +41,7 @@ TEMPLATE_KEY = "calendar_template"
 #: The values a round of the mystery format carries. Its track is concealed until the
 #: round is run, so the record holds none — but the round is drawn all the same and
 #: marked as such, and every mandatory field takes a real value (Constitution XIV.3, and
-#: the wip-spec's "A round of the mystery format").
+#: [IMG-SHW-019]).
 MYSTERY_COUNTRY = MYSTERY_DATUM
 MYSTERY_RACE_NAME = MYSTERY_GRAND_PRIX
 MYSTERY_TRACK_NAME = MYSTERY_DATUM
@@ -272,9 +272,8 @@ def build_fill_spec(
 
         A blank format label is the value determined, not one that could not be: the
         label of a normal round is blank by design, so that the template's chrome decides
-        whether an ordinary round is marked. A field the data determine to be empty "is no
-        error at all ... nothing shall be reported" (image spec, on a field determined to
-        be empty), so it goes to ``empty_quietly`` and raises no notice.
+        whether an ordinary round is marked. A value known to be empty is no fault and is not
+        reported [IMG-TPL-027], so it goes to ``empty_quietly`` and raises no notice.
         """
         if field_id not in declared:
             return

@@ -864,7 +864,7 @@ class ImageDrawing:
         template falls back to text) and found the picture due. The drawing is rendered, and its
         render's notices and the problem of a picture that was due and not drawn are handed back
         as lines headed by the toggle's name and naming the session by its season, division and
-        round (image spec, render notices). None for the file where the render posts no image.
+        round [IMG-PST-021]. None for the file where the render posts no image.
 
         A fault in resolving the directories or building the fill is raised, for the post to name
         as the reason the text stands; a switch nobody signed up for (`SwitchNotSignedUp`) is

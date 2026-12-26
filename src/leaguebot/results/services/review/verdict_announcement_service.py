@@ -571,7 +571,7 @@ def _fallback_lines(
     """The lines a job writes to the log for a verdict as it went out: what its picture was
     drawn with, then, where it could not be drawn, the line saying so ("the verdict picture could
     not be drawn"), as the job's own member and change are given: ``None`` where there is nothing
-    to say (image specification, Verdicts image generation, Generation and posting)."""
+    to say [IMG-VER-017]."""
     fault = sent.fault
     if fault is None and not sent.lines:
         return None
@@ -591,8 +591,7 @@ def _fallback_lines(
 class AnnouncedVerdict(NamedTuple):
     """What :func:`announce_verdict` posted: the message's id and its channel's, which the job's
     record saves, and *fallback*, the line the job writes to the log where the verdict's picture
-    went out as text (``None`` where it did not; image specification, Verdicts image generation,
-    Generation and posting)."""
+    went out as text (``None`` where it did not; [IMG-VER-017])."""
 
     message_id: int
     channel_id: int
@@ -628,7 +627,7 @@ async def _send_verdict(
 
     Returns the message it sent, so the caller can record which message carries this verdict
     (#189), with the fault of a picture that fell back to text, for the job to say so in the log
-    (image specification, Verdicts image generation, Generation and posting). Without that the bot
+    [IMG-VER-017]. Without that the bot
     held nothing by which to find an announcement again, and an amendment left a decision standing
     that contradicted the classification it was applied to.
 
@@ -733,7 +732,7 @@ async def announce_sanction(
 
     Gives the lines the job writes to the log, as :func:`announce_verdict` does: what the card's
     picture was drawn with, and where it went out as text the line saying why (``None`` where there
-    is nothing to say; image specification, Verdicts image generation, Generation and posting).
+    is nothing to say; [IMG-VER-017]).
     *drawing* is the image module's.
 
     A division with no verdicts channel set is a failure, not a card skipped: a verdicts

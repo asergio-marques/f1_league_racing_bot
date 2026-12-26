@@ -213,7 +213,7 @@ async def post_attendance_sheet(
         cfg_row = await cursor2.fetchone()
 
     # The name each driver is ordered and drawn under: read once, through core's chain every graphic
-    # shares, so the text and the picture order by the same name (wip-spec, "The name of a person").
+    # shares, so the text and the picture order by the same name [IMG-SHW-005].
     # A driver the server does not show — a fake driver, one who has left — is named by the name the
     # bot holds for them, as the picture names them. A fault of the read stops the sheet's job.
     from leaguebot.core.services.drivers.driver_names import read_driver_names
@@ -386,8 +386,8 @@ def _sheet_label(
     *,
     bold: bool = False,
 ) -> str:
-    """What the sheet is named in the log, its notices and its fault lines alike (image spec,
-    render notices): its season, its division and its occasion, "Season 3 Pro — attendance after
+    """What the sheet is named in the log, its notices and its fault lines alike [IMG-PST-021]:
+    its season, its division and its occasion, "Season 3 Pro — attendance after
     round 3" or "Season 3 Pro — attendance, Final Classification". The season is left out where
     the round cannot be read, and *bold* sets the division in bold, as a fault line has it."""
     season = f"Season {facts.season_number} " if facts is not None else ""
@@ -674,7 +674,7 @@ async def _sheet_attachment(
 
         # The name each driver is drawn under was read by the caller, which ordered the rows by it;
         # their flag is read here, through the convention every graphic shares, called rather than
-        # restated (wip-spec § "The name of a person").
+        # restated [IMG-SHW-005].
         display_names = dict(display_names or {})
         nationalities = await read_driver_nationalities(db_path, user_ids)
         collected = await read_nationality_collected(db_path, drawing)
@@ -703,7 +703,7 @@ async def _sheet_attachment(
         division_name = await _division_name(db_path, division_id)
         facts = await _round_facts(db_path, round_id)
         round_number = _number_of(facts, round_id)
-        # The heading's season, tier and grand prix (image spec, Attendance), from the same read
+        # The heading's season, tier and grand prix [IMG-ATT-006], from the same read
         # as the round. Only a sheet standing after a round names a grand prix: a mystery round's
         # is the module's own, and a track the registry does not hold names none, the blank
         # field then reporting itself.
@@ -823,7 +823,7 @@ async def _round_grid(
     human-readable number, which need not agree with its position if rounds were removed.
 
     A round of the mystery format records no track and is drawn from the datum "Mystery", as
-    every graphic draws one (wip-spec § "A round of the mystery format").
+    every graphic draws one [IMG-SHW-019].
 
     **A grid that cannot be read from the database is raised** (`_RoundGridUnreadable`), never drawn
     empty. A missing cell and a stored zero are the same picture and the same meaning: the round
