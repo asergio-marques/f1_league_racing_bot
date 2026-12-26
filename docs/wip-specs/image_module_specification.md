@@ -612,7 +612,7 @@
 - [IMG-PRE-003] The commands for the calendar and the lineup shall take a division; the others shall take a division and a round. Each is mandatory.
 - [IMG-PRE-004] Each shall draw the league's own data, as a posting for that division and round would, inventing only what a league cannot have yet. Its section says what.
   - [IMG-PRE-005] It shall find its artwork where a posting would, and fall back as one would.
-  - [IMG-PRE-006] Its files shall be named as a posting's are.
+  - [IMG-PRE-006] Its files shall be named for their season, division and round as a posting's are.
 
 ### What a preview draws from
 - [IMG-PRE-007] It shall draw the season that is under way, whether or not its placements have been confirmed. One completed or cancelled shall not be drawn.
