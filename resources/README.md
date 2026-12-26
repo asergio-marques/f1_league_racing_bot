@@ -198,8 +198,8 @@ The packaged directory is consulted for a **fallback and nothing else**. A file 
 `defaults/teams/` under the same name as one of your teams is never drawn for you — only
 what you supplied, or a placeholder.
 
-> **Every file in `markers/` says which of the three it belongs to** — `position_change_*`,
-> `race_*`, `qualifying_*`, `attendance_*`. One folder holds three vocabularies, and a bare
+> **Every file in `markers/` says which of the four it belongs to** — `position_change_*`,
+> `race_*`, `qualifying_*`, `attendance_*`. One folder holds four vocabularies, and a bare
 > `p1.svg` beside `gained.svg` said which only by omission. The prefix is part of the name the
 > bot looks for, so keep it.
 
@@ -259,13 +259,13 @@ preference to the bot's own correct artwork for either.
 **What the bot named, the bot supplies** — the one exception, for the reason given above.
 Where a value is the bot's own vocabulary rather than one you chose, and your folder holds
 neither its file nor a fallback of your own, the bot draws its **own correct image** for that
-value — `lost.svg`, `very_wet.svg`, `mystery.svg`, `other.svg`, whichever it is — in
+value — `position_change_lost.svg`, `very_wet.svg`, `mystery.svg`, `other.svg`, whichever it is — in
 preference to the generic placeholder. This is the one respect in which the packaged
 directory is searched for a file under your value's own name and not only for a fallback.
 
 Two kinds of value qualify, which is one rule at two sizes rather than two rules:
 
-- **whole classes** — every marker and every weather icon, since every value those two can
+- **whole classes** — every marker, every weather icon and every tyre, since every value those three can
   ever be asked for is the bot's;
 - **two reserved filenames** — `mystery` and `other` — inside the flag and circuit-map
   classes, whose other values are the countries and circuits you chose.
