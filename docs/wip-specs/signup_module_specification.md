@@ -451,26 +451,35 @@
   - [SGN-UNS-002] It shall answer as text, seen only by the member who ran it.
   - [SGN-UNS-003] For each driver it shall give:
     - [SGN-UNS-004] the seed;
+      - [SGN-UNS-005] in its place, "Awaiting approval" for a driver whose signup awaits review or the choice of a correction, and "Correcting" for one correcting theirs;
     - [SGN-UNS-006] the display name, in code, and the Discord user ID;
     - [SGN-UNS-007] the platform;
     - [SGN-UNS-008] the availability, in full;
+      - [SGN-UNS-009] by day and time in chronological order, each choice that is no longer configured being shown as an unknown slot;
     - [SGN-UNS-010] the driver type;
     - [SGN-UNS-011] the preferred teams of a full-time driver, in order;
     - [SGN-UNS-012] the preferred teammate, in code, or "N/A" for no preference;
     - [SGN-UNS-013] the time sum; and
     - [SGN-UNS-014] the notes.
+  - [SGN-UNS-015] What a driver has none of shall be shown as a dash, and a line of notes left out.
+  - [SGN-UNS-016] A list too long for one message shall be divided between drivers, never within one.
+- [SGN-UNS-017] Where no signup is unsettled, the list and the export shall each say so, and no file shall be sent.
 
 ### Seeding
 - [SGN-UNS-018] Unassigned drivers shall be seeded by the sum of their signup times, the lowest first: 3:40.055 is seed 1, 3:40.097 seed 2, and 3:41.423 seed 3.
   - [SGN-UNS-019] A driver with no recorded time shall be seeded last.
   - [SGN-UNS-020] Ties shall be broken by the order in which the signups were submitted, meaning when each first reached Pending Admin Approval, which neither approval nor a correction shall move.
 - [SGN-UNS-021] The sum shall be taken when the signup is approved, and not again thereafter.
+  - [SGN-UNS-022] A signup not yet approved shows none.
 
 ### The export
 - [SGN-UNS-023] "signup unassigned export" shall give the same drivers, in the same order, as a CSV file.
   - [SGN-UNS-024] Its columns shall be the seed, the display name, the Discord user ID, the driver type, the time sum, one for each time slot configured, three for the preferred teams, the platform and the platform ID.
   - [SGN-UNS-025] Each time slot's column shall mark the drivers who chose it.
+    - [SGN-UNS-026] It is headed by the slot's day and time, and marked with an "X".
   - [SGN-UNS-027] The names in it are plain text, a file showing no formatting.
+  - [SGN-UNS-028] What a driver has none of shall be left empty, the seed of a driver not yet approved included.
+  - [SGN-UNS-029] It shall be seen only by the member who ran it.
 
 <!-- Below: the former text, until every section above is in place. -->
 
