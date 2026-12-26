@@ -493,6 +493,7 @@
   - [SGN-UNS-027] The names in it are plain text, a file showing no formatting.
   - [SGN-UNS-028] What a driver has none of shall be left empty, the seed of a driver not yet approved included.
   - [SGN-UNS-029] It shall be seen only by the member who ran it.
+  - [SGN-UNS-031] The reply shall say how many signups are in it, and how many of their drivers are Unassigned and how many are in review, a signup being corrected counting as in review.
 
 ## The signups kept
 - [SGN-DAT-001] A signup shall belong to its season, and to the window it came through, and shall be kept permanently as part of that season's history. A later signup shall not overwrite it.
