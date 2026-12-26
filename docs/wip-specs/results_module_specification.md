@@ -517,6 +517,8 @@
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
 - [RES-REV-002] Every control of both shall be a league manager's.
+  - [RES-REV-003] A review belongs to no one manager: any league manager may remove, clear or approve what another staged.
+- [RES-REV-004] Nobody shall give a sanction, a correction, a finding of no further action or an attendance pardon to themselves, a league admin included. Approving a review that holds one another league manager gave them is allowed.
 - [RES-REV-005] The states of a round, and what each event does in it:
 
 | The round | Its review's controls | A message in its channel | A restart | "results rounds amend" | "round cancel" |
@@ -531,6 +533,7 @@
 | Final | None: the channel is gone | | Nothing | Opens an amendment | Refused |
 
 - [RES-REV-006] A message posted in the submission channel during a review shall be deleted, whoever wrote it, with a reply saying why.
+  - [RES-REV-007] The reply mentions its author, and is itself deleted after eight seconds.
   - [RES-REV-008] While the round's lane is stopped, the message stands.
   - [RES-REV-009] A resubmission in progress is exempt.
 - [RES-REV-010] A review shall name each session as the round names it, in its forms, its lists, its questions, its replies and refusals, and its log lines.
@@ -549,25 +552,35 @@
 
 ### The penalty review
 - [RES-REV-021] The prompt shall carry the staged penalties, the staged pardons, and the buttons "Add Penalty", "No Penalties / Confirm", "Approve", "Resubmit Initial Results" and "Attendance Pardon", with one to remove each entry staged.
+  - [RES-REV-022] It shall also name the round and the division, say that the interim results are posted, and list the drivers in the round's results, each once under their current account.
+  - [RES-REV-023] A pardon shall be listed by driver and kind, its justification being left to the log channel.
   - [RES-REV-024] It shall warn of the sanctions approving applies: after the pardons, the attendance module's warning of each driver the approval takes to or over a limit, the staged pardons counted, so that they can be pardoned first. It is redrawn as a pardon is staged or removed, and says that no sanction applies where the round is the division's last. Nothing is added where attendance is off or nobody reaches a limit.
+- [RES-REV-025] A prompt has room for a limited number of the buttons that remove: nineteen on the penalty review's, the penalties' before the pardons', and twenty on the appeals review's. The entries beyond are listed and applied like the rest, and gain a button as others are removed.
+- [RES-REV-026] Neither a prompt nor an approval message shall notify anybody it names.
 - [RES-REV-027] A prompt or an approval message too long for one message shall be sent as many as it needs, nothing being cut, its buttons on the last. All of it shall be kept, redrawn, replaced and taken down together.
 - [RES-REV-028] "Attendance Pardon" stages a pardon, as the attendance specification sets out.
 
 #### Giving a penalty
 - [RES-REV-029] "Add Penalty" shall open a form at once, holding the session, the driver, the sanction, a description and a justification. Closed without being submitted, it leaves no trace.
 - [RES-REV-030] The session is chosen from those of the round.
+  - [RES-REV-031] One entered as not held is not offered.
 - [RES-REV-032] The driver is chosen from a list of the drivers in the round's results, of any session, each once under their current account, by name and in the order of names, whatever their case, two of one name by their Discord user ID. A driver created by test mode is listed by their test name.
   - [RES-REV-033] Where the round has more than 25 drivers, the driver is typed instead: an account name, a test name or a mention of any account the driver has held. A typed Discord user ID, a name that matches nobody and a name that matches more than one shall be refused, the last asking for a mention instead.
+  - [RES-REV-034] A driver may be given one whatever has become of their seat since.
 - [RES-REV-035] The sanction is "DSQ", a whole number of seconds, positive or negative, or "NFA" for no further action. Fractions of a second shall be refused.
+  - [RES-REV-036] It is read in any case, and seconds may carry a "+" and a trailing "s": `5`, `+5`, `5s`, `-3s`.
   - [RES-REV-037] No seconds shall be refused, pointing to no further action.
   - [RES-REV-038] For a qualifying session only "DSQ" and "NFA" are accepted.
   - [RES-REV-039] A negative sanction shall be refused where it takes back more than the time penalties the driver carries in that session, what is staged in the same review counted, or where it would make their total time negative.
+    - [RES-REV-040] Those they carry are the penalties given in the game and those of both reviews.
 - [RES-REV-041] The description and the justification are both mandatory, and both are published in the verdict.
+  - [RES-REV-042] Neither shall be longer than 200 characters.
   - [RES-REV-043] One holding a role mention, "@everyone" or "@here", in any case, shall be refused. A mention of a driver stands.
   - [RES-REV-044] One holding an emoji, the server's own or a standard one, shall be refused, naming it. A symbol that is text by default, such as a tick, a star or an arrow, is no emoji.
   - [RES-REV-045] One holding Discord markup shall be refused, quoting it: formatting (bold, italics, underline, strikethrough, code, spoilers), a heading, quote or subtext line, a masked link, and a mention of a channel, a time or a command. A list and a bare link are no markup.
   - [RES-REV-046] Each refusal shall say which of the two texts is at fault.
 - [RES-REV-047] Everything shall be checked as the form is submitted. A driver absent from the results of the session chosen shall be refused, naming the session.
+- [RES-REV-048] A driver may be given several sanctions in one session. Each is staged, applied and announced on its own, and seconds add up.
 - [RES-REV-049] No further action finds that the incident was investigated and that no penalty follows. It shall alter no classification.
 
 #### Staging
@@ -593,6 +606,7 @@
 - [RES-REV-065] Where penalties are staged, it shall first ask, in a private panel, whether they are to be discarded. The staged pardons are kept.
   - [RES-REV-066] The buttons are "🗑️ Clear and proceed with no penalties" and "Keep it", the question ending by saying so. The first leaves the panel reading "✅ Confirmed. The outcome follows.", and "Keep it" "↩️ Kept. Nothing was done from this confirmation."
   - [RES-REV-067] A lapse says that nothing was done from it and that "No Penalties / Confirm" is to be pressed again if it is still needed.
+  - [RES-REV-068] It lapses after a minute.
   - [RES-REV-069] A press refused because the review has moved on closes the panel in the refusal's words.
   - [RES-REV-070] "Keep it" and a lapse shall each be recorded in the log channel.
 
@@ -612,6 +626,7 @@
   - [RES-REV-081] announce one verdict for each penalty, and for each finding of no further action;
   - [RES-REV-082] post the round's results and standings again as Post-Race Penalty Results; and
   - [RES-REV-083] open the appeals review in the same channel.
+- [RES-REV-084] An approval with nothing staged does the same, with no verdict to announce.
 - [RES-REV-085] What it writes shall be saved together: the penalties, the points, the round's attendance, the standings and the round's new state. A failure of any of them shall change nothing, leave the review open and stop the queue, so that a round is never published as approved with its old points.
   - [RES-REV-086] Once a league admin discards that job, the reply shall say that nothing was changed and to press "Approve" again, and the review shall be opened again at once.
 - [RES-REV-087] The round's attendance is part of that save, since the automatic sanctions are judged by it. A failure to record it therefore fails the approval whole, and the league manager is told as above.
@@ -620,6 +635,7 @@
   - [RES-REV-090] One Discord refuses stops the queue and is tried again, save the appeals review's prompt, which stops the round's lane alone.
   - [RES-REV-091] An attendance sheet or a lineup whose channel is not set stops the queue, naming the command that sets it.
 - [RES-REV-092] The prompt and the approval message shall be taken down once the results and standings stand.
+  - [RES-REV-093] While they are being posted, a notice in the channel says that they are being updated.
 - [RES-REV-094] The league manager shall be told at once, seen by them alone, that the approval is under way, with the number of its job, and the reply shall be updated once it is done: "Round 3's reports are approved (Division 1): 2 penalties applied. Its appeals review is posted below."
   - [RES-REV-095] It shall name the pardons granted where only those were staged, say so where nothing was, and say what was not done where a job was discarded.
 - [RES-REV-096] A second approval pressed while the first is waiting, being carried out or stopped shall be refused, as shall every other control of the review.
@@ -628,15 +644,19 @@
 
 ### The appeals review
 - [RES-REV-099] The appeals review's prompt carries the corrections staged, the buttons "Add Correction", "No Changes / Confirm" and "Approve", and one to remove each correction.
+  - [RES-REV-100] It shall also name the round and the division, and say that the post-race penalty results are posted.
 - [RES-REV-101] "Add Correction" opens the form "Add Penalty" does, which takes and refuses the same values, no further action included.
   - [RES-REV-102] A correction adds to what the penalty review decided, and is how that is overturned: a penalty of seconds is taken back with a negative sanction.
+  - [RES-REV-103] An appeal shall be able to lift a disqualification given in the penalty review.
 - [RES-REV-104] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
   - [RES-REV-105] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
   - [RES-REV-106] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
   - [RES-REV-107] Once confirmed, the corrections are cleared, and the approval message is posted after it.
   - [RES-REV-108] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
 - [RES-REV-109] "Approve", on the prompt, shall approve at once the corrections staged.
+  - [RES-REV-110] It shall be unavailable while none is.
 - [RES-REV-111] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.
+  - [RES-REV-112] The results and standings shall be posted first, then the verdicts under a heading of their own, and the channel deleted last.
 - [RES-REV-113] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
   - [RES-REV-114] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
 - [RES-REV-115] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
