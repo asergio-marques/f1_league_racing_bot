@@ -210,13 +210,17 @@
 - [WTH-STD-004] 24 hours after a round's scheduled start, whatever still stands of its forecasts, its mystery round's notice and its invalidation notice shall be deleted.
 - [WTH-STD-005] This holds too for a round that ended cancelled because every session of it was entered as not held, unless its division or its season is cancelled first.
 - [WTH-STD-006] It shall not be done for a round called off, nor for a round of a cancelled division, whose posts come down as set out under Cancellations.
+- [WTH-STD-007] It shall be done after the season has been completed as before it, while the module is on.
 - [WTH-STD-008] A mystery round's notice so deleted is not owed again.
 
 ### How a post is deleted
 - [WTH-STD-009] Each deletion shall be a job of its own on the change queue.
 - [WTH-STD-010] A post shall be deleted from the channel it was posted in, even where the division's forecast channel has since been changed, and a forecast posted in several messages shall be deleted whole.
 - [WTH-STD-011] A deletion Discord refuses shall stop the change queue and be tried again, the post and its record standing meanwhile.
+- [WTH-STD-012] A message already gone from Discord shall count as deleted.
 - [WTH-STD-013] A post whose deletion a league admin discards shall be named, with its link, to be deleted by hand.
+  - [WTH-STD-014] Where it is a forecast in several messages, each message left standing shall be named.
+- [WTH-STD-015] Where what is discarded is the whole of a round's clean-up a day after it, before any deletion was tried, it shall be done when the bot next starts.
 - [WTH-STD-016] Every message about a deletion shall name the phase deleted. A mystery round's notice shall be named as the mystery round notice, and an invalidation notice as the invalidation notice, never as a phase.
 
 <!-- Below: the former text, until every section above is in place. -->
