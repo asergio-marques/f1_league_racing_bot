@@ -123,6 +123,7 @@ from leaguebot.results.services.publishing.results_post_service import (
     picture_fallback_line,
     produce_cancelled_session_line,
     produce_session_results,
+    set_session_post_on,
     produce_standings,
     set_classification_message_id_on,
     set_standings_message_id_on,
@@ -930,7 +931,7 @@ async def _session_row(db_path: str, session_id: int) -> aiosqlite.Row | None:
         return await (
             await db.execute(
                 "SELECT id, round_id, division_id, session_type, status, config_name, "
-                "       submitted_by, submitted_at, results_message_id, results_message_ids "
+                "       submitted_by, submitted_at "
                 "FROM session_results WHERE id = ?",
                 (session_id,),
             )
@@ -1076,15 +1077,22 @@ async def _round_format(db_path: str, round_id: int) -> str:
 async def _record_session_post(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
-    """Save the new ids on the session, and the channel they were posted in, with the job's mark,
-    a picture's as a text table's."""
+    """Save the new ids as the session's posting, and the channel they were posted in, with the
+    job's mark, a picture's as a text table's. Nothing is written where the session is gone."""
     new = result.result.get("new") or []
     if not new:
         return
-    await db.execute(
-        "UPDATE session_results SET results_message_id = ?, results_message_ids = ?, "
-        "results_message_channel_id = ? WHERE id = ?",
-        (new[0], json.dumps(new), result.result["channel_id"], ctx.step_payload["session_id"]),
+    session = await (
+        await db.execute(
+            "SELECT round_id, division_id, session_type FROM session_results WHERE id = ?",
+            (ctx.step_payload["session_id"],),
+        )
+    ).fetchone()
+    if session is None:
+        return
+    await set_session_post_on(
+        db, session["round_id"], session["division_id"], session["session_type"], new,
+        result.result["channel_id"],
     )
 
 

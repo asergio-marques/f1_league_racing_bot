@@ -1013,7 +1013,6 @@ MOVED_RESULTS_CHANNEL = 703
 UNPLACED_TABLE = 8803
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_a_table_the_resubmission_does_not_enter_again_comes_down_from_where_it_was_posted(
     tmp_path, monkeypatch,
 ):

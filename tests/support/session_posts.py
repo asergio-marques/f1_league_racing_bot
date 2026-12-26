@@ -35,9 +35,14 @@ async def record_session_post(
     """Record a session of a round, its results already seeded, as posted under *message_id*, in
     place of any posting recorded for it before; committing nothing."""
     cursor = await db.execute(
-        "UPDATE session_results SET results_message_id = ?, results_message_ids = ?, "
-        "results_message_channel_id = ? "
-        "WHERE round_id = ? AND division_id = ? AND session_type = ?",
+        "INSERT INTO session_results_posts (round_id, division_id, session_type, "
+        "results_message_id, results_message_ids, results_message_channel_id) "
+        "SELECT round_id, division_id, session_type, ?, ?, ? FROM session_results "
+        "WHERE round_id = ? AND division_id = ? AND session_type = ? "
+        "ON CONFLICT(round_id, session_type) DO UPDATE SET "
+        "results_message_id = excluded.results_message_id, "
+        "results_message_ids = excluded.results_message_ids, "
+        "results_message_channel_id = excluded.results_message_channel_id",
         (message_id, None if message_ids is None else json.dumps(list(message_ids)), channel_id,
          round_id, division_id, session_type),
     )
@@ -49,18 +54,14 @@ async def record_session_posts_in(
 ) -> None:
     """Record every session posting of a division as made in *channel_id*; committing nothing."""
     await db.execute(
-        "UPDATE session_results SET results_message_channel_id = ? "
-        "WHERE division_id = ? AND results_message_id IS NOT NULL",
+        "UPDATE session_results_posts SET results_message_channel_id = ? WHERE division_id = ?",
         (channel_id, division_id),
     )
 
 
 async def forget_session_posts(db: aiosqlite.Connection) -> None:
     """Drop the record of every session posting, of every round; committing nothing."""
-    await db.execute(
-        "UPDATE session_results SET results_message_id = NULL, results_message_ids = NULL, "
-        "results_message_channel_id = NULL"
-    )
+    await db.execute("DELETE FROM session_results_posts")
 
 
 async def session_post(db_path: str, round_id: int, session_type: str) -> SessionPost | None:
@@ -68,8 +69,7 @@ async def session_post(db_path: str, round_id: int, session_type: str) -> Sessio
     async with get_connection(db_path) as db:
         row = await (await db.execute(
             "SELECT results_message_id, results_message_ids, results_message_channel_id "
-            "FROM session_results "
-            "WHERE round_id = ? AND session_type = ? AND results_message_id IS NOT NULL",
+            "FROM session_results_posts WHERE round_id = ? AND session_type = ?",
             (round_id, session_type),
         )).fetchone()
     if row is None:

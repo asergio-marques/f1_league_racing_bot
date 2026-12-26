@@ -702,17 +702,9 @@ async def produce_session_results(
 
     # What stood before: read here so that the caller need not, and left standing.
     async with get_connection(db_path) as db:
-        cursor = await db.execute(
-            "SELECT results_message_id, results_message_ids, results_message_channel_id "
-            "FROM session_results WHERE id = ?",
-            (session_result.id,),
+        previous, previous_channel = await session_post_on(
+            db, session_result.round_id, session_type.value
         )
-        stored = await cursor.fetchone()
-    previous: list[int] = []
-    previous_channel: int | None = None
-    if stored is not None and stored["results_message_id"] is not None:
-        previous = _parse_ids(stored["results_message_ids"]) or [int(stored["results_message_id"])]
-        previous_channel = stored["results_message_channel_id"]
 
     # ── The image path (039) ──────────────────────────────────────────────
     fault: str | None = None
@@ -807,18 +799,9 @@ async def produce_cancelled_session_line(
         db_path, session_result.round_id
     )
     async with get_connection(db_path) as db:
-        stored = await (
-            await db.execute(
-                "SELECT results_message_id, results_message_ids, results_message_channel_id "
-                "FROM session_results WHERE id = ?",
-                (session_result.id,),
-            )
-        ).fetchone()
-    previous: list[int] = []
-    previous_channel: int | None = None
-    if stored is not None and stored["results_message_id"] is not None:
-        previous = _parse_ids(stored["results_message_ids"]) or [int(stored["results_message_id"])]
-        previous_channel = stored["results_message_channel_id"]
+        previous, previous_channel = await session_post_on(
+            db, session_result.round_id, session_type.value
+        )
     sent = await _send_chunked(
         results_channel,
         f"🚫 **Round {round_number} — {session_label}** ({division_name}): "
@@ -2053,7 +2036,6 @@ def _sr_from_row(sr_row) -> "SessionResult":
         config_name=sr_row["config_name"],
         submitted_by=sr_row["submitted_by"],
         submitted_at=sr_row["submitted_at"],
-        results_message_id=sr_row["results_message_id"],
     )
 
 

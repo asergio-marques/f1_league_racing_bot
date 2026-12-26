@@ -49,7 +49,6 @@ from leaguebot.core.utils.input_validator import parse_gap, parse_lap_gap, parse
 from leaguebot.framework.utils.league_server import CallbackButton, LeagueView
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
-from leaguebot.results.services.publishing.results_post_service import _parse_ids
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.submission.paste_reading import ParsedQualifyingRow, ParsedRaceRow, _parse_time_to_ms
@@ -956,7 +955,7 @@ async def replace_round_results_on(
     collected: list[CollectedSession],
     *,
     now: datetime,
-) -> list[tuple[int | None, int]]:
+) -> None:
     """Replace every session of a round with a resubmission's on the connection handed, committing
     nothing: the resubmission's swap does it in a save of its own (#439).
 
@@ -967,22 +966,12 @@ async def replace_round_results_on(
     penalty review, so the new results go out then. Raises `SeasonImmutableError` for an archived
     season, with the old results untouched.
 
-    The table posted for an old session is carried onto the new session of the same type, as the
-    message it replaces: the posting then takes the old table down once the new one stands, so an
-    amended table replaces the original rather than standing beside it (results spec, Penalties
-    and appeals are settled in the submission channel). The message ids of an old session whose
-    type the resubmission does not enter are returned, each with the channel it was recorded as
-    posted in (None where none was), for the caller to take down; they are otherwise lost with
-    the old row. *now* is the time the new sessions are recorded as submitted at, the queue's
-    clock handed in by the swap."""
-    earlier = {
-        each["session_type"]: each
-        for each in await (await db.execute(
-            "SELECT session_type, results_message_id, results_message_ids, "
-            "results_message_channel_id FROM session_results "
-            "WHERE round_id = ? AND results_message_id IS NOT NULL", (round_id,),
-        )).fetchall()
-    }
+    Where each old session's table stands is recorded apart from the session
+    (``session_results_posts``) and is left as it is: the posting of the new session of the same
+    type takes the old table down once the new one stands, so an amended table replaces the
+    original rather than standing beside it (results spec, Penalties and appeals are settled in
+    the submission channel). *now* is the time the new sessions are recorded as submitted at, the
+    queue's clock handed in by the swap."""
     await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
     for session in collected:
         session_result_id = await _save_session_result_in_tx(
@@ -995,26 +984,11 @@ async def replace_round_results_on(
                 db, session_result_id, season_id, session.config_name,
                 session.session_type,
             )
-        carried = earlier.pop(session.session_type.value, None)
-        if carried is not None:
-            await db.execute(
-                "UPDATE session_results SET results_message_id = ?, results_message_ids = ?, "
-                "results_message_channel_id = ? WHERE id = ?",
-                (
-                    carried["results_message_id"], carried["results_message_ids"],
-                    carried["results_message_channel_id"], session_result_id,
-                ),
-            )
     await db.execute(
         "UPDATE round_submission_channels SET resubmitting = 0, results_posted = 0, "
         "resubmit_prompt_message_id = NULL WHERE round_id = ?",
         (round_id,),
     )
-    unplaced: list[tuple[int | None, int]] = []
-    for each in earlier.values():
-        ids = _parse_ids(each["results_message_ids"]) or [int(each["results_message_id"])]
-        unplaced.extend((each["results_message_channel_id"], message_id) for message_id in ids)
-    return unplaced
 
 
 async def resubmission_drafts_on(
