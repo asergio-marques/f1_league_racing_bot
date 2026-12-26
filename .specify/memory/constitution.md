@@ -1,6 +1,29 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-26 — v14.31.1 → v14.32.0: MINOR — what the bot may post in the interaction channel is named (issue #460)]
+  Version change    : 14.31.1 → 14.32.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-09-25 on
+                      #460 that some posts belong in the interaction channel, which Principle VII
+                      forbade while the bot, its specifications and the README made them. No
+                      principle is added or removed, and nothing the bot does changes.
+
+  Modified sections :
+    - Principle VII, Output Channel Discipline: a new item 4, the interaction channel, holding a
+      closed list of what may be posted there; the closing rule forbids anything else there, and
+      names the one exception, the answer to the bot owner's own sync command.
+    - Bot Behavior Standards: a configuration command's reply is private, save what item 4 names.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+    - The log channel's failure, which #460 listed: since 2026-10-01 the member is told of it
+      privately, so it stays forbidden in the interaction channel.
+  Templates checked : .specify/templates/*.md name no channel — no change needed.
+  Documents to follow: none. The specifications, the README and the guides already say so.
+  Deferred / TODO   : none.
+
 [2026-12-25 — v14.31.0 → v14.31.1: PATCH — the examples name no real motorsport team (issue #943)]
   Version change    : 14.31.0 → 14.31.1
   Bump rationale    : PATCH: the owner's decision of 2026-12-25 on #943 that no example names a
@@ -6325,6 +6348,19 @@ unless explicitly permitted by an active module (see below):
    `/bot hub-channel`): receives only the hub's panel, which the bot edits in place and posts
    again where it has been deleted. It is a core channel, not one a module introduces, and no
    member but the bot may post in it (v14.3.0).
+4. **Interaction channel** (one for the league, configured at bot setup): receives only what
+   answers a member who commanded the bot, and only these:
+   - a season review, with its pictures and the question it asks;
+   - the notice put in a season review's place, that it expired or was closed because the season
+     changed;
+   - the notice that a batch of pictures or posts is being made, deleted once they are posted;
+   - the outcome of a confirmation of placements, where the member's private reply can no longer
+     be updated;
+   - the outcome of a change that deleted the channel it was answered in;
+   - what a command shows there because the member asked for it to be public.
+
+   Every other answer to a command is seen by the member alone. A failure of the log channel is
+   never posted here (v14.32.0).
 
 **Module-introduced channels**: Optional modules (Principle X) MAY register additional
 channel categories (e.g., a general signup channel, per-driver signup channels). Each such
@@ -6345,8 +6381,10 @@ them withdrawn when its time runs out or it is over. No restart may leave a butt
 bot cannot answer. A press on a button that has been withdrawn, but that Discord still shows,
 MUST be refused with a reply and recorded.
 
-The bot MUST NOT post to any other channel, including the interaction channel where commands
-are issued. Unsolicited messages in unregistered channels are not permitted.
+The bot MUST NOT post to any other channel of the server, nor post anything in the interaction
+channel but what item 4 names. Unsolicited messages in unregistered channels are not permitted.
+The one exception is the answer to the bot owner's own command that syncs the command list, given
+where it was typed and deleted within seconds.
 
 **Rationale**: Keeping output in known, designated channels prevents noise in general server
 channels and makes it trivial for drivers and admins to find the right information.
@@ -8896,7 +8934,8 @@ hyphenated command MUST be migrated to the subcommand-group form (e.g. `/season 
   user must do next.
 - Commands that mutate persistent state MUST present an ephemeral confirm/cancel prompt before
   executing, except where the change is trivially reversible within the same interaction.
-- Configuration command responses MUST be ephemeral (visible only to the invoking user).
+- Configuration command responses MUST be ephemeral (visible only to the invoking user), save
+  what Principle VII, item 4 names.
   Weather generation results MUST be posted publicly per Principle VII.
 - The bot MUST acknowledge any command within 3 seconds; long-running operations MUST use
   Discord's deferred response mechanism to avoid timeout failures.
@@ -9627,4 +9666,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.31.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-25
+**Version**: 14.32.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-26
