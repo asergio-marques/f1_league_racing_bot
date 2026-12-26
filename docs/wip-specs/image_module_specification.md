@@ -166,6 +166,54 @@
 - [IMG-SET-063] Every season shall keep whether a nationality was accepted, recorded when its configuration is confirmed whether or not the signup module is on, replaced if it is confirmed again, and deleted with the season.
 - [IMG-SET-064] The reply shall say what the signup wizard and the pictures now do.
 
+## The colours of a tier
+- [IMG-COL-001] A league may give each division colours of its own, so that one template serves every tier. This is optional: no template shipped with the bot marks a colour slot.
+- [IMG-COL-002] "images config per-tier-colour-toggle" shall take whether pictures are drawn in each tier's colours. By default they are not, and while they are not no colour shall be applied to a template and none asked of a division.
+
+### The slots of a template
+- [IMG-COL-004] A template marks a slot by a class on an element: "colour-fill-<slot>" for its fill, "colour-stroke-<slot>" for its stroke and "colour-stop-<slot>" for the colour of a gradient stop, the rest of the name being the slot's.
+- [IMG-COL-005] Every template may mark slots and none need.
+- [IMG-COL-006] A slot marked on a group shall apply to everything the group holds.
+- [IMG-COL-007] The colours of a division shall be applied to the template before anything is placed on it, so that a colour the template states for the bot to read is the one the league chose.
+- [IMG-COL-008] They shall stand over the template's own colours, and below any colour the data gives a field, such as that of a fastest lap or of a result.
+- [IMG-COL-009] A slot with no colour shall be left as the template has it, and the picture drawn.
+- [IMG-COL-010] Where the colours of a division cannot be read or applied the picture shall be drawn in the template's own, and the notice shall say "the colours of <division> could not be applied, so the graphic is drawn in the template's own colours".
+
+### What a missing colour withholds
+- [IMG-COL-011] While per-tier colours are on, every slot marked by a configured template shall have a colour for every division of the season under way.
+  - [IMG-COL-012] One that has none shall be reported by "images config view" and by the placements review, against every output the template serves, in the same words.
+  - [IMG-COL-013] It shall withhold the confirmation of the configuration and of the placements.
+- [IMG-COL-014] A template that marks no slot shall ask for no colour, whatever another marks, and a league with no division shall be asked for none.
+
+### Setting one colour
+- [IMG-COL-015] "images config per-tier-set-colour" shall take a division, a slot and a colour, the colour in the form IMG-SET-049 gives.
+- [IMG-COL-016] The colour shall be kept under the division's name, told as IMG-ART-004 has it, so that a tier keeps its colours from one season to the next.
+- [IMG-COL-019] A slot's name shall be one to sixty-four letters, digits, hyphens or underscores, and shall be told without regard to case.
+- [IMG-COL-020] A slot or a colour out of its form, or a division whose name holds no letter and no digit, shall be refused and nothing saved.
+- [IMG-COL-021] A slot no template marks shall be saved all the same, the reply saying that none marks it yet.
+- [IMG-COL-022] A colour may be set while per-tier colours are off, the reply saying that it is kept but not drawn.
+- [IMG-COL-023] There shall be no command to clear a colour.
+
+### Setting several colours of a tier
+- [IMG-COL-024] "images config per-tier-bulk-colour" shall take a division and open a form to paste slots and colours into, one pair to a line.
+- [IMG-COL-025] A line shall hold a slot and a colour, parted by a space, a tab, an equals sign, a colon or a comma.
+  - [IMG-COL-026] A line beginning with "#" shall be passed over, and so shall an empty one.
+- [IMG-COL-027] Every fault shall be reported at once, by its line, and where any line is at fault nothing shall be saved.
+- [IMG-COL-029] A slot the text does not name shall keep its colour.
+
+### Importing the colours of several tiers
+- [IMG-COL-031] "images config colour-xml-import" shall take an XML file, or open a form to paste its text into where none is attached.
+- [IMG-COL-032] The text shall hold a "division" block for each tier, told by its "name", with a "colour" element for each slot, told by its "slot".
+- [IMG-COL-033] Text that cannot be parsed shall be refused whole.
+- [IMG-COL-035] Otherwise a division shall be imported whole or not at all, and the others imported whatever becomes of it. A block shall be passed over where it:
+  - [IMG-COL-036] names no division, or one with no letter and no digit in its name;
+  - [IMG-COL-037] names a tier an earlier block named, under the same spelling or another, "Division 1" and "Division-1" being one tier, the reason naming the earlier block;
+  - [IMG-COL-038] holds a slot or a colour that cannot be read, or a slot given twice with two colours; or
+  - [IMG-COL-039] holds no colour.
+- [IMG-COL-040] The reply shall name every tier imported, and every block passed over with its reason.
+- [IMG-COL-041] A file shall be refused where it is empty, is not UTF-8, or is larger than 100 KB.
+- [IMG-COL-043] Either form shall be refused, and nothing saved, where the module was switched off while it stood open.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
