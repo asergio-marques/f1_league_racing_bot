@@ -82,13 +82,25 @@ ALLOWED_STAGE_TRANSITIONS: dict[SeasonStage, frozenset[SeasonStage]] = {
     SeasonStage.ONGOING_SIGNUPS: frozenset({
         SeasonStage.ONGOING_PLACEMENTS,
         SeasonStage.ONGOING,
+        SeasonStage.PENDING_COMPLETION,
         SeasonStage.CANCELLED,
     }),
-    SeasonStage.ONGOING_PLACEMENTS: frozenset({SeasonStage.ONGOING, SeasonStage.CANCELLED}),
+    SeasonStage.ONGOING_PLACEMENTS: frozenset({
+        SeasonStage.ONGOING,
+        SeasonStage.PENDING_COMPLETION,
+        SeasonStage.CANCELLED,
+    }),
     SeasonStage.PENDING_COMPLETION: frozenset({SeasonStage.COMPLETED}),
     SeasonStage.COMPLETED: frozenset(),
     SeasonStage.CANCELLED: frozenset(),
 }
+
+
+def stages_leading_to(target: SeasonStage) -> frozenset[SeasonStage]:
+    """The stages ``ALLOWED_STAGE_TRANSITIONS`` lets a season reach *target* from."""
+    return frozenset(
+        stage for stage, targets in ALLOWED_STAGE_TRANSITIONS.items() if target in targets
+    )
 
 
 def status_of_stage(stage: SeasonStage) -> SeasonStatus:
