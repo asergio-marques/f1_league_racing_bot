@@ -138,7 +138,7 @@
 ### Opening the window
 - [SGN-WIN-001] "signup open" shall open the signup window, taking any number of signup tracks, none included, and optionally a close time. It is available only while the active season is in Waiting or in Ongoing.
   - [SGN-WIN-002] The tracks given are the ones each driver is asked a time for, and shall be kept with the window.
-  - [SGN-WIN-003] Tracks are given by their numbers in the league's list of tracks, separated by spaces or commas. An unknown one shall refuse the whole command, naming every unknown number and the range that is valid.
+  - [SGN-WIN-003] Tracks are given by their numbers in the league's list of tracks, separated by spaces or commas. An unknown one shall refuse the whole command, naming every unknown number and the range that is valid. A number given more than once shall refuse it too, naming the number.
   - [SGN-WIN-004] Where no track is given, no time shall be asked for, and drivers shall have no time sum to be seeded on.
 - [SGN-WIN-005] Opening the window shall move the season from Waiting to Signups, or from Ongoing to Ongoing, signups open.
 - [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant, as the core specification sets out. Every such fault shall be named at once, with the command that puts it right.
