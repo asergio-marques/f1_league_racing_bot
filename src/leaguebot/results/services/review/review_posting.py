@@ -427,13 +427,13 @@ def _put_right(
 ) -> str:
     """What puts a *picture* that went out as text right, by the job's own *remedy*: the sync
     command while the season is being raced, the round's amendment once it is pending completion
-    and the sync commands are refused (results spec, Detailed functionality specification for
-    standings). Where Discord refused the upload, or the connection failed it, the template is not
-    at fault: the picture is posted again with the same command. Otherwise it is worded by where
-    the fault lies, *source* (`picture_remedy`): the template to fix where the league's, or the
-    bot's fault or the converter's absence to be cleared first, the same command posting the
-    picture after. A job with `NO_REMEDY` says that nothing does, whoever's the fault, and that the
-    text stands, as the calendar's line does, with no word of where the fault lies."""
+    and the sync commands are refused [RES-MOD-052]. Where Discord refused the upload, or the
+    connection failed it, the template is not at fault: the picture is posted again with the same
+    command. Otherwise it is worded by where the fault lies, *source* (`picture_remedy`): the
+    template to fix where the league's, or the bot's fault or the converter's absence to be cleared
+    first, the same command posting the picture after. A job with `NO_REMEDY` says that nothing
+    does, whoever's the fault, and that the text stands, as the calendar's line does, with no word
+    of where the fault lies."""
     if remedy == NO_REMEDY:
         return nothing_puts_it_right(picture)
     if at_discord:
@@ -994,8 +994,7 @@ async def _post_session_results(
     is_sprint = str(await _round_format(ctx.db_path, row["round_id"])).upper() == "SPRINT"
     what = f"round {rnd['round_number']}'s {_session_name(row['session_type'])} results"
     if row["status"] == "CANCELLED":
-        # A cancelled session has no table: its line stands in its place (results spec, The three
-        # states of a round's results).
+        # A cancelled session has no table: its line stands in its place [RES-OUT-023].
         try:
             line = await produce_cancelled_session_line(
                 ctx.db_path, _sr_from_row(row), channel, rnd["round_number"], is_sprint,

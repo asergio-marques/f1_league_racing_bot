@@ -573,7 +573,7 @@ class _ConfigSelectView(LeagueView):
     reads it in each line. It is optional so that a view built without one still names its
     button; the lines then say nothing of the session.
 
-    **The first press chooses** (results spec, "Submitting round results"). It claims the
+    **The first press chooses** [RES-SUB-032]. It claims the
     choice (`selected`) before anything is awaited, so a later press — made while the first
     press's check or edit is still on its way, or on a client still showing the buttons — is
     refused by the view itself, seen by its presser alone, naming the configuration claimed, and
@@ -969,12 +969,11 @@ async def replace_round_results_on(
 
     The table posted for an old session is carried onto the new session of the same type, as the
     message it replaces: the posting then takes the old table down once the new one stands, so an
-    amended table replaces the original rather than standing beside it (results spec, Penalties
-    and appeals are settled in the submission channel). The message ids of an old session whose
-    type the resubmission does not enter are returned, each with the channel it was recorded as
-    posted in (None where none was), for the caller to take down; they are otherwise lost with
-    the old row. *now* is the time the new sessions are recorded as submitted at, the queue's
-    clock handed in by the swap."""
+    amended table replaces the original rather than standing beside it [RES-REV-058]. The message
+    ids of an old session whose type the resubmission does not enter are returned, each with the
+    channel it was recorded as posted in (None where none was), for the caller to take down; they
+    are otherwise lost with the old row. *now* is the time the new sessions are recorded as
+    submitted at, the queue's clock handed in by the swap."""
     earlier = {
         each["session_type"]: each
         for each in await (await db.execute(

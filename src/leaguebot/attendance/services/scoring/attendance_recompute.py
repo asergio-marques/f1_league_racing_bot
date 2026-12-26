@@ -147,7 +147,7 @@ async def recalculation_faults(
     only live divisions and keeps that reading. The approval of a points amendment asks with
     *cancelled_too* (owner, 2026-10-06, "Refuse at the press"): it recalculates and reposts
     the raced rounds of a division since cancelled too, so the channels of that division are
-    part of its question, and the results specification's "every division's" holds.
+    part of its question, as [RES-CHG-047] has it.
 
     **What each channel needs is the owner's to say** (attendance's `channel_needs` for its sheet,
     results' for the verdicts channel, where a sanction's picture goes), **and whether a channel
