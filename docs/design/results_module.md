@@ -513,7 +513,7 @@ round's lane and approved on the league lane:
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
   tied to it by a token: the clear leads to the approval question, not to the approval, as the
-  penalty review's does [RES-REV-112].
+  penalty review's does [RES-REV-113].
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
@@ -871,7 +871,7 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's
-[RES-REV-122, RES-AMD-058, RES-AMD-066], and the mechanism is the framework's
+[RES-REV-123, RES-AMD-058, RES-AMD-066], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is

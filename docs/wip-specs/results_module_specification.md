@@ -657,29 +657,30 @@
   - [RES-REV-105] It shall also name the round and the division, and say that the post-race penalty results are posted.
 - [RES-REV-106] "Add Correction" opens the form "Add Penalty" does, which takes and refuses the same values, no further action included.
   - [RES-REV-107] A correction adds to what the penalty review decided, and is how that is overturned: a penalty of seconds is taken back with a negative sanction.
-  - [RES-REV-108] An appeal shall be able to lift a disqualification given in the penalty review.
-- [RES-REV-109] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
-  - [RES-REV-110] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
-  - [RES-REV-111] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
-  - [RES-REV-112] Once confirmed, the corrections are cleared, and the approval message is posted after it.
-  - [RES-REV-113] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
-- [RES-REV-114] "Approve", on the prompt, shall approve at once the corrections staged.
-  - [RES-REV-115] It shall be unavailable while none is.
-- [RES-REV-116] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.
-  - [RES-REV-117] The results and standings shall be posted first, then the verdicts under a heading of their own, and the channel deleted last.
-- [RES-REV-118] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
-  - [RES-REV-119] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
-- [RES-REV-120] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
-- [RES-REV-121] The league manager shall be told at once that the approval is under way, with the number of its job. Its outcome shall read "Round 3's appeals are approved (Division 1): 1 correction applied. The round is final.", naming any job discarded.
-  - [RES-REV-122] The channel being deleted, and the reply with it, the outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by anything not done and the notices of the pictures.
-  - [RES-REV-123] A reply in a channel the approval has deleted shall not be updated, nor an error recorded for it.
-- [RES-REV-124] A control of the appeals review shall act only while the round awaits its appeal verdicts. A second approval pressed while the first is in hand shall be refused, corrections being applied once, and once an approval is under way or done every other control shall be refused, saying why, and stage nothing.
-- [RES-REV-125] Where its prompt cannot be posted once the penalties are approved, the round's lane shall stop at the post.
-  - [RES-REV-126] Where a league admin discards it, the reply to that approval, while it can still be updated, shall say that the reports are approved and that the appeals review could not be posted, the approval shall be recorded `Incomplete`, and the appeals review shall be opened again at once.
+  - [RES-REV-108] An appeal shall be able to lift a disqualification given in the penalty review, with "LIFT" as the sanction. The driver is ranked again as they were before it, any seconds they were given still counting, and the verdict says that it was lifted.
+    - [RES-REV-109] "LIFT" shall be refused in the penalty review, and for a driver with no such disqualification. One that came with the pasted results is corrected by amending the round.
+- [RES-REV-110] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
+  - [RES-REV-111] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
+  - [RES-REV-112] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
+  - [RES-REV-113] Once confirmed, the corrections are cleared, and the approval message is posted after it.
+  - [RES-REV-114] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
+- [RES-REV-115] "Approve", on the prompt, shall approve at once the corrections staged.
+  - [RES-REV-116] It shall be unavailable while none is.
+- [RES-REV-117] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.
+  - [RES-REV-118] The results and standings shall be posted first, then the verdicts under a heading of their own, and the channel deleted last.
+- [RES-REV-119] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
+  - [RES-REV-120] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
+- [RES-REV-121] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
+- [RES-REV-122] The league manager shall be told at once that the approval is under way, with the number of its job. Its outcome shall read "Round 3's appeals are approved (Division 1): 1 correction applied. The round is final.", naming any job discarded.
+  - [RES-REV-123] The channel being deleted, and the reply with it, the outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by anything not done and the notices of the pictures.
+  - [RES-REV-124] A reply in a channel the approval has deleted shall not be updated, nor an error recorded for it.
+- [RES-REV-125] A control of the appeals review shall act only while the round awaits its appeal verdicts. A second approval pressed while the first is in hand shall be refused, corrections being applied once, and once an approval is under way or done every other control shall be refused, saying why, and stage nothing.
+- [RES-REV-126] Where its prompt cannot be posted once the penalties are approved, the round's lane shall stop at the post.
+  - [RES-REV-127] Where a league admin discards it, the reply to that approval, while it can still be updated, shall say that the reports are approved and that the appeals review could not be posted, the approval shall be recorded `Incomplete`, and the appeals review shall be opened again at once.
 
 ### A control out of its time
-- [RES-REV-127] A control of the penalty review shall act only while the round awaits its report verdicts. Once they are approved, while a resubmission is collecting, or once a newer prompt has replaced the one pressed, a button or a form of it shall be refused, saying why, and change nothing.
-- [RES-REV-128] After a restart, every button of the prompt or approval message it left behind, of either review, shall be refused privately as "⛔ This is no longer in use. Nothing was changed.", and recorded. The message stands until the new prompt replaces it.
+- [RES-REV-128] A control of the penalty review shall act only while the round awaits its report verdicts. Once they are approved, while a resubmission is collecting, or once a newer prompt has replaced the one pressed, a button or a form of it shall be refused, saying why, and change nothing.
+- [RES-REV-129] After a restart, every button of the prompt or approval message it left behind, of either review, shall be refused privately as "⛔ This is no longer in use. Nothing was changed.", and recorded. The message stands until the new prompt replaces it.
 
 ## Verdicts
 - [RES-VER-001] Every penalty and every correction shall be announced in the division's verdicts channel, one verdict to each, and so shall every finding of no further action. The verdict is what tells a driver why their classification changed.
