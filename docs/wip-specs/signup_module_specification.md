@@ -75,7 +75,7 @@
 - [SGN-SET-010] Setting the signup channel shall set those permissions upon it.
   - [SGN-SET-011] They replace every permission set on the channel before, those set by hand included.
   - [SGN-SET-012] The bot's Mention @everyone, @here and All Roles there shall be kept where the bot held it, and never given where it did not.
-- [SGN-SET-013] Setting the league's base role shall set the permissions again, taking away those of the role it replaces, whether the module is on or off. While the module is off, a kept channel that another setting has since taken shall be left alone.
+- [SGN-SET-013] Setting the league's base role shall give the new role its permissions there and take away those of the role it replaces, leaving every other permission on the channel as it stands, whether the module is on or off. While the module is off, a kept channel that another setting has since taken shall be left alone.
 
 #### What the bot needs there
 - [SGN-SET-014] The bot needs, on the signup channel:
@@ -92,7 +92,7 @@
 - [SGN-SET-023] Where the league's server is not to hand, the command shall fail with nothing changed, the member being told to run it again.
 - [SGN-SET-024] The permissions shall be set after the channel is saved: the new channel's first, and the old channel's cleared last, so that a refusal on the new channel never leaves the old one already cleared.
   - [SGN-SET-025] Clearing the old channel removes every permission set on it, those set by hand included, so that it is as visible as its category or the server makes it.
-  - [SGN-SET-026] Where Discord refuses a permission on the new channel, that channel stays the signup channel, the old one is cleared all the same, and the command shall say which permissions could not be set, for the league to put right by hand.
+  - [SGN-SET-026] Where Discord refuses a permission on the new channel, that channel stays the signup channel, the old one is cleared all the same, and the command shall say that the permissions on it could not be set, and why, for the league to put right by hand.
   - [SGN-SET-027] Where the old channel's permissions cannot be cleared, the move stands, and the command shall name the old channel, to be put right by hand.
 - [SGN-SET-028] Where the configuration of the active season is confirmed and the signup channel is no longer on the server, the command shall be allowed all the same, to replace it, even while the queue is stopped.
 - [SGN-SET-029] Where signups are open when the channel is replaced, the "signups are open" message, with its Sign Up button, shall be posted in the new channel once its permissions are set.
@@ -139,7 +139,7 @@
 - [SGN-WIN-005] Opening the window shall move the season from Waiting to Signups, or from Ongoing to Ongoing, signups open.
 - [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant, as the core specification sets out. Every such fault shall be named at once, with the command that puts it right.
 - [SGN-WIN-007] Nor, those being in order, shall they be opened:
-  - [SGN-WIN-008] while signups are already open;
+  - [SGN-WIN-008] while signups are already open, which is judged before any of the above, and refused alone;
   - [SGN-WIN-009] while no time slot is configured;
   - [SGN-WIN-010] while the signup channel is no longer on the server;
   - [SGN-WIN-011] while the bot lacks View Channel or Send Messages on the signup channel, the refusal naming what it needs; or
@@ -212,7 +212,7 @@
   - [SGN-WIN-070] where signups were closed and opened again since it was asked;
   - [SGN-WIN-071] where a close time still to come has been set since, in the words of the command's own refusal; and
   - [SGN-WIN-072] where the season's end has come to be in hand, both when it is pressed and when the close comes to run.
-- [SGN-WIN-073] Once the window is closed, the reply shall state how many drivers were returned to Not Signed Up.
+- [SGN-WIN-073] Once the window is closed, the reply shall say so, and, where the close was confirmed, how many drivers were returned to Not Signed Up.
 
 #### Carrying out a close
 - [SGN-WIN-074] Every close is a change of the change queue. The window is recorded closed, and the season moved on, only as the "signups are closed" message is posted, so that a post Discord refuses stops the queue with signups still open.
@@ -222,12 +222,12 @@
   - [SGN-WIN-078] a channel that could not be locked, saying that the driver can still type in it until it deletes itself a day on, and that it may be deleted by hand sooner;
   - [SGN-WIN-079] a channel that could not be set for deletion, to be deleted by hand;
   - [SGN-WIN-080] the Sign Up button, where it could not be removed; and
-  - [SGN-WIN-081] the window itself, where it was not closed. The reply shall say that signups were not closed and that the command is to be run again, which closes them at once even where the close discarded was the automatic one, its close time having passed.
+  - [SGN-WIN-081] the window itself, where it was not closed. The reply shall say that signups were not closed and that the command is to be run again. That is not refused for the close time even where the close discarded was the automatic one, its close time having passed.
 - [SGN-WIN-082] A driver whom the close finds already moved on shall be left alone: neither counted, nor told, nor their channel held. That is no failure.
 - [SGN-WIN-083] A season whose end, or whose wind-down to Pending completion, is in hand on the queue closes the window itself, and no other close shall move it on. The bot's own close shall then be dropped as no longer due; where it has begun but not yet returned its drivers, it shall return none, close nothing and write no line.
   - [SGN-WIN-084] A wind-down counts only while the season is raced with every division finished or cancelled. One the bot asks for in case a division was the last, and drops when it was not, holds no close back.
 - [SGN-WIN-085] In a close made by a season's end:
-  - [SGN-WIN-086] a driver whose closing notice is discarded shall be named as returned but not told;
+  - [SGN-WIN-086] a driver whose closing notice is discarded shall be named, in the outcome of a completion, a cancellation or an abort, as having had their signup channel closed without its notice. Where every division is done, the log channel's record of the discard alone names it;
   - [SGN-WIN-087] discarding the "signups are closed" message drops that post alone, the outcome saying that the window was not recorded closed. Each driver returned shall still be told and their channel locked; and
   - [SGN-WIN-088] a "signups are closed" message that went out, but whose record of the window closed then failed and was discarded, shall stay, and "signup close" records the window closed; and
   - [SGN-WIN-089] a driver whose signup has ended and who has no signup channel left shall be passed over, and named in the outcome and in the log channel as having had none left to tell. So it is where a close cut off by a stop of the bot is finished.
@@ -243,7 +243,7 @@
   - [SGN-WIZ-065] a member who does not hold the league's base role, a league manager or a league admin included;
   - [SGN-WIZ-006] a driver whose signup is under way, or already approved;
   - [SGN-WIZ-007] a past account of a driver of the league, naming the driver's current account: a signup is made from the account the driver uses now;
-    - [SGN-WIZ-008] A league manager may make a past account current again with "driver reassign", which is refused while signups are open, as the core specification's "A driver's accounts" has it. The driver therefore signs up from their current account, and is moved to the other once the window has closed.
+    - [SGN-WIZ-008] A league manager may make a past account current again with "driver reassign", but not while signups are open, nor while either account has a signup in progress, as the core specification's "A driver's accounts" has it. The driver therefore signs up from their current account, and may be moved to the other once their signup is approved and the window has closed.
   - [SGN-WIZ-009] any driver, while signups are closed, or while a close of the window waits on the queue, saying that signups are closing;
   - [SGN-WIZ-010] any driver, where the bot may not create a channel, or the category the channel would stand in has no room for another; and
   - [SGN-WIZ-011] a real member, while test mode is on, saying that signups are closed while the server is in test mode.
@@ -252,9 +252,9 @@
 
 #### The driver's signup channel
 - [SGN-WIZ-014] The bot shall open a private channel for the signup, named "username-signup", visible only to the driver, to holders of the manager role and to holders of the league admin role.
-  - [SGN-WIZ-015] The username is written in lower case, with a hyphen in place of any character but a letter, a digit, an underscore or a hyphen.
+  - [SGN-WIZ-015] The username is written in lower case, with a hyphen in place of any character but a letter from a to z, a digit, an underscore or a hyphen.
   - [SGN-WIZ-016] The channel shall stand in the same category as the league's signup channel, or in none where that has none.
-- [SGN-WIZ-017] Holders of the manager role and of the league admin role may write in every driver's signup channel at any time.
+- [SGN-WIZ-017] Holders of the manager role and of the league admin role may write in every other driver's signup channel at any time.
 - [SGN-WIZ-018] A channel left by an earlier signup of the driver shall be deleted first, before the new one is made.
 - [SGN-WIZ-019] The channel is made when the league's queue reaches it. Where Discord refuses it all the same, the queue stops until it is retried or discarded.
   - [SGN-WIZ-020] Where it is discarded, the driver stays Not Signed Up and shall be told to press Sign Up again.
@@ -285,7 +285,7 @@
     - [SGN-WIZ-043] A time in any other form, such as `1:23:456` or `1:23.4`, shall be refused. It shall not be converted, padded or rounded.
     - [SGN-WIZ-044] Where an image is required, a time without one shall be refused.
       - [SGN-WIZ-045] The image shall be attached to the same message as the time, and the question shall say that one is needed.
-  - [SGN-WIZ-046] **Notes**, typed, of at most 50 characters, or none, by the "No Notes" button.
+  - [SGN-WIZ-046] **Notes**, typed, of at most 50 characters, or none, by the "No Notes" button or by typing "no notes".
 - [SGN-WIZ-047] Each question shall be headed with its number, counting only the questions the driver is asked, so that the numbers run without a gap. The picks of preferred teams share one number, and so do the times of the tracks.
 - [SGN-WIZ-048] The platform ID and the notes are free text. One holding a role mention, "@everyone" or "@here", in any case, shall be refused, saying why. An emoji or markup in them shall be kept, the answers being shown only as text.
 - [SGN-WIZ-049] A message typed at the availability or the preferred teammate question shall be refused, asking for a pick.
@@ -305,7 +305,7 @@
 - [SGN-WIZ-060] A question answered, by button or by typing, shall keep only its Cancel Signup button, its other buttons and its menu being taken down once the answer is taken.
 - [SGN-WIZ-061] Where Discord refuses to take buttons down, on a question, a replaced review panel, a correction's choices or a signup that has ended, or to read the channel back to find them, the driver's lane shall not stop for it. The answer, the panel, the question asked again and the ending stand, one line in the log channel records the refusal, and a press of a button so left shall be refused. Any other fault still stops the lane.
 - [SGN-WIZ-062] A step of a driver's answers that Discord refuses shall stop that driver's lane alone, until it is retried or, where it may be, discarded. No other driver's signup, and no change of the league's, waits on it.
-- [SGN-WIZ-063] A change of the driver's status, and the sending of the signup for review, are the league's queue's. The driver sees only the mark on their message until it has reached them.
+- [SGN-WIZ-063] A change of the driver's status, and the sending of the signup for review, are the league's queue's. The driver sees only the mark on their message, or, where a button gave the last answer, that it was taken, until it has reached them.
 - [SGN-WIZ-064] These steps shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup.
 
 ## Reviewing a signup
@@ -324,7 +324,7 @@
 - [SGN-REV-011] It shall be posted whatever the league's configuration and the driver's answers. One too long for one message shall be posted in parts, with its buttons on the last.
 - [SGN-REV-012] Where the driver withdraws while the panel still waits to be posted, it shall be dropped.
 - [SGN-REV-013] A panel posted afresh, once a correction is submitted or its five minutes lapse, replaces the earlier one. The earlier panel's buttons, and any correction choices still showing, shall be taken down as the fresh one is posted.
-- [SGN-REV-014] Only the panel last posted for a signup acts. A press on an earlier one, still standing only where Discord refused to take its buttons down, shall be refused and recorded, saying that the panel has been replaced by a newer one below and that nothing was changed.
+- [SGN-REV-014] Only the panel last posted for a signup acts. A press on an earlier one, still standing only where Discord refused to take its buttons down, shall be refused and recorded, saying that the panel has been replaced by a newer one below and that nothing was changed. Where the signup is not awaiting review at that moment, the refusal is that of a signup already actioned.
   - [SGN-REV-015] The same holds for a reason typed, or an approval asked for, from a panel replaced before the change came up to run.
   - [SGN-REV-016] It holds too for a panel left in the channel of an earlier signup, once the driver has signed up again in another channel, even before the new signup's panel is posted.
 
@@ -371,7 +371,7 @@
 - [SGN-END-001] A signup under way ends without being approved when the driver withdraws, when it lapses, when a league manager rejects or cancels it, when the driver leaves the server, when its channel is deleted, or when the window or the season closes under it. The driver shall then be Not Signed Up.
   - [SGN-END-002] A driver so left without the former-driver flag is pending deletion, as the core specification's "Leaving the league" sets out, and is not deleted at once.
 - [SGN-END-003] A signup shall be ended once, however many endings of it are asked for. An ending asked for while a different one of the same driver waits shall be judged when its turn comes: carried out where the signup is still under way, and otherwise refused, saying that it has ended, has moved on, or that the driver has none in progress. Only the same ending, asked for again while the first waits, shall be refused as a repeat.
-- [SGN-END-004] A signup shall be marked as ended in the same save as the change of the driver's state, whatever ended it, approval included, so that no driver whose signup has ended is ever told that it lapsed.
+- [SGN-END-004] No driver whose signup has ended, by approval included, shall ever be told that it lapsed.
 
 ### Withdrawing
 - [SGN-END-005] A Cancel Signup button shall be at hand to the driver throughout, on every question and while the signup is reviewed or corrected. It ends the signup.
@@ -401,7 +401,7 @@
 - [SGN-END-025] Where the driver's signup channel is gone, the signup ends and nothing is posted.
 
 ### Leaving the server
-- [SGN-END-026] A driver who leaves the server while their signup is under way shall have it ended and their channel deleted, with no notice and no hold, as soon as the queue reaches it. A stopped queue leaves the channel standing until it clears.
+- [SGN-END-026] A driver who leaves the server while their signup is under way shall have it ended and their channel deleted, with no notice and no hold, as soon as the queue reaches it. A stopped queue leaves the channel standing until it clears. Where Discord refuses that deletion, the league's queue stops until it is retried or discarded.
   - [SGN-END-027] That holds in all four states, Awaiting Correction Parameter included.
 - [SGN-END-028] An Unassigned or Assigned driver who leaves keeps their state and their seats, and this module does nothing but record it.
 - [SGN-END-029] Where a member leaves before their signup channel is made, their request shall be dropped.
@@ -423,7 +423,7 @@
   - [SGN-END-041] This is so after an approval and a withdrawal as after any other ending, and the notice shall say that the channel will be deleted in 24 hours.
 - [SGN-END-042] Where Discord refuses the notice, the channel shall be neither locked nor set for deletion until the notice is retried or discarded.
   - [SGN-END-043] It stops the driver's own lane where a withdrawal, an approval, a rejection or a league manager's cancellation asked for it, and the league's queue where a close of the window, a lapse or a season's end did.
-  - [SGN-END-044] A notice discarded leaves the channel locked and set for deletion without it, and shall be named in the outcome.
+  - [SGN-END-044] A notice discarded leaves the channel locked and set for deletion without it, and shall be named in the log channel, and in the outcome too where a close of the window or a season's completion, cancellation or abort asked for it.
 - [SGN-END-045] As the channel is locked, every button and menu the bot left in it shall be taken down: Cancel Signup, the review panel's and a correction's choices.
 - [SGN-END-046] The deletion runs on the driver's own lane. Where Discord refuses it, that lane alone stops, the channel standing until it is retried or discarded.
 - [SGN-END-047] A held channel shall follow the driver to a new account, as the core specification's "A driver's accounts" has it.
@@ -443,8 +443,11 @@
 | Leaves the server | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Recorded only |
 | Their signup channel is deleted | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Nothing |
 | The window closes | Nothing | Signup ends | Nothing | Nothing | Nothing | Nothing |
-| The season ends | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
+| Every division is done | Nothing | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, unless holding a confirmed placement |
+| The season ends | Nothing, before the driver pass | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
 | The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
+
+- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already, as the core specification's "The life of a season" has it.
 
 ## Unsettled signups
 
@@ -520,7 +523,9 @@
 - [SGN-LOG-014] A signup ended because its channel was gone shall be recorded, naming the driver and the channel, saying that they may press Sign Up again while signups are open, and whether the channel was gone when the review panel was due, was deleted, or was found deleted when the bot restarted.
 - [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in.
 - [SGN-LOG-016] The line of a rejection, of a request for changes and of a cancellation shall give the reason. That of an approval shall give the nationality it changed.
-- [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned and each step that failed. It shall be written only where a window was actually closed.
+- [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned. Nothing shall be written where there was no window to close.
+  - [SGN-LOG-028] A close at its close time or at a restart shall name in that line each step that was not done, and where the window itself was not closed shall say that the close is incomplete.
+  - [SGN-LOG-029] At a season's end, or when every division is done, what was not done shall be named in the record of that end.
   - [SGN-LOG-018] The line of the module's switching off shall likewise give the drivers returned.
 - [SGN-LOG-019] Buttons that Discord refuses to take down shall be recorded in one line, naming the driver's channel, saying that they could not all be removed and that a press of one is refused. A message found already gone is recorded in a line of its own.
 
