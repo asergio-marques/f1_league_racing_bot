@@ -7,7 +7,7 @@ fails, and the constraints a later reader might tune away. Every path is under `
 unless it says otherwise.
 
 It cites the rules it rests on rather than restating them, and is corrected at close-out where it
-and the code part (CLAUDE.md, the `docs/design/` row): what binds every module is
+disagrees with the code (CLAUDE.md, the `docs/design/` row): what binds every module is
 `architecture.md`'s, core's side of a seam is `core.md`'s, and what a league sees is the image
 module specification's (`docs/wip-specs/image_module_specification.md`), cited by its rules' IDs.
 
@@ -200,8 +200,37 @@ operation, each mandatory or optional. A collection's members are counted from t
 declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
 applies three layers in order (`image_validity_service`): the template resolves and parses (Layer 1,
 for all sixteen), it carries every mandatory field (Layer 2), and every bounded field can be laid
-out (Layer 3), stopping at the first that fails and stating the depth it reached. The fill then
-works through the six operations the constitution allows and no others (`svg_fill`).
+out (Layer 3), stopping at the first that fails and stating the depth it reached. Each layer assumes
+the one before. A fourth, a trial render, has its name (`LAYER_TRIAL_RENDER`) and is not built. The
+fill then works through its operations: text, picture, recolour, the removal of a group, the crop
+down the page and the crop across it, and the fitting of a text (`svg_fill`).
+
+One catalogue is read by the check and by the fill alike, so a template that passes cannot fail for a
+field the check never asked of it. Image types whose fields are the same share a template, and types
+whose fields differ are split, so that no template is asked for a field its picture has no use for.
+
+Rows, columns and seats are addressed by ordinal, so that one template serves any league.
+*Rejected:* blocks keyed by a team's or a driver's name, which would tie a template to one league's
+line-up; and a capacity fixed by the data, which would leave a manager unable to tell what a template
+holds until a drawing failed. What a type must hold at the least is a constant of the game (the
+sessions of a weekend and the slots of a session, `_weather_floors`), never a league's figure.
+
+A colour the bot applies to an element is written inline, because an inline style beats a class of
+the template's own. A tier's colours go in before the fill, so that a colour the data gives a field,
+a podium's plate say, stands over the tier's.
+
+No shape is laid down in figures but the circuit map's, and no template is compared with another: a
+picture's shape is its template author's, and the artwork is held to the template it is drawn in.
+
+A text is measured by the bot, because the rasteriser reports nothing of a text that runs past its
+place, and the measure errs towards finding a text too wide, a text made slightly too small being
+readable where one that overflows is not (`font_metrics`). *Rejected:* cutting a text to fit, which
+draws a value that is wrong rather than one that is small.
+
+Artwork is looked for in the league's folder and then in the packaged one, so that an update of the
+bot changes no file of a league's. A class whose members the bot knows beforehand (markers, weather,
+tyres) ships whole; one only a league can fill (teams, drivers, circuits) ships a fallback, one to
+each class because each is drawn in a slot of its own shape.
 
 A field a catalogue declares optional and valueless, `round_<z>_cancelled` on the three grids'
 headings as on the calendar's rows, is kept or removed by the fill and never given a value; a
@@ -371,6 +400,14 @@ from `KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one
 fell back", for a fallback and the bot's own artwork alike, which would state a fallback where the
 bot's own artwork was drawn [IMG-ART-013].
 
+The new picture is posted before the old is deleted, so that a refused post leaves the league the old
+one. No picture is kept for a retry, which posts the text: a kept file would have to outlive its
+job and could be stale by the time it went out.
+
+Whether a graphic is static, drawn once and never again as the data changes, is declared by its
+author, and nothing can check the declaration. Adding a field to a static type means looking at the
+declaration again.
+
 ---
 
 ## How modules and core fit together
@@ -394,7 +431,9 @@ Attendance hands in a check-in call's deadline. Both grids' `RoundHeading` carry
 their round is cancelled, which results and attendance read from core's round status and hand in;
 image keeps or removes the heading's overlay by it and decides nothing else of what a cancellation
 means. A cancellation's repost of a standings picture or a sheet is the owning module's posting,
-which image only draws. The attendance
+which image only draws. What a template can hold is a ceiling image reports and never one it decides
+for the league, and dates and times are written in one place (`date_formatting`), so that no two
+pictures write them differently. The attendance
 sheet's rows are drawn in the order attendance hands them: the sheet's own order is attendance's
 (the attendance specification, "Updating attendance sheets"), and the picture adds none of its own
 (`attendance_drawing.resolve_drawing`). A resolution kept
@@ -616,6 +655,13 @@ where a caller asks afresh: the switch-on's reply and the previews.
 
 Each of these is held by the docstring named, and pinned by a test where one is named there.
 
+- **A drawing's links are checked by the bot and written absolute or embedded**: Inkscape says
+  nothing of a link that leads nowhere, and resolves a relative one against the drawing's own
+  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring).
+- **A picture is judged as PNG, never as SVG in a browser**, which flows text and substitutes fonts
+  as the rasteriser does not.
+- **What a league chose to leave out raises no notice**, a notice being for what somebody could put
+  right (Principle XIV.4).
 - **`DeclaredNames` is never rewrapped in a plain set** on its way down the member loops: that
   silently restores the quadratic scan (`DeclaredNames`,
   `test_a_template_s_names_are_indexed_once_per_enumeration`).
