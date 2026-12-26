@@ -359,7 +359,7 @@ posted instead, is the specification's [WTH-MYS-012, WTH-MYS-013, WTH-MYS-014]. 
 given by a `rerun_phase` job of phase 0, planned after any invalidation notice, so that its post
 takes that one down.
 
-**The invalidation notice is a standing post** [WTH-AMD-029, WTH-AMD-030]. `round_armed` plans it
+**The invalidation notice is a standing post** [WTH-AMD-032, WTH-AMD-033]. `round_armed` plans it
 where a forecast was withdrawn, or where an earlier notice stands with no forecast beside it and
 this amendment changed something. A record of a phase no longer drawn, left by a discarded deletion,
 is no forecast beside it, and a mystery round that stays one and whose own notice is posted is
@@ -503,7 +503,7 @@ superseded by the next phase's, and deleted through the same handler (`delete_st
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
 mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
 notice carrying the division's role mention and always text, as the weather specification has it
-[WTH-AMD-026, WTH-AMD-027]. Two posts are notices, sent through the notice handler (`send_notice`,
+[WTH-AMD-029, WTH-AMD-030]. Two posts are notices, sent through the notice handler (`send_notice`,
 the cancellation note through core's `post_cancellation_notice`), both silent and mentioning nobody.
 The first is the note that a round, division or season was called off (`cancellation_notice`), as
 [WTH-CAN-001] has it. The second is the switch-off's note that the division's forecasts are
@@ -576,7 +576,7 @@ reads its own horizons, on the save's connection in a save and through its own r
 and answers an `AmendmentPart`: the two refusals for a forecast already drawn, its note,
 `withdrawn`, and `weather_windows`. It reads its horizons back from what core keeps
 (`windows_kept`), reading them afresh where it finds none, so an amendment stopped across an update
-raises nothing. What the note names is the weather specification's [WTH-AMD-016].
+raises nothing. What the note names is the weather specification's [WTH-AMD-018].
 
 When the round is armed again, weather answers `round_armed` with its steps and its forecast leads,
 leaving out the phases the amendment draws at once, whose timer, having no lateness limit, would
