@@ -138,7 +138,7 @@
   - [ATT-SET-027] A cancelled division shall be left as it stands.
   - [ATT-SET-028] Each division recalculated shall have its sheet posted again for its latest such round, and the sanctions then owed applied and announced, as after a sync.
   - [ATT-SET-029] A driver the new value takes to a limit at an earlier round shall be sanctioned once, at the latest round, save as [ATT-SAN-017] has it. A sanction already applied shall never be undone by a lowered penalty.
-  - [ATT-SET-030] Its sanction announcements shall stand beneath a heading as the sync's do, as [ATT-SYN-014] has it.
+  - [ATT-SET-030] Its sanction announcements shall stand beneath a heading as the sync's do, as [ATT-SYN-015] has it.
 - [ATT-SET-031] The change shall be refused, nothing being changed, wherever the sync of a division it recalculates would be refused: while an amendment of a round's results is open in it, or where a channel the recalculation posts to cannot be used.
 - [ATT-SET-032] Its sanction announcements, lineups and sheets shall stop the queue where Discord refuses them, as the sync's do.
 - [ATT-SET-033] The reply shall say that the attendance was recalculated, naming the divisions, and shall report the sanctions applied and not applied as the sync does.
@@ -684,23 +684,24 @@
   - [ATT-SYN-003] where the module is off;
   - [ATT-SYN-004] where the season is not in one of the three ongoing stages;
   - [ATT-SYN-005] where the division or the round is not found;
-  - [ATT-SYN-006] while a round of the division has an amendment of its results open, naming that round and its channel;
-  - [ATT-SYN-007] where the round's penalties have not been approved; and
-  - [ATT-SYN-008] where, in any division of the season not cancelled, a channel a recalculation may post to cannot be used: an attendance channel or, while a limit is on, a verdicts channel no longer on the server, or lacking a permission the bot needs there. A channel not set at all shall not refuse it.
-- [ATT-SYN-009] It shall be a change on the queue: acknowledged at once, naming what it does, and the acknowledgement updated with its reply.
-- [ATT-SYN-010] It shall recalculate, from their results, every round of the division from the one given onwards whose penalties have been approved, and apply the sanctions owed, in one save that lands whole or not at all.
-  - [ATT-SYN-011] Rounds before the one given shall be left alone.
-  - [ATT-SYN-012] The sanctions shall be judged as [ATT-SAN-010] has it. A sync given the division's last round applies none.
-- [ATT-SYN-013] It shall then post, each a job of its own: the heading over the sanctions applied; the announcement of each; each lineup a sanction touched; the sheet of the latest of those rounds; and the sheet of each other division a sack reached.
-  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel.
-  - [ATT-SYN-015] Any of them that Discord refuses shall stop the queue.
-  - [ATT-SYN-016] Once the save is made, a stop, a restart or a Retry shall finish the posts and never repeat the save.
-- [ATT-SYN-017] It shall be safe to run again: a sanction already applied shall be neither applied nor announced a second time.
-- [ATT-SYN-018] A sanction that cannot be applied shall be named, and shall stop neither the others, nor the recalculation, nor the queue.
-  - [ATT-SYN-019] One whose roles Discord refuses to change stays applied, and shall be announced. The reply and the log entry shall name the driver, with the roles still to take from them and to give them by hand, and the entry shall read "Incomplete".
-- [ATT-SYN-020] The reply shall say that the attendance was recalculated, naming the division and the round, and shall list the sanctions applied, or say that none was owed, and any still not applied, each with its reason.
-- [ATT-SYN-021] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
-- [ATT-SYN-022] Where a league admin discards any of its posts, or the deletion of a sheet replaced, the reply and the log entry shall name each and what is to be done about it, and the entry shall read "Incomplete".
+  - [ATT-SYN-006] where the division has been cancelled;
+  - [ATT-SYN-007] while a round of the division has an amendment of its results open, naming that round and its channel;
+  - [ATT-SYN-008] where the round's penalties have not been approved; and
+  - [ATT-SYN-009] where, in any division of the season not cancelled, a channel a recalculation may post to cannot be used: an attendance channel or, while a limit is on, a verdicts channel no longer on the server, or lacking a permission the bot needs there. A channel not set at all shall not refuse it.
+- [ATT-SYN-010] It shall be a change on the queue: acknowledged at once, naming what it does, and the acknowledgement updated with its reply.
+- [ATT-SYN-011] It shall recalculate, from their results, every round of the division from the one given onwards whose penalties have been approved, and apply the sanctions owed, in one save that lands whole or not at all.
+  - [ATT-SYN-012] Rounds before the one given shall be left alone.
+  - [ATT-SYN-013] The sanctions shall be judged as [ATT-SAN-010] has it. A sync given the division's last round applies none.
+- [ATT-SYN-014] It shall then post, each a job of its own: the heading over the sanctions applied; the announcement of each; each lineup a sanction touched; the sheet of the latest of those rounds; and the sheet of each other division a sack reached.
+  - [ATT-SYN-015] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel.
+  - [ATT-SYN-016] Any of them that Discord refuses shall stop the queue.
+  - [ATT-SYN-017] Once the save is made, a stop, a restart or a Retry shall finish the posts and never repeat the save.
+- [ATT-SYN-018] It shall be safe to run again: a sanction already applied shall be neither applied nor announced a second time.
+- [ATT-SYN-019] A sanction that cannot be applied shall be named, and shall stop neither the others, nor the recalculation, nor the queue.
+  - [ATT-SYN-020] One whose roles Discord refuses to change stays applied, and shall be announced. The reply and the log entry shall name the driver, with the roles still to take from them and to give them by hand, and the entry shall read "Incomplete".
+- [ATT-SYN-021] The reply shall say that the attendance was recalculated, naming the division and the round, and shall list the sanctions applied, or say that none was owed, and any still not applied, each with its reason.
+- [ATT-SYN-022] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
+- [ATT-SYN-023] Where a league admin discards any of its posts, or the deletion of a sheet replaced, the reply and the log entry shall name each and what is to be done about it, and the entry shall read "Incomplete".
 
 ## What is recorded
 - [ATT-LOG-001] What is recorded, and in what words, is the core specification's "The record of what changed" to say. This section says what the module's own acts leave behind. An audit entry gives who made the change and, where a value changed, the old value and the new.
@@ -722,7 +723,7 @@
 | A pardon is staged | naming the driver, the round, the kind and the justification | no |
 | A staged pardon is removed | naming the driver and the kind | no |
 | A sanction is applied | naming the driver, the total and the limit | yes, as the move or the sack it is |
-| "attendance sync" | as [ATT-SYN-021] has it | for each sanction |
+| "attendance sync" | as [ATT-SYN-022] has it | for each sanction |
 | A total is set at a return | beneath the line of the placement | yes |
 
 - [ATT-LOG-002] The withdrawal of the calls shall be written to the log channel as the outcome "Check-in calls withdrawn" of the command the league admin ran, the attendance module's own or the results module's that took it with it. Beneath it shall stand the check-in of each call withdrawn: every driver, grouped by answer, and the reserves placed.
