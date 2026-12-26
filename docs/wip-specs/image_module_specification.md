@@ -227,11 +227,20 @@
 
 ### What each shows
 - [IMG-REP-003] "images config view" shall show the whole of it:
+  - [IMG-REP-004] whether Inkscape is found;
+  - [IMG-REP-005] the template folder and each of the sixteen templates, with its file and what is at fault in it;
+  - [IMG-REP-006] the folder of each class of artwork, and whether it can be read;
+  - [IMG-REP-007] the time zone, the clock, the date format, the colour of the fastest lap, the settings of driver portraits and the nationality switch;
   - [IMG-REP-008] whether per-tier colours are on, and the colours set, by division; and
+  - [IMG-REP-009] the nine outputs.
 - [IMG-REP-010] Each review shall state, under its image section:
+  - [IMG-REP-011] that Inkscape is absent, where it is;
   - [IMG-REP-012] the nine outputs;
+  - [IMG-REP-013] how many of the sixteen templates can be used, and each of the others with its fault and what to do about it, those that stand in the way of the confirmation apart from those that do not;
+  - [IMG-REP-014] the folder of each class of artwork, and whether it can be read; and
   - [IMG-REP-015] the settings of driver portraits and the nationality switch, in the words "images config view" uses.
 - [IMG-REP-016] While the module is off, each review shall state the nationality switch alone there.
+- [IMG-REP-017] Where the section cannot be read the review shall say so in its place, and go on with the rest.
 
 ### How an output is shown
 - [IMG-REP-018] Each output shall be shown as on (✅), as off (❌) or as on and at fault (⚠️).
@@ -247,6 +256,7 @@
   - [IMG-REP-026] a missing tier colour, as IMG-COL-011 has it; and
   - [IMG-REP-027] settings of driver portraits under which none would ever be fetched.
 - [IMG-REP-028] A template at fault that only outputs switched off draw shall be shown as a warning and withhold nothing.
+- [IMG-REP-029] A missing folder of artwork shall be shown as a warning and withhold nothing.
 - [IMG-REP-030] Whatever needs the data of a division shall be judged by the placements review alone, as each picture's own section and IMG-PLR-001 have it.
 - [IMG-REP-031] The review and the confirmation shall each name every fault, and the confirmation shall be refused before anything of the season is saved.
 
