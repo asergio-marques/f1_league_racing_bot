@@ -214,7 +214,7 @@ writer stores is handed in, from the queue's clock (`now=lambda: bot.change_queu
 ### The copies kept as history
 
 `season_signup_config` and the tracks and close time on each `signup_windows` row are copies the
-specification requires kept with the season, so that a signup kept stays readable [SGN-DAT-005];
+specification requires kept with the season, so that a signup kept stays readable [SGN-DAT-005, SGN-DAT-017];
 `signup_windows.opened_at` and `signup_records.window_id` are kept for its rule that
 a signup belongs to the window it came through [SGN-DAT-001]. No code of the bot reads them back
 (`get_season_config` and `get_windows` are called by tests alone, and nothing outside the record's

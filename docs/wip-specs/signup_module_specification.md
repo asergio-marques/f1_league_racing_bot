@@ -72,7 +72,7 @@
 - [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands.
 - [SGN-SET-007] While the module is on, the signup channel shall be visible only to the bot and to holders of the base role, the manager role and the league admin role.
   - [SGN-SET-008] Holders of the base role shall be able to press the buttons there. No other interaction shall be possible to them in the channel: no message, thread, reaction or slash command.
-  - [SGN-SET-009] Holders of the manager role and of the league admin role shall be able to send messages there.
+  - [SGN-SET-009] Holders of the manager role and of the league admin role shall be able to send messages there, and shall keep whatever else they can do there, whether or not they hold the base role too.
 - [SGN-SET-010] Setting the signup channel shall set those permissions upon it.
   - [SGN-SET-011] They replace every permission set on the channel before, those set by hand included.
   - [SGN-SET-012] The bot's Mention @everyone, @here and All Roles there shall be kept where the bot held it, and never given where it did not.
@@ -303,7 +303,7 @@
 - [SGN-WIZ-051] A driver shall be able to type in their signup channel only while a question answered by typing stands. Typing shall be taken away while one answered by buttons or a menu alone stands — the platform, the availability, the driver type, the preferred teams and the preferred teammate — and whenever the wizard is unengaged.
 - [SGN-WIZ-052] The wizard shall ignore a message by anyone but the driver.
 - [SGN-WIZ-053] A typed answer shall be marked at once as seen, and judged and answered on its turn on the driver's lane. The next question, or the refusal, follows when that lane reaches it.
-- [SGN-WIZ-054] An answer refused shall be told why, and shall leave its question standing, to be answered again.
+- [SGN-WIZ-054] An answer refused shall be told why, and shall leave its question standing, to be answered again, save where the driver's 24 hours have run out, as set out under Lapsing.
   - [SGN-WIZ-055] It shall not start the driver's 24 hours again.
   - [SGN-WIZ-056] A refusal quoting a wrong answer shall quote only so much of it as fits one message.
 - [SGN-WIZ-057] An answer typed while an earlier one waits its turn shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken. Where Discord refuses the note or the deletion, it is not tried again, and no lane stops for it.
@@ -314,7 +314,7 @@
 - [SGN-WIZ-061] Where Discord refuses to take buttons down, on a question, a replaced review panel, a correction's choices or a signup that has ended, or to read the channel back to find them, the driver's lane shall not stop for it. The answer, the panel, the question asked again and the ending stand, one line in the log channel records the refusal, and a press of a button so left shall be refused. Any other fault still stops the lane.
 - [SGN-WIZ-062] A step of a driver's answers that Discord refuses shall stop that driver's lane alone, until it is retried or, where it may be, discarded. No other driver's signup, and no change of the league's, waits on it.
 - [SGN-WIZ-063] A change of the driver's status, and the sending of the signup for review, are the league's queue's. The driver sees only the mark on their message, or, where a button gave the last answer, that it was taken, until it has reached them.
-- [SGN-WIZ-064] These steps shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup. Two of them are excepted, as follows.
+- [SGN-WIZ-064] These steps, save the two below, shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup.
   - [SGN-WIZ-067] Setting the first 24 hours of a new signup may be discarded. The log channel shall then say that the signup will not lapse until the driver gives a valid answer or the bot restarts, and that "signup cancel" ends it, and the driver shall be told likewise that it will not lapse meanwhile.
   - [SGN-WIZ-068] Ending the signup of a driver who has left the server may be discarded. The log channel shall then say that the signup is still open, and that it is ended by rejecting it on its review panel, where it awaits review, or by deleting the driver's signup channel.
 
@@ -505,16 +505,16 @@
 - [SGN-DAT-002] Every signup that reached Pending Admin Approval shall be kept, whatever became of it: approved, rejected when reviewed or afterwards, withdrawn, or cancelled. One abandoned, or lapsed, before it was submitted shall not be.
 - [SGN-DAT-003] A driver who signs up more than once in a season shall keep every signup, one record to each.
 - [SGN-DAT-004] The signups of a driver deleted by the driver pass shall stay with the season, under the driver's Discord account.
-- [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, and the time slots as they stood when signups first opened, so that a signup kept remains readable.
+- [SGN-DAT-005] The season's signup configuration shall be kept with the season, so that a signup kept remains readable: its time type and whether an image was required as they stood when the configuration was confirmed, and its time slots as they stood when signups first opened.
   - [SGN-DAT-006] It is kept only where the module was on when the configuration was confirmed.
   - [SGN-DAT-007] Whether the season asked a nationality is kept by the image module, whether or not this module is on.
-- [SGN-DAT-017] Each window's signup tracks and close time shall be kept with the window, to the same end.
+- [SGN-DAT-017] Each window's signup tracks and close time shall be kept with the window, so that a signup kept remains readable.
 - [SGN-DAT-008] The signups of a season aborted, or cancelled before it was raced, shall be deleted with it.
 - [SGN-DAT-009] A signup shall keep the Discord account it was made from, and belongs to the driver whichever of their accounts that is.
   - [SGN-DAT-010] The username and display name recorded with it shall stay as they were when the driver's current account changes.
 
 ### Which signup stands for a driver
-- [SGN-DAT-011] Where a driver holds more than one signup to a season, under one account or several, their signup to it is the most recent approved one, or the most recent of all where none was approved. The listing of unsettled signups is the exception, as set out there.
+- [SGN-DAT-011] Where a driver holds more than one signup to a season, under one account or several, their signup to it is the most recent approved one, or the most recent of all where none was approved. The list of unsettled signups and its export are the exception, as set out under The list.
 - [SGN-DAT-012] A signup is approved when a league manager approves it, and ceases to be when the approved driver is turned down.
   - [SGN-DAT-013] That is, by "driver reject" or by a season winding down. A driver who is sacked keeps an approved signup.
 - [SGN-DAT-014] Wherever the bot names a driver from their signup, it shall read their signup to the season concerned, in the graphics of a season and in the notice that a driver has left the server alike.
@@ -527,7 +527,7 @@
 - [SGN-LOG-003] Every answer given by a wizard's button or menu — the platform, the availability, the driver type, each preferred team, the preferred teammate, and "No Preference" to either — shall be recorded with the answer, one line to each press or pick. A press that submits the signup or a correction records only that.
 - [SGN-LOG-004] A typed answer shall be recorded only where it is refused, the line saying that the signup was submitted being the record of what was typed.
 - [SGN-LOG-005] A refused press of a wizard's button, use of its menu or pick of a teammate, and a refused press of a review button or of a correction's choice, shall be recorded.
-- [SGN-LOG-006] Pressing Reject or Request Changes shall be recorded, and so shall the lapse of the reason asked for.
+- [SGN-LOG-006] Pressing Reject or Request Changes shall be recorded, and so shall the lapse of the reason asked for, and the refusal of one that is too long.
 - [SGN-LOG-007] The choice of the answer to be corrected shall be recorded, naming the league manager, the driver and the answer.
 - [SGN-LOG-008] The lapse of that choice shall be recorded, naming the league manager who asked for the changes and the driver, and saying which of these followed:
   - [SGN-LOG-009] the driver is back awaiting review, with a fresh review panel in their channel;
@@ -572,10 +572,10 @@
 - [SGN-TST-001] A driver created by test mode signs up as any driver does, through a window opened as any other.
 - [SGN-TST-025] "signup start", a league admin's command that exists only while test mode is on, shall do for a driver created by test mode what the Sign Up button does for a member, naming the driver by mention.
   - [SGN-TST-002] It shall be refused for a real driver, while test mode is off, while signups are closed, and for a driver whose signup is under way or approved, the first and the last two naming the driver.
-- [SGN-TST-003] Its signup channel shall be named from its test name, and be visible only to holders of the manager role and of the league admin role.
+- [SGN-TST-003] The signup channel of a driver created by test mode shall be named from its test name, and be visible only to holders of the manager role and of the league admin role.
 - [SGN-TST-004] Wherever a signup names such a driver — its channel, its welcome, the review panel, a correction's prompts, its notices, the log channel, the queue's lines and the replies to whoever acted — it shall use the test name, never a mention.
   - [SGN-TST-005] Its test name stands for both its Discord username and its display name.
-- [SGN-TST-026] What a league admin does for such a driver in its signup shall be recorded, and told to whoever acted, as done by that league admin.
+- [SGN-TST-026] Wherever what a league admin does for such a driver in its signup is told or recorded, in the driver's signup channel included, that league admin shall be named as the one who acted.
 - [SGN-TST-006] While test mode is on, any league admin may type its answers, press its buttons and use its menus, each answer being the driver's own.
   - [SGN-TST-007] Its preferred teammate is typed, the driver being no member of the server, with the same "No Preference" button, and is held to the rule on free text.
   - [SGN-TST-008] Its availability is picked from the same menu as any driver's.
