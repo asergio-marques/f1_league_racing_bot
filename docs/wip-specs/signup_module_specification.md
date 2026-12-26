@@ -134,27 +134,37 @@
 ### Opening the window
 - [SGN-WIN-001] "signup open" shall open the signup window, taking any number of signup tracks, none included, and optionally a close time. It is available only while the active season is in Waiting or in Ongoing.
   - [SGN-WIN-002] The tracks given are the ones each driver is asked a time for, and shall be kept with the window.
+  - [SGN-WIN-003] Tracks are given by their numbers in the league's list of tracks, separated by spaces or commas. An unknown one shall refuse the whole command, naming every unknown number and the range that is valid.
   - [SGN-WIN-004] Where no track is given, no time shall be asked for, and drivers shall have no time sum to be seeded on.
 - [SGN-WIN-005] Opening the window shall move the season from Waiting to Signups, or from Ongoing to Ongoing, signups open.
 - [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant, as the core specification sets out. Every such fault shall be named at once, with the command that puts it right.
 - [SGN-WIN-007] Nor, those being in order, shall they be opened:
+  - [SGN-WIN-008] while signups are already open;
   - [SGN-WIN-009] while no time slot is configured;
+  - [SGN-WIN-010] while the signup channel is no longer on the server;
   - [SGN-WIN-011] while the bot lacks View Channel or Send Messages on the signup channel, the refusal naming what it needs; or
   - [SGN-WIN-012] while it cannot ping the base role there, the refusal naming both ways out.
 - [SGN-WIN-013] Every refusal shall be made before anything is posted, and recorded in the log channel.
 - [SGN-WIN-014] Opening the window is a change of the change queue. Signups shall be open only once the "signups are open" message is up: a post Discord refuses stops the queue with signups still closed, and discarding it leaves them closed, the outcome saying so.
+  - [SGN-WIN-015] The message shall be posted in the signup channel as it stands when the post is made, and not as it stood when the command was run.
+  - [SGN-WIN-016] Where the arming of the close time is discarded, signups are open without it, and the reply shall say so, how to arm it again, and that the bot arms it when it next starts.
 
 #### The "signups are open" message
 - [SGN-WIN-017] The message shall stand in the signup channel with the Sign Up button beneath it.
 - [SGN-WIN-018] It shall give:
+  - [SGN-WIN-019] the time slots;
   - [SGN-WIN-020] the signup tracks, or that none is specified;
+  - [SGN-WIN-021] the time type;
   - [SGN-WIN-022] whether an image is required with each time;
+  - [SGN-WIN-023] whether a nationality is asked;
   - [SGN-WIN-024] the close time, only where one is set and still to come; and
+    - [SGN-WIN-025] It is shown in each reader's own time zone, with the time remaining.
   - [SGN-WIN-026] last, a mention of the base role and a line asking its members to click below to sign up.
 - [SGN-WIN-027] It shall be plain text and never an embed, so that the mention notifies the members holding the role. It shall ping nobody else.
 - [SGN-WIN-028] A message too long for one post shall be posted in as many as it needs, in order, the mention and the button on the last. The parts shall be taken down together, however the window closes.
   - [SGN-WIN-029] Where Discord refuses a part after others are posted, those posted shall be taken down before the post is tried again. Where the post is discarded instead, the outcome shall name the parts left standing, to be deleted by hand.
 - [SGN-WIN-030] The "signups are closed" message of the last close shall be taken down only once the "signups are open" message is up, and from the channel it was posted in, so that the signup channel always shows one or the other. This holds where the module was switched off and on again between the two.
+  - [SGN-WIN-031] Where taking it down is discarded, signups are open all the same, and the reply shall name the message, to be deleted by hand.
 
 ### The close time
 - [SGN-WIN-032] A close time is a date and time in ISO 8601 form, in the future, read as UTC where it gives no time zone. At that moment the bot shall close the window itself.
@@ -162,10 +172,12 @@
 - [SGN-WIN-034] The three commands below shall be refused while signups are closed.
 - [SGN-WIN-035] "signup close-time add" shall set a close time. It shall be refused where one is set and still to come, the refusal naming "signup close-time modify".
 - [SGN-WIN-036] "signup close-time modify" shall replace a close time still to come with another. It shall be refused where there is none, the refusal naming "signup close-time add".
+  - [SGN-WIN-037] Given the time already set, it shall change nothing and say so.
 - [SGN-WIN-038] "signup close-time cancel" shall clear the close time, signups then staying open until closed by hand. It shall be refused where none is set.
 - [SGN-WIN-039] A close time already passed counts as none for "signup close", "signup close-time add", "signup close-time modify" and the "signups are open" message. "signup close-time cancel" alone treats it as set.
   - [SGN-WIN-040] It is not cleared by passing. Where the bot's own close at that time was discarded, it stays, counting as none, until the window is closed, or the time is replaced or cancelled.
   - [SGN-WIN-041] Where "signup close-time add" replaces a time already passed, the audit entry shall record the passed time as the value replaced.
+- [SGN-WIN-042] Where a close time is saved but the automatic close could not be armed, the reply shall say so, and that the bot arms it when it next starts.
 
 ### Closing the window
 - [SGN-WIN-043] The window shall be closed by "signup close", which takes no parameters; at its close time; at the end of the season; when every division of the season is done; or by switching the module off.
@@ -176,15 +188,18 @@
   - [SGN-WIN-048] Where the season ends, the driver pass of the core specification returns the others too.
 - [SGN-WIN-049] Each driver returned shall be told once, in their signup channel, that signups have closed, and the channel shall then be held, as set out under The notice and the hold, even where the bot was stopped part-way. A driver who has begun a new signup since shall be left alone.
 - [SGN-WIN-050] The Sign Up button shall be taken down, from the channel it was posted in even where the signup channel has since been replaced, and a "signups are closed" message shall be posted in the signup channel as it stands when the post is made.
+  - [SGN-WIN-051] That message shall notify nobody.
   - [SGN-WIN-052] A Sign Up button that could not be taken down shall start nothing: a press shall be refused, signups being closed, unless the module is on and signups are open.
 
 #### "signup close"
 - [SGN-WIN-053] "signup close" shall be refused:
+  - [SGN-WIN-054] where signups are not open;
   - [SGN-WIN-055] while a close time is set and still to come, the refusal giving the time and naming "signup close-time cancel"; and
   - [SGN-WIN-056] while the season's completion, cancellation, abort or wind-down to Pending completion is in hand on the queue, waiting, running or stopped. The refusal shall say that the season's end is in hand and closes signups itself, name its job, and say to press Retry or Discard on its notice if it has stopped.
 - [SGN-WIN-057] Where no signup is under way, the window shall be closed at once.
 - [SGN-WIN-058] Where any is, the league manager shall first be asked to confirm, in a private panel that lists the drivers whose signups are under way, each with a link to their signup channel.
   - [SGN-WIN-059] The drivers the close returns to Not Signed Up shall be listed apart from those it does not, and the panel shall say plainly that the latter keep their place and may still be approved, rejected or corrected.
+  - [SGN-WIN-060] Each of the two lists shall name at most ten drivers, and give the number of the rest.
   - [SGN-WIN-061] Where every signup under way is one the close leaves alone, the confirmation shall still be asked for, and shall say that nobody will lose their signup.
 - [SGN-WIN-062] The panel shall close in place once answered, with no buttons, and say there what became of it:
   - [SGN-WIN-063] on "🔒 Close signups", "✅ Confirmed. The outcome follows.";
