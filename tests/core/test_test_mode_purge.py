@@ -334,7 +334,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

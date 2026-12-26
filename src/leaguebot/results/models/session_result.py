@@ -34,7 +34,6 @@ class SessionResult:
     config_name: str | None
     submitted_by: int | None
     submitted_at: str | None
-    results_message_id: int | None = None
 
 
 @dataclass

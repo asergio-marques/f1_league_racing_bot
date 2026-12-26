@@ -206,17 +206,7 @@ CREATE TABLE session_results (
     config_name        TEXT,
     submitted_by       INTEGER,
     submitted_at       TEXT,
-    results_message_id INTEGER, fl_driver_override INTEGER,
-    -- results_message_ids: JSON array of *every* message the posting occupies, the
-    -- anchor first. A table past 2000 characters is split across consecutive messages,
-    -- and deletion takes down exactly the messages named here. NULL where no list was
-    -- recorded; the posting is then deleted by results_message_id alone, and nothing
-    -- guesses at the messages after it.
-    results_message_ids TEXT,
-    -- results_message_channel_id: the channel the posting was made in, so that a results channel
-    -- moved afterwards never sends its deletion to the wrong one. NULL where none was recorded;
-    -- the present results channel is then taken.
-    results_message_channel_id INTEGER,
+    fl_driver_override INTEGER,
     UNIQUE (round_id, session_type)
 );
 
