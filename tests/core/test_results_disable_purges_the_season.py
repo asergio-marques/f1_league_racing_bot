@@ -59,6 +59,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.session_posts import record_session_post
 from tests.support.teams import seed_team_instances
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
@@ -286,11 +287,12 @@ async def _seed_results_for_round(
     async with get_connection(db_path) as db:
         cur = await db.execute(
             "INSERT INTO session_results "
-            "(round_id, division_id, session_type, status, config_name, results_message_id) "
-            "VALUES (?, ?, 'RACE', 'ACTIVE', '100%', ?)",
-            (round_id, division_id, 1000 + index),
+            "(round_id, division_id, session_type, status, config_name) "
+            "VALUES (?, ?, 'RACE', 'ACTIVE', '100%')",
+            (round_id, division_id),
         )
         session_result_id = cur.lastrowid
+        await record_session_post(db, round_id, division_id, "RACE", 1000 + index)
         cur = await db.execute(
             "INSERT INTO race_session_results "
             "(session_result_id, driver_user_id, team_instance_id, finishing_position) "

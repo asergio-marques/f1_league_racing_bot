@@ -63,6 +63,7 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.season_league import picker_rows, plant_picker
+from tests.support.session_posts import record_session_post
 from tests.support.review_league import (
     attendance_after_review_of,
     AMEND_CHANNEL,
@@ -1120,10 +1121,12 @@ async def _seed_round(
         )
         session = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', ?, 'Standard', ?, ?)",
-            (round_id, DIVISION_ID, "CANCELLED" if status == "CANCELLED" else "ACTIVE",
-             OLD_ROUND_RESULTS[round_id], json.dumps([OLD_ROUND_RESULTS[round_id]])),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', ?, 'Standard')",
+            (round_id, DIVISION_ID, "CANCELLED" if status == "CANCELLED" else "ACTIVE"),
+        )
+        await record_session_post(
+            db, round_id, DIVISION_ID, "FEATURE_RACE", OLD_ROUND_RESULTS[round_id],
+            message_ids=[OLD_ROUND_RESULTS[round_id]],
         )
         results: dict[int, int] = {}
         for position, driver in enumerate((LIAM, MARCO), start=1):

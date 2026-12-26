@@ -88,7 +88,6 @@ async def test_session_results_include_heading_and_label(tmp_path):
         config_name=None,
         submitted_by=None,
         submitted_at=None,
-        results_message_id=None,
     )
     driver_rows: list[DriverSessionResult] = []
 
@@ -181,7 +180,6 @@ async def test_session_results_label_appears_for_all_status_values(tmp_path):
         config_name=None,
         submitted_by=None,
         submitted_at=None,
-        results_message_id=None,
     )
 
     mock_guild = MagicMock()
@@ -269,7 +267,6 @@ async def test_the_posted_table_names_the_stored_fastest_lap_holder_on_a_tie(tmp
         config_name=None,
         submitted_by=None,
         submitted_at=None,
-        results_message_id=None,
     )
     driver_rows = [
         RaceSessionResult(
@@ -1127,6 +1124,7 @@ async def test_the_producers_post_without_saving_or_deleting(tmp_path):
         channel,
         make_db,
     )
+    from tests.support.session_posts import session_post
 
     continuation = OLD_STANDINGS + 1
     db_path = await make_db(
@@ -1145,14 +1143,11 @@ async def test_the_producers_post_without_saving_or_deleting(tmp_path):
         await db.commit()
 
     async def _stored() -> tuple:
-        async with get_connection(db_path) as db:
-            results = await (await db.execute(
-                "SELECT results_message_id, results_message_ids FROM session_results")).fetchone()
         standings = (
             await get_standings_message_id(db_path, DIVISION_ID, ROUND_ID),
             await get_standings_message_ids(db_path, DIVISION_ID, ROUND_ID),
         )
-        return tuple(results), standings
+        return await session_post(db_path, ROUND_ID, "FEATURE_RACE"), standings
 
     stored = await _stored()
     events: list[tuple[str, int, int]] = []
@@ -1168,7 +1163,7 @@ async def test_the_producers_post_without_saving_or_deleting(tmp_path):
     session = SessionResult(
         id=session_id, round_id=ROUND_ID, division_id=DIVISION_ID,
         session_type="FEATURE_RACE", status="ACTIVE", config_name="Standard",
-        submitted_by=None, submitted_at=None, results_message_id=OLD_RESULTS,
+        submitted_by=None, submitted_at=None,
     )
 
     async def _results(**kwargs) -> PostedTable:

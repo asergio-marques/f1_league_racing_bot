@@ -58,6 +58,9 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.services.publishing.results_post_service import (
+    withdraw_unentered_session_posts_on,
+)
 from leaguebot.results.services.review import review_open_change, review_posting
 from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, posting_steps
@@ -318,8 +321,8 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     as any first submission is; with every session cancelled the cancelled sessions are asked
     posted and the channel closed (`results.submission.all_cancelled`), told that it follows a
     resubmission, so that the round's standings are withdrawn with it, and the tables of the
-    earlier sessions the resubmission does not enter, which the new rows could not carry, are
-    taken down.
+    earlier sessions the resubmission does not enter are taken down, their records deleted in the
+    same save (`withdraw_unentered_session_posts_on`).
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -338,13 +341,14 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         payload = ctx.payload
         round_id = int(payload["round_id"])
         held = await submissions.resubmission_drafts_on(db, round_id)
-        unplaced = await submissions.replace_round_results_on(
+        await submissions.replace_round_results_on(
             db, round_id, int(payload["division_id"]), int(payload["season_id"]), held,
             now=now(),
         )
         await db.execute("DELETE FROM resubmission_drafts WHERE round_id = ?", (round_id,))
         number = payload["round_number"]
         if payload["all_cancelled"]:
+            unplaced = await withdraw_unentered_session_posts_on(db, round_id)
             order = [session.session_type for session in held]
             entered = await (
                 await db.execute(
@@ -394,7 +398,8 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         outcome=lambda _ctx: "",
         turn_channel=lambda payload: int(payload["channel_id"]),
         writes=(
-            "session_results", "qualifying_session_results", "race_session_results",
+            "session_results", "session_results_posts", "qualifying_session_results",
+            "race_session_results",
             "round_submission_channels", "resubmission_drafts",
         ),
     )
