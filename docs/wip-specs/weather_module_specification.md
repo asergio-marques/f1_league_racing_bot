@@ -309,14 +309,15 @@
 - [WTH-CAN-010] A note still owed once the season has been completed, or its division cancelled, shall not be posted.
 - [WTH-CAN-011] A note posted at the first forecast's moment that finds no forecast channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
 - [WTH-CAN-012] The note of a cancelled round shall be deleted 24 hours after the round's scheduled start, as its forecast would have been. The note of a cancelled division or season shall stay.
+  - [WTH-CAN-013] Where the module or test mode is switched off, or a season ends under test mode, before then, it shall be deleted at once, with the forecasts. A division with no more than such a note standing shall not be told that the module has been switched off.
 
 ### A round not held
-- [WTH-CAN-013] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-006] has it.
+- [WTH-CAN-014] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-006] has it.
 
 ### A division or a season cancelled
-- [WTH-CAN-014] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
-  - [WTH-CAN-015] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
-- [WTH-CAN-016] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
+- [WTH-CAN-015] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
+  - [WTH-CAN-016] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
+- [WTH-CAN-017] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
 
 ## What is recorded
 
