@@ -127,14 +127,18 @@
 
 ## Points configurations
 - [RES-PTS-001] A league starts with no points configuration, and a position with no points set is worth 0, in every session.
+- [RES-PTS-002] Every command under "results config" is a league manager's, save "results config remove", a league admin's.
+- [RES-PTS-003] Those that work on the league's store need no season.
 - [RES-PTS-004] Changes to the league's store shall reach every season whose placements are first confirmed afterwards, whether or not the configuration was attached when it was changed. Once a season's placements are confirmed, no change to the league's store reaches that season.
 - [RES-PTS-005] A command that sets what the configuration already holds, a paste or an import included, shall change nothing and say so, and nothing shall be recorded beyond the line saying that nothing changed.
   - [RES-PTS-006] Where the request could not have been carried out in any case, as for a configuration not found or a fastest lap of a qualifying session, it is refused as ever.
   - [RES-PTS-007] Where the points are out of order, the reply shall still name the positions at fault.
   - [RES-PTS-008] A position with no points set holds no value: setting it, to 0 included, is a change.
+- [RES-PTS-009] A position once set may be set to 0, but never unset. A limit on the fastest lap, once set, may be changed but never lifted.
 
 ### Adding and removing a configuration
 - [RES-PTS-010] "results config add" shall add a configuration of the name given to the league's store.
+  - [RES-PTS-011] A name already held shall be refused.
   - [RES-PTS-012] The name shall hold no role mention, "@everyone" or "@here", in any case, no emoji, no Discord markup and no mention of a member, as a division's name shall not.
   - [RES-PTS-013] It shall not be attached to a season by being added.
 - [RES-PTS-014] "results config remove" shall delete a configuration from the league's store outright. Nothing puts it back.
@@ -151,43 +155,56 @@
   - [RES-PTS-023] The position shall be 1 or more and the points 0 or more. A value out of range shall be refused at once.
 - [RES-PTS-024] "results config fl" shall set the points of the fastest lap, taking the configuration, the session and the points, which shall be 0 or more.
 - [RES-PTS-025] "results config fl-plimit" shall set the lowest position that may earn them: with a limit of 10, a driver finishing 11th earns nothing for the fastest lap. It takes the configuration, the session and the limit, which shall be 1 or more.
+  - [RES-PTS-026] Where no limit is set, a driver in any position may earn them. A limit set alone confers no points.
 - [RES-PTS-027] The fastest lap earns points in the two races alone: both commands shall refuse a qualifying session.
 
 ### Setting many positions at once
 - [RES-PTS-028] "results config bulk-session" takes the configuration and the session, and opens a form in which many positions are given, one "position, points" to a line.
   - [RES-PTS-029] Blank lines are skipped. Where a position is given more than once, the last value stands and the reply shall say so.
   - [RES-PTS-030] The position shall be 1 or more and the points 0 or more.
+  - [RES-PTS-031] The form takes 2,000 characters, and one with no position in it shall be refused.
 - [RES-PTS-032] A paste is all or nothing. Every line is read and every check made before anything is written, and one line that cannot be read refuses the whole, every such line being given back in as many messages as the list takes.
   - [RES-PTS-033] Where a fault stops a paste part-way, nothing of it is saved. The member shall be told so, and to paste it again, and the queue goes on.
 
 ### Importing a file
 - [RES-PTS-034] "results config xml-import" takes an existing configuration and an XML text, attached as a file or, where none is, typed into a form. It may set several sessions at once, each with any number of positions and a fastest lap with an optional limit.
+  - [RES-PTS-035] The text holds a "config", with a "session" for each session set. A session holds its "type", a "position" with its number as "id" for each position set, and a "fastest-lap" with an optional "limit", the last two holding the points.
+  - [RES-PTS-036] The type is "Sprint Qualifying", "Sprint Race", "Feature Qualifying" or "Feature Race", in any case, whatever the format of any round.
+  - [RES-PTS-037] The form takes 4,000 characters. A file shall be refused where it is empty, over 100 KB or not UTF-8 text.
 - [RES-PTS-038] Whatever the text does not name shall stay as it stands: a session, a position, a fastest lap, or the limit of a fastest lap given without one.
+  - [RES-PTS-039] Where a position is given twice in one session, the last value stands and the reply shall warn of it.
   - [RES-PTS-040] A session holding neither a position nor a fastest lap shall be passed over in silence.
 - [RES-PTS-041] An import is all or nothing: anything wrong in it leaves the configuration untouched.
   - [RES-PTS-042] It shall be refused for an unknown session, points below 0, a position or a limit below 1, or a fastest lap on a qualifying session.
   - [RES-PTS-043] It shall be refused where the points it gives a session are themselves out of order.
   - [RES-PTS-044] Several mistakes shall be listed one to a line in the log channel, none cut between two messages unless it is longer than a message by itself. A text that cannot be read is not then judged for order.
   - [RES-PTS-045] Where a fault stops it part-way, nothing of it is saved. The member shall be told so, and to run it again, and the queue goes on.
+- [RES-PTS-046] The reply shall give, for each session, how many positions were set, and the fastest lap and limit it now holds.
 
 ### The order of the points
 - [RES-PTS-047] Within one configuration and one session, no position shall be worth as much as or more than one above it, save where both are worth nothing. Two positions worth the same points, those being more than 0, are out of order.
+  - [RES-PTS-048] A position never set counts as 0. A table that leaves one out above a position worth points is therefore out of order.
 - [RES-PTS-049] A command that sets points shall carry the change out, and then say that the points are out of order, naming every position at fault. It shall not refuse the change, since a table being filled in passes through such states.
 - [RES-PTS-050] The refusal falls when a table stops being a draft: at the reviews and the confirmations of a season's configuration and placements, and at the approval of a change to a season's points.
+- [RES-PTS-051] A fault shall be worded alike wherever it is told: the two positions with the points of each, joined by "=" where they are worth the same and by "<" where the lower is worth more.
 
 ### Attaching a configuration to a season
 - [RES-PTS-052] "results config append" shall attach a configuration to the season being set up, and "results config detach" shall detach one. Both shall be refused where there is no season, and once its placements have been confirmed.
   - [RES-PTS-053] A configuration the league's store does not hold shall be refused, and never be reported as attached.
   - [RES-PTS-054] A season may have several.
   - [RES-PTS-055] Attaching one already attached shall change nothing and say so.
+  - [RES-PTS-056] Detaching one that is not attached shall do the same.
 
 ### Listing and viewing
 - [RES-PTS-057] "results config list" shall list the configurations a store holds, naming for each the sessions that have at least one position set. One with none shall be reported as holding no entries, rather than left out.
 - [RES-PTS-058] "results config view" shall show one configuration of a store: all its sessions, or the one given.
+  - [RES-PTS-059] For each session it shall give the points of each position, then the points of the fastest lap and its limit, where set.
   - [RES-PTS-060] Where every position set from one onwards is worth nothing, they shall be given on one line, as "P11+".
+  - [RES-PTS-061] A position never set shall not be shown.
 - [RES-PTS-062] Both shall take the store as a mandatory choice with no default, "Season" or "Server", since the two part company once a season's placements are confirmed.
 - [RES-PTS-063] "Server", the league's store, needs no season.
 - [RES-PTS-064] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
+  - [RES-PTS-065] It is that of the league's latest season, a completed one included.
 
 <!-- Below: the former text, until every section above is in place. -->
 
