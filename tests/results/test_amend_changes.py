@@ -20,7 +20,7 @@ Cancel Amendment asks `results.amend.cancel` on the league lane: the round put b
 deleted, the conversation ended. The lapse (`results.amend.lapse`) is asked by the timer's
 callback, the half-hour sweep and the restart, as the bot, on the league lane: it is not due where a
 paste typed in time waits on the amendment's lane (Q18), nor while the stage-two prompt is in hand
-(Q19, [RES-AMD-069]).
+(Q19, [RES-AMD-070]).
 
 The league is `review_league`'s: round 3 of Pro, FINAL, its Feature Race won by Liam (101) ahead of
 Marco (102), its submission channel closed. The server creates the amendment channel as channel 705,
@@ -1281,7 +1281,7 @@ async def test_the_half_hour_lapse_is_held_while_the_stage_two_prompt_is_in_hand
 ):
     """Stage one of Alex's amendment is recorded, but Discord refuses the stage-two prompt and
     the amendment's lane stops at it. Thirty-one minutes on, the half-hour sweep runs: the
-    amendment is held [RES-AMD-069], neither put back nor its channel deleted."""
+    amendment is held [RES-AMD-070], neither put back nor its channel deleted."""
     from leaguebot.results.services.round_amendment.amendment_writes import sweep_expired_amendments
 
     league = await _league(tmp_path, monkeypatch)

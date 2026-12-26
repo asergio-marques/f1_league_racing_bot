@@ -446,7 +446,10 @@
   - [RES-PAS-063] the order is judged only once every line can be read and the positions are sound. It names the first driver out of their group and, in a race, also the first lapped driver out of lap order.
 - [RES-PAS-064] A mistake of the `FL:` line's driver shall be listed last, naming the driver by mention.
   - [RES-PAS-065] That the driver is not in the results is said only once every line can be read, and that they have no Fastest Lap, where they are listed twice, only where neither line has one.
-- [RES-PAS-066] A driver refused shall be told of as the round started, a team being given by its full name: "driver <@…> held no confirmed seat in this division when the round started."; or, for a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."; or, for one whose team holds no role, "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
+- [RES-PAS-066] A driver refused shall be told of as the round started, a team being given by its full name:
+  - [RES-PAS-067] For a driver with no seat, "driver <@…> held no confirmed seat in this division when the round started."
+  - [RES-PAS-068] For a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."
+  - [RES-PAS-069] For one whose team holds no role, "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
 
 ## Scoring
 - [RES-SCO-001] The points of a driver in a session are those the configuration chosen for that session gives in the season's store: the points of their position and, in a race, those of the fastest lap where they earn them.
@@ -773,55 +776,56 @@
   - [RES-AMD-040] A button pressed once they have passed shall be refused, seen by its presser alone, and recorded, the message left as it stands.
 - [RES-AMD-041] A paste refused shall end the whole amendment, the pastes already accepted included, with nothing written. The sessions are not asked for again: every one is to be prepared beforehand.
   - [RES-AMD-042] So shall results that leave out a driver who carries a verdict, the refusal naming each.
-  - [RES-AMD-043] The reason shall be said in the channel, or the log channel pointed to for it, and the channel then deleted. The refusal shall then be told in the interaction channel, as one line naming the round, the division and who opened the amendment, mentioning nobody, and saying that nothing was changed, the command to run again and the reason.
-  - [RES-AMD-044] Every mistake found shall be given. A single one stays on that line. Several are listed beneath it, one to a line, each starting "- ", there and in the log channel, a list too long for one message being divided between two mistakes.
+  - [RES-AMD-043] The reason shall be said in the channel, or the log channel pointed to for it, and the channel then deleted.
+  - [RES-AMD-044] The refusal shall then be told in the interaction channel, as one line naming the round, the division and who opened the amendment, mentioning nobody, and saying that nothing was changed, the command to run again and the reason.
+  - [RES-AMD-045] Every mistake found shall be given. A single one stays on that line. Several are listed beneath it, one to a line, each starting "- ", there and in the log channel, a list too long for one message being divided between two mistakes.
 
 ### The reports and the appeals
-- [RES-AMD-045] A verdict shall survive an amendment: each penalty and correction shall follow its driver onto the corrected results, with its justification, who gave it and when.
-- [RES-AMD-046] Approving a stage shall leave the round carrying exactly the reports, appeals and pardons that stage held, so that amending a round twice leaves it as the second amendment settled it, and adds nothing to the sanctions of the first.
-  - [RES-AMD-047] One approved without change leaves the decisions exactly as they stood.
-- [RES-AMD-048] The attendance pardons of the round may be changed in the report stage, and there alone.
-  - [RES-AMD-049] They are shown only while the attendance module is on.
-- [RES-AMD-050] The two stages are worked as the reviews of a round are, save that:
-  - [RES-AMD-051] "Resubmit Initial Results" is not offered: results are given again by cancelling the amendment and opening another;
-  - [RES-AMD-052] the reports' prompt carries no warning of sanctions, sanctioning nobody, and the appeals' prompt and its approval message carry it, the last stage applying them;
-  - [RES-AMD-053] the last stage's approval message says that approving commits the amendment and, with nothing staged, reads "✅ **No corrections staged.** Approve commits the amendment with no correction applied.";
-  - [RES-AMD-054] the channel is not locked, a message typed in it being left to stand; and
-  - [RES-AMD-055] approving a stage moves nothing: the round stays final, its division is not finished again, and its season is not moved on again.
-- [RES-AMD-056] A stage shall be approved once. A second approval shall change nothing, and one pressed while the first is in hand shall be refused. So shall every other control of the stage while its approval is waiting, being carried out or stopped, saying that it is being approved.
-- [RES-AMD-057] Approving the reports shall save the reports and the points they move together, take down its prompt and approval message, and post the appeals' prompt. A control that would change a report or a pardon after that shall be refused, saying why.
-- [RES-AMD-058] Approving the appeals shall save the corrections, the points, the pardons, the standings, the attendance and the end of the amendment together, then rebuild the division's channels and delete the amendment's.
-  - [RES-AMD-059] The outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by what could not be posted and the notices of the pictures.
-  - [RES-AMD-060] From then the amendment can no longer be cancelled.
+- [RES-AMD-046] A verdict shall survive an amendment: each penalty and correction shall follow its driver onto the corrected results, with its justification, who gave it and when.
+- [RES-AMD-047] Approving a stage shall leave the round carrying exactly the reports, appeals and pardons that stage held, so that amending a round twice leaves it as the second amendment settled it, and adds nothing to the sanctions of the first.
+  - [RES-AMD-048] One approved without change leaves the decisions exactly as they stood.
+- [RES-AMD-049] The attendance pardons of the round may be changed in the report stage, and there alone.
+  - [RES-AMD-050] They are shown only while the attendance module is on.
+- [RES-AMD-051] The two stages are worked as the reviews of a round are, save that:
+  - [RES-AMD-052] "Resubmit Initial Results" is not offered: results are given again by cancelling the amendment and opening another;
+  - [RES-AMD-053] the reports' prompt carries no warning of sanctions, sanctioning nobody, and the appeals' prompt and its approval message carry it, the last stage applying them;
+  - [RES-AMD-054] the last stage's approval message says that approving commits the amendment and, with nothing staged, reads "✅ **No corrections staged.** Approve commits the amendment with no correction applied.";
+  - [RES-AMD-055] the channel is not locked, a message typed in it being left to stand; and
+  - [RES-AMD-056] approving a stage moves nothing: the round stays final, its division is not finished again, and its season is not moved on again.
+- [RES-AMD-057] A stage shall be approved once. A second approval shall change nothing, and one pressed while the first is in hand shall be refused. So shall every other control of the stage while its approval is waiting, being carried out or stopped, saying that it is being approved.
+- [RES-AMD-058] Approving the reports shall save the reports and the points they move together, take down its prompt and approval message, and post the appeals' prompt. A control that would change a report or a pardon after that shall be refused, saying why.
+- [RES-AMD-059] Approving the appeals shall save the corrections, the points, the pardons, the standings, the attendance and the end of the amendment together, then rebuild the division's channels and delete the amendment's.
+  - [RES-AMD-060] The outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by what could not be posted and the notices of the pictures.
+  - [RES-AMD-061] From then the amendment can no longer be cancelled.
 
 ### One not carried through
-- [RES-AMD-061] An amendment whose reports and appeals are not both approved within half an hour shall be undone: the round is put back as it stood before the amendment began, and the log channel told that it lapsed and may be run again. Nothing is posted again, nothing having been posted.
-  - [RES-AMD-062] The half-hour runs from when the corrected results are written, and covers both stages. Approving the reports does not extend it.
-  - [RES-AMD-063] Whether it has passed is looked at every five minutes.
-- [RES-AMD-064] "❌ Cancel Amendment" undoes it on the same terms, at any point before its last stage is approved.
-  - [RES-AMD-065] It is any league manager's.
-  - [RES-AMD-066] One cancelled before its results were written has nothing to undo, and simply ends.
-  - [RES-AMD-067] The amendment's channel is deleted, and what became of the round shall be told in the interaction channel, as one line naming the round, the division and who cancelled, mentioning nobody, and saying whether the round was put back or nothing was written, and the command to run again.
-- [RES-AMD-068] One cancelled or lapsed shall be recorded in the log channel, naming who cancelled it, or who opened it, with what became of the round and the command to run again.
-- [RES-AMD-069] While the approval of a stage is waiting, being carried out or stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
-  - [RES-AMD-070] Once a league admin discards it, the amendment is left at its stage. It is undone where its half-hour has passed, and otherwise the approval may be pressed again before it does.
-  - [RES-AMD-071] An approval of the reports that lands after the half-hour does not extend it. The reply shall say that it has passed, that the amendment will be undone in the next few minutes and to run the command again, and not that the appeals stage is posted.
-- [RES-AMD-072] A fault of the bot's own in any step of an amendment stops that job, and undoes nothing. The notice names the kind of fault in plain words, never its detail.
-  - [RES-AMD-073] One in a paste's turn or a stage's prompt stops the amendment's own lane alone, and one in the writing of the results the league's.
-  - [RES-AMD-074] Where the command's own reply can still be updated, it shall say that the request is stopped. The reply that follows a discard names what was not done.
-  - [RES-AMD-075] Where the channel cannot be reached to open the appeals stage, and that post is discarded, the reply shall say so. The amendment then lapses or is cancelled, and the command is run again.
+- [RES-AMD-062] An amendment whose reports and appeals are not both approved within half an hour shall be undone: the round is put back as it stood before the amendment began, and the log channel told that it lapsed and may be run again. Nothing is posted again, nothing having been posted.
+  - [RES-AMD-063] The half-hour runs from when the corrected results are written, and covers both stages. Approving the reports does not extend it.
+  - [RES-AMD-064] Whether it has passed is looked at every five minutes.
+- [RES-AMD-065] "❌ Cancel Amendment" undoes it on the same terms, at any point before its last stage is approved.
+  - [RES-AMD-066] It is any league manager's.
+  - [RES-AMD-067] One cancelled before its results were written has nothing to undo, and simply ends.
+  - [RES-AMD-068] The amendment's channel is deleted, and what became of the round shall be told in the interaction channel, as one line naming the round, the division and who cancelled, mentioning nobody, and saying whether the round was put back or nothing was written, and the command to run again.
+- [RES-AMD-069] One cancelled or lapsed shall be recorded in the log channel, naming who cancelled it, or who opened it, with what became of the round and the command to run again.
+- [RES-AMD-070] While the approval of a stage is waiting, being carried out or stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
+  - [RES-AMD-071] Once a league admin discards it, the amendment is left at its stage. It is undone where its half-hour has passed, and otherwise the approval may be pressed again before it does.
+  - [RES-AMD-072] An approval of the reports that lands after the half-hour does not extend it. The reply shall say that it has passed, that the amendment will be undone in the next few minutes and to run the command again, and not that the appeals stage is posted.
+- [RES-AMD-073] A fault of the bot's own in any step of an amendment stops that job, and undoes nothing. The notice names the kind of fault in plain words, never its detail.
+  - [RES-AMD-074] One in a paste's turn or a stage's prompt stops the amendment's own lane alone, and one in the writing of the results the league's.
+  - [RES-AMD-075] Where the command's own reply can still be updated, it shall say that the request is stopped. The reply that follows a discard names what was not done.
+  - [RES-AMD-076] Where the channel cannot be reached to open the appeals stage, and that post is discarded, the reply shall say so. The amendment then lapses or is cancelled, and the command is run again.
 
 ### Rebuilding the division's channels
-- [RES-AMD-076] An approved amendment shall rebuild what the division's channels show, in this order: the verdicts of each round, its reports' before its appeals'; the attendance sheet and the sanctions it owes; and then the results and the standings of each round, so that the tables show the seats as the sanctions leave them.
-- [RES-AMD-077] The results and standings of every raced round of the division shall be posted again, in the order of the rounds, and not those of the amended round alone, which would leave the channel out of order.
-- [RES-AMD-078] All the verdicts of the amended round, and of every later round that is not cancelled, shall be announced again, in order, and not only those the amendment changed.
-  - [RES-AMD-079] Those of earlier rounds stay as they are.
-- [RES-AMD-080] The verdicts a round's replace, and their heading, shall be removed only once every one of that round's replacements is posted. Where one could not be, the originals shall be left standing, and the league told which, with a way to find each.
-  - [RES-AMD-081] A round left with no verdict has its earlier ones and their heading removed likewise.
-  - [RES-AMD-082] A heading that also stands over an attendance sanction shall be kept, the sanction staying where it is.
-- [RES-AMD-083] A sanction the rebuild owes shall be posted beneath the heading it posts for the round the sanction falls due at or, where it posts none for that round, beneath one raised for it, so that none reads as belonging to an earlier round. The round may then show two headings.
-- [RES-AMD-084] The attendance sheet shall be posted again once, for the round the running totals stand at.
-- [RES-AMD-085] Whatever could not be posted shall be told to the league. The posts are otherwise replaced as Replacing what is posted sets out.
+- [RES-AMD-077] An approved amendment shall rebuild what the division's channels show, in this order: the verdicts of each round, its reports' before its appeals'; the attendance sheet and the sanctions it owes; and then the results and the standings of each round, so that the tables show the seats as the sanctions leave them.
+- [RES-AMD-078] The results and standings of every raced round of the division shall be posted again, in the order of the rounds, and not those of the amended round alone, which would leave the channel out of order.
+- [RES-AMD-079] All the verdicts of the amended round, and of every later round that is not cancelled, shall be announced again, in order, and not only those the amendment changed.
+  - [RES-AMD-080] Those of earlier rounds stay as they are.
+- [RES-AMD-081] The verdicts a round's replace, and their heading, shall be removed only once every one of that round's replacements is posted. Where one could not be, the originals shall be left standing, and the league told which, with a way to find each.
+  - [RES-AMD-082] A round left with no verdict has its earlier ones and their heading removed likewise.
+  - [RES-AMD-083] A heading that also stands over an attendance sanction shall be kept, the sanction staying where it is.
+- [RES-AMD-084] A sanction the rebuild owes shall be posted beneath the heading it posts for the round the sanction falls due at or, where it posts none for that round, beneath one raised for it, so that none reads as belonging to an earlier round. The round may then show two headings.
+- [RES-AMD-085] The attendance sheet shall be posted again once, for the round the running totals stand at.
+- [RES-AMD-086] Whatever could not be posted shall be told to the league. The posts are otherwise replaced as Replacing what is posted sets out.
 
 ## Standings
 - [RES-STA-001] Each division has two standings, its drivers' and its teams'.
@@ -843,75 +847,77 @@
   - [RES-STA-015] the final tiebreak.
 - [RES-STA-016] Only the finishes of a Feature Race count for the second and the third.
   - [RES-STA-017] Only a classified finish counts: a driver who did not finish or was disqualified has taken no position.
-- [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order whatever their case, with the reserve team after every other and a driver with no seat in the division after the reserves; then, within a team, by the name of the driver; and then by the smaller Discord user ID or, for two teams of one name, the one added to the division first.
-  - [RES-STA-019] Drivers are ordered by the name the standings show, as it reads when they are worked out. Where a driver has been renamed since, a round posted again later may place two entries tied on everything else the other way about.
+- [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order whatever their case, with the reserve team after every other and a driver with no seat in the division after the reserves.
+  - [RES-STA-019] Within a team, it is by the name of the driver.
+  - [RES-STA-020] Drivers of one name stand by the smaller Discord user ID, and teams of one name by which was added to the division first.
+  - [RES-STA-021] Drivers are ordered by the name the standings show, as it reads when they are worked out. Where a driver has been renamed since, a round posted again later may place two entries tied on everything else the other way about.
 
 ### Working them out
-- [RES-STA-020] Both shall be worked out after the results of each round.
-  - [RES-STA-021] The standings after a round count every round of the division numbered up to it, whatever the order in which they were added to the calendar or run, and none numbered after it.
-  - [RES-STA-022] Where a round's results are amended or sanctioned, the standings of that round and of every later one shall be worked out again.
-- [RES-STA-023] They shall be kept for each round, so that the course of a championship can be followed: for each driver and team, the points so far, how many times each position was taken, and the round in which it was first taken.
+- [RES-STA-022] Both shall be worked out after the results of each round.
+  - [RES-STA-023] The standings after a round count every round of the division numbered up to it, whatever the order in which they were added to the calendar or run, and none numbered after it.
+  - [RES-STA-024] Where a round's results are amended or sanctioned, the standings of that round and of every later one shall be worked out again.
+- [RES-STA-025] They shall be kept for each round, so that the course of a championship can be followed: for each driver and team, the points so far, how many times each position was taken, and the round in which it was first taken.
 
 ### The posts
-- [RES-STA-024] As text, the standings of a round are one post, the drivers' first and the teams' after, each entry giving its position, its name and its points. Its heading names the season, the division, the round and the last of its sessions to hold results, with the state of the results beneath.
-- [RES-STA-025] "results reserves toggle" shall show or hide the reserves in a division's driver standings. It is that division's alone, and they are shown by default.
-  - [RES-STA-026] Hidden, a reserve gains points all the same.
-  - [RES-STA-027] Shown, a reserve is listed once they hold points or have been entered in the results of a session.
-  - [RES-STA-028] A hidden reserve keeps their position, so that the positions listed pass over it.
-  - [RES-STA-029] It shall switch to the state opposite the one that stood when the command was run. Where that already stands as it is carried out, it shall change nothing and say so.
-  - [RES-STA-030] It posts nothing again: it takes effect with the next standings posted.
-- [RES-STA-031] "results standings sync" shall post afresh the standings of each round of a division that has results, in the order of the rounds, each under the state its round has reached, and delete every standings post they replace. They are worked out again as it is carried out.
-  - [RES-STA-032] It shall be acknowledged at once, and the reply updated with the outcome.
-  - [RES-STA-033] It and "results reserves toggle" are a league manager's.
-  - [RES-STA-034] It shall be refused where "results rounds sync" is.
-  - [RES-STA-035] With no round holding results, it shall post nothing and say so. With no standings channel set, or one that is gone, it shall be refused.
+- [RES-STA-026] As text, the standings of a round are one post, the drivers' first and the teams' after, each entry giving its position, its name and its points. Its heading names the season, the division, the round and the last of its sessions to hold results, with the state of the results beneath.
+- [RES-STA-027] "results reserves toggle" shall show or hide the reserves in a division's driver standings. It is that division's alone, and they are shown by default.
+  - [RES-STA-028] Hidden, a reserve gains points all the same.
+  - [RES-STA-029] Shown, a reserve is listed once they hold points or have been entered in the results of a session.
+  - [RES-STA-030] A hidden reserve keeps their position, so that the positions listed pass over it.
+  - [RES-STA-031] It shall switch to the state opposite the one that stood when the command was run. Where that already stands as it is carried out, it shall change nothing and say so.
+  - [RES-STA-032] It posts nothing again: it takes effect with the next standings posted.
+- [RES-STA-033] "results standings sync" shall post afresh the standings of each round of a division that has results, in the order of the rounds, each under the state its round has reached, and delete every standings post they replace. They are worked out again as it is carried out.
+  - [RES-STA-034] It shall be acknowledged at once, and the reply updated with the outcome.
+  - [RES-STA-035] It and "results reserves toggle" are a league manager's.
+  - [RES-STA-036] It shall be refused where "results rounds sync" is.
+  - [RES-STA-037] With no round holding results, it shall post nothing and say so. With no standings channel set, or one that is gone, it shall be refused.
 
 ### The opening and final classifications
-- [RES-STA-036] When a season's placements are first confirmed, an opening classification shall be posted in the standings channel of each division: the grid before a round has been run, with every driver seated outside the reserve team, and every team, on no points.
-  - [RES-STA-037] With nothing scored, it is ordered by the final tiebreak alone.
-- [RES-STA-038] When a season is completed, a final classification shall be posted there, that of the last round of the division whose results were posted. A division that ran no round, or was cancelled, has none.
-- [RES-STA-039] As a picture, neither carries any text beside it. As text, each is headed "Opening Classification" or "Final Classification".
-- [RES-STA-040] Neither replaces the standings of a round, and neither is reached by "results standings sync" or posted again, save that the opening classification:
-  - [RES-STA-041] gives way to the first round's standings where only the latest are kept; and
-  - [RES-STA-042] is posted again, in the place of the earlier, upon a cancellation in a division with no round raced.
-- [RES-STA-043] A failure of either shall never prevent the placements from being confirmed or the season from completing, nor one division's failure another's.
-  - [RES-STA-044] Each is a job of the queue. A picture Discord refuses is posted as text in the same try, and a text it refuses stops the queue until it is retried.
-  - [RES-STA-045] One a league admin discards shall be named by the confirmation or the completion it follows. The division then has none, and no command posts it again.
-  - [RES-STA-046] A retry shall first remove any part already posted, and then post it whole, a removal that fails stopping the queue again.
-  - [RES-STA-047] A part left standing by a discard shall be named with its channel and message, for deletion by hand.
-  - [RES-STA-048] A division with no driver to list has none posted, and none is owed.
+- [RES-STA-038] When a season's placements are first confirmed, an opening classification shall be posted in the standings channel of each division: the grid before a round has been run, with every driver seated outside the reserve team, and every team, on no points.
+  - [RES-STA-039] With nothing scored, it is ordered by the final tiebreak alone.
+- [RES-STA-040] When a season is completed, a final classification shall be posted there, that of the last round of the division whose results were posted. A division that ran no round, or was cancelled, has none.
+- [RES-STA-041] As a picture, neither carries any text beside it. As text, each is headed "Opening Classification" or "Final Classification".
+- [RES-STA-042] Neither replaces the standings of a round, and neither is reached by "results standings sync" or posted again, save that the opening classification:
+  - [RES-STA-043] gives way to the first round's standings where only the latest are kept; and
+  - [RES-STA-044] is posted again, in the place of the earlier, upon a cancellation in a division with no round raced.
+- [RES-STA-045] A failure of either shall never prevent the placements from being confirmed or the season from completing, nor one division's failure another's.
+  - [RES-STA-046] Each is a job of the queue. A picture Discord refuses is posted as text in the same try, and a text it refuses stops the queue until it is retried.
+  - [RES-STA-047] One a league admin discards shall be named by the confirmation or the completion it follows. The division then has none, and no command posts it again.
+  - [RES-STA-048] A retry shall first remove any part already posted, and then post it whole, a removal that fails stopping the queue again.
+  - [RES-STA-049] A part left standing by a discard shall be named with its channel and message, for deletion by hand.
+  - [RES-STA-050] A division with no driver to list has none posted, and none is owed.
 
 ### What the standings channels keep
-- [RES-STA-049] "results standings keep" shall set whether the standings channels keep the standings of "Every round" or "Only the latest". It is a league manager's, one setting for the whole league.
-  - [RES-STA-050] A league that never chose keeps every round's, and the opening classification.
-  - [RES-STA-051] It belongs to the league and not to a season: it may be changed at any time while the module is on, with no season or in Pending completion too.
-  - [RES-STA-052] It shall be acknowledged at once, its reply updated with the outcome, and be recorded like any setting of the league. A value already held changes nothing and says so.
+- [RES-STA-051] "results standings keep" shall set whether the standings channels keep the standings of "Every round" or "Only the latest". It is a league manager's, one setting for the whole league.
+  - [RES-STA-052] A league that never chose keeps every round's, and the opening classification.
+  - [RES-STA-053] It belongs to the league and not to a season: it may be changed at any time while the module is on, with no season or in Pending completion too.
+  - [RES-STA-054] It shall be acknowledged at once, its reply updated with the outcome, and be recorded like any setting of the league. A value already held changes nothing and says so.
 
 #### Only the latest
-- [RES-STA-053] The standings of a round, once posted, replace those of every earlier round of the division, and the first round's replace the opening classification.
-- [RES-STA-054] The latest is the last raced round of the division, in the order of the rounds.
-  - [RES-STA-055] Wherever this document has the standings of several rounds posted again, those of the latest raced round alone are posted.
-  - [RES-STA-056] Where that round's results are withdrawn, the standings of the raced round before it go back up. Where none is left, the channel stays empty until the next is raced.
-- [RES-STA-057] The final classification is posted beside the last round's standings, and nothing removes it. The results are untouched: every round's stay posted.
+- [RES-STA-055] The standings of a round, once posted, replace those of every earlier round of the division, and the first round's replace the opening classification.
+- [RES-STA-056] The latest is the last raced round of the division, in the order of the rounds.
+  - [RES-STA-057] Wherever this document has the standings of several rounds posted again, those of the latest raced round alone are posted.
+  - [RES-STA-058] Where that round's results are withdrawn, the standings of the raced round before it go back up. Where none is left, the channel stays empty until the next is raced.
+- [RES-STA-059] The final classification is posted beside the last round's standings, and nothing removes it. The results are untouched: every round's stay posted.
 
 #### Changing the setting
-- [RES-STA-058] A change shall act at once on the standings channel of every division of the live season, one called off included, each by a job of its own, and the reply shall say so. Where there is no live season it acts on none.
-  - [RES-STA-059] Where the jobs could not be asked for, the setting stays, and the reply shall say that the channels were not changed and name the command that does it: "results standings sync" or, in Pending completion, amending the round again.
-- [RES-STA-060] To "Only the latest", the latest raced round's standings are posted afresh, and those of every earlier round, and the opening classification, are then deleted. The final classification stays.
-- [RES-STA-061] To "Every round", the standings of every raced round are posted afresh, in the order of the rounds, each old message deleted after its new one. The opening classification is not brought back.
-- [RES-STA-062] A division with nothing raced, or with no standings channel, is left as it stands.
-- [RES-STA-063] A division with an amendment open is left to the amendment's rebuild, which applies the setting. The log channel shall say so, and that "results standings sync" applies it once the amendment ends.
-- [RES-STA-064] A job reached once the module is off, the setting has been switched again or its division is gone shall be dropped, the log channel saying why.
-- [RES-STA-065] A standings channel that is gone, or that the bot cannot post in, stops the queue until the league puts it right and presses Retry.
+- [RES-STA-060] A change shall act at once on the standings channel of every division of the live season, one called off included, each by a job of its own, and the reply shall say so. Where there is no live season it acts on none.
+  - [RES-STA-061] Where the jobs could not be asked for, the setting stays, and the reply shall say that the channels were not changed and name the command that does it: "results standings sync" or, in Pending completion, amending the round again.
+- [RES-STA-062] To "Only the latest", the latest raced round's standings are posted afresh, and those of every earlier round, and the opening classification, are then deleted. The final classification stays.
+- [RES-STA-063] To "Every round", the standings of every raced round are posted afresh, in the order of the rounds, each old message deleted after its new one. The opening classification is not brought back.
+- [RES-STA-064] A division with nothing raced, or with no standings channel, is left as it stands.
+- [RES-STA-065] A division with an amendment open is left to the amendment's rebuild, which applies the setting. The log channel shall say so, and that "results standings sync" applies it once the amendment ends.
+- [RES-STA-066] A job reached once the module is off, the setting has been switched again or its division is gone shall be dropped, the log channel saying why.
+- [RES-STA-067] A standings channel that is gone, or that the bot cannot post in, stops the queue until the league puts it right and presses Retry.
 
 ### When something is cancelled
-- [RES-STA-066] Where a round, a division or a season is cancelled, or a round ends cancelled for every session being entered as not held, the standings of the latest raced round of each division told shall be posted again, as a picture or as text, a cancelled round being shown cancelled in the picture.
-  - [RES-STA-067] It is posted only while the module is on, and only where that round's standings were posted before.
-  - [RES-STA-068] It is made at once with the cancellation, after the division's results note where that is posted at once, and never waits for a note that waits for the round's moment.
-- [RES-STA-069] Where no round of the division is raced, its opening classification shall be posted again instead, where one stands, listing the drivers seated when it is posted, with every cancelled round shown cancelled.
-- [RES-STA-070] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
-  - [RES-STA-071] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
-  - [RES-STA-072] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
+- [RES-STA-068] Where a round, a division or a season is cancelled, or a round ends cancelled for every session being entered as not held, the standings of the latest raced round of each division told shall be posted again, as a picture or as text, a cancelled round being shown cancelled in the picture.
+  - [RES-STA-069] It is posted only while the module is on, and only where that round's standings were posted before.
+  - [RES-STA-070] It is made at once with the cancellation, after the division's results note where that is posted at once, and never waits for a note that waits for the round's moment.
+- [RES-STA-071] Where no round of the division is raced, its opening classification shall be posted again instead, where one stands, listing the drivers seated when it is posted, with every cancelled round shown cancelled.
+- [RES-STA-072] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
+  - [RES-STA-073] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
+  - [RES-STA-074] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
 
 ## What is recorded
 - [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel, as the core specification's "The record of what changed" has it.
@@ -945,4 +951,7 @@
 
 ## Test mode
 - [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
-- [RES-TST-002] Under test mode "test-mode advance" opens a round's submission, in the round's turn. With the weather module off nothing else opens it. With it on, a round whose moment comes while the bot is running opens at that moment, and one whose moment passed while the bot was down is left to the advance. The advance shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
+- [RES-TST-002] Under test mode "test-mode advance" opens a round's submission, in the round's turn.
+  - [RES-TST-003] With the weather module off nothing else opens it.
+  - [RES-TST-004] With it on, a round whose moment comes while the bot is running opens at that moment, and one whose moment passed while the bot was down is left to the advance.
+  - [RES-TST-005] The advance shall be refused while that submission is already open, naming the division and the round, and asking for the results first.

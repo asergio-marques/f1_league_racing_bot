@@ -351,7 +351,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `results.setting.config_*` (seven), `results.setting.reserves` | the `/results config` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
 | `results.setting.amend_*` (four) | the `/results amend` commands that change a value | a `Setting`: **the value and its audit entry**; and, where the save changed something, the `After` step `close_review`, which closes the season's open review ("The points amendment's approval") |
 | `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands ([RES-CHN-015]; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
-| `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate [RES-STA-051]; and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
+| `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate [RES-STA-053]; and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
 | `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`**; and, where cascaded and attendance was on, the follow-on that attendance's handed switch-off gave back, asked as given beside the hub's refresh |
@@ -455,14 +455,14 @@ gone or that the bot cannot post in is refused, stopping the lane for the league
 Retry. Its docstring (`publishing/channel_move`) holds the conditions and the line.
 
 **Switching the standings setting is a change of its own beside the setting, as the carry is**
-[RES-STA-058]. The setting saves the value and stays a plain setting that
+[RES-STA-060]. The setting saves the value and stays a plain setting that
 never stops the queue; its check refuses only where results is off, since the setting is the
 league's and no season gates it. `ask_apply`, an `After` step, asks `results.standings.kept_apply`
 once for each division of the live season, in setup, being raced or pending completion, a called-off division included, and none
 with no live season, a completed season being an archive that is never changed. *Rejected:* putting
 the channels right as steps of the setting, which would let a refused post or deletion stop the
 lane at a setting; and leaving the channels to the next post, which the results specification
-rules out [RES-STA-058]. The apply reuses the sync's plan rather than deleting around
+rules out [RES-STA-060]. The apply reuses the sync's plan rather than deleting around
 the latest round's standings, so a channel is never left with nothing where a post is refused, and
 it takes down what is no longer kept in the posting job (below), not in a plan of its own, which
 keeps one reading of what is superseded for the sync, a correction and the apply. **The apply's check
@@ -470,7 +470,7 @@ is judged as it starts**: results off, the setting changed since (a later switch
 apply), no season or division left, a division with nothing raced and one with no standings channel
 are dropped with their reason in the log; **a division with an amendment open is dropped too**,
 since the amendment's rebuild applies the setting when approved and an apply now would publish
-unapproved standings [RES-STA-063]; a standings channel that is gone or lacks a permission is
+unapproved standings [RES-STA-065]; a standings channel that is gone or lacks a permission is
 refused, which stops the lane for the league to put it right and press Retry, as the carry's does.
 Its docstring (`standings/standings_kept_apply`) holds the conditions and the lines. Where
 `ask_apply` itself fails, the setting stays saved and the reply names what was not done and the
@@ -586,7 +586,7 @@ runs (`post_standings_afresh`).
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
-when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-061] and
+when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-062] and
 the core specification's ("When the bot stops").
 
 ### The round's `results` job
@@ -799,12 +799,12 @@ docstring holds the shape:
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
   the old messages standing, and a discarded one is named for deletion by hand, as any replaced
   message is [RES-OUT-033]. A withdrawn round that leaves no raced round
-  plans none [RES-STA-056].
+  plans none [RES-STA-058].
 - **A cancellation plans one standings job of its own**, `REDRAW_STANDINGS` (`standings_redraw`),
   for the latest raced round of each division it tells, run by the same `_post_standings` made
   afresh: the new standings are posted and the old messages taken down after, never edited in place,
   so that a stop leaves both standing. It is planned only where a standings channel is set and that
-  round has standings posted [RES-STA-067]. The job puts no
+  round has standings posted [RES-STA-069]. The job puts no
   aspect gate on whether it runs, being the module's own posting step, `_post_standings`, which
   still asks `aspect_wanted` for the picture. What a
   discard is named by is in its payload, read by core without naming results: `picture_target`, `redo`
@@ -814,7 +814,7 @@ docstring holds the shape:
   `end_round` drops it where the later-rounds repost it also plans already posts that round.
 - **Where no round is raced, the cancellation plans the opening classification's job instead**,
   `REDRAW_OPENING_STANDINGS`, where one stands recorded with a message
-  [RES-STA-069]. It posts through `post_opening`, the function the season's approval
+  [RES-STA-071]. It posts through `post_opening`, the function the season's approval
   posts it with, and plans the old messages' deletions after, one for each channel. It is a job of
   its own name, its payload naming no round, because a round ended as not held filters
   `REDRAW_STANDINGS` jobs by their round (`standings_redraw`'s docstring). Its payload always
@@ -871,7 +871,7 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's
-[RES-REV-125, RES-AMD-059, RES-AMD-067], and the mechanism is the framework's
+[RES-REV-125, RES-AMD-060, RES-AMD-068], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
@@ -978,7 +978,7 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-028, RES-REV-080, RES-AMD-052, RES-CHG-024]. The panel is sent through `chunk_message` as
+[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel is sent through `chunk_message` as
 the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
@@ -1165,7 +1165,7 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
-| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-076, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-077, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |

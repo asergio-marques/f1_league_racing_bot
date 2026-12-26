@@ -210,7 +210,7 @@ async def test_a_division_with_no_standings_channel_set_posts_no_opening_standin
 #
 # Each division's final standings are a job of the season's completion on the change queue,
 # raising where they cannot post, as the opening's are. They are posted beside the last round's
-# ([RES-STA-040]; image specification, on the opening and final classifications).
+# ([RES-STA-042]; image specification, on the opening and final classifications).
 
 
 def _liam(round_id: int, division_id: int):
