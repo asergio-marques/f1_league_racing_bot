@@ -946,7 +946,7 @@
 | Field | Needed | What it carries |
 |---|---|---|
 | row_<x>_round_<z>_driver_<w>_group | optional | everything of the car in that round |
-| row_<x>_round_<z>_driver_<w>_name | optional | the name of the driver who drove it |
+| row_<x>_round_<z>_driver_<w>_name | optional | the name of the driver, or drivers, who drove it |
 | row_<x>_round_<z>_driver_<w>_sprint_qualifying_result, row_<x>_round_<z>_driver_<w>_sprint_race_result, row_<x>_round_<z>_driver_<w>_feature_qualifying_result, row_<x>_round_<z>_driver_<w>_feature_race_result | optional | that driver's result in that session |
 | row_<x>_round_<z>_driver_<w>_sprint_race_background, row_<x>_round_<z>_driver_<w>_feature_race_background | optional | the mark of a race result, beneath it |
 | row_<x>_round_<z>_driver_<w>_sprint_race_fastest_lap, row_<x>_round_<z>_driver_<w>_feature_race_fastest_lap | optional | the mark of the fastest lap, above that |
@@ -977,13 +977,13 @@
   - [IMG-STA-022] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted, standing for the round.
 - [IMG-STA-023] A cell shall carry the position the driver finished that session in or, where they were not classified, "DNF", "DNS" or "DSQ". It shall be empty where they took no part, or the round has no such session.
   - [IMG-STA-024] A template that raises one result beside another in one cell should leave room for an outcome beside an outcome, nothing being reported where they overrun.
-- [IMG-STA-025] On the constructors' picture the cells of a round belong to those who drove the team's cars in it:
-  - [IMG-STA-026] a driver seated in the team stands on the car of their seat;
-  - [IMG-STA-027] one who is not stands on the lowest-numbered car left free;
-  - [IMG-STA-028] where there are several, they take the free cars in the order of their Discord IDs;
-  - [IMG-STA-029] nobody stands on two cars, nor in two teams; and
+- [IMG-STA-025] The cars of a team are the team's, whoever drives them. On the constructors' picture each car shall show, session by session, the result of the driver who drove it:
+  - [IMG-STA-026] a driver seated in the team drives the car of their seat;
+  - [IMG-STA-027] one who is not drives, for each session, the car of the driver they replace, the lowest-numbered one that no driver seated in the team drove in it;
+  - [IMG-STA-028] where there are several in a session, they take the cars left in the order of their Discord IDs;
+  - [IMG-STA-029] nobody drives two cars in one session, nor for two teams in one round; and
   - [IMG-STA-030] a car nobody drove is removed.
-  - [IMG-STA-031] The name on a car is that of the driver who drove it.
+  - [IMG-STA-031] The name on a car is that of the driver who drove it or, where several did over the round, of each in the order they drove.
 
 ### The marks of a result
 - [IMG-STA-032] A result may be marked by up to three images, each on a field of its own and none in place of another: one beneath it for the race, one above that for the fastest lap, and one for qualifying.
@@ -1004,7 +1004,7 @@
 ### Too much for the template
 - [IMG-STA-046] More drivers or teams than the template has rows is a fault, naming those left out.
 - [IMG-STA-047] More rounds than the template has columns is a fault, naming the rounds.
-- [IMG-STA-048] More drivers in a team's cars in one round than the template has cars is a fault, naming the team's row, the round and the car.
+- [IMG-STA-048] More drivers in a team's cars in one session than the template has cars is a fault, naming the team's row, the round and the car.
 - [IMG-STA-049] Rows, rounds and cars the template has beyond the data shall be removed with every cell of theirs, and nothing reported. So shall a car beyond the seats of its team.
 - [IMG-STA-050] A command placing a driver in a division, in any team but the reserve team, past the rows of the drivers' template, shall be refused as IMG-TPL-047 has it.
 - [IMG-STA-051] The placements review shall measure the rows of both templates against the season, and their round columns against its longest calendar.
