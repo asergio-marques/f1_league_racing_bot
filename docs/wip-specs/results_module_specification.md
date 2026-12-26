@@ -660,7 +660,7 @@
 - [RES-REV-113] The corrections, the points, the standings, the round's final state, what becomes of its division and the closing of its submission shall be saved together, before any post. A stop afterwards leaves a final round with no review to restore, which a restart finishes.
   - [RES-REV-114] Where that save is discarded, the appeals review shall be opened again at once, as the penalty review is.
 - [RES-REV-115] Where the division is then done, the season's passage to its next state shall be asked for as a change of its own.
-- [RES-REV-116] The league manager shall be told at once that the approval is under way, with the number of its job.
+- [RES-REV-116] The league manager shall be told at once that the approval is under way, with the number of its job. Its outcome shall read "Round 3's appeals are approved (Division 1): 1 correction applied. The round is final.", naming any job discarded.
   - [RES-REV-117] The channel being deleted, and the reply with it, the outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by anything not done and the notices of the pictures.
   - [RES-REV-118] A reply in a channel the approval has deleted shall not be updated, nor an error recorded for it.
 - [RES-REV-119] A control of the appeals review shall act only while the round awaits its appeal verdicts. A second approval pressed while the first is in hand shall be refused, corrections being applied once, and once an approval is under way or done every other control shall be refused, saying why, and stage nothing.
