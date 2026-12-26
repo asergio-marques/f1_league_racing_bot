@@ -150,11 +150,12 @@ class TestResolveTrackName:
             pytest.param("99", id="no-such-id"),
             pytest.param("²", id="a-superscript"),
             pytest.param(f"² – {JEDDAH}", id="a-superscript-in-a-label"),
+            pytest.param("9" * 20, id="too-long-to-look-up"),
         ],
     )
     async def test_unknown_id(self, db, raw) -> None:
         """A superscript digit is refused like the rest: `isdigit` accepts it and `int` does
-        not, so it used to raise instead."""
+        not, so it used to raise instead. So did a number longer than SQLite can hold."""
         from leaguebot.core.services.rounds.track_service import resolve_track_name
         assert await resolve_track_name(db, raw) is None
 

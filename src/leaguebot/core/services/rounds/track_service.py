@@ -78,6 +78,10 @@ async def grand_prix_on(db: "aiosqlite.Connection", track_name: str | None) -> s
     return grand_prix_named(None if row is None else row["gp_name"], track_name)
 
 
+#: The most digits a number can have and always fit SQLite's 64-bit integer.
+_LONGEST_ID = 18
+
+
 async def resolve_track_name(db: "aiosqlite.Connection", raw: str) -> str | None:
     """Return the canonical track name *raw* refers to, or ``None`` if it names none.
 
@@ -94,6 +98,9 @@ async def resolve_track_name(db: "aiosqlite.Connection", raw: str) -> str | None
     branch nor the exact-name branch and was rejected as an unknown track. Both the en
     dash the autocomplete uses and the hyphen a keyboard produces are accepted, since
     the two are indistinguishable to the person reading the list.
+
+    A number longer than ``_LONGEST_ID`` digits names no track, and is not looked up: SQLite
+    would raise on it.
     """
     candidate = raw.strip()
     if not candidate:
@@ -110,6 +117,8 @@ async def resolve_track_name(db: "aiosqlite.Connection", raw: str) -> str | None
         # only a numeric head counts as one and anything else falls through untouched.
 
     if candidate.isdecimal():
+        if len(candidate) > _LONGEST_ID:
+            return None
         cursor = await db.execute(
             "SELECT name FROM tracks WHERE id = ?", (int(candidate),)
         )
