@@ -487,6 +487,7 @@
 - [SGN-DAT-003] A driver who signs up more than once in a season shall keep every signup, one record to each.
 - [SGN-DAT-004] The signups of a driver deleted by the driver pass shall stay with the season, under the driver's Discord account.
 - [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, and each window's signup tracks and close time with the window, so that a signup kept remains readable.
+  - [SGN-DAT-006] It is kept only where the module was on when the configuration was confirmed.
   - [SGN-DAT-007] Whether the season asked a nationality is kept by the image module, whether or not this module is on.
 - [SGN-DAT-008] The signups of a season aborted, or cancelled before it was raced, shall be deleted with it.
 - [SGN-DAT-009] A signup shall keep the Discord account it was made from, and belongs to the driver whichever of their accounts that is.
@@ -495,6 +496,7 @@
 ### Which signup stands for a driver
 - [SGN-DAT-011] Where a driver holds more than one signup to a season, under one account or several, their signup to it is the most recent approved one, or the most recent of all where none was approved.
 - [SGN-DAT-012] A signup is approved when a league manager approves it, and ceases to be when the approved driver is turned down.
+  - [SGN-DAT-013] That is, by "driver reject" or by a season winding down. A driver who is sacked keeps an approved signup.
 - [SGN-DAT-014] Wherever the bot names a driver from their signup, it shall read their signup to the season concerned, in the graphics of a season and in the notice that a driver has left the server alike.
   - [SGN-DAT-015] Where they have none to that season, it shall read their latest of any season.
 - [SGN-DAT-016] A driver's nationality is never read from a signup, but from the driver.
