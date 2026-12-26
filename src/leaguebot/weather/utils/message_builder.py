@@ -75,7 +75,7 @@ def phase1_message(division_role_id: int | None, track: str, rpc_pct: float) -> 
 
     Titled by ``PHASE_DESCRIPTIONS[1]`` and naming no horizon of its own — see that constant
     for why. The promise of a further forecast stays, the weather specification requiring this
-    message to indicate that a more detailed one follows; only the "at T−2 days" left it.
+    message to say that a more detailed one follows [WTH-PST-007]; only the "at T−2 days" left it.
     """
     role_mention = _role_prefix(division_role_id)
     return (
