@@ -337,8 +337,8 @@
 - [RES-SUB-041] While an amendment of a round of the division is open, no session shall be entered and no review approved for any other round of it. The refusal shall name the round being amended and its channel, and the submission stays open for another try once the amendment has ended.
 - [RES-SUB-042] A submission closed by a cancellation shall take nothing more. Results or `CANCELLED` typed into it shall be refused and nothing saved.
   - [RES-SUB-043] A session whose save comes after that of the cancellation shall save nothing, and be answered that the round has been cancelled.
-- [RES-SUB-044] A round may be cancelled while its submission has accepted nothing, as the core specification's "Amending and cancelling a round" sets out. The cancellation then closes the submission and deletes its channel.
-  - [RES-SUB-045] It shall be refused once a session's results, or a session entered as not held, have been accepted.
+- [RES-SUB-044] A round may be cancelled while its submission has no session entered, as the core specification's "Amending and cancelling a round" sets out. The cancellation then closes the submission and deletes its channel.
+  - [RES-SUB-045] It shall be refused once a session has been entered, with results or as not held. A paste still waiting for its points configuration does not count.
 
 ### Once every session is in
 - [RES-SUB-046] The channel shall be told after the last paste of a first submission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared.
@@ -387,7 +387,7 @@
   - [RES-PAS-027] `2, @Yet Another Guy, IND, Soft, 1:11.645, +0.039`
   - [RES-PAS-028] `3, @REALLY The Last One, KLO, N/A, DNS, N/A`
 - [RES-PAS-029] Tyre shall be one of "Soft", "Medium", "Hard", "Intermediate" and "Wet", or be empty or "N/A", which records none and is no mistake.
-  - [RES-PAS-030] Each is accepted under any of its spellings, whatever the case, spacing or punctuation, and is recorded by its name above: "Soft", "Softs" or "S"; "Medium", "Mediums" or "M"; "Hard", "Hards" or "H"; "Intermediate", "Intermediates", "Inter", "Inters" or "I"; "Wet", "Wets", "ExWets" or "W".
+  - [RES-PAS-030] Each is accepted under any of its spellings, whatever the case, spacing or punctuation, and is recorded by its name above: "Soft", "Softs" or "S"; "Medium", "Mediums" or "M"; "Hard", "Hards" or "H"; "Intermediate", "Intermediates", "Inter", "Inters" or "I"; "Wet", "Wets", "ExWet", "ExWets" or "W".
   - [RES-PAS-031] Anything else shall be refused, naming the five.
 - [RES-PAS-032] Best Lap shall be a time, "DNF", "DNS" or "DSQ".
 - [RES-PAS-033] Gap shall be "N/A" or a time, for every driver but the first, whose Gap is ignored whatever it holds.
@@ -468,7 +468,7 @@
 
 #### The values shown
 - [RES-OUT-012] A value that does not apply shall read "—".
-- [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap is left empty.
+- [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap does not apply, and as text reads "—".
 - [RES-OUT-014] The gap of a qualifying table is worked out from the best laps: to the lap of the driver in 1st position or, where that driver has none, of the first driver holding one. The driver in 1st position, and a driver not classified, show none.
 - [RES-OUT-015] The time of a race table is the winner's total time and, for every other driver, the interval to it; for a lapped driver, "+1 Lap" or "+2 Laps"; and for a driver not classified, their outcome.
   - [RES-OUT-016] Where the driver in 1st position has no total time, each shows their own.
@@ -775,7 +775,7 @@
   - [RES-AMD-065] One cancelled before its results were written has nothing to undo, and simply ends.
   - [RES-AMD-066] The amendment's channel is deleted, and what became of the round shall be told in the interaction channel, as one line naming the round, the division and who cancelled, mentioning nobody, and saying whether the round was put back or nothing was written, and the command to run again.
 - [RES-AMD-067] One cancelled or lapsed shall be recorded in the log channel, naming who cancelled it, or who opened it, with what became of the round and the command to run again.
-- [RES-AMD-068] While the approval of a stage is stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
+- [RES-AMD-068] While the approval of a stage is waiting, being carried out or stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
   - [RES-AMD-069] Once a league admin discards it, the amendment is left at its stage. It is undone where its half-hour has passed, and otherwise the approval may be pressed again before it does.
   - [RES-AMD-070] An approval of the reports that lands after the half-hour does not extend it. The reply shall say that it has passed, that the amendment will be undone in the next few minutes and to run the command again, and not that the appeals stage is posted.
 - [RES-AMD-071] A fault of the bot's own in any step of an amendment stops that job, and undoes nothing. The notice names the kind of fault in plain words, never its detail.
