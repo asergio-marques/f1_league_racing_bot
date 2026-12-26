@@ -354,7 +354,10 @@
 
 ## What a paste holds
 - [RES-PAS-001] A paste gives one driver to a line, each line holding six fields separated by commas. The formats are the same for a first submission, a resubmission and an amendment.
+  - [RES-PAS-002] Blank lines, and spaces around a field, are ignored.
+  - [RES-PAS-003] The lines may stand in any order, the position given on each deciding.
   - [RES-PAS-004] A line still carrying the two columns of sanctions once pasted into an amendment shall be refused, saying that sanctions are now reviewed rather than pasted.
+- [RES-PAS-005] "DNF", "DNS", "DSQ", "N/A", "Lap" and "Laps" are read in any case.
 
 ### What every line shall hold
 - [RES-PAS-006] The position. The positions of a paste shall run from 1 with none missing.
@@ -362,6 +365,7 @@
   - [RES-PAS-008] The driver shall be of the round's lineup. The lineup alone decides, in a first submission, a resubmission and an amendment alike, and never the seats held when the paste is read.
   - [RES-PAS-009] A driver sacked, released or moved since the round started shall therefore be accepted, and a driver seated only afterwards refused.
   - [RES-PAS-010] The driver may be mentioned by any account they have held, and is recorded under the one they use now.
+  - [RES-PAS-011] A driver shall be on one line only, whichever accounts name them.
 - [RES-PAS-012] The team, by its shorthand, in any case.
   - [RES-PAS-013] A role mention, "@everyone", a mention of a member or a typed Discord ID shall be refused, saying what it is and that a team is named by its shorthand.
   - [RES-PAS-014] It shall be the team the driver held a seat in when the round started. A driver who was a reserve then may be entered under any team but the reserve team.
@@ -386,6 +390,7 @@
 - [RES-PAS-031] Best Lap shall be a time, "DNF", "DNS" or "DSQ".
 - [RES-PAS-032] Gap shall be "N/A" or a time, for every driver but the first, whose Gap is ignored whatever it holds.
   - [RES-PAS-033] Where Best Lap is "DNF" and Gap a time, and the first driver set a lap, the driver's best lap is that lap with the gap added.
+  - [RES-PAS-034] The gap is otherwise not kept: the one posted is worked out from the best laps.
 - [RES-PAS-035] The drivers shall stand in order of outcome: those that set a lap, then DNF, then DNS, then DSQ.
 
 ### Race
@@ -402,6 +407,7 @@
   - [RES-PAS-046] The Total Time is taken to include them already.
 - [RES-PAS-047] The drivers shall stand in order of outcome: those on the lead lap, then those lapped, then DNF, then DNS, then DSQ.
   - [RES-PAS-048] Among those lapped, nobody shall be fewer laps behind than a driver placed above them.
+- [RES-PAS-049] The order given is taken as it stands, and not checked against the times.
 
 #### The `FL:` line
 - [RES-PAS-050] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
