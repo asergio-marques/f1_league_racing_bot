@@ -654,7 +654,7 @@ async def test_the_start_up_leaves_a_call_in_hand_on_the_queue_alone(tmp_path):
 
 
 async def test_the_start_up_asks_no_late_call_under_test_mode(tmp_path):
-    """Test mode is on: the restart asks for no late call, and posts none 
+    """Test mode is on: the restart asks for no late call, and posts none
     [ATT-TST-028]; `/test-mode advance` posts it in its turn."""
     league = await _call_league(tmp_path)
     await league.set_test_mode(True)
