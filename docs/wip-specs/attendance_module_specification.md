@@ -748,20 +748,27 @@
 
 ### Setting answers
 - [ATT-TST-002] "attendance test rsvp", a league admin's command, shall set the answers of a division's drivers in bulk, taking the division's name.
+  - [ATT-TST-003] It may set the answer of any driver who holds a record for the round, and not of test drivers alone.
 - [ATT-TST-004] It shall be refused:
   - [ATT-TST-005] while test mode is off;
+  - [ATT-TST-006] while the module is off;
   - [ATT-TST-007] where the division does not belong to a season in one of the three ongoing stages; and
   - [ATT-TST-008] where the division has no call standing.
 - [ATT-TST-009] Where the division has more than one call standing, it shall act upon the earliest whose deadline has not been carried out, or upon the latest where every deadline has.
 - [ATT-TST-010] The answers shall be given in a form, one to a line as "<mention>, <status>", the status being "accept", "tentative" or "decline".
+  - [ATT-TST-011] "accepted" and "declined" shall be read as well, whatever the capitals, and blank lines ignored.
 - [ATT-TST-012] A driver left out shall keep the answer they hold. No entry shall return a driver to not having answered.
 - [ATT-TST-013] A line naming a driver without a profile or without a record for the round, or holding a status that cannot be read, shall be reported and passed over, the remaining lines being applied.
+  - [ATT-TST-014] Each shall be reported by its number.
+- [ATT-TST-015] It shall set an answer whatever the lock, the deadline having passed included. Reserves already placed shall not be placed again.
 - [ATT-TST-016] The call shall be redrawn once after the answers are set, as a job of the change queue, and the change shall be written to the log channel.
 - [ATT-TST-017] Test mode, the module and the call shall be judged again when the form is sent. Where test mode or the module has been switched off meanwhile, or the call it was opened on is no longer the one the command would act upon, nothing shall be set, and the refusal shall say why.
 
 ### Advancing
 - [ATT-TST-018] "test-mode advance" shall carry out a round's call, its last notice, its deadline and its taking down a day after the round, each in its turn.
+  - [ATT-TST-019] Where the last notice is set to 0 it shall not be offered.
 - [ATT-TST-020] Each step shall be asked of the change queue, and the reply shall say that it is on the queue.
+  - [ATT-TST-021] Where the queue drops the step, the reply shall say that it was not due.
 - [ATT-TST-022] A step the command asks for shall be judged by no clock:
   - [ATT-TST-023] the call of a round dated in the past shall be posted, and not given up;
   - [ATT-TST-024] its last notice shall not be dropped for a deadline that has passed; and
@@ -771,3 +778,6 @@
 - [ATT-TST-028] While test mode is on, the bot shall post no call and no last notice late when it starts. The command shall post them in their turn.
 
 ### When test mode ends
+- [ATT-TST-029] Switching test mode off shall delete at once every call standing, with its last notice and its reserve announcement, and the notice of every cancelled round, each deletion a job on the change queue.
+- [ATT-TST-030] So shall a season ending while test mode is on, whether completed, cancelled or aborted.
+- [ATT-TST-031] Clearing the bot's posts under test mode shall leave every call, last notice, reserve announcement and sheet the bot holds a record of.
