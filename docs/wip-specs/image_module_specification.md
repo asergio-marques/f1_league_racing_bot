@@ -258,25 +258,26 @@
 - [IMG-REP-028] A template at fault that only outputs switched off draw shall be shown as a warning and withhold nothing.
 - [IMG-REP-029] A missing folder of artwork shall be shown as a warning and withhold nothing.
 - [IMG-REP-030] Whatever needs the data of a division shall be judged by the placements review alone, as each picture's own section and IMG-PLR-001 have it.
-- [IMG-REP-031] The review shall name every fault. The confirmation shall name every fault of the module's settings together, once nothing of the season itself refuses it first, and shall be refused before anything of the season is saved.
-- [IMG-REP-032] The placements review and "images config view" shall state how deeply the templates were checked, and claim no check that was not made.
+- [IMG-REP-031] All of this holds until a season's placements have been confirmed for the first time. From then on no fault of a picture, of a template or of this module's settings shall hold up the season: neither a later confirmation of placements nor a driver being placed shall be refused for it. It shall be shown as a warning naming the fault, what will be posted as text and what puts it right.
+- [IMG-REP-032] The review shall name every fault. The confirmation shall name every fault of the module's settings together, once nothing of the season itself refuses it first, and shall be refused before anything of the season is saved.
+- [IMG-REP-033] The placements review and "images config view" shall state how deeply the templates were checked, and claim no check that was not made.
 
 ### How a fault is worded
-- [IMG-REP-033] The two reviews and "images config view" shall state each fault in plain words, in terms of the drawing and the folder the league configured, and in the same words as each other. They name no field, and no program but Inkscape.
-  - [IMG-REP-034] The exact fault shall be written to the bot's own log on the host.
-  - [IMG-REP-035] An "images template" command answers a manager who has just named one file, and shall name the field or the path at fault.
-- [IMG-REP-036] Each fault shall be followed by the command that puts it right, named in full:
-  - [IMG-REP-037] for a template, the "images template" command of that template or, where the fault is the folder's, "images config template-directory";
-  - [IMG-REP-038] for a folder of artwork, the "images config" command of that folder;
-  - [IMG-REP-039] for an output that is off, "images config toggle" and the choice that names it; and
-  - [IMG-REP-040] for a module that is off, "module enable" and that module.
-  - [IMG-REP-041] Where no command puts it right, as where Inkscape is absent, it shall say so.
-- [IMG-REP-042] An output shall have one name in the choices of "images config toggle" and in every report.
-- [IMG-REP-043] A report too long for one message shall be divided over several, between its sections or between the entries of one, never parting an output from the reasons beneath it.
+- [IMG-REP-034] The two reviews and "images config view" shall state each fault in plain words, in terms of the drawing and the folder the league configured, and in the same words as each other. They name no field, and no program but Inkscape.
+  - [IMG-REP-035] The exact fault shall be written to the bot's own log on the host.
+  - [IMG-REP-036] An "images template" command answers a manager who has just named one file, and shall name the field or the path at fault.
+- [IMG-REP-037] Each fault shall be followed by the command that puts it right, named in full:
+  - [IMG-REP-038] for a template, the "images template" command of that template or, where the fault is the folder's, "images config template-directory";
+  - [IMG-REP-039] for a folder of artwork, the "images config" command of that folder;
+  - [IMG-REP-040] for an output that is off, "images config toggle" and the choice that names it; and
+  - [IMG-REP-041] for a module that is off, "module enable" and that module.
+  - [IMG-REP-042] Where no command puts it right, as where Inkscape is absent, it shall say so.
+- [IMG-REP-043] An output shall have one name in the choices of "images config toggle" and in every report.
+- [IMG-REP-044] A report too long for one message shall be divided over several, between its sections or between the entries of one, never parting an output from the reasons beneath it.
 
 ### Where part of it cannot be read
-- [IMG-REP-044] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so.
-- [IMG-REP-045] Where the colours or the portrait settings cannot be read, that check alone shall be passed over, and nothing withheld for it.
+- [IMG-REP-045] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so.
+- [IMG-REP-046] Where the colours or the portrait settings cannot be read, that check alone shall be passed over, and nothing withheld for it.
 
 ## Driver portraits
 - [IMG-POR-001] "images use-pfp toggle" shall flip whether the bot obtains drivers' portraits from the pictures of their Discord accounts on the server. By default it does not.
@@ -378,7 +379,7 @@
   - [IMG-TPL-044] A collection a template may leave out altogether shall not be exceeded by a template that declares no member of it.
   - [IMG-TPL-045] A member the league has and has left empty, such as a team that has recruited nobody, shall be drawn empty and not removed.
   - [IMG-TPL-046] Where a collection stands within a member of another and that member's own setting bounds it, as the seats of a team bound its cars, the members declared are the most that can be drawn. Those beyond the member's setting shall be removed, and nothing reported.
-- [IMG-TPL-047] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it.
+- [IMG-TPL-047] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it. While the season is being raced it shall be a warning, as IMG-REP-031 has it.
   - [IMG-TPL-048] That shall be only while the output is on and its template can be used. Each line of a pasted list of drivers shall be measured as a single command is, and a pasted list of rounds as a whole.
 - [IMG-TPL-049] The placements review shall measure the template of every output that is on against each division of the season that is not cancelled. One with too few teams, seats, reserves, rows, rounds or sessions shall withhold the confirmation, naming the division and the template, how many it needs and how many the template draws, and saying to enlarge the template or switch the output off.
 - [IMG-TPL-050] Nothing of an output that is off, nor anything a cancelled division lacks, shall withhold a confirmation. The fault of an output that is off shall be shown as a warning.
@@ -766,7 +767,7 @@
 ### When it is posted
 - [IMG-LIN-021] The lineup of a division shall be posted, in place of the one before, when placements are confirmed, when a driver of it is moved, released, sacked or given a further seat that is confirmed at once, and when the attendance module moves a driver to the reserve team or removes them.
 - [IMG-LIN-022] A lineup channel shall hold one lineup of the division.
-- [IMG-LIN-023] A placements review held while the season is raced shall draw the lineup of every division, with the drivers the confirmation will place seated. One that cannot be drawn, in any division, shall withhold the confirmation. Confirming shall post only those of the divisions it changes.
+- [IMG-LIN-023] A placements review held while the season is raced shall draw the lineup of every division, with the drivers the confirmation will place seated. One that cannot be drawn shall be shown as text with the fault, as IMG-REP-031 has it. Confirming shall post only those of the divisions it changes.
 - [IMG-LIN-024] The review's warning of teams with no role shall be posted whichever form the lineup takes.
 - [IMG-LIN-025] The lineups that "team lineup" and the placements review draw are not the one posted in the division's channel. They shall replace nothing in a lineup channel.
 
@@ -1358,7 +1359,7 @@
 
 ## The drawing of placements under review
 - [IMG-PLR-001] The placements review shall draw the calendar and the lineup of every division, and no other picture. The others are answered for by the checks of the configuration, IMG-REP-023.
-- [IMG-PLR-002] Where one of them cannot be drawn:
+- [IMG-PLR-002] Where one of them cannot be drawn before the season's placements are first confirmed:
   - [IMG-PLR-003] the review shall show that section as text, with the fault, and carry on;
   - [IMG-PLR-004] the question and its button shall not be posted, and the placements cannot be confirmed; and
   - [IMG-PLR-005] the manager shall be told privately which picture it was, and to run the review again once it is put right, by them, by the host where the fault is in the bot, or by the host installing Inkscape.

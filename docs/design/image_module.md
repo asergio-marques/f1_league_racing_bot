@@ -739,11 +739,11 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   section, the templates' depth note and the note on aspects not yet in effect, and indents each
   reason beneath its output**, because `/images config view` divides a long reply at its blank lines
   and, within a section too long for one message, between its entries (outputs or templates), as the
-  image specification requires [IMG-REP-043] (`build_configuration_report`,
+  image specification requires [IMG-REP-044] (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
 - **The image section of the two season reviews keeps no blank line among its lines and indents each
   reason beneath its output**, because `/season placements-review` and `/season config-review`
-  divide it between its entries in the same way, as the image specification requires [IMG-REP-043]
+  divide it between its entries in the same way, as the image specification requires [IMG-REP-044]
   (`ImageDrawing.review_section`; `nationality_review_lines`, the one line the section holds while
   the module is off, keeps the same shape).
   `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the
