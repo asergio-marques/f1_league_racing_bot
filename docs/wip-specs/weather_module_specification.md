@@ -52,6 +52,14 @@
 - [WTH-CON-003] Rain probability (`Rpc`) - The likelihood of rain at a round, from 0 to 1, drawn once in Phase 1 and used by Phases 2 and 3.
 - [WTH-CON-004] Slot type - The character of a session's weather as a whole: rain, mixed or sunny.
 - [WTH-CON-005] Weather slot - A stretch of a session with one weather of its own.
+- [WTH-CON-006] Draw - What a phase determines by chance for a round, together with the record of its calculation. It is made whether or not its forecast is then posted.
+- [WTH-CON-007] Forecast - The post that tells a division what a phase drew, as text or as a picture.
+- [WTH-CON-008] Standing - Of a draw, not withdrawn by an amendment. Of a post, still in the channel and on the bot's record.
+- [WTH-CON-009] Mystery round's notice - The post a mystery round receives in place of its forecasts. It is no forecast.
+- [WTH-CON-010] Invalidation notice - The post that tells a division that a round's forecasts were withdrawn because the round was amended. It is no forecast.
+- [WTH-CON-011] Cancellation note - The post that tells a division that no forecast, or no further forecast, is coming because a round, a division or a season was cancelled.
+- [WTH-CON-012] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
+- [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them.
 
 <!-- Below: the former text, until every section above is in place. -->
 
