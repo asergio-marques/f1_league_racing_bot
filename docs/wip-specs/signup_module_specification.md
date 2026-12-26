@@ -71,7 +71,7 @@
   - [SGN-SET-005] It shall not be the interaction channel, nor, as the core specification's "Channels" has it, any other channel the bot already uses.
 - [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands.
 - [SGN-SET-007] While the module is on, the signup channel shall be visible only to the bot and to holders of the base role, the manager role and the league admin role.
-  - [SGN-SET-008] Holders of the base role shall be able to press the buttons there. No other interaction shall be possible to them in the channel.
+  - [SGN-SET-008] Holders of the base role shall be able to press the buttons there. No other interaction shall be possible to them in the channel: no message, thread, reaction or slash command.
   - [SGN-SET-009] Holders of the manager role and of the league admin role shall be able to send messages there.
 - [SGN-SET-010] Setting the signup channel shall set those permissions upon it.
   - [SGN-SET-011] They replace every permission set on the channel before, those set by hand included.
