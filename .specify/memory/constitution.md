@@ -1,6 +1,29 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-26 — v14.31.1 → v14.32.0: MINOR — what the bot may post in the interaction channel is named (issue #460)]
+  Version change    : 14.31.1 → 14.32.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-09-25 on
+                      #460 that some posts belong in the interaction channel, which Principle VII
+                      forbade while the bot, its specifications and the README made them. No
+                      principle is added or removed, and nothing the bot does changes.
+
+  Modified sections :
+    - Principle VII, Output Channel Discipline: a new item 4, the interaction channel, holding a
+      closed list of what may be posted there; the closing rule forbids anything else there, and
+      names the one exception, the answer to the bot owner's own sync command.
+    - Bot Behavior Standards: a configuration command's reply is private, save what item 4 names.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The sync impact reports below, a historical record.
+    - The log channel's failure, which #460 listed: since 2026-10-01 the member is told of it
+      privately, so it stays forbidden in the interaction channel.
+  Templates checked : .specify/templates/*.md name no channel — no change needed.
+  Documents to follow: none. The specifications, the README and the guides already say so.
+  Deferred / TODO   : none.
+
 [2026-12-25 — v14.31.0 → v14.31.1: PATCH — the examples name no real motorsport team (issue #943)]
   Version change    : 14.31.0 → 14.31.1
   Bump rationale    : PATCH: the owner's decision of 2026-12-25 on #943 that no example names a
@@ -9641,4 +9664,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.31.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-25
+**Version**: 14.32.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-26
