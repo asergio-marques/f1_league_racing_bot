@@ -5,7 +5,7 @@ round whose review holds only attendance pardons is committed through **No Penal
 and the approval message that button posts. That message was built from the staged penalties
 alone. Both ways to it arrive with none — the button only when nothing is staged, its
 confirmation only after clearing the list — so it always read "No penalties staged" and named no
-pardon, while its Approve granted every one. The attendance specification has the pardons shown
+pardon, while its Approve granted every one. [ATT-PAR-021] has the pardons shown
 together with the staged penalties; the prompt showed them, and the last message a manager reads
 before committing did not.
 

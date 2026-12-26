@@ -445,7 +445,7 @@ async def test_another_division_s_call_is_never_current(tmp_path):
 # ---------------------------------------------------------------------------
 #
 # The last notice and the reserve announcement go to the division's check-in channel as it is
-# when they are posted (attendance specification, decision 13 of #439's slice 6b), so after
+# when they are posted [ATT-CAL-027, ATT-RSV-032], so after
 # `/attendance channel rsvp` they stand in a channel the call does not. Each is recorded with the
 # channel it was posted in, and the clean-up a day after the round deletes it from there.
 #

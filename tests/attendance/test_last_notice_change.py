@@ -10,7 +10,7 @@ recorded for it yet. A test asks the last notice of the queue as its timer does,
 (`ask_check_in_last_notice`), and runs the queue.
 
 The last notice goes to the division's check-in channel as it stands when the job runs
-(attendance spec :106; decision 13 of the slice), and is recorded with the channel it was posted
+[ATT-CAL-027], and is recorded with the channel it was posted
 in, so that the round's clean-up deletes it from there. One reached late is posted while the
 deadline is still ahead and dropped after it (Q6); one whose round has no call standing when it
 runs is dropped (fault 8). Discord refusing it stops the queue.

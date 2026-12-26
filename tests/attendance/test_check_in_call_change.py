@@ -12,8 +12,7 @@ A call refused, or whose check-in channel is unset, stops the queue; the stop no
 left for the round, as an amendment's call already does. A call asked past its deadline is given up
 by a job of its own; a call for a cancelled round, or with attendance off, is dropped. The restart
 asks the queue for each call that fell due while the bot was down, before the queue starts, and
-leaves alone a call already in hand; under test mode it asks none (the #429 rule, attendance spec
-:222, kept: decision 15 of the slice).
+leaves alone a call already in hand; under test mode it asks none [ATT-TST-028].
 """
 from __future__ import annotations
 
@@ -61,9 +60,9 @@ ROUND_4 = round_id(PRO, 4)
 NOTHING_LEFT = (
     "no call stands, and no attendance rows are open for this round until this call is posted"
 )
-#: What the stop notice says the round comes to meanwhile (attendance spec :120).
+#: What the stop notice says the round comes to meanwhile [ATT-CAL-039].
 COUNTS_NOTHING = "will count nothing against anyone"
-#: What the log channel is told of a round whose call is given up (attendance spec :121).
+#: What the log channel is told of a round whose call is given up [ATT-CAL-042].
 COUNTS_NOTHING_GIVEN_UP = "the round counts nothing against anyone"
 
 
@@ -655,8 +654,8 @@ async def test_the_start_up_leaves_a_call_in_hand_on_the_queue_alone(tmp_path):
 
 
 async def test_the_start_up_asks_no_late_call_under_test_mode(tmp_path):
-    """Test mode is on: the restart asks for no late call, and posts none (attendance spec :222,
-    the #429 rule); `/test-mode advance` posts it in its turn."""
+    """Test mode is on: the restart asks for no late call, and posts none 
+    [ATT-TST-028]; `/test-mode advance` posts it in its turn."""
     league = await _call_league(tmp_path)
     await league.set_test_mode(True)
 

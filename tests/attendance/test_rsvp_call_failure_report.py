@@ -45,8 +45,7 @@ ROUND_4 = round_id(PRO, 4)
 
 #: What the stop notice says is left where no call stands and no answers are kept.
 NOTHING_LEFT = "no attendance rows are open for this round until this call is posted"
-#: What the stop notice says the round comes to meanwhile (attendance spec :120: "the round will
-#: count nothing against anyone until the call is posted").
+#: What the stop notice says the round comes to meanwhile [ATT-CAL-039].
 COUNTS_NOTHING = "will count nothing against anyone"
 
 

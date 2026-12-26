@@ -385,7 +385,7 @@ async def test_a_call_missed_by_minutes_asked_by_the_restart_and_its_timer_is_po
 
 
 _GIVEN_UP = "the round's check-in deadline passed before its call could be posted"
-#: What the log channel is told the given-up round comes to (attendance spec :121).
+#: What the log channel is told the given-up round comes to [ATT-CAL-042].
 _COUNTS_NOTHING = "the round counts nothing against anyone"
 
 

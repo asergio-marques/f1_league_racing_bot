@@ -225,7 +225,7 @@ EARLIER_CHANNEL_ID = 770078
 #: What the stop notice says is left where no call stands and no answers are kept.
 NOTHING_LEFT = "no attendance rows are open for this round until this call is posted"
 #: What the stop notice says the round comes to where no call stands and no answers are kept
-#: (attendance spec :120: "the round will count nothing against anyone until the call is posted").
+#: [ATT-CAL-039].
 COUNTS_NOTHING = "will count nothing against anyone"
 
 
@@ -656,7 +656,7 @@ async def test_a_call_whose_send_fails_on_the_connection_is_reported_as_not_post
     no attendance rows are open and the round will count nothing against anyone until the call
     is posted. A send that timed out may have reached Discord all the same: since the queue posts
     the call again on its next try, the notice says so and that any second copy is to be deleted
-    by hand, naming the fault's kind rather than nothing (attendance spec :120; owner, 2026-10-09:
+    by hand, naming the fault's kind rather than nothing ([ATT-CAL-040]; owner, 2026-10-09:
     "Fold it in", 2026-10-11)."""
     db_path = await _make_db(tmp_path)
     bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)

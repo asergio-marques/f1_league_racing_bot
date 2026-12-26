@@ -22,7 +22,7 @@ not "fix" this to the upgrade-only recording.
 
 **A sanction is one driver's, and one that does not apply raises** ("Each sanction is a job"):
 autosack supersedes autoreserve (FR-025), a driver already signed off is not owed one, a driver in
-the reserve team is owed an autosack but never an autoreserve (attendance spec), and a division with
+the reserve team is owed an autosack but never an autoreserve [ATT-SAN-005], and a division with
 no reserve team is a failure of the autoreserve, not a sanction passed over. The placement service, the team-role service and the
 lineup poster are the ones handed in, never the bot's.
 
@@ -528,8 +528,8 @@ async def test_who_is_owed_turns_on_the_round_judged(
 
 
 async def test_an_autoreserve_in_a_division_with_no_reserve_team_raises(tmp_path):
-    """Attendance spec: "a failure of the autoreserve of each driver owed one, not a sanction
-    silently passed over". Pro has no Reserve team and Marco is owed an autoreserve: the check
+    """[ATT-SAN-035] No Reserve team stops the autoreserve of each driver owed one, and none is
+    passed over in silence. Pro has no Reserve team and Marco is owed an autoreserve: the check
     made before the sanction is saved refuses it, for the queue to stop on, and the save
     refuses it too should it be reached. The driver is still owed it, and nothing is moved."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
