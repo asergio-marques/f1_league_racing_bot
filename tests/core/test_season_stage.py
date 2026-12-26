@@ -19,6 +19,7 @@ from leaguebot.core.models.season import (
     InvalidStageTransition,
     SeasonStage,
     SeasonStatus,
+    stages_leading_to,
     status_of_stage,
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
@@ -75,9 +76,27 @@ def test_season_stage_matches_status():
 
 
 def test_every_stage_names_its_transitions():
-    assert set(ALLOWED_STAGE_TRANSITIONS) == set(SeasonStage)
-    assert ALLOWED_STAGE_TRANSITIONS[SeasonStage.COMPLETED] == frozenset()
-    assert ALLOWED_STAGE_TRANSITIONS[SeasonStage.CANCELLED] == frozenset()
+    """The table is the core specification's list ("The life of a season"), and read backwards it
+    gives the stages a season may be completed or cancelled from."""
+    s = SeasonStage
+    assert ALLOWED_STAGE_TRANSITIONS == {
+        s.CONFIGURATION: {s.WAITING, s.PLACEMENTS},
+        s.WAITING: {s.SIGNUPS},
+        s.SIGNUPS: {s.PLACEMENTS},
+        s.PLACEMENTS: {s.ONGOING},
+        s.ONGOING: {s.ONGOING_SIGNUPS, s.PENDING_COMPLETION, s.CANCELLED},
+        s.ONGOING_SIGNUPS: {
+            s.ONGOING_PLACEMENTS, s.ONGOING, s.PENDING_COMPLETION, s.CANCELLED,
+        },
+        s.ONGOING_PLACEMENTS: {s.ONGOING, s.PENDING_COMPLETION, s.CANCELLED},
+        s.PENDING_COMPLETION: {s.COMPLETED},
+        s.COMPLETED: set(),
+        s.CANCELLED: set(),
+    }
+    assert stages_leading_to(s.COMPLETED) == {s.PENDING_COMPLETION}
+    assert stages_leading_to(s.CANCELLED) == {
+        s.ONGOING, s.ONGOING_SIGNUPS, s.ONGOING_PLACEMENTS,
+    }
 
 
 # ── The migration and its triggers ──────────────────────────────────────────────────
