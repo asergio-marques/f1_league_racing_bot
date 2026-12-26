@@ -700,6 +700,7 @@
   - [ATT-SYN-019] One whose roles Discord refuses to change stays applied, the refusal being noted in the host's log.
 - [ATT-SYN-020] The reply shall say that the attendance was recalculated, naming the division and the round, and shall list the sanctions applied, or say that none was owed, and any still not applied, each with its reason.
 - [ATT-SYN-021] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
+- [ATT-SYN-022] Where a league admin discards any of its posts, or the deletion of a sheet replaced, the reply and the log entry shall name each and what is to be done about it, and the entry shall read "Incomplete".
 
 ## What is recorded
 - [ATT-LOG-001] What is recorded, and in what words, is the core specification's "The record of what changed" to say. This section says what the module's own acts leave behind. An audit entry gives who made the change and, where a value changed, the old value and the new.
