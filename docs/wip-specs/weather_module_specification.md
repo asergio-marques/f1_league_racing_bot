@@ -61,6 +61,32 @@
 - [WTH-CON-012] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
 - [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them.
 
+## Configuring the module
+
+### The forecast channel
+- [WTH-SET-001] "weather channel", a league manager's command, shall set the channel in which a division's forecasts are posted, taking the division's name and the channel.
+  - [WTH-SET-008] where the bot cannot use the channel as [WTH-SET-010] requires.
+- [WTH-SET-010] The bot shall need View Channel and Send Messages in a forecast channel, and Attach Files too where a forecast could be posted there as a picture.
+- [WTH-SET-011] A division made by duplicating another shall not take over its forecast channel.
+
+### The phase deadlines
+- [WTH-SET-013] "weather config phase-1-deadline", a league manager's command, shall set how many days before a round Phase 1 is given. It shall be 5 until the league changes it.
+- [WTH-SET-014] "weather config phase-2-deadline", a league manager's command, shall set how many days before a round Phase 2 is given. It shall be 2 until the league changes it.
+- [WTH-SET-015] "weather config phase-3-deadline", a league manager's command, shall set how many hours before a round Phase 3 is given. It shall be 2 until the league changes it.
+- [WTH-SET-016] Each of the three commands shall take a whole number, and shall be refused, in this order:
+  - [WTH-SET-017] while the module is off;
+  - [WTH-SET-018] once the season's placements have been confirmed, until that season ends;
+  - [WTH-SET-019] for a value below 1; and
+  - [WTH-SET-020] for a value that would not leave Phase 1 before Phase 2 and Phase 2 before Phase 3, the deadlines set at that moment being held to `Phase 1 days × 24 > Phase 2 days × 24 > Phase 3 hours`. The refusal shall give both values at fault in hours.
+- [WTH-SET-021] A command carried out shall reply with all three deadlines as they then stand.
+- [WTH-SET-022] A command given the value its deadline already holds shall change nothing, and shall say so. Every refusal above comes before it.
+- [WTH-SET-023] The deadlines in force for a season are those stored when its placements were first confirmed.
+
+### Reading the deadlines back
+- [WTH-SET-024] "weather config view", a league manager's command, shall show the three deadlines stored.
+  - [WTH-SET-025] It shall be refused while the module is off.
+  - [WTH-SET-026] It shall answer whatever the state of the season, and while there is none. While a season's placements are confirmed, the deadlines it shows are those in force for that season.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
