@@ -615,6 +615,7 @@
   - [IMG-PRE-008] One whose placements are not confirmed shall be drawn exactly as one whose placements are.
 - [IMG-PRE-009] A cancelled division shall be offered and drawn as any other.
 - [IMG-PRE-010] The seats of a division that has seated any driver shall be drawn as they stand, an empty one empty.
+  - [IMG-PRE-011] A driver whose placement is not confirmed yet is not drawn, as no posting draws one.
   - [IMG-PRE-012] Where the division has seated nobody, every seat shall be given an invented driver.
   - [IMG-PRE-013] An invented driver's nationality shall be one the signup wizard accepts, and none where nationalities are not accepted.
 - [IMG-PRE-014] A test driver shall be drawn by the name it was created with, and is a driver as any other.
@@ -633,11 +634,14 @@
   - [IMG-PRE-025] for the notice of a mystery round, it is not one.
 
 ### The reply
+- [IMG-PRE-026] The reply shall name the preview, the division, the round and the season.
 - [IMG-PRE-027] It shall say so where the season's placements are yet to be confirmed.
+- [IMG-PRE-028] It shall say so where the drivers were invented.
 - [IMG-PRE-029] It shall say how many seated drivers were drawn without a flag for holding no nationality.
 - [IMG-PRE-030] It shall carry the notices of what it drew, and record them in the log channel, so that every file that was missing is named with the reason.
   - [IMG-PRE-031] A folder of artwork that could not be resolved shall be told apart from a folder that held no such file.
 - [IMG-PRE-032] A picture that cannot be drawn shall be named in the reply with the reason, no text being posted in its place.
+  - [IMG-PRE-033] The others of the same preview shall still be sent. Where the fault is in the bot, none shall.
 
 <!-- Below: the former text, until every section above is in place. -->
 
