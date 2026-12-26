@@ -255,6 +255,8 @@
 - [WTH-AMD-008] The phases of an amended round shall be given at the league's own deadlines, not at the packaged ones.
 - [WTH-AMD-009] The forecast a division holds for the round shall be the latest whose draw stands. Where none stands, the division shall hold none until the next is given.
 - [WTH-AMD-010] Withdrawing a draw and deleting its forecast shall be done whether the module is on or off. Giving a phase and posting a notice shall be done only while it is on.
+- [WTH-AMD-011] Where that latest forecast was already deleted, having been superseded by one now withdrawn, it shall be posted again with the figures it had, notifying nobody.
+  - [WTH-AMD-012] It shall leave an invalidation notice standing beside it, for the next phase given to take down.
 
 ### How an amendment is carried out
 - [WTH-AMD-015] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
