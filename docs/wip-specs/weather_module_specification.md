@@ -277,6 +277,28 @@
 - [WTH-AMD-030] A mystery round moved, and staying one, shall keep its own notice as it stands: nothing is deleted and nothing posted again.
 - [WTH-AMD-031] An invalidation notice Discord refuses shall stop the change queue. One a league admin discards shall be named in the outcome of the amendment, and not posted later.
 
+## Cancellations
+
+### The cancellation note
+- [WTH-CAN-001] Where a round, a division or a season is cancelled, the bot shall post, in the forecast channel of each division told, a note that no forecast will be posted for that round, or that no further forecasts will be posted for that division or that season.
+  - [WTH-CAN-002] It shall be posted silently, mentioning nobody and notifying nobody.
+  - [WTH-CAN-003] It shall be posted only while the module is on.
+
+### A round called off
+- [WTH-CAN-005] Every phase of the round still to come shall be cancelled, save its first forecast, Phase 1 or a mystery round's notice, which is kept to bring the note.
+- [WTH-CAN-006] Where nothing of the round stands in the forecast channel, the note shall be posted at the moment the first forecast would have been, while the race is still ahead.
+- [WTH-CAN-007] Where a forecast, a mystery round's notice or an invalidation notice of the round stands, the note shall be posted at once and each then deleted. The first forecast's moment shall then bring nothing.
+- [WTH-CAN-008] A note due while the bot was stopped shall be posted late only while the race is still ahead.
+- [WTH-CAN-009] A note still owed once the season has been completed, or its division cancelled, shall not be posted.
+- [WTH-CAN-010] A note posted at the first forecast's moment that finds no forecast channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
+
+### A round not held
+
+### A division or a season cancelled
+- [WTH-CAN-013] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
+  - [WTH-CAN-014] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
+- [WTH-CAN-015] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
