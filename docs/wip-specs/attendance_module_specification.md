@@ -396,6 +396,56 @@
   - [ATT-CHG-030] a check-in due to be taken down a day after its round shall be taken down.
 - [ATT-CHG-031] A call shall be posted only where none has been since the amendment took the old one down, or since the round was armed again, and where the check-in is not over. None shall be given up while one stands, one whose taking down was discarded included, or once the check-in is over.
 
+## Cancellations
+- [ATT-CAN-001] What this section asks shall be done only while the module is on.
+
+### The notice
+- [ATT-CAN-002] Where a round, a division or a season is cancelled, the bot shall post, in the check-in channel of each division told, a notice that it has been cancelled and that there is no check-in, or no further check-in, to answer.
+- [ATT-CAN-004] The notice of a division or a season shall mention the division's role and notify it. It is the one notification such a cancellation carries.
+- [ATT-CAN-005] The notice of a round shall be posted silently, mentioning nobody.
+- [ATT-CAN-006] A notice Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue until it is retried or discarded.
+
+### A round called off
+- [ATT-CAN-009] Where the round's call stands, the notice shall be posted at once and the call taken down.
+- [ATT-CAN-010] Where no call stands, the notice shall be posted at the moment the call would have been, in its place, while the deadline is ahead.
+  - [ATT-CAN-012] Once the deadline has passed, it shall not be posted at all, and the round's check-in shall be closed.
+- [ATT-CAN-013] A notice due while the bot was stopped shall be posted late on the same terms.
+- [ATT-CAN-014] Once the notice is given the round's check-in is over, and its call's moment shall bring nothing.
+- [ATT-CAN-015] A notice posted at the call's moment that finds no check-in channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
+
+### Every session entered as not held
+- [ATT-CAN-016] A round that ends cancelled because every session of it was entered as not held shall have its notice posted as it ends, in the same words.
+- [ATT-CAN-017] Its call, its last notice and its reserve announcement shall stay until 24 hours after its scheduled start, unless its division or season is cancelled first. An answer given on the call meanwhile shall be refused.
+- [ATT-CAN-018] The round shall add nothing to any total.
+
+### Taking the calls down
+- [ATT-CAN-019] The call of each round a cancellation calls off shall be taken down after the notice, with its last notice and its reserve announcement, whether or not the notice could be posted.
+- [ATT-CAN-020] The answers recorded for the round shall be kept.
+- [ATT-CAN-021] A message Discord refuses to delete shall stop the queue until it is retried. One a league admin discards shall be named to them, to be deleted by hand.
+- [ATT-CAN-022] Where a division or a season is cancelled, the call still standing of a round already raced, or of one that ended cancelled because every session of it was entered as not held, shall be taken down in the same way, without waiting out its 24 hours.
+  - [ATT-CAN-023] Its answers shall be kept and its check-in be over.
+  - [ATT-CAN-024] One left standing because its taking down was discarded when its own round was cancelled shall not be tried again, and stays to be deleted by hand.
+
+### The record of the check-in
+- [ATT-CAN-025] The check-in of each round a cancellation calls off, and of one that ends cancelled because every session of it was entered as not held, shall be written to the log channel beneath the entry of the cancellation or of the round's ending. It shall be read before the round's call is taken down.
+  - [ATT-CAN-026] It shall name every driver it recorded, grouped by accepted, tentative, declined and no answer and, where the reserves have been placed, each reserve with the team they were sent to or that they were on standby.
+  - [ATT-CAN-027] A round whose call was never posted shall not be written,
+  - [ATT-CAN-028] and nor shall one already raced when its division or season is cancelled.
+
+### The sheet
+- [ATT-CAN-029] Where a round, a division or a season is cancelled, and where a round ends cancelled because every session of it was entered as not held, the attendance sheet of each division told that has one standing shall be posted again:
+  - [ATT-CAN-030] for its latest round scored; or
+  - [ATT-CAN-031] where none has been, as the opening sheet, listing the drivers seated full-time when it is posted, on no attendance points.
+- [ATT-CAN-032] Either shall show every cancelled round as cancelled, as a picture or as text.
+- [ATT-CAN-033] It shall be posted at once with the cancellation, after the division's notice where that is posted at once, and shall never wait for a notice that waits for its call's moment.
+- [ATT-CAN-034] The earlier sheet shall be deleted once the new one stands.
+- [ATT-CAN-035] Where no attendance channel is set, or Discord refuses it, the sheet shall stop the queue, the notice of the stop naming, for a channel not set, the command that sets one. A retry shall post the text.
+- [ATT-CAN-036] One a league admin discards shall be named in the reply and the log channel, with what puts it right:
+  - [ATT-CAN-037] "attendance sync", while the season is being raced;
+  - [ATT-CAN-038] amending the round again, while the season is Pending completion; or
+  - [ATT-CAN-039] nothing, the earlier sheet standing, under a season's cancellation and for an opening sheet.
+- [ATT-CAN-040] The deletion of an earlier sheet a league admin discards shall be named, and so shall a part of the new sheet left standing, with its channel and its messages, each to be deleted by hand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
