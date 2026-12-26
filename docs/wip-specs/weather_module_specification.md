@@ -325,6 +325,13 @@
 ### The status of a season
 - [WTH-LOG-017] "season status" shall show, for each round, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round, as done, in hand, still to come or passed over. While the module is off it shall show none of them.
 
+## When the bot restarts, moves or is reset
+- [WTH-RST-001] On starting, the bot shall give each phase, and each mystery round's notice, whose horizon passed while it was stopped and which was not given, for every round of a season whose placements are confirmed and which is neither completed nor cancelled.
+  - [WTH-RST-002] It shall do so only for a round whose scheduled start is still ahead, and never for a cancelled round or a round of a cancelled division.
+  - [WTH-RST-003] It shall judge the horizons by the league's own deadlines, not by the packaged ones.
+  - [WTH-RST-004] It shall take the rounds one by one, the earliest race first.
+- [WTH-RST-005] On starting, the bot shall delete each forecast, mystery round's notice and invalidation notice whose deletion a day after its round fell due while it was stopped. None shall be deleted so for a round called off or a round of a cancelled division.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
