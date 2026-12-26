@@ -95,6 +95,67 @@
   - [WTH-SET-025] It shall be refused while the module is off.
   - [WTH-SET-026] It shall answer whatever the state of the season, and while there is none. While a season's placements are confirmed, the deadlines it shows are those in force for that season.
 
+## Drawing the weather
+
+### When a phase is drawn
+- [WTH-DRW-001] Each phase of a round shall be given by the bot itself, at the phase's horizon. No command shall produce a forecast on demand, save test mode's, as set out under Test mode.
+- [WTH-DRW-002] Each round's weather shall be drawn for that round alone. Two divisions racing the same circuit each have a draw of their own.
+- [WTH-DRW-003] Nothing shall be drawn before the season's placements are first confirmed.
+- [WTH-DRW-004] Each phase shall be drawn at most once for a round. One already drawn shall be passed over, unless an amendment has withdrawn it.
+- [WTH-DRW-005] Nothing shall be drawn, recorded or posted as a forecast for a cancelled round or for a round of a cancelled division, however the phase came to be due. A round called off may still be owed its cancellation note, as set out under Cancellations.
+- [WTH-DRW-006] Nothing shall be drawn once the round's scheduled start has passed. A phase held behind a stopped queue until then shall be dropped.
+- [WTH-DRW-008] A phase falling due before the phase it depends on has been drawn shall have that one drawn first, Phase 2 depending on Phase 1 and Phase 3 on Phase 2.
+
+### The circuit
+- [WTH-DRW-010] Each circuit the bot carries has a mean rain probability (`μ`) and a dispersion (`σ`), packaged with the bot and the same for every league.
+- [WTH-DRW-011] No command shall change either.
+- [WTH-DRW-012] "track list", a league manager's command, shall list every circuit the bot carries, each with its identifier, its name and its Grand Prix name.
+
+### Phase 1, the chance of rain
+- [WTH-DRW-013] Phase 1 shall draw `Rpc` for the round from a Beta distribution set by the `μ` and `σ` of the round's circuit.
+- [WTH-DRW-014] The distribution's parameters shall be `ν = μ(1 − μ)/σ² − 1`, `α = μν` and `β = (1 − μ)ν`.
+- [WTH-DRW-015] The value drawn shall be held between 0 and 1 and rounded to two decimal places.
+- [WTH-DRW-016] Phase 1 shall be blocked, drawing nothing, where the round's circuit cannot be found, or where its `σ` does not satisfy `0 < σ < √(μ(1 − μ))`. The reason shall be written to the log channel.
+- [WTH-DRW-018] `Rpc` shall be kept, for Phases 2 and 3.
+
+### Phase 2, the type of each session
+- [WTH-DRW-019] Phase 2 shall draw one slot type for each session of the round, from a pool of 1000 entries, each being rain, mixed or sunny.
+- [WTH-DRW-020] The pool shall hold:
+  - [WTH-DRW-021] for rain, `Ir = 1000 × Rpc × (1 + Rpc)² / 5` entries, rounded down;
+  - [WTH-DRW-022] for mixed, `Im = 1000 × Rpc − Ir` entries, and no fewer than 0; and
+  - [WTH-DRW-023] for sunny, `Is = 1000 − Im − Ir` entries.
+- [WTH-DRW-024] Where these come to fewer than 1000, mixed entries shall make up the rest.
+- [WTH-DRW-025] Each session's slot type shall be kept, for Phase 3.
+
+### Phase 3, the weather of each session
+- [WTH-DRW-026] Phase 3 shall draw, for each session of the round, how many weather slots the session has, and the weather of each slot.
+- [WTH-DRW-027] The weather of a slot shall be one of Clear, Light Cloud, Overcast, Wet and Very Wet.
+- [WTH-DRW-028] The number of slots shall be drawn evenly between 1 and the most the session allows. A mixed session shall have at least 2, unless it allows fewer.
+
+| Round format | Session | Most slots |
+|---|---|---|
+| Normal | Qualifying | 2 |
+| Normal | Race | 3 |
+| Sprint | Sprint Qualifying | 2 |
+| Sprint | Sprint Race | 1 |
+| Sprint | Feature Qualifying | 2 |
+| Sprint | Feature Race | 3 |
+| Endurance | Qualifying | 3 |
+| Endurance | Race | 4 |
+
+- [WTH-DRW-030] The weather of each slot shall be drawn on its own, with the chances weighted as follows, `P` being the round's `Rpc` and a weight below 0 counting as 0:
+
+| Weather | Sunny session | Mixed session | Rain session |
+|---|---|---|---|
+| Clear | `60 − 60P^0.8` | `20 − 20P^0.4` | `0` |
+| Light Cloud | `25 + 25P^2` | `40 + 20P − 70P^1.2` | `0` |
+| Overcast | `15 + 80P^4` | `40 + 30P − 70P^1.7` | `0` |
+| Wet | `0` | `80P − 40P^2` | `100 − 40P^2 − 13P^4` |
+| Very Wet | `0` | `10P^1.5 + 35P^3` | `5P^2 + 40P^0.8` |
+
+- [WTH-DRW-031] A mixed session may come out wholly wet, or wholly dry.
+- [WTH-DRW-032] A session with no slot type kept from Phase 2 shall be treated as sunny.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
