@@ -60,12 +60,19 @@
 - [IMG-SET-001] A setting given the value it already holds shall change nothing and say so. The bulk form and the import of colours do likewise where every colour they name is already held, the import still naming each block it passed over.
   - [IMG-SET-002] Every refusal shall be made before it.
 - [IMG-SET-003] A command that flips a setting shall switch it to the state opposite the one it read when it was run. Where it finds that state already there when it is carried out, it shall change nothing and say so.
+- [IMG-SET-004] What a setting is refused for shall be looked for when it is asked, and again as it is carried out, so that a change made in between is not missed.
+- [IMG-SET-005] A setting that could not be saved shall leave nothing saved, and the reply shall say to run the command again.
+- [IMG-SET-006] Where a setting was saved but what the reply tells beside it (a folder's state, a contrast, a slot no template marks) could not be worked out, the reply shall say that the setting is saved, that it could not be checked against the templates, and that "images config view" shows how it stands.
+- [IMG-SET-007] A template, a folder or a colour that changes shall post nothing again. It takes effect at the next posting.
 
 ### Switching an output
 - [IMG-SET-008] "images config toggle" shall take one of the nine outputs and flip it.
 - [IMG-SET-009] Switching an output off shall never be refused, a league being always able to go back to text.
 - [IMG-SET-010] Switching an output on shall be refused, the output left off, while anything stands in the way of drawing it:
   - [IMG-SET-011] a template it draws, looked for in the template folder, is missing or at fault;
+  - [IMG-SET-012] the module it draws from is off: results for the session results, the standings, the verdicts and the verdict banner; attendance for the attendance sheet and the check-in call; weather for the forecasts;
+  - [IMG-SET-013] Inkscape is absent; or
+  - [IMG-SET-014] per-tier colours are on and a colour slot of one of its templates has no colour for a division of the season under way.
 - [IMG-SET-015] The reply shall name each thing in the way, and say that the output is still posted as text.
 - [IMG-SET-016] Switching an output on shall also judge every channel it posts to that is set, as one a picture is posted to: each shall be on the server and give the bot every permission its use needs, Attach Files among them.
   - [IMG-SET-017] Where one is gone or lacks a permission the command shall be refused, naming each such channel with the use it serves and what it lacks, or that it is no longer on the server. The output shall be left off.
@@ -74,6 +81,7 @@
   - [IMG-SET-020] Switching an output off shall judge no channel.
   - [IMG-SET-021] Where the bot cannot tell, nothing shall change and the reply shall say to run the command again.
 - [IMG-SET-022] Switching the calendar output either way shall post again, in the form it now takes, the calendars already posted, as IMG-CAL-021 has it.
+- [IMG-SET-023] An output shall stay on where the module it draws from is later switched off. It then has nothing to post.
 - [IMG-SET-024] An output the bot cannot yet draw on the occasions it is posted shall be named as such by the reply to switching it on and by "images config view", and neither shall say so of one it can.
 
 ### The template folder
@@ -105,7 +113,9 @@
 
 - [IMG-SET-030] A sprint session and a feature session of the same kind shall share a template.
 - [IMG-SET-031] The name shall end in ".svg".
+  - [IMG-SET-032] It is a file's name and not a path. One holding "/" or "\" shall be refused, pointing to "images config template-directory".
 - [IMG-SET-033] The file shall be looked for in the template folder and judged in full, as IMG-TPL-004 has it, whether its output is on or off. Where it is missing or at fault the command shall be refused, naming the fault, and the file in force kept.
+- [IMG-SET-034] A template that marks a colour slot no division has a colour for shall be accepted.
 
 ### The artwork folders
 - [IMG-SET-035] Each class of artwork shall have a command of its own under "images config" setting the folder its files are looked for in:
@@ -123,12 +133,16 @@
 - [IMG-SET-036] A file a league places in the default folder of its class shall be drawn with nothing configured, and an update of the bot shall not overwrite it.
 - [IMG-SET-037] An update of the bot that changes a default shall change no folder a league's configuration already holds.
 - [IMG-SET-038] Every folder, the template folder included, shall be read as a path from the project's root.
+  - [IMG-SET-039] One leading outside the root, or an empty one, shall be refused and the folder in force kept.
+- [IMG-SET-040] A folder of artwork that does not exist yet shall be saved all the same, the reply saying that nothing is there yet and that files placed there later will be picked up. One naming a file shall be saved with a warning that it is not a folder.
 
 ### Times and dates
 - [IMG-SET-041] "images config time-zone" shall set the zone times are shown in, by default "UTC".
   - [IMG-SET-042] It shall be named in the IANA form, "Europe/Lisbon" and the like, typed freely and completed as it is typed.
+  - [IMG-SET-043] A name that is no such zone shall be refused, with an example.
 - [IMG-SET-044] "images config time-format" shall choose between the 24-hour clock, the default, and the 12-hour clock.
 - [IMG-SET-045] "images config date-format" shall choose how dates are written, each choice shown by example:
+  - [IMG-SET-046] "Sun 14 Jun 2026", the default; "14 Jun 2026"; "14/06/2026"; "06/14/2026"; "2026-06-14"; "Sunday 14th June 2026"; "14th June 2026"; "Sunday 14 June 2026"; "14 June 2026"; "June 14, 2026"; and "Sunday, June 14th, 2026".
 - [IMG-SET-047] A zone, a clock or a date format that changes shall draw again the pictures already posted that carry a date, as IMG-CAL-021 and IMG-CHK-014 have it. One already held shall post nothing.
 
 ### The colour of the fastest lap
@@ -137,6 +151,7 @@
 - [IMG-SET-050] The reply shall state the contrast of the colour against the background the race results template draws behind it, and shall warn where it is below 4.5:1, under which text of that size is hard to read. The colour shall be saved all the same.
   - [IMG-SET-051] The background is every shape the template marks with the class "fastest-lap-background". Where several are marked the lowest contrast shall be stated.
   - [IMG-SET-052] Where the template marks none, or marks one whose colour cannot be read as a plain colour, the contrast shall be said not to have been measured, naming the class.
+  - [IMG-SET-053] So it shall where the template is missing or at fault, with the reason.
 - [IMG-SET-054] Where per-tier colours are on, the contrast shall be measured against the background each division of the season under way is drawn with, and the lowest stated once, naming its division.
   - [IMG-SET-055] Where several divisions share the lowest, each shall be named, in the order of their tiers; where all do, the reply shall say it is the same for every division.
   - [IMG-SET-056] The divisions whose background cannot be measured shall be named together with the reason, and the lowest of the others stated.
