@@ -76,7 +76,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage, stages_leading_to
 from leaguebot.core.models.season_end import COMPLETION
 from leaguebot.core.services.seasons import approval_checks
 from leaguebot.framework.services.queue.queue_records import (
@@ -117,6 +117,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
     kept_line,
     require_guild,
     run_driver_pass_on,
+    season_stage_on,
     wind_down_not_due_on,
     wind_down_steps,
 )
@@ -696,6 +697,9 @@ def season_complete_change(
         )
         season = await cursor.fetchone()
         if season is None or season["status"] != "ACTIVE":
+            return StepResult(result={"refused": NO_SEASON})
+        # Judged before anything is written: `complete_season_on`, last, would raise instead.
+        if await season_stage_on(db, season_id) not in stages_leading_to(SeasonStage.COMPLETED):
             return StepResult(result={"refused": NO_SEASON})
         number = int(season["season_number"])
 

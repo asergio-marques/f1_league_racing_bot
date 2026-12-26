@@ -1056,6 +1056,33 @@ async def test_a_refusal_found_when_the_completion_runs_updates_the_reply_and_th
     assert league.revoked == {}
 
 
+async def test_a_season_no_longer_pending_completion_is_refused_by_the_end_save_writing_nothing(
+    tmp_path,
+):
+    """The completion stands stopped at Pro's final sheet, after its first save, and the season
+    is meanwhile put back to Ongoing. Once the sheet goes through, the save recording the end
+    refuses, the season not being one that can be completed: no history is written, no driver is
+    returned, and the queue goes on."""
+    league = await pending_completion_league(tmp_path, attendance=True)
+    league.channel(PRO_CH.attendance).send_fails = _forbidden()
+    interaction = await _asked(league)
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == ("final_sheet", PRO)
+    await league.write("UPDATE seasons SET stage = 'ONGOING' WHERE id = ?", SEASON_ID)
+
+    league.channel(PRO_CH.attendance).send_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert NO_SEASON in reply(interaction)
+    assert COMPLETED not in reply(interaction)
+    season = await league.season()
+    assert (season["status"], season["stage"]) == ("ACTIVE", "ONGOING")
+    assert await _history(league) == []
+    for user_id in (LIAM, MARCO, CONOR):
+        assert await driver_state(league, user_id) == "ASSIGNED"
+
+
 # ── What it does ────────────────────────────────────────────────────────────────────
 
 
