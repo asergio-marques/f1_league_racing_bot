@@ -1,11 +1,15 @@
 # Signup module
 - [SGN-MOD-001] The signup module governs how a person becomes a driver of a league: the channel they sign up in, the questions the wizard asks, and the approval that admits them.
 - [SGN-MOD-002] What a driver *is* — the driver profile, its states, the former-driver rule, a driver's accounts, and placement into a division and team — is specified in [the core specification](core_specification.md), a driver existing whether or not this module is enabled.
+- [SGN-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [SGN-MOD-004] The module shall be switched on by "module enable signup" and switched off by "module disable signup", each a league admin's command, taking the name of the module and nothing else.
+- [SGN-MOD-005] Switching on a module already on, and switching off one already off, shall be refused.
 - [SGN-MOD-006] The module shall be switched on, switched off and configured only while the server holds no active season, or while its active season is in Configuration. Confirming the season's configuration fixes all of it until that season ends.
+  - [SGN-MOD-007] A setting asked for after that shall be refused, naming the season and saying when the setting is available again.
   - [SGN-MOD-008] The one exception is a signup channel no longer on the server, which may be replaced at any time, as set out under The signup channel.
+- [SGN-MOD-009] Switching the module on or off shall leave the nationality each driver holds as it stands.
 
 ### Switching on
 - [SGN-MOD-010] Switching the module on again shall check the channel it kept and put the bot's permissions back on it before the module comes on, so that nothing is left half set, as the core specification's "Modules" has it.
@@ -25,6 +29,9 @@
   - [SGN-MOD-022] Where Discord refuses to take Send Messages off those roles, the module shall still be switched off, and the reply and the log channel shall name the channel and say that Send Messages is to be removed there by hand.
 - [SGN-MOD-023] While the module is off it shall answer for no channel, so that another setting may take the signup channel. A channel so taken keeps the permissions signup left on it until they are changed by hand.
 - [SGN-MOD-024] Where a signup window is still open, switching the module off shall close it first, as set out under Closing the window.
+  - [SGN-MOD-025] As the module is fixed from the confirmation of a season's configuration until the season ends, this arises only where the season's end left the window open, its own close having been discarded. No season is then moved.
+  - [SGN-MOD-026] Where the window has opened, closed or reopened since the switching off was asked for, it shall be refused and nothing changed.
+  - [SGN-MOD-027] Where the window was closed but the switching off itself was then discarded, the reply shall say that the module is still on, that signups were closed, and how many drivers were returned.
 - [SGN-MOD-028] A driver's signup channel awaiting its deletion shall still be deleted on time while the module is off, nothing being posted, whether its signup ended before the switching off or with a season's end followed by it. One whose time passed while the bot was stopped, or whose timer was lost, shall be deleted when the bot next starts, the module being on or off.
 - [SGN-MOD-029] No other timer of a signup shall run while the module is off: no signup is then ended for inactivity, nor its driver told so after a restart.
 - [SGN-MOD-030] "signup config view" is the only signup command that shall remain available while the module is off.
@@ -33,7 +40,9 @@
 - [SGN-MOD-031] While the module is on, the confirmation of a season's configuration shall be refused until the signup channel, the league's base role and its driver role are set, the channel is on the server and holds what the bot needs there, both roles are on the server, and the driver role is one the bot can grant. The configuration review shall name every fault and withhold its button.
 - [SGN-MOD-032] While the module is on, the confirmation of a season's placements shall be refused where the signup channel is unset, no longer on the server, or lacks what the bot needs there. The placements review shall name the fault and withhold its Approve button, and the approval shall judge it again when it comes up to run.
   - [SGN-MOD-033] Once the configuration is confirmed, a channel lacking what the bot needs is put right by giving the bot those permissions, since the command setting the channel is then refused unless the channel is gone from the server.
+- [SGN-MOD-034] While the module is on, the configuration review and the placements review shall each show the signup channel, the time type, whether a time image is required, whether a nationality is asked, and every time slot.
 - [SGN-MOD-035] Opening and closing the window moves the season between its stages, as set out under Opening the window and Closing the window, and as the core specification's "The life of a season" has it.
+- [SGN-MOD-036] With the module off, no signup is made or approved, and drivers are placed as the core specification's "Placement into a division and team" sets out.
 
 <!-- Below: the former text, until every section above is in place. -->
 
