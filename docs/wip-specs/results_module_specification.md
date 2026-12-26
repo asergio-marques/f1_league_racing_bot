@@ -428,6 +428,19 @@
   - [RES-PAS-063] That the driver is not in the results is said only once every line can be read, and that they have no Fastest Lap, where they are listed twice, only where neither line has one.
 - [RES-PAS-064] A driver refused shall be told of as the round started, a team being given by its full name: "driver <@…> held no confirmed seat in this division when the round started."; or, for a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."; or, for one whose team holds no role, "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
 
+## Scoring
+- [RES-SCO-001] The points of a driver in a session are those the configuration chosen for that session gives in the season's store: the points of their position and, in a race, those of the fastest lap where they earn them.
+- [RES-SCO-002] Only a classified driver receives the points of their position. One who did not finish, did not start or was disqualified receives none.
+- [RES-SCO-003] The points of the fastest lap shall go to its holder or to nobody. They are never passed on to the next fastest lap.
+  - [RES-SCO-004] A holder who did not start, was disqualified, or stands below the lowest position that may earn them receives nothing. One who did not finish may still earn them.
+  - [RES-SCO-005] The holder is the driver the `FL:` line names or, without one, the driver with the lowest Fastest Lap.
+- [RES-SCO-007] The points a driver earns are theirs in that division alone. Racing in two divisions, a driver stands in each on what they earned there.
+
+### What a sanction does to the order
+- [RES-SCO-009] The seconds of a sanction are added to the driver's total race time, or taken from it.
+- [RES-SCO-012] A disqualified driver shall be ranked last in the session.
+- [RES-SCO-017] The points shall be worked out again from the new positions, the points of the fastest lap being judged again with them.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
