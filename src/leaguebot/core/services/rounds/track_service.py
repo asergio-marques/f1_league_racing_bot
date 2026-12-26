@@ -103,13 +103,13 @@ async def resolve_track_name(db: "aiosqlite.Connection", raw: str) -> str | None
     # only what was displayed alongside it.
     for dash in ("–", "—", "-"):
         head, sep, tail = candidate.partition(dash)
-        if sep and head.strip().isdigit():
+        if sep and head.strip().isdecimal():
             candidate = head.strip()
             break
         # A hyphen inside a circuit name ("Spa-Francorchamps") is not a separator, so
         # only a numeric head counts as one and anything else falls through untouched.
 
-    if candidate.isdigit():
+    if candidate.isdecimal():
         cursor = await db.execute(
             "SELECT name FROM tracks WHERE id = ?", (int(candidate),)
         )
