@@ -664,6 +664,8 @@
 | round_<x>_vertical_crop_point | mandatory | no value: where the picture is cut when the round is the last |
 | round_<x>_cancelled | mandatory | no value: the veil over the round, as IMG-TPL-064 has it |
 
+- [IMG-CAL-004] The template shipped with the bot draws twelve rounds.
+
 ### What is drawn
 - [IMG-CAL-005] The rounds shall be placed in the order of their numbers.
 - [IMG-CAL-006] The country and the grand prix name are those the server's list of tracks gives for the round's track. A round whose track is not on that list, or whose track has no country or no grand prix name there, is a fault, naming the round and the track.
@@ -675,6 +677,7 @@
 - [IMG-CAL-012] A template should draw nothing between two fields that may be empty independently of each other, a mark drawn there staying when both are.
 
 ### Too many rounds
+- [IMG-CAL-013] Adding a round, alone or in a list, that would give a division more rounds than the calendar template draws shall be refused as IMG-TPL-046 has it, the reply saying to enlarge the template or to switch the calendar output off.
 - [IMG-CAL-014] At the placements review a template that draws fewer rounds than the longest calendar of the season shall be a warning, naming that division.
 - [IMG-CAL-015] A calendar with more rounds than the template draws shall not be drawn.
 
