@@ -909,4 +909,4 @@
 
 ## Test mode
 - [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
-- [RES-TST-002] Under test mode a round's submission is opened by "test-mode advance", in the round's turn. It shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
+- [RES-TST-002] Under test mode "test-mode advance" opens a round's submission, in the round's turn. With the weather module off nothing else opens it. With it on, a round whose moment comes while the bot is running opens at that moment, and one whose moment passed while the bot was down is left to the advance. The advance shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
