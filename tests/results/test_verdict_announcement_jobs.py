@@ -368,7 +368,7 @@ async def _liam_stands_in(league: ReviewLeague) -> None:
 async def test_a_verdict_is_drawn_with_the_team_the_driver_drove_for(
     tmp_path, drawn, stage, session,
 ):
-    """Image specification, the verdict graphic: the team is the one the result records, so a
+    """[IMG-VER-011]: the team is the one the result records, so a
     reserve standing in is drawn under the team whose car they drove, by its full name and its
     badge's shorthand, and never under the Reserve team."""
     verdict = StagedPenalty(
@@ -1013,7 +1013,7 @@ async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_q
 
 
 # ---------------------------------------------------------------------------
-# A verdict whose picture fails says why in the log channel (image spec :1401)
+# A verdict whose picture fails says why in the log channel [IMG-VER-017]
 # ---------------------------------------------------------------------------
 
 
@@ -1263,8 +1263,8 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
     opening with Alex and the button he pressed, then a heading naming Pro and round 3, and the
     notice grouped beneath; the job keeps the picture's name and grouped notices across the stop,
     never lost with the refused try, and Alex's reply, after the Retry, lists the picture under
-    "Image notices" with its log link and its notice told once (issue #635; image spec, Errors and
-    the rejection of input, #550)."""
+    "Image notices" with its log link and its notice told once (issue #635; [IMG-PST-025],
+    #550)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
 
     league = await review_league(tmp_path)

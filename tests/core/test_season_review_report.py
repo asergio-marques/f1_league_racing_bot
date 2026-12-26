@@ -1350,7 +1350,7 @@ async def test_a_switched_on_calendar_and_lineup_are_asked_as_pictures_in_place_
     and then its lineup as pictures, each carrying the section's text it stands in for (posted
     only where Discord refuses the picture); the report itself carries neither text. Each is named
     as its notices are headed in the log: the calendar with season 4 and Pro, the lineup with Pro
-    alone (image spec, Calendar and Lineup). Each follows Pro's configuration, the calendar
+    alone [IMG-PST-022]. Each follows Pro's configuration, the calendar
     first: with nothing found of either, both are placed straight after that section."""
     cog = _cog(db_path, images=True)
     _pictures_wanted(monkeypatch, cog)

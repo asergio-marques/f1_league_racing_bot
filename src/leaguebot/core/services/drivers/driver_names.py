@@ -178,7 +178,7 @@ async def read_driver_names(
     *,
     division_id: int | None = None,
 ) -> dict[int, str]:
-    """The name each driver is drawn under (XIV.16, and the wip-spec's person-name rule).
+    """The name each driver is drawn under (XIV.16, and [IMG-SHW-006]).
 
     The display name of their Discord account on the server at the moment of generation,
     falling through the names the league recorded for them (in their signup to the season of

@@ -104,7 +104,7 @@ def _refused_picture_line(
     opening standings, the final classification) that went out as text: the member and the
     change it ran for, then the division, the championship, what failed (Discord's refusal and
     its reason, or the drawing's fault) and what puts it right, as the round's standings job
-    says it (image specification, "Errors"). No command posts these again, so none is named;
+    says it [IMG-PST-014]. No command posts these again, so none is named;
     where *season_cancelled*, the line says only that nothing does.
 
     Where Discord refused the picture (an `UploadFault`) nothing of a template is at fault;
@@ -492,7 +492,7 @@ async def post_final_standings(
     Drawn against *round_id*, the division's last round that has results, whose classification
     the final standings *are*: the season's last word, restated under its own heading rather than
     recomputed into something the round's own posting would disagree with. **They are posted
-    beside the round's own standings, replacing nothing** (results and image specifications): the
+    beside the round's own standings, replacing nothing** [IMG-STA-074]: the
     text is a new message, never an edit of the round's, and its ids are recorded against the
     division as its final classification (`record_posted`), not on the round's. The standings
     channel is read here, from `division_results_config`, as the posting runs. A division never

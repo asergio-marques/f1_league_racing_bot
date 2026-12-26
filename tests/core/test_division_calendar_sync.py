@@ -251,10 +251,10 @@ async def test_render_notices_are_shown_in_the_reply_and_not_repeated_in_the_clo
 ):
     """A calendar synced, drawn with a notice. The reply lists the notice under "Image notices",
     grouped as the drawing handed it back and never bulleted again, labelled as the log line names
-    the picture, with a link to the log channel's message holding it (Constitution XIV.4; image
-    spec, Calendar); a log channel that refuses the line costs the link alone. Where the render also finds a fault it cannot draw past (the template has no
-    rows), nothing is posted and the reply says so with the problem, then lists the notice all the
-    same, linked, for the log holds it. The command's line in the log channel, its success or its
+    the picture, with a link to the log channel's message holding it (Constitution XIV.4; [IMG-PST-025]);
+    a log channel that refuses the line costs the link alone. Where the render also finds a fault
+    it cannot draw past (the template has no rows), nothing is posted and the reply says so with
+    the problem, then lists the notice all the same, linked, for the log holds it. The command's line in the log channel, its success or its
     refusal, does not repeat the notice, the calendar's posting job reporting it there once, among
     its own lines."""
     cog = await _make_cog()

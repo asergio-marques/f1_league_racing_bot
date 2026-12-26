@@ -141,7 +141,7 @@ SAMPLE_LINEUP_NATIONALITIES = [
 
 #: Fabricated driver ids. Well below the Discord snowflake epoch, so no portrait file can
 #: resolve for them and the driver directory's `fallback.svg` is exercised with its notice
-#: (wip-spec § "Lineup image generation" → Test data).
+#: [IMG-LIN-037].
 _SAMPLE_ID_BASE = 100_000
 
 
@@ -233,13 +233,13 @@ def build_lineup_drawing(root, teams):
 
 
 #: The track `/images test results` draws. Silverstone stands on every server's track list,
-#: so this satisfies the wip-spec's "a track of the server's track list" without the command
+#: so this satisfies [IMG-PRE-004] without the command
 #: reading anything live (FR-036).
 SAMPLE_RESULTS_TRACK = "British Grand Prix"
 
 
 def build_results_drawing(root, template_key: str, teams):
-    """The fabricated session `/images test results` draws (wip-spec § "Test data").
+    """The fabricated session `/images test results` draws [IMG-RES-049].
 
     One entry fewer than the rows the template declares, so the rendering of an unused row
     can be judged; exactly one where the template declares a single row, and then no unused
@@ -428,7 +428,7 @@ def build_results_drawing(root, template_key: str, teams):
 #: The five rounds the fabricated division holds, standing after the third -- so a round
 #: already finalised and a round yet to be run are both on the sheet. Round 2 is of the
 #: mystery format, and the last has no image file of its own in any shipped asset set, so the
-#: track fallback and its notice can both be read (wip-spec section "Test data").
+#: track fallback and its notice can both be read [IMG-PRE-031].
 #: (circuit, is_mystery, country). The country is what the sheet's round heading resolves
 #: its flag by (044) — the circuit name is retained because it still names the round and
 #: still decides the mystery case. Countries are spelled as ``tracks.country`` spells them.
@@ -450,7 +450,7 @@ SAMPLE_SHEET_CANCELLED = 5
 
 
 def build_attendance_drawing(root, teams, *, limits: bool = True):
-    """The fabricated sheet ``/images test attendance`` draws (wip-spec "Test data").
+    """The fabricated sheet ``/images test attendance`` draws [IMG-ATT-045].
 
     One driver fewer than the rows the template declares, so the rendering of an unused row can
     be judged; exactly one where the template declares a single row. Teams are the server's own
@@ -496,7 +496,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
     rounds_drawn = min(round_capacity, len(SAMPLE_SHEET_ROUNDS))
 
     # A round of the mystery format is drawn from the datum "Mystery" like any other round
-    # (wip-spec "A round of the mystery format"), never left without an image. It conceals
+    # [IMG-SHW-022], never left without an image. It conceals
     # its country with its track, so both classes take the same literal.
     headings = [
         RoundHeading(
@@ -613,7 +613,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
 # -- Check-in call (041) ---------------------------------------------------
 
 #: The five cases ``/images test rsvp`` draws, each a round the template must be able to
-#: carry (wip-spec "Test data"). The dates span more than one month and more than one half
+#: carry. The dates span more than one month and more than one half
 #: of the day, so the configured date and time formats are both exercised.
 SAMPLE_RSVP_CASES = (
     ("sprint", "SPRINT", "Silverstone Circuit", "British Grand Prix", "United Kingdom", 6),
@@ -625,7 +625,7 @@ SAMPLE_RSVP_CASES = (
 
 
 def build_rsvp_drawing(root, *, case: str = "sprint"):
-    """The fabricated check-in call ``/images test rsvp`` draws (wip-spec "Test data").
+    """The fabricated check-in call ``/images test rsvp`` draws [IMG-CHK-022].
 
     Five cases, one image each: a sprint round naming four sessions, a normal round naming
     two, a mystery round carrying no track, a round whose track has no image file, and a round
@@ -669,7 +669,7 @@ def build_rsvp_drawing(root, *, case: str = "sprint"):
     )
 
 
-#: The fabricated weather each of the six templates draws (wip-spec "Test data").
+#: The fabricated weather each of the six templates draws [IMG-WEA-029].
 #:
 #: The sprint and endurance rounds are not two arbitrary examples: between them they reach the
 #: greatest session count the module can produce (four) and the greatest slot count (four, the
@@ -1227,7 +1227,7 @@ _SESSION_NAMES = {
 
 
 def build_standings_drawing(root, template_key: str, teams):
-    """The fabricated classification `/images test standings` draws (wip-spec § "Test data").
+    """The fabricated classification `/images test standings` draws [IMG-STA-077].
 
     One entry fewer than the rows the template declares, so the rendering of an unused row can
     be judged; exactly one where the template declares a single row. Teams are the server's own
@@ -1299,7 +1299,7 @@ def build_standings_drawing(root, template_key: str, teams):
     current: list[tuple[int, int, int]] = []
     previous: dict[int, int] = {}
 
-    # The reserve driver of the wip-spec's enumeration, drawn because the toggle is on and
+    # The reserve driver a preview shows, drawn because the toggle is on and
     # they hold points. Placed late so it does not displace the earlier cases.
     reserve_index = 5 if drivers and count >= 5 else None
 

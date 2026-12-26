@@ -413,7 +413,7 @@ async def test_the_standings_pictures_are_named_for_the_season_the_division_and_
     """Season 2's division Beta, its round 3 raced, with the standings pictures switched on. The
     drawing is asked to name the pictures, in the log's notices and fault lines, by the season,
     the division and the round they stand after, or by the season, the division and the occasion
-    where they stand after no round (image spec, render notices)."""
+    where they stand after no round [IMG-PST-022]."""
     from leaguebot.core.models.classification_occasion import ClassificationOccasion
     from leaguebot.framework.db.database import run_migrations, get_connection
     from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn

@@ -1125,7 +1125,7 @@ async def test_the_builder_s_drawing_of_a_review_lineup_obtains_missing_portrait
     builder attaches it. Asked, off the event loop, to draw Pro's lineup for Alex's review, it
     has the image module draw the lineup obtaining each seated driver's
     missing portrait (#407), so the review is not judged on a placeholder the league will not
-    see (image specification, "The drawing of placements under review"). A mid-season review's
+    see [IMG-PLR-010]. A mid-season review's
     lineup, asked with `include_uncommitted`, is drawn with its uncommitted drivers in it, as
     confirming will post it (#374); a placements review's, without."""
     import asyncio
@@ -1186,8 +1186,7 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
     a fault in the bot, is raised as it was met, the `RuntimeError` with its own message and no
     "\u274c", for the review's posting to word by its kind. The others read as they do today: the
     image module's reason after "\u274c the lineup:", marked as the league's to correct, or "the
-    lineup could not be drawn" (core specification, season review; image specification, "The
-    drawing of placements under review")."""
+    lineup could not be drawn" (core specification, season review; [IMG-PLR-003])."""
     import asyncio
 
     from leaguebot.core.services.seasons import season_review_changes
@@ -1253,7 +1252,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
 
     In every case Alex's reply ends in one "Image notices" section listing each picture's grouped
     notices under the picture's name, "Pro calendar" and "Pro lineup", linked to the log channel's message
-    holding it (Constitution XIV.4; image spec, render notices). Where both pictures were posted,
+    holding it (Constitution XIV.4; [IMG-PST-025]). Where both pictures were posted,
     the reply opens "✅ Placements review posted." and the section follows after a blank line;
     where the lineup was not drawn,
     the fault block comes first and the section after it."""

@@ -291,7 +291,7 @@ class TestResultsPreview:
         self, bot, league, template_key, points
     ):
         """#839 — the drivers not classified score nothing, and the fastest lap's bonus is in
-        its holder's points, as a posted session draws them (image spec, results pictures).
+        its holder's points, as a posted session draws them [IMG-RES-062].
 
         A division of three teams with no driver seated draws six made-up drivers. The race
         has three on the lead lap, P2 holding the fastest lap, then the lapped car, the DNF
@@ -1635,7 +1635,7 @@ class TestAttendancePreview:
         """The Premier division's sheet after round 2, as `/images test attendance` previews it:
         its rows run from most points down, and drivers level on points stand in the order of
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
-        round orders them (image spec, Attendance, Test data). One driver stands alone on the
+        round orders them [IMG-ATT-056]. One driver stands alone on the
         limit and is drawn holding no seat; the two level two points short of it are Bluewave's
         second driver and Redline's first, the teams standing alphabetically by full name (#909).
         Once as the division stands, each driver named after their team, so that team and name
@@ -1952,7 +1952,7 @@ class TestWeatherPreview:
     ):
         """The text each phase's preview places on the shipped template of a sprint round.
 
-        Image spec, "Resolution of the data to be placed" and "Test data": the likelihood of rain
+        [IMG-WEA-016, IMG-WEA-017, IMG-WEA-029]: the likelihood of rain
         as the phase 1 message renders it, a whole percentage with its sign; each session named
         with no qualifier of its length, in the order run, with its type among Sunny, Mixed and
         Rain, all three shown at phase 2; and at phase 3 all five concrete weathers, each

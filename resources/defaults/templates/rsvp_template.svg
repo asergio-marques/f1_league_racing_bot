@@ -6,7 +6,7 @@
 
   <!-- ===================================================================
        Check-in call template
-       Field catalogue: image_module_specification.md, "Attendance image generation"
+       Field catalogue: image_module_specification.md, "Check-in image generation"
 
        Substitutable nodes are addressed by @id. Text nodes carry their value
        as their sole text content; <image> nodes take an xlink:href.

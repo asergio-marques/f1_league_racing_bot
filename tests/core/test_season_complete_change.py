@@ -1376,8 +1376,8 @@ async def test_the_completion_s_reply_names_the_final_standings_and_sheets_drawn
     change ("| `/season complete` |") and then "Image render notices — <picture>:". The reply says
     the season is marked as complete and ends in one "Image notices" section listing every one
     of the six pictures under the name its log line gives it, each linked to the log channel's
-    message holding it, and its notice beneath, once (owner decision 2026-11-24; image spec,
-    Errors and the rejection of input; issue #635)."""
+    message holding it, and its notice beneath, once (owner decision 2026-11-24; [IMG-PST-025];
+    issue #635)."""
     from types import SimpleNamespace
 
     from leaguebot.image.models.image_module import RenderNotice

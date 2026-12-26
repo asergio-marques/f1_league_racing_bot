@@ -656,8 +656,8 @@ class SeasonCog(commands.Cog):
                     f"@ {r.track_name or 'Mystery'} \u2014 {discord_ts(r.scheduled_at)}"
                 )
             if draws_calendar:
-                # Named with its season as the image spec's render notices are; the lineup
-                # names its division alone (image spec, Lineup).
+                # Named with its season as [IMG-PST-022] asks; the lineup
+                # names its division alone.
                 pictures.append({
                     "name": f"Season {season.season_number} {div.name} calendar",
                     "division_id": div.id,

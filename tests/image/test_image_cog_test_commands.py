@@ -751,8 +751,7 @@ class TestTheNoticeBlock:
         in which each picture's notice sits in a block of its own, headed by that picture and
         Division 1. The reply lists, under one "Image notices" heading, each picture under the
         name its block gives it, linked to that entry, with its own notice beneath it and not the
-        other's (image spec, Errors and the rejection of input: the message names what was
-        being drawn)."""
+        other's [IMG-PST-022]."""
         cog.bot = self._bot()
         interaction = _Interaction()
         interaction.command = SimpleNamespace(qualified_name="images test standings")

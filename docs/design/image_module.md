@@ -7,10 +7,9 @@ fails, and the constraints a later reader might tune away. Every path is under `
 unless it says otherwise.
 
 It cites the rules it rests on rather than restating them, and is corrected at close-out where it
-and the code part (CLAUDE.md, the `docs/design/` row): what binds every module is
+disagrees with the code (CLAUDE.md, the `docs/design/` row): what binds every module is
 `architecture.md`'s, core's side of a seam is `core.md`'s, and what a league sees is the image
-module specification's (`docs/wip-specs/image_module_specification.md`), each cited by its section
-heading.
+module specification's (`docs/wip-specs/image_module_specification.md`), cited by its rules' IDs.
 
 ---
 
@@ -32,7 +31,7 @@ declared in `framework/db/migrations/001_baseline.sql`.
 | `driver_portraits` | one portrait the bot obtained: the account it is of, and its key (`avatar_key`, `CLAIMED_KEY` while the portrait is being fetched, else made by `portrait_key` of the avatar it was made from and the shape it was wrapped at) | the account as primary key |
 
 The toggles are kept by aspect, not by template: the sixteen templates are a detail of what each
-aspect draws (`image_constants`'s module docstring; image specification, "Configuration").
+aspect draws (`image_constants`'s module docstring; [IMG-SET-029]).
 
 None of image's columns sits on core's tables, and none of its tables but `image_season_config` links
 to one of core's: a tier's colours are keyed by the division's slug, and a portrait by the account, so
@@ -41,7 +40,7 @@ the season it records, and that link stops no delete either, because the `season
 deletes the row in the delete's own save ("What is deleted, and by which hook").
 
 `image_season_config` is the history `architecture.md`, "The database" names as the stated exception
-to a column nothing reads being removed. The image specification, "Configuration", requires each
+to a column nothing reads being removed. The image specification [IMG-SET-063] requires each
 season to keep whether it accepted a nationality, so the record is kept though no reader of image's
 reads it yet: the graphics read the switch itself, which equals the season's
 record from the confirmation on, as the lock below holds it still. Removing the table as unread
@@ -65,7 +64,7 @@ stood. The daily portrait job the configuration arms is not configuration and is
 switch-off removes it and the switch-on arms it again ("How a change is carried out", below).
 
 The toggle refuses `MODULE_OFF` only where it switches an output on (`image_settings`), the
-exception to the module-off rule that `image_module_specification.md`, "Configuration" makes; the
+exception to the module-off rule that the image specification makes [IMG-MOD-024]; the
 cog's gate on the module is likewise made only then.
 
 The nationality switch (`image_config.nationality_accepted`, `/images config nationality-toggle`) is
@@ -201,8 +200,37 @@ operation, each mandatory or optional. A collection's members are counted from t
 declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
 applies three layers in order (`image_validity_service`): the template resolves and parses (Layer 1,
 for all sixteen), it carries every mandatory field (Layer 2), and every bounded field can be laid
-out (Layer 3), stopping at the first that fails and stating the depth it reached. The fill then
-works through the six operations the constitution allows and no others (`svg_fill`).
+out (Layer 3), stopping at the first that fails and stating the depth it reached. Each layer assumes
+the one before. A fourth, a trial render, has its name (`LAYER_TRIAL_RENDER`) and is not built. The
+fill then works through its operations: text, picture, recolour, the removal of a group, the crop
+down the page and the crop across it, and the fitting of a text (`svg_fill`).
+
+One catalogue is read by the check and by the fill alike, so a template that passes cannot fail for a
+field the check never asked of it. Image types whose fields are the same share a template, and types
+whose fields differ are split, so that no template is asked for a field its picture has no use for.
+
+Rows, columns and seats are addressed by ordinal, so that one template serves any league.
+*Rejected:* blocks keyed by a team's or a driver's name, which would tie a template to one league's
+line-up; and a capacity fixed by the data, which would leave a manager unable to tell what a template
+holds until a drawing failed. What a type must hold at the least is a constant of the game (the
+sessions of a weekend and the slots of a session, `_weather_floors`), never a league's figure.
+
+A colour the bot applies to an element is written inline, because an inline style beats a class of
+the template's own. A tier's colours go in before the fill, so that a colour the data gives a field,
+a podium's plate say, stands over the tier's.
+
+No shape is laid down in figures but the circuit map's, and no template is compared with another: a
+picture's shape is its template author's, and the artwork is held to the template it is drawn in.
+
+A text is measured by the bot, because the rasteriser reports nothing of a text that runs past its
+place, and the measure errs towards finding a text too wide, a text made slightly too small being
+readable where one that overflows is not (`font_metrics`). *Rejected:* cutting a text to fit, which
+draws a value that is wrong rather than one that is small.
+
+Artwork is looked for in the league's folder and then in the packaged one, so that an update of the
+bot changes no file of a league's. A class whose members the bot knows beforehand (markers, weather,
+tyres) ships whole; one only a league can fill (teams, drivers, circuits) ships a fallback, one to
+each class because each is drawn in a slot of its own shape.
 
 A field a catalogue declares optional and valueless, `round_<z>_cancelled` on the three grids'
 headings as on the calendar's rows, is kept or removed by the fill and never given a value; a
@@ -263,7 +291,7 @@ step asks the hook for the jobs that post the standing pictures again and asks t
 core's own, rather than carrying them as steps of the setting, whose steps after the save end on a
 fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
-again.", as the calendar's "Generation and posting" in the image specification gives it; a redraw
+again.", as the image specification asks [IMG-CAL-025]; a redraw
 of check-in pictures alone adds nothing. Only a value that changes is planned.
 
 The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is
@@ -276,10 +304,10 @@ its own, and creates the configuration row where the league never switched the m
 none.
 
 A toggle has a step before the save, `picture_channels_check` (core's,
-`core/services/modules/picture_channels.py`), handed the aspect as the change names it only where the
-toggle switches on (`_switched_on`); the rule it enforces is in `image_module_specification.md`,
-"Configuration", under `/images config toggle`, and a refusal is `_toggle_refusal`. The step runs as
-the change starts, not at the ask.
+`core/services/modules/picture_channels.py`), handed the aspect as the change names it only where
+the toggle switches on (`_switched_on`); the rule it enforces is the image specification's
+[IMG-SET-016], and a refusal is `_toggle_refusal`. The step runs as the change starts, not at the
+ask.
 
 ### The switch on and off
 
@@ -294,12 +322,11 @@ off where any fails. It is then one save: the configuration row and every aspect
 flag raised and the audit entry written, so a fault anywhere leaves none of it. Where the kept
 configuration asks for daily portraits, a step after the save arms the daily job and carries the
 success line, so that the save stands whatever the arming does, and what a league is told when it
-fails holds (image specification, "Configuration"; Principle X, rule 2).
+fails holds ([IMG-POR-023]; Principle X, rule 2).
 
 The switch-off is one save, the flag and the audit entry, with the daily job removed in a step after
-it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; image specification,
-"Configuration"; Principle X, rule 3). What that reply says holds because the job reads the switch
-as it fires (below).
+it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]; Principle X,
+rule 3). What that reply says holds because the job reads the switch as it fires (below).
 
 The switch-on tells its first run by the output rows (`image_aspect_toggles`), which only it
 creates, and not by the configuration row, which the nationality switch's save can create first
@@ -315,8 +342,7 @@ The portrait toggles arm and disarm the same job through the same two steps (`ar
 
 Two things image writes are not changes on the queue: the portrait register (above), and the picture
 files it writes, which are not records. A rendered picture is taken down through the drawing's
-`discard_attachment`, or `discard_picture` for a calendar or a lineup (image specification, "The
-rendered file").
+`discard_attachment`, or `discard_picture` for a calendar or a lineup.
 
 ---
 
@@ -335,10 +361,10 @@ The handler, `run_daily_refresh` (`driver_portrait_service`), is signed up by th
 the queue's moment. It reads the module's switch as it fires and does nothing while the module is
 off; reads the configuration and does nothing unless portraits and daily updates are on; and judges
 from the moment it is handed, against `MISSED_AFTER`, whether the run was missed, and skips one that
-was (image specification, "Configuration"; core specification, "When the bot stops"). It then works
-through every driver assigned in the active season, a placement not yet confirmed included
-(`active_season_driver_ids`), fetching for each one on the server whose portrait is stale or
-missing, with no time budget, since nothing waits on it.
+was ([IMG-POR-026]; core specification, "When the bot stops"). It then works through every driver
+assigned in the active season, a placement not yet confirmed included (`active_season_driver_ids`),
+fetching for each one on the server whose portrait is stale or missing, with no time budget, since
+nothing waits on it.
 
 Image offers no step for `/test-mode advance`.
 
@@ -361,19 +387,26 @@ kind (`grouped_notice_lines`), each kind headed by its words (`KIND_WORDS` in `i
 post aspect's drawing comes back as a `NoticeBlock`, marked and left unopened, and the line saying
 why a picture was not drawn comes back unopened too: a drawing knows no member, so the job that drew
 the picture opens each with the member and the change (`framework.md`, "How a change is carried
-out"). What `ImageDrawing` draws for core comes back as
-the grouped lines alone, for core's jobs to head and open. The rules a league reads, the headings in
-plain words, repeats counted, a lone notice naming its field and no template's key, are the image
-specification's "Errors and the rejection of input". The one drawing that writes its own notices,
-the lineup a command draws, is `ImageDrawing.draw_lineup_for_command`, which, handed the member and
-the command, writes its notices to the log, opening with both, and hands back the link to the
-message it logs, for the command to tell its manager the notices with (`LineupPicture.log_link`).
-The `/images test` previews write their notices through the writer the runner is handed
-(`preview_runner`), opening with the member and the preview's command and naming what each picture
-drew. A new kind of notice takes its words from `KIND_WORDS`
-(`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork fell back", for a
-fallback and the bot's own artwork alike, which would state a fallback where the bot's own artwork
-was drawn (the image specification's "The fallback image").
+out"). What `ImageDrawing` draws for core comes back as the grouped lines alone, for core's jobs to
+head and open. The rules a league reads, the headings in plain words, repeats counted, a lone notice
+naming its field and no template's key, are the image specification's [IMG-PST-020, IMG-PST-023,
+IMG-PST-024]. The one drawing that writes its own notices, the lineup a command draws, is
+`ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes its notices
+to the log, opening with both, and hands back the link to the message it logs, for the command to
+tell its manager the notices with (`LineupPicture.log_link`). The `/images test` previews write
+their notices through the writer the runner is handed (`preview_runner`), opening with the member
+and the preview's command and naming what each picture drew. A new kind of notice takes its words
+from `KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork
+fell back", for a fallback and the bot's own artwork alike, which would state a fallback where the
+bot's own artwork was drawn [IMG-ART-013].
+
+The new picture is posted before the old is deleted, so that a refused post leaves the league the old
+one. No picture is kept for a retry, which posts the text: a kept file would have to outlive its
+job and could be stale by the time it went out.
+
+Whether a graphic is static, drawn once and never again as the data changes, is declared by its
+author, and nothing can check the declaration. Adding a field to a static type means looking at the
+declaration again.
 
 ---
 
@@ -398,7 +431,9 @@ Attendance hands in a check-in call's deadline. Both grids' `RoundHeading` carry
 their round is cancelled, which results and attendance read from core's round status and hand in;
 image keeps or removes the heading's overlay by it and decides nothing else of what a cancellation
 means. A cancellation's repost of a standings picture or a sheet is the owning module's posting,
-which image only draws. The attendance
+which image only draws. What a template can hold is a ceiling image reports and never one it decides
+for the league, and dates and times are written in one place (`date_formatting`), so that no two
+pictures write them differently. The attendance
 sheet's rows are drawn in the order attendance hands them: the sheet's own order is attendance's
 (the attendance specification, "Updating attendance sheets"), and the picture adds none of its own
 (`attendance_drawing.resolve_drawing`). A resolution kept
@@ -456,15 +491,21 @@ file. `calendar_attaches_files` and `lineup_attaches_files` put the same questio
 channels, which core asks through its protocol. Why it does not ask template validity is its
 docstring's, pinned by `test_template_validity_is_deliberately_not_consulted`.
 
-### Commanded and scheduled
+### A command whose picture cannot be drawn
 
-A render that fails is resolved against who asked for the posting (Principle XIV.7). The seven
-aspects drawn through an `image_<aspect>_post` resolve it in
+A render that fails is posted as text whatever caused the posting, save where the picture is all the
+command is for [IMG-PST-007, IMG-PST-008]. Everywhere else the drawing is one job of a
+change already saved: an approval or an amendment cannot be refused for a broken template by the
+time its picture is drawn, and holding a league's results up over artwork would be the wrong price.
+
+The seven aspects drawn through an `image_<aspect>_post` resolve a failure in
 `ImageRenderService.render_for_posting`, which hands back a `PostingDecision` the caller reads and
-does exactly one thing with: post the picture, fall back to text, or reject the command. Its
-`posting_origin` is required, and anything but a `PostingOrigin` raises. The calendar and the lineup
-make the same split in their own drawing methods (`draw_lineup`, `draw_lineup_for_command`,
-`draw_review_lineup`) and in core's `render_for_command`.
+does exactly one thing with: post the picture, or fall back to text. It can also answer that the
+command be rejected, for a posting whose `posting_origin` is commanded; every aspect passes the
+scheduled origin, so no posting reaches that answer today. The three commands that refuse make the
+split elsewhere: the calendar and the lineup in their own drawing methods (`draw_lineup`,
+`draw_lineup_for_command`, `draw_review_lineup`) and in core's `render_for_command`, and the previews
+in their runner. `posting_origin` is required, and anything but a `PostingOrigin` raises.
 
 *Rejected:* inferring the origin from whether an interaction is in scope, which is wrong for a
 command that schedules later work and for a retry re-posting what a command originated
@@ -472,8 +513,8 @@ command that schedules later work and for a retry re-posting what a command orig
 
 ### The previews' sources
 
-What a preview draws is the image specification's ("The test commands"). What another module owns is
-read through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`): each module
+What a preview draws is the image specification's [IMG-PRE-004]. What another module owns is read
+through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`): each module
 implements the part whose data it owns, results its sample sessions and classification rows and the
 points its rule confers on them, compounds, standings, results drawing and the sanction's wording
 (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline, the order
@@ -485,19 +526,18 @@ round confer a point, whether or not the module is on), and its scoring of the c
 chose into each cell and running total (`attendance/services/hooks/preview_sources.py`), and the
 builder joins the two and attaches them as `bot.preview_sources`. A method hands back a worked
 answer, never a stored row or a service of the module's. Image may read the points of the cases it
-is handed, to choose among them and to set the limit it fabricates (image specification, "Attendance
-image generation", "Test data"); every cell and total it draws is the module's own scoring.
+is handed, to choose among them and to set the limit it fabricates [IMG-ATT-048]; every cell and
+total it draws is the module's own scoring.
 
 The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
 `image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
 `attendance_scored`. Which reserve is drawn, and from which round, is the image specification's
-"Attendance image generation", "Test data" (attendance specification, "Updating attendance sheets");
-the code's own choice is the first driver of the Reserve team, and the other reserves, never
-distributed, are left out.
+[IMG-ATT-058] (attendance specification, "Updating attendance sheets"); the code's own choice is the
+first driver of the Reserve team, and the other reserves, never distributed, are left out.
 
 A league that runs without reserves (`core.md`) has its Reserve team left out by the previews' own
 loader (`image_preview_service._load_teams_and_drivers`), before any driver is invented, so that no
-preview draws the team or a driver for it (image specification, the rules every preview shares).
+preview draws the team or a driver for it [IMG-PRE-018].
 A posted lineup needs no such step, drawing Reserve only where a driver sits in it.
 
 *Rejected:* image scoring the cells itself, from counts of its own, which holds the rule twice,
@@ -548,7 +588,7 @@ lists (`CATCH_ALLS_ALLOWED`, `KNOWN_CATCH_ALLS_OUTSIDE_THE_PLACES`).
 **The render is place 5.** `ImageRenderService.render` and its worker `_draw` hold the render's
 fallback: a tier's colours that cannot be read or applied are drawn in the template's own, with a
 notice; data that cannot be assembled or a template that cannot be filled comes back as a problem,
-from which the caller falls back to text (image specification, "Errors and the rejection of input").
+from which the caller falls back to text [IMG-PST-007].
 A render's problem and its notices are distinct outcomes (`RenderOutcome`, Principle XIV.4).
 Of what the spec build and the fill raise, only a `DrawingRefused` is meant as a problem: an error
 raised on purpose, worded for the league, which it can put right, and which keeps its words
@@ -605,16 +645,15 @@ back-off (`driver_portrait_service`'s module docstring, pinned by
 `test_an_http_error_abandons_the_rest_of_the_batch`).
 
 **The rasteriser is a separate program.** The render hands the filled drawing to Inkscape, a binary
-no package declaration installs, one of the three dependencies the image specification's opening
-section names; its absence is fatal to the module and reported, not raised (`image_render_service`'s
-module docstring). `rasterise` writes the drawing to an intermediate SVG beside the PNG, runs the
-converter on it with a timeout (`_RASTERISE_TIMEOUT_SECONDS`), and removes that SVG whatever the
-outcome (image specification, "The rendered file"); the render calls it in a thread, as a blocking
-subprocess must not run on the event loop (the comment at its call in `ImageRenderService.render`).
-A lookup of the converter's location is reused for up to a minute (`_CACHE_TTL_SECONDS`, whose
-comment gives the reason: it is probed too often for a filesystem walk each time, and briefly enough
-that installing it is noticed without a restart), save where a caller asks afresh: the switch-on's
-reply and the previews.
+no package declaration installs, which the image specification names [IMG-MOD-027]; its absence is
+fatal to the module and reported, not raised (`image_render_service`'s module docstring).
+`rasterise` writes the drawing to an intermediate SVG beside the PNG, runs the converter on it with
+a timeout (`_RASTERISE_TIMEOUT_SECONDS`), and removes that SVG whatever the outcome; the render
+calls it in a thread, as a blocking subprocess must not run on the event loop (the comment at its
+call in `ImageRenderService.render`). A lookup of the converter's location is reused for up to a
+minute (`_CACHE_TTL_SECONDS`, whose comment gives the reason: it is probed too often for a
+filesystem walk each time, and briefly enough that installing it is noticed without a restart), save
+where a caller asks afresh: the switch-on's reply and the previews.
 
 ---
 
@@ -622,6 +661,13 @@ reply and the previews.
 
 Each of these is held by the docstring named, and pinned by a test where one is named there.
 
+- **A drawing's links are checked by the bot and written absolute or embedded**: Inkscape says
+  nothing of a link that leads nowhere, and resolves a relative one against the drawing's own
+  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring).
+- **A picture is judged as PNG, never as SVG in a browser**, which flows text and substitutes fonts
+  as the rasteriser does not.
+- **What a league chose to leave out raises no notice**, a notice being for what somebody could put
+  right (Principle XIV.4).
 - **`DeclaredNames` is never rewrapped in a plain set** on its way down the member loops: that
   silently restores the quadratic scan (`DeclaredNames`,
   `test_a_template_s_names_are_indexed_once_per_enumeration`).
@@ -665,17 +711,16 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery datum, so
   that the word has one place; `resolve_drawing` says it where the seating was read and names no
   seat for the driver. The two aspects draw the team folder's fallback for such a row with no notice
-  (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the image
-  specification, "The fallback image"). The attendance sheet alone can be handed a row seated under
-  no name, its seating having not been read, and removes that row's badge instead. Each preview
-  deals a row holding no seat where it has one to deal: the standings preview the driver
-  `fabricate_unseated_driver` picks among the racing drivers, handed through
-  `PreviewSources.standings_drawings`, so that a division seating only reserves deals none (the
-  image specification's "Standings image generation", "Test data"), and the attendance preview
-  each driver attendance's rule sanctions
-  (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one named, or at
-  the round run before it where that is the division's last (`build_attendance_preview`); the image
-  specification's "Attendance image generation", "Test data" says when a sanction is drawn.
+  (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and
+  [IMG-ART-016]). Attendance reads the seats before it chooses its rows and posts nothing where they
+  cannot be read, so the sheet's drawing of a row seated under no name, which removes the badge, is a
+  guard no posting reaches. Each preview deals a row holding no
+  seat where it has one to deal: the standings preview the driver `fabricate_unseated_driver` picks
+  among the racing drivers, handed through `PreviewSources.standings_drawings`, so that a division
+  seating only reserves deals none [IMG-STA-087], and the attendance preview each driver
+  attendance's rule sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run
+  up to the one named, or at the round run before it where that is the division's last
+  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-054].
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
@@ -692,16 +737,15 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   `test_the_preview_draws_its_rows_in_the_sheet_s_order`).
 - **The configuration report sets a blank line only round its title, its rasteriser line, each
   section, the templates' depth note and the note on aspects not yet in effect, and indents each
-  reason beneath its output**, because `/images config view` divides a long reply at its blank
-  lines and, within a section too long for one message, between its entries (outputs or
-  templates), as the image specification's "Errors and the rejection of input" requires
-  (`build_configuration_report`,
+  reason beneath its output**, because `/images config view` divides a long reply at its blank lines
+  and, within a section too long for one message, between its entries (outputs or templates), as the
+  image specification requires [IMG-REP-045] (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
-- **The image section of the two season reviews keeps no blank line among its lines and indents
-  each reason beneath its output**, because `/season placements-review` and `/season config-review`
-  divide it between its entries in the same way, as the image specification's "Errors and the
-  rejection of input" requires (`ImageDrawing.review_section`; `nationality_review_lines`, the one
-  line the section holds while the module is off, keeps the same shape).
+- **The image section of the two season reviews keeps no blank line among its lines and indents each
+  reason beneath its output**, because `/season placements-review` and `/season config-review`
+  divide it between its entries in the same way, as the image specification requires [IMG-REP-045]
+  (`ImageDrawing.review_section`; `nationality_review_lines`, the one line the section holds while
+  the module is off, keeps the same shape).
   `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the
   section's lines; no test divides the real section, the reviews' tests standing in a section of
   their own.

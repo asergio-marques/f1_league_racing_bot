@@ -292,8 +292,8 @@ async def test_a_forecast_posted_as_text_where_a_picture_was_due_logs_why(
     where the round could not have been read for one (weather spec [WTH-PST-023];
     criterion 4). Where round 3 is a mystery round, its notice is posted in place of Phase 1
     (weather spec [WTH-MYS-002]), and a picture that cannot find its round names it the
-    mystery round notice, never a phase (image spec, "Weather image generation", "Generation and
-    posting"; criterion 13). A switch or a round that cannot be read, or a drawing that raises,
+    mystery round notice, never a phase ([IMG-WEA-027]; criterion 13).
+    A switch or a round that cannot be read, or a drawing that raises,
     is a fault in the bot, and its line names it by its kind alone, never in the exception's
     words. Where Inkscape is not installed, the line keeps the render's words and says that the
     host must install it, and that the next forecast is posted with its picture once it has."""

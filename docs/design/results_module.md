@@ -734,7 +734,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; a part posted before a failure is kept on the job and removed by its next try | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
-| An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: the image specification's "Verdict banner image generation"; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
+| An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [IMG-BAN-008, IMG-BAN-013, IMG-BAN-014]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
 | The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
@@ -864,7 +864,7 @@ The image module draws (below, "How modules and core fit together"). **A picture
 job's first try alone**; a retry posts text (Constitution XIV, rule 8;
 `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
 drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
-line of the log channel, worded by `picture_fallback_line`, as the image specification asks. The
+line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The
 three catch-alls that do it, in `produce_session_results`, `produce_standings` and `_send_verdict`,
 are `architecture.md`'s fifth place ("Errors and failures"), each returning the fault on what it
 hands back (`PostedTable.fault`, `SentVerdict`)

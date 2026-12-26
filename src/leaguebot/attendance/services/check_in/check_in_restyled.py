@@ -4,8 +4,8 @@ Attendance's part of the hook `picture_dates_restyled`: where the time zone, the
 the date format the pictures draw their dates in has changed, each check-in call standing in a
 division's check-in channel that carries a picture has the picture drawn again, on the same
 message. The check-in graphic draws the round's date and its deadline, so it is the one static
-graphic a restyle makes stale (Constitution XIV.17, and the image specification, "When a graphic is
-drawn again"). **A switch of the calendar output is no restyle of it**, so the hook's other cause
+graphic a restyle makes stale (Constitution XIV.17, and [IMG-CHK-014]).
+**A switch of the calendar output is no restyle of it**, so the hook's other cause
 plans nothing.
 
 **The swap is the graphic's second call site**, reached from the image settings and from no button,

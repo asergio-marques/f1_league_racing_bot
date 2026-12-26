@@ -220,7 +220,7 @@ async def test_a_server_with_no_configuration_is_refused(tmp_path, monkeypatch):
 
 
 async def test_a_wholesale_failure_names_every_template_at_fault(tmp_path, monkeypatch):
-    """Image spec: a refused folder names each template at fault with its own reason. No
+    """[IMG-SET-027]: a refused folder names each template at fault with its own reason. No
     cut at six and no "…and N more" line: the whole reply goes, in as many parts as it
     needs. The survey finds fifteen faults, each long."""
     _problems_found(

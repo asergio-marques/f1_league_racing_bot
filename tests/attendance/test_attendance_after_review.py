@@ -1294,7 +1294,7 @@ _RESERVE_SACKED = (
 async def test_a_sanction_announcement_shares_the_round_s_verdict_heading(
     tmp_path, sanction, flag, justification,
 ):
-    """Image spec, verdict banner: one heading per approval over its verdicts and its sanctions.
+    """[IMG-BAN-008]: one heading per approval over its verdicts and its sanctions.
     Round 3's verdicts went out under the written heading, recorded against the round; Marco's
     sanction is announced beneath it, with no second heading, even from a fresh hook (as after
     a restart). The card's justification follows the candidate: an autoreserve (limit 10) says

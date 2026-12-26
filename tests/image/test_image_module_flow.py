@@ -203,7 +203,7 @@ async def test_a_disable_that_cannot_remove_the_daily_refresh_leaves_the_module_
     success, followed by a note that the setting is saved and the daily update does nothing while
     the module is off; the log channel gains the switch-off's Success line and one failure line
     naming Admin; and the queue goes on, stopped at nothing (core specification, How a change is
-    carried out; image specification :133; the portrait toggles' own failed removal,
+    carried out; [IMG-MOD-043]; the portrait toggles' own failed removal,
     `tests/image/test_image_settings.py`)."""
     from unittest.mock import MagicMock, patch
 

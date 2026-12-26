@@ -381,8 +381,8 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
     through at the first try), no error is logged for the lost reply, and the interaction channel
     is told the round is final and the line ends in one "Image notices" section listing the
     picture under the name its log line gives it, linked to the log channel's message holding it,
-    and the notice beneath, once (owner decision 2026-11-24; image spec, Errors and the rejection
-    of input, #550; issues #635, #705)."""
+    and the notice beneath, once (owner decision 2026-11-24; [IMG-PST-025],
+    #550; issues #635, #705)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn
 
