@@ -331,6 +331,10 @@
   - [WTH-RST-003] It shall judge the horizons by the league's own deadlines, not by the packaged ones.
   - [WTH-RST-004] It shall take the rounds one by one, the earliest race first.
 - [WTH-RST-005] On starting, the bot shall delete each forecast, mystery round's notice and invalidation notice whose deletion a day after its round fell due while it was stopped. None shall be deleted so for a round called off or a round of a cancelled division.
+- [WTH-RST-006] Both shall be done only while the module is on.
+- [WTH-RST-007] A round that cannot be recovered shall stop none of the others. The log channel shall name each that failed.
+- [WTH-RST-008] A pack shall leave every forecast already posted where it is, and the bot shall no longer hold a record of any. The draws shall be kept with their rounds.
+- [WTH-RST-009] A factory reset shall clean the forecast channel of every division, as it does every channel the bot posts to.
 
 <!-- Below: the former text, until every section above is in place. -->
 
