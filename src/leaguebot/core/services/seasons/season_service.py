@@ -27,9 +27,12 @@ from leaguebot.core.models.round import (
 )
 from leaguebot.core.models.season import (
     ONGOING_STAGES,
+    InvalidStageTransition,
     Season,
     SeasonStage,
     SeasonStatus,
+    stages_leading_to,
+    status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
 from leaguebot.core.services.modules.image_drawing import Held
@@ -1810,18 +1813,36 @@ def _row_to_session(row: aiosqlite.Row) -> Session:
     )
 
 
-async def complete_season_on(db: aiosqlite.Connection, season_id: int) -> bool:
+async def _end_season_on(
+    db: aiosqlite.Connection, season_id: int, target: SeasonStage
+) -> None:
+    """Write *season_id*'s end, *target*, on *db*, committing nothing.
+
+    Written only from a stage ``ALLOWED_STAGE_TRANSITIONS`` lets the season reach *target* from.
+    From any other, or where there is no such season, it raises :class:`InvalidStageTransition`
+    rather than give a result a caller may ignore, so that the save holding the season's history
+    and driver pass is undone whole and never stands without the season's end.
+    """
+    stages = sorted(stage.value for stage in stages_leading_to(target))
+    cursor = await db.execute(
+        "UPDATE seasons SET status = ?, stage = ? "
+        f"WHERE id = ? AND stage IN ({','.join('?' for _ in stages)})",
+        (status_of_stage(target).value, target.value, season_id, *stages),
+    )
+    if cursor.rowcount == 0:
+        raise InvalidStageTransition(
+            f"season {season_id} does not stand where it can move to {target.value}"
+        )
+
+
+async def complete_season_on(db: aiosqlite.Connection, season_id: int) -> None:
     """Archive *season_id* in place as COMPLETED on *db*, committing nothing.
 
-    Guarded on ``ACTIVE``: a season already completed or cancelled is left, and False is given.
+    Only a season in Pending completion is; any other raises (:func:`_end_season_on`).
     A season's completion writes this last in the save that records its end, so that the
     archive never stands without the history and the driver pass written beside it.
     """
-    cursor = await db.execute(
-        "UPDATE seasons SET status = 'COMPLETED' WHERE id = ? AND status = 'ACTIVE'",
-        (season_id,),
-    )
-    return cursor.rowcount > 0
+    await _end_season_on(db, season_id, SeasonStage.COMPLETED)
 
 
 async def outstanding_rounds_on(db: aiosqlite.Connection, season_id: int) -> list[dict]:
@@ -1881,19 +1902,15 @@ async def completion_refusal_on(db: aiosqlite.Connection, season_id: int) -> str
     )
 
 
-async def cancel_season_on(db: aiosqlite.Connection, season_id: int) -> bool:
+async def cancel_season_on(db: aiosqlite.Connection, season_id: int) -> None:
     """Mark *season_id* CANCELLED on *db*, committing nothing, and nothing else of it.
 
-    Guarded on ``ACTIVE``: a season already completed or cancelled is left, and False is given.
+    Only a season in one of the three ongoing stages is; any other raises (:func:`_end_season_on`).
     A season's cancellation writes this after :func:`cancel_season_divisions_on`, never before:
     ``cancel_round_on`` refuses a round whose season is already COMPLETED or CANCELLED, so a
     season row flipped first would lock a write beneath it out of its own children.
     """
-    cursor = await db.execute(
-        "UPDATE seasons SET status = 'CANCELLED' WHERE id = ? AND status = 'ACTIVE'",
-        (season_id,),
-    )
-    return cursor.rowcount > 0
+    await _end_season_on(db, season_id, SeasonStage.CANCELLED)
 
 
 async def cancel_season_divisions_on(
