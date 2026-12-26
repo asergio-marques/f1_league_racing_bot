@@ -571,7 +571,7 @@
   - [ATT-SHT-021] "Drivers who reach N points will be moved to reserve."; or
   - [ATT-SHT-022] "Drivers who reach N points will be removed from all driving roles in all divisions."
   - [ATT-SHT-023] Where neither is on, it shall close with neither.
-- [ATT-SHT-024] As text it notifies the drivers it lists. As a picture it carries no text and notifies nobody.
+- [ATT-SHT-024] It shall notify nobody, as text or as a picture. As a picture it carries no text.
 - [ATT-SHT-025] A text sheet too long for one message shall be posted as several, in order, with nothing cut and no driver's line divided between two. The sheet that follows shall replace all of them.
 
 ### When it is posted
