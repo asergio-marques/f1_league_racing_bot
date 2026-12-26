@@ -427,7 +427,7 @@
   - [RES-PAS-048] The Total Time is taken to include them already.
 - [RES-PAS-049] The drivers shall stand in order of outcome: those on the lead lap, then those lapped, then DNF, then DNS, then DSQ.
   - [RES-PAS-050] Among those lapped, nobody shall be fewer laps behind than a driver placed above them.
-- [RES-PAS-051] The order given is taken as it stands, and not checked against the times.
+- [RES-PAS-051] Save that no time may be faster than the winner's, the order given is taken as it stands, and not checked against the times.
 
 #### The `FL:` line
 - [RES-PAS-052] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
