@@ -232,6 +232,68 @@
   - [SGN-WIN-088] a "signups are closed" message that went out, but whose record of the window closed then failed and was discarded, shall stay, and "signup close" records the window closed; and
   - [SGN-WIN-089] a driver whose signup has ended and who has no signup channel left shall be passed over, and named in the outcome and in the log channel as having had none left to tell. So it is where a close cut off by a stop of the bot is finished.
 
+## The wizard
+
+### Starting a signup
+- [SGN-WIZ-001] A driver starts a signup with the Sign Up button, which is for members holding the league's base role.
+- [SGN-WIZ-002] The driver shall be in Not Signed Up. Starting shall move them to Pending Signup Completion.
+- [SGN-WIZ-005] The button shall refuse, privately, naming what stands in the way:
+  - [SGN-WIZ-006] a driver whose signup is under way, or already approved;
+  - [SGN-WIZ-007] a past account of a driver of the league, naming the driver's current account: a signup is made from the account the driver uses now;
+    - [SGN-WIZ-008] A league manager may make a past account current again with "driver reassign", which is refused while signups are open, as the core specification's "A driver's accounts" has it. The driver therefore signs up from their current account, and is moved to the other once the window has closed.
+  - [SGN-WIZ-009] any driver, while signups are closed, or while a close of the window waits on the queue, saying that signups are closing;
+  - [SGN-WIZ-010] any driver, where the bot may not create a channel, or the category the channel would stand in has no room for another; and
+  - [SGN-WIZ-011] a real member, while test mode is on, saying that signups are closed while the server is in test mode.
+- [SGN-WIZ-012] The driver's Discord username and their display name on the server shall be recorded as the signup starts.
+- [SGN-WIZ-013] A signup shall be made throughout, its corrections included, under the settings that stood when its channel was made: whether a nationality is asked, the time type, whether an image is required, the time slots, the signup tracks and the teams offered.
+
+#### The driver's signup channel
+- [SGN-WIZ-014] The bot shall open a private channel for the signup, named "username-signup", visible only to the driver, to holders of the manager role and to holders of the league admin role.
+- [SGN-WIZ-017] Holders of the manager role and of the league admin role may write in every driver's signup channel at any time.
+- [SGN-WIZ-018] A channel left by an earlier signup of the driver shall be deleted first, before the new one is made.
+- [SGN-WIZ-019] The channel is made when the league's queue reaches it. Where Discord refuses it all the same, the queue stops until it is retried or discarded.
+
+### The questions
+- [SGN-WIZ-023] The wizard shall put these questions one at a time and in this order, each only once the one before it has been answered:
+  - [SGN-WIZ-024] **Nationality**, only where the image module's nationality switch is on. A nationality adjective ("British"), a country's name ("United Kingdom") or "other" is accepted, in any case. A two-letter country code is not. Every member state of the United Nations is known, and Palestine and Taiwan beside them.
+  - [SGN-WIZ-026] **Platform**, one of Steam, EA, Xbox and PlayStation, by button.
+  - [SGN-WIZ-027] **Platform ID**, typed.
+  - [SGN-WIZ-029] **Availability**, one or more time slots, picked from a menu that lists each by its day and time, in chronological order and without its number.
+  - [SGN-WIZ-030] **Driver type**, Full-Time Driver or Reserve Driver, by button. It is asked whether or not the league runs with reserves, as the core specification has it.
+  - [SGN-WIZ-031] **Preferred teams**, up to three of the league's teams, ranked. Asked of a full-time driver only, never of a reserve.
+    - [SGN-WIZ-032] They are picked one at a time, by button, in order of preference, a team already picked not being offered again.
+    - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order the core specification lists them, the Reserve team not among them. A team's shorthand, typed, shall be understood, and the full name recorded.
+    - [SGN-WIZ-034] "No Preference" may be pressed instead of picking.
+    - [SGN-WIZ-036] A button shall record the team its label names, whichever message it is pressed on. A team already picked shall be refused.
+  - [SGN-WIZ-037] **Preferred teammate**, a member of the server picked from Discord's own list of members, or "No Preference".
+    - [SGN-WIZ-038] Only a member holding the league's base role shall be taken, and never the driver themself.
+    - [SGN-WIZ-039] A pick of anyone else, or of a member no longer on the server, shall be refused, saying why, the role being judged as the pick is processed.
+    - [SGN-WIZ-040] The member's display name and username shall be kept as they stood, as "Liam (liam44)", as text that notifies nobody and still reads after the member leaves.
+  - [SGN-WIZ-041] **A time for each signup track**, in turn, named as the time type has it. Not asked where the window has no signup tracks.
+    - [SGN-WIZ-042] A time shall be typed as `M:SS.mmm`, `SS.mmm` or `H:MM:SS.mmm`: always a dot with exactly three digits after it, and seconds and minutes after a colon in two digits under sixty. Whitespace around it is ignored.
+    - [SGN-WIZ-043] A time in any other form, such as `1:23:456` or `1:23.4`, shall be refused. It shall not be converted, padded or rounded.
+    - [SGN-WIZ-044] Where an image is required, a time without one shall be refused.
+  - [SGN-WIZ-046] **Notes**, typed, of at most 50 characters, or none, by the "No Notes" button.
+- [SGN-WIZ-047] Each question shall be headed with its number, counting only the questions the driver is asked, so that the numbers run without a gap. The picks of preferred teams share one number, and so do the times of the tracks.
+- [SGN-WIZ-048] The platform ID and the notes are free text. One holding a role mention, "@everyone" or "@here", in any case, shall be refused, saying why. An emoji or markup in them shall be kept, the answers being shown only as text.
+- [SGN-WIZ-049] A message typed at the availability or the preferred teammate question shall be refused, asking for a pick.
+- [SGN-WIZ-050] Once the last question is answered, the signup shall be submitted for review and the driver moved to Pending Admin Approval.
+
+### Answering
+- [SGN-WIZ-051] A driver shall be able to type in their signup channel only while a question answered by typing stands. Typing shall be taken away while one answered by buttons or a menu alone stands — the platform, the availability, the driver type, the preferred teams and the preferred teammate — and whenever the wizard is unengaged.
+- [SGN-WIZ-052] The wizard shall ignore a message by anyone but the driver.
+- [SGN-WIZ-053] A typed answer shall be marked at once as seen, and judged and answered on its turn on the driver's lane. The next question, or the refusal, follows when that lane reaches it.
+- [SGN-WIZ-054] An answer refused shall leave its question standing, to be answered again.
+  - [SGN-WIZ-056] A refusal quoting a wrong answer shall quote only so much of it as fits one message.
+- [SGN-WIZ-057] An answer typed while an earlier one waits its turn shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken. It shall not be tried again.
+- [SGN-WIZ-058] A press of a button, or a pick from a menu, shall be acknowledged privately as under way, and the acknowledgement updated with what became of it.
+- [SGN-WIZ-059] A button pressed, or a menu used, by anyone but the driver, or on a question already answered, shall be refused, saying why.
+- [SGN-WIZ-060] A question answered, by button or by typing, shall keep only its Cancel Signup button, its other buttons and its menu being taken down once the answer is taken.
+- [SGN-WIZ-061] Where Discord refuses to take buttons down, on a question, a replaced review panel, a correction's choices or a signup that has ended, or to read the channel back to find them, the driver's lane shall not stop for it. The answer, the panel, the question asked again and the ending stand, one line in the log channel records the refusal, and a press of a button so left shall be refused. Any other fault still stops the lane.
+- [SGN-WIZ-062] A step of a driver's answers that Discord refuses shall stop that driver's lane alone, until it is retried or discarded. No other driver's signup, and no change of the league's, waits on it.
+- [SGN-WIZ-063] A change of the driver's status, and the sending of the signup for review, are the league's queue's. The driver sees only the mark on their message until it has reached them.
+- [SGN-WIZ-064] These steps shall not be discarded, since without them the signup would stay unsettled for good, and an unsettled signup stops the season's placements from being confirmed: posting the review panel, a correction's lapse and its choice, the signup's timers, the saving of a submitted signup, and the ending of a signup.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
