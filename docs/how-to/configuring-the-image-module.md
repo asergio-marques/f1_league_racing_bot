@@ -137,7 +137,7 @@ Three things to know before you rely on it:
 - **It works whether or not the module is on, and test mode makes no difference to it.** `/module disable images` keeps its value, and a league that switches the module on later is drawn by it. Asking for the state it already holds changes nothing and says so.
 - **`/images config view`, `/season config-review` and `/season placements-review` show it** as *Nationality switch: on* or *off*, and so does `/signup config view`, which names this command. They show it **with the module off** too: the view is refused as every image command is, and under the refusal says *Nationality switch: `on` — `/images config nationality-toggle` sets it, whatever the module's state.*, while both reviews post an **Image output** message holding that line alone. A league that has never configured images reads `on`.
 
-**A fifth colour setting exists, and it is not here.** If you want each of your tiers drawn in its own colour, that needs a mark in a drawing file first — see *Giving each tier its own colours* at the end of step 5. Do not switch it on before then: turning it on with slots unset stops your pictures posting until you set them.
+**A fifth colour setting exists, and it is not here.** If you want each of your tiers drawn in its own colour, that needs a mark in a drawing file first — see *Giving each tier its own colours* at the end of step 5. Do not switch it on before then: with slots unset the pictures come out in the drawing's own colours, and your season cannot be approved until you set them.
 
 The default date style includes the day of the week, which is usually the bit people actually look for.
 
@@ -221,7 +221,7 @@ So a team whose shorthand is **Golf GP** needs a file called **`golf_gp.svg`**, 
 
 Say your league has a team whose shorthand is **Golf GP** — its full name might be *Golf Grand Prix Team*, but the badge is named after the shorthand — and you have its badge ready.
 
-1. **Save it as an SVG at 120 × 120**, unless you have changed the shape of the team-badge blanks in your own drawings — in which case match whatever shape you gave them. 120 × 120 is what the drawings that ship with the bot use. Keep it simple — no filters, no clipping, and no lettering (fonts differ from one machine to the next, so draw any text as shapes). Gradients are fine. If the badge does not fill that shape, add see-through space around it until it does. The bot never pads or crops pictures for you, and a picture of the wrong shape gets stretched and smeared.
+1. **Save it as an SVG at 120 × 120**, unless you have changed the shape of the team-badge blanks in your own drawings — in which case match whatever shape you gave them. 120 × 120 is what the drawings that ship with the bot use. Keep it simple — no filters, no clipping, and no lettering (fonts differ from one machine to the next, so draw any text as shapes). Gradients are fine. If the badge does not fill that shape, add see-through space around it until it does. The bot never pads or crops pictures for you, and a picture of the wrong shape is fitted into the blank with its edge colour smeared across the rest.
 2. **Do not put any words in the artwork.** Text inside a badge can come out in the wrong typeface on a different computer. Keep lettering as shapes, or leave it out.
 3. **Work out the filename**: `Golf GP` becomes `golf_gp.svg`.
 4. **Copy it onto the bot's computer**, into `resources/league/teams`. That is the whole of it — the bot is already looking there, and there is no command to run. Do not put it in `resources/defaults/teams`: that folder is the bot's and is replaced when you update it. This is the by-hand step — there is no command for it.
@@ -308,7 +308,7 @@ Your own file always wins where you supply one; this only ever fills a gap. It d
 extend to the rest of those folders — a country you have not drawn a flag for still gets the
 grey placeholder, because that flag is yours to supply.
 
-**If neither folder has one, the bot gives up and posts nothing as a picture.** It will not post a card with a hole in it. Since a `fallback.svg` ships in every folder the bot brings, you reach this only by pointing a kind of picture at a folder of your own *and* deleting the bot's.
+**If neither folder has one, the bot gives up on the picture and posts the text instead.** It will not post a card with a hole in it. Since a `fallback.svg` ships in every folder the bot brings, you reach this only by pointing a kind of picture at a folder of your own *and* deleting the bot's.
 
 Three filenames are spoken for: `fallback.svg`; `mystery.svg`, in **both** the track folder and the flag folder, used for a round whose track — and so whose country — is kept secret; and `other.svg`, in the flag folder, for a driver who chose no nationality in particular. All of them come with the bot. Replace the pictures if you like, but keep the names.
 
@@ -401,7 +401,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 > would know of it is your league looking at the result. Point it at a path inside the bot's own
 > project folder; a path written without a leading slash is read from there.
 
-> **The blanks for one kind of picture all have to be the same shape as each other.** The shape itself is yours to pick — draw every flag blank on a drawing at 2:1 and the bot is content. What it refuses is a drawing where they disagree: twenty-three flag blanks at 2:1 and one square. It names the odd one out, what shape it is, and what shape the rest are. The reason is that you supply one file per country, and it goes into every flag blank there is — so if two blanks differ, that file is stretched in one of them and no artwork of yours could put it right.
+> **The blanks for one kind of picture all have to be the same shape as each other.** The shape itself is yours to pick — draw every flag blank on a drawing at 2:1 and the bot is content. What it refuses is a drawing where they disagree: twenty-three flag blanks at 2:1 and one square. It names the odd one out, what shape it is, and what shape the rest are. The reason is that you supply one file per country, and it goes into every flag blank there is — so if two blanks differ, that file does not fill one of them and no artwork of yours could put it right.
 >
 > Two things follow. **The bot does not compare one drawing against another**, so if you change a blank's shape, change it in every drawing that uses it — flags appear on fifteen of the sixteen. And **the bot's own stand-in pictures keep their original shape** (flags 3:2, the rest square), so after you re-shape a kind, anything you have not drawn yourself is drawn whole with its edge colour carried across the room left over, and the bot reports it among the notices of the graphic. The rule and the sizes are in [main README](../../README.md#image-module).
 
@@ -499,7 +499,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 
 You can run **one** drawing file across every tier and have each of them drawn in its own colour, instead of keeping a separate set of files per division. Like division logos, nothing the bot ships uses this and it stays off until you turn it on.
 
-Do it in this order. Turning it on before the colours are set will stop your pictures posting.
+Do it in this order. Turning it on before the colours are set leaves pictures in the drawing's own colours and holds up your season's approval.
 
 **1. Mark the drawing file.** Pick the elements you want to follow the tier and add a class naming a *slot*:
 
@@ -582,7 +582,7 @@ Both tell you exactly what went in and what did not. A division name with no let
 
 It tells you straight away if any slot is still unset, and for which tier.
 
-> **A slot left unset stops the pictures that use it.** It is reported by `/images config view` and by `/season placements-review`, counts against every output that uses that drawing, and will refuse the approval of a season. That is deliberate: the alternative is one tier quietly drawn in another's colours.
+> **A slot left unset holds up your season.** The picture is still drawn, with that slot in the colour the drawing itself carries. It is reported by `/images config view` and by `/season placements-review`, counts against every output that uses that drawing, and will refuse the approval of a season. That is deliberate: otherwise a tier would quietly go without its colours.
 
 **Names, not divisions.** A colour is remembered against the division's *name*, so it survives into next season — but renaming a division loses its colours, exactly as it loses its logo.
 
@@ -630,7 +630,7 @@ Switching the **Calendar** output on or off posts the calendars already up again
 
 It is a **toggle**, not an on/off setting: run it on something that is off and it comes on, run it again and it goes back to text. The bot reads the output's state when you run the command and asks for the opposite one, so two presses made before the first was carried out ask for the same thing: the second is refused as a repeat while the first waits, and answers that nothing changed if it still got through.
 
-**Switching one on checks its drawings first, and refuses if they are not right.** You are told what is wrong and the output stays off. That is on purpose: an output switched on over a broken drawing posts *nothing* where your drivers would otherwise have read text, and it holds up your season's approval as well. Switching one **off** is never refused — text needs no drawing, so you can always go back to it.
+**Switching one on checks its drawings first, and refuses if they are not right.** You are told what is wrong and the output stays off. That is on purpose: an output switched on over a broken drawing posts text where your league expects a picture, with a fault in the log each time, and it holds up your season's approval as well. Switching one **off** is never refused — text needs no drawing, so you can always go back to it.
 
 **It checks the channels it posts to as well.** Before an output comes on, every channel it posts to that you have set is looked at, counting the output as a picture: it must still be on the server and give the bot every permission its use needs there, Attach Files included. The lineup and the calendar post to the division's own channel and to the bot command channel. Where one is gone or lacks something, you get a line for each such channel, saying what it lacks, and the output stays off. Give the bot those permissions or set those channels again, then run the command again. Where the bot cannot tell, nothing changes and you are asked to run it again. The channels of a module that is off, of a cancelled division and of a finished season are passed over.
 

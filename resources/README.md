@@ -80,7 +80,8 @@ Two different classes need not match each other, and flags and maps deliberately
 
 > **Re-shape a class and the bot's own artwork no longer fits it.** What ships keeps the
 > sizes in the table, and stands in for anything you have not drawn — so a 3:2 packaged flag
-> in a 2:1 box of yours is stretched. The bot raises a notice saying so, naming both shapes.
+> in a 2:1 box of yours is fitted whole, its edge
+> colour filling the rest. The bot raises a notice saying so, naming both shapes.
 > Drawing your own file for that class is what stops it.
 
 ## What ships here, and what does not
@@ -292,7 +293,7 @@ any league's palette. Two things to keep if you do:
 
 A Mystery round records no track, so there is no name to look one up by — and no country
 either, the one being read from the other. The bot draws `mystery.svg` from the track directory where a circuit
-map belongs and `mystery.svg` from the flag directory where a round's flag belongs, and writes "Mystery GP"
+map belongs and `mystery.svg` from the flag directory where a round's flag belongs, and writes "Mystery Grand Prix"
 where the grand prix name belongs — a Mystery round appears like any other round, marked as
 such, and never leaves a hole.
 
