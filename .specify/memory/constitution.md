@@ -8909,7 +8909,8 @@ hyphenated command MUST be migrated to the subcommand-group form (e.g. `/season 
   user must do next.
 - Commands that mutate persistent state MUST present an ephemeral confirm/cancel prompt before
   executing, except where the change is trivially reversible within the same interaction.
-- Configuration command responses MUST be ephemeral (visible only to the invoking user).
+- Configuration command responses MUST be ephemeral (visible only to the invoking user), save
+  what Principle VII, item 4 names.
   Weather generation results MUST be posted publicly per Principle VII.
 - The bot MUST acknowledge any command within 3 seconds; long-running operations MUST use
   Discord's deferred response mechanism to avoid timeout failures.
