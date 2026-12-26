@@ -812,6 +812,7 @@
   - [RES-STA-014] for drivers, having taken part in at least one session, of any kind, before having taken part in none; and
   - [RES-STA-015] the final tiebreak.
 - [RES-STA-016] Only the finishes of a Feature Race count for the second and the third.
+  - [RES-STA-017] Only a classified finish counts: a driver who did not finish or was disqualified has taken no position.
 - [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order, with the reserve team after every other and a driver with no seat in the division after the reserves; then, within a team, by the name of the driver; and then by the smaller Discord user ID or, for two teams of one name, the one added to the division first.
   - [RES-STA-019] Drivers are ordered by the name the standings show, as it reads when they are worked out. Where a driver has been renamed since, a round posted again later may place two entries tied on everything else the other way about.
 
@@ -822,12 +823,18 @@
 - [RES-STA-023] They shall be kept for each round, so that the course of a championship can be followed: for each driver and team, the points so far, how many times each position was taken, and the round in which it was first taken.
 
 ### The posts
+- [RES-STA-024] As text, the standings of a round are one post, the drivers' first and the teams' after, each entry giving its position, its name and its points. Its heading names the season, the division, the round and the last of its sessions to hold results, with the state of the results beneath.
 - [RES-STA-025] "results reserves toggle" shall show or hide the reserves in a division's driver standings. It is that division's alone, and they are shown by default.
   - [RES-STA-026] Hidden, a reserve gains points all the same.
+  - [RES-STA-027] Shown, a reserve is listed once they hold points or have taken part in a session.
+  - [RES-STA-028] A hidden reserve keeps their position, so that the positions listed pass over it.
   - [RES-STA-029] It shall switch to the state opposite the one that stood when the command was run. Where that already stands as it is carried out, it shall change nothing and say so.
+  - [RES-STA-030] It posts nothing again: it takes effect with the next standings posted.
 - [RES-STA-031] "results standings sync" shall post afresh the standings of each round of a division that has results, in the order of the rounds, each under the state its round has reached, and delete every standings post they replace. They are worked out again as it is carried out.
   - [RES-STA-032] It shall be acknowledged at once, and the reply updated with the outcome.
+  - [RES-STA-033] It and "results reserves toggle" are a league manager's.
   - [RES-STA-034] It shall be refused where "results rounds sync" is.
+  - [RES-STA-035] With no round holding results, it shall post nothing and say so. With no standings channel set, or one that is gone, it shall be refused.
 
 ### The opening and final classifications
 - [RES-STA-036] When a season's placements are first confirmed, an opening classification shall be posted in the standings channel of each division: the grid before a round has been run, with every driver seated outside the reserve team, and every team, on no points.
@@ -842,6 +849,7 @@
   - [RES-STA-045] One a league admin discards shall be named by the confirmation or the completion it follows. The division then has none, and no command posts it again.
   - [RES-STA-046] A retry shall first remove any part already posted, and then post it whole, a removal that fails stopping the queue again.
   - [RES-STA-047] A part left standing by a discard shall be named with its channel and message, for deletion by hand.
+  - [RES-STA-048] A division with no driver to list has none posted, and none is owed.
 
 ### What the standings channels keep
 - [RES-STA-049] "results standings keep" shall set whether the standings channels keep the standings of "Every round" or "Only the latest". It is a league manager's, one setting for the whole league.
