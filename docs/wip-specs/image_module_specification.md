@@ -1,4 +1,49 @@
 # Image module
+- [IMG-MOD-001] The image module draws what the bot posts as pictures, from templates a league may make its own, in place of text.
+
+## The outputs
+- [IMG-MOD-009] There shall be nine outputs, each posted as a picture where the league has switched it on and as text otherwise:
+  - [IMG-MOD-010] **Calendar**: a division's calendar.
+  - [IMG-MOD-011] **Lineup**: a division's lineup.
+  - [IMG-MOD-012] **Session results**: the results of each session of a round, qualifying and race, sprint and feature.
+  - [IMG-MOD-013] **Standings**: a division's driver standings and its constructor standings.
+  - [IMG-MOD-014] **Attendance sheet**: a division's attendance table.
+  - [IMG-MOD-015] **Check-in call**: the picture the check-in call of a round carries. As text the call is posted without it.
+  - [IMG-MOD-016] **Weather forecasts**: the three phases of a round's forecast, and the notice of a mystery round.
+  - [IMG-MOD-017] **Verdicts**: each verdict announced.
+  - [IMG-MOD-018] **Verdict banner**: the heading of a batch of verdicts, naming the round it belongs to. As text the heading names the same round.
+- [IMG-MOD-019] Every output shall be off by default.
+
+## Who may do what
+- [IMG-MOD-020] The module shall be switched on by "module enable images" and switched off by "module disable images", each a league admin's command.
+- [IMG-MOD-022] Every reply to an "images" command, a preview and its errors included, shall be seen by the member who ran it alone.
+- [IMG-MOD-023] While the module is off every "images" command shall be refused, but for two:
+  - [IMG-MOD-024] switching an output to text with "images config toggle", the posting being text already; and
+  - [IMG-MOD-025] "images config nationality-toggle", which governs whatever the state of the module.
+- [IMG-MOD-026] "images config view" refused so shall still state the nationality switch beneath its refusal, with the command that sets it.
+
+## The machine the bot runs on
+- [IMG-MOD-027] Pictures shall be drawn by Inkscape, a program the machine running the bot must carry. Without it no picture shall be drawn.
+  - [IMG-MOD-028] Its absence shall be stated by the season's two reviews, and shall withhold the confirmation of the configuration and of the placements.
+
+## Switching the module on and off
+- [IMG-MOD-030] The module shall be off by default.
+
+### Switching on
+- [IMG-MOD-033] Switching it on shall judge every channel that an output already on posts to, as IMG-SET-016 judges them for an output being switched on. Where one is gone from the server or lacks a permission the posting needs, the module shall stay off.
+  - [IMG-MOD-034] The reply shall name each such channel, with what it lacks and the outputs that post there, and shall say to give the bot those permissions, to set those channels again, or to switch those outputs back to text, and then to switch the module on again.
+  - [IMG-MOD-035] An output posted as text shall have no channel judged.
+  - [IMG-MOD-036] Where the bot cannot tell, nothing shall change and the reply shall say to switch the module on again.
+- [IMG-MOD-039] Switching it on shall schedule the daily update of driver portraits again, at the time stored, where portraits and the daily update are both on.
+  - [IMG-MOD-040] Where that cannot be scheduled the module shall stay on, and the league shall be told as IMG-POR-022 has it.
+
+### Switching off
+- [IMG-MOD-041] Switching it off shall keep the whole of its configuration, to be found as it stood when the module is next switched on.
+- [IMG-MOD-042] It shall remove the scheduled update of driver portraits, and no portrait shall be fetched while the module is off.
+  - [IMG-MOD-043] Where the scheduled update cannot be removed the league shall be told that the setting is saved and that the update does nothing while the module is off.
+
+<!-- Below: the former text, until every section above is in place. -->
+
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
 - Division Calendar
 - Division Lineup
