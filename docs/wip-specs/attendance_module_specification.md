@@ -401,13 +401,17 @@
 
 ### The notice
 - [ATT-CAN-002] Where a round, a division or a season is cancelled, the bot shall post, in the check-in channel of each division told, a notice that it has been cancelled and that there is no check-in, or no further check-in, to answer.
+  - [ATT-CAN-003] A round's shall also say that nobody is charged for it.
 - [ATT-CAN-004] The notice of a division or a season shall mention the division's role and notify it. It is the one notification such a cancellation carries.
 - [ATT-CAN-005] The notice of a round shall be posted silently, mentioning nobody.
 - [ATT-CAN-006] A notice Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue until it is retried or discarded.
+- [ATT-CAN-007] The notice of a round shall be deleted 24 hours after the round's scheduled start, as its call would have been. The notice of a cancelled division or season shall stay.
+  - [ATT-CAN-008] Where the module or test mode is switched off, or a season ends under test mode, before then, it shall be deleted at once.
 
 ### A round called off
 - [ATT-CAN-009] Where the round's call stands, the notice shall be posted at once and the call taken down.
 - [ATT-CAN-010] Where no call stands, the notice shall be posted at the moment the call would have been, in its place, while the deadline is ahead.
+  - [ATT-CAN-011] Where that moment has already passed, the notice shall be posted at once, while the deadline is ahead.
   - [ATT-CAN-012] Once the deadline has passed, it shall not be posted at all, and the round's check-in shall be closed.
 - [ATT-CAN-013] A notice due while the bot was stopped shall be posted late on the same terms.
 - [ATT-CAN-014] Once the notice is given the round's check-in is over, and its call's moment shall bring nothing.
