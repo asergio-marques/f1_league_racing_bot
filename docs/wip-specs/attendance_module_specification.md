@@ -90,13 +90,20 @@
 - [ATT-CON-016] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them.
 
 ## Configuring the module
+- [ATT-SET-001] Every command of this section is a league manager's.
+- [ATT-SET-002] Each shall be refused while the module is off.
 - [ATT-SET-003] A command given the value its setting already holds shall change nothing and shall say so.
 
 ### Channels
 - [ATT-SET-004] "attendance channel rsvp" shall set a division's check-in channel, in which its calls are posted, taking the division's name and the channel.
 - [ATT-SET-005] "attendance channel attendance" shall set a division's attendance channel, in which its attendance sheet is posted, taking the same.
+- [ATT-SET-006] The division shall be one of the season being built or raced, a season Pending completion included. Its name shall be matched whatever its capitals.
+- [ATT-SET-007] Each shall be refused, in this order: where the module is off; where no season is live; where the season has no such division; where another setting uses the channel, naming it; and where the bot lacks a permission it needs there, naming each.
 - [ATT-SET-008] The bot needs of a check-in channel View Channel, Send Messages, Embed Links and Read Message History, and Attach Files where the call could be posted with a picture. The command shall refuse a channel lacking any, as the core specification's "Channels" sets out.
 - [ATT-SET-009] The bot needs of an attendance channel View Channel, Send Messages and Read Message History, and Attach Files where the sheet could be posted as a picture. The command shall refuse a channel lacking any, in the same way.
+- [ATT-SET-010] Both commands shall be carried out even while the change queue is stopped, so that a lost channel can be put right.
+- [ATT-SET-011] Changing a check-in channel shall leave a call already posted where it stands. It can still be answered there, and is deleted from there in its turn.
+- [ATT-SET-012] Changing an attendance channel shall leave the sheet standing where it is. The next sheet shall be posted in the new channel, and the earlier one then deleted from the old.
 
 ### The settings
 - [ATT-SET-013] The module's eight settings shall be these, each set by the "attendance config" command of its name:
@@ -112,17 +119,24 @@
 | `autosack` | the limit at which a driver is sacked | 0 | 0 | auto-sack is off |
 | `autoreserve` | the limit at which a driver is moved to Reserve | 0 | 0 | auto-reserve is off |
 
+- [ATT-SET-014] A value below its lowest shall be refused.
+- [ATT-SET-015] The settings are the league's, and shall stand from one season to the next.
 - [ATT-SET-016] Each shall be a change on the queue: acknowledged at once, and the acknowledgement updated with the reply.
 - [ATT-SET-017] Its rules shall be judged when the command is given and again as its change starts. A setting changed, or a season confirmed, while it waited shall refuse it then, nothing being saved.
+- [ATT-SET-018] "attendance config show" shall show the settings to the one who asks alone, in any season or none: the timings, the penalties and the limits, a limit or a last notice that is off being shown as disabled.
 
 #### The timings
 - [ATT-SET-019] The call shall always come before the last notice, and the last notice before the deadline: the notice in days × 24 shall be more than the last notice in hours, which shall be more than the deadline in hours. A value that would break this shall be refused.
   - [ATT-SET-020] Where the last notice is 0, the call shall still come before the deadline.
 - [ATT-SET-021] The three timings shall be refused from the moment the season's placements are confirmed
+  - [ATT-SET-022] until that season ends, Pending completion included.
+- [ATT-SET-023] A timing shall be refused, in this order: where the module is off; where placements are confirmed; where the value is too low; and where the order of the timings would be broken.
 
 #### The penalties
+- [ATT-SET-024] A penalty may be changed at any time.
 - [ATT-SET-025] A penalty changed while the season is in one of its three ongoing stages shall apply to the whole season, as "attendance sync" given each division's first round whose penalties have been approved would apply it.
   - [ATT-SET-026] Every such round of every division shall be recalculated at the new value in the same save as the value.
+  - [ATT-SET-027] A cancelled division shall be left as it stands.
   - [ATT-SET-028] Each division recalculated shall have its sheet posted again for its latest such round, and the sanctions then owed applied and announced, as after a sync.
   - [ATT-SET-029] A driver the new value takes to a limit at an earlier round shall be sanctioned once, at the latest round, save as [ATT-SAN-017] has it. A sanction already applied shall never be undone by a lowered penalty.
   - [ATT-SET-030] Its sanction announcements shall stand beneath a heading as the sync's do, as [ATT-SYN-014] has it.
@@ -141,6 +155,8 @@
 - [ATT-SET-041] The panel is advice: the change shall be judged again as it is carried out.
 
 #### The limits
+- [ATT-SET-042] Auto-sack and auto-reserve shall never both be on. Setting one to more than 0 while the other is on shall be refused, naming the command that switches the other off.
+- [ATT-SET-043] A limit may be changed at any time. Changing it shall sanction nobody by itself, and post nothing: the new limit applies from the next approval, penalty change or sync that judges the division.
 - [ATT-SET-044] Auto-sack shall remove a driver from every seat they hold in every division, whichever division's points brought them to the limit. A league that wants a driver moved to Reserve only where they missed rounds shall use auto-reserve.
   - [ATT-SET-045] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
 - [ATT-SET-046] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
