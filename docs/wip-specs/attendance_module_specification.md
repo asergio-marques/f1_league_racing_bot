@@ -527,7 +527,7 @@
 - [ATT-PAR-017] The justification shall be shown only in the log channel.
   - [ATT-PAR-018] It is required, and may be up to 300 characters long.
   - [ATT-PAR-019] One holding a role mention, "@everyone" or "@here", in any case, an emoji, or Discord markup shall be refused, saying why. A mention of a driver may stand.
-- [ATT-PAR-020] A pardon that does not fit the driver's answer or the round's results, or that is already staged for that driver, shall be refused, naming the driver, the pardon and why.
+- [ATT-PAR-020] A pardon that does not fit the driver's answer or the round's results, that is for a driver the round charges nothing, or that is already staged for that driver, shall be refused, naming the driver, the pardon and why.
 
 ### Until the review is approved
 - [ATT-PAR-021] Staged pardons shall be shown with the staged penalties, on the review's prompt and on its approval message. A review that holds nothing but pardons is approved through that message, and approving it grants them.
