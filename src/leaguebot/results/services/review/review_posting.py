@@ -123,9 +123,9 @@ from leaguebot.results.services.publishing.results_post_service import (
     picture_fallback_line,
     produce_cancelled_session_line,
     produce_session_results,
-    set_session_post_on,
     produce_standings,
     set_classification_message_id_on,
+    set_session_post_on,
     set_standings_message_id_on,
     standings_display_names,
 )
