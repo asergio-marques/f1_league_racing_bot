@@ -80,7 +80,7 @@ _EDIT_IN_PLACE = (
     (None, "check-in call of round 4 in **Pro**"),
 ], ids=["season known", "season unknown"])
 def test_a_line_names_the_call_by_its_round_season_and_division(season_number, named):
-    """Pro's round 4 of season 3 is named by its round, its season and its division [IMG-PST-021];
+    """Pro's round 4 of season 3 is named by its round, its season and its division [IMG-PST-022];
     where the season's number is unknown, it is left out."""
     assert image_rsvp_post.describe(
         season_number=season_number, division_name="Pro", round_number=4

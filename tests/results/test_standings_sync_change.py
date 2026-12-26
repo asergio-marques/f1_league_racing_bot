@@ -359,7 +359,7 @@ async def test_a_standings_sync_s_reply_names_the_standings_pictures_drawn_with_
     then "Image render notices — <picture>:" and the notice grouped beneath "Font substituted".
     The reply says the standings synced and ends in one "Image notices" section listing each
     picture once under the name its log line gives it, linked to the log channel's message
-    holding it, its notice beneath, once ([IMG-PST-024], #550;
+    holding it, its notice beneath, once ([IMG-PST-025], #550;
     issue #671)."""
     from leaguebot.image.models.image_module import RenderNotice
     from leaguebot.image.services.aspects import image_standings_post

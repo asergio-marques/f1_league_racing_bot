@@ -190,7 +190,7 @@ each pinned by a test in
   before the reply that points at it. A restart loses it with the reply it feeds, and a log channel
   that refuses costs the link alone. An outcome lists the notices through `drawn_notices_of` or
   `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike, in one section,
-  "Image notices", whichever change's reply it ends (the image specification's [IMG-PST-024]).
+  "Image notices", whichever change's reply it ends (the image specification's [IMG-PST-025]).
   *Rejected:* saving the link with the job, a column for a reply that cannot outlive the restart
   (`test_an_outcome_links_to_the_line_its_job_named`).
 - **Every line a picture's drawing hands back is opened with the member and the change by the job

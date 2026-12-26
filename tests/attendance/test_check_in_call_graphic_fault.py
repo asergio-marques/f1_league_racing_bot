@@ -279,7 +279,7 @@ async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_
     Retry posts it as text. The notice reaches the log channel once, in a block opening with the
     manager and the change. The reply says the call was posted and ends in one "Image notices"
     section listing the picture under the name its log line gives it, bold inside the name
-    dropped, linked to the log channel's message holding it, and the notice beneath, once ([IMG-PST-024],
+    dropped, linked to the log channel's message holding it, and the notice beneath, once ([IMG-PST-025],
     #550; issue #671)."""
     from tests.attendance.test_attendance_post_check_in import _outcome, _post_check_in
 

@@ -79,7 +79,7 @@ TEMPLATE_LABELS: dict[str, str] = {
 
 def template_words(template_key: str) -> str:
     """The template as a league reads it, "the calendar template", for a message that names one
-    in a sentence: no message carries the template's internal key [IMG-PST-023].
+    in a sentence: no message carries the template's internal key [IMG-PST-024].
     A label of two parts is turned about as a league says it, "the race
     results template" and "the drivers' standings template", not "the results — race template"."""
     label = TEMPLATE_LABELS.get(template_key)

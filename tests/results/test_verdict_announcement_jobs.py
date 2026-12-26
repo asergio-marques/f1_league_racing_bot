@@ -1263,7 +1263,7 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
     opening with Alex and the button he pressed, then a heading naming Pro and round 3, and the
     notice grouped beneath; the job keeps the picture's name and grouped notices across the stop,
     never lost with the refused try, and Alex's reply, after the Retry, lists the picture under
-    "Image notices" with its log link and its notice told once (issue #635; [IMG-PST-024],
+    "Image notices" with its log link and its notice told once (issue #635; [IMG-PST-025],
     #550)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
 

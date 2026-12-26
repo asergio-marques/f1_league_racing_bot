@@ -1252,7 +1252,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
 
     In every case Alex's reply ends in one "Image notices" section listing each picture's grouped
     notices under the picture's name, "Pro calendar" and "Pro lineup", linked to the log channel's message
-    holding it (Constitution XIV.4; [IMG-PST-024]). Where both pictures were posted,
+    holding it (Constitution XIV.4; [IMG-PST-025]). Where both pictures were posted,
     the reply opens "✅ Placements review posted." and the section follows after a blank line;
     where the lineup was not drawn,
     the fault block comes first and the section after it."""

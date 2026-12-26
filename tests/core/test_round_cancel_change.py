@@ -1407,7 +1407,7 @@ async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_not
     channel each notice is held once, in a block opening with the member and the command
     ("| `/round cancel` |") and then "Image render notices — <picture>:". The reply ends in one
     "Image notices" section listing each of the three pictures under the name its log line gives
-    it, linked to the log channel's message holding it, its notice beneath, once ([IMG-PST-024];
+    it, linked to the log channel's message holding it, its notice beneath, once ([IMG-PST-025];
     the calendar's notices are listed already)."""
     from types import SimpleNamespace
 

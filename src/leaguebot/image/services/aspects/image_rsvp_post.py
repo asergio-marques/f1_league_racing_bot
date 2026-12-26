@@ -44,7 +44,7 @@ RSVP_TOGGLE_NAME = "Check-in call image"
 
 def describe(*, season_number: Any, division_name: str, round_number: Any) -> str:
     """What a line names, so a manager can find the call it pertains to: the round as a league
-    reads it, with its season and its division [IMG-PST-021], "check-in call of
+    reads it, with its season and its division [IMG-PST-022], "check-in call of
     round 3 in Season 3 **Pro**", the season left out only where its number is unknown."""
     season = f"Season {season_number} " if season_number is not None else ""
     return f"check-in call of round {round_number} in {season}**{division_name}**"

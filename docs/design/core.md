@@ -793,7 +793,7 @@ result and the review's result carry it as a field because a job's result is per
 that carries only words carries it in them (`FaultWords`, a `str` marked with its source, which
 `source_of` reads back and takes a plain string as the league's). The wording of each is one place,
 `picture_remedy` in `image_drawing.py`, beside the protocol, since core owns it and no module may
-own another's; what each says is the image specification's [IMG-PST-013],
+own another's; what each says is the image specification's [IMG-PST-014],
 `CONVERTER_ABSENT` naming the converter as the image module's `CONVERTER_NAME` does, which a test
 holds it to, as core cannot import it. Each posting module adds the remedy to its own line, with its
 own step (`picture_remedy`, or `with_host_remedy` for a line the image module marked as the

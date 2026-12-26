@@ -729,7 +729,7 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
     no picture. Either way the queue runs to the end, the log holds each block once, the job
     keeps every picture, the refused try's included, and the change's reply ends in one "Image
     notices" section listing each of the four pictures once, linked to the log message holding
-    its block, its notice beneath, once (issue #635; Constitution V; [IMG-PST-024];
+    its block, its notice beneath, once (issue #635; Constitution V; [IMG-PST-025];
     code-1-1, owner decision 2026-11-25)."""
     from types import SimpleNamespace
 

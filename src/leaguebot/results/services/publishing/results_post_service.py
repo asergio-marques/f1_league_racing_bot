@@ -163,7 +163,7 @@ def picture_fallback_line(
     put_right: str,
 ) -> str:
     """The line a job writes to the log where a *picture* ("results", "standings", "verdict")
-    went out as text, as the calendar's and the lineup's do [IMG-PST-007, IMG-PST-013]:
+    went out as text, as the calendar's and the lineup's do [IMG-PST-007, IMG-PST-014]:
     the member and the change it
     ran for, then the division, what failed and what puts it right. *put_right* is the remedy,
     which differs by picture."""

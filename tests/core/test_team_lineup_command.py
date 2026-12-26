@@ -427,7 +427,7 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     the channel is shown one line naming no problem ("⛔ The lineup could not be shown.") and the
     manager is still told the refusal and the notice privately. Where
     the log channel would not take the notice, which costs the link and nothing else
-    (Constitution XIV.4; [IMG-PST-025]), the picture is still sent privately and the
+    (Constitution XIV.4; [IMG-PST-026]), the picture is still sent privately and the
     follow-up still lists the notice under its label, with no link."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")

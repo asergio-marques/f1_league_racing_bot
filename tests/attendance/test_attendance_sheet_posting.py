@@ -1271,7 +1271,7 @@ async def test_the_sheet_is_drawn_and_named_for_its_season_division_and_occasion
     Silverstone, "Mystery Grand Prix" for the mystery round, and none for the unknown track or at
     a season boundary [IMG-ATT-006, IMG-SHW-020]. The drawing is
     asked to name the sheet, in the log's notices and fault lines, by the season, the division
-    and the occasion [IMG-PST-021]."""
+    and the occasion [IMG-PST-022]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names

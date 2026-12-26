@@ -862,7 +862,7 @@ The image module draws (below, "How modules and core fit together"). **A picture
 job's first try alone**; a retry posts text (Constitution XIV, rule 8;
 `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
 drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
-line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-013]. The
+line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The
 three catch-alls that do it, in `produce_session_results`, `produce_standings` and `_send_verdict`,
 are `architecture.md`'s fifth place ("Errors and failures"), each returning the fault on what it
 hands back (`PostedTable.fault`, `SentVerdict`)

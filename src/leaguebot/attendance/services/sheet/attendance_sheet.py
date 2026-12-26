@@ -386,7 +386,7 @@ def _sheet_label(
     *,
     bold: bool = False,
 ) -> str:
-    """What the sheet is named in the log, its notices and its fault lines alike [IMG-PST-021]:
+    """What the sheet is named in the log, its notices and its fault lines alike [IMG-PST-022]:
     its season, its division and its occasion, "Season 3 Pro — attendance after
     round 3" or "Season 3 Pro — attendance, Final Classification". The season is left out where
     the round cannot be read, and *bold* sets the division in bold, as a fault line has it."""

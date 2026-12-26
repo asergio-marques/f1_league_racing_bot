@@ -951,7 +951,7 @@ async def test_the_approval_s_reply_names_each_picture_drawn_with_notices(tmp_pa
     substituted", naming its field. The reply says the amendment is approved and ends in one
     "Image notices" section listing every picture under the name its log line gives it, linked to
     the log channel's message holding it, each picture's notice beneath it once (assumed call
-    standing at Gate 1, 2026-11-24; [IMG-PST-024], #550; issue
+    standing at Gate 1, 2026-11-24; [IMG-PST-025], #550; issue
     #635)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn

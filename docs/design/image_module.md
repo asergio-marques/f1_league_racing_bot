@@ -389,8 +389,8 @@ why a picture was not drawn comes back unopened too: a drawing knows no member, 
 the picture opens each with the member and the change (`framework.md`, "How a change is carried
 out"). What `ImageDrawing` draws for core comes back as the grouped lines alone, for core's jobs to
 head and open. The rules a league reads, the headings in plain words, repeats counted, a lone notice
-naming its field and no template's key, are the image specification's [IMG-PST-019, IMG-PST-022,
-IMG-PST-023]. The one drawing that writes its own notices, the lineup a command draws, is
+naming its field and no template's key, are the image specification's [IMG-PST-020, IMG-PST-023,
+IMG-PST-024]. The one drawing that writes its own notices, the lineup a command draws, is
 `ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes its notices
 to the log, opening with both, and hands back the link to the message it logs, for the command to
 tell its manager the notices with (`LineupPicture.log_link`). The `/images test` previews write
@@ -491,15 +491,21 @@ file. `calendar_attaches_files` and `lineup_attaches_files` put the same questio
 channels, which core asks through its protocol. Why it does not ask template validity is its
 docstring's, pinned by `test_template_validity_is_deliberately_not_consulted`.
 
-### Commanded and scheduled
+### A command whose picture cannot be drawn
 
-A render that fails is resolved against who asked for the posting (Principle XIV.7). The seven
-aspects drawn through an `image_<aspect>_post` resolve it in
+A render that fails is posted as text whatever caused the posting, save where the picture is all the
+command is for [IMG-PST-007, IMG-PST-008]. Everywhere else the drawing is one job of a
+change already saved: an approval or an amendment cannot be refused for a broken template by the
+time its picture is drawn, and holding a league's results up over artwork would be the wrong price.
+
+The seven aspects drawn through an `image_<aspect>_post` resolve a failure in
 `ImageRenderService.render_for_posting`, which hands back a `PostingDecision` the caller reads and
-does exactly one thing with: post the picture, fall back to text, or reject the command. Its
-`posting_origin` is required, and anything but a `PostingOrigin` raises. The calendar and the lineup
-make the same split in their own drawing methods (`draw_lineup`, `draw_lineup_for_command`,
-`draw_review_lineup`) and in core's `render_for_command`.
+does exactly one thing with: post the picture, or fall back to text. It can also answer that the
+command be rejected, for a posting whose `posting_origin` is commanded; every aspect passes the
+scheduled origin, so no posting reaches that answer today. The three commands that refuse make the
+split elsewhere: the calendar and the lineup in their own drawing methods (`draw_lineup`,
+`draw_lineup_for_command`, `draw_review_lineup`) and in core's `render_for_command`, and the previews
+in their runner. `posting_origin` is required, and anything but a `PostingOrigin` raises.
 
 *Rejected:* inferring the origin from whether an interaction is in scope, which is wrong for a
 command that schedules later work and for a retry re-posting what a command originated
