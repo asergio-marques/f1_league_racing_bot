@@ -299,6 +299,49 @@
 - [ATT-ANS-043] The reply shall be seen by the asker alone, and divided between messages where it is long, never inside one driver's presses.
 - [ATT-ANS-044] It shall record nothing, and shall not wait on the change queue.
 
+## Placing reserves
+
+### At the deadline
+- [ATT-RSV-001] At the deadline of a round, as many hours before it as "rsvp-deadline" sets, the reserves who have accepted shall be placed in the seats left open.
+- [ATT-RSV-002] They shall be placed on the answers as they stood at the deadline, and against the seats as they stood at the deadline, however late the bot comes to it.
+- [ATT-RSV-003] The deadline shall do three things, each a job of the change queue: place the reserves; lock the call; and announce who races for whom.
+  - [ATT-RSV-004] The first shall not be discarded.
+  - [ATT-RSV-005] Locking the call shall take its buttons away from those who may no longer answer.
+- [ATT-RSV-006] The seat each driver holds in the division at the deadline shall be recorded, as [ATT-PTS-010] has it.
+- [ATT-RSV-007] In a league that runs without reserves when the deadline falls, the deadline shall record the seats and lock the call, and shall place nobody and post nothing.
+  - [ATT-RSV-008] A role given to the Reserve team, or taken from it, after the deadline fell shall change nothing of this, however late the bot comes to it.
+  - [ATT-RSV-009] That job shall not be discarded either, and shall be named for closing the check-in.
+  - [ATT-RSV-010] Full-time drivers are charged attendance points as ever.
+
+### Which seats are open
+- [ATT-RSV-014] A seat held on a placement not yet committed shall count as empty.
+- [ATT-RSV-016] A team whose seats are all filled by drivers who have accepted shall be given no reserve.
+
+### In what order
+- [ATT-RSV-018] Teams shall be given reserves in this order:
+  - [ATT-RSV-019] teams with no full-time driver seated at all;
+  - [ATT-RSV-020] teams with a driver who has declined;
+  - [ATT-RSV-021] teams with a driver who has not answered;
+  - [ATT-RSV-022] teams with an empty seat beside at least one full-time driver;
+  - [ATT-RSV-023] teams that have already been given a reserve for this round; and
+  - [ATT-RSV-024] teams whose only open seat is that of a tentative driver.
+- [ATT-RSV-025] A team of the first four shall fall to the fifth as soon as it is given a reserve, so that none is given a second while another still needs one.
+- [ATT-RSV-026] Between teams level in that order:
+  - [ATT-RSV-027] the one lowest in the division's Constructors' Championship comes first, a team with no standing yet, as before the first round of a season, coming after every team that has one; and
+  - [ATT-RSV-028] then by the team's name, in alphabetical order.
+- [ATT-RSV-029] Reserves shall be placed in the order in which they accepted, the first to accept being the first placed.
+  - [ATT-RSV-030] The time of a reserve who accepts again, after another answer, is that of the last acceptance.
+- [ATT-RSV-031] A reserve who accepted and for whom no seat is left is on standby.
+
+### The announcement
+- [ATT-RSV-032] The placings shall be announced in the division's check-in channel, as it is set then, mentioning each reserve who accepted:
+  - [ATT-RSV-033] one who was placed, with the team they race for; and
+  - [ATT-RSV-034] one on standby, with that, so that they are ready to race should somebody not turn up.
+- [ATT-RSV-035] It shall name each team still short once the reserves are placed: one with more seats empty, declined or not answered for than reserves placed in it. A tentative driver leaves no team short.
+- [ATT-RSV-036] Where no reserve accepted, it shall say that none was placed and name the teams still short, or, where none is, that every seat is filled.
+- [ATT-RSV-039] A reserve is named with the team placed for them against the seats at the deadline, whatever has become of a seat since.
+- [ATT-RSV-040] An announcement Discord refuses shall stop the queue. One a league admin discards shall be named, and shall not be posted again; the placings stand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
