@@ -673,9 +673,14 @@
 
 ## Verdicts
 - [RES-VER-001] Every penalty and every correction shall be announced in the division's verdicts channel, one verdict to each, and so shall every finding of no further action. The verdict is what tells a driver why their classification changed.
+- [RES-VER-002] A verdict shall give the season, the division, the round and the session, the driver, what was decided, the description and the justification. As a picture, it is as the image specification sets out.
+  - [RES-VER-003] What was decided reads in words: "5 seconds added", "3 seconds removed", "Disqualified" or "No further action".
   - [RES-VER-004] That of no further action shall name the driver and the incident and say that no penalty follows, never reading as a sanction. "No further action" stands where a sanction would, as text and as a picture alike.
+  - [RES-VER-005] It shall name nobody who decided it, and as text it does not say which review it comes from.
 - [RES-VER-006] It shall mention its driver, under the account they use now, and notify nobody but the people it mentions, whatever its texts hold. A role mention, "@everyone" or "@here" in it notifies nobody.
 - [RES-VER-007] The verdicts of an approval shall stand beneath one heading.
+  - [RES-VER-008] It names the season, the division and the round, and notifies nobody.
+  - [RES-VER-009] Each approval that announces a verdict raises its own, so that a round with penalties and corrections has two. One that announces nothing raises none, save over attendance sanctions.
 
 ### A verdict not announced
 - [RES-VER-010] A verdict Discord refuses shall stop the queue and be tried again, as text where it was a picture.
