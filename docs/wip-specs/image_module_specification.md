@@ -948,6 +948,7 @@
 | row_<x>_round_<z>_driver_<w>_sprint_qualifying_mark, row_<x>_round_<z>_driver_<w>_feature_qualifying_mark | optional | the mark of a qualifying result, over the race cell of that session |
 
 - [IMG-STA-006] The rounds and their cells may be left out altogether, the picture then showing the standings alone.
+- [IMG-STA-007] The templates shipped with the bot draw fifty rows for the drivers and eleven for the constructors, each with twelve rounds, and two cars to a team. Neither draws a grand prix name nor who drove a car.
 
 ### The heading
 - [IMG-STA-008] The label reads "After Round <n>" after a round, "Opening Classification" when the season's placements are confirmed, and "Final Classification" when the season has completed.
@@ -974,6 +975,7 @@
 - [IMG-STA-025] On the constructors' picture the cells of a round belong to those who drove the team's cars in it:
   - [IMG-STA-026] a driver seated in the team stands on the car of their seat;
   - [IMG-STA-027] one who is not stands on the lowest-numbered car left free;
+  - [IMG-STA-028] where there are several, they take the free cars in the order of their Discord IDs;
   - [IMG-STA-029] nobody stands on two cars, nor in two teams; and
   - [IMG-STA-030] a car nobody drove is removed.
   - [IMG-STA-031] The name on a car is that of the driver who drove it.
@@ -992,6 +994,7 @@
 - [IMG-STA-042] A league that wants one mark not drawn shall supply a transparent image under its name; one that wants none shall leave the fields out of its template.
 - [IMG-STA-043] The colour of a race result may change with the mark beneath it, and with that mark alone.
   - [IMG-STA-044] A qualifying result raised beside it takes its colour from the same mark.
+  - [IMG-STA-045] The template names the colours in its stylesheet, under the classes "highlight_p1_text", "highlight_p2_text", "highlight_p3_text" and "highlight_points_text" and, for a raised qualifying result, the same with "_sup" before "_text". Where the latter is missing the former is used.
 
 ### Too much for the template
 - [IMG-STA-046] More drivers or teams than the template has rows is a fault, naming those left out.
@@ -1022,10 +1025,12 @@
 - [IMG-STA-067] An opening classification shall be posted when the season's placements are first confirmed:
   - [IMG-STA-068] it lists every driver of the division but its reserves, and every team, on no points, with every round of the calendar and no cell filled;
   - [IMG-STA-069] its teams are in alphabetical order, and its drivers in that of their team and then of their own name; and
+  - [IMG-STA-070] it shows no change of position.
 - [IMG-STA-071] A final classification shall be posted when the season completes, showing the standings after the last round of the division with results. A division that raced no round, or was cancelled, has none.
 - [IMG-STA-072] Where either is posted as text, a line naming the occasion shall head it.
 - [IMG-STA-073] Neither replaces the standings of a round nor is posted again, save the opening one on a cancellation, as IMG-STA-060 has it. Where the channel keeps the latest standings alone, those of the first round replace the opening ones [RES-STA-055].
 - [IMG-STA-074] Neither failing to be drawn or posted shall keep the season's placements from being confirmed, the season from completing, or another division from having its own. One that a league admin discards shall be named by the confirmation or the completion.
+- [IMG-STA-075] Neither is posted in a division with no standings channel, or with no driver to list.
 
 ### Its preview
 - [IMG-STA-076] "images test standings" shall draw both pictures, as "Final Results", standing after the round named and with the division's whole calendar.
