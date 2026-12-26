@@ -55,7 +55,7 @@
 - [IMG-MOD-042] It shall remove the scheduled update of driver portraits, and no portrait shall be fetched while the module is off.
   - [IMG-MOD-043] Where the scheduled update cannot be removed the league shall be told that the setting is saved and that the update does nothing while the module is off.
 - [IMG-MOD-044] The reply shall say that every output goes back to text and that the configuration is kept.
-- [IMG-MOD-045] Switching the module on or off while the calendar output is on shall post again, in the form they now take, the calendars already posted, as IMG-CAL-021 has it.
+- [IMG-MOD-045] Switching the module off while the calendar output is on shall post again as text the calendars already posted, as IMG-CAL-021 has it.
 
 ## Settings
 - [IMG-SET-001] A setting given the value it already holds shall change nothing and say so. The bulk form and the import of colours do likewise where every colour they name is already held, the import still naming each block it passed over.
@@ -699,7 +699,7 @@
   - [IMG-CAL-020] a round of it is cancelled, by itself or with the division or the season.
 - [IMG-CAL-021] It shall also be posted again, for each division still being raced that has one posted:
   - [IMG-CAL-022] where it is a picture, when the zone, the clock or the date format changes what is held, one posted as text being left; and
-  - [IMG-CAL-023] when the calendar output is switched on or off, or the module is while that output is on, as a picture or as text accordingly.
+  - [IMG-CAL-023] when the calendar output is switched on or off, as a picture or as text accordingly, and as text when the module is switched off while that output is on.
   - [IMG-CAL-024] The calendar of a division cancelled or finished keeps the form it was posted in until "division calendar-sync" posts it again.
   - [IMG-CAL-025] The command that changed the setting shall say that the calendars are being posted again.
   - [IMG-CAL-026] Where those to post again cannot be found, the setting shall stay changed, and the reply shall say that they were not posted again and to run "division calendar-sync" for each division still being raced.
