@@ -7,7 +7,7 @@ tune away. Every path is under `src/leaguebot/` unless it says otherwise.
 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
 its section heading; core's side of a seam is `core.md`'s; what a league sees is the attendance
-specification's (`docs/wip-specs/attendance_module_specification.md`), cited by its section heading.
+specification's (`docs/wip-specs/attendance_module_specification.md`), cited by its rules' IDs.
 A constraint on one function lives in that function's docstring, pinned by its test, and is named
 here only where the shape depends on it. Where this file and the code disagree about what the code
 does, the code wins, and the file is corrected at close-out.
@@ -105,8 +105,8 @@ copy, so a copy left behind would publish a figure worked out from an old one.
 `total_cap` is a recorded fact and not a copy: no recompute works it out, and every re-score keeps
 it. A return writes it on every row of the driver in the division from their latest scored row
 through the last round raced before the return, so that the rounds the attendance specification
-("Attendance points", the autosack rule) holds inside the figure, those raced before the return,
-never take the driver past it however late they are approved (`sack_return`'s docstring holds how
+holds inside the figure, those raced before the return
+[ATT-PTS-030], never take the driver past it however late they are approved (`sack_return`'s docstring holds how
 "raced before" is read off the rounds). Points are never negative, so holding each of those rows to
 the cap is taking the lower of the running total and the cap at each. *Rejected:* the cap on the
 latest row alone, which lets a round raced before the return carry the driver past the figure when
@@ -395,7 +395,7 @@ and owed its notice (`called_off_notice_owed`: the round called off and not ende
 division not cancelled, its season neither completed nor cancelled, attendance on, the check-in not
 cleared; the change's check, `_not_due`, adds that no call stands), and `give_up`, which on any
 other round posts the call or gives it up, plans the notice in its place. When the notice is owed
-and when it is late are the rules of the attendance specification's "Changes to a round" and the
+and when it is late are the attendance specification's [ATT-CAN-010, ATT-CAN-013] and the
 core specification's "Announcing a cancellation"; the change holds the notice to them through the
 call's own lateness rules, so that the call's deadline (`deadline_of`) and a restart under test mode
 (`left_to_advance`) judge the notice as they judge the call, and past the deadline it closes the
@@ -439,8 +439,8 @@ league runs without reserves (`needs_reserves` on its spec), and
 can be cleared after the setting was made.
 
 **A penalty changed while a season is ongoing recalculates the season** (`penalty_recalculation`;
-the rule is the attendance specification's "Attendance points", resting on "Resynchronising
-attendance"). The three penalties are the one `Setting` kind that does more than save its column:
+the rule is [ATT-SET-025], resting on
+[ATT-SYN-010]). The three penalties are the one `Setting` kind that does more than save its column:
 the setting's save goes on, on the same connection, to the sync's own per-division save
 (`recalculate_division_on`), once for each division, and plans the sync's own jobs for the roles,
 cards, lineups and sheets, merged so that a division's sheet and lineup are posted once whichever
@@ -561,8 +561,8 @@ with it).
 - **`post_withdrawal_note`** is planned first for each division with a call standing: through
   `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
   refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
-  calls still taken down. The attendance specification's opening rules say what the note says
-  and to whom. It goes through `send_notice` direct because it is not a cancellation notice, and
+  calls still taken down. The attendance specification says what the note says and to
+  whom [ATT-MOD-035, ATT-MOD-036]. It goes through `send_notice` direct because it is not a cancellation notice, and
   `post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to
   Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
@@ -581,7 +581,7 @@ The log line is written through the change's `finished_lines`, only where a call
 check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
 and returns on its result whether the job succeeds or is discarded) and any division whose note
 found no channel set. It is written as the outcome of the command the admin ran, attendance's own
-or the results one it cascaded from (the attendance specification's opening rules), and its text is
+or the results one it cascaded from [ATT-LOG-002], and its text is
 the `WITHDRAWN` constant. The code in a job never calls `post_log` (`architecture.md`, "Errors and
 failures").
 
@@ -625,7 +625,7 @@ itself (`architecture.md`, "Timed work and restarts"). Pinned by
 `test_a_lead_armed_only_while_ahead_is_left_out_once_its_moment_has_passed`.
 
 What each does when its moment passed while the bot was down is the attendance specification's
-("RSVP notices"); the table says which function judges it, and against which moment.
+[ATT-RST-001, ATT-RST-005, ATT-RST-007]; the table says which function judges it, and against which moment.
 
 | Moment missed | Judged by | Judged |
 |---|---|---|
@@ -755,7 +755,7 @@ in the division up to the round, so that one sacked or moved to Reserve stays on
 (`_sheet_rows`' docstring). Each row carries the seat its driver holds now, a named team, the
 reserve team or none, and the rows are ordered through `after_round_order`, which calls results'
 `order_drivers` with the attendance points and no finishes, so that drivers level on points are
-ordered as the attendance specification, "Updating attendance sheets", asks.
+ordered as [ATT-SHT-006] asks.
 
 *Rejected:* a copy of the tiebreak in attendance, which would drift from the standings' the first
 time one changed. *Rejected:* a `final_tiebreak_key` split out of results, which adds a public
@@ -784,8 +784,8 @@ at posting are the seats as at the sheet's round, the marks needing no history o
 `seat_kind` records the kind of seat held for scoring, never which team); the final sheet holds,
 because the completion posts it before the driver pass empties the seats. The words of the two kinds
 are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture alike, so that the two
-never differ. When a mark stands and when it drops is the attendance specification's, "Updating
-attendance sheets"; the design point is that the rule is read off the seats at posting and is not
+never differ. When a mark stands and when it drops is the attendance specification's
+[ATT-SHT-010, ATT-SHT-011]; the design point is that the rule is read off the seats at posting and is not
 stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only the sheet
 posted with the sanction could mark. *Rejected:* reading the lineup core records for each round
 (`core.md`, "Core's tables") for a rule that needs only the seats now: that record is for judging
@@ -821,7 +821,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's check-in for `/test-mode advance` |
 | `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Check-in" with its word for where the check-in stands and its steps (call, last notice, deadline, clean-up) each keyed by its job's kind; a step asked of the change queue and not yet run is in hand, and a last notice never sent once the deadline has run is passed over (what a league reads is the core specification's "The ongoing states") |
 | `confirmation_refused` | `attendance_hooks.confirmation_refusals`, signed up in `wiring.sign_up_to_confirmation_refused` | refuses each of a season's three confirmations while attendance is on, auto-reserve is on and the Reserve team has no role; the entry point signs it up after signup's |
-| `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the attendance specification ("Attendance points", the autosack rule) names, and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
+| `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the sack came through [ATT-PTS-027], and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
 
 Attendance's switch is the keyed hook `ModuleService.register_switch` under `"attendance"`. The
@@ -856,7 +856,7 @@ roles changed (`change_sanction_roles`) in three calls.
 ### Whom a change sanctions
 
 Each change that checks the limits has a **subject round**, the round it concerns, and the rule is
-the attendance specification's, "Updating attendance sheets" and "Attendance points". Results'
+the attendance specification's [ATT-SAN-010]. Results'
 changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync's
 per-division save, which the penalty change runs for each division, hands it to `owed_sanctions`
 directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core's
@@ -945,8 +945,8 @@ together", give the arrangement; core_specification.md, "Channels", the rules.
 ### What attendance's channels need of the bot
 
 `division_channels.channel_needs` states it, the one source of it within attendance. The check-in
-call's channel is `rsvp` and the attendance sheet's is `attendance`; the attendance specification,
-under "Configuring the attendance module", "Channels", says what each needs. The one thing the
+call's channel is `rsvp` and the attendance sheet's is `attendance`; the attendance specification
+says what each needs [ATT-SET-008, ATT-SET-009]. The one thing the
 statement asks of the image module is whether a channel's pictures could attach a file, which the
 drawing answers by its switches and not by a template's state. The confirmation's faults
 (`attendance_hooks.division_channel_faults`) judge both channels by it, as does the check of the
@@ -1043,7 +1043,7 @@ Each is stated where it lives and pinned by the test named.
 | The distribution, the teams short and the announcement read committed seats only: a seat held on a placement not yet committed is a vacancy | `seats_at_deadline_on`'s docstring | `test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_deadline` |
 | Every reader that scores with the penalties reads them through `penalties`, each deciding what no configuration means to it | `penalties`' module docstring | `test_the_penalties_are_read_as_stored_or_as_none`, `test_the_penalties_fall_back_to_the_schema_s_defaults`, `test_a_league_holding_no_attendance_configuration_is_scored_nothing`, `test_the_projection_is_empty_where_attendance_holds_no_configuration` and `test_a_penalty_change_warns_of_nothing_where_attendance_holds_no_configuration` |
 | A total set at a return survives every re-score: it is held at its row's `total_cap` | `carried_total`'s and `_recalculate_forward`'s docstrings | `test_a_recalculation_keeps_a_total_set_at_a_return` |
-| A round raced before the return is held inside the set total, whenever it is approved | the attendance specification's "Attendance points" (the autosack rule); `sack_return`'s docstring for the boundary | `test_a_round_raced_before_the_return_is_held_inside_the_set_total` |
+| A round raced before the return is held inside the set total, whenever it is approved | [ATT-PTS-030]; `sack_return`'s docstring for the boundary | `test_a_round_raced_before_the_return_is_held_inside_the_set_total` |
 | The warning's projection mirrors each of the four writers' rebuilds | `sanction_warnings`' module docstring | `test_the_warning_names_exactly_whom_the_change_then_sanctions` |
 | A sanction's kind is noted, and its line totalled, on the driver's latest scored row up to the round judged | `_record_kind_on`'s and `_judged_total_on`'s docstrings | `test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row_carrying_it` |
 | A row keeps two kinds, so that a driver moved to Reserve and sacked on the same total has both | `_record_kind_on`'s docstring | `test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks` |
