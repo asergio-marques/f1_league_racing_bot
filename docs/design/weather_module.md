@@ -384,7 +384,7 @@ cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as
 `weather_p1`, which a mystery round's notice shares). Where no forecast or notice stands the note
 waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
 plans the note in place of drawing, while the note is still due by the weather specification's
-[WTH-CAN-006, WTH-CAN-008, WTH-CAN-009] (the round's `cancellation_note_given` records it given).
+[WTH-CAN-006, WTH-CAN-009, WTH-CAN-010] (the round's `cancellation_note_given` records it given).
 The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is drawn for one.
 Where a forecast or notice stands, the cancellation plans the note and the deletion of each at once,
 the note first as attendance's is before the call's take-down, and the timer finds the note given.

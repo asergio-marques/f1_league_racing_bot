@@ -270,7 +270,7 @@
   - [WTH-AMD-017] Where the circuit changes, every withdrawn phase shall be drawn afresh.
 
 ### How an amendment is carried out
-- [WTH-AMD-018] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
+- [WTH-AMD-018] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on, and never where the amendment makes the round a mystery round. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
   - [WTH-AMD-019] It shall say which of them will be drawn afresh and which will keep their figures.
 - [WTH-AMD-020] Which forecasts are withdrawn shall be judged as the amendment is saved.
 - [WTH-AMD-021] Which phases are given at once shall be judged as the round's timed work is armed again. A phase whose horizon passed while the amendment stood stopped is therefore given at once, whether or not the amendment was saved.
@@ -303,19 +303,20 @@
 ### A round called off
 - [WTH-CAN-005] Every phase of the round still to come shall be cancelled, save its first forecast, Phase 1 or a mystery round's notice, which is kept to bring the note.
 - [WTH-CAN-006] Where nothing of the round stands in the forecast channel, the note shall be posted at the moment the first forecast would have been, while the race is still ahead.
-- [WTH-CAN-007] Where a forecast, a mystery round's notice or an invalidation notice of the round stands, the note shall be posted at once and each then deleted. The first forecast's moment shall then bring nothing.
-- [WTH-CAN-008] A note due while the bot was stopped shall be posted late only while the race is still ahead.
-- [WTH-CAN-009] A note still owed once the season has been completed, or its division cancelled, shall not be posted.
-- [WTH-CAN-010] A note posted at the first forecast's moment that finds no forecast channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
-- [WTH-CAN-011] The note of a cancelled round shall be deleted 24 hours after the round's scheduled start, as its forecast would have been. The note of a cancelled division or season shall stay.
+  - [WTH-CAN-007] Where that moment has already passed, the note shall be posted at once, while the race is still ahead.
+- [WTH-CAN-008] Where a forecast, a mystery round's notice or an invalidation notice of the round stands, the note shall be posted at once and each then deleted. The first forecast's moment shall then bring nothing.
+- [WTH-CAN-009] A note due while the bot was stopped shall be posted late only while the race is still ahead.
+- [WTH-CAN-010] A note still owed once the season has been completed, or its division cancelled, shall not be posted.
+- [WTH-CAN-011] A note posted at the first forecast's moment that finds no forecast channel set, or that a league admin discards, shall be named in the log channel alone. One posted with the cancellation shall be named in the command's reply as well. Where the channel is not set, the command that sets it shall be given.
+- [WTH-CAN-012] The note of a cancelled round shall be deleted 24 hours after the round's scheduled start, as its forecast would have been. The note of a cancelled division or season shall stay.
 
 ### A round not held
-- [WTH-CAN-012] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-006] has it.
+- [WTH-CAN-013] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-006] has it.
 
 ### A division or a season cancelled
-- [WTH-CAN-013] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
-  - [WTH-CAN-014] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
-- [WTH-CAN-015] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
+- [WTH-CAN-014] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
+  - [WTH-CAN-015] This holds for a round already raced, and for one that ended cancelled because every session of it was entered as not held, without waiting out their 24 hours.
+- [WTH-CAN-016] A post whose deletion a league admin discards shall be named, to be deleted by hand, a mystery round's notice and an invalidation notice as such.
 
 ## What is recorded
 
