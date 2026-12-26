@@ -65,7 +65,7 @@
 
 ## Concepts
 - [RES-CON-001] Session - A part of a round for which results are recorded. There are four: Sprint Qualifying, Sprint Race, Feature Qualifying and Feature Race.
-  - [RES-CON-002] On a round that is not a sprint round, Feature Qualifying and Feature Race are named "Qualifying" and "Race". Everything a league reads shall name a session as its round names it, and never by an internal code.
+  - [RES-CON-002] On a round that is not a sprint round, Feature Qualifying and Feature Race are named "Qualifying" and "Race". Everything a league reads shall name a session as its round names it, and never by an internal code. The points commands use the four full names, a configuration belonging to no round.
 - [RES-CON-003] Points configuration - A named set of points, giving for each kind of session the points of each finishing position and, for the two races, the points of the fastest lap and the lowest position that may earn them. The name identifies it.
 - [RES-CON-004] League's store - The points configurations the league keeps, belonging to no season.
 - [RES-CON-005] Season's store - The season's own copy of each configuration attached to it, taken when its placements are first confirmed. It is what the season scores by.
