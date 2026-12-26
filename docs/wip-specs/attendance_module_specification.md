@@ -167,30 +167,44 @@
 
 ### Posting the call
 - [ATT-CAL-001] As many days before each round as "rsvp-notice" sets, the bot shall post the round's call in the check-in channel of its division, asking its drivers whether they will race.
+- [ATT-CAL-002] The call asks every driver holding a confirmed seat in the division, those of the Reserve team included. Posting it shall open a record for each, showing no answer.
 - [ATT-CAL-003] A driver whose placement is not yet committed shall receive no call, shall not be listed on one, shall not be placed as a reserve, and shall be charged no attendance points.
+- [ATT-CAL-004] A mystery round shall be called as any other.
+- [ATT-CAL-005] No call shall be posted for a round whose results have begun to be entered, whose division is cancelled, whose check-in is over, or which has a call standing.
 - [ATT-CAL-006] A call Discord refuses, or whose check-in channel is not set or no longer on the server, shall stop the change queue. [ATT-CAL-036] and what follows it say what is then told.
 - [ATT-CAL-007] Posting a round's call shall delete no message of another round, so that the calls of two rounds close together stand side by side.
 
 ### What the call shows
+- [ATT-CAL-008] The division's role shall be mentioned above the call, and notified. A division with no role recorded shall get the call alone. No other mention in the call notifies anybody.
 - [ATT-CAL-009] The call shall be titled "Season N Round N — " and the name of the round's circuit, or "Mystery" for a mystery round.
 - [ATT-CAL-010] It shall then show:
   - [ATT-CAL-011] "📅 Date", the round's scheduled start, shown to each reader in their own time zone;
   - [ATT-CAL-012] "📍 Location", the circuit's name, or "Mystery";
   - [ATT-CAL-013] "🏁 Event Type", the round's format; and
   - [ATT-CAL-014] "🧑‍🤝‍🧑 Driver Roster", the drivers of each team, with the answer of each beside them.
+- [ATT-CAL-015] The teams shall stand in the order the core specification lists teams, the Reserve team last and marked "*(Reserve)*". Within a team, drivers shall stand by seat.
+- [ATT-CAL-016] A team with nobody seated shall read "*(no drivers)*".
 - [ATT-CAL-017] A league that runs without reserves shall have no Reserve heading on its calls.
 - [ATT-CAL-018] Each driver shall be shown as a mention, a test driver with their test name beside it.
 - [ATT-CAL-019] The answer beside a driver shall be "()" where they have not answered, "(✅)" where they accepted, "(❓)" where they are tentative and "(❌)" where they declined.
 - [ATT-CAL-020] Three buttons shall stand below the call: "✅ Accept", "❓ Tentative" and "❌ Decline".
 - [ATT-CAL-021] Whenever the call is drawn it shall list the division as it is then seated. A driver placed in the division after the call went out is therefore listed on it, showing no answer until they give one,
+  - [ATT-CAL-022] and one who has left the division is no longer listed.
+- [ATT-CAL-023] A call posted for a round that already holds answers shall show them.
 - [ATT-CAL-024] A call whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division, the round and what fell back.
+- [ATT-CAL-025] A call tried again after a stop shall be posted as text.
 
 ### The last notice
 - [ATT-CAL-026] As many hours before the round as "rsvp-last-notice" sets, the bot shall post a last notice, reminding the full-time drivers who have not answered.
 - [ATT-CAL-027] It shall be posted only where the round's call stands, and in the division's check-in channel as it is set when the notice is posted.
 - [ATT-CAL-028] It shall name the drivers who have not answered team by team, in the order the core specification lists teams, and by seat within a team.
+- [ATT-CAL-029] It shall name and notify only drivers who were called, hold a full-time seat and have not answered. A driver in the Reserve team shall never be named.
+- [ATT-CAL-030] It shall say how long is left until the race, in a form Discord keeps current.
+- [ATT-CAL-031] Where nobody is to be reminded it shall be posted all the same, asking the drivers to review their attendance, and shall notify nobody.
 - [ATT-CAL-032] A notice whose moment came while the bot was running shall be posted however long the change queue takes to reach it. One whose moment came while the bot was stopped is dealt with by [ATT-RST-005].
 - [ATT-CAL-033] It shall be a job of the change queue, and one Discord refuses shall stop the queue.
+  - [ATT-CAL-034] So shall one whose check-in channel is not set or is no longer on the server.
+- [ATT-CAL-035] A call shall have one last notice at most.
 
 ### Where a call cannot be posted
 - [ATT-CAL-036] Wherever a call fails to post, by its timer, a restart, a command or an amendment, whether Discord refuses it or the connection fails, the bot shall say what is really left for the round, in the notice of the stop:
@@ -206,8 +220,10 @@
 
 ### Taking the call down
 - [ATT-CAL-046] 24 hours after a round's scheduled start, its call, its last notice and its reserve announcement shall be deleted, each from the channel it was posted in, whichever channel is set by then.
+  - [ATT-CAL-047] This holds whatever has become of the season, a completed one included.
 - [ATT-CAL-048] The answers recorded for a round shall be kept, whatever becomes of its messages.
 - [ATT-CAL-049] A deletion Discord refuses shall stop the change queue. One a league admin discards shall be named in the log channel, for deletion by hand.
+  - [ATT-CAL-050] A message already gone from Discord shall count as deleted.
 - [ATT-CAL-051] The job that marks the round's check-in over shall not be discarded.
 - [ATT-CAL-052] Wherever a call is taken down, its last notice and its reserve announcement shall be taken down with it.
 - [ATT-CAL-053] Where Discord refuses to delete any message of a call being taken down, the log channel shall name it, for a league admin to delete by hand, unless the change that took it down names it itself.
@@ -216,12 +232,15 @@
 - [ATT-CAL-054] "attendance post-check-in", a league manager's command, shall post the call of a round, taking the division's name and the round's number. It shall post it as the bot would have, opening the round's records with it.
 - [ATT-CAL-055] It is a last resort, for a call the bot should have posted and did not. A round never called holds no records, and charges nobody.
 - [ATT-CAL-056] It shall be refused, nothing being changed:
+  - [ATT-CAL-057] where the module is off;
   - [ATT-CAL-058] where the season is not in one of the three ongoing stages;
+  - [ATT-CAL-059] where the division or the round is not found;
   - [ATT-CAL-060] where the round is cancelled, there being no check-in to answer;
   - [ATT-CAL-061] where the round's check-in is over, saying so;
   - [ATT-CAL-062] where a call for the round is already standing, saying that amending the round is what posts a call again;
   - [ATT-CAL-063] before the moment the call falls due; and
   - [ATT-CAL-064] once the round's deadline has passed. Where the deadline is 0, that is the round's scheduled start.
+- [ATT-CAL-065] The last two shall each give the moment judged against.
 - [ATT-CAL-066] A round shall never carry two calls. Where the bot posts the call while the command is waiting, the command shall post nothing and shall say so.
 - [ATT-CAL-067] The command shall be acknowledged as under way, and the acknowledgement updated, once the queue has run it, with whether a call stands.
 - [ATT-CAL-068] The run shall be written to the log channel either way.
