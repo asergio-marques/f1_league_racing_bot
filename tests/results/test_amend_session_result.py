@@ -780,7 +780,7 @@ async def test_an_amendment_dropping_a_driver_who_carries_a_verdict_is_refused(t
 
     Deleting the verdict would discard the audit and orphaning it would leave a row nothing can
     ever find, every read of these tables being by the foreign key. The amendment is
-    refused [RES-AMD-041], and the message names the driver so the admin can
+    refused [RES-AMD-042], and the message names the driver so the admin can
     act on it.
     """
     db_path = await _make_db(tmp_path, name="amend_orphan_refused")

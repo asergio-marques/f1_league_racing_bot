@@ -11,7 +11,7 @@ channel and records its row (`create_channel`), posts the opening with its Cance
 Each paste typed in the amendment channel is then a `results.amend.turn` on the amendment's lane
 (``channel:<amendment channel>``): marked ⏳ at once; when its turn comes the paste is deleted and
 saved as a draft of the amendment (`amend_drafts`), or, refused, it ends the whole amendment, the
-drafts dropped and nothing written [RES-AMD-040], the channel deleted on the amendment's own
+drafts dropped and nothing written [RES-AMD-041], the channel deleted on the amendment's own
 lane (decision 25); then the next prompt, or the configuration picker, and the five minutes armed
 again. The configuration choice is a `results.amend.config` turn. The last session's turn hands
 `results.amend.stage_one` to the league lane (the snapshot, the amended results and their points in
@@ -20,7 +20,7 @@ Cancel Amendment asks `results.amend.cancel` on the league lane: the round put b
 deleted, the conversation ended. The lapse (`results.amend.lapse`) is asked by the timer's
 callback, the half-hour sweep and the restart, as the bot, on the league lane: it is not due where a
 paste typed in time waits on the amendment's lane (Q18), nor while the stage-two prompt is in hand
-(Q19, [RES-AMD-068]).
+(Q19, [RES-AMD-069]).
 
 The league is `review_league`'s: round 3 of Pro, FINAL, its Feature Race won by Liam (101) ahead of
 Marco (102), its submission channel closed. The server creates the amendment channel as channel 705,
@@ -465,7 +465,7 @@ async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
 ):
     """Alex amends round 3's Qualifying and Feature Race. His Qualifying paste is accepted as a
     draft; his Feature Race paste names a driver outside the division and is refused. The whole
-    amendment ends [RES-AMD-040]: the drafts are dropped, the refusal is said, the channel is
+    amendment ends [RES-AMD-041]: the drafts are dropped, the refusal is said, the channel is
     deleted and its row closed, and the round's results stand as they were."""
     league = await _league(tmp_path, monkeypatch, qualifying=True)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
@@ -1281,7 +1281,7 @@ async def test_the_half_hour_lapse_is_held_while_the_stage_two_prompt_is_in_hand
 ):
     """Stage one of Alex's amendment is recorded, but Discord refuses the stage-two prompt and
     the amendment's lane stops at it. Thirty-one minutes on, the half-hour sweep runs: the
-    amendment is held [RES-AMD-068], neither put back nor its channel deleted."""
+    amendment is held [RES-AMD-069], neither put back nor its channel deleted."""
     from leaguebot.results.services.round_amendment.amendment_writes import sweep_expired_amendments
 
     league = await _league(tmp_path, monkeypatch)

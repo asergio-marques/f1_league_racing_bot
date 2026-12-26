@@ -51,7 +51,7 @@ class AmendmentWouldOrphanVerdictError(Exception):
     and orphaning it keeps a row nothing can ever find — every read of these tables is by the
     foreign key, so a detached verdict is invisible to the republish and to the DSQ map alike.
 
-    An amendment may not drop a driver who carries a verdict [RES-AMD-041].
+    An amendment may not drop a driver who carries a verdict [RES-AMD-042].
     """
 
 
@@ -1116,7 +1116,7 @@ async def sweep_expired_amendments(
     The lapse puts the round back as it was, deletes the amendment's channel and tells the league
     in the log channel, as jobs of the queue: an amendment quietly undone would be worse than one
     left hanging. It is not due, and so not asked, while a stage of the amendment is in hand on the
-    queue, stopped included, nor while the stage-two prompt is [RES-AMD-068]: the next sweep asks
+    queue, stopped included, nor while the stage-two prompt is [RES-AMD-069]: the next sweep asks
     again, once the stage is done or an admin has discarded it. The queue carries one lapse of an
     amendment at a time, so a lapse already asked is not asked again.
 

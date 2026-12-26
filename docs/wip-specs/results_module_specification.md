@@ -766,61 +766,62 @@
   - [RES-AMD-033] A session cannot be made one not held by an amendment, and its prompts shall not offer `CANCELLED`.
   - [RES-AMD-034] Only what the member who ran the command types is read. A message of anybody else is left standing, unanswered.
   - [RES-AMD-035] A paste is deleted from the channel once read.
-- [RES-AMD-036] A session keeps its points configuration where that is still attached to the season. Otherwise one shall be chosen for it, by any league manager.
-- [RES-AMD-037] Each paste, and each choice of a points configuration, shall be awaited for five minutes from when its prompt appears. One made in time counts though its turn waits.
-  - [RES-AMD-038] Where they pass, the amendment shall end with nothing written and its channel deleted. The log channel shall record it, and the member's reply, while it can still be updated, shall say that it lapsed and may be run again. The interaction channel is told nothing.
-  - [RES-AMD-039] A button pressed once they have passed shall be refused, seen by its presser alone, and recorded, the message left as it stands.
-- [RES-AMD-040] A paste refused shall end the whole amendment, the pastes already accepted included, with nothing written. The sessions are not asked for again: every one is to be prepared beforehand.
-  - [RES-AMD-041] So shall results that leave out a driver who carries a verdict, the refusal naming each.
-  - [RES-AMD-042] The reason shall be said in the channel, or the log channel pointed to for it, and the channel then deleted. The refusal shall then be told in the interaction channel, as one line naming the round, the division and who opened the amendment, mentioning nobody, and saying that nothing was changed, the command to run again and the reason.
-  - [RES-AMD-043] Every mistake found shall be given. A single one stays on that line. Several are listed beneath it, one to a line, each starting "- ", there and in the log channel, a list too long for one message being divided between two mistakes.
+  - [RES-AMD-036] A message typed once the time to answer has passed is not read, and shall keep no mark of waiting.
+- [RES-AMD-037] A session keeps its points configuration where that is still attached to the season. Otherwise one shall be chosen for it, by any league manager.
+- [RES-AMD-038] Each paste, and each choice of a points configuration, shall be awaited for five minutes from when its prompt appears. One made in time counts though its turn waits.
+  - [RES-AMD-039] Where they pass, the amendment shall end with nothing written and its channel deleted. The log channel shall record it, and the member's reply, while it can still be updated, shall say that it lapsed and may be run again. The interaction channel is told nothing.
+  - [RES-AMD-040] A button pressed once they have passed shall be refused, seen by its presser alone, and recorded, the message left as it stands.
+- [RES-AMD-041] A paste refused shall end the whole amendment, the pastes already accepted included, with nothing written. The sessions are not asked for again: every one is to be prepared beforehand.
+  - [RES-AMD-042] So shall results that leave out a driver who carries a verdict, the refusal naming each.
+  - [RES-AMD-043] The reason shall be said in the channel, or the log channel pointed to for it, and the channel then deleted. The refusal shall then be told in the interaction channel, as one line naming the round, the division and who opened the amendment, mentioning nobody, and saying that nothing was changed, the command to run again and the reason.
+  - [RES-AMD-044] Every mistake found shall be given. A single one stays on that line. Several are listed beneath it, one to a line, each starting "- ", there and in the log channel, a list too long for one message being divided between two mistakes.
 
 ### The reports and the appeals
-- [RES-AMD-044] A verdict shall survive an amendment: each penalty and correction shall follow its driver onto the corrected results, with its justification, who gave it and when.
-- [RES-AMD-045] Approving a stage shall leave the round carrying exactly the reports, appeals and pardons that stage held, so that amending a round twice leaves it as the second amendment settled it, and adds nothing to the sanctions of the first.
-  - [RES-AMD-046] One approved without change leaves the decisions exactly as they stood.
-- [RES-AMD-047] The attendance pardons of the round may be changed in the report stage, and there alone.
-  - [RES-AMD-048] They are shown only while the attendance module is on.
-- [RES-AMD-049] The two stages are worked as the reviews of a round are, save that:
-  - [RES-AMD-050] "Resubmit Initial Results" is not offered: results are given again by cancelling the amendment and opening another;
-  - [RES-AMD-051] the reports' prompt carries no warning of sanctions, sanctioning nobody, and the appeals' prompt and its approval message carry it, the last stage applying them;
-  - [RES-AMD-052] the last stage's approval message says that approving commits the amendment and, with nothing staged, reads "✅ **No corrections staged.** Approve commits the amendment with no correction applied.";
-  - [RES-AMD-053] the channel is not locked, a message typed in it being left to stand; and
-  - [RES-AMD-054] approving a stage moves nothing: the round stays final, its division is not finished again, and its season is not moved on again.
-- [RES-AMD-055] A stage shall be approved once. A second approval shall change nothing, and one pressed while the first is in hand shall be refused. So shall every other control of the stage while its approval is waiting, being carried out or stopped, saying that it is being approved.
-- [RES-AMD-056] Approving the reports shall save the reports and the points they move together, take down its prompt and approval message, and post the appeals' prompt. A control that would change a report or a pardon after that shall be refused, saying why.
-- [RES-AMD-057] Approving the appeals shall save the corrections, the points, the pardons, the standings, the attendance and the end of the amendment together, then rebuild the division's channels and delete the amendment's.
-  - [RES-AMD-058] The outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by what could not be posted and the notices of the pictures.
-  - [RES-AMD-059] From then the amendment can no longer be cancelled.
+- [RES-AMD-045] A verdict shall survive an amendment: each penalty and correction shall follow its driver onto the corrected results, with its justification, who gave it and when.
+- [RES-AMD-046] Approving a stage shall leave the round carrying exactly the reports, appeals and pardons that stage held, so that amending a round twice leaves it as the second amendment settled it, and adds nothing to the sanctions of the first.
+  - [RES-AMD-047] One approved without change leaves the decisions exactly as they stood.
+- [RES-AMD-048] The attendance pardons of the round may be changed in the report stage, and there alone.
+  - [RES-AMD-049] They are shown only while the attendance module is on.
+- [RES-AMD-050] The two stages are worked as the reviews of a round are, save that:
+  - [RES-AMD-051] "Resubmit Initial Results" is not offered: results are given again by cancelling the amendment and opening another;
+  - [RES-AMD-052] the reports' prompt carries no warning of sanctions, sanctioning nobody, and the appeals' prompt and its approval message carry it, the last stage applying them;
+  - [RES-AMD-053] the last stage's approval message says that approving commits the amendment and, with nothing staged, reads "✅ **No corrections staged.** Approve commits the amendment with no correction applied.";
+  - [RES-AMD-054] the channel is not locked, a message typed in it being left to stand; and
+  - [RES-AMD-055] approving a stage moves nothing: the round stays final, its division is not finished again, and its season is not moved on again.
+- [RES-AMD-056] A stage shall be approved once. A second approval shall change nothing, and one pressed while the first is in hand shall be refused. So shall every other control of the stage while its approval is waiting, being carried out or stopped, saying that it is being approved.
+- [RES-AMD-057] Approving the reports shall save the reports and the points they move together, take down its prompt and approval message, and post the appeals' prompt. A control that would change a report or a pardon after that shall be refused, saying why.
+- [RES-AMD-058] Approving the appeals shall save the corrections, the points, the pardons, the standings, the attendance and the end of the amendment together, then rebuild the division's channels and delete the amendment's.
+  - [RES-AMD-059] The outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by what could not be posted and the notices of the pictures.
+  - [RES-AMD-060] From then the amendment can no longer be cancelled.
 
 ### One not carried through
-- [RES-AMD-060] An amendment whose reports and appeals are not both approved within half an hour shall be undone: the round is put back as it stood before the amendment began, and the log channel told that it lapsed and may be run again. Nothing is posted again, nothing having been posted.
-  - [RES-AMD-061] The half-hour runs from when the corrected results are written, and covers both stages. Approving the reports does not extend it.
-  - [RES-AMD-062] Whether it has passed is looked at every five minutes.
-- [RES-AMD-063] "❌ Cancel Amendment" undoes it on the same terms, at any point before its last stage is approved.
-  - [RES-AMD-064] It is any league manager's.
-  - [RES-AMD-065] One cancelled before its results were written has nothing to undo, and simply ends.
-  - [RES-AMD-066] The amendment's channel is deleted, and what became of the round shall be told in the interaction channel, as one line naming the round, the division and who cancelled, mentioning nobody, and saying whether the round was put back or nothing was written, and the command to run again.
-- [RES-AMD-067] One cancelled or lapsed shall be recorded in the log channel, naming who cancelled it, or who opened it, with what became of the round and the command to run again.
-- [RES-AMD-068] While the approval of a stage is waiting, being carried out or stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
-  - [RES-AMD-069] Once a league admin discards it, the amendment is left at its stage. It is undone where its half-hour has passed, and otherwise the approval may be pressed again before it does.
-  - [RES-AMD-070] An approval of the reports that lands after the half-hour does not extend it. The reply shall say that it has passed, that the amendment will be undone in the next few minutes and to run the command again, and not that the appeals stage is posted.
-- [RES-AMD-071] A fault of the bot's own in any step of an amendment stops that job, and undoes nothing. The notice names the kind of fault in plain words, never its detail.
-  - [RES-AMD-072] One in a paste's turn or a stage's prompt stops the amendment's own lane alone, and one in the writing of the results the league's.
-  - [RES-AMD-073] Where the command's own reply can still be updated, it shall say that the request is stopped. The reply that follows a discard names what was not done.
-  - [RES-AMD-074] Where the channel cannot be reached to open the appeals stage, and that post is discarded, the reply shall say so. The amendment then lapses or is cancelled, and the command is run again.
+- [RES-AMD-061] An amendment whose reports and appeals are not both approved within half an hour shall be undone: the round is put back as it stood before the amendment began, and the log channel told that it lapsed and may be run again. Nothing is posted again, nothing having been posted.
+  - [RES-AMD-062] The half-hour runs from when the corrected results are written, and covers both stages. Approving the reports does not extend it.
+  - [RES-AMD-063] Whether it has passed is looked at every five minutes.
+- [RES-AMD-064] "❌ Cancel Amendment" undoes it on the same terms, at any point before its last stage is approved.
+  - [RES-AMD-065] It is any league manager's.
+  - [RES-AMD-066] One cancelled before its results were written has nothing to undo, and simply ends.
+  - [RES-AMD-067] The amendment's channel is deleted, and what became of the round shall be told in the interaction channel, as one line naming the round, the division and who cancelled, mentioning nobody, and saying whether the round was put back or nothing was written, and the command to run again.
+- [RES-AMD-068] One cancelled or lapsed shall be recorded in the log channel, naming who cancelled it, or who opened it, with what became of the round and the command to run again.
+- [RES-AMD-069] While the approval of a stage is waiting, being carried out or stopped, or the prompt of the next waits behind a stopped job, the amendment shall neither lapse nor be cancelled: "❌ Cancel Amendment" shall say that the stage is being approved, and a Retry approves it even after the half-hour.
+  - [RES-AMD-070] Once a league admin discards it, the amendment is left at its stage. It is undone where its half-hour has passed, and otherwise the approval may be pressed again before it does.
+  - [RES-AMD-071] An approval of the reports that lands after the half-hour does not extend it. The reply shall say that it has passed, that the amendment will be undone in the next few minutes and to run the command again, and not that the appeals stage is posted.
+- [RES-AMD-072] A fault of the bot's own in any step of an amendment stops that job, and undoes nothing. The notice names the kind of fault in plain words, never its detail.
+  - [RES-AMD-073] One in a paste's turn or a stage's prompt stops the amendment's own lane alone, and one in the writing of the results the league's.
+  - [RES-AMD-074] Where the command's own reply can still be updated, it shall say that the request is stopped. The reply that follows a discard names what was not done.
+  - [RES-AMD-075] Where the channel cannot be reached to open the appeals stage, and that post is discarded, the reply shall say so. The amendment then lapses or is cancelled, and the command is run again.
 
 ### Rebuilding the division's channels
-- [RES-AMD-075] An approved amendment shall rebuild what the division's channels show, in this order: the verdicts of each round, its reports' before its appeals'; the attendance sheet and the sanctions it owes; and then the results and the standings of each round, so that the tables show the seats as the sanctions leave them.
-- [RES-AMD-076] The results and standings of every raced round of the division shall be posted again, in the order of the rounds, and not those of the amended round alone, which would leave the channel out of order.
-- [RES-AMD-077] All the verdicts of the amended round, and of every later round that is not cancelled, shall be announced again, in order, and not only those the amendment changed.
-  - [RES-AMD-078] Those of earlier rounds stay as they are.
-- [RES-AMD-079] The verdicts a round's replace, and their heading, shall be removed only once every one of that round's replacements is posted. Where one could not be, the originals shall be left standing, and the league told which, with a way to find each.
-  - [RES-AMD-080] A round left with no verdict has its earlier ones and their heading removed likewise.
-  - [RES-AMD-081] A heading that also stands over an attendance sanction shall be kept, the sanction staying where it is.
-- [RES-AMD-082] A sanction the rebuild owes shall be posted beneath the heading it posts for the round the sanction falls due at or, where it posts none for that round, beneath one raised for it, so that none reads as belonging to an earlier round. The round may then show two headings.
-- [RES-AMD-083] The attendance sheet shall be posted again once, for the round the running totals stand at.
-- [RES-AMD-084] Whatever could not be posted shall be told to the league. The posts are otherwise replaced as Replacing what is posted sets out.
+- [RES-AMD-076] An approved amendment shall rebuild what the division's channels show, in this order: the verdicts of each round, its reports' before its appeals'; the attendance sheet and the sanctions it owes; and then the results and the standings of each round, so that the tables show the seats as the sanctions leave them.
+- [RES-AMD-077] The results and standings of every raced round of the division shall be posted again, in the order of the rounds, and not those of the amended round alone, which would leave the channel out of order.
+- [RES-AMD-078] All the verdicts of the amended round, and of every later round that is not cancelled, shall be announced again, in order, and not only those the amendment changed.
+  - [RES-AMD-079] Those of earlier rounds stay as they are.
+- [RES-AMD-080] The verdicts a round's replace, and their heading, shall be removed only once every one of that round's replacements is posted. Where one could not be, the originals shall be left standing, and the league told which, with a way to find each.
+  - [RES-AMD-081] A round left with no verdict has its earlier ones and their heading removed likewise.
+  - [RES-AMD-082] A heading that also stands over an attendance sanction shall be kept, the sanction staying where it is.
+- [RES-AMD-083] A sanction the rebuild owes shall be posted beneath the heading it posts for the round the sanction falls due at or, where it posts none for that round, beneath one raised for it, so that none reads as belonging to an earlier round. The round may then show two headings.
+- [RES-AMD-084] The attendance sheet shall be posted again once, for the round the running totals stand at.
+- [RES-AMD-085] Whatever could not be posted shall be told to the league. The posts are otherwise replaced as Replacing what is posted sets out.
 
 ## Standings
 - [RES-STA-001] Each division has two standings, its drivers' and its teams'.

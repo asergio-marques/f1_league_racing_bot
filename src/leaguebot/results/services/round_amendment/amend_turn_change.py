@@ -11,7 +11,7 @@ written yet), the next session's prompt following with the five minutes armed ag
 it appears, or the points configuration offered where the season has several to choose from
 (`post_config_choice`).
 
-**A refused paste ends the whole amendment** [RES-AMD-040], the pastes already accepted included,
+**A refused paste ends the whole amendment** [RES-AMD-041], the pastes already accepted included,
 and nothing is written: the refusal is said in the channel, logged, and `end_amendment` drops the
 drafts and closes the amendment's row, which is what ends the conversation. It asks, as a follow-on
 of its own save, `results.amend.close`, which deletes the channel on the amendment's lane: the
@@ -580,7 +580,7 @@ async def _amendment_standing(ctx: CheckContext) -> Verdict:
     if typed is not None and shown is not None and (
         datetime.fromisoformat(typed) > datetime.fromisoformat(shown) + WAIT
     ):
-        # [RES-AMD-037] (Q18): an answer counts only if typed within
+        # [RES-AMD-038] (Q18): an answer counts only if typed within
         # the five minutes of the prompt it answers, however long its turn waited. The lapse has
         # the amendment.
         return Verdict.not_due("it was typed after the prompt's five minutes ran out")

@@ -388,7 +388,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 |---|---|---|
 | `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead (results specification, "Submitting round results") |
 | `results.resubmission.turn` | the round's | as above, with **`save_draft`** in place of the save; the last draft asks `results.resubmission.swap` |
-| `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again [RES-AMD-037]. A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
+| `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again [RES-AMD-038]. A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
 | `results.review.lock` | the round's | the message deleted; the warning posted, its row saved with its mark; `arm_clear`. Repeatable |
 
 **A timer**
@@ -586,7 +586,7 @@ runs (`post_standings_afresh`).
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
-when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-060] and
+when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-061] and
 the core specification's ("When the bot stops").
 
 ### The round's `results` job
@@ -871,7 +871,7 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's
-[RES-REV-125, RES-AMD-058, RES-AMD-066], and the mechanism is the framework's
+[RES-REV-125, RES-AMD-059, RES-AMD-067], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
@@ -886,7 +886,7 @@ too, and answers no press: it holds no reply, and the refusal said in the channe
 hook takes the line from its own payload (`told`), which `judge`'s refusal and stage one's put
 there and `end_amendment` carries. The deletion is its last job, and nothing is told while the
 channel stands. What the line says, and when, is the results specification's
-[RES-AMD-042].
+[RES-AMD-043].
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
@@ -978,7 +978,7 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-028, RES-REV-080, RES-AMD-051, RES-CHG-024]. The panel is sent through `chunk_message` as
+[RES-REV-028, RES-REV-080, RES-AMD-052, RES-CHG-024]. The panel is sent through `chunk_message` as
 the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
@@ -1165,7 +1165,7 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
-| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-075, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-076, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |

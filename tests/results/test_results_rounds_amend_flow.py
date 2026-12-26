@@ -1039,7 +1039,7 @@ async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment
 ):
     """The other half of the same rule. Alex's amended Qualifying has Liam at IND; his Feature
     Race paste has Liam at ECH, as round 3's old rows do. The Feature Race is checked against the
-    Qualifying just pasted, so it is refused: the whole amendment ends [RES-AMD-040], nothing
+    Qualifying just pasted, so it is refused: the whole amendment ends [RES-AMD-041], nothing
     written, Liam still ahead, the drafts dropped and the channel deleted. The refusal, in the
     log channel, names the qualifying as the round does (#720): "in Qualifying of this round" on
     a normal round, "in Feature Qualifying" on a sprint round."""
