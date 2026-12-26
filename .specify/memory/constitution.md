@@ -6356,7 +6356,7 @@ unless explicitly permitted by an active module (see below):
    - the notice that a batch of pictures or posts is being made, deleted once they are posted;
    - the outcome of a confirmation of placements, where the member's private reply can no longer
      be updated;
-   - the outcome of a change that deleted the channel its reply stood in;
+   - the outcome of a change that deleted the channel it was answered in;
    - what a command shows there because the member asked for it to be public.
 
    Every other answer to a command is seen by the member alone. A failure of the log channel is
