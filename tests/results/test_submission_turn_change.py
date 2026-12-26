@@ -6,7 +6,7 @@ the member's, on the round's own lane (``channel:<submission channel>``). When i
 change judges the paste against the session the round then expects, saves it or refuses it, posts
 "✅ … results saved." and the next session's prompt, and lastly clears the mark. The last paste
 hands the penalty review to the league (`results.review.open`) and says the provisional results and
-standings are being posted, the penalty review following, with its job number [RES-SUB-048]. A
+standings are being posted, the penalty review following, with its job number [RES-SUB-053]. A
 message typed while a turn still waits in the channel is turned away at once with a note and
 deleted. A message from anyone but a league manager is ignored.
 

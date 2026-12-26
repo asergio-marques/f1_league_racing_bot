@@ -47,7 +47,7 @@ first, and a channel Discord refuses to create, are pinned in `test_submission_o
 `results.review.open` is asked rather than the review opened in place, and, since a paste
 answers no interaction, the submission channel is told that the provisional results and standings
 are being posted, the penalty review following, with its job number and, where the league's queue
-is stopped, the job it is stopped at [RES-SUB-048].
+is stopped, the job it is stopped at [RES-SUB-053].
 """
 from __future__ import annotations
 

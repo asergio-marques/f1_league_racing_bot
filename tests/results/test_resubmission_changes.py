@@ -15,7 +15,7 @@ drafts, deletes them, and asks the review again; the Cancel button comes down an
 prompt comes back through the round's lane. A restart during a resubmission abandons it in the
 review opening's own jobs (`abandon_resubmission`, `take_down_cancel`, `post_restart_notice`), the
 drafts surviving until then; where the channel is gone the notice completes, posting nothing, and
-the resubmission still ends [RES-RST-009].
+the resubmission still ends [RES-RST-010].
 
 The league, its channels and its queue are `test_review_open_change.py`'s: round 3 of Pro, a Normal
 round, its Feature Race won by Liam (101) ahead of Marco (102), its review open in submission channel
@@ -455,7 +455,7 @@ async def test_a_restart_notice_whose_channel_is_gone_completes_and_the_resubmis
     """Channel 702 was deleted by hand during the resubmission when the bot restarts. The
     review opening's restart notice completes without posting, the queue does not stop, and the
     resubmission still ends: the channel is no longer resubmitting and its drafts are gone
-    [RES-RST-009]."""
+    [RES-RST-010]."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _type(league, "CANCELLED")

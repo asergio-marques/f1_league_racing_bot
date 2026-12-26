@@ -171,7 +171,7 @@ and works on the delete's own connection, in its save, committing nothing:
 ### What a restart loses
 
 What a penalty review stages (penalties, pardons and corrections) is held in memory, as the results
-specification lets a restart lose it [RES-RST-004], and as `architecture.md`'s "How a change is
+specification lets a restart lose it [RES-RST-005], and as `architecture.md`'s "How a change is
 carried out" allows of state a specification lets a restart lose. A form or a press hands the review
 it stands for to `hold_review` (`results/services/review/review_state.py`, keyed by round and
 stage), and the staging change reads it there when it runs; a restart finds none, and the staging is
@@ -219,8 +219,8 @@ no longer held would be a second place that refuses a press, which the fallback 
 out.
 
 The drafts are rows, and outlive a restart, but a restart ends the work that held them: a
-resubmission cut short is ended by the review's opening [RES-RST-007], and an amendment open at the
-restart is lapsed [RES-RST-011], each clearing its drafts in its own save.
+resubmission cut short is ended by the review's opening [RES-RST-008], and an amendment open at the
+restart is lapsed [RES-RST-012], each clearing its drafts in its own save.
 
 ---
 
@@ -1089,7 +1089,7 @@ cannot be read is left off its picture, an optional field not being worth a fail
 `CATCH_ALLS_ALLOWED` names them with the three picture fallbacks.
 
 **What a restart does to interrupted work** (the core specification's "When the bot stops", and the
-results specification, say what a league sees [RES-RST-001, RES-RST-004, RES-RST-011]):
+results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST-012]):
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that
   saved finishes its posts, every verdict announced once; **a stopped job** stays stopped;

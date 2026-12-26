@@ -348,17 +348,22 @@
   - [RES-SUB-047] It shall be refused once a session has been entered, with results or as not held. A paste still waiting for its points configuration does not count.
 
 ### Once every session is in
-- [RES-SUB-048] The channel shall be told after the last paste of a first submission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared.
-- [RES-SUB-049] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
+- [RES-SUB-048] A round's initial results shall not be posted, nor its penalty review opened, until every previous round of its division is final or cancelled. Its sessions may be submitted meanwhile.
+  - [RES-SUB-049] Once they are all in, the submission channel shall say that the initial results cannot be posted yet, naming the round waited for.
+  - [RES-SUB-050] Once the last round waited for is final or cancelled, the bot shall by itself post the initial results and the standings and open the review, after that round's own posts, and take that message down.
+  - [RES-SUB-051] Where several rounds wait, they shall go in the order of the rounds, each once the one before it is final.
+  - [RES-SUB-052] A round whose every session was entered as not held has no initial results, and does not wait.
+- [RES-SUB-053] The channel shall be told after the last paste of a first submission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared.
+- [RES-SUB-054] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
 
 #### Every session entered as not held
-- [RES-SUB-050] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded, as the core specification sets out, and be announced as a round called off is.
-  - [RES-SUB-051] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
-  - [RES-SUB-052] The channel shall first be told that no penalty review is needed.
-- [RES-SUB-053] Where it is a resubmission that enters every session as not held:
-  - [RES-SUB-054] the standings of the round from its earlier submission shall be withdrawn, and their messages deleted;
-  - [RES-SUB-055] its earlier results tables give way to the notes of its sessions; and
-  - [RES-SUB-056] the standings of the later rounds shall be worked out again without it and posted again, each by a job of its own, one a league admin discards being named for deletion or repost by hand.
+- [RES-SUB-055] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded, as the core specification sets out, and be announced as a round called off is.
+  - [RES-SUB-056] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
+  - [RES-SUB-057] The channel shall first be told that no penalty review is needed.
+- [RES-SUB-058] Where it is a resubmission that enters every session as not held:
+  - [RES-SUB-059] the standings of the round from its earlier submission shall be withdrawn, and their messages deleted;
+  - [RES-SUB-060] its earlier results tables give way to the notes of its sessions; and
+  - [RES-SUB-061] the standings of the later rounds shall be worked out again without it and posted again, each by a job of its own, one a league admin discards being named for deletion or repost by hand.
 
 ## What a paste holds
 - [RES-PAS-001] A paste gives one driver to a line, each line holding six fields separated by commas. The formats are the same for a first submission, a resubmission and an amendment.
@@ -462,7 +467,7 @@
 ## The posted results
 
 ### The results
-- [RES-OUT-001] Once every session of a round is in, the results of each shall be posted in the division's results channel, one table to a session, in the order the sessions are run.
+- [RES-OUT-001] Once every session of a round is in, and it waits for no previous round, the results of each shall be posted in the division's results channel, one table to a session, in the order the sessions are run.
   - [RES-OUT-002] A table is posted as a picture or as text, as the image specification has it. What follows describes the text, and what both show.
 - [RES-OUT-003] A qualifying table shows, for each driver, the position, the driver, the team, the tyre, the best lap, the gap, the sanction of each review and the points gained.
 - [RES-OUT-004] A race table shows the position, the driver, the team, the time, the fastest lap, the penalties given in the game, the sanction of each review and the points gained, those of the fastest lap included.
@@ -536,6 +541,7 @@
 |---|---|---|---|---|---|
 | Submission open, nothing accepted | None | Read as results | The submission is opened again | Refused | Closes the submission |
 | Submission open, a session accepted | None | Read as results | Every session is cleared, and the submission opened again, unless a paste is in hand | Refused | Refused |
+| Every session in, waiting for a previous round | None | Not read | The round goes on waiting | Refused | Refused |
 | Awaiting report verdicts | The penalty review's | Deleted, with a reply | The review is posted again, what was staged being lost | Refused | Refused |
 | A resubmission under way | "Cancel" alone | Read as results | The resubmission ends, and the penalty review is posted again, unless a paste is in hand | Refused | Refused |
 | Penalty review's approval in hand | All refused | Deleted, with a reply | The approval is finished | Refused | Refused |
@@ -547,13 +553,13 @@
   - [RES-REV-008] The reply mentions its author, and is itself deleted after eight seconds.
   - [RES-REV-009] While the round's lane is stopped, the message stands.
   - [RES-REV-010] A resubmission in progress is exempt.
-- [RES-REV-011] Where the submission channel is deleted while the round is in either review, the bot shall at once create a fresh one and post the review in it again, saying so in the log channel. The round's results are kept, and what was staged is lost.
+- [RES-REV-011] Where the submission channel is deleted while the round is in either review, or waits for a previous round, the bot shall at once create a fresh one and post the review, or the word that it waits, in it again, saying so in the log channel. The round's results are kept, and what was staged is lost.
   - [RES-REV-012] One deleted while the bot was stopped is dealt with likewise when it starts.
   - [RES-REV-013] A resubmission under way ends, as at a restart, the earlier results kept.
 - [RES-REV-014] A review shall name each session as the round names it, in its forms, its lists, its questions, its replies and refusals, and its log lines.
 
 ### Opening the review
-- [RES-REV-015] Opening a round's review is a change of the queue, asked for when the last session is entered, when a resubmission replaces the round's results, and when a resubmission is cancelled, lapses or fails.
+- [RES-REV-015] Opening a round's review is a change of the queue, asked for when the last session is entered or, where the round waits for a previous one, when that wait ends, when a resubmission replaces the round's results, and when a resubmission is cancelled, lapses or fails.
 - [RES-REV-016] The round's results and standings shall be posted first, as Provisional Results, after a resubmission included, and the penalty review's prompt after them. A post that fails stops the queue, and the prompt waits behind it.
 - [RES-REV-017] The opening is worked on the league's lane, and the prompt follows on the round's.
 - [RES-REV-018] A post of the results or standings that is discarded shall be named, with the commands that post it, and the prompt shall still be posted.
@@ -877,7 +883,7 @@
 
 #### Only the latest
 - [RES-STA-053] The standings of a round, once posted, replace those of every earlier round of the division, and the first round's replace the opening classification.
-- [RES-STA-054] The latest is the last raced round of the division, in the order of the rounds. A round reviewed after a later one counts in the latest's standings all the same.
+- [RES-STA-054] The latest is the last raced round of the division, in the order of the rounds.
   - [RES-STA-055] Wherever this document has the standings of several rounds posted again, those of the latest raced round alone are posted.
   - [RES-STA-056] Where that round's results are withdrawn, the standings of the raced round before it go back up. Where none is left, the channel stays empty until the next is raced.
 - [RES-STA-057] The final classification is posted beside the last round's standings, and nothing removes it. The results are untouched: every round's stay posted.
@@ -916,17 +922,18 @@
 - [RES-RST-001] A change in hand on the queue when the bot stops shall be carried on when it starts, as the core specification's "How a change is carried out" has it, an approval of a review or of an amendment's stage among them.
 - [RES-RST-002] A first submission part-way through its sessions shall be cleared, its channel deleted and a fresh one opened, and the league told in the log channel to give every session again.
   - [RES-RST-003] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on in its own channel, its sessions kept.
-- [RES-RST-004] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
-  - [RES-RST-005] The prompt shall say that the bot restarted, that anything staged before it was lost and is to be staged again, and that the log channel lists what was staged. It shall say so whether or not anything was staged, and keep saying so as items are staged and removed.
-  - [RES-RST-006] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
-- [RES-RST-007] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
-  - [RES-RST-008] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
-  - [RES-RST-009] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
-- [RES-RST-010] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
-- [RES-RST-011] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
-  - [RES-RST-012] One with a paste or a choice of configuration in hand goes on.
-  - [RES-RST-013] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
-- [RES-RST-014] What else is picked up is set out in the core specification's "When the bot stops".
+  - [RES-RST-004] One whose sessions are all in, waiting for a previous round, shall keep them and go on waiting.
+- [RES-RST-005] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
+  - [RES-RST-006] The prompt shall say that the bot restarted, that anything staged before it was lost and is to be staged again, and that the log channel lists what was staged. It shall say so whether or not anything was staged, and keep saying so as items are staged and removed.
+  - [RES-RST-007] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
+- [RES-RST-008] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
+  - [RES-RST-009] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
+  - [RES-RST-010] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
+- [RES-RST-011] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
+- [RES-RST-012] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
+  - [RES-RST-013] One with a paste or a choice of configuration in hand goes on.
+  - [RES-RST-014] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
+- [RES-RST-015] What else is picked up is set out in the core specification's "When the bot stops".
 
 ## Test mode
 - [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
