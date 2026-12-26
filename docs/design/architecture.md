@@ -574,7 +574,7 @@ would make the file's write wait on a record of it.
   `steward_module.md` §4 does for the cycle close. A round's approval is one such step: the
   penalties or corrections, the recalculated points, the round's attendance, the standings
   snapshots and the round's new status are saved together, and a fault in any of them rolls the
-  whole step back and stops its lane there [RES-REV-089].
+  whole step back and stops its lane there [RES-REV-090].
 - **One change at a time to a lane.** The queue is divided into lanes: the *league lane* and a
   *conversation lane* for each channel the bot opens for a conversation, keyed by that channel
   (`"channel:<id>"`). Which lane carries what is the core specification's ("How a change is
@@ -871,7 +871,7 @@ stop nobody yet holds the role to clear.
   its check failed, is dropped whole, unless its first job cannot be discarded. Where a discarded
   job leaves a review without what it stands on, the change's closing job asks, as a bot's request
   in a save of its own, for the review to open again (core specification, "How a change is carried
-  out"; the results specification says which jobs [RES-REV-021]).
+  out"; the results specification says which jobs [RES-REV-022]).
 
   Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
   pressed on one, the core specification's "How a change is carried out" holds; what follows is the

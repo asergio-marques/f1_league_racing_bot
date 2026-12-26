@@ -184,7 +184,7 @@ pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 
 **A prompt, an appeals prompt or an approval question may be several messages**
 (`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-030]: the text
+sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the text
 is divided through `chunk_message`, the parts are posted one after another and the buttons sit on
 the last alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a
 driver the manager is about to sanction. *Rejected:* a second id column for a second message, which
@@ -513,7 +513,7 @@ round's lane and approved on the league lane:
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
   tied to it by a token: the clear leads to the approval question, not to the approval, as the
-  penalty review's does [RES-REV-111].
+  penalty review's does [RES-REV-112].
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
@@ -522,7 +522,7 @@ round's lane and approved on the league lane:
   (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
 - **A replaced question is withdrawn by a step after the new one is up**, on both stages, in the
   order `architecture.md` gives ("Posts are remembered") and with what a league sees as the results
-  specification says it [RES-REV-079]. Results'
+  specification says it [RES-REV-080]. Results'
   own shape: the confirm job posts the new question and records it, and `withdraw_approval` is a
   step of that change; staging and Make Changes withdraw at once, since nothing replaces the
   question there; and the old question's Approve is refused by its id, which is no longer the
@@ -871,7 +871,7 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's
-[RES-REV-121, RES-AMD-058, RES-AMD-066], and the mechanism is the framework's
+[RES-REV-122, RES-AMD-058, RES-AMD-066], and the mechanism is the framework's
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
@@ -978,7 +978,7 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-027, RES-REV-077, RES-AMD-051, RES-CHG-023]. The panel is sent through `chunk_message` as
+[RES-REV-028, RES-REV-078, RES-AMD-051, RES-CHG-023]. The panel is sent through `chunk_message` as
 the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
@@ -1072,7 +1072,7 @@ new lineup's `record`, the restart's `clear`, the not-held
 end's `end_round`, the review's `close`, the prompt change's `close`, `results.appeals.open`'s
 `open` and `close`, both approvals' `close`, and the resubmission's `mark` (each reader says what
 dropping it would leave). The results specification says what each discard leaves a league
-[RES-REV-021].
+[RES-REV-022].
 
 **Refusals by name.** A change's refusals are its check's, worded where the check is written. Two
 are raised inside a save and caught by name there: `StagedPointsNotApprovable`, which refuses a
@@ -1109,7 +1109,7 @@ results specification, say what a league sees [RES-RST-001, RES-RST-004, RES-RST
   approval question its row names.
 
 **A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
-league sees is the results specification's [RES-SUB-039, RES-REV-065]; this is the mechanism. A
+league sees is the results specification's [RES-SUB-039, RES-REV-066]; this is the mechanism. A
 first submission's and a resubmission's picker is recorded in `config_choices` with its post
 (`POST_CONFIG_CHOICE`'s `record`), so that the jobs which end its purpose can find it; an
 amendment's is not, its channel and its five-minute lapse ending it. The entry of a session
@@ -1165,7 +1165,7 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
-| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-093, RES-AMD-075, RES-CHG-057] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-094, RES-AMD-075, RES-CHG-057] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
