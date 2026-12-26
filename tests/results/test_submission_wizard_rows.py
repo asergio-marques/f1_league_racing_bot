@@ -272,7 +272,7 @@ def test_a_race_fastest_lap_must_be_a_time_or_absent(row, is_first, fastest_lap)
     """A finisher's row, or a DNF, DNS or DSQ row at P2, gives a Fastest Lap that is neither a
     time the bot reads nor N/A: "quick", a time to a tenth ("1:23.4"), "abc" or a dash. The row
     is refused, and the refusal names the Fastest Lap and quotes the cell back ([RES-PAS-023,
-    RES-PAS-045]; #769)."""
+    RES-PAS-046]; #769)."""
     result = _validate_race_row_wizard(row, is_first=is_first)
 
     assert _refused(result)

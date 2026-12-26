@@ -405,32 +405,33 @@
   - [RES-PAS-041] `4, @Last One, ECH, DNF, 1:15.098, 10.000`
   - [RES-PAS-042] `5, @REALLY The Last One, KLO, DSQ, N/A, 0.000`
 - [RES-PAS-043] Total Time shall be, for the driver in 1st position, a time without a "+". For every other it shall be a time, a gap to the winner, laps behind, "DNF", "DNS" or "DSQ".
-  - [RES-PAS-044] Laps behind are written "1 Lap" or "2 Laps", with or without a "+" before it.
-- [RES-PAS-045] Fastest Lap shall be a time or "N/A", whatever became of the driver. Anything else shall be refused, naming the line and the value.
-- [RES-PAS-046] Time Penalties, the penalties given in the game, shall be a time or "N/A", which stands for none.
-  - [RES-PAS-047] The Total Time is taken to include them already.
-- [RES-PAS-048] The drivers shall stand in order of outcome: those on the lead lap, then those lapped, then DNF, then DNS, then DSQ.
-  - [RES-PAS-049] Among those lapped, nobody shall be fewer laps behind than a driver placed above them.
-- [RES-PAS-050] The order given is taken as it stands, and not checked against the times.
+  - [RES-PAS-044] A time faster than the winner's shall be refused.
+  - [RES-PAS-045] Laps behind are written "1 Lap" or "2 Laps", with or without a "+" before it.
+- [RES-PAS-046] Fastest Lap shall be a time or "N/A", whatever became of the driver. Anything else shall be refused, naming the line and the value.
+- [RES-PAS-047] Time Penalties, the penalties given in the game, shall be a time or "N/A", which stands for none.
+  - [RES-PAS-048] The Total Time is taken to include them already.
+- [RES-PAS-049] The drivers shall stand in order of outcome: those on the lead lap, then those lapped, then DNF, then DNS, then DSQ.
+  - [RES-PAS-050] Among those lapped, nobody shall be fewer laps behind than a driver placed above them.
+- [RES-PAS-051] The order given is taken as it stands, and not checked against the times.
 
 #### The `FL:` line
-- [RES-PAS-051] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
-  - [RES-PAS-052] It overrides the comparison of times entirely, and changes no driver's Fastest Lap.
-  - [RES-PAS-053] Without it, the lap goes to the one placed highest.
-- [RES-PAS-054] A paste with an `FL:` line at both ends shall be refused, saying that only one may be given.
-- [RES-PAS-055] So shall a qualifying paste with one, at either end or both, saying that the line is only for race sessions, with any mistakes in its lines listed after.
-- [RES-PAS-056] So shall one naming a driver who is not in the results, or who has no Fastest Lap recorded.
-- [RES-PAS-057] A race paste holding one `FL:` line and nothing else shall be refused for having no result lines alone.
+- [RES-PAS-052] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
+  - [RES-PAS-053] It overrides the comparison of times entirely, and changes no driver's Fastest Lap.
+  - [RES-PAS-054] Without it, the lap goes to the one placed highest.
+- [RES-PAS-055] A paste with an `FL:` line at both ends shall be refused, saying that only one may be given.
+- [RES-PAS-056] So shall a qualifying paste with one, at either end or both, saying that the line is only for race sessions, with any mistakes in its lines listed after.
+- [RES-PAS-057] So shall one naming a driver who is not in the results, or who has no Fastest Lap recorded.
+- [RES-PAS-058] A race paste holding one `FL:` line and nothing else shall be refused for having no result lines alone.
 
 ### What a refusal says
-- [RES-PAS-058] A refusal shall give every mistake that can be judged. A line that cannot be read, or a mistake of one kind, hides no other.
-  - [RES-PAS-059] Every line that can be read shall be checked for a repeated driver, its driver and team, the team recorded in another session, and the two drivers a team. A driver listed twice counts once towards a team's two.
-- [RES-PAS-060] Two checks shall wait, since they would otherwise report mistakes that are not there:
-  - [RES-PAS-061] a missing position is reported only once every line can be read, and names only the first one missing; and
-  - [RES-PAS-062] the order is judged only once every line can be read and the positions are sound. It names the first driver out of their group and, in a race, also the first lapped driver out of lap order.
-- [RES-PAS-063] A mistake of the `FL:` line's driver shall be listed last, naming the driver by mention.
-  - [RES-PAS-064] That the driver is not in the results is said only once every line can be read, and that they have no Fastest Lap, where they are listed twice, only where neither line has one.
-- [RES-PAS-065] A driver refused shall be told of as the round started, a team being given by its full name: "driver <@…> held no confirmed seat in this division when the round started."; or, for a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."; or, for one whose team holds no role, "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
+- [RES-PAS-059] A refusal shall give every mistake that can be judged. A line that cannot be read, or a mistake of one kind, hides no other.
+  - [RES-PAS-060] Every line that can be read shall be checked for a repeated driver, its driver and team, the team recorded in another session, and the two drivers a team. A driver listed twice counts once towards a team's two.
+- [RES-PAS-061] Two checks shall wait, since they would otherwise report mistakes that are not there:
+  - [RES-PAS-062] a missing position is reported only once every line can be read, and names only the first one missing; and
+  - [RES-PAS-063] the order is judged only once every line can be read and the positions are sound. It names the first driver out of their group and, in a race, also the first lapped driver out of lap order.
+- [RES-PAS-064] A mistake of the `FL:` line's driver shall be listed last, naming the driver by mention.
+  - [RES-PAS-065] That the driver is not in the results is said only once every line can be read, and that they have no Fastest Lap, where they are listed twice, only where neither line has one.
+- [RES-PAS-066] A driver refused shall be told of as the round started, a team being given by its full name: "driver <@…> held no confirmed seat in this division when the round started."; or, for a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."; or, for one whose team holds no role, "driver <@…> held a seat in **Echo Racing** when the round started, but that team has no role, so it cannot be entered."
 
 ## Scoring
 - [RES-SCO-001] The points of a driver in a session are those the configuration chosen for that session gives in the season's store: the points of their position and, in a race, those of the fastest lap where they earn them.
