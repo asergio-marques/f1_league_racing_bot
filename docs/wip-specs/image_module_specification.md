@@ -72,7 +72,7 @@
   - [IMG-SET-011] a template it draws, looked for in the template folder, is missing, at fault or too small for a division of the season that is not cancelled;
   - [IMG-SET-012] the module it draws from is off: results for the session results, the standings, the verdicts and the verdict banner; attendance for the attendance sheet and the check-in call; weather for the forecasts;
   - [IMG-SET-013] Inkscape is absent; or
-  - [IMG-SET-014] per-tier colours are on and a colour slot of one of its templates has no colour for a division of the season under way.
+  - [IMG-SET-014] per-tier colours are on and a colour slot of one of its templates has no colour for a division of the season that is not cancelled.
 - [IMG-SET-015] The reply shall name each thing in the way, and say that the output is still posted as text.
 - [IMG-SET-016] Switching an output on shall also judge every channel it posts to that is set, as one a picture is posted to: each shall be on the server and give the bot every permission its use needs, Attach Files among them.
   - [IMG-SET-017] Where one is gone or lacks a permission the command shall be refused, naming each such channel with the use it serves and what it lacks, or that it is no longer on the server. The output shall be left off.
