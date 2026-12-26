@@ -132,7 +132,6 @@ async def _kinds(league: SeasonLeague) -> list[str]:
             if row["kind"] in (KIND, OPEN_KIND, TURN_KIND)]
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path):
     """Round 3's submission was open in channel 690, one session accepted and a
     points-configuration picker standing in it, when the bot stopped. At the restart the recovery

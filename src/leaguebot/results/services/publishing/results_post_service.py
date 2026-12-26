@@ -1415,6 +1415,85 @@ async def get_standings_message_channel_id(
     return int(row["channel_id"]) if row and row["channel_id"] else None
 
 
+async def session_post_on(
+    db: aiosqlite.Connection, round_id: int, session_type: str
+) -> tuple[list[int], int | None]:
+    """What stands of a session's posting: its messages, the first of them first, and the channel
+    they were posted in (None where none was recorded). No messages and no channel where the
+    session has nothing posted."""
+    row = await (
+        await db.execute(
+            "SELECT results_message_id, results_message_ids, results_message_channel_id "
+            "FROM session_results_posts WHERE round_id = ? AND session_type = ?",
+            (round_id, session_type),
+        )
+    ).fetchone()
+    if row is None:
+        return [], None
+    messages = _parse_ids(row["results_message_ids"]) or [int(row["results_message_id"])]
+    return messages, row["results_message_channel_id"]
+
+
+async def set_session_post_on(
+    db: aiosqlite.Connection,
+    round_id: int,
+    division_id: int,
+    session_type: str,
+    message_ids: list[int],
+    channel_id: int,
+) -> None:
+    """Record a session's posting, *message_ids* in channel *channel_id*, committing nothing.
+
+    The row is the posting's: one for each session of a round, and a new posting replaces the old
+    in place. The ids sit on no ``session_results`` row, because a resubmission deletes those rows
+    and writes them again: the record stands through it with nothing copying it across
+    (architecture.md, "Every post keeps three things").
+
+    It writes on the connection it is handed, so that the change queue saves a post's ids in the
+    save that marks the post done.
+    """
+    await db.execute(
+        "INSERT INTO session_results_posts (round_id, division_id, session_type, "
+        "results_message_id, results_message_ids, results_message_channel_id) "
+        "VALUES (?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(round_id, session_type) DO UPDATE SET "
+        "results_message_id = excluded.results_message_id, "
+        "results_message_ids = excluded.results_message_ids, "
+        "results_message_channel_id = excluded.results_message_channel_id",
+        (round_id, division_id, session_type, message_ids[0], json.dumps(message_ids), channel_id),
+    )
+
+
+async def withdraw_unentered_session_posts_on(
+    db: aiosqlite.Connection, round_id: int
+) -> list[tuple[int | None, int]]:
+    """Delete the records of a round's postings whose session is no longer in
+    ``session_results``, committing nothing, and give each of their messages with the channel it
+    was recorded as posted in (None where none was), for the caller to take down."""
+    unentered = (
+        "round_id = ? AND session_type NOT IN "
+        "(SELECT session_type FROM session_results WHERE round_id = ?)"
+    )
+    rows = await (
+        await db.execute(
+            "SELECT results_message_id, results_message_ids, results_message_channel_id "  # noqa: S608
+            f"FROM session_results_posts WHERE {unentered} ORDER BY session_type",
+            (round_id, round_id),
+        )
+    ).fetchall()
+    await db.execute(
+        f"DELETE FROM session_results_posts WHERE {unentered}",  # noqa: S608
+        (round_id, round_id),
+    )
+    return [
+        (row["results_message_channel_id"], message_id)
+        for row in rows
+        for message_id in (
+            _parse_ids(row["results_message_ids"]) or [int(row["results_message_id"])]
+        )
+    ]
+
+
 async def set_standings_message_id_on(
     db: aiosqlite.Connection,
     division_id: int,

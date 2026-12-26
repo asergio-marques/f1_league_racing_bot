@@ -45,7 +45,6 @@ async def _columns(db_path: str, table: str) -> dict[str, dict]:
         return {row["name"]: dict(row) for row in await cursor.fetchall()}
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_the_new_columns_are_nullable(tmp_path):
     """The columns exist, on all four tables, after a plain migration; and a row written before
     this change has no list to offer, and must still be writable.
@@ -63,7 +62,6 @@ async def test_the_new_columns_are_nullable(tmp_path):
             assert columns[column]["notnull"] == 0, f"{table}.{column} is NOT NULL"
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_a_chunk_list_defaults_to_null_rather_than_an_empty_list(tmp_path):
     """NULL and "no chunks recorded" must stay distinguishable.
 

@@ -191,7 +191,6 @@ async def test_the_new_results_replace_the_old_in_one_go(tmp_path):
     assert await _race_points(db_path) == {NEW_A: 25, NEW_B: 18}
 
 
-@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_a_resubmission_leaves_where_each_table_stands_untouched(tmp_path):
     """The round's Feature Race was posted as messages 8800 and 8801, and its Sprint Race as 8900,
     all in results channel 700. Its results are replaced by a resubmission's qualifying and race:

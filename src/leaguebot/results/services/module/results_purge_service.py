@@ -359,6 +359,7 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
 #: table read is plain (architecture.md, "Each table is read and written by its owner alone").
 _HELD_READS = (
     "SELECT results_message_id, results_message_ids FROM session_results",
+    "SELECT results_message_id, results_message_ids FROM session_results_posts",
     "SELECT standings_message_id, constructor_standings_message_id, standings_message_ids, "
     "constructor_standings_message_ids FROM round_standings_posts",
     "SELECT standings_message_id, constructor_standings_message_id, standings_message_ids, "
@@ -685,6 +686,7 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
         )
     for table in (
         "session_results",
+        "session_results_posts",
         "round_standings_posts",
         "driver_standings_snapshots",
         "team_standings_snapshots",
