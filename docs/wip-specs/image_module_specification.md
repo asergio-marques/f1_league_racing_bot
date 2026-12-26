@@ -69,7 +69,7 @@
 - [IMG-SET-008] "images config toggle" shall take one of the nine outputs and flip it.
 - [IMG-SET-009] Switching an output off shall never be refused, a league being always able to go back to text.
 - [IMG-SET-010] Switching an output on shall be refused, the output left off, while anything stands in the way of drawing it:
-  - [IMG-SET-011] a template it draws, looked for in the template folder, is missing or at fault;
+  - [IMG-SET-011] a template it draws, looked for in the template folder, is missing, at fault or too small for a division of the season that is not cancelled;
   - [IMG-SET-012] the module it draws from is off: results for the session results, the standings, the verdicts and the verdict banner; attendance for the attendance sheet and the check-in call; weather for the forecasts;
   - [IMG-SET-013] Inkscape is absent; or
   - [IMG-SET-014] per-tier colours are on and a colour slot of one of its templates has no colour for a division of the season under way.
@@ -325,7 +325,7 @@
 
 ## Templates
 - [IMG-TPL-001] A template is an SVG drawing whose fields the bot fills. One template serves every division of the league, naming none of its teams, drivers or tracks.
-- [IMG-TPL-002] A picture shall be drawn at the width and height its template declares, cut only as IMG-TPL-052 and IMG-TPL-055 have it.
+- [IMG-TPL-002] A picture shall be drawn at the width and height its template declares, cut only as IMG-TPL-053 and IMG-TPL-056 have it.
   - [IMG-TPL-003] The size is the width and height of the drawing's outermost element, in pixels, points, picas, inches, centimetres or millimetres, or its view box where either is absent or a percentage. It is rounded to whole pixels.
 
 ### When a template is valid
@@ -381,30 +381,31 @@
 - [IMG-TPL-047] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it.
   - [IMG-TPL-048] That shall be only while the output is on and its template can be used. Each line of a pasted list of drivers shall be measured as a single command is, and a pasted list of rounds as a whole.
 - [IMG-TPL-049] The placements review shall measure the template of every output that is on against each division of the season that is not cancelled. One with too few teams, seats, reserves, rows, rounds or sessions shall withhold the confirmation, naming the division and the template, how many it needs and how many the template draws, and saying to enlarge the template or switch the output off.
-- [IMG-TPL-050] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
-- [IMG-TPL-051] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
+- [IMG-TPL-050] Nothing of an output that is off, nor anything a cancelled division lacks, shall withhold a confirmation. The fault of an output that is off shall be shown as a warning.
+- [IMG-TPL-051] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
+- [IMG-TPL-052] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
 
 ### Cutting a picture to what it holds
-- [IMG-TPL-052] A calendar, a lineup, a results picture, a standings picture and an attendance sheet shall be cut below the last member drawn, so that a division of twenty drivers is not drawn on a picture built for fifty.
-  - [IMG-TPL-053] The cut is at the height of the last member's "<collection>_<x>_vertical_crop_point" field.
-  - [IMG-TPL-054] The field is mandatory on the calendar, for every round, and optional elsewhere. A template without it is drawn at full height.
-- [IMG-TPL-055] A standings picture and an attendance sheet shall be cut likewise beside the last round drawn.
-  - [IMG-TPL-056] The left edge of the round's "round_<x>_horizontal_crop_point" field marks the end of the round columns, and its right edge is where the picture is cut.
-  - [IMG-TPL-057] The field is optional. A template without it is drawn at full width.
-- [IMG-TPL-058] The band a template draws beneath its rows, in a "footer_group" field, shall be carried up to the cut and kept, on every picture that is cut but the calendar, which has no such band.
-- [IMG-TPL-059] What stands wholly beyond the round columns shall be carried in with the cut and kept.
-- [IMG-TPL-060] A line, a rectangle, or a path that is one straight rule, drawn across the cut shall be shortened so as to keep its distance from the edge.
-  - [IMG-TPL-061] Any other path, whatever has been scaled or rotated, and whatever stands in the drawing's definitions shall be left as it stands.
-- [IMG-TPL-062] Anything else drawn wholly below the cut is lost.
-- [IMG-TPL-063] The crop point of the last member a template declares shall stand at the edge of the drawing. Where it does not, and a picture reaches that member, the picture shall be cut there all the same, and the template reported.
-- [IMG-TPL-064] A picture with no member to draw, or no round, shall not be cut.
+- [IMG-TPL-053] A calendar, a lineup, a results picture, a standings picture and an attendance sheet shall be cut below the last member drawn, so that a division of twenty drivers is not drawn on a picture built for fifty.
+  - [IMG-TPL-054] The cut is at the height of the last member's "<collection>_<x>_vertical_crop_point" field.
+  - [IMG-TPL-055] The field is mandatory on the calendar, for every round, and optional elsewhere. A template without it is drawn at full height.
+- [IMG-TPL-056] A standings picture and an attendance sheet shall be cut likewise beside the last round drawn.
+  - [IMG-TPL-057] The left edge of the round's "round_<x>_horizontal_crop_point" field marks the end of the round columns, and its right edge is where the picture is cut.
+  - [IMG-TPL-058] The field is optional. A template without it is drawn at full width.
+- [IMG-TPL-059] The band a template draws beneath its rows, in a "footer_group" field, shall be carried up to the cut and kept, on every picture that is cut but the calendar, which has no such band.
+- [IMG-TPL-060] What stands wholly beyond the round columns shall be carried in with the cut and kept.
+- [IMG-TPL-061] A line, a rectangle, or a path that is one straight rule, drawn across the cut shall be shortened so as to keep its distance from the edge.
+  - [IMG-TPL-062] Any other path, whatever has been scaled or rotated, and whatever stands in the drawing's definitions shall be left as it stands.
+- [IMG-TPL-063] Anything else drawn wholly below the cut is lost.
+- [IMG-TPL-064] The crop point of the last member a template declares shall stand at the edge of the drawing. Where it does not, and a picture reaches that member, the picture shall be cut there all the same, and the template reported.
+- [IMG-TPL-065] A picture with no member to draw, or no round, shall not be cut.
 
 ### The veil over a cancelled round
-- [IMG-TPL-065] A "round_<x>_cancelled" field stands for the cancellation of its round, drawn over the round on a calendar and over its heading on a standings picture or an attendance sheet. It carries no value: it is kept where the round is cancelled and removed otherwise.
-  - [IMG-TPL-066] It shall be drawn after every other field of its round, and within the round's group where the template has one.
-  - [IMG-TPL-067] It shall stand above the round's crop point on a calendar, and to the left of it on the others.
-  - [IMG-TPL-068] Where it has a box, every other field drawn of its round, or of its heading, shall have its own position within that box, the group and the crop point apart. One with no box is not measured.
-  - [IMG-TPL-069] A template that places it otherwise is at fault.
+- [IMG-TPL-066] A "round_<x>_cancelled" field stands for the cancellation of its round, drawn over the round on a calendar and over its heading on a standings picture or an attendance sheet. It carries no value: it is kept where the round is cancelled and removed otherwise.
+  - [IMG-TPL-067] It shall be drawn after every other field of its round, and within the round's group where the template has one.
+  - [IMG-TPL-068] It shall stand above the round's crop point on a calendar, and to the left of it on the others.
+  - [IMG-TPL-069] Where it has a box, every other field drawn of its round, or of its heading, shall have its own position within that box, the group and the crop point apart. One with no box is not measured.
+  - [IMG-TPL-070] A template that places it otherwise is at fault.
 
 ## Text
 - [IMG-TXT-001] **A text shall never be cut.** No picture shortens a value or ends it with dots. It is drawn in full, however small it must be set.
@@ -667,7 +668,7 @@
 | round_<x>_flag | optional | the flag of its country |
 | round_<x>_image | optional | the circuit map of its track |
 | round_<x>_vertical_crop_point | mandatory | no value: where the picture is cut when the round is the last |
-| round_<x>_cancelled | mandatory | no value: the veil over the round, as IMG-TPL-065 has it |
+| round_<x>_cancelled | mandatory | no value: the veil over the round, as IMG-TPL-066 has it |
 
 - [IMG-CAL-004] The template shipped with the bot draws twelve rounds.
 
@@ -753,7 +754,7 @@
 - [IMG-LIN-012] Divisions may field different teams and different numbers of seats, one template serving them all. A place with no team, and a seat beyond those a team has, shall be removed.
 - [IMG-LIN-013] More teams than the template draws is a fault, naming the teams left out, the first eight of them where there are more.
 - [IMG-LIN-014] More drivers in a team than its seats on the template is a fault, naming the drivers left out as far as the first eight. Seats nobody holds do not count, and are the ones left out first.
-- [IMG-LIN-015] At the placements review the same shall be measured for every division, whether or not the lineup output is on, and a division that does not fit shall withhold the confirmation, naming it with the team or the seats at fault.
+- [IMG-LIN-015] At the placements review the teams, the seats and the reserves of every division are measured as IMG-TPL-049 has it.
 
 ### Reserves
 - [IMG-LIN-016] A template draws the reserves only where it declares a place for them. One that declares none draws none, and nothing shall be reported.
@@ -930,7 +931,7 @@
 | round_<z>_number | mandatory where the round is declared | the number of the round |
 | round_<z>_flag | optional | the flag of its country |
 | round_<z>_horizontal_crop_point | optional | no value: where the picture is cut when the round is the last |
-| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-065 has it |
+| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-066 has it |
 
 - [IMG-STA-004] The drivers' template shall hold these too:
 | Field | Needed | What it carries |
@@ -1085,7 +1086,7 @@
 | round_<z>_number | mandatory where the round is declared | the number of the round |
 | round_<z>_flag | optional | the flag of its country |
 | round_<z>_horizontal_crop_point | optional | no value: where the picture is cut when the round is the last |
-| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-065 has it |
+| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-066 has it |
 
 - [IMG-ATT-004] The rounds and their cells may be left out altogether, the sheet then showing the totals alone.
 - [IMG-ATT-005] The template shipped with the bot draws fifty rows and twelve rounds.
