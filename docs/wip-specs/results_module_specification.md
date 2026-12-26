@@ -46,21 +46,22 @@
   - [RES-MOD-037] a division lacks a results channel, a standings channel or a verdicts channel;
   - [RES-MOD-038] one of those channels is gone from the server, or lacks what the bot needs of it;
   - [RES-MOD-039] no points configuration is attached to the season;
-  - [RES-MOD-040] one attached no longer exists in the league's store; or
-  - [RES-MOD-041] the points of one attached are out of order, as set out under The order of the points.
-- [RES-MOD-042] Every item missing or at fault shall be named on its own, with how to put it right, so that a season is never unconfirmable without its league being told why.
-- [RES-MOD-043] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
-- [RES-MOD-044] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
-- [RES-MOD-045] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
-- [RES-MOD-046] None of it shall be judged again where placements are confirmed mid-season.
+  - [RES-MOD-040] one attached no longer exists in the league's store;
+  - [RES-MOD-041] one attached awards no points in any session; or
+  - [RES-MOD-042] the points of one attached are out of order, as set out under The order of the points.
+- [RES-MOD-043] Every item missing or at fault shall be named on its own, with how to put it right, so that a season is never unconfirmable without its league being told why.
+- [RES-MOD-044] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
+- [RES-MOD-045] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
+- [RES-MOD-046] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
+- [RES-MOD-047] None of it shall be judged again where placements are confirmed mid-season.
 
 ## When the commands may be used
-- [RES-MOD-047] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
-  - [RES-MOD-048] The season's points are then settled, and amending the results of a final round is the one correction still open, which reposts of its own accord.
-  - [RES-MOD-049] A completed or cancelled season is an archive and shall never be changed.
-  - [RES-MOD-050] The bot's own posts are not held to this: the latest standings posted again upon a cancellation are posted whatever the stage of the season.
-- [RES-MOD-051] Amending mode shall not be switched on while the season is being set up.
-- [RES-MOD-052] Where a line tells a league manager how to finish a repost, it shall name a command they can use: the two sync commands while the season is being raced, and amending the round again once it is in Pending completion.
+- [RES-MOD-048] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
+  - [RES-MOD-049] The season's points are then settled, and amending the results of a final round is the one correction still open, which reposts of its own accord.
+  - [RES-MOD-050] A completed or cancelled season is an archive and shall never be changed.
+  - [RES-MOD-051] The bot's own posts are not held to this: the latest standings posted again upon a cancellation are posted whatever the stage of the season.
+- [RES-MOD-052] Amending mode shall not be switched on while the season is being set up.
+- [RES-MOD-053] Where a line tells a league manager how to finish a repost, it shall name a command they can use: the two sync commands while the season is being raced, and amending the round again once it is in Pending completion.
 
 ## Concepts
 - [RES-CON-001] Session - A part of a round for which results are recorded. There are four: Sprint Qualifying, Sprint Race, Feature Qualifying and Feature Race.
@@ -195,20 +196,21 @@
 ### Attaching a configuration to a season
 - [RES-PTS-055] "results config append" shall attach a configuration to the season being set up, and "results config detach" shall detach one. Both shall be refused where there is no season, and once its placements have been confirmed.
   - [RES-PTS-056] A configuration the league's store does not hold shall be refused, and never be reported as attached.
-  - [RES-PTS-057] A season may have several.
-  - [RES-PTS-058] Attaching one already attached shall change nothing and say so.
-  - [RES-PTS-059] Detaching one that is not attached shall do the same.
+  - [RES-PTS-057] One with no points set may be attached, to be filled in before the season is confirmed.
+  - [RES-PTS-058] A season may have several.
+  - [RES-PTS-059] Attaching one already attached shall change nothing and say so.
+  - [RES-PTS-060] Detaching one that is not attached shall do the same.
 
 ### Listing and viewing
-- [RES-PTS-060] "results config list" shall list the configurations a store holds, naming for each the sessions that have at least one position set. One with none shall be reported as holding no entries, rather than left out.
-- [RES-PTS-061] "results config view" shall show one configuration of a store: all its sessions, or the one given.
-  - [RES-PTS-062] For each session it shall give the points of each position, then the points of the fastest lap and its limit, where set.
-  - [RES-PTS-063] Where every position set from one onwards is worth nothing, they shall be given on one line, as "P11+".
-  - [RES-PTS-064] A position never set shall not be shown.
-- [RES-PTS-065] Both shall take the store as a mandatory choice with no default, "Season" or "Server", since the two part company once a season's placements are confirmed.
-- [RES-PTS-066] "Server", the league's store, needs no season.
-- [RES-PTS-067] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
-  - [RES-PTS-068] It is that of the league's latest season, a completed one included.
+- [RES-PTS-061] "results config list" shall list the configurations a store holds, naming for each the sessions that have at least one position set. One with none shall be reported as holding no entries, rather than left out.
+- [RES-PTS-062] "results config view" shall show one configuration of a store: all its sessions, or the one given.
+  - [RES-PTS-063] For each session it shall give the points of each position, then the points of the fastest lap and its limit, where set.
+  - [RES-PTS-064] Where every position set from one onwards is worth nothing, they shall be given on one line, as "P11+".
+  - [RES-PTS-065] A position never set shall not be shown.
+- [RES-PTS-066] Both shall take the store as a mandatory choice with no default, "Season" or "Server", since the two part company once a season's placements are confirmed.
+- [RES-PTS-067] "Server", the league's store, needs no season.
+- [RES-PTS-068] "Season", the season's store, shall be refused where there is no season, naming "Server" as the way to see the league's.
+  - [RES-PTS-069] It is that of the league's latest season, a completed one included.
 
 ## Changing a season's points
 - [RES-CHG-001] A season's points may be changed while it is raced, by preparing the change in amending mode and then having it approved.

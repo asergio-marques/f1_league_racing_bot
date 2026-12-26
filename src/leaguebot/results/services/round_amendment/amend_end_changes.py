@@ -546,7 +546,7 @@ def amend_lapse_change(
             # Nothing to put back means one of two things, and the row cannot say which: the
             # corrected results were never entered, or the amendment had been approved and its
             # channels were being rebuilt when the bot stopped (#345). The second case names a
-            # command open at the season's stage [RES-MOD-052]: the two
+            # command open at the season's stage [RES-MOD-053]: the two
             # syncs while it is raced, the amendment again once it is pending completion (#470).
             rebuilt = (
                 f"amend the round again with /results rounds amend — {PENDING_COMPLETION_REPOST}"

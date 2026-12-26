@@ -427,7 +427,7 @@ def _put_right(
 ) -> str:
     """What puts a *picture* that went out as text right, by the job's own *remedy*: the sync
     command while the season is being raced, the round's amendment once it is pending completion
-    and the sync commands are refused [RES-MOD-052]. Where Discord refused the upload, or the
+    and the sync commands are refused [RES-MOD-053]. Where Discord refused the upload, or the
     connection failed it, the template is not at fault: the picture is posted again with the same
     command. Otherwise it is worded by where the fault lies, *source* (`picture_remedy`): the
     template to fix where the league's, or the bot's fault or the converter's absence to be cleared

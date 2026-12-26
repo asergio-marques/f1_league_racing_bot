@@ -1832,7 +1832,7 @@ def amend_again_line(command: str = AMEND_COMMAND) -> str:
 
 
 #: Why amending the round again is the repost once a season is pending completion: the reason a
-#: restart's amendment line gives [RES-MOD-052].
+#: restart's amendment line gives [RES-MOD-053].
 PENDING_COMPLETION_REPOST = (
     "every division of this season is done, so the sync commands are closed and the amendment "
     "is what reposts."

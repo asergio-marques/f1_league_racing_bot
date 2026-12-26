@@ -2530,12 +2530,12 @@ async def test_a_standings_picture_that_fails_posts_the_standings_as_text_and_sa
 async def test_a_picture_fallback_line_names_the_amendment_while_the_season_is_pending_completion(
     tmp_path,
 ):
-    """Season 1 is pending completion, where the two sync commands are refused [RES-MOD-047], and
+    """Season 1 is pending completion, where the two sync commands are refused [RES-MOD-048], and
     round 3's results and standings are posted again with both pictures failing on a
     fault in the bot. The queue runs to the end and the log channel gains one line for each
     picture, each naming the fault by its kind alone, saying the fault is the bot's and its
     detail is in the host's log, and that once it is cleared the round is amended with
-    `/results rounds amend`, and neither naming a sync command [RES-MOD-052]."""
+    `/results rounds amend`, and neither naming a sync command [RES-MOD-053]."""
     league = await _league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE seasons SET stage = 'PENDING_COMPLETION' WHERE id = ?",
