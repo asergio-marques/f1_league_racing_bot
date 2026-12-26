@@ -199,6 +199,26 @@
 - [WTH-PST-028] A forecast whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
 - [WTH-PST-029] A draw a league admin discards shall be made when the bot next starts, while the race is still ahead.
 
+## Superseding and clean-up
+
+### One forecast at a time
+- [WTH-STD-001] A division shall hold only one forecast for a round at any time. Each forecast, once posted, shall supersede whichever earlier forecast of the round still stands.
+- [WTH-STD-002] The superseded forecast shall be deleted only once the new one is posted, so that a forecast that cannot be posted leaves the earlier one standing.
+- [WTH-STD-003] An invalidation notice shall be deleted once the round's next forecast, of whichever phase, or its mystery round's notice is posted, and never before. A forecast that Discord refuses, or that a league admin discards, shall leave it up.
+
+### A day after the round
+- [WTH-STD-004] 24 hours after a round's scheduled start, whatever still stands of its forecasts, its mystery round's notice and its invalidation notice shall be deleted.
+- [WTH-STD-005] This holds too for a round that ended cancelled because every session of it was entered as not held, unless its division or its season is cancelled first.
+- [WTH-STD-006] It shall not be done for a round called off, nor for a round of a cancelled division, whose posts come down as set out under Cancellations.
+- [WTH-STD-008] A mystery round's notice so deleted is not owed again.
+
+### How a post is deleted
+- [WTH-STD-009] Each deletion shall be a job of its own on the change queue.
+- [WTH-STD-010] A post shall be deleted from the channel it was posted in, even where the division's forecast channel has since been changed, and a forecast posted in several messages shall be deleted whole.
+- [WTH-STD-011] A deletion Discord refuses shall stop the change queue and be tried again, the post and its record standing meanwhile.
+- [WTH-STD-013] A post whose deletion a league admin discards shall be named, with its link, to be deleted by hand.
+- [WTH-STD-016] Every message about a deletion shall name the phase deleted. A mystery round's notice shall be named as the mystery round notice, and an invalidation notice as the invalidation notice, never as a phase.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
