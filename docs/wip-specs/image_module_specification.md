@@ -546,6 +546,7 @@
 
 ## Posting a picture
 - [IMG-PST-001] A picture shall be drawn and posted on every occasion on which the text it stands for would be posted or posted again. Each picture's section names its own.
+- [IMG-PST-002] It shall carry no text beside it unless its section says so.
 
 ### A picture that is replaced
 - [IMG-PST-003] Discord takes no new picture into a message already posted, so a posting that would have edited its text shall post a new message and delete the old one, the new one posted first, as the core specification's "How a change is carried out" has it.
@@ -558,6 +559,7 @@
   - [IMG-PST-008] One picture that cannot be drawn shall not keep the others of the same occasion from being drawn and posted.
   - [IMG-PST-009] The text posted for it shall carry its part alone, and not repeat what a picture already posted shows.
   - [IMG-PST-010] Whether it is drawn or not shall never keep back, delay or change anything the module that owns the posting does.
+- [IMG-PST-011] A picture shall be given up where Inkscape takes longer than two minutes over it, or where it is larger than 25 MB, the size and the limit being named.
 - [IMG-PST-012] One drawn but refused by Discord shall be posted as text: a lineup, a results table and standings in the same try, the refusal recorded with Discord's reason; a calendar, an attendance sheet and a forecast on the next, the queue being stopped until then.
 - [IMG-PST-013] What is wrong shall be told by whose it is to put right:
   - [IMG-PST-014] a fault the league can put right is named in its own words, with what to correct;
