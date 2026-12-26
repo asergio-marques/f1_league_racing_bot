@@ -217,13 +217,16 @@
   - [RES-CHG-006] It shall not be switched on while the season is being set up: such a season takes its points from the configurations attached to it, which "results config" changes.
 - [RES-CHG-007] The staged points count as changed from the moment a command changes them until they are approved or reverted.
   - [RES-CHG-008] While they do, amending mode shall not be switched off.
+  - [RES-CHG-009] Setting a value back by hand to what the season holds leaves them counted as changed.
 - [RES-CHG-010] "results amend revert" shall put the staged points back to the season's.
+  - [RES-CHG-011] Where nothing is staged, it shall change nothing and say so.
 
 ### Preparing the changes
 - [RES-CHG-012] "results amend session", "results amend fl", "results amend fl-plimit" and "results amend bulk-session" shall change the staged points, each taking what the "results config" command of the same name takes, on the same terms.
   - [RES-CHG-013] A paste is all or nothing, as there.
 - [RES-CHG-014] All of them, and "results amend revert", shall be refused while amending mode is off.
 - [RES-CHG-015] The configuration shall be one of the season's.
+  - [RES-CHG-016] Another shall be refused, naming those the season holds.
 - [RES-CHG-017] Setting what is already staged, a paste of values already staged included, shall change nothing and say so, and shall not count as a change.
 
 ### The review
@@ -231,6 +234,7 @@
   - [RES-CHG-019] It shall be seen by the member who ran it alone.
   - [RES-CHG-020] It shall offer "📝 Approve the changes" and "Keep it", the question beneath reading "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
   - [RES-CHG-021] Where it is too long for one message it shall be sent as many as it needs, the buttons on the last, nothing being cut.
+- [RES-CHG-022] It shall be refused while amending mode is off.
 - [RES-CHG-023] Under the changes it shall carry, for each division with a round whose penalties are approved, the attendance module's warning of each driver the change takes to or over a limit, judged at the division's latest round. Nothing is added where attendance is off or nobody reaches a limit.
 - [RES-CHG-024] It shall show, beside the changes, every fault that would refuse their approval, so that each is seen while the decision is being taken:
   - [RES-CHG-025] the positions out of order;
