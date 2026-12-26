@@ -883,6 +883,14 @@
   - [RES-STA-071] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
   - [RES-STA-072] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
 
+## What is recorded
+- [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel, as the core specification's "The record of what changed" has it.
+- [RES-LOG-002] Every paste given as a round's results, accepted, turned away or refused, and every session entered as not held, shall be recorded, naming the season, the division, the round and the session.
+  - [RES-LOG-003] A paste of a first submission or a resubmission shall be recorded with its text, to its first 500 characters.
+  - [RES-LOG-004] The text of a paste turned away because an earlier one waits, or given to an amendment, shall not be recorded, though its refusal is.
+- [RES-LOG-005] A command that sets points shall record each value it changes, from what to what, and the log line of a paste or an import shall list every value set.
+- [RES-LOG-007] Every press that changes a review shall be recorded, naming the member, the round and what was staged, removed or cleared: each penalty, pardon and correction staged, each removal and each clearing, "No Penalties / Confirm" and "No Changes / Confirm" once their approval message is posted, "Make Changes" and "Approve". So shall every refusal, that of a review whose channel can no longer be reached included.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
