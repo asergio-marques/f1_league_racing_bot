@@ -64,7 +64,7 @@ The sync command is named only once a check or a save is discarded: the hint the
 is worked out when the sanctions are planned and carried in each job's payload, and a failure
 keeps it on the job's result, which the discard keeps. A `plan_sanctions` a league admin
 discards is named, with the sync command, as a run of the sanctions that could not begin
-(attendance specification, "Sanctions that do not apply").
+[ATT-SAN-049].
 """
 from __future__ import annotations
 

@@ -13,7 +13,7 @@ their cards, the lineups and the sheets are posted. Its jobs, in this order:
    just written. A sanction that does not apply (`SanctionNotApplicable`, or the capacity the
    first job found refused) is named and the next driver taken, and the change still finishes:
    the sync is the recovery for sanctions that did not all apply, and one that cannot never
-   stops the others (the attendance specification, "Resynchronising attendance"). What the save
+   stops the others [ATT-SYN-018]. What the save
    plans after itself is each saved sanction's roles, the banner and the cards, the lineups and
    the sheets, all jobs of this change and so finished once the bot is back.
 3. **The roles** of a driver sanctioned (`role_moves.role_move_step`) end on a fault and never stop

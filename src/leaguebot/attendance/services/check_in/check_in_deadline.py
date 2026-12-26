@@ -93,7 +93,7 @@ async def seats_at_deadline_on(db: aiosqlite.Connection, division_id: int) -> di
     them). A driver whose placement is not yet committed holds no seat, so a seat held on such a
     placement is empty: a vacancy for the distribution, and never a reserve placed in it (a
     driver stands outside the championship until committed, core specification, Ongoing
-    placements; attendance specification, RSVPing).
+    placements; [ATT-CAL-003, ATT-RSV-014]).
 
     With them, whether the league runs with reserves (`RUNS_RESERVES`), so that a deadline run
     late goes by what stood when it fell due, a Reserve role set or cleared since notwithstanding.

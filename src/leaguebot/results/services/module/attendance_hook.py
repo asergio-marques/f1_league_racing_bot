@@ -12,7 +12,7 @@ points amendment's recalculation.
 **Each method checks attendance's switch itself and does nothing while it is off**
 (architecture.md, "How modules and core fit together"), save these: `enabled` reports the switch,
 `sync_hint` reads none, `change_sanction_roles` acts whatever it says, a sanction already saved
-being owed its roles (the attendance specification's "Sanctions that do not apply"), and so do the
+being owed its roles [ATT-SAN-039], and so do the
 five reads that write nothing, which have no write to withhold (`pardons_of_on`,
 `attendance_row_of`, `called_to_check_in`, `latest_scored_round`, `recorded_pardons`). The writers read the switch on the
 connection they are handed. **The writers write on the save they are handed and commit nothing**, so
@@ -192,7 +192,7 @@ class AttendanceAfterReview(Protocol):
         less what the driver is entitled to as they stand now (so a retry after a manager
         placed them again keeps the roles they hold). **Acts whatever attendance's switch says**,
         which `enabled` reports and `sync_hint` never reads: a sanction already saved is owed its
-        roles (the attendance specification's "Sanctions that do not apply"). Raises
+        roles [ATT-SAN-039]. Raises
         `StepFailedOnDiscord` where Discord refuses, where the member cannot be fetched for any
         reason but absence, or where a role to give is no longer on the server; returns
         ``{"absent": True}`` for a member who left the server."""

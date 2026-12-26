@@ -10,8 +10,8 @@ handed.
 **Each method does nothing while attendance is off**, save eight (architecture.md, "How modules
 and core fit together"): `enabled` reports the switch, for the one job of results' own that serves
 attendance alone (the heading over the sanction cards); `sync_hint` reads none;
-`change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles (the
-attendance specification's "Sanctions that do not apply"); and the five reads that write nothing,
+`change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles
+[ATT-SAN-039]; and the five reads that write nothing,
 `pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round` and
 `recorded_pardons`, have no write to withhold. A writer
 writes on the save it is handed and commits nothing, so a fault in the attendance fails
@@ -300,7 +300,7 @@ class AttendanceAfterReview:
     ) -> dict[str, Any]:
         # Acts whatever attendance's switch says, which `enabled` reports and `sync_hint` never
         # reads: a sanction already saved is owed its roles even once attendance is turned off
-        # (the attendance specification's "Sanctions that do not apply").
+        # [ATT-SAN-039].
         guild = await self._guild()
         roles = self._roles
         if roles is None:
