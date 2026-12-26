@@ -65,9 +65,17 @@
 
 ### The forecast channel
 - [WTH-SET-001] "weather channel", a league manager's command, shall set the channel in which a division's forecasts are posted, taking the division's name and the channel.
+- [WTH-SET-002] The division shall be one of the season being built or raced, a season Pending completion included. Its name shall be matched whatever its capitals.
+- [WTH-SET-003] The command shall be refused, in this order:
+  - [WTH-SET-004] where the module is off;
+  - [WTH-SET-005] where no season is live;
+  - [WTH-SET-006] where the season has no division of that name;
+  - [WTH-SET-007] where the channel already has another use, as the core specification's "Channels" has it, or is already that division's forecast channel, the reply then saying that nothing was changed; and
   - [WTH-SET-008] where the bot cannot use the channel as [WTH-SET-010] requires.
+- [WTH-SET-009] The command shall be carried out even while the change queue is stopped, so that a channel can be put right for a forecast waiting on it.
 - [WTH-SET-010] The bot shall need View Channel and Send Messages in a forecast channel, and Attach Files too where a forecast could be posted there as a picture.
 - [WTH-SET-011] A division made by duplicating another shall not take over its forecast channel.
+- [WTH-SET-012] Changing a division's forecast channel shall leave the forecasts already posted where they are. The next is posted in the new channel, and those before it are deleted from the channel they were posted in.
 
 ### The phase deadlines
 - [WTH-SET-013] "weather config phase-1-deadline", a league manager's command, shall set how many days before a round Phase 1 is given. It shall be 5 until the league changes it.
