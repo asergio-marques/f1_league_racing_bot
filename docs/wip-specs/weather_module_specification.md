@@ -307,14 +307,23 @@
 ### The calculation of a phase
 - [WTH-LOG-001] Each phase shall be drawn, recorded and written to the log channel in one step, before its forecast is posted.
 - [WTH-LOG-002] The line of a calculation, and that of a blocked Phase 1, shall name the round by its number and division, as in "round 3 in **Pro**", and never by a database id.
+- [WTH-LOG-003] The calculation written to the log channel shall give the circuit, the chance of rain, and:
+  - [WTH-LOG-004] for Phase 1, the distribution, its `μ`, `σ`, `α` and `β`, and the value drawn before it was rounded;
+  - [WTH-LOG-005] for Phase 2, how many rain, mixed and sunny entries the pool held, and the slot type of each session;
+  - [WTH-LOG-006] for Phase 3, the slot type of each session, its number of slots, and the weather of each in order.
+- [WTH-LOG-007] Where every slot of a session has the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens.
+- [WTH-LOG-008] It shall carry no database id, the core specification's rule on what a log line shows holding for the whole of it.
 - [WTH-LOG-009] A withdrawn draw shall be kept, marked as invalidated, and not erased.
 
 ### What the commands record
+- [WTH-LOG-012] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
 - [WTH-LOG-013] So shall each of the three deadline commands, one carried out giving all three deadlines, and one that changed nothing saying so.
 - [WTH-LOG-014] "weather config view" shall not be written to the log channel.
+- [WTH-LOG-015] A deadline changed, a forecast channel changed, and the module switched on or off shall each be recorded as an audit entry, a deadline and a channel from the old value to the new.
 - [WTH-LOG-016] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
 
 ### The status of a season
+- [WTH-LOG-017] "season status" shall show, for each round, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round, as done, in hand, still to come or passed over. While the module is off it shall show none of them.
 
 <!-- Below: the former text, until every section above is in place. -->
 
