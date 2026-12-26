@@ -139,7 +139,7 @@ Back both up in the same run, so the pair comes from one moment. Each `.backup` 
 self-contained and can be restored by copying it back into place under the original name.
 
 > **Upgrading from v0.4.0 or earlier.** No season can go on after the upgrade. The bot refuses to
-> start on a database from before `v0.5.0`, so the database is
+> start on a database from `v0.4.0` or earlier, so the database is
 > [created anew](#3-run-the-bot): the league's records, and the weather phases, RSVP notices and
 > result submissions its seasons had scheduled, are not carried across. Upgrade between seasons.
 
