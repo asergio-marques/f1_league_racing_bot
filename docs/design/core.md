@@ -542,7 +542,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.test_roster_clear` | `/test-mode roster clear` | every fake driver of the division deleted, their history kept, and an audit entry for each | — |
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of the calendar it replaced |
-| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log as the image specification's calendar section says |
+| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [IMG-CAL-027] |
 | `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
@@ -793,7 +793,7 @@ result and the review's result carry it as a field because a job's result is per
 that carries only words carries it in them (`FaultWords`, a `str` marked with its source, which
 `source_of` reads back and takes a plain string as the league's). The wording of each is one place,
 `picture_remedy` in `image_drawing.py`, beside the protocol, since core owns it and no module may
-own another's; what each says is the image specification's ("Errors and the rejection of input"),
+own another's; what each says is the image specification's [IMG-PST-013],
 `CONVERTER_ABSENT` naming the converter as the image module's `CONVERTER_NAME` does, which a test
 holds it to, as core cannot import it. Each posting module adds the remedy to its own line, with its
 own step (`picture_remedy`, or `with_host_remedy` for a line the image module marked as the

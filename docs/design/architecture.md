@@ -364,8 +364,8 @@ module's own switch says, for it governs what the other modules ask of a driver 
 image module is off (below).
 
 The image module is used by the others to draw their posts, and a module that finds it turned off
-posts text instead, as the image module specification's "Configuration" section (the `images config
-toggle` and its fallback) says. The image module is asked only to draw: it draws what a module hands
+posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST-007].
+The image module is asked only to draw: it draws what a module hands
 it, imports no other module, and posts nothing itself. The one exception is the lineup a command
 draws: that runs in no job, so its drawing reports its notices itself. The image module hands back
 the picture, or none, and the lines saying what the drawing had to report, so the module that posts
@@ -465,7 +465,7 @@ every channel strictly (`channel_presence`) and once however many outputs post t
 channel gone or lacking a permission refuses, and a channel it cannot read ends the setting on a
 fault with nothing saved. The image module's switch-on makes the same check of the outputs already
 on, since the configuration is kept while the module is off. An output left as text has no channel
-judged (image_module_specification.md, "Configuration"), nor has a module that is off, a cancelled
+judged [IMG-MOD-035, IMG-SET-018], nor has a module that is off, a cancelled
 division or a finished season (core_specification.md, "Channels"). The check names no module, and
 the image module calls it, never the hook.
 
@@ -727,7 +727,7 @@ mode has changed, posting the signup information in the new signup channel where
 or carrying the closed notice to it where signups are closed) is work nothing later depends on. The
 redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
 and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
-and the image specification's. Work the save waits
+and the image specification's [IMG-PST-006, IMG-CAL-021, IMG-CHK-014]. Work the save waits
 on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
