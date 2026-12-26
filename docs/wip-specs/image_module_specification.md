@@ -1050,6 +1050,95 @@
   - [IMG-STA-090] a team one of whose cars a reserve drove in one round; and
   - [IMG-STA-091] a team one of whose cars nobody drove in one round.
 
+## Attendance image generation
+- [IMG-ATT-001] An attendance sheet shows the attendance points of one division as they stand after one round.
+- [IMG-ATT-002] It shall stand in place of the textual sheet in the division's attendance channel, and nowhere else.
+- [IMG-ATT-003] The template shall hold these fields, <x> being the number of a row and <z> of a round, each from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| classification_label | mandatory | what the sheet stands after |
+| race_name | optional | the grand prix name of the round |
+| limit_group | optional | the two fields below, removed where the league sets no limit |
+| limit_label | optional | what happens at the limit |
+| limit_value | optional | the points it stands at |
+| footer_group | optional | the band beneath the rows |
+| row_<x>_group | mandatory | everything of the row |
+| row_<x>_driver_name | mandatory | the name of the driver |
+| row_<x>_driver_flag | optional | the flag of their nationality |
+| row_<x>_team_name | optional | the name of their team |
+| row_<x>_team_image | optional | its image |
+| row_<x>_points | mandatory | their attendance points |
+| row_<x>_points_background | optional | the mark of that total, beneath it |
+| row_<x>_sanction | optional | the sanction standing against them |
+| row_<x>_vertical_crop_point | optional | no value: where the picture is cut when the row is the last |
+| row_<x>_round_<z>_points | optional | the points that round gave them |
+| round_<z>_group | optional | the heading of the round, and no cell of any row |
+| round_<z>_number | mandatory where the round is declared | the number of the round |
+| round_<z>_flag | optional | the flag of its country |
+| round_<z>_horizontal_crop_point | optional | no value: where the picture is cut when the round is the last |
+| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-064 has it |
+
+- [IMG-ATT-004] The rounds and their cells may be left out altogether, the sheet then showing the totals alone.
+
+### What is drawn
+- [IMG-ATT-006] The label and the grand prix name read as they do on the standings, IMG-STA-008 and IMG-STA-009.
+- [IMG-ATT-007] The drivers and their order are those of the textual sheet. The sheet gives no position.
+- [IMG-ATT-008] A total is that of the division alone.
+- [IMG-ATT-009] The team of a driver is the one seating them in the division when the sheet is drawn, and the reserve team for a reserve. A driver with no seat shall be drawn as "Unseated", with the fallback for a team image and nothing reported.
+- [IMG-ATT-011] Every round of the division shall have its column, run or not, shown cancelled as it stands when the sheet is drawn.
+  - [IMG-ATT-012] A cell shall be empty wherever the round gave the driver no points, whatever the reason, a pardon among them, and nothing shall be reported.
+  - [IMG-ATT-013] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted.
+- [IMG-ATT-014] A driver shall be shown as "Moved to Reserve" or as "Sacked" on every sheet for as long as that sanction stands against them, and as "Sacked" alone where both do.
+- [IMG-ATT-015] The limit is that of the automatic sanction the league has on: "RESERVE AT" with the points set by "attendance config autoreserve", or "SACKED AT" with those set by "attendance config autosack". Where both are recorded it is the latter.
+  - [IMG-ATT-016] Where neither is on, the limit shall be left out, and nothing reported.
+- [IMG-ATT-017] A total that has reached the limit shall carry the mark of the limit reached, and one at most two points short of it the mark of the limit near.
+  - [IMG-ATT-018] A total of nought, and every total where there is no limit, carries none, its field being left as the template drew it.
+
+### Too much for the template
+- [IMG-ATT-019] More drivers than the template has rows is a fault, naming those left out, and more rounds than it has columns a fault naming the rounds.
+- [IMG-ATT-020] Rows and rounds beyond the data shall be removed with every cell of theirs, and nothing reported.
+- [IMG-ATT-021] A sheet for a division with no driver cannot be drawn, and is a fault.
+- [IMG-ATT-023] At the placements review a template with fewer round columns than the longest calendar of the season shall be a warning.
+
+### When it is posted
+- [IMG-ATT-024] The sheet of a division shall be posted, in place of the one before, when:
+  - [IMG-ATT-025] the penalties of a round are approved;
+  - [IMG-ATT-026] the attendance of a round is worked out again after an amendment of it; and
+- [IMG-ATT-028] It shall also be posted again when a round of the division is cancelled, by itself or with the division or the season, and when a round ends cancelled because none of its sessions was held:
+  - [IMG-ATT-029] that of the latest round whose attendance was scored, or the opening one where none was, with the cancelled rounds shown so; and
+  - [IMG-ATT-030] nothing, where the division has no sheet standing.
+  - [IMG-ATT-031] The output being on or off shall decide only whether it is a picture or text.
+- [IMG-ATT-032] A cancelled round shall have no sheet of its own.
+- [IMG-ATT-033] An opening sheet shall be posted when the season's placements are first confirmed. It lists every driver of the division but its reserves, on no points, in the order of the opening standings, IMG-STA-069.
+- [IMG-ATT-034] A final sheet shall be posted when the season completes, showing the attendance after the last round of the division with results.
+- [IMG-ATT-035] Where either is posted as text, a line naming the occasion shall head it.
+- [IMG-ATT-036] An attendance channel shall hold one sheet of the division, the first round's replacing the opening one, save that the final sheet is posted beside the last round's and both stand.
+- [IMG-ATT-037] Neither the opening nor the final sheet failing to be drawn or posted shall keep the season's placements from being confirmed, the season from completing, or another division from having its own. One that a league admin discards shall be named by the confirmation or the completion.
+- [IMG-ATT-038] Whether the sheet is drawn or posted shall not affect the sanctions, nor their announcements.
+
+### When it cannot be drawn
+- [IMG-ATT-039] A sheet posted as text for want of its picture shall be recorded in the log channel, naming the season, the division and the round, or the occasion, with the problem and what puts it right:
+
+### Its preview
+- [IMG-ATT-044] "images test attendance" shall draw the sheet standing after the round named, with the division's whole calendar.
+- [IMG-ATT-045] Attendance shall be invented for every round up to the one named that is not cancelled, and for none after it.
+  - [IMG-ATT-046] Each round gives the points the attendance module's rules give for what was invented, at the penalties the league has set, or at the default ones where it has set none or where those it set can give no point.
+  - [IMG-ATT-047] The limit shall be invented too: the most those penalties can give in a round times the rounds run, at most ten save where a single round can give more.
+- [IMG-ATT-048] The drivers are those of the division, less any reserve never given a seat for a round.
+- [IMG-ATT-049] It shall hold, as far as the division's drivers and rounds and the league's penalties go:
+  - [IMG-ATT-050] a driver with no points at all, and one with points from several rounds;
+  - [IMG-ATT-051] a driver who has reached the limit, shown as sacked and "Unseated";
+  - [IMG-ATT-052] at the division's last round, where nobody is sanctioned, one at the limit with their team and no sanction, and another sacked at the round before where there was one;
+  - [IMG-ATT-053] a driver near the limit;
+  - [IMG-ATT-054] two drivers level, near the limit;
+  - [IMG-ATT-055] a driver whose points for one round were all pardoned;
+  - [IMG-ATT-056] a reserve given a seat for the latest round run; and
+  - [IMG-ATT-057] a driver with no record for one round.
+- [IMG-ATT-058] The totals shall differ across the drivers, on both sides of the limit.
+- [IMG-ATT-059] Whoever the attendance module's rules would sanction at those totals shall be shown sanctioned, and nobody else.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
