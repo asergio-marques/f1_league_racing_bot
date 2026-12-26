@@ -6353,7 +6353,7 @@ unless explicitly permitted by an active module (see below):
    - a season review, with its pictures and the question it asks;
    - the notice put in a season review's place, that it expired or was closed because the season
      changed;
-   - the notice that a batch of pictures is being drawn, deleted once they are posted;
+   - the notice that a batch of pictures or posts is being made, deleted once they are posted;
    - the outcome of a confirmation of placements, where the member's private reply can no longer
      be updated;
    - the outcome of a change that deleted the channel its reply stood in;
