@@ -449,6 +449,59 @@
 - [RES-SCO-016] No sanction changes a lap time or who holds the fastest lap, save as to whether the holder still earns points for it.
 - [RES-SCO-017] The points shall be worked out again from the new positions, the points of the fastest lap being judged again with them.
 
+## The posted results
+
+### The results
+- [RES-OUT-001] Once every session of a round is in, the results of each shall be posted in the division's results channel, one table to a session, in the order the sessions are run.
+- [RES-OUT-003] A qualifying table shows, for each driver, the position, the driver, the team, the tyre, the best lap, the gap, the sanction of each review and the points gained.
+- [RES-OUT-004] A race table shows the position, the driver, the team, the time, the fastest lap, the penalties given in the game, the sanction of each review and the points gained, those of the fastest lap included.
+  - [RES-OUT-005] It shall name who set the fastest lap, and the lap, whether or not it earned points, so that a lap set outside the points, in a race that confers none for it, or by a driver who did not finish is still shown. The points alone show whether it earned any.
+  - [RES-OUT-006] Where drivers share it and no `FL:` line settles it, the one who earned the points for it is named or, where none did, the one placed higher.
+  - [RES-OUT-007] The driver named is the one who holds it. A driver who did not start or was disqualified is passed over, though the `FL:` line names them, the next fastest lap being named in their place. This passes no points on.
+- [RES-OUT-008] Every posting of results or standings shall name a team by its name, never by a mention of its role.
+
+#### The values shown
+- [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap is left empty.
+- [RES-OUT-017] A time penalty shall be shown in seconds, signed, and as precisely as it was recorded: a whole number with no decimals, "+5s", and any other to three decimals, "+5.500s". It shall never be rounded.
+  - [RES-OUT-018] The text and the picture shall show it alike.
+
+### The state shown
+- [RES-OUT-020] Every posting of results or standings after a round shall carry the state its results have reached.
+- [RES-OUT-021] The posting of a new state shall replace that of the one before it, rather than stand beside it.
+- [RES-OUT-022] The results of a round given again shall be posted as Provisional Results, like any other's.
+
+### A session not held
+- [RES-OUT-023] A session entered as not held shall have a note saying so in place of its table, in its place among the tables.
+  - [RES-OUT-024] It is posted with the round's Provisional Results, and taken down and posted again whenever the round's tables are.
+  - [RES-OUT-025] In a resubmission, the table or note of each session shall take the place of the one it amends, the earlier coming down after it.
+
+### Replacing what is posted
+- [RES-OUT-026] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
+- [RES-OUT-027] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
+- [RES-OUT-028] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
+- [RES-OUT-030] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
+  - [RES-OUT-031] The league manager whose approval it followed shall be told the same in their reply, in place of a plain success.
+- [RES-OUT-032] A deletion or an edit Discord refuses, save because the message is already gone, shall stop the queue likewise. It shall never be passed over, nor met with a second table beside the old one. Where the message is gone, the replacement is posted afresh.
+  - [RES-OUT-033] One discarded shall be named with a link to each old message it left, for deletion by hand; one discarded before it ever ran names the several messages it covers by number in their channel, and a single one by its channel.
+- [RES-OUT-034] A channel a division has never been given shall not be reported: nothing is posted for it, and nothing is owed.
+- [RES-OUT-035] Whatever becomes of the posts, what they show stands: the sanctions are applied, the state of the round moves on, and the standings are worked out again.
+
+### Posting a division's results again
+- [RES-OUT-036] "results rounds sync" shall post afresh the results of every session of every round of a division, in the order of the rounds, each under the state its round has reached, and delete the messages they replace.
+  - [RES-OUT-038] It shall be acknowledged at once, and the reply updated once done, saying that it synced or naming any table a league admin discarded.
+  - [RES-OUT-039] It shall be refused while an amendment of the division is open and once the season is in Pending completion or has ended, and again when its turn comes.
+
+### When something is cancelled
+- [RES-OUT-041] Where a round, a division or a season is cancelled, the bot shall post in the division's results channel that no results will be posted for that round, or no further results for that division or season.
+  - [RES-OUT-042] The note shall mention and notify nobody, and be posted only while the module is on.
+- [RES-OUT-043] For a round, a second note, silent too, shall say in the division's standings channel that the standings do not change for it.
+  - [RES-OUT-044] Both shall be posted at the round's own moment, in place of the opening of its submission, or at once where that moment has passed.
+  - [RES-OUT-045] Neither shall be posted once the division is cancelled, the season completed or the module switched off.
+  - [RES-OUT-046] A round ended cancelled for every session being entered as not held shall be given both as it ends.
+  - [RES-OUT-047] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
+- [RES-OUT-048] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
+- [RES-OUT-049] The standings of each division told shall be posted again, as set out under Standings.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
