@@ -686,7 +686,7 @@
   - [ATT-SYN-005] where the division or the round is not found;
   - [ATT-SYN-006] while a round of the division has an amendment of its results open, naming that round and its channel;
   - [ATT-SYN-007] where the round's penalties have not been approved; and
-  - [ATT-SYN-008] where a channel the recalculation posts to cannot be used: an attendance channel or, while a limit is on, a verdicts channel no longer on the server, or lacking a permission the bot needs there. A channel not set at all shall not refuse it.
+  - [ATT-SYN-008] where, in any division of the season not cancelled, a channel a recalculation may post to cannot be used: an attendance channel or, while a limit is on, a verdicts channel no longer on the server, or lacking a permission the bot needs there. A channel not set at all shall not refuse it.
 - [ATT-SYN-009] It shall be a change on the queue: acknowledged at once, naming what it does, and the acknowledgement updated with its reply.
 - [ATT-SYN-010] It shall recalculate, from their results, every round of the division from the one given onwards whose penalties have been approved, and apply the sanctions owed, in one save that lands whole or not at all.
   - [ATT-SYN-011] Rounds before the one given shall be left alone.
