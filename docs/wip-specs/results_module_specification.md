@@ -793,6 +793,88 @@
 - [RES-AMD-083] The attendance sheet shall be posted again once, for the round the running totals stand at.
 - [RES-AMD-084] Whatever could not be posted shall be told to the league. The posts are otherwise replaced as Replacing what is posted sets out.
 
+## Standings
+- [RES-STA-001] Each division has two standings, its drivers' and its teams'.
+- [RES-STA-002] The drivers' standings rank every driver who has taken part in the division by the points and finishes they gained there.
+  - [RES-STA-003] Every driver holding a seat in a team other than the reserve team, in a confirmed placement, shall be listed from the outset, on no points, whether or not they have taken part in a round.
+  - [RES-STA-004] A driver whose placement is not confirmed shall appear in no results or standings, and gain nothing from a round run before it is.
+  - [RES-STA-005] A driver who loses their seat stays in the standings for the rest of the season where they have a result in the division. One who never raced drops out of them.
+  - [RES-STA-006] The points gained as a reserve stay a driver's when they are moved to another team.
+- [RES-STA-007] The teams' standings rank every team but the reserve team, from the outset, by the points and finishes of those who drove for it.
+  - [RES-STA-008] What a reserve gains in a round goes to the team they drove for in it.
+  - [RES-STA-009] A team stands as one entry for the whole season, whatever role it has held.
+
+### The order
+- [RES-STA-010] Both standings shall be ranked by the following, in turn:
+  - [RES-STA-011] the most points;
+  - [RES-STA-012] the most 1st places, then the most 2nd places, then the most 3rd, and so on until a difference arises;
+  - [RES-STA-013] who first took the highest position either has taken and, if level there too, the next, and so on;
+  - [RES-STA-014] for drivers, having taken part in at least one session, of any kind, before having taken part in none; and
+  - [RES-STA-015] the final tiebreak.
+- [RES-STA-016] Only the finishes of a Feature Race count for the second and the third.
+- [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order, with the reserve team after every other and a driver with no seat in the division after the reserves; then, within a team, by the name of the driver; and then by the smaller Discord user ID or, for two teams of one name, the one added to the division first.
+  - [RES-STA-019] Drivers are ordered by the name the standings show, as it reads when they are worked out. Where a driver has been renamed since, a round posted again later may place two entries tied on everything else the other way about.
+
+### Working them out
+- [RES-STA-020] Both shall be worked out after the results of each round.
+  - [RES-STA-021] The standings after a round count every round of the division numbered up to it, whatever the order in which they were added to the calendar or run, and none numbered after it.
+  - [RES-STA-022] Where a round's results are amended or sanctioned, the standings of that round and of every later one shall be worked out again.
+- [RES-STA-023] They shall be kept for each round, so that the course of a championship can be followed: for each driver and team, the points so far, how many times each position was taken, and the round in which it was first taken.
+
+### The posts
+- [RES-STA-025] "results reserves toggle" shall show or hide the reserves in a division's driver standings. It is that division's alone, and they are shown by default.
+  - [RES-STA-026] Hidden, a reserve gains points all the same.
+  - [RES-STA-029] It shall switch to the state opposite the one that stood when the command was run. Where that already stands as it is carried out, it shall change nothing and say so.
+- [RES-STA-031] "results standings sync" shall post afresh the standings of each round of a division that has results, in the order of the rounds, each under the state its round has reached, and delete every standings post they replace. They are worked out again as it is carried out.
+  - [RES-STA-032] It shall be acknowledged at once, and the reply updated with the outcome.
+  - [RES-STA-034] It shall be refused where "results rounds sync" is.
+
+### The opening and final classifications
+- [RES-STA-036] When a season's placements are first confirmed, an opening classification shall be posted in the standings channel of each division: the grid before a round has been run, with every driver seated outside the reserve team, and every team, on no points.
+  - [RES-STA-037] With nothing scored, it is ordered by the final tiebreak alone.
+- [RES-STA-038] When a season is completed, a final classification shall be posted there, that of the last round of the division whose results were posted. A division that ran no round, or was cancelled, has none.
+- [RES-STA-039] As a picture, neither carries any text beside it. As text, each is headed "Opening Classification" or "Final Classification".
+- [RES-STA-040] Neither replaces the standings of a round, and neither is reached by "results standings sync" or posted again, save that the opening classification:
+  - [RES-STA-041] gives way to the first round's standings where only the latest are kept; and
+  - [RES-STA-042] is posted again, in the place of the earlier, upon a cancellation in a division with no round raced.
+- [RES-STA-043] A failure of either shall never prevent the placements from being confirmed or the season from completing, nor one division's failure another's.
+  - [RES-STA-044] Each is a job of the queue. A picture Discord refuses is posted as text in the same try, and a text it refuses stops the queue until it is retried.
+  - [RES-STA-045] One a league admin discards shall be named by the confirmation or the completion it follows. The division then has none, and no command posts it again.
+  - [RES-STA-046] A retry shall first remove any part already posted, and then post it whole, a removal that fails stopping the queue again.
+  - [RES-STA-047] A part left standing by a discard shall be named with its channel and message, for deletion by hand.
+
+### What the standings channels keep
+- [RES-STA-049] "results standings keep" shall set whether the standings channels keep the standings of "Every round" or "Only the latest". It is a league manager's, one setting for the whole league.
+  - [RES-STA-050] A league that never chose keeps every round's, and the opening classification.
+  - [RES-STA-051] It belongs to the league and not to a season: it may be changed at any time while the module is on, with no season or in Pending completion too.
+  - [RES-STA-052] It shall be acknowledged at once, its reply updated with the outcome, and be recorded like any setting of the league. A value already held changes nothing and says so.
+
+#### Only the latest
+- [RES-STA-053] The standings of a round, once posted, replace those of every earlier round of the division, and the first round's replace the opening classification.
+- [RES-STA-054] The latest is the last raced round of the division, in the order of the rounds. A round reviewed after a later one counts in the latest's standings all the same.
+  - [RES-STA-055] Wherever this document has the standings of several rounds posted again, those of the latest raced round alone are posted.
+  - [RES-STA-056] Where that round's results are withdrawn, the standings of the raced round before it go back up. Where none is left, the channel stays empty until the next is raced.
+- [RES-STA-057] The final classification is posted beside the last round's standings, and nothing removes it. The results are untouched: every round's stay posted.
+
+#### Changing the setting
+- [RES-STA-058] A change shall act at once on the standings channel of every division of the live season, one called off included, each by a job of its own, and the reply shall say so. Where there is no live season it acts on none.
+  - [RES-STA-059] Where the jobs could not be asked for, the setting stays, and the reply shall say that the channels were not changed and name the command that does it: "results standings sync" or, in Pending completion, amending the round again.
+- [RES-STA-060] To "Only the latest", the latest raced round's standings are posted afresh, and those of every earlier round, and the opening classification, are then deleted. The final classification stays.
+- [RES-STA-061] To "Every round", the standings of every raced round are posted afresh, in the order of the rounds, each old message deleted after its new one. The opening classification is not brought back.
+- [RES-STA-062] A division with nothing raced, or with no standings channel, is left as it stands.
+- [RES-STA-063] A division with an amendment open is left to the amendment's rebuild, which applies the setting. The log channel shall say so, and that "results standings sync" applies it once the amendment ends.
+- [RES-STA-064] A job reached once the module is off, the setting has been switched again or its division is gone shall be dropped, the log channel saying why.
+- [RES-STA-065] A standings channel that is gone, or that the bot cannot post in, stops the queue until the league puts it right and presses Retry.
+
+### When something is cancelled
+- [RES-STA-066] Where a round, a division or a season is cancelled, or a round ends cancelled for every session being entered as not held, the standings of the latest raced round of each division told shall be posted again, as a picture or as text, a cancelled round being shown cancelled in the picture.
+  - [RES-STA-067] It is posted only while the module is on, and only where that round's standings were posted before.
+  - [RES-STA-068] It is made at once with the cancellation, after the division's results note where that is posted at once, and never waits for a note that waits for the round's moment.
+- [RES-STA-069] Where no round of the division is raced, its opening classification shall be posted again instead, where one stands, listing the drivers seated when it is posted.
+- [RES-STA-070] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
+  - [RES-STA-071] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
+  - [RES-STA-072] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
