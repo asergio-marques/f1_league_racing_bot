@@ -386,7 +386,7 @@
 ### Lapsing
 - [SGN-END-009] A driver in Pending Signup Completion or Pending Driver Correction who does not answer within 24 hours shall have their signup ended.
   - [SGN-END-010] The 24 hours run from when the bot shows the question, for every question, the preferred teams a correction goes on to included. A signup whose question could not be posted does not lapse while that question waits to be. Where the question is discarded instead, they run from the discard.
-  - [SGN-END-011] An answer typed before they ran out counts, though it is saved after.
+  - [SGN-END-011] An answer typed before they ran out counts, though it is saved after. Where such an answer is refused once they have run out, the signup shall end then.
   - [SGN-END-012] A correction that lapses ends the whole signup, though it had once been complete.
 
 ### "signup cancel"
