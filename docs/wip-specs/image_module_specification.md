@@ -380,7 +380,7 @@
   - [IMG-TPL-046] Where a collection stands within a member of another and that member's own setting bounds it, as the seats of a team bound its cars, the members declared are the most that can be drawn. Those beyond the member's setting shall be removed, and nothing reported.
 - [IMG-TPL-047] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it.
   - [IMG-TPL-048] That shall be only while the output is on and its template can be used. Each line of a pasted list of drivers shall be measured as a single command is, and a pasted list of rounds as a whole.
-- [IMG-TPL-049] The placements review can measure the rounds of the attendance sheet and the sessions of the check-in call only against the greatest number any division or round holds. Too small a template of theirs shall be a warning.
+- [IMG-TPL-049] The placements review shall measure the template of every output that is on against each division of the season that is not cancelled. One with too few teams, seats, reserves, rows, rounds or sessions shall withhold the confirmation, naming the division and the template, how many it needs and how many the template draws, and saying to enlarge the template or switch the output off.
 - [IMG-TPL-050] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
 - [IMG-TPL-051] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
 
@@ -683,7 +683,7 @@
 
 ### Too many rounds
 - [IMG-CAL-013] Adding a round, alone or in a list, that would give a division more rounds than the calendar template draws shall be refused as IMG-TPL-047 has it, the reply saying to enlarge the template or to switch the calendar output off.
-- [IMG-CAL-014] At the placements review a template that draws fewer rounds than the longest calendar of the season shall be a warning, naming that division.
+- [IMG-CAL-014] At the placements review the rounds of the template are measured as IMG-TPL-049 has it.
 - [IMG-CAL-015] A calendar with more rounds than the template draws shall not be drawn.
 
 ### When it is posted
@@ -1008,7 +1008,7 @@
 - [IMG-STA-048] More drivers in a team's cars in one session than the template has cars is a fault, naming the team's row, the round and the car.
 - [IMG-STA-049] Rows, rounds and cars the template has beyond the data shall be removed with every cell of theirs, and nothing reported. So shall a car beyond the seats of its team.
 - [IMG-STA-050] A command placing a driver in a division, in any team but the reserve team, past the rows of the drivers' template, shall be refused as IMG-TPL-047 has it.
-- [IMG-STA-051] The placements review shall measure the rows of both templates against the season, and their round columns against its longest calendar.
+- [IMG-STA-051] At the placements review the rows and the round columns of both templates are measured as IMG-TPL-049 has it.
   - [IMG-STA-052] It shall name the drivers' template and the constructors' template apart.
 
 ### When they are posted
@@ -1109,7 +1109,7 @@
 - [IMG-ATT-019] Rows and rounds beyond the data shall be removed with every cell of theirs, and nothing reported.
 - [IMG-ATT-020] A sheet for a division with no driver cannot be drawn, and is a fault.
 - [IMG-ATT-021] A command placing a driver in a division, in any team but the reserve team, past the rows of the template, shall be refused as IMG-TPL-047 has it.
-- [IMG-ATT-022] At the placements review a template with fewer round columns than the longest calendar of the season shall be a warning.
+- [IMG-ATT-022] At the placements review the round columns of the template are measured as IMG-TPL-049 has it.
 
 ### When it is posted
 - [IMG-ATT-023] The sheet of a division shall be posted, in place of the one before, when:
@@ -1184,7 +1184,7 @@
   - [IMG-CHK-008] Where it cannot be read the picture shall be drawn without it, and the log channel shall say so.
 - [IMG-CHK-009] A template that draws a card or a plate round the country, the flag or the map should put it in that field's group, IMG-TPL-033, so that it leaves with them.
 - [IMG-CHK-010] More sessions than the template has places for is a fault, naming those left out. Places beyond them shall be removed.
-- [IMG-CHK-011] At the placements review a template with fewer sessions than the round of the season with the most shall be a warning.
+- [IMG-CHK-011] At the placements review the sessions of the template are measured as IMG-TPL-049 has it, against the round of the season with the most.
 
 ### When it is drawn
 - [IMG-CHK-012] It shall be drawn once, when the call is posted: when its notice falls due, when test mode advances to it, or when the bot starts after its time has passed.
