@@ -82,7 +82,7 @@ lost and the earlier results stand. The closing line records the lapse, naming w
 (``started_by_named``, worked out when the request was made) and the round (``round_label``).
 Where the submission channel is gone (``channel_gone``) there is nowhere to take the button down,
 to post the notice or to put the prompt: the notice completes posting nothing, nothing else is
-opened, and the flag still comes down and the lapse is still recorded [RES-RST-008].
+opened, and the flag still comes down and the lapse is still recorded [RES-RST-009].
 
 **Two more kinds put a review back after a restart, as the bot.** `results.appeals.open` posts a
 round's appeals prompt again, replacing the old one once the new one stands, and deleting after

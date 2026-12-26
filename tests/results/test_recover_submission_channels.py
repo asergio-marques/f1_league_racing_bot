@@ -626,7 +626,7 @@ async def test_a_failing_appeals_re_post_does_not_stop_the_start_up(tmp_path):
 # channel 702 and resubmitting), because the abandon is the review opening's own jobs: the
 # restart asks one change, `results.review.open` returning from a restart, whose jobs take the
 # flag down and the drafts away (`abandon_resubmission`), take the Cancel button down
-# (`take_down_cancel`) and post the restart notice (`post_restart_notice`) — [RES-RST-006].
+# (`take_down_cancel`) and post the restart notice (`post_restart_notice`) — [RES-RST-007].
 
 STARTER = 4242
 ANNOUNCEMENT = 6100
@@ -794,7 +794,7 @@ async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_
     to post the notice or take down the Cancel button, but the round must not stay stuck as
     resubmitting: the review opening's restart notice completes posting nothing, the flag comes
     down, the round's results stay, and the one lapse line naming Alex is written as it would be
-    with the channel there [RES-RST-008]."""
+    with the channel there [RES-RST-009]."""
     from tests.results.test_review_open_change import SUBMISSION_CHANNEL
 
     league = await _resubmitting_league(tmp_path, started_by=STARTER)

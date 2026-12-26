@@ -219,8 +219,8 @@ no longer held would be a second place that refuses a press, which the fallback 
 out.
 
 The drafts are rows, and outlive a restart, but a restart ends the work that held them: a
-resubmission cut short is ended by the review's opening [RES-RST-006], and an amendment open at the
-restart is lapsed [RES-RST-010], each clearing its drafts in its own save.
+resubmission cut short is ended by the review's opening [RES-RST-007], and an amendment open at the
+restart is lapsed [RES-RST-011], each clearing its drafts in its own save.
 
 ---
 
@@ -1089,7 +1089,7 @@ cannot be read is left off its picture, an optional field not being worth a fail
 `CATCH_ALLS_ALLOWED` names them with the three picture fallbacks.
 
 **What a restart does to interrupted work** (the core specification's "When the bot stops", and the
-results specification, say what a league sees [RES-RST-001, RES-RST-004, RES-RST-010]):
+results specification, say what a league sees [RES-RST-001, RES-RST-004, RES-RST-011]):
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that
   saved finishes its posts, every verdict announced once; **a stopped job** stays stopped;

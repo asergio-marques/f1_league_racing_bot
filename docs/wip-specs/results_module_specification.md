@@ -917,15 +917,16 @@
 - [RES-RST-002] A first submission part-way through its sessions shall be cleared, its channel deleted and a fresh one opened, and the league told in the log channel to give every session again.
   - [RES-RST-003] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on in its own channel, its sessions kept.
 - [RES-RST-004] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
-  - [RES-RST-005] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
-- [RES-RST-006] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
-  - [RES-RST-007] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
-  - [RES-RST-008] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
-- [RES-RST-009] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
-- [RES-RST-010] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
-  - [RES-RST-011] One with a paste or a choice of configuration in hand goes on.
-  - [RES-RST-012] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
-- [RES-RST-013] What else is picked up is set out in the core specification's "When the bot stops".
+  - [RES-RST-005] The prompt shall say that the bot restarted, that anything staged before it was lost and is to be staged again, and that the log channel lists what was staged. It shall say so whether or not anything was staged, and keep saying so as items are staged and removed.
+  - [RES-RST-006] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
+- [RES-RST-007] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
+  - [RES-RST-008] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
+  - [RES-RST-009] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
+- [RES-RST-010] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
+- [RES-RST-011] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
+  - [RES-RST-012] One with a paste or a choice of configuration in hand goes on.
+  - [RES-RST-013] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
+- [RES-RST-014] What else is picked up is set out in the core specification's "When the bot stops".
 
 ## Test mode
 - [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
