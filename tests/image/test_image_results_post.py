@@ -12,6 +12,7 @@ import pytest
 
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.change_queue import in_a_job
+from tests.support.session_posts import record_session_post, session_post
 from tests.support.switches import answer_switch
 
 
@@ -48,11 +49,13 @@ async def _seeded(tmp_path, *, result_status="AWAITING_REPORT_VERDICTS", message
         )
         round_id = cur.lastrowid
         cur = await db.execute(
-            "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "results_message_id) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', ?)",
-            (round_id, division_id, message_id),
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE')",
+            (round_id, division_id),
         )
         session_id = cur.lastrowid
+        if message_id is not None:
+            await record_session_post(db, round_id, division_id, "FEATURE_RACE", message_id)
         await db.commit()
 
     return db_path, SessionResult(
@@ -64,7 +67,6 @@ async def _seeded(tmp_path, *, result_status="AWAITING_REPORT_VERDICTS", message
         config_name=None,
         submitted_by=None,
         submitted_at=None,
-        results_message_id=message_id,
     )
 
 
@@ -246,7 +248,6 @@ async def test_a_posted_graphic_is_returned_with_the_message_it_replaces(tmp_pat
     111, which it leaves standing and the stored id unchanged: the caller's job saves the new id
     and deletes the old message after it. The picture draws the round and the label itself, so
     a heading and label beside it would say it twice."""
-    from leaguebot.framework.db.database import get_connection
     from leaguebot.image.services.aspects import image_results_post
     from leaguebot.results.services.publishing import results_drawing_composer
     from leaguebot.results.services.publishing.results_post_service import produce_session_results
@@ -298,19 +299,12 @@ async def test_a_posted_graphic_is_returned_with_the_message_it_replaces(tmp_pat
     assert content is None
     assert "file" in kwargs
 
-    async with get_connection(db_path) as db:
-        row = await (
-            await db.execute(
-                "SELECT results_message_id FROM session_results WHERE id = ?",
-                (session_result.id,),
-            )
-        ).fetchone()
-    assert row["results_message_id"] == 111
+    recorded = await session_post(db_path, session_result.round_id, "FEATURE_RACE")
+    assert recorded is not None and recorded.message_id == 111
 
 
 async def test_a_failed_render_leaves_the_previous_message_in_place(tmp_path):
     """The league keeps the results it had rather than losing them to a failed rebuild."""
-    from leaguebot.framework.db.database import get_connection
     from leaguebot.image.services.aspects import image_results_post
     from leaguebot.results.services.publishing import results_drawing_composer
     from leaguebot.results.services.publishing.results_post_service import produce_session_results
@@ -345,14 +339,8 @@ async def test_a_failed_render_leaves_the_previous_message_in_place(tmp_path):
     assert len(sent) == 1 and "file" not in sent[0][1]
     assert posted.new == [4242]
     assert [int(i) for i in posted.old] == [111]
-    async with get_connection(db_path) as db:
-        row = await (
-            await db.execute(
-                "SELECT results_message_id FROM session_results WHERE id = ?",
-                (session_result.id,),
-            )
-        ).fetchone()
-    assert row["results_message_id"] == 111
+    recorded = await session_post(db_path, session_result.round_id, "FEATURE_RACE")
+    assert recorded is not None and recorded.message_id == 111
 
 
 # ── Reporting (T041, T042) ────────────────────────────────────────────────
@@ -842,9 +830,9 @@ async def test_the_results_picture_saves_and_deletes_nothing(tmp_path):
 
     db_path, session_result = await _seeded(tmp_path, message_id=111)
     async with get_connection(db_path) as db:
-        await db.execute(
-            "UPDATE session_results SET results_message_ids = '[111, 112, 113]' WHERE id = ?",
-            (session_result.id,),
+        await record_session_post(
+            db, session_result.round_id, session_result.division_id, "FEATURE_RACE", 111,
+            message_ids=[111, 112, 113],
         )
         await db.commit()
 
@@ -876,12 +864,6 @@ async def test_the_results_picture_saves_and_deletes_nothing(tmp_path):
 
     assert posted.drawn is True and posted.new == [4242]
     assert [int(i) for i in posted.old] == [111, 112, 113]
-    async with get_connection(db_path) as db:
-        row = await (
-            await db.execute(
-                "SELECT results_message_id, results_message_ids FROM session_results "
-                "WHERE id = ?",
-                (session_result.id,),
-            )
-        ).fetchone()
-    assert (row["results_message_id"], row["results_message_ids"]) == (111, "[111, 112, 113]")
+    assert await session_post(db_path, session_result.round_id, "FEATURE_RACE") == (
+        111, [111, 112, 113], None,
+    )

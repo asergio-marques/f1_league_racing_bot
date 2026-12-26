@@ -69,6 +69,7 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.review_league import NOW, ReviewLeague, block_queue
+from tests.support.session_posts import session_post
 
 START_KIND = "results.resubmission.start"
 TURN_KIND = "results.resubmission.turn"
@@ -511,12 +512,10 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
     await _type(league, RACE_PASTE)
 
     assert await stopped_job(league.db_path) is None
-    [race] = await _rows(
-        league, "SELECT results_message_id FROM session_results "
-        "WHERE round_id = ? AND session_type = ?", ROUND_ID, RACE_TYPE.value,
-    )
-    amended = race["results_message_id"]
-    assert amended is not None and amended not in earlier
+    race = await session_post(league.db_path, ROUND_ID, RACE_TYPE.value)
+    assert race is not None
+    amended = race.message_id
+    assert amended not in earlier
     content = str(league.channel(RESULTS_CHANNEL).messages[amended].content)
     assert "Provisional Results" in content
     assert "(amended)" not in content

@@ -44,6 +44,7 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
 )
+from tests.support.session_posts import record_session_post
 from tests.support.teams import seed_team_instances
 from tests.support.switches import answer_switch
 
@@ -633,9 +634,11 @@ async def make_db(
         )
         session = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', ?, ?, ?)",
-            (ROUND_ID, DIVISION_ID, config_name, OLD_RESULTS, f"[{OLD_RESULTS}]"),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', ?)",
+            (ROUND_ID, DIVISION_ID, config_name),
+        )
+        await record_session_post(
+            db, ROUND_ID, DIVISION_ID, "FEATURE_RACE", OLD_RESULTS, message_ids=[OLD_RESULTS]
         )
         for position, (profile, driver, points) in enumerate(
             ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,

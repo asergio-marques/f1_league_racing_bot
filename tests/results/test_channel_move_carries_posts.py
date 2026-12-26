@@ -55,6 +55,7 @@ from tests.support.review_league import (
     channel,
     review_league,
 )
+from tests.support.session_posts import record_session_post, session_post
 from tests.support.settings_league import interaction as member_asks
 from tests.support.settings_league import last_said
 from tests.support.switches import answer_switch
@@ -110,9 +111,12 @@ async def _round_4_posted(league: ReviewLeague) -> None:
     async with get_connection(league.db_path) as db:
         session = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', ?, ?)",
-            (LATER_ROUND_ID, DIVISION_ID, OLD_LATER_RESULTS, f"[{OLD_LATER_RESULTS}]"),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await record_session_post(
+            db, LATER_ROUND_ID, DIVISION_ID, "FEATURE_RACE", OLD_LATER_RESULTS,
+            message_ids=[OLD_LATER_RESULTS],
         )
         for position, (profile, driver, points) in enumerate(
             ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
@@ -181,14 +185,10 @@ async def _held(league: ReviewLeague, which: str) -> int | None:
     return None if row[0] is None else int(row[0])
 
 
-async def _results_id(league: ReviewLeague, round_id: int) -> Any:
-    from leaguebot.framework.db.database import get_connection
-
-    async with get_connection(league.db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_id FROM session_results WHERE round_id = ?", (round_id,),
-        )).fetchone()
-    return row["results_message_id"]
+async def _results_id(league: ReviewLeague, round_id: int) -> int:
+    post = await session_post(league.db_path, round_id, "FEATURE_RACE")
+    assert post is not None
+    return post.message_id
 
 
 async def _carries(league: ReviewLeague) -> list[dict[str, Any]]:

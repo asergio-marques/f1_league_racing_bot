@@ -65,6 +65,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.session_posts import record_session_post
 from tests.support.teams import seed_team_instances
 from tests.support.switches import answer_switch
 
@@ -227,10 +228,11 @@ async def _season(db_path: str, *, rounds: int = 1, verdicts: int = 0) -> list[i
             round_ids.append(round_id)
             cur = await db.execute(
                 "INSERT INTO session_results (round_id, division_id, session_type, status, "
-                "config_name, results_message_id) VALUES (?, ?, 'RACE', 'ACTIVE', '100%', ?)",
-                (round_id, division_id, 1000 + index),
+                "config_name) VALUES (?, ?, 'RACE', 'ACTIVE', '100%')",
+                (round_id, division_id),
             )
             race_session_id = cur.lastrowid
+            await record_session_post(db, round_id, division_id, "RACE", 1000 + index)
             await db.execute(
                 "INSERT INTO session_results (round_id, division_id, session_type, status, "
                 "config_name) VALUES (?, ?, 'QUALIFYING', 'ACTIVE', '100%')",

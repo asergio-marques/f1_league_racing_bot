@@ -54,6 +54,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.session_posts import record_session_post, record_session_posts_in
 from tests.support.teams import seed_team_instances
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
@@ -272,10 +273,11 @@ async def _seed(tmp_path, *, rounds=("AWAITING_RESULTS",), stage: str = "ONGOING
 async def _seed_results(db, round_id: int, division_id: int, index: int) -> None:
     cur = await db.execute(
         "INSERT INTO session_results "
-        "(round_id, division_id, session_type, status, config_name, results_message_id) "
-        "VALUES (?, ?, 'RACE', 'ACTIVE', '100%', ?)",
-        (round_id, division_id, 1000 + index),
+        "(round_id, division_id, session_type, status, config_name) "
+        "VALUES (?, ?, 'RACE', 'ACTIVE', '100%')",
+        (round_id, division_id),
     )
+    await record_session_post(db, round_id, division_id, "RACE", 1000 + index)
     cur = await db.execute(
         "INSERT INTO race_session_results "
         "(session_result_id, driver_user_id, team_instance_id, finishing_position) "
@@ -616,9 +618,7 @@ async def _move_the_division_s_channels(db_path: str, division_id: int) -> None:
     went out in (9001 and 9002), then move the division's results channel to 9004 and its
     standings channel to 9005, as `/results channel` does."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "UPDATE session_results SET results_message_channel_id = ?", (RESULTS_CHANNEL_ID,)
-        )
+        await record_session_posts_in(db, division_id, RESULTS_CHANNEL_ID)
         for table in ("round_standings_posts", "classification_posts"):
             await db.execute(
                 f"UPDATE {table} SET standings_message_channel_id = ?, "
@@ -693,12 +693,16 @@ async def test_turning_results_off_deletes_a_session_cancelled_line(tmp_path):
     1500, recorded as that session's results message. Turning results off deletes it with the
     round's other results (results spec :16)."""
     seeded = await _seed(tmp_path)
-    await _set(
-        seeded.db_path,
-        "INSERT INTO session_results (round_id, division_id, session_type, status, "
-        "results_message_id) VALUES (?, ?, 'QUALIFYING', 'CANCELLED', 1500)",
-        (seeded.round_ids[0], seeded.division_id),
-    )
+    async with get_connection(seeded.db_path) as db:
+        await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'QUALIFYING', 'CANCELLED')",
+            (seeded.round_ids[0], seeded.division_id),
+        )
+        await record_session_post(
+            db, seeded.round_ids[0], seeded.division_id, "QUALIFYING", 1500
+        )
+        await db.commit()
     bot = _league(seeded.db_path)
     await _confirm(bot)
     await run_queue(bot)

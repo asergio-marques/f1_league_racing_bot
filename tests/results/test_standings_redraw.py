@@ -36,6 +36,7 @@ from tests.support.review_league import (
     ReviewLeague,
     review_league,
 )
+from tests.support.session_posts import forget_session_posts
 from tests.support.switches import answer_switch
 
 #: Round 4's old standings, standing where a test posts them.
@@ -68,6 +69,9 @@ async def _write(league: ReviewLeague, sql: str, *args: Any) -> None:
 async def _nothing_raced(league: ReviewLeague) -> None:
     """No round of Pro is raced: round 3 is yet to run like round 4, with no results and no
     standings, posted or stored. Liam and Marco hold Pro's two seats, in Team 3001."""
+    async with get_connection(league.db_path) as db:
+        await forget_session_posts(db)
+        await db.commit()
     for table in ("race_session_results", "session_results", "round_standings_posts",
                   "driver_standings_snapshots"):
         await _write(league, f"DELETE FROM {table}")  # noqa: S608
