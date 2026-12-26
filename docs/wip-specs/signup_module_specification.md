@@ -533,8 +533,11 @@
 - [SGN-LOG-027] An ending the bot makes itself — the 24 hours lapsing, a signup channel gone, a driver leaving the server — is no person's decision and writes none.
 
 ## When the bot restarts
+- [SGN-RST-001] A signup under way shall carry on after the bot stops and starts again: the wizard stands at the question it stood at, and the buttons already posted still work. The driver is told nothing of it.
+- [SGN-RST-002] An answer typed while the bot was stopped is not read, then or later, and does not count as given. The driver's 24 hours run on meanwhile.
 - [SGN-RST-003] A signup whose 24 hours ran out while the bot was stopped shall be ended when it starts.
 - [SGN-RST-004] Every driver in Awaiting Correction Parameter shall be returned to Pending Admin Approval, whatever remains of the five minutes, as set out under Corrections.
+  - [SGN-RST-005] A choice pressed in time, and still waiting on the queue as the bot stopped, shall count all the same.
 - [SGN-RST-006] A signup whose channel was deleted while the bot was stopped shall be ended, as set out under A signup channel deleted or gone.
 - [SGN-RST-007] A reason a league manager had still to type is no longer waited for, and nothing is recorded of it. The manager presses the button again.
 - [SGN-RST-008] A "signup close" confirmation left open shall be recorded as lapsed.
