@@ -290,6 +290,7 @@ async def test_a_season_is_completed_in_place(tmp_path):
     service = SeasonService(db_path)
 
     async with get_connection(db_path) as db:
+        await db.execute("UPDATE seasons SET stage = 'PENDING_COMPLETION' WHERE id = 1")
         await complete_season_on(db, 1)
         await db.commit()
 

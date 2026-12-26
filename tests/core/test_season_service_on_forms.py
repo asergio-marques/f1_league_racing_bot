@@ -20,6 +20,12 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.round import Round, RoundFormat, RoundStatus
+from leaguebot.core.models.season import (
+    ONGOING_STAGES,
+    InvalidStageTransition,
+    SeasonStage,
+    status_of_stage,
+)
 from leaguebot.core.models.session import SESSIONS_BY_FORMAT
 
 SERVER_ID = 10439
@@ -430,9 +436,12 @@ ACTOR_NAME = "Race Director"
 END_NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 
 
-async def _end_seed(db_path, *, season_status="ACTIVE", divisions=(("Div A", "ACTIVE"),)):
-    """One season of *season_status* with *divisions*, each (name, status) holding two rounds
-    not yet run. Returns (season_id, {name: (division_id, [round_ids])})."""
+async def _end_seed(
+    db_path, *, season_status="ACTIVE", stage=None, divisions=(("Div A", "ACTIVE"),)
+):
+    """One season of *season_status*, at *stage* or the one the status defaults to, with
+    *divisions*, each (name, status) holding two rounds not yet run. Returns
+    (season_id, {name: (division_id, [round_ids])})."""
     await run_migrations(db_path)
     built: dict[str, tuple[int, list[int]]] = {}
     async with get_connection(db_path) as db:
@@ -445,8 +454,9 @@ async def _end_seed(db_path, *, season_status="ACTIVE", divisions=(("Div A", "AC
         # A season set up has no number yet: it takes one when its placements are confirmed.
         number = 0 if season_status == "SETUP" else 1
         cur = await db.execute(
-            "INSERT INTO seasons (start_date, status, season_number) VALUES ('2026-01-01', ?, ?)",
-            (season_status, number),
+            "INSERT INTO seasons (start_date, status, season_number, stage) "
+            "VALUES ('2026-01-01', ?, ?, ?)",
+            (season_status, number, stage),
         )
         season_id = cur.lastrowid
         for tier, (name, status) in enumerate(divisions, start=1):
@@ -478,6 +488,10 @@ async def _season_status(db, season_id):
     return (await _one(db, "SELECT status FROM seasons WHERE id = ?", season_id))["status"]
 
 
+async def _season_stage(db, season_id):
+    return (await _one(db, "SELECT stage FROM seasons WHERE id = ?", season_id))["stage"]
+
+
 async def _statuses(db, table, ids):
     marks = ",".join("?" * len(ids))
     cur = await db.execute(f"SELECT id, status FROM {table} WHERE id IN ({marks})", ids)
@@ -493,25 +507,33 @@ async def test_a_season_is_completed_on_the_save_handed(tmp_path) -> None:
     from leaguebot.core.services.seasons.season_service import complete_season_on
 
     db_path = str(tmp_path / "bot.db")
-    season_id, _ = await _end_seed(db_path)
+    season_id, _ = await _end_seed(db_path, stage="PENDING_COMPLETION")
 
     async with get_connection(db_path) as db:
-        assert await complete_season_on(db, season_id) is True
+        await complete_season_on(db, season_id)
         assert await _season_status(db, season_id) == "COMPLETED"
+        assert await _season_stage(db, season_id) == "COMPLETED"
         await db.rollback()
         assert await _season_status(db, season_id) == "ACTIVE"
 
 
-@pytest.mark.parametrize("status", ["COMPLETED", "CANCELLED"])
-async def test_a_season_no_longer_active_is_left_and_gives_false(tmp_path, status) -> None:
+@pytest.mark.parametrize(
+    "stage", sorted(set(SeasonStage) - {SeasonStage.PENDING_COMPLETION}), ids=lambda s: s.value
+)
+async def test_a_season_not_pending_completion_is_not_completed(tmp_path, stage) -> None:
+    """Completed is reached only from Pending completion. From any other stage the write raises,
+    so that the save holding it is undone, and the season is left where it stood."""
     from leaguebot.core.services.seasons.season_service import complete_season_on
 
     db_path = str(tmp_path / "bot.db")
-    season_id, _ = await _end_seed(db_path, season_status=status)
+    status = status_of_stage(stage).value
+    season_id, _ = await _end_seed(db_path, season_status=status, stage=stage.value)
 
     async with get_connection(db_path) as db:
-        assert await complete_season_on(db, season_id) is False
+        with pytest.raises(InvalidStageTransition):
+            await complete_season_on(db, season_id)
         assert await _season_status(db, season_id) == status
+        assert await _season_stage(db, season_id) == stage.value
 
 
 ROUNDS_OUTSTANDING = (
@@ -565,20 +587,43 @@ async def test_the_completion_refusal_is_read_on_the_save_handed(tmp_path, case,
 # ---------------------------------------------------------------------------
 
 
-async def test_a_season_is_marked_cancelled_on_the_save_handed_and_nothing_else(tmp_path) -> None:
+@pytest.mark.parametrize("stage", sorted(ONGOING_STAGES), ids=lambda s: s.value)
+async def test_a_season_is_marked_cancelled_on_the_save_handed_and_nothing_else(
+    tmp_path, stage
+) -> None:
     from leaguebot.core.services.seasons.season_service import cancel_season_on
 
     db_path = str(tmp_path / "bot.db")
-    season_id, built = await _end_seed(db_path)
+    season_id, built = await _end_seed(db_path, stage=stage.value)
     division_id, round_ids = built["Div A"]
 
     async with get_connection(db_path) as db:
-        assert await cancel_season_on(db, season_id) is True
+        await cancel_season_on(db, season_id)
         assert await _season_status(db, season_id) == "CANCELLED"
+        assert await _season_stage(db, season_id) == "CANCELLED"
         assert await _statuses(db, "divisions", [division_id]) == {division_id: "ACTIVE"}
         assert await _statuses(db, "rounds", round_ids) == {r: "NOT_RUN" for r in round_ids}
         await db.rollback()
         assert await _season_status(db, season_id) == "ACTIVE"
+
+
+@pytest.mark.parametrize(
+    "stage", sorted(set(SeasonStage) - ONGOING_STAGES), ids=lambda s: s.value
+)
+async def test_a_season_not_ongoing_is_not_marked_cancelled(tmp_path, stage) -> None:
+    """Cancelled is reached only from the three ongoing stages. From any other, Pending completion
+    among them, the write raises and the season is left where it stood."""
+    from leaguebot.core.services.seasons.season_service import cancel_season_on
+
+    db_path = str(tmp_path / "bot.db")
+    status = status_of_stage(stage).value
+    season_id, _ = await _end_seed(db_path, season_status=status, stage=stage.value)
+
+    async with get_connection(db_path) as db:
+        with pytest.raises(InvalidStageTransition):
+            await cancel_season_on(db, season_id)
+        assert await _season_status(db, season_id) == status
+        assert await _season_stage(db, season_id) == stage.value
 
 
 async def test_a_season_s_divisions_are_cancelled_on_the_save_handed_leaving_its_row(

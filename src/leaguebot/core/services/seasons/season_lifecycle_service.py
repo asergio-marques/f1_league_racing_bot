@@ -150,7 +150,15 @@ async def count_unsettled_signups_on(db: aiosqlite.Connection) -> int:
 async def _move_on(
     db: aiosqlite.Connection, season_id: int, current: SeasonStage, target: SeasonStage
 ) -> None:
-    """Write the transition on *db*, conditioned on the stage that was read; commits nothing."""
+    """Write the transition on *db*, conditioned on the stage that was read; commits nothing.
+
+    A move ``ALLOWED_STAGE_TRANSITIONS`` does not permit, or a season no longer in *current*,
+    raises :class:`InvalidStageTransition` and writes nothing.
+    """
+    if target not in ALLOWED_STAGE_TRANSITIONS[current]:
+        raise InvalidStageTransition(
+            f"season {season_id} cannot move from {current.value} to {target.value}"
+        )
     cursor = await db.execute(
         "UPDATE seasons SET status = ?, stage = ? WHERE id = ? AND stage = ?",
         (status_of_stage(target).value, target.value, season_id, current.value),
@@ -177,7 +185,7 @@ async def confirm_configuration_on(
     if row is None or row["stage"] is None:
         raise InvalidStageTransition(f"season {season_id} does not exist")
     current = SeasonStage(row["stage"])
-    if current is not SeasonStage.CONFIGURATION or target not in ALLOWED_STAGE_TRANSITIONS[current]:
+    if current is not SeasonStage.CONFIGURATION:
         raise InvalidStageTransition(
             f"season {season_id} cannot move from {current.value} to {target.value}"
         )
