@@ -280,6 +280,7 @@
 ## Driver portraits
 - [IMG-POR-001] "images use-pfp toggle" shall flip whether the bot obtains drivers' portraits from the pictures of their Discord accounts on the server. By default it does not.
 - [IMG-POR-002] While it does not, no portrait shall be obtained by any means, and those in the folder shall be drawn as they stand.
+  - [IMG-POR-003] Switching it off shall remove none already obtained.
 - [IMG-POR-004] A portrait shall be drawn on the lineup alone.
 
 ### Bringing portraits up to date
@@ -287,15 +288,18 @@
 - [IMG-POR-006] "images use-pfp daily-toggle" shall flip whether the portraits of every driver placed in the season are brought up to date once a day. By default they are not.
 - [IMG-POR-007] Neither shall be used while portraits are not being obtained.
 - [IMG-POR-008] At least one of the two shall be on while portraits are obtained. A command that would leave neither shall be refused, naming the one to switch on first.
+- [IMG-POR-009] Switching any of the three on shall obtain nothing at once. The first portraits come with the next lineup drawn or the next daily update.
 
 ### The hour of the daily update
 - [IMG-POR-010] Switching the daily update on shall open a form asking for the time of day, filled in with the one stored, which is "03:00" until a league names another.
   - [IMG-POR-011] It shall be read as UTC, and the form shall say so.
+  - [IMG-POR-012] It may be typed as "03:00", "3am", "3:30 pm" or "1530" and the like. One that cannot be read shall be refused, with examples, and nothing changed.
 - [IMG-POR-013] The setting shall be saved only once a confirmation given after the form is pressed. Until then nothing changes.
   - [IMG-POR-014] The confirmation is seen by the member who opened it alone, and carries "⏰ Enable daily updates", in green, and "Keep it". It closes in place, with no buttons, saying what became of it:
     - [IMG-POR-015] on "⏰ Enable daily updates", "✅ Confirmed. The outcome follows.";
     - [IMG-POR-016] on "Keep it", "↩️ Kept. Nothing was done from this confirmation."; and
     - [IMG-POR-017] left unanswered, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/images use-pfp daily-toggle` again if it is still needed."
+  - [IMG-POR-018] It shall lapse after two minutes.
   - [IMG-POR-019] It shall be answered by the member who opened it alone. A press by anyone else shall be refused as not theirs and leave it as it stands, and a second answer shall be refused and change nothing.
 - [IMG-POR-020] Whether the module and portraits are on, and the daily update still off, shall be looked at again when the form is sent and when the confirmation is pressed. Where any has changed nothing shall be saved, and the refusal shall say why.
 - [IMG-POR-021] Switching the daily update off shall ask for no time and open no form.
@@ -303,13 +307,18 @@
 - [IMG-POR-023] Where it is switched off but the scheduled update cannot be removed, the league shall be told that the setting is saved and that the update does nothing while it is off.
 
 ### The daily update
+- [IMG-POR-024] The daily update shall cover every driver placed in a division of the season who is on the server, whether or not their placement is confirmed yet.
 - [IMG-POR-025] One due while the bot was stopped shall be skipped and not made late.
+  - [IMG-POR-026] So shall one that starts more than five minutes after its time.
 
 ### Obtaining a portrait
 - [IMG-POR-027] The portrait obtained for a driver shall be the picture they show on the server: the one set for that server where there is one, and that of their account otherwise.
   - [IMG-POR-028] For a driver with neither, none shall be obtained, the picture Discord generates for them being no portrait.
+  - [IMG-POR-029] It shall be trimmed evenly about its middle to the shape of the portrait slots of the league's lineup template, and be square where that template has none or cannot be read.
 - [IMG-POR-030] A portrait the league placed in the folder itself shall never be replaced or removed, and none shall be obtained for its driver.
 - [IMG-POR-031] One already obtained shall be obtained again only where the driver's picture, or the shape of the slots, has changed, or its file is gone.
+- [IMG-POR-032] One obtained shall be removed when an update finds that its driver has taken their picture down, when "driver reassign" replaces the account, and when the driver is deleted at the end of a season.
+- [IMG-POR-033] A lineup shall wait no more than two seconds for portraits. Those that have not arrived by then are left for the next time.
 - [IMG-POR-034] A portrait that cannot be obtained shall not keep the lineup from being drawn. The driver is drawn as if none had been sought, and it is tried again at the next occasion.
 
 <!-- Below: the former text, until every section above is in place. -->
