@@ -529,7 +529,7 @@
 - [SGN-LOG-012] A signup ended by its 24 hours shall be recorded, naming the driver and saying that they may press Sign Up again while signups are open, whether the time ran out as the bot ran or a restart found it passed.
 - [SGN-LOG-013] A withdrawal shall be recorded.
 - [SGN-LOG-014] A signup ended because its channel was gone shall be recorded, naming the driver and the channel, saying that they may press Sign Up again while signups are open, and whether the channel was gone when the review panel was due, was deleted, or was found deleted when the bot restarted.
-- [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in.
+- [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in, given by the name the core specification gives it.
 - [SGN-LOG-016] The line of a rejection, of a request for changes and of a cancellation shall give the reason. That of an approval shall give the nationality it changed.
 - [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned. Nothing shall be written where there was no window to close.
   - [SGN-LOG-028] A close at its close time or at a restart shall name in that line each step that was not done, and where the window itself was not closed shall say that the close is incomplete.
