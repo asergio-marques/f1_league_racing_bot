@@ -1,10 +1,16 @@
 # Attendance module
+- [ATT-MOD-001] The attendance module asks the drivers of a division, before each round, whether they will race it. It places reserves in the seats left open, charges attendance points to those who did not answer or did not race, and moves to Reserve or sacks a driver whose points reach the league's limit.
+- [ATT-MOD-002] Seasons, divisions, rounds, teams, seats, drivers, reserves, the change queue, the log channel and test mode are specified in [the core specification](core_specification.md); results, penalty reviews, amendments and verdicts in [the results module specification](results_module_specification.md); and the pictures a call, a sheet or an announcement may be posted as in [the image module specification](image_module_specification.md). This document cites them and does not restate them.
+- [ATT-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [ATT-MOD-004] The module shall be switched on by "module enable attendance" and switched off by "module disable attendance", each a league admin's command.
 - [ATT-MOD-005] The module shall be off until a league admin first switches it on.
 - [ATT-MOD-006] The module shall not be switched on once the season's placements have been confirmed, until that season ends.
 - [ATT-MOD-007] It shall not be switched on while the results module is off. The refusal shall name the results module.
+- [ATT-MOD-008] Switching on the module when it is already on, and switching it off when it is already off, shall be refused.
+- [ATT-MOD-009] It may be switched off at any time, save while the season is Pending completion, when it shall be refused.
+- [ATT-MOD-010] Each refusal shall be judged when the command is given and again as the change queue carries it out.
 
 ### Switching on
 - [ATT-MOD-011] The first time the module is switched on, it shall start from the default values of [ATT-SET-013]. Every later time it shall find its settings and each division's channels as they were left.
@@ -14,6 +20,12 @@
   - [ATT-MOD-015] one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires shall keep the module off, the reply naming what the bot lacks there.
 
 ### Switching off
+- [ATT-MOD-016] Once the season's placements have been confirmed, switching the module off on its own shall first tell the league admin what it costs, and shall write nothing until it is confirmed:
+  - [ATT-MOD-017] that check-ins stop, and that the calls still posted are withdrawn;
+  - [ATT-MOD-018] that no further attendance points are charged;
+  - [ATT-MOD-019] that pardons staged in an open review are dropped; and
+  - [ATT-MOD-020] that the module cannot be switched on again until the season ends.
+- [ATT-MOD-021] At any other time it shall be carried out without asking.
 - [ATT-MOD-022] Switching off the results module shall switch the attendance module off with it. That module's own specification says what the league is told first and when it is asked to confirm.
   - [ATT-MOD-023] Where attendance is on, the league shall be told that attendance goes with it and what that costs, the check-in calls still posted being replaced by a note among it. Where attendance is already off, nothing shall be said of it.
   - [ATT-MOD-024] The reply shall name both modules as switched off.
@@ -21,16 +33,23 @@
   - [ATT-MOD-026] The season's scheduled work shall stay armed, and shall do nothing while the module is off.
 - [ATT-MOD-027] Switching the module off, on its own or with the results module, shall keep its settings and each division's check-in and attendance channels.
 - [ATT-MOD-028] It shall keep every answer already recorded,
+  - [ATT-MOD-029] and every attendance, attendance point, pardon granted and sanction applied.
 - [ATT-MOD-030] The attendance sheet standing in each division shall not be taken down.
+  - [ATT-MOD-031] The next sheet the division receives, once the module is on again, shall not replace it.
+- [ATT-MOD-032] Pardons staged in a review still open, an amendment's included, shall be dropped, and the review's prompt drawn again without them, the review carrying on.
 
 ### Withdrawing the calls
 - [ATT-MOD-033] Switching the module off, on its own or with the results module, shall withdraw every check-in call standing in the season. The withdrawal is final for the season, since the module cannot be switched on again before it ends.
+  - [ATT-MOD-034] The calls of rounds already raced or called off are withdrawn with the rest.
   - [ATT-MOD-035] Each division with a call standing shall first be told, once, in its check-in channel: that the attendance module has been switched off; that the check-in calls posted there are no longer valid; that there is nothing further to answer this season; and that no further attendance points will be charged.
   - [ATT-MOD-036] That note shall be posted silently, notifying nobody. A division with no call standing shall get none.
   - [ATT-MOD-037] Each call shall then be deleted, with its last notice and its reserve announcement, each from the channel it was posted in.
   - [ATT-MOD-038] A division whose check-in channel is no longer set shall have its calls deleted with no note, the log channel naming the division and the command that sets the channel.
   - [ATT-MOD-039] A deletion Discord refuses shall stop the change queue and be tried again. One a league admin discards shall be named, for deletion by hand.
+  - [ATT-MOD-040] A note Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue. Where a league admin discards it, the calls shall be deleted all the same.
   - [ATT-MOD-041] The reply to the command shall say that the calls still posted will be replaced by a note, where any stands.
+- [ATT-MOD-042] Switching the module off shall withdraw in the same way, with the same note, every call of a completed season still standing. This holds whether or not another season has been started since.
+- [ATT-MOD-043] The notice of a cancelled round still standing shall be deleted at once, with the calls. A division with no more than such a notice standing shall not be told that the module has been switched off.
 
 ## What the module needs of a season
 - [ATT-MOD-044] While the module is on, confirming a season's placements shall be refused where a division has no check-in channel or no attendance channel set.
@@ -46,7 +65,11 @@
 
 ## What the reviews show
 - [ATT-MOD-054] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
+- [ATT-MOD-055] While the module is on, both shall show its three timings, its three penalties and its two limits, saying where the last notice or a limit is off.
 - [ATT-MOD-056] While the module is on, that placements review shall show each division's check-in channel and attendance channel beside its other channels,
+  - [ATT-MOD-057] or that it has none.
+- [ATT-MOD-058] The review of placements made again mid-season shall show none of these.
+- [ATT-MOD-059] The module switched on or off, a setting changed or a division's channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
 
 <!-- Below: the former text, until every section above is in place. -->
 
