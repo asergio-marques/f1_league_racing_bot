@@ -1104,6 +1104,33 @@ async def test_a_refusal_found_when_the_cancellation_runs_updates_the_reply_and_
     assert await _status(league) == "ACTIVE"
 
 
+async def test_a_season_moved_to_pending_completion_is_refused_by_the_end_save_writing_nothing(
+    tmp_path,
+):
+    """The cancellation stands stopped at Pro's calendar, after its first save, and the season is
+    meanwhile moved to Pending completion. Once the calendar goes through, the save recording the
+    end refuses, a season pending completion being completed and never cancelled: no history is
+    written, no driver is returned, and the queue goes on."""
+    league = await ongoing_league(tmp_path)
+    league.channel(PRO_CH.calendar).send_fails = _forbidden()
+    interaction = await _asked(league)
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == ("post_calendar", PRO)
+    await _pending_completion(league)
+
+    league.channel(PRO_CH.calendar).send_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert NOT_ONGOING in reply(interaction)
+    assert CANCELLED not in reply(interaction)
+    season = await league.season()
+    assert (season["status"], season["stage"]) == ("ACTIVE", "PENDING_COMPLETION")
+    assert await _history(league) == []
+    for user_id in (LIAM, MARCO, CONOR):
+        assert await driver_state(league, user_id) == "ASSIGNED"
+
+
 @pytest.mark.parametrize("kind", [SEASON_COMPLETE_KIND, SEASON_ABORT_KIND])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_cancellation_is_refused_at_once_while_another_end_of_the_season_is_in_hand(
