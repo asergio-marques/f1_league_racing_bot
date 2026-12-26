@@ -1,7 +1,7 @@
 """A restart recovers phases at the league's own horizons, not the packaged ones — issue #111.
 
-`weather_module_specification.md` — "The horizons a recovery judges by shall be the league's own
-configured ones, not the packaged ones."
+The weather specification has a restart judge the horizons by the league's own deadlines, not by the
+packaged ones [WTH-RST-003].
 
 Every other path that decides whether a phase is overdue reads `weather_pipeline_config`:
 the confirmation of placements, and `/round amend`'s change on the change queue (`amend_round`

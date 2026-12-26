@@ -516,7 +516,7 @@
 - [ATT-PAR-007] A driver may be given more than one for a round, so that not answering and not racing may both be waived.
   - [ATT-PAR-008] The same kind shall not be given to a driver twice.
 - [ATT-PAR-009] A pardon's kind and a driver's answer shall reach a manager only by these names and by "accepted", "tentative", "declined" and "no answer", never by a code of the bot's own.
-- [ATT-PAR-010] Who may give a pardon to whom, themselves included, is the results module specification's to say.
+- [ATT-PAR-010] Who may give a pardon to whom, themselves included, is the results module specification's to say [RES-REV-004].
 
 ### Giving one
 - [ATT-PAR-011] "Attendance Pardon", on the prompt of a round's penalty review, shall open a form at once, asking for the driver, the kind of pardon and the justification. The appeals review shall offer none.
@@ -577,7 +577,7 @@
 
 ### When it is posted
 - [ATT-SHT-026] Once a round's penalty review is approved, the sheet shall be posted with the updated totals.
-- [ATT-SHT-027] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings.
+- [ATT-SHT-027] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings [RES-REV-096, RES-AMD-077, RES-CHG-058].
   - [ATT-SHT-028] The sanctions come after it, so a sheet that stops the queue holds them back until it is posted or discarded. They are delayed, and never passed over.
   - [ATT-SHT-029] Where a sanction is then applied, the sheet shall be posted again after it, carrying the mark.
 - [ATT-SHT-030] A recalculation shall post the sheet of the division's latest round whose penalties have been approved, and not of the round it was asked for.

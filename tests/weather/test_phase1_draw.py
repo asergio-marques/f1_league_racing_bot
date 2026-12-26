@@ -5,16 +5,14 @@ test files — `test_weather_module_gate.py` (#113) and `test_weather_restart_re
 (#111) — but both exercise only the module gate and the recovery horizon. Neither touches the
 draw itself, which is what this file covers.
 
-`weather_module_specification.md`, Phase 1:
+The weather specification's rules on Phase 1:
 
-- "the bot shall draw the rain probability <Rpc> for the round from a Beta distribution
-  parameterised by the μ and σ of the round's circuit";
-- "The distribution parameters shall be derived as ν = μ(1 − μ)/σ² − 1, α = μν and β = (1 − μ)ν";
-- "The draw shall be clamped to the interval [0, 1] and rounded to two decimal places";
-- "σ shall satisfy 0 < σ < √(μ(1 − μ)). Where it does not ... Phase 1 shall be blocked for that
-  round, and the reason written to the log channel";
-- "Where the round's circuit cannot be resolved, Phase 1 shall likewise be blocked";
-- and, from Generation of weather, "Each phase shall be performed at most once per round."
+- the chance of rain is drawn from a Beta distribution set by the circuit's μ and σ
+  [WTH-DRW-013], with ν = μ(1 − μ)/σ² − 1, α = μν and β = (1 − μ)ν [WTH-DRW-014];
+- the value drawn is held between 0 and 1 and rounded to two decimal places [WTH-DRW-015];
+- Phase 1 is blocked, its reason written to the log channel, where the circuit cannot be found
+  or σ does not satisfy 0 < σ < √(μ(1 − μ)) [WTH-DRW-016];
+- and each phase is drawn at most once for a round [WTH-DRW-004].
 
 **`random.betavariate` is patched rather than seeded**, so the draw is deterministic while the
 derivation of α and β, the clamp and the rounding all still run for real. Patching

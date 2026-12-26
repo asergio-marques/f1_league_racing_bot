@@ -72,7 +72,7 @@ class TrackLapRow(LapRow, Protocol):
 def track_fastest_lap_holder_id(rows: Sequence[TrackLapRow], override: int | None) -> int | None:
     """The picture's holder: who set the fastest lap, whether or not it scored the bonus.
 
-    A retirement counts, as the results spec's posted-results rule has it. A disqualified
+    A retirement counts, as [RES-OUT-005] has it. A disqualified
     driver and a non-starter are passed over for the next fastest, so the posted results never
     name a lap that was struck out. The ``FL:`` override is followed where it names a row that
     remains, and falls through to the lowest lap where it names a passed-over one. A tie goes

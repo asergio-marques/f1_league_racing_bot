@@ -795,7 +795,7 @@ async def produce_cancelled_session_line(
 ) -> PostedTable:
     """Send the line saying a session was cancelled, in the place its table would stand.
 
-    The results channel carries a note to that effect in place of a table (results spec), posted
+    The results channel carries a note to that effect in place of a table [RES-OUT-024], posted
     with the round's Provisional Results and again wherever the round's tables are. Like
     :func:`produce_session_results` it saves and deletes nothing: the line's message is returned
     as *new*, for the caller to record as the session's results message, and what stood before as
@@ -1832,7 +1832,7 @@ def amend_again_line(command: str = AMEND_COMMAND) -> str:
 
 
 #: Why amending the round again is the repost once a season is pending completion: the reason a
-#: restart's amendment line gives (results specification, standings).
+#: restart's amendment line gives [RES-MOD-053].
 PENDING_COMPLETION_REPOST = (
     "every division of this season is done, so the sync commands are closed and the amendment "
     "is what reposts."

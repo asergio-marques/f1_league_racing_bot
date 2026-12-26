@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 async def record_mystery_notice_on(db: aiosqlite.Connection, round_id: int) -> Drawn:
     """Mark the notice of *round_id* given on *db*, committing nothing.
 
-    Nothing is drawn and no line is written (weather specification, FR-008); the flag is the
+    Nothing is drawn and no line is written (weather specification [WTH-MYS-001]); the flag is the
     whole record, written by the save that goes before the notice's post, so a notice Discord
     refuses no longer leaves the flag set with nothing posted behind it.
 

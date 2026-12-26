@@ -499,8 +499,8 @@ async def test_a_missed_mystery_notice_is_asked_for_when_the_bot_starts(
     """Pro's round 3 is a mystery round, and the bot starts after being stopped. Where its Phase 1
     horizon passed while the bot was down, with the notice not yet posted and the race still
     ahead, one forecast change is on the queue, of the notice (phase 0), and none of phases 2 or
-    3; with the notice posted already, or the race run, none (folded defect 5; weather spec :158
-    as amended). Thirty days out, its Phase 1 horizon not yet reached, none either: its notice is
+    3; with the notice posted already, or the race run, none (folded defect 5; weather spec
+    [WTH-RST-001]). Thirty days out, its Phase 1 horizon not yet reached, none either: its notice is
     left to its own timer."""
     from leaguebot.weather.wiring import start_up_steps
 

@@ -19,6 +19,7 @@ from leaguebot.core.models.season import (
     InvalidStageTransition,
     SeasonStage,
     SeasonStatus,
+    stages_leading_to,
     status_of_stage,
 )
 from leaguebot.core.services.seasons.season_service import SeasonService
@@ -75,9 +76,27 @@ def test_season_stage_matches_status():
 
 
 def test_every_stage_names_its_transitions():
-    assert set(ALLOWED_STAGE_TRANSITIONS) == set(SeasonStage)
-    assert ALLOWED_STAGE_TRANSITIONS[SeasonStage.COMPLETED] == frozenset()
-    assert ALLOWED_STAGE_TRANSITIONS[SeasonStage.CANCELLED] == frozenset()
+    """The table is the core specification's list ("The life of a season"), and read backwards it
+    gives the stages a season may be completed or cancelled from."""
+    s = SeasonStage
+    assert ALLOWED_STAGE_TRANSITIONS == {
+        s.CONFIGURATION: {s.WAITING, s.PLACEMENTS},
+        s.WAITING: {s.SIGNUPS},
+        s.SIGNUPS: {s.PLACEMENTS},
+        s.PLACEMENTS: {s.ONGOING},
+        s.ONGOING: {s.ONGOING_SIGNUPS, s.PENDING_COMPLETION, s.CANCELLED},
+        s.ONGOING_SIGNUPS: {
+            s.ONGOING_PLACEMENTS, s.ONGOING, s.PENDING_COMPLETION, s.CANCELLED,
+        },
+        s.ONGOING_PLACEMENTS: {s.ONGOING, s.PENDING_COMPLETION, s.CANCELLED},
+        s.PENDING_COMPLETION: {s.COMPLETED},
+        s.COMPLETED: set(),
+        s.CANCELLED: set(),
+    }
+    assert stages_leading_to(s.COMPLETED) == {s.PENDING_COMPLETION}
+    assert stages_leading_to(s.CANCELLED) == {
+        s.ONGOING, s.ONGOING_SIGNUPS, s.ONGOING_PLACEMENTS,
+    }
 
 
 # ── The migration and its triggers ──────────────────────────────────────────────────
@@ -236,3 +255,32 @@ async def test_confirming_the_configuration_on_from_another_stage_raises_and_wri
 
     if start is not None:
         assert await _row(db_path, season_id) == ("SETUP", start)
+
+
+# ── Every stage function's write ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "current, target",
+    [
+        (SeasonStage.ONGOING, SeasonStage.COMPLETED),
+        (SeasonStage.PENDING_COMPLETION, SeasonStage.CANCELLED),
+        (SeasonStage.PENDING_COMPLETION, SeasonStage.ONGOING),
+        (SeasonStage.WAITING, SeasonStage.PLACEMENTS),
+    ],
+    ids=lambda stage: stage.value,
+)
+async def test_a_move_the_lifecycle_forbids_raises_and_writes_nothing(db_path, current, target):
+    """The season does stand in the stage named, so only the table of permitted moves stops
+    `_move_on`, which every stage function writes through."""
+    from leaguebot.core.services.seasons.season_lifecycle_service import _move_on
+
+    status = status_of_stage(current).value
+    season_id = await _insert(db_path, status, current.value)
+
+    async with get_connection(db_path) as db:
+        with pytest.raises(InvalidStageTransition):
+            await _move_on(db, season_id, current, target)
+        await db.commit()
+
+    assert await _row(db_path, season_id) == (status, current.value)

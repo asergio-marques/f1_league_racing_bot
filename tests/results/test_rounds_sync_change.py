@@ -346,7 +346,7 @@ async def test_a_rounds_sync_s_reply_names_the_session_picture_drawn_with_notice
 async def test_a_rounds_sync_waiting_while_an_amendment_opens_is_refused_when_it_runs(tmp_path):
     """The queue is stopped ahead of the sync; meanwhile an amendment of round 3 opens in
     channel 705. Once the queue moves, the sync is refused in the command's own words, and
-    nothing is posted (results spec :473; core spec :125)."""
+    nothing is posted ([RES-OUT-040]; core specification, "How a change is carried out")."""
     league = await _league(tmp_path)
     holder = await block_queue(league)
     interaction = await _sync(league)
@@ -370,7 +370,7 @@ async def test_a_rounds_sync_waiting_while_the_season_reaches_pending_completion
 ):
     """The queue is stopped ahead of the sync; meanwhile every division finishes, and the season
     reaches Pending completion. Once the queue moves, the sync is refused in the command's own
-    words, and nothing is posted (results spec :576)."""
+    words, and nothing is posted [RES-OUT-040]."""
     from leaguebot.core.utils.season_gate import stage_refusal
 
     league = await _league(tmp_path)

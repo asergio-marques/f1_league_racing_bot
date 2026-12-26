@@ -160,8 +160,7 @@ async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_
     """Round 3 is called off, and results posts its note in Pro's results channel. Results is
     switched off, and Discord refuses to delete the note (403): the queue stops at its removal,
     the note still standing. Admin 77 discards the stopped job: the switch-off's reply says one
-    message could not be removed and links the note, for removal by hand (results spec, line
-    16)."""
+    message could not be removed and links the note, for removal by hand [RES-MOD-032]."""
     league = await ongoing_league(tmp_path)
     await _round_called_off(league)
     await run_queue(league.bot)
