@@ -505,6 +505,32 @@
 - [ATT-PTS-035] The change shall be recorded in the audit and stated in the placement's log line.
   - [ATT-PTS-036] It shall post nothing of its own. The next sheet shows it.
 
+## Pardons
+- [ATT-PAR-001] A pardon waives one of the three penalties a round would charge a driver. The driver shall not be charged that penalty,
+- [ATT-PAR-003] There are three kinds, each judged against the driver's answer and the round's results as they stand:
+- [ATT-PAR-007] A driver may be given more than one for a round, so that not answering and not racing may both be waived.
+- [ATT-PAR-009] A pardon's kind and a driver's answer shall reach a manager only by these names and by "accepted", "tentative", "declined" and "no answer", never by a code of the bot's own.
+
+### Giving one
+- [ATT-PAR-011] "Attendance Pardon", on the prompt of a round's penalty review, shall open a form at once, asking for the driver, the kind of pardon and the justification. The appeals review shall offer none.
+  - [ATT-PAR-012] A round whose check-in holds no records shall open no form. The press shall be refused, saying so, and recorded.
+- [ATT-PAR-013] The driver shall be chosen from a list of the drivers the round's check-in holds a record of, by name and in the order of names, a test driver by their test name.
+  - [ATT-PAR-014] Where there are more than 25, the driver shall be typed instead: an account name, a test driver's test name, or a mention of any account the driver has held.
+  - [ATT-PAR-015] A typed user ID, a name that matches nobody and a name that matches more than one driver shall be refused, the last asking for a mention instead.
+- [ATT-PAR-016] The kind shall be chosen from a list of the three.
+- [ATT-PAR-017] The justification shall be shown only in the log channel.
+  - [ATT-PAR-019] One holding a role mention, "@everyone" or "@here", in any case, an emoji, or Discord markup shall be refused, saying why. A mention of a driver may stand.
+
+### Until the review is approved
+- [ATT-PAR-021] Staged pardons shall be shown with the staged penalties, on the review's prompt and on its approval message. A review that holds nothing but pardons is approved through that message, and approving it grants them.
+- [ATT-PAR-022] Each staged pardon shall carry its own button removing it, until the penalty review is approved.
+- [ATT-PAR-023] Giving the round's results again shall discard the staged pardons with the staged penalties, and the log channel shall name both.
+- [ATT-PAR-024] Once the penalty review is approved, no pardon shall be given for the round, save by amending it.
+
+### Amending a round
+- [ATT-PAR-025] The report stage of an amendment shall show the pardons the round already carries. Each may be kept or removed, changed by removing it and giving another, and further ones may be given, on the same terms, in that stage alone.
+- [ATT-PAR-026] Once the amendment is approved the round shall carry exactly the pardons that stage held. One removed in it shall be removed from the round.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
