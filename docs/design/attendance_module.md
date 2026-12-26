@@ -440,7 +440,7 @@ can be cleared after the setting was made.
 
 **A penalty changed while a season is ongoing recalculates the season** (`penalty_recalculation`;
 the rule is [ATT-SET-025], resting on
-[ATT-SYN-011]). The three penalties are the one `Setting` kind that does more than save its column:
+[ATT-SYN-010]). The three penalties are the one `Setting` kind that does more than save its column:
 the setting's save goes on, on the same connection, to the sync's own per-division save
 (`recalculate_division_on`), once for each division, and plans the sync's own jobs for the roles,
 cards, lineups and sheets, merged so that a division's sheet and lineup are posted once whichever
