@@ -457,6 +457,7 @@
 
 ### The list
 - [SGN-UNS-001] "signup unassigned list" shall list the unsettled signups of the current season: every Unassigned driver, in seeding order, then every driver whose signup awaits review or correction, who holds no seed.
+  - [SGN-UNS-030] A driver whose signup awaits review or correction shall be listed with that signup's answers, here and in the export, whatever earlier signup of theirs was approved.
   - [SGN-UNS-002] It shall answer as text, seen only by the member who ran it.
   - [SGN-UNS-003] For each driver it shall give:
     - [SGN-UNS-004] the seed;
@@ -503,7 +504,7 @@
   - [SGN-DAT-010] The username and display name recorded with it shall stay as they were when the driver's current account changes.
 
 ### Which signup stands for a driver
-- [SGN-DAT-011] Where a driver holds more than one signup to a season, under one account or several, their signup to it is the most recent approved one, or the most recent of all where none was approved.
+- [SGN-DAT-011] Where a driver holds more than one signup to a season, under one account or several, their signup to it is the most recent approved one, or the most recent of all where none was approved. The listing of unsettled signups is the exception, as set out there.
 - [SGN-DAT-012] A signup is approved when a league manager approves it, and ceases to be when the approved driver is turned down.
   - [SGN-DAT-013] That is, by "driver reject" or by a season winding down. A driver who is sacked keeps an approved signup.
 - [SGN-DAT-014] Wherever the bot names a driver from their signup, it shall read their signup to the season concerned, in the graphics of a season and in the notice that a driver has left the server alike.
