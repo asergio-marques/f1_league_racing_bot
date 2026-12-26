@@ -535,7 +535,7 @@ async def refresh_before_render(
 
     *obtain_missing* obtains a portrait for each member who has **none**, whichever update
     trigger the league chose. Only the placements review sets it, through the lineup it draws
-    [IMG-PLR-009]. A member who already has
+    [IMG-PLR-010]. A member who already has
     a portrait is left to the trigger: where the league updates before every render this
     brings them all up to date as any render does, and where it updates daily it touches
     only the missing. ``use_pfp`` still governs: a league not taking portraits from Discord
@@ -607,7 +607,7 @@ async def refresh_before_render(
         # Beneath this lie reads of the database and the directory, either of which can
         # raise. The lineup render would turn that into a drawing refused, and at the
         # placements review a refused drawing withholds the approve button — which the
-        # obtaining of a portrait must never do [IMG-PLR-010].
+        # obtaining of a portrait must never do [IMG-PLR-011].
         log.warning("driver portraits: the pre-render refresh failed", exc_info=True)
         return 0
 

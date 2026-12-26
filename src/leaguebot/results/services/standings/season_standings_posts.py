@@ -492,7 +492,7 @@ async def post_final_standings(
     Drawn against *round_id*, the division's last round that has results, whose classification
     the final standings *are*: the season's last word, restated under its own heading rather than
     recomputed into something the round's own posting would disagree with. **They are posted
-    beside the round's own standings, replacing nothing** [IMG-STA-073]: the
+    beside the round's own standings, replacing nothing** [IMG-STA-074]: the
     text is a new message, never an edit of the round's, and its ids are recorded against the
     division as its final classification (`record_posted`), not on the round's. The standings
     channel is read here, from `division_results_config`, as the posting runs. A division never

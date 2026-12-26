@@ -239,7 +239,7 @@ SAMPLE_RESULTS_TRACK = "British Grand Prix"
 
 
 def build_results_drawing(root, template_key: str, teams):
-    """The fabricated session `/images test results` draws [IMG-RES-048].
+    """The fabricated session `/images test results` draws [IMG-RES-049].
 
     One entry fewer than the rows the template declares, so the rendering of an unused row
     can be judged; exactly one where the template declares a single row, and then no unused
@@ -450,7 +450,7 @@ SAMPLE_SHEET_CANCELLED = 5
 
 
 def build_attendance_drawing(root, teams, *, limits: bool = True):
-    """The fabricated sheet ``/images test attendance`` draws [IMG-ATT-044].
+    """The fabricated sheet ``/images test attendance`` draws [IMG-ATT-045].
 
     One driver fewer than the rows the template declares, so the rendering of an unused row can
     be judged; exactly one where the template declares a single row. Teams are the server's own
@@ -625,7 +625,7 @@ SAMPLE_RSVP_CASES = (
 
 
 def build_rsvp_drawing(root, *, case: str = "sprint"):
-    """The fabricated check-in call ``/images test rsvp`` draws [IMG-CHK-021].
+    """The fabricated check-in call ``/images test rsvp`` draws [IMG-CHK-022].
 
     Five cases, one image each: a sprint round naming four sessions, a normal round naming
     two, a mystery round carrying no track, a round whose track has no image file, and a round
@@ -1227,7 +1227,7 @@ _SESSION_NAMES = {
 
 
 def build_standings_drawing(root, template_key: str, teams):
-    """The fabricated classification `/images test standings` draws [IMG-STA-076].
+    """The fabricated classification `/images test standings` draws [IMG-STA-077].
 
     One entry fewer than the rows the template declares, so the rendering of an unused row can
     be judged; exactly one where the template declares a single row. Teams are the server's own

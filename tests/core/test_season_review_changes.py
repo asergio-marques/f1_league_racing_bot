@@ -1125,7 +1125,7 @@ async def test_the_builder_s_drawing_of_a_review_lineup_obtains_missing_portrait
     builder attaches it. Asked, off the event loop, to draw Pro's lineup for Alex's review, it
     has the image module draw the lineup obtaining each seated driver's
     missing portrait (#407), so the review is not judged on a placeholder the league will not
-    see [IMG-PLR-009]. A mid-season review's
+    see [IMG-PLR-010]. A mid-season review's
     lineup, asked with `include_uncommitted`, is drawn with its uncommitted drivers in it, as
     confirming will post it (#374); a placements review's, without."""
     import asyncio

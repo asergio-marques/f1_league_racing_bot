@@ -322,7 +322,7 @@ off where any fails. It is then one save: the configuration row and every aspect
 flag raised and the audit entry written, so a fault anywhere leaves none of it. Where the kept
 configuration asks for daily portraits, a step after the save arms the daily job and carries the
 success line, so that the save stands whatever the arming does, and what a league is told when it
-fails holds ([IMG-POR-022]; Principle X, rule 2).
+fails holds ([IMG-POR-023]; Principle X, rule 2).
 
 The switch-off is one save, the flag and the audit entry, with the daily job removed in a step after
 it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]; Principle X,
@@ -361,7 +361,7 @@ The handler, `run_daily_refresh` (`driver_portrait_service`), is signed up by th
 the queue's moment. It reads the module's switch as it fires and does nothing while the module is
 off; reads the configuration and does nothing unless portraits and daily updates are on; and judges
 from the moment it is handed, against `MISSED_AFTER`, whether the run was missed, and skips one that
-was ([IMG-POR-025]; core specification, "When the bot stops"). It then works through every driver
+was ([IMG-POR-026]; core specification, "When the bot stops"). It then works through every driver
 assigned in the active season, a placement not yet confirmed included (`active_season_driver_ids`),
 fetching for each one on the server whose portrait is stale or missing, with no time budget, since
 nothing waits on it.
@@ -520,13 +520,13 @@ round confer a point, whether or not the module is on), and its scoring of the c
 chose into each cell and running total (`attendance/services/hooks/preview_sources.py`), and the
 builder joins the two and attaches them as `bot.preview_sources`. A method hands back a worked
 answer, never a stored row or a service of the module's. Image may read the points of the cases it
-is handed, to choose among them and to set the limit it fabricates [IMG-ATT-047]; every cell and
+is handed, to choose among them and to set the limit it fabricates [IMG-ATT-048]; every cell and
 total it draws is the module's own scoring.
 
 The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
 `image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
 `attendance_scored`. Which reserve is drawn, and from which round, is the image specification's
-[IMG-ATT-056] (attendance specification, "Updating attendance sheets"); the code's own choice is the
+[IMG-ATT-057] (attendance specification, "Updating attendance sheets"); the code's own choice is the
 first driver of the Reserve team, and the other reserves, never distributed, are left out.
 
 A league that runs without reserves (`core.md`) has its Reserve team left out by the previews' own
@@ -706,14 +706,15 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   that the word has one place; `resolve_drawing` says it where the seating was read and names no
   seat for the driver. The two aspects draw the team folder's fallback for such a row with no notice
   (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and
-  [IMG-ART-016]). The attendance sheet alone can be handed a row seated under no name, its seating
-  having not been read, and removes that row's badge instead. Each preview deals a row holding no
+  [IMG-ART-016]). Attendance reads the seats before it chooses its rows and posts nothing where they
+  cannot be read, so the sheet's drawing of a row seated under no name, which removes the badge, is a
+  guard no posting reaches. Each preview deals a row holding no
   seat where it has one to deal: the standings preview the driver `fabricate_unseated_driver` picks
   among the racing drivers, handed through `PreviewSources.standings_drawings`, so that a division
-  seating only reserves deals none [IMG-STA-086], and the attendance preview each driver
+  seating only reserves deals none [IMG-STA-087], and the attendance preview each driver
   attendance's rule sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run
   up to the one named, or at the round run before it where that is the division's last
-  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-052].
+  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-053].
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
@@ -732,11 +733,11 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   section, the templates' depth note and the note on aspects not yet in effect, and indents each
   reason beneath its output**, because `/images config view` divides a long reply at its blank lines
   and, within a section too long for one message, between its entries (outputs or templates), as the
-  image specification requires [IMG-REP-042] (`build_configuration_report`,
+  image specification requires [IMG-REP-043] (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
 - **The image section of the two season reviews keeps no blank line among its lines and indents each
   reason beneath its output**, because `/season placements-review` and `/season config-review`
-  divide it between its entries in the same way, as the image specification requires [IMG-REP-042]
+  divide it between its entries in the same way, as the image specification requires [IMG-REP-043]
   (`ImageDrawing.review_section`; `nationality_review_lines`, the one line the section holds while
   the module is off, keeps the same shape).
   `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the

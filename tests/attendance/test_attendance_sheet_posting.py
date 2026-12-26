@@ -1312,7 +1312,7 @@ async def test_the_opening_sheet_and_its_picture_list_drivers_by_team_then_name(
     """Division 1's opening sheet, the images module on: Zane (111) seated in Apex Racing and
     Aaron (222) in Bravo GP, both on nought. The text lists Zane before Aaron, team first, and the
     picture draws its rows in that same order rather than by name (attendance spec, Updating
-    attendance sheets; [IMG-ATT-033])."""
+    attendance sheets; [IMG-ATT-032])."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
