@@ -6351,6 +6351,8 @@ unless explicitly permitted by an active module (see below):
 4. **Interaction channel** (one for the league, configured at bot setup): receives only what
    answers a member who commanded the bot, and only these:
    - a season review, with its pictures and the question it asks;
+   - the notice put in a season review's place, that it expired or was closed because the season
+     changed;
    - the notice that a batch of pictures is being drawn, deleted once they are posted;
    - the outcome of a confirmation of placements, where the member's private reply can no longer
      be updated;
