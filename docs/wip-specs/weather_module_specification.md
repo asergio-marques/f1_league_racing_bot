@@ -223,6 +223,21 @@
 - [WTH-STD-015] Where what is discarded is the whole of a round's clean-up a day after it, before any deletion was tried, it shall be done when the bot next starts.
 - [WTH-STD-016] Every message about a deletion shall name the phase deleted. A mystery round's notice shall be named as the mystery round notice, and an invalidation notice as the invalidation notice, never as a phase.
 
+## Mystery rounds
+- [WTH-MYS-001] No weather shall be drawn for a mystery round: there is no Phase 1, 2 or 3, no chance of rain is calculated, and no calculation is written to the log channel.
+- [WTH-MYS-002] At the Phase 1 horizon the bot shall post, in the division's forecast channel, a fixed notice that the conditions are unknown to all and that the weather will be determined by the game at race time.
+  - [WTH-MYS-003] It shall mention no role and notify nobody.
+  - [WTH-MYS-004] It shall carry no phase's title.
+  - [WTH-MYS-005] Nothing shall be posted at the horizons of Phases 2 and 3.
+- [WTH-MYS-006] Whether a round is a mystery round shall be judged as each phase falls due, by the round's format as it then stands.
+- [WTH-MYS-007] Where an amendment or a re-arming finds the Phase 1 horizon of a mystery round passed and its notice not yet posted, the notice shall be posted at once, while the race is ahead and the module is on. This holds for a round the amendment made a mystery round too.
+- [WTH-MYS-008] A notice already posted shall not be posted again while the round stays a mystery round.
+- [WTH-MYS-009] A notice Discord refused and a league admin discarded shall be dropped for good. No amendment, re-arming or restart shall post it.
+- [WTH-MYS-011] A mystery round may be amended to another format, with a circuit given in the same amendment, whether or not its notice has been posted. The weather of a mystery round is never revealed by amending it.
+  - [WTH-MYS-012] Its notice shall then be deleted, whether the module is on or off.
+  - [WTH-MYS-013] Its phases shall then be given as any other round's are: each whose horizon has passed at once, while the race is ahead, Phase 1 first, and the rest at their horizons.
+  - [WTH-MYS-014] No invalidation notice shall be posted for it, no forecast having been withdrawn, unless one of an earlier amendment still stands, as [WTH-AMD-027] has it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
