@@ -34,7 +34,7 @@ INKSCAPE="C:/Program Files/Inkscape/bin/inkscape.exe"
 
 Every preview takes the name of a division, and the ones drawn for a single round take its number as well. Both are required: there is nothing sensible to draw without them.
 
-**You do need teams for five of the eleven.** `lineup`, `results`, `standings`, `attendance` and `verdict` draw a roster, so the division has to hold teams beyond Reserve. The other six — `calendar`, `rsvp` and the four `weather-*` — draw no team and are happy with a division that has none.
+**You do need teams for five of the twelve.** `lineup`, `results`, `standings`, `attendance` and `verdict` draw a roster, so the division has to hold teams beyond Reserve. The other seven — `calendar`, `rsvp`, `verdict-banner` and the four `weather-*` — draw no team and are happy with a division that has none.
 
 Setting the season up is covered by [the core guide](configuring-the-core-bot.md). You do **not** need drivers seated: where a division has none, the bot invents them for the picture and says so.
 
@@ -403,7 +403,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 
 > **The blanks for one kind of picture all have to be the same shape as each other.** The shape itself is yours to pick — draw every flag blank on a drawing at 2:1 and the bot is content. What it refuses is a drawing where they disagree: twenty-three flag blanks at 2:1 and one square. It names the odd one out, what shape it is, and what shape the rest are. The reason is that you supply one file per country, and it goes into every flag blank there is — so if two blanks differ, that file is stretched in one of them and no artwork of yours could put it right.
 >
-> Two things follow. **The bot does not compare one drawing against another**, so if you change a blank's shape, change it in every drawing that uses it — flags appear on fifteen of the sixteen. And **the bot's own stand-in pictures keep their original shape** (flags 3:2, the rest square), so after you re-shape a kind, anything you have not drawn yourself is stretched, and the bot says so on the graphic. The rule and the sizes are in [main README](../../README.md#image-module).
+> Two things follow. **The bot does not compare one drawing against another**, so if you change a blank's shape, change it in every drawing that uses it — flags appear on fifteen of the sixteen. And **the bot's own stand-in pictures keep their original shape** (flags 3:2, the rest square), so after you re-shape a kind, anything you have not drawn yourself is drawn whole with its edge colour carried across the room left over, and the bot reports it among the notices of the graphic. The rule and the sizes are in [main README](../../README.md#image-module).
 
 > **The weather drawings have a minimum.** Phases 2 and 3 each have two versions — one for sprint weekends, one for everything else — because a sprint weekend has more sessions to show. If a file does not have room for enough sessions, the bot refuses it straight away and tells you how many it needs. Having room to spare is fine; the extra is simply hidden.
 >
@@ -443,13 +443,13 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 >
 > **Only the plate decides the ink.** Neither corner mark does. They sit in a corner and the numbers sit inboard over the plate, so the plate is the only thing you read them against — a fastest lap on a gold plate still takes the gold plate's dark ink, and would be unreadable if it took the mark's.
 >
-> **Don't want one of these marks? Supply an empty picture.** Deleting the file does *not* turn a mark off — these five names are the bot's own, so an absent file just means the bot draws its version, the same way the markers and weather icons work. What does turn one off is a **fully transparent SVG** saved under that name:
+> **Don't want one of these marks? Supply an empty picture.** Deleting the file does *not* turn a mark off — these nine names are the bot's own, so an absent file just means the bot draws its version, the same way the markers and weather icons work. What does turn one off is a **fully transparent SVG** saved under that name:
 >
 > ```svg
 > <svg xmlns="http://www.w3.org/2000/svg" width="128" height="56" viewBox="0 0 128 56"/>
 > ```
 >
-> Put that in `resources/league/markers/race_points.svg` and points finishes stop being marked, while podiums and fastest laps carry on. Do it for all five and nothing is marked at all.
+> Put that in `resources/league/markers/race_points.svg` and points finishes stop being marked, while podiums and fastest laps carry on. Do it for all nine and nothing is marked at all.
 >
 > **To remove the feature outright**, take the `..._background` and `..._fastest_lap` slots out of the drawing file. The grid then draws exactly as it did before any of this existed — which is also why an older drawing of your own keeps working untouched.
 >
@@ -522,7 +522,7 @@ Do it in this order. Turning it on before the colours are set will stop your pic
 <text class="colour-fill-ink">Driver Name</text>
 ```
 
-That states each colour once instead of on every element, and is how the drawings supplied in `resources/league/templates` are built. Either way the file still opens in Inkscape drawing its own colours.
+That states each colour once instead of on every element. No drawing that comes with the bot marks a slot. Either way the file still opens in Inkscape drawing its own colours.
 
 > **Every slot you mark is one you must then set, for every division.** Slotting your whole palette means ten colours per tier before anything posts. Mark what you actually want to vary.
 
@@ -688,6 +688,8 @@ When you switch something on, the bot tells you if it would not work as things s
 
 > **If a picture fails, only that picture fails.** The division falls back to its usual text post and the log channel explains why; other divisions still get their pictures. Nothing is ever held up waiting for a picture — results, penalties, forecasts and standings all happen exactly as they would with the module off, and the picture is drawn afterwards.
 >
+> `/division calendar-sync` is the exception: a calendar it cannot draw is refused with the reason, nothing is posted, and the calendar already there stays.
+>
 > A calendar or lineup that could not be drawn says what puts it right, in its line in the log channel, which names the division and the problem. For a calendar, fix the calendar template, then run `/division calendar-sync` while the season is still being raced. For a lineup, which reads `Lineup posted as text`, fix the lineup template: there is no command that posts a lineup again, so the picture is posted with the next change to the division's drivers. A lineup picture Discord refused gets the same line, with Discord's reason as its problem: there is nothing to fix, and the picture is posted with the next change to the division's drivers. Where the line says the fault is in the bot, nothing in your template is wrong: the detail is in the host's log, and the same step posts the picture once the host has cleared it. Where it says Inkscape is not installed, the host must install it first. What the bot noticed while drawing a lineup — artwork it fell back on, say — is reported once per division in the log channel, headed `Image render notices — lineup — Pro:`, the line opening with the member and the command or change it was written for, whether the lineup was posted or shown by `/team lineup`. A `/team lineup` whose drawing errors gets the bot's usual failure reply rather than the error itself.
 >
 > **A command that draws tells you its notices, with a link to the log message holding them.** `/division calendar-sync`, `/round amend` in a season being raced, the **✅ Approve** button under `/season placements-review`, `/season complete`, the three cancellations, the season reviews, the approval of a round's penalty review, appeals review or amendment and of a points amendment, `/results rounds sync`, `/results standings sync`, `/attendance sync`, `/attendance post-check-in` and a mid-season change of an attendance penalty, which posts the sheets again, end their reply with **⚠️ Image notices**, each picture under its name with a *see them in the log* link and its notices beneath; a picture retried as text keeps the notices of the try that failed. `/team lineup` tells you the same privately, whether or not the lineup is `public`: a channel the drivers read never carries a notice.
@@ -714,7 +716,7 @@ Lists every setting and whether it is usable, and each of the nine outputs as �
 
 > **"The drawing is missing something the bot has to fill in" — but what?** Run the `/images template …` command it names, on the file you already have. That reply is the one place that still names the exact field, because you are looking at that one drawing at the moment you can fix it.
 
-> **It is written for you.** Both this report and `/season placements-review` say what is wrong in terms of your drawings and your folders — you will not find a field id or a layer number in either, and the precise fault goes into the bot's log for whoever runs it. Both do print the folder paths you set yourself, under **Asset directories**, because that is your own configuration read back rather than a diagnostic. The one exception to the rest is naming a drawing file with an `/images template …` command: that reply *does* name the field or the path, because you are looking at that one file at the moment you can fix it.
+> **It is written for you.** Both this report and `/season placements-review` say what is wrong in terms of your drawings and your folders — you will not find a field id in either, and the precise fault goes into the bot's log for whoever runs it. Both do print the folder paths you set yourself, under **Asset directories**, because that is your own configuration read back rather than a diagnostic. The one exception to the rest is naming a drawing file with an `/images template …` command: that reply *does* name the field or the path, because you are looking at that one file at the moment you can fix it.
 
 ```
 /images test calendar        division:<name>
