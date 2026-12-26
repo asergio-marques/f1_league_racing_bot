@@ -934,9 +934,9 @@ At least one optional field must be provided. Amending `scheduled_at` automatica
 
 **A round moved ahead after it started takes its lineup again.** Where its results are not all in, the seats held at the new start count for it, replacing those of the first: a driver seated in between can be entered in its results, and one who lost their seat in between cannot. A driver entered in a session already accepted keeps their place under the team they held then, whatever has become of them since, and so does a driver of a session a restart has cleared since. Until the new start the first lineup stands, and a round whose results are all in before it keeps that lineup. Nothing is posted and the submission channel stays as it is. The job that saves the new lineup cannot be discarded. A bot stopped at the new start takes the lineup when it starts again. Under test mode with weather off, the lineup is taken only when the bot restarts.
 
-> **A move too close to the race for the last notice is refused.** Where a move puts the call's moment in the past, it is refused when the new last-notice moment has also passed, or when the round's last notice has already been posted: drivers cannot be expected to answer a call so late. The reply says why. Where the new last-notice moment has passed, move the round further out, or shorten the last notice; where the last notice has already been posted, only moving the round far enough out that its call is still to come will do. A round with no last notice (set to 0 hours) is judged on its call and deadline alone, and a move that puts the call ahead again is allowed even after the last notice. Changing only the circuit or format, leaving the round's moment, is never refused for this.
+> **A move too close to the race for the last notice is refused.** Where a move puts the call's moment in the past, it is refused when the new last-notice moment has also passed, or when the round's last notice has already been posted: drivers cannot be expected to answer a call so late. The reply says why. Where the new last-notice moment has passed, move the round further out, or shorten the last notice; where the last notice has already been posted, only moving the round far enough out that its call is still to come will do. A round with no last notice (set to 0 hours) is judged on its call and deadline alone, and a move that puts the call ahead again is allowed even after the last notice. Changing only the circuit or format, leaving the round's moment, is never refused for the last notice.
 
-> **Past the check-in deadline, the check-in is settled.** Amend a round whose deadline has gone by and the call is neither reposted nor taken down, and no answer can be changed: the reserves have been distributed against it and reopening it would unsettle a grid already told who is racing. Moving such a round far enough out puts its check-in back in play.
+> **Past the check-in deadline, the check-in is settled.** A round whose deadline has gone by cannot be amended where it stands, its circuit or format included: the amendment is refused, and the answers and the reserves placed on them are left as they are. Moving such a round far enough out is allowed, and puts its check-in back in play.
 
 > **A round cannot be moved into the past**, whatever modules you run. A round's result submission opens at the round's own moment, and one armed in the past would be opened late, at once, and not at the round's moment. Give it a moment still to come. Moving a round *forward*, far enough out that its check-in is not refused (see above), is untouched, and is how you correct a circuit or a format late.
 
@@ -2529,21 +2529,21 @@ Both are required for every division while the attendance module is enabled: app
 > **Each setting below is a change on the queue,** acknowledged at once and updated with the reply it has always given; the rules below are judged again when its turn comes. **Each is recorded with the value it replaced.** A change made with an `/attendance config` command is written to the log channel and to the audit record, each giving the new value and the old. Setting the value a setting already holds changes nothing: the bot says so, writes nothing, and the log channel records that nothing changed.
 
 #### `/attendance config rsvp-notice` — Set the RSVP notice lead time
-*Access: League manager · No active season*
+*Access: League manager · Until the season's placements are confirmed*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `days` | Integer | ✅ | Days before the race to send the first RSVP notice (≥ 1) |
 
 #### `/attendance config rsvp-last-notice` — Set the last RSVP reminder
-*Access: League manager · No active season*
+*Access: League manager · Until the season's placements are confirmed*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `hours` | Integer | ✅ | Hours before the race for the last reminder (`0` to disable) |
 
 #### `/attendance config rsvp-deadline` — Set the RSVP deadline
-*Access: League manager · No active season*
+*Access: League manager · Until the season's placements are confirmed*
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -2579,7 +2579,7 @@ Both are required for every division while the attendance module is enabled: app
 |-----------|------|----------|-------------|
 | `points` | Integer | ✅ | Cumulative attendance-penalty threshold that triggers auto-reserve. Use `0` to disable. |
 
-When a driver's cumulative attendance-penalty total reaches this value they are automatically moved from their current full-time seat to the reserve team of their division — one move, as `/driver move` makes it: their team role is swapped for the Reserve team's and the lineup is posted once. The move is made when a change is approved, and the approval says so beforehand (see the penalty review's warning). A value other than `0` is refused while the Reserve team has no role: *"❌ Cannot set auto-reserve while the Reserve team has no role. Give it one first (`/team modify team:Reserve`)."* **At a division's last round nobody is moved**: a driver with no race left there has nothing to be moved from, and the attendance sheet still marks the limit as reached.
+When a driver's cumulative attendance-penalty total reaches this value they are automatically moved from their current full-time seat to the reserve team of their division — one move, as `/driver move` makes it: their team role is swapped for the Reserve team's and the lineup is posted once. The move is made when a change is approved, and the approval says so beforehand (see the penalty review's warning). A value other than `0` is refused while the Reserve team has no role: *"❌ Cannot set auto-reserve while the Reserve team has no role. Give it one first (`/team modify team:Reserve`)."* **At a division's last round nobody is moved**: a driver with no race left there has nothing to be moved from, and the attendance sheet, where it is drawn as a picture, still marks the limit as reached.
 
 > **Limitation:** Cannot be set to a non-zero value while auto-sack is active. Disable auto-sack first (`/attendance config autosack 0`). The two features are mutually exclusive.
 
@@ -2671,14 +2671,14 @@ For settling a dispute ("I did accept!"). Lists, for each driver who pressed a b
 
 The reply is seen by you alone, in as many messages as the list needs, and nothing is written to the log channel. It answers at once, whether or not the queue is busy.
 
-> **Limitation:** Available only while the season is running, from its placements being confirmed until it is pending completion; a completed season's answers are not looked up. It is refused, with nothing changed, while the attendance module is off, where there is no running season, and where the division or the round is not found. A round whose call was never posted, or was given up, has no answers: the reply says no check-in was recorded for it. A cancelled round's answers are kept and listed.
+> **Limitation:** Available only while the season is running, from its placements being confirmed until it ends, pending completion included; a completed season's answers are not looked up. It is refused, with nothing changed, while the attendance module is off, where there is no running season, and where the division or the round is not found. A round whose call was never posted, or was given up, has no answers: the reply says no check-in was recorded for it. A cancelled round's answers are kept and listed.
 >
 > **Not every press is kept.** A press refused because the driver is not a member of the division, the round is cancelled, the call is closed or the module is off adds nothing, and neither does a press by a driver with no attendance record for the round (placed in the division after the call went out, and not yet answered), who is given none.
 
 #### `/attendance test rsvp` — Bulk-set RSVP statuses
 *Access: League admin · Requires test mode active · Attendance module*
 
-Opens a modal for setting the RSVP status of every test driver in the division's currently open check-in, so a check-in can be driven to a known state without waiting on button presses. The check-in call is redrawn once after the entries are applied, as a job of the queue. It is a tool of [test mode](#test-mode-commands), like the commands there: refused first while test mode is off, then while the attendance module is off. Both are checked again when the form is submitted, with the check-in call it was opened on: if test mode or the module was switched off while the form was open, or the call it was opened on is no longer the division's open one (taken down, posted afresh, or past its deadline with the next call open), nothing is set and you are told why.
+Opens a modal for setting the RSVP status of any driver called to the division's currently open check-in, test drivers and real ones alike, so a check-in can be driven to a known state without waiting on button presses. The check-in call is redrawn once after the entries are applied, as a job of the queue. It is a tool of [test mode](#test-mode-commands), like the commands there: refused first while test mode is off, then while the attendance module is off. Both are checked again when the form is submitted, with the check-in call it was opened on: if test mode or the module was switched off while the form was open, or the call it was opened on is no longer the division's open one (taken down, posted afresh, or past its deadline with the next call open), nothing is set and you are told why.
 
 The form takes one entry per line, `<@driver>, status`, a mention and then *accept*, *tentative* or *decline* (`<@900000001>, accept`). A line that is not a mention (a bare ID among them), names a driver with no profile or no attendance record for the round, or gives a status it cannot read is reported as such and passed over, and the other lines are still applied. The reply lists each applied line as it was typed. The acknowledgement reads *"⏳ Setting 2 test RSVP answer(s) on the check-in call of **Pro**. …"*.
 
