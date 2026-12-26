@@ -897,6 +897,154 @@
   - [IMG-RES-060] the fastest lap held by the second-placed driver.
 - [IMG-RES-061] Both shall hold drivers no phase sanctioned, and points as the results module's rules give them.
 
+## Standings image generation
+- [IMG-STA-001] A standings picture shows one championship of one division after one round. There are two for each round: the drivers' and the constructors'.
+- [IMG-STA-002] They shall stand in place of the textual standings in the division's standings channel, and nowhere else, as two messages, the drivers' first.
+- [IMG-STA-003] Both templates shall hold these fields, <x> being the number of a row and <z> of a round, each from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| classification_label | mandatory | what the standings stand after |
+| race_name | optional | the grand prix name of the round |
+| result_status | mandatory | the stage the round's results stand at |
+| footer_group | optional | the band beneath the rows |
+| row_<x>_group | mandatory | everything of the row |
+| row_<x>_position | mandatory | the position |
+| row_<x>_team_name | mandatory | the name of the team |
+| row_<x>_team_image | mandatory | its image |
+| row_<x>_points | mandatory | the points |
+| row_<x>_gap_to_leader | optional | the points behind the first |
+| row_<x>_previous_position | optional | the position after the round before |
+| row_<x>_position_change_group | optional | the two fields below, removed where the change cannot be told |
+| row_<x>_position_change | optional | the number of places gained or lost |
+| row_<x>_position_change_marker | optional | the mark of its direction |
+| row_<x>_vertical_crop_point | optional | no value: where the picture is cut when the row is the last |
+| round_<z>_group | optional | the heading of the round, and no cell of any row |
+| round_<z>_number | mandatory where the round is declared | the number of the round |
+| round_<z>_flag | optional | the flag of its country |
+| round_<z>_horizontal_crop_point | optional | no value: where the picture is cut when the round is the last |
+| round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-064 has it |
+
+- [IMG-STA-004] The drivers' template shall hold these too:
+| Field | Needed | What it carries |
+|---|---|---|
+| row_<x>_driver_name | mandatory | the name of the driver |
+| row_<x>_driver_flag | optional | the flag of their nationality |
+| row_<x>_round_<z>_group | optional | everything of the round on that row |
+| row_<x>_round_<z>_sprint_qualifying_result, row_<x>_round_<z>_sprint_race_result, row_<x>_round_<z>_feature_qualifying_result, row_<x>_round_<z>_feature_race_result | optional | the driver's result in that session |
+| row_<x>_round_<z>_sprint_race_background, row_<x>_round_<z>_feature_race_background | optional | the mark of a race result, beneath it |
+| row_<x>_round_<z>_sprint_race_fastest_lap, row_<x>_round_<z>_feature_race_fastest_lap | optional | the mark of the fastest lap, above that |
+| row_<x>_round_<z>_sprint_qualifying_mark, row_<x>_round_<z>_feature_qualifying_mark | optional | the mark of a qualifying result, over the race cell of that session |
+
+- [IMG-STA-005] The constructors' template shall hold these too, <w> being the number of a car from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| row_<x>_round_<z>_driver_<w>_group | optional | everything of the car in that round |
+| row_<x>_round_<z>_driver_<w>_name | optional | the name of the driver who drove it |
+| row_<x>_round_<z>_driver_<w>_sprint_qualifying_result, row_<x>_round_<z>_driver_<w>_sprint_race_result, row_<x>_round_<z>_driver_<w>_feature_qualifying_result, row_<x>_round_<z>_driver_<w>_feature_race_result | optional | that driver's result in that session |
+| row_<x>_round_<z>_driver_<w>_sprint_race_background, row_<x>_round_<z>_driver_<w>_feature_race_background | optional | the mark of a race result, beneath it |
+| row_<x>_round_<z>_driver_<w>_sprint_race_fastest_lap, row_<x>_round_<z>_driver_<w>_feature_race_fastest_lap | optional | the mark of the fastest lap, above that |
+| row_<x>_round_<z>_driver_<w>_sprint_qualifying_mark, row_<x>_round_<z>_driver_<w>_feature_qualifying_mark | optional | the mark of a qualifying result, over the race cell of that session |
+
+- [IMG-STA-006] The rounds and their cells may be left out altogether, the picture then showing the standings alone.
+
+### The heading
+- [IMG-STA-008] The label reads "After Round <n>" after a round, "Opening Classification" when the season's placements are confirmed, and "Final Classification" when the season has completed.
+- [IMG-STA-009] The grand prix name shall be empty on the opening and the final classification, and the stage on the opening one alone.
+
+### The rows
+- [IMG-STA-010] The drivers' standings list whom the textual ones list: every driver of the division who is no reserve, with points or without, and a reserve only while "results reserves toggle" is on and they hold points or have been entered in the results of a session, qualifying included.
+- [IMG-STA-011] The constructors' standings list every team of the division but the reserve team, with points or without.
+- [IMG-STA-012] The position is the one the standings recorded, so that where a reserve is not listed the numbers skip theirs.
+- [IMG-STA-013] The team of a driver is the one seating them when the picture is drawn, and the reserve team for a reserve.
+  - [IMG-STA-014] A driver with no seat in the division shall be drawn as "Unseated", with the fallback for a team image and nothing reported.
+- [IMG-STA-015] The gap to the leader is drawn with a minus sign, and is empty for the first row and for any level on points with it.
+- [IMG-STA-016] The previous position and the change are those since the last round of the division that holds standings, a round cancelled or not yet run being passed over.
+  - [IMG-STA-017] The change shall be drawn without a sign, and as "0" where there is none.
+  - [IMG-STA-018] In the first round, and for one the standings before did not hold, both shall be empty and nothing reported.
+  - [IMG-STA-019] Its mark shall show whether the position was gained, lost or kept.
+
+### The rounds
+- [IMG-STA-020] Every round of the division shall have its column, run or not, in the order they are run.
+  - [IMG-STA-021] The cells of a round shall be empty where it is not yet run, is cancelled, or comes after the round the standings stand after. A round is shown cancelled as it stands when the picture is drawn.
+  - [IMG-STA-022] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted, standing for the round.
+- [IMG-STA-023] A cell shall carry the position the driver finished that session in or, where they were not classified, "DNF", "DNS" or "DSQ". It shall be empty where they took no part, or the round has no such session.
+  - [IMG-STA-024] A template that raises one result beside another in one cell should leave room for an outcome beside an outcome, nothing being reported where they overrun.
+- [IMG-STA-025] On the constructors' picture the cells of a round belong to those who drove the team's cars in it:
+  - [IMG-STA-026] a driver seated in the team stands on the car of their seat;
+  - [IMG-STA-027] one who is not stands on the lowest-numbered car left free;
+  - [IMG-STA-029] nobody stands on two cars, nor in two teams; and
+  - [IMG-STA-030] a car nobody drove is removed.
+  - [IMG-STA-031] The name on a car is that of the driver who drove it.
+
+### The marks of a result
+- [IMG-STA-032] A result may be marked by up to three images, each on a field of its own and none in place of another: one beneath it for the race, one above that for the fastest lap, and one for qualifying.
+- [IMG-STA-033] The mark beneath a race result, and the one for qualifying, shall be that of the first of these that holds:
+  - [IMG-STA-034] the driver finished first, second or third; and
+  - [IMG-STA-035] the result earned points.
+  - [IMG-STA-036] Any other result has none.
+  - [IMG-STA-037] Nor has one that was not classified, whatever its position.
+- [IMG-STA-038] The fastest lap is marked where it earned its bonus, and so never where the points give none for it, or the driver finished beyond the place the bonus is given to. It is a matter of races alone.
+- [IMG-STA-039] The mark of a qualifying result is drawn upon the race cell of its session, the qualifying result having no place of its own there.
+- [IMG-STA-040] A sprint and a feature session are marked alike, and a race and a qualifying result by different images.
+- [IMG-STA-041] A field for which there is no mark shall be left as the template drew it.
+- [IMG-STA-042] A league that wants one mark not drawn shall supply a transparent image under its name; one that wants none shall leave the fields out of its template.
+- [IMG-STA-043] The colour of a race result may change with the mark beneath it, and with that mark alone.
+  - [IMG-STA-044] A qualifying result raised beside it takes its colour from the same mark.
+
+### Too much for the template
+- [IMG-STA-046] More drivers or teams than the template has rows is a fault, naming those left out.
+- [IMG-STA-047] More rounds than the template has columns is a fault, naming the rounds.
+- [IMG-STA-048] More drivers in a team's cars in one round than the template has cars is a fault, naming them and the round.
+- [IMG-STA-049] Rows, rounds and cars the template has beyond the data shall be removed with every cell of theirs, and nothing reported. So shall a car beyond the seats of its team.
+- [IMG-STA-050] A command placing a driver in a division, in any team but the reserve team, past the rows of the drivers' template, shall be refused as IMG-TPL-046 has it.
+- [IMG-STA-051] The placements review shall measure the rows of both templates against the season, and their round columns against its longest calendar.
+  - [IMG-STA-052] It shall name the drivers' template and the constructors' template apart.
+
+### When they are posted
+- [IMG-STA-053] The standings of a division shall be posted, in place of those before, when:
+  - [IMG-STA-054] the results of a round are first posted as provisional;
+  - [IMG-STA-055] the penalty phase, or the appeal phase, of a round is closed;
+  - [IMG-STA-056] they are synced by command;
+  - [IMG-STA-057] an amendment of a round is approved, or the season's points are changed, for that round and every one after it.
+- [IMG-STA-058] They shall also be posted again when a round of the division is cancelled, by itself or with the division or the season, and when a round ends cancelled because none of its sessions was held:
+  - [IMG-STA-059] those of the latest round raced, with the cancelled rounds shown so, where they were posted;
+  - [IMG-STA-060] the opening classification, where no round has been raced and one stands; and
+  - [IMG-STA-061] nothing, where the latest round raced had none posted.
+  - [IMG-STA-062] The output being on or off shall decide only whether they are a picture or text.
+  - [IMG-STA-063] Where a league admin discards one it shall be named, the earlier post standing.
+- [IMG-STA-064] The standings of a cancelled round shall not be posted.
+- [IMG-STA-065] Each championship's message shall be kept, replaced and deleted on its own.
+- [IMG-STA-066] A failure of one championship shall not keep the other from being a picture. The text of the one that failed shall carry its championship alone.
+
+### The opening and the final classification
+- [IMG-STA-067] An opening classification shall be posted when the season's placements are first confirmed:
+  - [IMG-STA-068] it lists every driver of the division but its reserves, and every team, on no points, with every round of the calendar and no cell filled;
+  - [IMG-STA-069] its teams are in alphabetical order, and its drivers in that of their team and then of their own name; and
+- [IMG-STA-071] A final classification shall be posted when the season completes, showing the standings after the last round of the division with results. A division that raced no round, or was cancelled, has none.
+- [IMG-STA-072] Where either is posted as text, a line naming the occasion shall head it.
+- [IMG-STA-073] Neither replaces the standings of a round nor is posted again, save the opening one on a cancellation, as IMG-STA-060 has it. Where the channel keeps the latest standings alone, those of the first round replace the opening ones [RES-STA-055].
+- [IMG-STA-074] Neither failing to be drawn or posted shall keep the season's placements from being confirmed, the season from completing, or another division from having its own. One that a league admin discards shall be named by the confirmation or the completion.
+
+### Its preview
+- [IMG-STA-076] "images test standings" shall draw both pictures, as "Final Results", standing after the round named and with the division's whole calendar.
+- [IMG-STA-077] Results shall be invented for every round up to the one named that is not cancelled, and for none after it.
+  - [IMG-STA-078] Each round shall have an order of its own, the same every time the preview is run.
+  - [IMG-STA-079] The fastest lap shall go round by round to different drivers, a winner and one off the podium among them, and never to one disqualified.
+- [IMG-STA-080] The drivers' picture shall hold, as far as the division's drivers and rounds go:
+  - [IMG-STA-081] two drivers level on points, and one with none;
+  - [IMG-STA-082] a reserve with results in the latest round run alone, where they can stand in for a driver;
+  - [IMG-STA-083] a driver who took no part in one round, and others who did not finish, did not start and were disqualified;
+  - [IMG-STA-084] drivers who gained, lost and kept their position, and one the round before did not hold; and
+  - [IMG-STA-085] in a division racing at least three, a driver shown as "Unseated": the one on the fewest points above none who is neither the leader nor level with another.
+  - [IMG-STA-086] Where only reserves are seated, every one shall be listed, with points and no result.
+- [IMG-STA-087] The constructors' picture shall hold, as far as the division's teams and rounds go:
+  - [IMG-STA-088] two teams level on points, one with none, and one with none in one of the rounds;
+  - [IMG-STA-089] teams that gained, lost and kept their position;
+  - [IMG-STA-090] a team one of whose cars a reserve drove in one round; and
+  - [IMG-STA-091] a team one of whose cars nobody drove in one round.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
