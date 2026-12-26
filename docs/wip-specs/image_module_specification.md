@@ -1266,6 +1266,50 @@
   - [IMG-WEA-031] in Phase 2, the three types dealt in turn to the sessions; and
   - [IMG-WEA-032] in Phase 3, as many slots as each session can hold, the five weathers dealt in turn so that each appears.
 
+## Verdicts image generation
+- [IMG-VER-001] A verdict picture shows one decision on one driver: a penalty, a correction on appeal, or an attendance sanction. One template draws all three.
+- [IMG-VER-002] It shall stand in place of the text of that verdict in the division's verdicts channel, and nowhere else. A pardon of attendance is no verdict and has none.
+- [IMG-VER-003] The message shall carry the mention of the driver and nothing more.
+- [IMG-VER-004] The template shall hold these fields:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| round_number | mandatory | the number of the round |
+| race_name | optional | its grand prix name |
+| session_name | mandatory | the session, or "Round" for an attendance sanction |
+| verdict_stage | mandatory | the stage the verdict was given at |
+| verdict_kind | optional | the kind of verdict |
+| driver_name | mandatory | the name of the driver |
+| driver_flag | optional | the flag of their nationality |
+| team_name | optional | the name of the team they drove for |
+| team_image | optional | its image |
+| penalty | mandatory | the sanction |
+| description | mandatory | the description entered |
+| justification | mandatory | the justification entered |
+
+- [IMG-VER-005] The description and the justification should each have a text box, as IMG-TXT-021 has it, sized for the longest the league writes, no limit being set on their length. The sanction may have one too.
+
+### What is drawn
+- [IMG-VER-006] The session is named as on a results picture, IMG-RES-008. That of an attendance sanction reads "Round", and nothing shall be reported.
+- [IMG-VER-007] The stage is "Post-Race Penalty", "Appeal" or "Attendance Sanction".
+- [IMG-VER-008] The kind is "Attendance Sanction" for a sanction, and "Stewards' Verdict" for the others.
+- [IMG-VER-009] The sanction is worded as in the text, and never in the short form of a results picture.
+- [IMG-VER-010] The description and the justification are drawn as they were entered. Where one was not, the words the text puts in its place are drawn.
+- [IMG-VER-011] The team is the one the driver drove for in that session, as IMG-RES-011 has it. An attendance sanction names none, its team name and image being left out and nothing reported.
+
+### When it is posted
+- [IMG-VER-012] Each verdict shall have a picture and a message of its own.
+- [IMG-VER-013] They shall be posted when a penalty review or an appeals review that applied anything is approved, and when an attendance sanction is applied.
+  - [IMG-VER-015] A review that applied nothing announces nothing.
+- [IMG-VER-016] Whether a verdict is drawn shall hold up neither the review nor the sanction. What becomes of one that cannot be posted is for the results specification [RES-VER-010, RES-VER-015], as is the replacing and taking down of those posted [RES-AMD-081, RES-VER-020].
+- [IMG-VER-017] One posted as text for want of its picture shall be recorded in the log channel, naming the season, the division, the round, the session and the driver, with what puts it right:
+
+### Its preview
+- [IMG-VER-020] "images test verdict" shall draw five verdicts of the penalty phase: five seconds added, ten seconds added, three seconds removed, a disqualification and no further action. It shall draw no verdict the bot cannot give, nor one of an appeal or an attendance sanction.
+- [IMG-VER-021] All shall be on one driver of the division, in sessions of the round named.
+- [IMG-VER-022] Their texts shall between them hold one of a single line, one that fills its box, one a little too long for it, one very much too long for it, and one not entered.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
