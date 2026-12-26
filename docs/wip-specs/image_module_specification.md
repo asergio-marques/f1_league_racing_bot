@@ -403,6 +403,39 @@
   - [IMG-TPL-067] Where it has a box, every other field drawn of its round, or of its heading, shall fall within that box, the group and the crop point apart. One with no box is not measured.
   - [IMG-TPL-068] A template that places it otherwise is at fault.
 
+## Text
+- [IMG-TXT-001] **A text shall never be cut.** No picture shortens a value or ends it with dots. It is drawn in full, however small it must be set.
+- [IMG-TXT-002] A text shall be drawn in the capitals and small letters it carries. "text-transform" has no effect.
+
+### The box of a text
+- [IMG-TXT-003] A text may be given a box, the room it must keep within, in either of two ways:
+  - [IMG-TXT-004] by an "inline-size", its width. Its height is then its "max-lines" times its line height, centred on the place the field stands at; or
+  - [IMG-TXT-005] by a "shape-inside" naming a rectangle of the template, which is never drawn itself. Where a field has both, the rectangle is used.
+- [IMG-TXT-006] A field that may hold a value of any length, such as the name of a person, a circuit, a country or a grand prix, a date or a time, should be given one.
+- [IMG-TXT-009] "max-lines" is the number of lines a text may take, whichever way its box is given. Without one, a text in a rectangle may take the lines the rectangle has room for, and any other takes one.
+- [IMG-TXT-010] A text too long for one line shall be broken between words, up to that number of lines. A single word wider than its box shall be broken within itself.
+  - [IMG-TXT-011] The line breaks a person typed shall be kept, blank lines among them, each counting as a line.
+- [IMG-TXT-012] Where it still does not fit, its size shall be reduced, half a pixel at a time, and the text broken again, until it does.
+  - [IMG-TXT-013] Its line height shall be reduced in proportion, so that a rectangle holds more lines of a smaller text.
+  - [IMG-TXT-014] Each field shall be reduced by itself, no other following it.
+  - [IMG-TXT-015] A text set below half the size the template gives shall be reported, naming the field.
+- [IMG-TXT-017] The lines of a text shall be centred on the height of its box, so that one line and two sit alike.
+  - [IMG-TXT-018] Those in a rectangle shall start at its top instead.
+  - [IMG-TXT-019] Each line shall keep the alignment the field declares.
+- [IMG-TXT-020] The bot measures a text against its box and nothing else. A template that gives a field several lines leaves the room for them.
+- [IMG-TXT-021] The box of a text is at fault, and so the template, where:
+  - [IMG-TXT-022] its "shape-inside" names a rectangle the template does not hold;
+  - [IMG-TXT-023] it has no width a text could be set in, or no height and no "max-lines";
+  - [IMG-TXT-024] its "max-lines" is not a whole number above nought;
+  - [IMG-TXT-026] it may take several lines and no line height is set for it.
+
+### Fonts
+- [IMG-TXT-027] A template sets its fonts, by "font-family" on a text or on anything it stands in, the nearest one counting. The bot has no setting for them.
+- [IMG-TXT-028] Where several are named the first the machine carries shall be used, for measuring as for drawing.
+- [IMG-TXT-029] Where the machine carries none, another shall take its place and be reported, naming the field and the font.
+- [IMG-TXT-032] A font the machine carries but cannot read shall keep the picture from being drawn.
+- [IMG-TXT-033] Two machines with different fonts may so draw one picture differently.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
