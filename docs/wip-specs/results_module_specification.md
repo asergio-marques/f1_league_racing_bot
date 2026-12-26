@@ -1,4 +1,59 @@
-# Results and Standings module
+# Results and standings module
+
+## Switching the module on and off
+- [RES-MOD-004] The module shall be switched on by "module enable results" and switched off by "module disable results", each a league admin's command.
+- [RES-MOD-005] It is off by default.
+
+### Switching on
+- [RES-MOD-007] The module shall not be switched on once a season's placements have been confirmed, until that season ends.
+- [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off, as the core specification's "Modules" has it:
+  - [RES-MOD-009] one no longer on the server, or given to another setting meanwhile, shall be named for the league to set again, and the latter cleared from the module; and
+  - [RES-MOD-010] one lacking what the bot needs of it shall keep the module off, the reply naming what it lacks.
+- [RES-MOD-011] Switching it on shall arm the undoing of an amendment left unapproved, so that one whose half-hour passes is put back without waiting for a restart.
+  - [RES-MOD-012] Where that cannot be armed, the module shall stay on and the queue shall not stop. The reply shall say that the check that undoes an amendment left unapproved is not set, and that restarting the bot sets it, and the log channel shall record the failure, naming the kind of fault.
+
+### Switching off
+- [RES-MOD-013] The module may be switched off once the season's placements have been confirmed, so that a league that finds its results unworkable part-way through a championship is not held to it. As the core specification's "Modules" has it, it shall not be switched off in Pending completion.
+- [RES-MOD-014] Switching it off shall switch the attendance module off with it.
+- [RES-MOD-016] Where a season's placements are confirmed, or attendance is on, the league shall first be told what the switching off will destroy and what it will keep, and nothing shall be written until it is confirmed, with "🔌 Disable and delete the results" ("🔌 Disable both" where attendance is on) or "Keep it".
+- [RES-MOD-018] Switching it off shall keep the points configurations, the season's own copy of them, the league's standings setting, and each division's results, standings and verdicts channels.
+- [RES-MOD-020] Switching it off once the season's placements have been confirmed shall destroy that season's results entire:
+  - [RES-MOD-021] every result recorded and every standing worked out from them;
+  - [RES-MOD-022] every results and standings message posted, the opening classification among them, each deleted from the channel it was posted in, even one the division's channel has been changed from since;
+  - [RES-MOD-023] every penalty and appeal verdict announced, and the heading over its round's verdicts with it; and
+    - [RES-MOD-024] The announcement of an automatic attendance sanction shall stay where it is, and so shall a heading that also stands over one.
+  - [RES-MOD-026] every note this module posted that a round or a division was called off, in a results or a standings channel. A season's own note is kept, a season called off being an archive.
+- [RES-MOD-027] An amendment still open shall be ended and its channel deleted, the round it was amending being destroyed with the rest.
+- [RES-MOD-028] Every round of that season awaiting results, report verdicts or appeal verdicts shall be closed as having run without results, so that no round holds its division open and its season uncompletable.
+  - [RES-MOD-029] A round whose moment has not yet come shall be left alone, and is closed by the passing of that moment.
+  - [RES-MOD-030] The rounds shall be closed and the results erased in the same save as the module is switched off, so that a stop at any point leaves the season completable.
+- [RES-MOD-031] A message or a channel Discord refuses to delete shall stop the queue and be tried again, as the core specification's "How a change is carried out" has it.
+  - [RES-MOD-032] Where a league admin discards it, the messages it would have removed, and the submission and amendment channels it would have deleted, shall be named with a link to each, for removal by hand, and not counted as removed.
+  - [RES-MOD-033] Where a job is discarded after the switch-off itself, the league shall be told that the season can still be completed, and that some of its messages may remain for removal by hand.
+  - [RES-MOD-034] Where the switch-off itself is discarded, nothing shall have been changed, and the league shall be told that the module is still on.
+
+## What the module asks of a season
+- [RES-MOD-036] While the module is on, confirming a season's placements shall be refused where:
+  - [RES-MOD-037] a division lacks a results channel, a standings channel or a verdicts channel;
+  - [RES-MOD-038] one of those channels is gone from the server, or lacks what the bot needs of it;
+  - [RES-MOD-039] no points configuration is attached to the season;
+  - [RES-MOD-040] one attached no longer exists in the league's store; or
+  - [RES-MOD-041] the points of one attached are out of order, as set out under The order of the points.
+- [RES-MOD-042] Every item missing or at fault shall be named on its own, with how to put it right, so that a season is never unconfirmable without its league being told why.
+- [RES-MOD-043] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
+- [RES-MOD-044] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
+- [RES-MOD-045] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
+
+## When the commands may be used
+- [RES-MOD-047] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
+  - [RES-MOD-048] The season's points are then settled, and amending the results of a final round is the one correction still open, which reposts of its own accord.
+  - [RES-MOD-049] A completed or cancelled season is an archive and shall never be changed.
+  - [RES-MOD-050] The bot's own posts are not held to this: the latest standings posted again upon a cancellation are posted whatever the stage of the season.
+- [RES-MOD-051] Amending mode shall not be switched on while the season is being set up.
+- [RES-MOD-052] Where a line tells a league manager how to finish a repost, it shall name a command they can use: the two sync commands while the season is being raced, and amending the round again once it is in Pending completion.
+
+<!-- Below: the former text, until every section above is in place. -->
+
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
 - <COMMAND CHANGE> The results and standings module may be disabled via a "module disable" command akin to the weather and signup modules. May only be used by league admins.
 - The results and standings module is disabled by default.
@@ -589,7 +644,6 @@ Committing either review stage, and amending a submitted session, republish the 
 - A channel a division has never been given shall not be reported. Nothing is posted for it and nothing is owed.
 - The revision itself shall go through regardless. The penalties are applied, the corrections stand, the round's state moves on and the championship is recalculated; only the posting is outstanding.
 
-
 ## Standings
 ### Design
 - Standings have two forms: driver standings and team standings. In both, the ranking criteria shall be as follows, in order:
@@ -650,6 +704,5 @@ Committing either review stage, and amending a submitted session, republish the 
 - A driver whose placement is not yet committed shall not appear in any results or standings, and shall accrue nothing from a round run before it is.
 - Every driver holding a committed non-reserve seat of a division shall appear in the driver standings from the outset, on zero points, whether or not they have taken part in a round. Every non-reserve team of the division shall likewise appear in the team standings.
 - If a driver that was assigned only to the reserve team in a given division is then moved to a configurable team, the points they have accrued as a driver will stand all-the-same, and will be reflected on their position on the standings.
-
 
 Name of commands is not mandatory, a better one may be used instead.
