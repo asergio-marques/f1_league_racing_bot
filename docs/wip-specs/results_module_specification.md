@@ -453,17 +453,26 @@
 
 ### The results
 - [RES-OUT-001] Once every session of a round is in, the results of each shall be posted in the division's results channel, one table to a session, in the order the sessions are run.
+  - [RES-OUT-002] A table is posted as a picture or as text, as the image specification has it. What follows describes the text, and what both show.
 - [RES-OUT-003] A qualifying table shows, for each driver, the position, the driver, the team, the tyre, the best lap, the gap, the sanction of each review and the points gained.
 - [RES-OUT-004] A race table shows the position, the driver, the team, the time, the fastest lap, the penalties given in the game, the sanction of each review and the points gained, those of the fastest lap included.
   - [RES-OUT-005] It shall name who set the fastest lap, and the lap, whether or not it earned points, so that a lap set outside the points, in a race that confers none for it, or by a driver who did not finish is still shown. The points alone show whether it earned any.
   - [RES-OUT-006] Where drivers share it and no `FL:` line settles it, the one who earned the points for it is named or, where none did, the one placed higher.
   - [RES-OUT-007] The driver named is the one who holds it. A driver who did not start or was disqualified is passed over, though the `FL:` line names them, the next fastest lap being named in their place. This passes no points on.
 - [RES-OUT-008] Every posting of results or standings shall name a team by its name, never by a mention of its role.
+- [RES-OUT-009] As text, a table names each driver by a mention, which notifies them, and a driver created by test mode by their test name beside it. It notifies nobody else. A picture notifies nobody.
+- [RES-OUT-010] As text, a table is headed by the season, the division, the round and the session, with the state of the results beneath.
+- [RES-OUT-011] A post too long for one message shall be sent as several, divided between two lines.
 
 #### The values shown
+- [RES-OUT-012] A value that does not apply shall read "—".
 - [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap is left empty.
+- [RES-OUT-014] The gap of a qualifying table is worked out from the best laps: to the lap of the driver in 1st position or, where that driver has none, of the first driver holding one. The driver in 1st position, and a driver not classified, show none.
+- [RES-OUT-015] The time of a race table is the winner's total time and, for every other driver, the interval to it; for a lapped driver, "+1 Lap" or "+2 Laps"; and for a driver not classified, their outcome.
+  - [RES-OUT-016] Where the driver in 1st position has no total time, each shows their own.
 - [RES-OUT-017] A time penalty shall be shown in seconds, signed, and as precisely as it was recorded: a whole number with no decimals, "+5s", and any other to three decimals, "+5.500s". It shall never be rounded.
   - [RES-OUT-018] The text and the picture shall show it alike.
+- [RES-OUT-019] A disqualification given in a review shall read "DSQ" in the column of that review, and in that of the appeals where both gave one.
 
 ### The state shown
 - [RES-OUT-020] Every posting of results or standings after a round shall carry the state its results have reached.
@@ -479,6 +488,7 @@
 - [RES-OUT-026] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
 - [RES-OUT-027] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
 - [RES-OUT-028] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
+  - [RES-OUT-029] Where only one of the two standings cannot be drawn or posted as a picture, that one alone shall be posted as text.
 - [RES-OUT-030] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
   - [RES-OUT-031] The league manager whose approval it followed shall be told the same in their reply, in place of a plain success.
 - [RES-OUT-032] A deletion or an edit Discord refuses, save because the message is already gone, shall stop the queue likewise. It shall never be passed over, nor met with a second table beside the old one. Where the message is gone, the replacement is posted afresh.
@@ -488,8 +498,10 @@
 
 ### Posting a division's results again
 - [RES-OUT-036] "results rounds sync" shall post afresh the results of every session of every round of a division, in the order of the rounds, each under the state its round has reached, and delete the messages they replace.
+  - [RES-OUT-037] It is a league manager's.
   - [RES-OUT-038] It shall be acknowledged at once, and the reply updated once done, saying that it synced or naming any table a league admin discarded.
   - [RES-OUT-039] It shall be refused while an amendment of the division is open and once the season is in Pending completion or has ended, and again when its turn comes.
+  - [RES-OUT-040] With no round holding results, it shall post nothing and say so. With no results channel set, or one that is gone, it shall be refused.
 
 ### When something is cancelled
 - [RES-OUT-041] Where a round, a division or a season is cancelled, the bot shall post in the division's results channel that no results will be posted for that round, or no further results for that division or season.
