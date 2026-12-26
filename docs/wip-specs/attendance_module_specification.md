@@ -71,6 +71,10 @@
 - [ATT-MOD-058] The review of placements made again mid-season shall show none of these.
 - [ATT-MOD-059] The module switched on or off, a setting changed or a division's channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
 
+## Concepts
+- [ATT-CON-001] Check-in, or RSVP - The asking of a division's drivers, before a round, whether they will race it, and all that follows from it until the round's check-in is over.
+- [ATT-CON-009] Attendance points - Points charged to a driver for not answering a call, or for not racing a round.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
