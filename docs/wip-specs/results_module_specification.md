@@ -282,6 +282,60 @@
 - [RES-CHG-059] Each driver's sanction shall be a job that stops the queue until it is retried or discarded, and never undoes the approval. One discarded shall be named in the reply and in the approval's `Incomplete` line, with the "attendance sync" command, as the attendance specification describes.
 - [RES-CHG-060] An approval shall not be recorded as a success before the reposting it claims has been done.
 
+## Submitting a round's results
+
+### The submission channel
+- [RES-SUB-001] At the start of every round, the bot shall create a submission channel for the round, in which its results are given.
+- [RES-SUB-003] It shall stand in the category of the interaction channel.
+- [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
+- [RES-SUB-007] The opening shall mention the manager role, and no other role.
+- [RES-SUB-009] The channel is created as a job of the queue when the round's start comes, and its first session asked for in it. A round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue reaches it.
+  - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. Only Retry moves it.
+- [RES-SUB-012] The channel shall be deleted once the round is settled.
+
+### Which sessions are asked for
+- [RES-SUB-013] The sessions of the round shall be asked for one at a time, in the order Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race, each once the one before it is entered.
+  - [RES-SUB-014] A round that is not a sprint round has no Sprint Qualifying and no Sprint Race.
+- [RES-SUB-017] `CANCELLED`, in place of results, shall enter a session as not held.
+
+### Who is heard, and when
+- [RES-SUB-021] A paste shall be marked at once as seen, and answered on its turn on the round's lane. The next session is asked for, or the refusal given, when its turn comes.
+  - [RES-SUB-022] One typed in time counts though its turn waits. While the lane is stopped, the submission waits.
+- [RES-SUB-023] A paste typed while an earlier one waits shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken.
+- [RES-SUB-024] Where a session's results are not valid, the refusal shall be posted in the channel and the session asked for again.
+  - [RES-SUB-025] A refusal too long for one message shall be sent as many as it needs, no mistake being cut between two unless it is longer than a message by itself.
+
+### Choosing the points configuration
+- [RES-SUB-027] Once the results of a session are accepted, the bot shall post a button for each of the season's points configurations, for one to be chosen for that session. The choice is kept with its results.
+  - [RES-SUB-028] Where the season has only one, it shall be chosen without asking, and the choice stated.
+- [RES-SUB-032] The first press shall choose. A later one shall be refused, seen by its presser alone, naming the configuration chosen, and recorded.
+  - [RES-SUB-033] So shall a press made while an earlier one's choice is still being made, saying that the configuration is being chosen.
+- [RES-SUB-034] A choice refused or failed shall leave the buttons standing for another press, save where:
+  - [RES-SUB-035] the session has been entered meanwhile, which closes the message; or
+- [RES-SUB-037] Once a session is entered, however it was, every other message offering its configurations shall close in place, with no buttons: "ℹ️ This choice is closed: the Feature Race of round 3 (Pro) has been entered."
+  - [RES-SUB-038] A press on one that has not closed yet shall be refused, seen by its presser alone, as "ℹ️ The Feature Race of round 3 (Pro) has already been entered. Nothing was changed.", and recorded.
+  - [RES-SUB-039] A press caught by the entry of its session while its choice waited shall close its message, and not offer the buttons again.
+  - [RES-SUB-040] A message that is gone shall be taken as closed. One Discord refuses to close shall stop the round's lane.
+
+### Where the round or its division is held
+- [RES-SUB-041] While an amendment of a round of the division is open, no session shall be entered and no review approved for any other round of it. The refusal shall name the round being amended and its channel, and the submission stays open for another try once the amendment has ended.
+- [RES-SUB-042] A submission closed by a cancellation shall take nothing more. Results or `CANCELLED` typed into it shall be refused and nothing saved.
+  - [RES-SUB-043] A session whose save comes after that of the cancellation shall save nothing, and be answered that the round has been cancelled.
+- [RES-SUB-044] A round may be cancelled while its submission has accepted nothing, as the core specification's "Amending and cancelling a round" sets out. The cancellation then closes the submission and deletes its channel.
+  - [RES-SUB-045] It shall be refused once a session's results, or a session entered as not held, have been accepted.
+
+### Once every session is in
+- [RES-SUB-046] The channel shall be told after the last paste of a first submission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared.
+- [RES-SUB-047] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
+
+#### Every session entered as not held
+- [RES-SUB-048] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded, as the core specification sets out, and be announced as a round called off is.
+  - [RES-SUB-049] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
+- [RES-SUB-051] Where it is a resubmission that enters every session as not held:
+  - [RES-SUB-052] the standings of the round from its earlier submission shall be withdrawn, and their messages deleted;
+  - [RES-SUB-053] its earlier results tables give way to the notes of its sessions; and
+  - [RES-SUB-054] the standings of the later rounds shall be worked out again without it and posted again, each by a job of its own, one a league admin discards being named for deletion or repost by hand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
