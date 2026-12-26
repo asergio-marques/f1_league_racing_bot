@@ -44,6 +44,11 @@
 - [SGN-MOD-035] Opening and closing the window moves the season between its stages, as set out under Opening the window and Closing the window, and as the core specification's "The life of a season" has it.
 - [SGN-MOD-036] With the module off, no signup is made or approved, and drivers are placed as the core specification's "Placement into a division and team" sets out.
 
+## Concepts
+- [SGN-CON-005] Wizard - The run of questions in a driver's signup channel. It stands at the question the driver is to answer, or is **unengaged**, asking nothing. Those are its only states.
+  - [SGN-CON-006] Each driver has a wizard of their own, standing where that driver stands. Any number of drivers may sign up at once, each independently of the others.
+  - [SGN-CON-007] The wizard is unengaged while a signup awaits review or a correction is being chosen, and once the driver becomes Unassigned or Not Signed Up.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
