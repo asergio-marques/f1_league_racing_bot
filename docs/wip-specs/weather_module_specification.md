@@ -233,10 +233,12 @@
 - [WTH-MYS-007] Where an amendment or a re-arming finds the Phase 1 horizon of a mystery round passed and its notice not yet posted, the notice shall be posted at once, while the race is ahead and the module is on. This holds for a round the amendment made a mystery round too.
 - [WTH-MYS-008] A notice already posted shall not be posted again while the round stays a mystery round.
 - [WTH-MYS-009] A notice Discord refused and a league admin discarded shall be dropped for good. No amendment, re-arming or restart shall post it.
+  - [WTH-MYS-010] Where the job discarded is the recording that comes before the post, the notice shall be posted when the bot next starts, while the race is still ahead.
 - [WTH-MYS-011] A mystery round may be amended to another format, with a circuit given in the same amendment, whether or not its notice has been posted. The weather of a mystery round is never revealed by amending it.
   - [WTH-MYS-012] Its notice shall then be deleted, whether the module is on or off.
   - [WTH-MYS-013] Its phases shall then be given as any other round's are: each whose horizon has passed at once, while the race is ahead, Phase 1 first, and the rest at their horizons.
   - [WTH-MYS-014] No invalidation notice shall be posted for it, no forecast having been withdrawn, unless one of an earlier amendment still stands, as [WTH-AMD-027] has it.
+  - [WTH-MYS-015] Where it is later amended back to a mystery round, it is owed its notice again.
 
 <!-- Below: the former text, until every section above is in place. -->
 
