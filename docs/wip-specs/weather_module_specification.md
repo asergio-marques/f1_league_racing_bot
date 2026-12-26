@@ -330,9 +330,9 @@
 - [WTH-LOG-007] Where every slot of a session has the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens.
 - [WTH-LOG-008] It shall carry no database id, the core specification's rule on what a log line shows holding for the whole of it.
 - [WTH-LOG-009] It shall name each session as its forecast does, as [WTH-PST-015] has it, and never by a code of the bot's own.
-- [WTH-LOG-010] A withdrawn draw shall be kept, marked as invalidated, and not erased.
-- [WTH-LOG-011] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
-- [WTH-LOG-012] The log channel's line of an amendment shall name each forecast it withdrew. Where a phase is then drawn afresh, its calculation shall say that it replaces an earlier one because the round was amended.
+- [WTH-LOG-010] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
+- [WTH-LOG-011] The log channel's line of an amendment shall name each forecast it withdrew. Where a phase is then drawn afresh, its calculation shall say that it replaces an earlier one because the round was amended.
+- [WTH-LOG-012] A withdrawn draw shall be kept, marked as invalidated, and not erased.
 
 ### What the commands record
 - [WTH-LOG-013] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
