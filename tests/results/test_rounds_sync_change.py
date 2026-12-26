@@ -50,6 +50,7 @@ from tests.support.review_league import (
     block_queue,
     review_league,
 )
+from tests.support.session_posts import record_session_post, session_post
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
 
@@ -88,9 +89,12 @@ async def _round_4_posted(league: ReviewLeague) -> None:
     async with get_connection(league.db_path) as db:
         session = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', ?, ?)",
-            (LATER_ROUND_ID, DIVISION_ID, OLD_LATER_RESULTS, f"[{OLD_LATER_RESULTS}]"),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await record_session_post(
+            db, LATER_ROUND_ID, DIVISION_ID, "FEATURE_RACE", OLD_LATER_RESULTS,
+            message_ids=[OLD_LATER_RESULTS],
         )
         for position, (profile, driver, points) in enumerate(
             ((LIAM_PROFILE, LIAM, 25), (MARCO_PROFILE, MARCO, 18)), start=1,
@@ -137,14 +141,10 @@ def _outcome(interaction: Any) -> str:
     return _content(edits[-1]) if edits else ""
 
 
-async def _session_ids(league: ReviewLeague, round_id: int = ROUND_ID) -> Any:
-    from leaguebot.framework.db.database import get_connection
-
-    async with get_connection(league.db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_id FROM session_results WHERE round_id = ?", (round_id,),
-        )).fetchone()
-    return row["results_message_id"]
+async def _session_ids(league: ReviewLeague, round_id: int = ROUND_ID) -> int:
+    post = await session_post(league.db_path, round_id, "FEATURE_RACE")
+    assert post is not None
+    return post.message_id
 
 
 def _results_events(league: ReviewLeague) -> list[tuple[str, int]]:
@@ -429,11 +429,16 @@ async def test_a_rounds_sync_replaces_a_session_cancelled_line(tmp_path):
     league = await _league(tmp_path)
     await _write(
         league,
-        "INSERT INTO session_results (round_id, division_id, session_type, status, "
-        "results_message_id, results_message_ids) "
-        "VALUES (?, ?, 'FEATURE_QUALIFYING', 'CANCELLED', ?, ?)",
-        ROUND_ID, DIVISION_ID, OLD_CANCELLED_LINE, f"[{OLD_CANCELLED_LINE}]",
+        "INSERT INTO session_results (round_id, division_id, session_type, status) "
+        "VALUES (?, ?, 'FEATURE_QUALIFYING', 'CANCELLED')",
+        ROUND_ID, DIVISION_ID,
     )
+    async with get_connection(league.db_path) as db:
+        await record_session_post(
+            db, ROUND_ID, DIVISION_ID, "FEATURE_QUALIFYING", OLD_CANCELLED_LINE,
+            message_ids=[OLD_CANCELLED_LINE],
+        )
+        await db.commit()
     league.channel(RESULTS_CHANNEL).seed(
         OLD_CANCELLED_LINE, "🚫 Round 3 — Qualifying (Pro): This session was cancelled.")
 
@@ -443,12 +448,8 @@ async def test_a_rounds_sync_replaces_a_session_cancelled_line(tmp_path):
     assert await stopped_job(league.db_path) is None
     line, _table = league.sent_to(RESULTS_CHANNEL)
     assert "This session was cancelled" in league.channel(RESULTS_CHANNEL).messages[line].content
-    async with get_connection(league.db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_id FROM session_results "
-            "WHERE round_id = ? AND session_type = 'FEATURE_QUALIFYING'", (ROUND_ID,),
-        )).fetchone()
-    assert row["results_message_id"] == line
+    recorded = await session_post(league.db_path, ROUND_ID, "FEATURE_QUALIFYING")
+    assert recorded is not None and recorded.message_id == line
     assert OLD_CANCELLED_LINE in league.deleted_in(RESULTS_CHANNEL)
     assert league.events.index(("send", RESULTS_CHANNEL, line)) < league.events.index(
         ("delete", RESULTS_CHANNEL, OLD_CANCELLED_LINE))

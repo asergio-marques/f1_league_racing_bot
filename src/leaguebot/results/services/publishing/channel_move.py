@@ -164,8 +164,8 @@ def channel_move_change(
         division_id, old = int(payload["division_id"]), int(payload["old_channel_id"])
         if payload["which"] == RESULTS:
             await db.execute(
-                "UPDATE session_results SET results_message_channel_id = ? WHERE division_id = ? "
-                "AND results_message_id IS NOT NULL AND results_message_channel_id IS NULL",
+                "UPDATE session_results_posts SET results_message_channel_id = ? "
+                "WHERE division_id = ? AND results_message_channel_id IS NULL",
                 (old, division_id),
             )
         else:

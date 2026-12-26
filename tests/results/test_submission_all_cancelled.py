@@ -68,6 +68,7 @@ from tests.support.season_league import (
     reply,
     round_id,
 )
+from tests.support.session_posts import record_session_post, session_post
 
 ALL_CANCELLED_KIND = "results.submission.all_cancelled"
 CLOSE_KIND = "results.submission.close_channel"
@@ -130,11 +131,13 @@ async def _cancel_the_race(league: SeasonLeague) -> None:
 
 async def _recorded(league: SeasonLeague) -> dict[str, int | None]:
     """Each of round 3's sessions, by type, with the results message recorded for it."""
-    rows = await league.rows(
-        "SELECT session_type, results_message_id FROM session_results WHERE round_id = ?",
-        ROUND_3,
-    )
-    return {row["session_type"]: row["results_message_id"] for row in rows}
+    recorded: dict[str, int | None] = {}
+    for row in await league.rows(
+        "SELECT session_type FROM session_results WHERE round_id = ?", ROUND_3,
+    ):
+        post = await session_post(league.db_path, ROUND_3, row["session_type"])
+        recorded[row["session_type"]] = None if post is None else post.message_id
+    return recorded
 
 
 async def _round(league: SeasonLeague) -> tuple[str, int]:
@@ -981,7 +984,7 @@ async def test_the_earlier_provisional_tables_come_down_after_each_session_s_not
     race's "This session was cancelled." line is posted and recorded as the race's results
     message, and only then is the earlier table deleted: no table of the first submission is
     left standing beside the notes (owner, check 1; results :412)."""
-    from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _rows, _type
+    from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _type
     from tests.results.test_review_open_change import RESULTS_CHANNEL
 
     league = await _resubmitting(tmp_path, monkeypatch)
@@ -992,11 +995,9 @@ async def test_the_earlier_provisional_tables_come_down_after_each_session_s_not
     await _type(league, "CANCELLED")
 
     assert await stopped_job(league.db_path) is None
-    [race] = await _rows(
-        league, "SELECT results_message_id FROM session_results "
-        "WHERE round_id = ? AND session_type = 'FEATURE_RACE'", REVIEWED_ROUND,
-    )
-    note = race["results_message_id"]
+    race = await session_post(league.db_path, REVIEWED_ROUND, "FEATURE_RACE")
+    assert race is not None
+    note = race.message_id
     assert note not in earlier
     assert "This session was cancelled" in str(league.channel(RESULTS_CHANNEL).messages[note].content)
     for message_id in earlier:
@@ -1021,7 +1022,8 @@ async def test_a_table_the_resubmission_does_not_enter_again_comes_down_from_whe
     then moved to 703, 700 still on the server. Alex types CANCELLED for the qualifying and then
     for the race. When the queue runs, both sessions' "This session was cancelled." lines are
     posted in 703, and only then is the Sprint Race table deleted from 700, where it was posted;
-    nothing is deleted from 703."""
+    nothing is deleted from 703. The record of where the Sprint Race table stood is gone, and the
+    round's two cancelled sessions alone have one."""
     from leaguebot.framework.db.database import get_connection
     from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _type
     from tests.results.test_review_open_change import DIVISION_ID, RESULTS_CHANNEL
@@ -1033,11 +1035,13 @@ async def test_a_table_the_resubmission_does_not_enter_again_comes_down_from_whe
     league.channels[MOVED_RESULTS_CHANNEL].guild = league.guild
     async with get_connection(league.db_path) as db:
         await db.execute(
-            "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "results_message_id, results_message_ids, results_message_channel_id) "
-            "VALUES (?, ?, 'SPRINT_RACE', 'ACTIVE', ?, ?, ?)",
-            (REVIEWED_ROUND, DIVISION_ID, UNPLACED_TABLE, f"[{UNPLACED_TABLE}]",
-             RESULTS_CHANNEL),
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'SPRINT_RACE', 'ACTIVE')",
+            (REVIEWED_ROUND, DIVISION_ID),
+        )
+        await record_session_post(
+            db, REVIEWED_ROUND, DIVISION_ID, "SPRINT_RACE", UNPLACED_TABLE,
+            message_ids=[UNPLACED_TABLE], channel_id=RESULTS_CHANNEL,
         )
         await db.execute(
             "UPDATE division_results_config SET results_channel_id = ? WHERE division_id = ?",
@@ -1058,6 +1062,12 @@ async def test_a_table_the_resubmission_does_not_enter_again_comes_down_from_whe
              and "This session was cancelled" in str(sent.content)]
     assert len(lines) == 2
     assert league.events.index(("delete", RESULTS_CHANNEL, UNPLACED_TABLE)) > max(lines)
+    async with get_connection(league.db_path) as db:
+        rows = await (await db.execute(
+            "SELECT session_type FROM session_results_posts WHERE round_id = ? "
+            "ORDER BY session_type", (REVIEWED_ROUND,),
+        )).fetchall()
+    assert [row[0] for row in rows] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
 async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_posted_again(

@@ -139,9 +139,17 @@ async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path)
     session, the submission row and channel 690 all still stand. The queue then clears the
     session, the row and the picker's row, deletes channel 690, tells the log channel to
     re-submit round 3 ("R3"), and opens round 3's submission afresh: a new channel is created and
-    recorded open, its opening posted."""
+    recorded open, its opening posted. The record that the Feature Race's results stand as message
+    8800 in Pro's results channel (606) is left as it was, so that the next posting replaces
+    them."""
     league = await _league(tmp_path)
     await plant_picker(league.db_path, ROUND_3, SUBMISSION_CHANNEL)
+    await league.write(
+        "INSERT INTO session_results_posts (round_id, division_id, session_type, "
+        "results_message_id, results_message_ids, results_message_channel_id) "
+        "VALUES (?, ?, 'FEATURE_RACE', 8800, '[8800]', 606)", ROUND_3, PRO,
+    )
+    posted = await league.rows("SELECT * FROM session_results_posts")
 
     await _restart(league, run=False)
 
@@ -161,6 +169,7 @@ async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path)
     assert await _kinds(league) == [KIND, OPEN_KIND]
     assert "re-submit" in league.log() and "R3" in league.log()
     assert await picker_rows(league.db_path) == []
+    assert await league.rows("SELECT * FROM session_results_posts") == posted
 
 
 async def test_a_submission_whose_turn_is_in_hand_is_left_alone_at_a_restart(tmp_path):

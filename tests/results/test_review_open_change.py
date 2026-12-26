@@ -82,6 +82,7 @@ from tests.support.review_league import (
 )
 from tests.support.mentions import NOBODY, USERS_ONLY, notified
 from tests.support.season_league import picker_rows, plant_picker
+from tests.support.session_posts import record_session_post
 from tests.support.teams import seed_team_instances
 
 
@@ -173,11 +174,15 @@ async def _make_db(
         for session_type, status in sessions:
             posted = results_posted and session_type == "FEATURE_RACE"
             session = await db.execute(
-                "INSERT INTO session_results (round_id, division_id, session_type, status, "
-                "results_message_id, results_message_ids) VALUES (?, ?, ?, ?, ?, ?)",
-                (ROUND_ID, DIVISION_ID, session_type, status,
-                 OLD_RESULTS if posted else None, f"[{OLD_RESULTS}]" if posted else None),
+                "INSERT INTO session_results (round_id, division_id, session_type, status) "
+                "VALUES (?, ?, ?, ?)",
+                (ROUND_ID, DIVISION_ID, session_type, status),
             )
+            if posted:
+                await record_session_post(
+                    db, ROUND_ID, DIVISION_ID, session_type, OLD_RESULTS,
+                    message_ids=[OLD_RESULTS],
+                )
             if not session_type.endswith("RACE"):
                 continue
             for position, (profile, driver, points) in enumerate(
