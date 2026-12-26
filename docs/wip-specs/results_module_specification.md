@@ -671,6 +671,27 @@
 - [RES-REV-122] A control of the penalty review shall act only while the round awaits its report verdicts. Once they are approved, while a resubmission is collecting, or once a newer prompt has replaced the one pressed, a button or a form of it shall be refused, saying why, and change nothing.
 - [RES-REV-123] After a restart, every button of the prompt or approval message it left behind, of either review, shall be refused privately as "⛔ This is no longer in use. Nothing was changed.", and recorded. The message stands until the new prompt replaces it.
 
+## Verdicts
+- [RES-VER-001] Every penalty and every correction shall be announced in the division's verdicts channel, one verdict to each, and so shall every finding of no further action. The verdict is what tells a driver why their classification changed.
+  - [RES-VER-004] That of no further action shall name the driver and the incident and say that no penalty follows, never reading as a sanction. "No further action" stands where a sanction would, as text and as a picture alike.
+- [RES-VER-006] It shall mention its driver, under the account they use now, and notify nobody but the people it mentions, whatever its texts hold. A role mention, "@everyone" or "@here" in it notifies nobody.
+- [RES-VER-007] The verdicts of an approval shall stand beneath one heading.
+
+### A verdict not announced
+- [RES-VER-010] A verdict Discord refuses shall stop the queue and be tried again, as text where it was a picture.
+  - [RES-VER-011] So shall the heading, the verdicts waiting behind it, and the heading an approval announcing no verdict raises over its attendance sanctions, those waiting likewise.
+- [RES-VER-012] One a league admin discards shall be named in the log channel, under an entry recorded `Incomplete`, with the driver it was owed to. The league manager who approved shall be told the same in their reply, and the other verdicts go ahead.
+  - [RES-VER-013] A heading discarded shall be named as not posted, what it would have headed then standing beneath none.
+  - [RES-VER-014] The report shall direct the league manager to post the decision by hand once the cause is put right.
+- [RES-VER-015] A division with no verdicts channel shall be reported, not passed over: the queue stops at the heading and, once that is discarded, again at each verdict or attendance sanction.
+- [RES-VER-016] An automatic attendance sanction is a verdict for this purpose. Applying the sanctions again never announces one already applied, so one not announced shall be reported as applied but not announced.
+- [RES-VER-017] The decision itself stands regardless: only its announcement is outstanding.
+
+### A verdict replaced
+- [RES-VER-018] An amendment of a round shall announce the round's verdicts afresh and remove those they replace, as set out under Amending a round.
+  - [RES-VER-019] One left standing shall be named as still standing, rather than a clean replacement being claimed.
+- [RES-VER-020] Switching the module off once a season's placements are confirmed removes the season's verdicts, as set out under Switching off.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
