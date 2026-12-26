@@ -277,7 +277,8 @@ never through `config_service`.
 **Modules depend on core, never the other way round.** A module may use another module only where
 the dependency table says so. The table is written once and read wherever it matters: when a module
 is turned on, when one is turned off, and when a warning names what will be switched off with it.
-It starts with one entry, attendance needing results [ATT-MOD-007]. Stewarding adds a second [STW-MOD-007].
+It starts with one entry, attendance needing results [ATT-MOD-007]. Stewarding adds a second
+[STW-MOD-007].
 
 **Core reaches a module only through hooks, and the image module through a protocol it declares
 (below).** A hook, a list of subscribers or one keyed by kind, is the framework's machinery; a
@@ -703,9 +704,10 @@ would make the file's write wait on a record of it.
   survives a restart. What the job's earlier steps saved stays saved, which is why anything that
   must be all or nothing is saved in one step; the failed step's own save is rolled back, so a try
   runs it afresh. Every job of a round's review is such a job, one a module cannot step over (the
-  results and attendance specifications say which, and what each stop leaves [ATT-SAN-031, ATT-SAN-034]). A new change asked
-  for meanwhile is acknowledged as usual, joins the back of its lane and says that the lane is
-  stopped; one that overtakes a stop says it runs past it, the stop standing (`held_behind_text`).
+  results and attendance specifications say which, and what each stop leaves [ATT-SAN-031,
+  ATT-SAN-034]). A new change asked for meanwhile is acknowledged as usual, joins the back of its
+  lane and says that the lane is stopped; one that overtakes a stop says it runs past it, the stop
+  standing (`held_behind_text`).
 
 **Five exceptions: a league's settings, `/bot init`, roles moved after a driver's or team's change,
 the settings a league repairs itself with, and the `/driver` and `/signup` swap after a test-mode change.** A

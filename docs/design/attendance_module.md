@@ -106,11 +106,11 @@ copy, so a copy left behind would publish a figure worked out from an old one.
 it. A return writes it on every row of the driver in the division from their latest scored row
 through the last round raced before the return, so that the rounds the attendance specification
 holds inside the figure, those raced before the return
-[ATT-PTS-030], never take the driver past it however late they are approved (`sack_return`'s docstring holds how
-"raced before" is read off the rounds). Points are never negative, so holding each of those rows to
-the cap is taking the lower of the running total and the cap at each. *Rejected:* the cap on the
-latest row alone, which lets a round raced before the return carry the driver past the figure when
-it is approved after it.
+[ATT-PTS-030], never take the driver past it however late they are approved (`sack_return`'s
+docstring holds how "raced before" is read off the rounds). Points are never negative, so holding
+each of those rows to the cap is taking the lower of the running total and the cap at each.
+*Rejected:* the cap on the latest row alone, which lets a round raced before the return carry the
+driver past the figure when it is approved after it.
 
 `attendance_scoring.latest_totals_on` reads each driver's total at their latest scored round up to a
 round's number. The sheet and the sanctions read the total through it, so the two
@@ -562,9 +562,9 @@ with it).
   `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
   refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
   calls still taken down. The attendance specification says what the note says and to
-  whom [ATT-MOD-035, ATT-MOD-036]. It goes through `send_notice` direct because it is not a cancellation notice, and
-  `post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to
-  Discord").
+  whom [ATT-MOD-035, ATT-MOD-036]. It goes through `send_notice` direct because it is not a
+  cancellation notice, and `post_cancellation_notice` is core's own part of a cancellation
+  (`core.md`, "Posting to Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
   `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
   distribution's announcement, each from the channel it was posted in, and forgets the call's row. A
@@ -625,7 +625,8 @@ itself (`architecture.md`, "Timed work and restarts"). Pinned by
 `test_a_lead_armed_only_while_ahead_is_left_out_once_its_moment_has_passed`.
 
 What each does when its moment passed while the bot was down is the attendance specification's
-[ATT-RST-001, ATT-RST-005, ATT-RST-007]; the table says which function judges it, and against which moment.
+[ATT-RST-001, ATT-RST-005, ATT-RST-007]; the table says which function judges it, and against which
+moment.
 
 | Moment missed | Judged by | Judged |
 |---|---|---|
@@ -785,12 +786,12 @@ at posting are the seats as at the sheet's round, the marks needing no history o
 because the completion posts it before the driver pass empties the seats. The words of the two kinds
 are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture alike, so that the two
 never differ. When a mark stands and when it drops is the attendance specification's
-[ATT-SHT-010, ATT-SHT-011]; the design point is that the rule is read off the seats at posting and is not
-stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only the sheet
-posted with the sanction could mark. *Rejected:* reading the lineup core records for each round
-(`core.md`, "Core's tables") for a rule that needs only the seats now: that record is for judging
-results, and the sheet's marks do not read it. The price is the hand-removal case the same section
-accepts, which a history of seats would be needed to tell apart.
+[ATT-SHT-010, ATT-SHT-011]; the design point is that the rule is read off the seats at posting and
+is not stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only
+the sheet posted with the sanction could mark. *Rejected:* reading the lineup core records for each
+round (`core.md`, "Core's tables") for a rule that needs only the seats now: that record is for
+judging results, and the sheet's marks do not read it. The price is the hand-removal case the same
+section accepts, which a history of seats would be needed to tell apart.
 
 ---
 
