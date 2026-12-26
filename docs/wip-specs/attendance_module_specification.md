@@ -132,7 +132,7 @@
 - [ATT-SET-023] A timing shall be refused, in this order: where the module is off; where placements are confirmed; where the value is too low; and where the order of the timings would be broken.
 
 #### The penalties
-- [ATT-SET-024] A penalty may be changed at any time.
+- [ATT-SET-024] A penalty may be changed at any time, save while the season is Pending completion, when it shall be refused, saying that the season is to be completed first.
 - [ATT-SET-025] A penalty changed while the season is in one of its three ongoing stages shall apply to the whole season, as "attendance sync" given each division's first round whose penalties have been approved would apply it.
   - [ATT-SET-026] Every such round of every division shall be recalculated at the new value in the same save as the value.
   - [ATT-SET-027] A cancelled division shall be left as it stands.
@@ -156,7 +156,7 @@
 
 #### The limits
 - [ATT-SET-043] Auto-sack and auto-reserve shall never both be on. Setting one to more than 0 while the other is on shall be refused, naming the command that switches the other off.
-- [ATT-SET-044] A limit may be changed at any time. Changing it shall sanction nobody by itself, and post nothing: the new limit applies from the next approval, penalty change or sync that judges the division.
+- [ATT-SET-044] A limit may be changed at any time, save while the season is Pending completion, when it shall be refused in the same way. Changing it shall sanction nobody by itself, and post nothing: the new limit applies from the next approval, penalty change or sync that judges the division.
 - [ATT-SET-045] Auto-sack shall remove a driver from every seat they hold in every division, whichever division's points brought them to the limit. A league that wants a driver moved to Reserve only where they missed rounds shall use auto-reserve.
   - [ATT-SET-046] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
 - [ATT-SET-047] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
