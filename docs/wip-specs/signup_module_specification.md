@@ -276,7 +276,7 @@
   - [SGN-WIZ-030] **Driver type**, Full-Time Driver or Reserve Driver, by button. It is asked whether or not the league runs with reserves, as the core specification has it.
   - [SGN-WIZ-031] **Preferred teams**, up to three of the league's teams, ranked. Asked of a full-time driver only, never of a reserve.
     - [SGN-WIZ-032] They are picked one at a time, by button, in order of preference, a team already picked not being offered again.
-    - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order the core specification lists them, the Reserve team not among them. A team's shorthand, typed, shall be understood, and the full name recorded.
+    - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order the core specification lists them, the Reserve team not among them.
     - [SGN-WIZ-034] "No Preference" may be pressed instead of picking.
       - [SGN-WIZ-035] Pressed after one or two picks, it ends the question and keeps the picks made.
     - [SGN-WIZ-036] A button shall record the team its label names, whichever message it is pressed on. A team already picked shall be refused.
@@ -292,7 +292,7 @@
   - [SGN-WIZ-046] **Notes**, typed, of at most 50 characters, or none, by the "No Notes" button or by typing "no notes".
 - [SGN-WIZ-047] Each question shall be headed with its number, counting only the questions the driver is asked, so that the numbers run without a gap. The picks of preferred teams share one number, and so do the times of the tracks.
 - [SGN-WIZ-048] The platform ID and the notes are free text. One holding a role mention, "@everyone" or "@here", in any case, shall be refused, saying why. An emoji or markup in them shall be kept, the answers being shown only as text.
-- [SGN-WIZ-049] A message typed at the availability or the preferred teammate question shall be refused, asking for a pick.
+- [SGN-WIZ-049] A message typed at a question answered by buttons or a menu alone — the platform, the availability, the driver type, the preferred teams and the preferred teammate — shall be refused, asking the driver to use them.
 - [SGN-WIZ-050] Once the last question is answered, the signup shall be submitted for review and the driver moved to Pending Admin Approval.
 
 ### Answering
