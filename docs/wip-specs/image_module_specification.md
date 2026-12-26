@@ -1313,6 +1313,39 @@
 - [IMG-VER-021] All shall be on one driver of the division, in sessions of the round named.
 - [IMG-VER-022] Their texts shall between them hold one of a single line, one that fills its box, one a little too long for it, one very much too long for it, and one not entered.
 
+## Verdict banner image generation
+- [IMG-BAN-001] A verdict banner heads the verdicts one approval announced, naming their round. It names no session, driver, team or sanction.
+- [IMG-BAN-002] It has an output and a template of its own. Either of the banner and the verdicts may be drawn without the other, and a banner that cannot be drawn shall never keep a verdict from being posted.
+- [IMG-BAN-003] The template shall hold these fields:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| round_number | mandatory | the number of the round |
+| race_name | optional | its grand prix name |
+| country_name | optional | the country of its track |
+| track_flag | optional | the flag of that country |
+
+- [IMG-BAN-004] Where the server has no record of the round's track, the grand prix name, the country and the flag shall all be left out, and nothing reported.
+
+### The heading of a batch
+- [IMG-BAN-005] A batch of verdicts shall always be headed. Where the banner is off or cannot be drawn, or the module is off, a line of text naming the season, the division and the round shall take its place, under the same rules.
+- [IMG-BAN-006] A banner shall carry no text beside it.
+- [IMG-BAN-007] The guide shall tell a league what that costs, as IMG-RES-047 has it.
+- [IMG-BAN-008] One heading shall be posted for each approval, over its verdicts and the attendance sanctions it brought about. That of an appeals review is another.
+- [IMG-BAN-009] None shall be posted where nothing is to follow it.
+  - [IMG-BAN-010] One over attendance sanctions alone shall not be posted where the attendance module is switched off before they are.
+  - [IMG-BAN-011] One stands over nothing where a league admin discards every verdict beneath it.
+- [IMG-BAN-012] An amendment that announces a round's verdicts again shall post a new heading and take the old one down.
+  - [IMG-BAN-013] An attendance sanction it brings about goes beneath the heading of the round it falls due at or, where the amendment posts none for that round, beneath one of its own. The round may then show two.
+- [IMG-BAN-014] An attendance sanction brought about outside a review or an amendment, by "attendance sync", by a change of the attendance penalties or by one of the season's points, goes beneath the heading of its round where that is the last standing in the channel, and beneath one of its own otherwise.
+  - [IMG-BAN-015] Which is the last shall be told from what the bot has posted, and not from the channel.
+- [IMG-BAN-016] A heading shall not say that its verdicts are posted again, nor be edited.
+- [IMG-BAN-017] One that cannot be posted, for want of a channel among other causes, stops the queue, what it heads waiting behind it. Where a league admin discards it, what it heads goes out beneath none, and the reply and the log channel shall say that it was not posted [RES-VER-011].
+
+### Its preview
+- [IMG-BAN-018] "images test verdict-banner" shall draw the banner of the round named, inventing nothing, and needs no driver in the division.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
