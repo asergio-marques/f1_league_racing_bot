@@ -679,7 +679,7 @@
   - [RES-REV-107] It shall also name the round and the division, and say that the post-race penalty results are posted.
 - [RES-REV-108] "Add Correction" opens the form "Add Penalty" does, which takes and refuses the same values, no further action included, and takes "LIFT" besides, in any session.
   - [RES-REV-109] A correction adds to what the penalty review decided, and is how that is overturned: a penalty of seconds is taken back with a negative sanction.
-  - [RES-REV-110] An appeal shall be able to lift a disqualification given in the penalty review, with "LIFT" as the sanction. The driver is ranked again as they were before it, any seconds they were given still counting, and the verdict says that it was lifted.
+  - [RES-REV-110] An appeal shall be able to lift a disqualification given in the penalty review, with "LIFT" as the sanction. The driver is ranked again as they were before it, any seconds they were given still counting, and the verdict says that it was rescinded.
     - [RES-REV-111] "LIFT" followed by seconds, as "LIFT +5s", shall lift the disqualification and give a time penalty in its place, as one correction with one verdict. The seconds shall be a whole number above 0, and shall be refused for a qualifying session, where "LIFT" stands alone.
     - [RES-REV-112] "LIFT" shall be refused in the penalty review, and for a driver with no such disqualification. One that came with the pasted results is corrected by amending the round.
 - [RES-REV-113] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
@@ -708,7 +708,7 @@
 ## Verdicts
 - [RES-VER-001] Every penalty and every correction shall be announced in the division's verdicts channel, one verdict to each, and so shall every finding of no further action. The verdict is what tells a driver why their classification changed.
 - [RES-VER-002] A verdict shall give the season, the division, the round and the session, the driver, what was decided, the description and the justification. As a picture, it is as the image specification sets out.
-  - [RES-VER-003] What was decided reads in words: "5 seconds added", "3 seconds removed", "Disqualified", "Disqualification lifted", "Disqualification lifted, 5 seconds added" or "No further action".
+  - [RES-VER-003] What was decided reads in words: "5 seconds added", "3 seconds removed", "Disqualified", "Disqualification rescinded", "Disqualification rescinded, 5 seconds added" or "No further action".
   - [RES-VER-004] That of no further action shall name the driver and the incident and say that no penalty follows, never reading as a sanction. "No further action" stands where a sanction would, as text and as a picture alike.
   - [RES-VER-005] It shall name nobody who decided it, and as text it does not say which review it comes from.
 - [RES-VER-006] It shall mention its driver, under the account they use now, and notify nobody but the people it mentions, whatever its texts hold. A role mention, "@everyone" or "@here" in it notifies nobody.
