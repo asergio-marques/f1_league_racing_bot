@@ -607,6 +607,7 @@
 ## Sanctions
 
 ### Reaching a limit
+- [ATT-SAN-001] A driver reaches a limit when their total is equal to it or above it.
 - [ATT-SAN-002] A driver holding a full-time seat who reaches the auto-reserve limit shall be moved to the Reserve team of the same division, as the command moving a driver moves them.
 - [ATT-SAN-003] A driver holding a confirmed seat in the division who reaches the auto-sack limit shall be sacked: removed from every seat in every division, full-time or Reserve, and from the driver role with them.
   - [ATT-SAN-004] A placement not yet committed is no seat, and is not judged.
@@ -614,6 +615,7 @@
   - [ATT-SAN-006] So shall one auto-reserve moved there whose total stands at an auto-sack limit set afterwards, though they earned no further point.
 - [ATT-SAN-007] The total judged is the driver's latest, so that a driver who sat out the round judged is sanctioned as if they had raced it.
 - [ATT-SAN-008] Every driver who has reached a limit shall be judged, whatever befell the driver before them.
+- [ATT-SAN-009] The bot shall be recorded as the one who made the move or the sack.
 
 ### At which round
 - [ATT-SAN-010] The sanctions shall be judged at the round the change concerns, its subject round:
@@ -633,6 +635,7 @@
 - [ATT-SAN-022] Every approval that can sanction shall first say whom it will. After its pardons or its corrections staged, the penalty review's prompt and approval message, and the appeals' prompt of an amendment, shall carry a warning headed "Attendance limits reached on approval (N):", with a line for each driver the approval will bring to a limit.
 - [ATT-SAN-023] It shall count the pardons staged and, on an amendment, the corrected results.
 - [ATT-SAN-024] Each line shall name the driver, their points, the limit and the sanction, as in "@driver — 7 points, limit 6: approving moves them to Reserve." or "approving sacks them from every seat in every division."
+  - [ATT-SAN-025] On the panel of a penalty it shall read "the change" for "approving", and a move to Reserve shall name the division.
 - [ATT-SAN-026] At a division's last round it shall say instead that no sanction applies, this being the division's last round.
 - [ATT-SAN-027] It shall not name a driver who will not be sanctioned: one in the Reserve team where auto-reserve is concerned, one no longer signed up, or one whose placement is not committed.
 - [ATT-SAN-028] Nothing shall be added where the module is off, no limit is on or nobody reaches one, nor in the report stage of an amendment, which sanctions nobody.
@@ -667,6 +670,10 @@
 - [ATT-SAN-051] A post that fails does not make the record wrong. It shall delay the sanctions behind it, and shall not pass them over.
 
 ### The announcement
+- [ATT-SAN-052] Each sanction shall be announced once, in the verdicts channel of the division whose points brought it, notifying the driver. No other division a sack reaches is told.
+  - [ATT-SAN-053] After an approval it shall stand beneath the heading of the round approved. After a sync or a changed penalty, it shall stand beneath that of the latest round recalculated.
+- [ATT-SAN-054] A move to Reserve shall be titled "Moved to Reserve", described as "Moved to Reserve due to accumulation of attendance points." and read: "<driver> has reached the N attendance point limit in order to be removed from their full-time seat. Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time seat will be offered to another driver."
+- [ATT-SAN-055] A sack shall be titled "Sacked", described as "Sacked due to accumulation of attendance points." and read: "<driver> has reached the N attendance point limit in order to be removed from their full-time seat. Therefore, they have been removed from all driving seats effective immediately, and their current full-time seat will be offered to another driver."
 - [ATT-SAN-056] The sack of a driver in the Reserve team of that division, one full-time elsewhere included, shall read instead: "<driver> has reached the N attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately."
 
 <!-- Below: the former text, until every section above is in place. -->
