@@ -200,7 +200,7 @@
 - [WTH-PST-025] A forecast, or a mystery round's notice, that Discord refuses, or whose forecast channel is not set or no longer on the server, shall stop the change queue. The notice of the stop shall say in plain words which of these it was.
   - [WTH-PST-026] Where the channel is not set, it shall name the command that sets it.
 - [WTH-PST-027] A forecast, or a mystery round's notice, tried again shall be posted as text.
-- [WTH-PST-028] A forecast a league admin discards shall not be posted, then or later. Its draw stands, recorded and logged.
+- [WTH-PST-028] A forecast a league admin discards shall not be posted, then or later, save as [WTH-AMD-012] has it or where the phase is withdrawn and falls due again. Its draw stands, recorded and logged.
 - [WTH-PST-029] A forecast, or a mystery round's notice, whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
 - [WTH-PST-030] A draw a league admin discards shall be made when a later phase of the round falls due, when the round is amended or armed again, or when the bot next starts, whichever comes first, while the race is still ahead.
 
@@ -260,9 +260,9 @@
   - [WTH-AMD-007] Where it would not, its draw shall be withdrawn, the phase counting as not yet given, its forecast shall be deleted, and the phase shall be given at its new horizon.
 - [WTH-AMD-008] A phase that would have been given already, and was not, shall be given at once, while the race is ahead.
 - [WTH-AMD-009] The phases of an amended round shall be given at the league's own deadlines, not at the packaged ones.
-- [WTH-AMD-010] The forecast a division holds for the round shall be the latest whose draw stands. Where none stands, the division shall hold none until the next is given. This does not hold where a league admin discarded that forecast's post, as [WTH-PST-028] has it.
+- [WTH-AMD-010] The forecast a division holds for the round shall be the latest whose draw stands. Where none stands, the division shall hold none until the next is given. Where a league admin discarded that forecast's post, the division shall go on holding the earlier one until an amendment withdraws a later forecast, or that phase falls due again.
 - [WTH-AMD-011] Withdrawing a draw and deleting its forecast shall be done whether the module is on or off. Giving a phase, posting a forecast again and posting a notice shall be done only while it is on.
-- [WTH-AMD-012] Where that latest forecast was already deleted, having been superseded by one now withdrawn, it shall be posted again with the figures it had. It shall show the mention of the division's role, as every forecast does, and notify nobody.
+- [WTH-AMD-012] Where an amendment withdraws a forecast and that latest one is not up, having been superseded or its post discarded, it shall be posted with the figures it had. It shall show the mention of the division's role, as every forecast does, and notify nobody.
   - [WTH-AMD-013] It shall leave an invalidation notice standing beside it, for the next phase given to take down.
 - [WTH-AMD-014] A withdrawn phase shall be drawn afresh only where something it was drawn from has changed. Otherwise its earlier draw shall stand again when the phase is next due, and its forecast shall be posted with the figures it had, as any forecast is.
   - [WTH-AMD-015] An amendment of the date alone shall cause no phase to be drawn afresh. One that an earlier amendment left to be drawn afresh still shall be.
@@ -286,7 +286,7 @@
   - [WTH-AMD-029] It shall begin with a mention of the division's role and notify that role alone. Where the division has no role set it shall mention and notify nobody.
   - [WTH-AMD-030] It shall be text, whatever the league's picture settings.
 - [WTH-AMD-031] Where no forecast has been withdrawn, no notice shall be posted, save as the next rule has it.
-- [WTH-AMD-032] Where a round is amended again while its invalidation notice stands and no forecast of the round stands beside it, a new notice shall be posted if the amendment changes the circuit, the date or the format. It shall give the latest change and mention the role again.
+- [WTH-AMD-032] Where a round is amended again while its invalidation notice stands, whether or not a forecast of the round stands beside it, a new notice shall be posted if the amendment changes the circuit, the date or the format. It shall give the latest change and mention the role again.
   - [WTH-AMD-033] The earlier notice shall be deleted only once the new one is posted.
   - [WTH-AMD-034] A mystery round that stays one, and whose own notice is posted, shall get no new notice, and the earlier one shall stay.
 - [WTH-AMD-035] A mystery round moved, and staying one, shall keep its own notice as it stands: nothing is deleted and nothing posted again.
