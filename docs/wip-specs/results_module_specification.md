@@ -742,7 +742,7 @@
 - [RES-AMD-030] The sessions chosen share one amendment. Each shall be entered in turn, in the order they are run, and nothing written until the last is in.
   - [RES-AMD-031] It shall touch those sessions and no other. The round's others keep the decisions they carry, neither reopened, rewritten nor applied again.
 - [RES-AMD-032] Each paste is held to what What a paste holds sets out, the lineup of the round included.
-  - [RES-AMD-033] A session cannot be made one not held by an amendment.
+  - [RES-AMD-033] A session cannot be made one not held by an amendment, and its prompts shall not offer `CANCELLED`.
   - [RES-AMD-034] Only what the member who ran the command types is read. A message of anybody else is left standing, unanswered.
   - [RES-AMD-035] A paste is deleted from the channel once read.
 - [RES-AMD-036] A session keeps its points configuration where that is still attached to the season. Otherwise one shall be chosen for it, by any league manager.
