@@ -11,10 +11,10 @@ and `results.submission.turn` is asked for it, as the member's, on the round's o
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
 answered with its errors (a long list is divided between two errors, over several messages, each a
-job of its own), logged as rejected (results spec, Submitting round results) and the session asked
+job of its own), logged as rejected [RES-LOG-002] and the session asked
 for again; so is one whose round was cancelled or whose fastest-lap override is not among the
 finishers, and every paste held back or refused at its save is logged the same way, with a `reason:`
-line (results spec, Submitting round results). An accepted one is held back while another round of
+line [RES-LOG-002]. An accepted one is held back while another round of
 the division is being amended, or the submission has been closed by a cancellation (`settle`), else
 saved scored by the season's points configuration (`save_session`), the channel told so and asked
 for the next session. The save reads again, inside itself, whether a cancellation's save has come
@@ -31,9 +31,8 @@ kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
 the channel told that the provisional results and standings are being posted, the review following,
-with the number of its first job (results spec, "Penalties and appeals are settled in the
-submission channel"). Its ⏳ stays: the review's prompt change clears it once the prompt appears,
-the member seeing nothing else meanwhile.
+with the number of its first job [RES-SUB-053]. Its ⏳ stays: the review's prompt change clears it
+once the prompt appears, the member seeing nothing else meanwhile.
 
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
 `config_choices` row (`post_config_choice`'s record). The save that enters the session
@@ -343,8 +342,8 @@ def _refused_paste_line(
     named: str, *, season_number: object, division_name: object, round_number: object,
     session: str, content: str, reason: str | None = None,
 ) -> str:
-    """The log channel's line for a results paste refused at its turn (results spec, Submitting
-    round results): who pasted it, the season, division, round and session, the paste as typed
+    """The log channel's line for a results paste refused at its turn [RES-LOG-002, RES-LOG-003]:
+    who pasted it, the season, division, round and session, the paste as typed
     (to 500 characters) and, where *reason* is given, a `reason:` line beneath the round's.
 
     A paste refused for its errors gives no reason, since the errors are its reason and the
@@ -669,8 +668,8 @@ def turn_steps(
         ).fetchall()
         if all(found["status"] == "CANCELLED" for found in entered):
             # No tables to carry the sessions' notes and no review: the league posts them in the
-            # results channel and asks the channel's closing back of this lane (results spec,
-            # After submission of results and Revising results).
+            # results channel and asks the channel's closing back of this lane
+            # [RES-SUB-055, RES-SUB-056].
             order = list(SessionType)
             cancelled = sorted(
                 ((found["session_type"], int(found["id"])) for found in entered),
@@ -788,8 +787,7 @@ def turn_steps(
     async def post_opening_review(ctx: StepContext) -> StepResult:
         """Say in the channel that the provisional results and standings are being posted and the
         review follows, with its first job's number and, where the league's queue is stopped, the
-        job it is stopped at (results spec, "Penalties and appeals are settled in the submission
-        channel")."""
+        job it is stopped at [RES-SUB-053]."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, review_open_change.KIND, int(payload["round_id"])

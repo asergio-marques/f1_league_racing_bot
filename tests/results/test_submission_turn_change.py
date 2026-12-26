@@ -6,10 +6,9 @@ the member's, on the round's own lane (``channel:<submission channel>``). When i
 change judges the paste against the session the round then expects, saves it or refuses it, posts
 "✅ … results saved." and the next session's prompt, and lastly clears the mark. The last paste
 hands the penalty review to the league (`results.review.open`) and says the provisional results and
-standings are being posted, the penalty review following, with its job number (results spec,
-"Penalties and appeals are settled in the submission channel"). A message typed while a turn
-still waits in the channel is turned away at once with a note and deleted. A message from anyone
-but a league manager is ignored.
+standings are being posted, the penalty review following, with its job number [RES-SUB-053]. A
+message typed while a turn still waits in the channel is turned away at once with a note and
+deleted. A message from anyone but a league manager is ignored.
 
 The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
@@ -224,8 +223,8 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
 ):
     """The admin pastes a qualifying naming Conor, who races in Am. When its turn comes nothing
     is saved, the channel is told he held no confirmed seat in this division when the round
-    started (#947), the qualifying is asked for again, and the rejected input is logged (results
-    spec :257)."""
+    started (#947), the qualifying is asked for again, and the rejected input is logged
+    [RES-LOG-002]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, OUTSIDER_PASTE)

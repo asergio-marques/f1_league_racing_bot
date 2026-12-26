@@ -332,8 +332,8 @@ async def test_a_discarded_final_results_repost_is_named_in_the_interaction_chan
     stands, so Alex's reply is updated once, to say the approval is stopped. The rest of the
     approval then runs and the submission channel is deleted, and with it the reply, which is not
     edited again, no error logged for it. The interaction channel is told round 3 of Pro is final by
-    Alex's approval, then that its results were not posted, and the command that posts them (results
-    spec, the appeals review's approval: a discarded job is named in the outcome)."""
+    Alex's approval, then that its results were not posted, and the command that posts them
+    [RES-REV-126]."""
     league = await _league(tmp_path)
     league.channel(RESULTS_CHANNEL).send_fails = http_error(text="Discord is down")
     interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)

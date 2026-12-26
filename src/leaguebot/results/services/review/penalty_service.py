@@ -221,8 +221,8 @@ def _apply_time_penalty(total_time_str: str, penalty_seconds: int) -> str:
 def _after_the_disqualified(row: dict) -> tuple[bool, int]:
     """Sort key for the rows a review leaves in place: the disqualified come last.
 
-    A driver disqualified at a penalty review is "ranked last in that session"
-    (results specification, penalty review): after the lapped, retired and
+    A driver disqualified at a penalty review is ranked last in that session
+    [RES-SCO-012]: after the lapped, retired and
     non-starting drivers as well as the classified finishers. The old finishing
     position alone is not enough, because the driver was ranked above them
     before the review and would keep that place. These rows are ordered by
