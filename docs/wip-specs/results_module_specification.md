@@ -894,6 +894,15 @@
 - [RES-LOG-008] The approval of a review shall record the round, the division, the member and what was applied, with, for each driver sanctioned, their points in the championship and, for each session of the round they have a result in, their position and points, before and after.
 - [RES-LOG-009] An amendment shall be recorded once its results are written, and again once its last stage is approved, naming the season, the division, the round and the sessions.
 
+## When the bot restarts
+- [RES-RST-001] A change in hand on the queue when the bot stops shall be carried on when it starts, as the core specification's "How a change is carried out" has it, an approval of a review or of an amendment's stage among them.
+- [RES-RST-003] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
+- [RES-RST-004] A resubmission shall end, the earlier results kept and the penalty review posted again. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
+  - [RES-RST-005] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and nothing posted in the channel.
+- [RES-RST-006] A final round whose submission channel is still there shall have it deleted, and not be reviewed again.
+- [RES-RST-007] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
+  - [RES-RST-009] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
