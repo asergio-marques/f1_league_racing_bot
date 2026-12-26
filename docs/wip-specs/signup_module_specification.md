@@ -60,6 +60,63 @@
 - [SGN-CON-013] Hold - The 24 hours for which a driver's signup channel is kept after the signup ends, readable by the driver but closed to their typing, before it is deleted.
 - [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A driver's lane is the lane of their signup channel.
 
+## Configuring the signup module
+- [SGN-SET-001] Every command under "signup" is a league manager's, save "signup start", which exists in test mode alone and is a league admin's.
+- [SGN-SET-002] Whether a driver is asked their nationality is no setting of this module. It is the nationality switch of the image module ("images config nationality-toggle"), on by default, as the image specification sets out. It governs the wizard whatever the state of test mode.
+
+### The signup channel
+- [SGN-SET-003] The signup channel shall be set by "signup channel".
+  - [SGN-SET-005] It shall not be the interaction channel, nor, as the core specification's "Channels" has it, any other channel the bot already uses.
+- [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands.
+- [SGN-SET-007] While the module is on, the signup channel shall be visible only to the bot and to holders of the base role, the manager role and the league admin role.
+  - [SGN-SET-008] Holders of the base role shall be able to press the buttons there, and shall not be able to send messages.
+- [SGN-SET-010] Setting the signup channel shall set those permissions upon it.
+  - [SGN-SET-012] The bot's Mention @everyone, @here and All Roles there shall be kept where the bot held it, and never given where it did not.
+- [SGN-SET-013] Setting the league's base role shall set the permissions again, taking away those of the role it replaces, whether the module is on or off. While the module is off, a kept channel that another setting has since taken shall be left alone.
+
+#### What the bot needs there
+- [SGN-SET-014] The bot needs, on the signup channel:
+  - [SGN-SET-015] View Channel and Send Messages, to post there;
+  - [SGN-SET-016] Manage Channel and Manage Permissions, to set who may see it;
+  - [SGN-SET-017] Mention @everyone, @here and All Roles, only where the base role does not allow anyone to mention it, so that the opening of signups notifies the holders of the role.
+- [SGN-SET-018] Embed Links is not needed there.
+- [SGN-SET-019] All of it shall be asked for by "signup channel", by the switching on of the module, by the configuration review and by the confirmation of placements. "signup open" shall ask for what it needs to post and to ping.
+- [SGN-SET-020] A refusal over a base role the bot cannot ping shall name both ways out: give the bot Mention @everyone, @here and All Roles in the signup channel, or let anyone mention the base role. Where another permission is missing beside it, the second way shall be offered for the mention alone.
+
+#### Setting and replacing it
+- [SGN-SET-021] "signup channel" shall refuse a new channel on which the bot lacks anything it needs, in the words every command setting a channel uses, both when it is asked and when the change starts.
+- [SGN-SET-022] It shall be refused, before anything is changed, where the bot lacks Manage Channel or Manage Permissions on the old signup channel, which it is to clear, naming both and the channel.
+- [SGN-SET-023] Where the league's server is not to hand, the command shall fail with nothing changed, the member being told to run it again.
+- [SGN-SET-024] The permissions shall be set after the channel is saved: the new channel's first, and the old channel's cleared last, so that a refusal on the new channel never leaves the old one already cleared.
+  - [SGN-SET-026] Where Discord refuses a permission on the new channel, that channel stays the signup channel, the old one is cleared all the same, and the command shall say which permissions could not be set, for the league to put right by hand.
+  - [SGN-SET-027] Where the old channel's permissions cannot be cleared, the move stands, and the command shall name the old channel, to be put right by hand.
+- [SGN-SET-028] Where the configuration of the active season is confirmed and the signup channel is no longer on the server, the command shall be allowed all the same, to replace it, even while the queue is stopped.
+- [SGN-SET-029] Where signups are open when the channel is replaced, the "signups are open" message, with its Sign Up button, shall be posted in the new channel once its permissions are set.
+  - [SGN-SET-030] It shall be taken down from there when signups close. Nothing is taken down from the old channel, which is no longer on the server.
+  - [SGN-SET-031] Where it cannot be posted, the command shall say so.
+  - [SGN-SET-033] No Sign Up button shall be posted while a close's "signups are closed" message waits on the queue, whether or not the queue is stopped. The reply shall say that no button was posted because signups are closing, and that Retry on the close's notice posts the closed message in the new channel.
+- [SGN-SET-034] Where signups are closed when the channel is replaced, and the "signups are closed" message stands in another channel, it shall be posted in the new channel once its permissions are set, and only then taken down from the other, so that the signup channel always shows one message or the other. A replacement for a channel no longer on the server receives it too.
+  - [SGN-SET-035] Where it cannot be posted, the command shall say so. The message stays where it was, for the next opening to take down, or, where that channel is gone from the server, the reply shall say that no message stands to take down.
+  - [SGN-SET-036] Where it is posted but cannot be taken down from the old channel, the command shall name the message, to be deleted by hand, and the failure shall be recorded in the log channel.
+  - [SGN-SET-037] Where no such message stands, nothing shall be posted.
+
+### The questions
+- [SGN-SET-038] "signup time-type" shall switch between "Time Trial" and "Short Qualification", which is what the wizard calls the times it asks for. It is "Time Trial" by default.
+- [SGN-SET-039] "signup time-image" shall switch on and off whether a time is accepted only with an image. It is on by default.
+
+### Time slots
+- [SGN-SET-040] No time slot is configured by default, and no more than 25 may be.
+- [SGN-SET-041] "signup time-slot add" shall add a time slot, taking a day of the week and a time of day, in 24-hour form or with am or pm.
+- [SGN-SET-044] Slot times are recorded and shown in UTC, and no time zone shall be configurable.
+- [SGN-SET-045] Each time slot shall be shown with a number, its position in chronological order. The number is a convenience of display: adding or removing a slot renumbers every later one.
+- [SGN-SET-046] "signup time-slot remove" shall remove the time slot of the number given. It shall be refused where none is configured.
+- [SGN-SET-050] "signup time-slot list" shall list the configured time slots, each with its number, day and time.
+- [SGN-SET-051] A driver's recorded availability shall follow the time slot itself, never its number. Changing the list shall not change what any driver is recorded as having said, and a slot removed and added again at the same day and time shall again mean what the drivers who chose it meant.
+- [SGN-SET-052] Where a driver's recorded availability names a time slot that no longer exists, it shall be shown as an unknown slot, and shall mark no column of the export of unsettled signups.
+
+### Viewing the configuration
+- [SGN-SET-053] "signup config view" shall show the signup channel, the base role, the driver role, whether signups are open, the time type, whether a time image is required, and the image module's nationality switch with the command that sets it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
