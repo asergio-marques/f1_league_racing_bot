@@ -277,6 +277,41 @@
 - [IMG-REP-043] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so.
 - [IMG-REP-044] Where the colours or the portrait settings cannot be read, that check alone shall be passed over, and nothing withheld for it.
 
+## Driver portraits
+- [IMG-POR-001] "images use-pfp toggle" shall flip whether the bot obtains drivers' portraits from the pictures of their Discord accounts on the server. By default it does not.
+- [IMG-POR-002] While it does not, no portrait shall be obtained by any means, and those in the folder shall be drawn as they stand.
+- [IMG-POR-004] A portrait shall be drawn on the lineup alone.
+
+### Bringing portraits up to date
+- [IMG-POR-005] "images use-pfp prerender-toggle" shall flip whether the portraits a lineup needs are brought up to date just before it is drawn. By default they are.
+- [IMG-POR-006] "images use-pfp daily-toggle" shall flip whether the portraits of every driver placed in the season are brought up to date once a day. By default they are not.
+- [IMG-POR-007] Neither shall be used while portraits are not being obtained.
+- [IMG-POR-008] At least one of the two shall be on while portraits are obtained. A command that would leave neither shall be refused, naming the one to switch on first.
+
+### The hour of the daily update
+- [IMG-POR-010] Switching the daily update on shall open a form asking for the time of day, filled in with the one stored, which is "03:00" until a league names another.
+  - [IMG-POR-011] It shall be read as UTC, and the form shall say so.
+- [IMG-POR-013] The setting shall be saved only once a confirmation given after the form is pressed. Until then nothing changes.
+  - [IMG-POR-014] The confirmation is seen by the member who opened it alone, and carries "⏰ Enable daily updates", in green, and "Keep it". It closes in place, with no buttons, saying what became of it:
+    - [IMG-POR-015] on "⏰ Enable daily updates", "✅ Confirmed. The outcome follows.";
+    - [IMG-POR-016] on "Keep it", "↩️ Kept. Nothing was done from this confirmation."; and
+    - [IMG-POR-017] left unanswered, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/images use-pfp daily-toggle` again if it is still needed."
+  - [IMG-POR-019] It shall be answered by the member who opened it alone. A press by anyone else shall be refused as not theirs and leave it as it stands, and a second answer shall be refused and change nothing.
+- [IMG-POR-020] Whether the module and portraits are on, and the daily update still off, shall be looked at again when the form is sent and when the confirmation is pressed. Where any has changed nothing shall be saved, and the refusal shall say why.
+- [IMG-POR-021] Switching the daily update off shall ask for no time and open no form.
+- [IMG-POR-022] Where the daily update is saved but cannot be scheduled, the league shall be told that it failed, that the setting is saved, and that the update will be scheduled when the bot next starts with the module on or when the module is next switched on. No success shall be recorded.
+- [IMG-POR-023] Where it is switched off but the scheduled update cannot be removed, the league shall be told that the setting is saved and that the update does nothing while it is off.
+
+### The daily update
+- [IMG-POR-025] One due while the bot was stopped shall be skipped and not made late.
+
+### Obtaining a portrait
+- [IMG-POR-027] The portrait obtained for a driver shall be the picture they show on the server: the one set for that server where there is one, and that of their account otherwise.
+  - [IMG-POR-028] For a driver with neither, none shall be obtained, the picture Discord generates for them being no portrait.
+- [IMG-POR-030] A portrait the league placed in the folder itself shall never be replaced or removed, and none shall be obtained for its driver.
+- [IMG-POR-031] One already obtained shall be obtained again only where the driver's picture, or the shape of the slots, has changed, or its file is gone.
+- [IMG-POR-034] A portrait that cannot be obtained shall not keep the lineup from being drawn. The driver is drawn as if none had been sought, and it is tried again at the next occasion.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
