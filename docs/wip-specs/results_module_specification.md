@@ -88,6 +88,8 @@
   - [RES-CON-023] **Post-Race Penalty Results** - the penalty review is approved.
   - [RES-CON-024] **Final Results** - the appeals review is approved, and the round is settled.
 - [RES-CON-025] The states the round itself moves through are set out in the core specification.
+- [RES-CON-026] Raced round - A round that has results.
+- [RES-CON-027] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
 - [RES-CON-028] Results shall be kept indefinitely.
 
 <!-- Below: the former text, until every section above is in place. -->
