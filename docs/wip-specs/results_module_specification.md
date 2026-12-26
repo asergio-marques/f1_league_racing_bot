@@ -378,7 +378,7 @@
   - [RES-PAS-020] This holds for a reserve too, who is otherwise free to stand in for any team.
   - [RES-PAS-021] A resubmission is judged against its own sessions, and not the results being replaced.
 - [RES-PAS-022] Every time shall be written with a dot and exactly three digits of milliseconds after it, as "seconds.milliseconds", "minutes:seconds.milliseconds" or "hours:minutes:seconds.milliseconds". Seconds and minutes after a colon shall be two digits under sixty.
-  - [RES-PAS-023] A gap may be written with a "+" before it.
+  - [RES-PAS-023] In qualifying a gap may be written with or without a "+" before it. In a race a gap to the winner shall carry the "+": a time without one is read as a total time.
 
 ### Qualifying
 - [RES-PAS-024] The fields are Position, Driver, Team, Tyre, Best Lap and Gap:
