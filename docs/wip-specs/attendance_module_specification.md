@@ -726,6 +726,14 @@
 - [ATT-LOG-003] A refused command that would have changed something shall be written to the log channel with its reason. "attendance config show" and "attendance answers" shall record nothing.
 - [ATT-LOG-004] "season status" shall show, for each round not called off, under the heading "Check-in", whether its check-in is not called yet, open, closed or cleared, with each of its steps: the call, the last notice, where there is one, the deadline and the clean-up. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
 
+## When the bot restarts
+- [ATT-RST-001] A call that fell due while the bot was stopped shall be posted when it next starts, provided the round's deadline is still ahead. Drivers shall answer it in the time left.
+- [ATT-RST-003] Where the deadline has passed as well, it shall not be posted, a call nobody could answer recording every driver as not having answered. The round's check-in shall be given up as [ATT-CAL-042] has it, and the log channel shall say that the round has no check-in.
+- [ATT-RST-004] A round whose results have begun to be entered, or whose check-in is already over, shall be left as it stands.
+- [ATT-RST-005] A last notice that fell due while the bot was stopped shall be posted when it next starts while the deadline is still ahead, and dropped after.
+  - [ATT-RST-006] Where the round's call fell due then too and has not yet been posted, the notice shall wait and be posted once the call stands.
+- [ATT-RST-007] A deadline that passed while the bot was stopped shall be carried out when it next starts.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
