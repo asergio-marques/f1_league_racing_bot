@@ -160,6 +160,39 @@
 - [WTH-DRW-031] A mixed session may come out wholly wet, or wholly dry.
 - [WTH-DRW-032] A session with no slot type kept from Phase 2 shall be treated as sunny.
 
+## Posting a forecast
+
+### Where and to whom
+- [WTH-PST-001] The module shall post in the forecast channel of the round's division and, for its records, in the log channel, and nowhere else. The calculation behind a phase shall be shown in the log channel alone.
+- [WTH-PST-002] Every forecast shall begin with a mention of the division's role, and shall notify it, posted as text and as a picture alike.
+- [WTH-PST-004] A forecast too long for one message shall be posted in several, all of them counting as the one forecast.
+
+### What a forecast says
+- [WTH-PST-005] Each forecast, as text and as a picture alike, shall be titled by what its phase describes: "Initial chance of rain" for Phase 1, "Initial session forecast" for Phase 2 and "Final session forecast" for Phase 3.
+- [WTH-PST-006] No forecast shall name its own horizon, another phase's, or the number of its phase.
+- [WTH-PST-007] The Phase 1 forecast shall give the circuit and the chance of rain, and say that a more detailed forecast will follow later.
+  - [WTH-PST-008] The chance of rain shall be a percentage, rounded to the nearest whole number, a half rounding up.
+- [WTH-PST-009] The Phase 2 forecast shall give the circuit and, for each session of the round in order, its slot type, and say that an accurate forecast will follow later.
+- [WTH-PST-010] The Phase 3 forecast shall give the circuit and, for each session of the round in order, the sequence of its weather. It shall speak of no forecast to follow.
+  - [WTH-PST-011] A session of one slot shall show that slot's weather.
+  - [WTH-PST-012] A session whose slots all have the same weather shall show that weather once.
+  - [WTH-PST-013] Any other session shall show the weather of each slot in order, separated by arrows, each emphasised.
+- [WTH-PST-014] Neither the Phase 1 nor the Phase 2 forecast shall say when the next one follows.
+
+### As a picture
+- [WTH-PST-017] Where the image module is on and its weather output switched on, each forecast shall be posted as a picture in place of its text, on a message carrying the mention of the division's role and nothing else.
+- [WTH-PST-019] The picture shall be made only once the draw has been recorded and logged, so that it can hold nothing up.
+- [WTH-PST-020] Where a picture was due and could not be made, for any reason, the forecast shall be posted as text just as it would have been, and the reason written to the log channel alone.
+  - [WTH-PST-021] That line shall name the round by its number and division, and the phase. Where the round cannot be read it shall name the phase alone. A mystery round's notice shall be named as the mystery round notice, never as a phase.
+  - [WTH-PST-022] Where the league has switched pictures off, none was due, and nothing shall be recorded.
+- [WTH-PST-023] Six templates shall serve the module: one for Phase 1, one for the mystery round's notice, and for each of Phases 2 and 3 one for sprint rounds and one for every other. The phase and the round's format alone shall choose between them.
+
+### When a post fails
+- [WTH-PST-024] A forecast, or a mystery round's notice, that Discord refuses, or whose forecast channel is not set or no longer on the server, shall stop the change queue. The notice of the stop shall say in plain words which of these it was.
+- [WTH-PST-026] A forecast tried again shall be posted as text.
+- [WTH-PST-027] A forecast a league admin discards shall not be posted, then or later. Its draw stands, recorded and logged.
+- [WTH-PST-028] A forecast whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
