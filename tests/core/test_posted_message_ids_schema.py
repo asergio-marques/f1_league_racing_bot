@@ -29,7 +29,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 
 #: table -> the columns this change added to it.
 _ADDED: dict[str, tuple[str, ...]] = {
-    "session_results": ("results_message_ids",),
+    "session_results_posts": ("results_message_ids",),
     "round_standings_posts": (
         "standings_message_ids",
         "constructor_standings_message_ids",
@@ -45,6 +45,7 @@ async def _columns(db_path: str, table: str) -> dict[str, dict]:
         return {row["name"]: dict(row) for row in await cursor.fetchall()}
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_the_new_columns_are_nullable(tmp_path):
     """The columns exist, on all four tables, after a plain migration; and a row written before
     this change has no list to offer, and must still be writable.
@@ -62,6 +63,7 @@ async def test_the_new_columns_are_nullable(tmp_path):
             assert columns[column]["notnull"] == 0, f"{table}.{column} is NOT NULL"
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_a_chunk_list_defaults_to_null_rather_than_an_empty_list(tmp_path):
     """NULL and "no chunks recorded" must stay distinguishable.
 
@@ -86,11 +88,11 @@ async def test_a_chunk_list_defaults_to_null_rather_than_an_empty_list(tmp_path)
             "VALUES (1, 1, 1, '2026-02-01T18:00:00+00:00', 'NORMAL', 'FINAL')"
         )
         await db.execute(
-            "INSERT INTO session_results (id, round_id, division_id, session_type, status) "
-            "VALUES (1, 1, 1, 'FEATURE_RACE', 'ACTIVE')"
+            "INSERT INTO session_results_posts (round_id, division_id, session_type, "
+            "results_message_id) VALUES (1, 1, 'FEATURE_RACE', 8800)"
         )
         await db.commit()
         cursor = await db.execute(
-            "SELECT results_message_ids FROM session_results WHERE id = 1"
+            "SELECT results_message_ids FROM session_results_posts WHERE round_id = 1"
         )
         assert (await cursor.fetchone())["results_message_ids"] is None

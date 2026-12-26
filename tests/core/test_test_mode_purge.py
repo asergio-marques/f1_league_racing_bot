@@ -21,6 +21,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.change_queue import Account, button_rows
 from tests.support.channel_uses import setting_channels_given
 from tests.support.held_messages import held_messages_given, held_on
+from tests.support.session_posts import record_session_post
 
 # ── The stop notices still standing ───────────────────────────────────────
 
@@ -136,10 +137,11 @@ async def _results_messages(db) -> frozenset[int]:
     verdict banner, the announcements an amendment superseded and noted, and a review lock
     warning. The ids some of these keep as text are held as ids all the same."""
     await db.execute(
-        "INSERT INTO session_results (round_id, division_id, session_type, results_message_id, "
-        "results_message_ids) VALUES (1, 1, 'RACE', 3001, '[3001, 3002]'), "
-        "(2, 2, 'QUALIFYING', 3011, NULL)"
+        "INSERT INTO session_results (round_id, division_id, session_type) "
+        "VALUES (1, 1, 'RACE'), (2, 2, 'QUALIFYING')"
     )
+    await record_session_post(db, 1, 1, "RACE", 3001, message_ids=[3001, 3002])
+    await record_session_post(db, 2, 2, "QUALIFYING", 3011)
     await db.execute(
         "INSERT INTO round_standings_posts (round_id, division_id, standings_message_id, "
         "constructor_standings_message_id, standings_message_ids, "
@@ -294,8 +296,8 @@ _MESSAGE_COLUMNS = {
     ("queued_change_steps", "notice_message_id"): "core",
     ("forecast_messages", "message_id"): "weather",
     ("forecast_messages", "message_ids"): "weather",
-    ("session_results", "results_message_id"): "results",
-    ("session_results", "results_message_ids"): "results",
+    ("session_results_posts", "results_message_id"): "results",
+    ("session_results_posts", "results_message_ids"): "results",
     ("round_standings_posts", "standings_message_id"): "results",
     ("round_standings_posts", "constructor_standings_message_id"): "results",
     ("round_standings_posts", "standings_message_ids"): "results",
@@ -332,6 +334,7 @@ _MESSAGE_COLUMNS = {
 }
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

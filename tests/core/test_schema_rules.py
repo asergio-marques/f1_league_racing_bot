@@ -618,6 +618,7 @@ def _clock_defaults(db: sqlite3.Connection) -> list[str]:
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_every_table_has_an_owner(db_path):
     """A table added to the schema is given its owner in `TABLE_OWNER`, so the rule on writes in
     `test_architecture_rules.py` covers it."""
@@ -687,8 +688,8 @@ POSTED_IN = {
     ("rsvp_embed_messages", "distribution_msg_id"): "distribution_channel_id",
     ("season_review_prompts", "message_id"): "channel_id",
     ("season_review_prompts", "report_message_ids"): "channel_id",
-    ("session_results", "results_message_id"): "results_message_channel_id",
-    ("session_results", "results_message_ids"): "results_message_channel_id",
+    ("session_results_posts", "results_message_id"): "results_message_channel_id",
+    ("session_results_posts", "results_message_ids"): "results_message_channel_id",
     ("signup_module_config", "signup_button_message_id"): "signup_button_message_channel_id",
     ("signup_module_config", "signup_button_message_ids"): "signup_button_message_channel_id",
     ("signup_module_config", "signup_closed_message_id"): "signup_closed_message_channel_id",
@@ -706,6 +707,7 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of

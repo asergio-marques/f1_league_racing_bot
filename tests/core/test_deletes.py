@@ -315,11 +315,12 @@ _TABLE_OF = {
 }
 
 #: Tables a delete must reach, beyond what the schema happens to hold: a round's standings posting
-#: is a row of its own, keyed by the round, and goes with it, and a division's opening and final
+#: is a row of its own, keyed by the round, and goes with it, as is each of its sessions' results
+#: posting, keyed by the round and the session, and a division's opening and final
 #: classifications' postings, keyed by the division, go with the division and its season
 #: (architecture.md, "Posting to Discord").
 _MUST_GO = {
-    "round": {"round_standings_posts"},
+    "round": {"round_standings_posts", "session_results_posts"},
     "division": {"classification_posts"},
     "season": {"classification_posts"},
 }
@@ -334,7 +335,8 @@ _LET_GO = {
 @pytest.mark.parametrize("deleted", [
     pytest.param("season"),
     pytest.param("division"),
-    pytest.param("round"),
+    pytest.param("round", marks=pytest.mark.xfail(
+        strict=True, reason="#664: a session's posting is not yet a row of its own")),
     pytest.param(_DRIVER_KEEPING_HISTORY),
     pytest.param(_DRIVER_LOSING_HISTORY),
 ])

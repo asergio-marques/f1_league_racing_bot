@@ -63,6 +63,7 @@ from tests.support.change_queue import (
 from tests.support.channel_uses import sign_up_channel_uses_read
 from tests.support.mentions import NOBODY, USERS_ONLY, notified
 from tests.support.season_league import set_module_flag
+from tests.support.session_posts import record_session_post, session_post
 from tests.support.settings_league import unruled
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
@@ -290,15 +291,13 @@ async def _make_db(
         )
         await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', ?, ?)",
-            (ROUND_ID, DIVISION_ID, results_message_id,
-             json.dumps([results_message_id]) if results_message_id else None),
+            "config_name) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard')",
+            (ROUND_ID, DIVISION_ID),
         )
-        if results_posted_in is not None:
-            await db.execute(
-                "UPDATE session_results SET results_message_channel_id = ? WHERE round_id = ?",
-                (results_posted_in, ROUND_ID),
+        if results_message_id is not None:
+            await record_session_post(
+                db, ROUND_ID, DIVISION_ID, "FEATURE_RACE", results_message_id,
+                message_ids=[results_message_id], channel_id=results_posted_in,
             )
         for round_id, message_id in (
             (ROUND_ID, OLD_STANDINGS), (LATER_ROUND_ID, OLD_LATER_STANDINGS),
@@ -410,24 +409,12 @@ async def _run_until_done(league: _League, job: str) -> None:
     raise AssertionError(f"{job} was never done")
 
 
-async def _session_ids(db_path: str) -> tuple[int | None, list[int] | None]:
-    async with get_connection(db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_id, results_message_ids FROM session_results "
-            "WHERE round_id = ?", (ROUND_ID,),
-        )).fetchone()
-    ids = json.loads(row["results_message_ids"]) if row["results_message_ids"] else None
-    return row["results_message_id"], ids
-
-
-async def _session_posted_in(db_path: str) -> int | None:
-    """The channel round 3's Feature Race table is recorded as posted in."""
-    async with get_connection(db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_channel_id FROM session_results "
-            "WHERE round_id = ? AND session_type = 'FEATURE_RACE'", (ROUND_ID,),
-        )).fetchone()
-    return row[0]
+async def _session_ids(
+    db_path: str, session_type: str = "FEATURE_RACE"
+) -> tuple[int | None, list[int] | None]:
+    """The messages recorded for a session of round 3, or (None, None) where it has none."""
+    post = await session_post(db_path, ROUND_ID, session_type)
+    return (None, None) if post is None else (post.message_id, post.message_ids)
 
 
 #: Each case of a results channel kept, or moved from 700 to 703 since the old table was posted:
@@ -474,17 +461,26 @@ async def test_a_replacement_is_posted_before_the_old_message_is_deleted(
     assert notified(sent.kwargs.get("allowed_mentions")) == USERS_ONLY
 
 
+@pytest.mark.xfail(strict=True, reason="#664: a session's posting is not yet a row of its own")
 async def test_the_new_message_id_is_saved_with_the_post(tmp_path):
     """The new table's ids are saved with the post, and the channel it was posted in (700) beside
-    them, before the old table's delete has run."""
+    them, before the old table's delete has run. They replace the earlier posting's (8800) on the
+    session's one posting row: round 3 holds no second one."""
     league = await _league(tmp_path)
     await _ask(league)
     await _run_until_done(league, "post_session_results")
 
     new = league.sent_to(RESULTS_CHANNEL)
     assert len(new) == 1
-    assert await _session_ids(league.db_path) == (new[0], [new[0]])
-    assert await _session_posted_in(league.db_path) == RESULTS_CHANNEL
+    async with get_connection(league.db_path) as db:
+        rows = await (await db.execute(
+            "SELECT session_type, results_message_id, results_message_ids, "
+            "results_message_channel_id FROM session_results_posts WHERE round_id = ?",
+            (ROUND_ID,),
+        )).fetchall()
+    assert [tuple(row) for row in rows] == [
+        ("FEATURE_RACE", new[0], json.dumps(new), RESULTS_CHANNEL)
+    ]
     deletes = [row for row in await step_rows(league.db_path) if row["name"] == "delete_message"]
     assert deletes and all(row["done_at"] is None for row in deletes)
 
@@ -836,10 +832,10 @@ async def test_only_the_round_s_active_sessions_are_posted(tmp_path):
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "config_name, results_message_id) "
-            "VALUES (?, ?, 'FEATURE_QUALIFYING', 'SUPERSEDED', 'Standard', 8803)",
+            "config_name) VALUES (?, ?, 'FEATURE_QUALIFYING', 'SUPERSEDED', 'Standard')",
             (ROUND_ID, DIVISION_ID),
         )
+        await record_session_post(db, ROUND_ID, DIVISION_ID, "FEATURE_QUALIFYING", 8803)
         await db.commit()
     league.channel(RESULTS_CHANNEL).seed(8803, "replaced qualifying")
     await _ask(league)
@@ -869,17 +865,14 @@ async def _cancel_round_3_s_qualifying(
 
     async with get_connection(league.db_path) as db:
         await db.execute(
-            "INSERT INTO session_results (round_id, division_id, session_type, status, "
-            "results_message_id, results_message_ids) "
-            "VALUES (?, ?, 'FEATURE_QUALIFYING', 'CANCELLED', ?, ?)",
-            (ROUND_ID, DIVISION_ID, posted_as,
-             json.dumps([posted_as]) if posted_as else None),
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'FEATURE_QUALIFYING', 'CANCELLED')",
+            (ROUND_ID, DIVISION_ID),
         )
-        if posted_in is not None:
-            await db.execute(
-                "UPDATE session_results SET results_message_channel_id = ? "
-                "WHERE round_id = ? AND session_type = 'FEATURE_QUALIFYING'",
-                (posted_in, ROUND_ID),
+        if posted_as is not None:
+            await record_session_post(
+                db, ROUND_ID, DIVISION_ID, "FEATURE_QUALIFYING", posted_as,
+                message_ids=[posted_as], channel_id=posted_in,
             )
         await db.commit()
     if posted_as is not None:
@@ -887,16 +880,6 @@ async def _cancel_round_3_s_qualifying(
             posted_as, "🚫 Round 3 — Qualifying (Pro): This session was cancelled.")
     qualifying = get_sessions_for_format(RoundFormat.NORMAL)[0]
     return results_formatter.format_session_label(qualifying, is_sprint=False)
-
-
-async def _qualifying_ids(db_path: str) -> tuple[int | None, list[int] | None]:
-    async with get_connection(db_path) as db:
-        row = await (await db.execute(
-            "SELECT results_message_id, results_message_ids FROM session_results "
-            "WHERE round_id = ? AND session_type = 'FEATURE_QUALIFYING'", (ROUND_ID,),
-        )).fetchone()
-    ids = json.loads(row["results_message_ids"]) if row["results_message_ids"] else None
-    return row["results_message_id"], ids
 
 
 async def test_a_cancelled_session_s_line_is_posted_in_its_place_among_the_provisional_results_and_recorded(
@@ -919,7 +902,7 @@ async def test_a_cancelled_session_s_line_is_posted_in_its_place_among_the_provi
     assert "This session was cancelled" in content
     assert "Round 3" in content and session_label in content
     assert "This session was cancelled" not in league.channel(RESULTS_CHANNEL).messages[table].content
-    assert await _qualifying_ids(league.db_path) == (line, [line])
+    assert await _session_ids(league.db_path, "FEATURE_QUALIFYING") == (line, [line])
 
 
 @pytest.mark.parametrize("present, posted_in", CHANNEL_KEPT_OR_MOVED)
@@ -940,7 +923,7 @@ async def test_a_cancelled_session_s_line_stands_in_its_place_when_the_tables_ar
     assert await stopped_job(league.db_path) is None
     line, _table = league.sent_to(present)
     assert "This session was cancelled" in league.channel(present).messages[line].content
-    assert await _qualifying_ids(league.db_path) == (line, [line])
+    assert await _session_ids(league.db_path, "FEATURE_QUALIFYING") == (line, [line])
     assert OLD_CANCELLED_LINE in league.deleted_in(RESULTS_CHANNEL)
     assert league.events.index(("send", present, line)) < league.events.index(
         ("delete", RESULTS_CHANNEL, OLD_CANCELLED_LINE))
@@ -2227,10 +2210,8 @@ async def _results_as_young_chunks(league: _League) -> tuple[int, ...]:
     del results.messages[OLD_RESULTS]
     chunks = tuple(results.seed(i, "provisional results", at=NOW) for i in YOUNG_CHUNKS)
     async with get_connection(league.db_path) as db:
-        await db.execute(
-            "UPDATE session_results SET results_message_id = ?, results_message_ids = ? "
-            "WHERE round_id = ?",
-            (chunks[0], json.dumps(list(chunks)), ROUND_ID),
+        await record_session_post(
+            db, ROUND_ID, DIVISION_ID, "FEATURE_RACE", chunks[0], message_ids=chunks
         )
         await db.commit()
     return chunks
