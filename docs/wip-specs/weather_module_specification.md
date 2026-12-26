@@ -257,6 +257,8 @@
 - [WTH-AMD-010] Withdrawing a draw and deleting its forecast shall be done whether the module is on or off. Giving a phase and posting a notice shall be done only while it is on.
 - [WTH-AMD-011] Where that latest forecast was already deleted, having been superseded by one now withdrawn, it shall be posted again with the figures it had, notifying nobody.
   - [WTH-AMD-012] It shall leave an invalidation notice standing beside it, for the next phase given to take down.
+- [WTH-AMD-013] A withdrawn phase shall not be drawn afresh where everything it was drawn from is unchanged when it is next due. Its earlier draw shall stand again, and its forecast shall be posted with the figures it had.
+  - [WTH-AMD-014] Phase 1 is drawn from the circuit, Phase 2 from Phase 1 and the round's format, and Phase 3 from Phase 2. A change of the date alone therefore keeps every draw, a change of the format keeps Phase 1, and a change of the circuit keeps none.
 
 ### How an amendment is carried out
 - [WTH-AMD-015] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
@@ -316,6 +318,8 @@
 - [WTH-LOG-007] Where every slot of a session has the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens.
 - [WTH-LOG-008] It shall carry no database id, the core specification's rule on what a log line shows holding for the whole of it.
 - [WTH-LOG-009] A withdrawn draw shall be kept, marked as invalidated, and not erased.
+- [WTH-LOG-010] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
+- [WTH-LOG-011] The log channel's line of an amendment shall name each forecast it withdrew. Where a phase is then drawn afresh, its calculation shall say that it replaces an earlier one because the round was amended.
 
 ### What the commands record
 - [WTH-LOG-012] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
