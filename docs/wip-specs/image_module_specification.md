@@ -615,41 +615,42 @@
 - [IMG-PRE-002] There shall be one for each kind of picture: calendar, lineup, results, standings, attendance, rsvp, weather-p1, weather-p2, weather-p3, weather-mystery, verdict and verdict-banner.
 - [IMG-PRE-003] The commands for the calendar and the lineup shall take a division; the others shall take a division and a round. Each is mandatory.
 - [IMG-PRE-004] Each shall draw the league's own data, as a posting for that division and round would, inventing only what a league cannot have yet. Its section says what.
-  - [IMG-PRE-005] It shall find its artwork where a posting would, and fall back as one would.
-  - [IMG-PRE-006] Its files shall be named for their season, division and round as a posting's are.
+- [IMG-PRE-005] A preview is there for a league to judge its artwork by, and need not follow every setting a posting would.
+  - [IMG-PRE-006] It shall find its artwork where a posting would, and fall back as one would.
+  - [IMG-PRE-007] Its files shall be named for their season, division and round as a posting's are.
 
 ### What a preview draws from
-- [IMG-PRE-007] It shall draw the season that is under way, whether or not its placements have been confirmed. One completed or cancelled shall not be drawn.
-  - [IMG-PRE-008] One whose placements are not confirmed shall be drawn exactly as one whose placements are.
-- [IMG-PRE-009] A cancelled division shall be offered and drawn as any other.
-- [IMG-PRE-010] The seats of a division that has seated any driver shall be drawn as they stand, an empty one empty.
-  - [IMG-PRE-011] A driver whose placement is not confirmed yet is not drawn, as no posting draws one.
-  - [IMG-PRE-012] Where the division has seated nobody, every seat shall be given an invented driver.
-  - [IMG-PRE-013] An invented driver's nationality shall be one the signup wizard accepts, and none where nationalities are not accepted.
-- [IMG-PRE-014] A test driver shall be drawn by the name it was created with, and is a driver as any other.
-- [IMG-PRE-015] A driver holding no nationality shall be drawn without a flag.
-- [IMG-PRE-016] It shall read the same data in the same way whether or not test mode is on.
-- [IMG-PRE-017] In a league that runs without reserves, no preview shall draw the reserve team or invent a driver for it.
+- [IMG-PRE-008] It shall draw the season that is under way, whether or not its placements have been confirmed. One completed or cancelled shall not be drawn.
+  - [IMG-PRE-009] One whose placements are not confirmed shall be drawn exactly as one whose placements are.
+- [IMG-PRE-010] A cancelled division shall be offered and drawn as any other.
+- [IMG-PRE-011] The seats of a division that has seated any driver shall be drawn as they stand, an empty one empty.
+  - [IMG-PRE-012] A driver whose placement is not confirmed yet is not drawn, as no posting draws one.
+  - [IMG-PRE-013] Where the division has seated nobody, every seat shall be given an invented driver.
+  - [IMG-PRE-014] An invented driver's nationality shall be one the signup wizard accepts, and none where nationalities are not accepted.
+- [IMG-PRE-015] A test driver shall be drawn by the name it was created with, and is a driver as any other.
+- [IMG-PRE-016] A driver holding no nationality shall be drawn without a flag.
+- [IMG-PRE-017] It shall read the same data in the same way whether or not test mode is on.
+- [IMG-PRE-018] In a league that runs without reserves, no preview shall draw the reserve team or invent a driver for it.
 
 ### What a preview is refused for
-- [IMG-PRE-018] A preview shall be refused with a clear error, before anything is drawn, where:
-  - [IMG-PRE-019] the server has no season under way, naming the command that starts one;
-  - [IMG-PRE-020] the season has no division of that name, the choices offered being its divisions;
-  - [IMG-PRE-021] the division has no round of that number;
-  - [IMG-PRE-022] for the calendar, the division has no round;
-  - [IMG-PRE-023] for the lineup, the results, the standings, the attendance sheet and the verdict, the division has no team beyond its reserve team;
-  - [IMG-PRE-024] for a phase of the forecast, the round is a mystery round; or
-  - [IMG-PRE-025] for the notice of a mystery round, it is not one.
+- [IMG-PRE-019] A preview shall be refused with a clear error, before anything is drawn, where:
+  - [IMG-PRE-020] the server has no season under way, naming the command that starts one;
+  - [IMG-PRE-021] the season has no division of that name, the choices offered being its divisions;
+  - [IMG-PRE-022] the division has no round of that number;
+  - [IMG-PRE-023] for the calendar, the division has no round;
+  - [IMG-PRE-024] for the lineup, the results, the standings, the attendance sheet and the verdict, the division has no team beyond its reserve team;
+  - [IMG-PRE-025] for a phase of the forecast, the round is a mystery round; or
+  - [IMG-PRE-026] for the notice of a mystery round, it is not one.
 
 ### The reply
-- [IMG-PRE-026] The reply shall name the preview, the division, the round and the season.
-- [IMG-PRE-027] It shall say so where the season's placements are yet to be confirmed.
-- [IMG-PRE-028] It shall say so where the drivers were invented, whether or not the picture draws a driver.
-- [IMG-PRE-029] It shall say how many of the seated drivers, reserves counted, hold no nationality, whether or not the picture draws a driver.
-- [IMG-PRE-030] It shall carry the notices of what it drew, and record them in the log channel, so that every file that was missing is named with the reason.
-  - [IMG-PRE-031] Every folder of artwork that could not be resolved or does not exist shall be named, whether or not the picture uses it, apart from a folder that held no such file.
-- [IMG-PRE-032] A picture that cannot be drawn shall be named in the reply with the reason, no text being posted in its place.
-  - [IMG-PRE-033] The others of the same preview shall still be sent. Where the fault is in the bot, none shall.
+- [IMG-PRE-027] The reply shall name the preview, the division, the round and the season.
+- [IMG-PRE-028] It shall say so where the season's placements are yet to be confirmed.
+- [IMG-PRE-029] It shall say so where the drivers were invented, whether or not the picture draws a driver.
+- [IMG-PRE-030] It shall say how many of the seated drivers, reserves counted, hold no nationality, whether or not the picture draws a driver.
+- [IMG-PRE-031] It shall carry the notices of what it drew, and record them in the log channel, so that every file that was missing is named with the reason.
+  - [IMG-PRE-032] Every folder of artwork that could not be resolved or does not exist shall be named, whether or not the picture uses it, apart from a folder that held no such file.
+- [IMG-PRE-033] A picture that cannot be drawn shall be named in the reply with the reason, no text being posted in its place.
+  - [IMG-PRE-034] The others of the same preview shall still be sent. Where the fault is in the bot, none shall.
 
 ## Calendar image generation
 - [IMG-CAL-001] A calendar shows the rounds of one division, one calendar to a division. It names no driver and no team, and carries no result.
@@ -788,7 +789,7 @@
   - [IMG-LIN-036] where the fault is the bot's or Inkscape is absent, what IMG-PST-014 says.
 
 ### Its preview
-- [IMG-LIN-037] "images test lineup" shall draw the teams of the division, the reserve team included where the league runs with reserves, and the drivers seated in them, as IMG-PRE-010 has it.
+- [IMG-LIN-037] "images test lineup" shall draw the teams of the division, the reserve team included where the league runs with reserves, and the drivers seated in them, as IMG-PRE-011 has it.
 
 ## Results image generation
 - [IMG-RES-001] A results picture shows the classification of one session of one round of one division, with the sanctions applied and the points given.
@@ -1049,7 +1050,7 @@
   - [IMG-STA-080] The fastest lap shall go round by round to different drivers, a winner and one off the podium among them, and never to one disqualified.
 - [IMG-STA-081] The drivers' picture shall hold, as far as the division's drivers and rounds go:
   - [IMG-STA-082] two drivers level on points, and one with none;
-  - [IMG-STA-083] a reserve with results in the latest round run alone, where they can stand in for a driver;
+  - [IMG-STA-083] a reserve with results in the latest round run alone, where they can stand in for a driver, whether or not the league shows reserves;
   - [IMG-STA-084] a driver who took no part in one round, and others who did not finish, did not start and were disqualified;
   - [IMG-STA-085] drivers who gained, lost and kept their position, and one the round before did not hold; and
   - [IMG-STA-086] in a division racing at least three, a driver shown as "Unseated": the one on the fewest points above none who is neither the leader nor level with another.
@@ -1145,18 +1146,19 @@
 - [IMG-ATT-046] Attendance shall be invented for every round up to the one named that is not cancelled, and for none after it.
   - [IMG-ATT-047] Each round gives the points the attendance module's rules give for what was invented, at the penalties the league has set, or at the default ones where it has set none or where those it set can give no point.
   - [IMG-ATT-048] The limit shall be invented too: the most those penalties can give in a round times the rounds run, at most ten save where a single round can give more.
-- [IMG-ATT-049] The drivers are those of the division, less any reserve never given a seat for a round.
-- [IMG-ATT-050] It shall hold, as far as the division's drivers and rounds and the league's penalties go:
-  - [IMG-ATT-051] a driver with no points at all, and one with points from several rounds;
-  - [IMG-ATT-052] a driver who has reached the limit;
-  - [IMG-ATT-053] at the division's last round, where nobody is sanctioned, one at the limit with their team and no sanction, and another sanctioned at the round before where there was one;
-  - [IMG-ATT-054] a driver near the limit;
-  - [IMG-ATT-055] two drivers level, near the limit;
-  - [IMG-ATT-056] a driver whose points for one round were all pardoned;
-  - [IMG-ATT-057] a reserve given a seat for the latest round run; and
-  - [IMG-ATT-058] a driver with no record for one round.
-- [IMG-ATT-059] The totals shall differ across the drivers, on both sides of the limit.
-- [IMG-ATT-060] Whoever the attendance module's rules would sanction at those totals shall be shown sanctioned, and nobody else.
+  - [IMG-ATT-049] It shall read "SACKED AT", whichever sanction the league has on, if any.
+- [IMG-ATT-050] The drivers are those of the division, less any reserve never given a seat for a round.
+- [IMG-ATT-051] It shall hold, as far as the division's drivers and rounds and the league's penalties go:
+  - [IMG-ATT-052] a driver with no points at all, and one with points from several rounds;
+  - [IMG-ATT-053] a driver who has reached the limit, shown as sacked and "Unseated", whichever sanction the league has on;
+  - [IMG-ATT-054] at the division's last round, where nobody is sanctioned, one at the limit with their team and no sanction, and another sanctioned at the round before where there was one;
+  - [IMG-ATT-055] a driver near the limit;
+  - [IMG-ATT-056] two drivers level, near the limit;
+  - [IMG-ATT-057] a driver whose points for one round were all pardoned;
+  - [IMG-ATT-058] a reserve given a seat for the latest round run; and
+  - [IMG-ATT-059] a driver with no record for one round.
+- [IMG-ATT-060] The totals shall differ across the drivers, on both sides of the limit.
+- [IMG-ATT-061] Whoever the attendance module's rules would sanction at those totals shall be shown sanctioned, and nobody else.
 
 ## Check-in image generation
 - [IMG-CHK-001] A check-in picture shows the call to check in for one round of one division.

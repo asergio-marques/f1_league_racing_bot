@@ -1635,7 +1635,7 @@ class TestAttendancePreview:
         """The Premier division's sheet after round 2, as `/images test attendance` previews it:
         its rows run from most points down, and drivers level on points stand in the order of
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
-        round orders them [IMG-ATT-055]. One driver stands alone on the
+        round orders them [IMG-ATT-056]. One driver stands alone on the
         limit and is drawn holding no seat; the two level two points short of it are Bluewave's
         second driver and Redline's first, the teams standing alphabetically by full name (#909).
         Once as the division stands, each driver named after their team, so that team and name

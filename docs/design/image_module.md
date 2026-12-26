@@ -532,12 +532,12 @@ total it draws is the module's own scoring.
 The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
 `image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
 `attendance_scored`. Which reserve is drawn, and from which round, is the image specification's
-[IMG-ATT-057] (attendance specification, "Updating attendance sheets"); the code's own choice is the
+[IMG-ATT-058] (attendance specification, "Updating attendance sheets"); the code's own choice is the
 first driver of the Reserve team, and the other reserves, never distributed, are left out.
 
 A league that runs without reserves (`core.md`) has its Reserve team left out by the previews' own
 loader (`image_preview_service._load_teams_and_drivers`), before any driver is invented, so that no
-preview draws the team or a driver for it [IMG-PRE-017].
+preview draws the team or a driver for it [IMG-PRE-018].
 A posted lineup needs no such step, drawing Reserve only where a driver sits in it.
 
 *Rejected:* image scoring the cells itself, from counts of its own, which holds the rule twice,
@@ -720,7 +720,7 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   seating only reserves deals none [IMG-STA-087], and the attendance preview each driver
   attendance's rule sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run
   up to the one named, or at the round run before it where that is the division's last
-  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-053].
+  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-054].
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published

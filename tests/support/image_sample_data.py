@@ -428,7 +428,7 @@ def build_results_drawing(root, template_key: str, teams):
 #: The five rounds the fabricated division holds, standing after the third -- so a round
 #: already finalised and a round yet to be run are both on the sheet. Round 2 is of the
 #: mystery format, and the last has no image file of its own in any shipped asset set, so the
-#: track fallback and its notice can both be read [IMG-PRE-030].
+#: track fallback and its notice can both be read [IMG-PRE-031].
 #: (circuit, is_mystery, country). The country is what the sheet's round heading resolves
 #: its flag by (044) — the circuit name is retained because it still names the round and
 #: still decides the mystery case. Countries are spelled as ``tracks.country`` spells them.
