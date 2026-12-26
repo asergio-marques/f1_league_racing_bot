@@ -602,8 +602,8 @@
   - [RES-REV-043] No seconds shall be refused, pointing to no further action.
   - [RES-REV-044] For a qualifying session only "DSQ" and "NFA" are accepted.
   - [RES-REV-045] A negative sanction shall be refused where it takes back more than the time penalties the driver carries in that session, what is staged in the same review counted, or where it would make their total time negative.
-  - [RES-REV-046] Removing a staged entry shall be refused where it would leave the driver with more time taken back than penalties, saying which negative sanction to remove first.
-    - [RES-REV-047] Those they carry are the penalties given in the game and those of both reviews.
+  - [RES-REV-046] Those they carry are the penalties given in the game and those of both reviews.
+  - [RES-REV-047] Removing a staged entry, in either review, shall be refused where it would leave the driver with more time taken back than penalties, saying which negative sanction to remove first.
 - [RES-REV-048] The description and the justification are both mandatory, and both are published in the verdict.
   - [RES-REV-049] Neither shall be longer than 200 characters.
   - [RES-REV-050] One holding a role mention, "@everyone" or "@here", in any case, shall be refused. A mention of a driver stands.
