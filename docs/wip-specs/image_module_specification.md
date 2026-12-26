@@ -1301,9 +1301,12 @@
 ### When it is posted
 - [IMG-VER-012] Each verdict shall have a picture and a message of its own.
 - [IMG-VER-013] They shall be posted when a penalty review or an appeals review that applied anything is approved, and when an attendance sanction is applied.
+  - [IMG-VER-014] So shall they when an amendment announces a round's verdicts again.
   - [IMG-VER-015] A review that applied nothing announces nothing.
 - [IMG-VER-016] Whether a verdict is drawn shall hold up neither the review nor the sanction. What becomes of one that cannot be posted is for the results specification [RES-VER-010, RES-VER-015], as is the replacing and taking down of those posted [RES-AMD-081, RES-VER-020].
 - [IMG-VER-017] One posted as text for want of its picture shall be recorded in the log channel, naming the season, the division, the round, the session and the driver, with what puts it right:
+  - [IMG-VER-018] for a penalty or a correction, to correct the verdict template and, once the round is final, amend the round to announce it again; and
+  - [IMG-VER-019] for an attendance sanction, that no command posts it again and the text stands.
 
 ### Its preview
 - [IMG-VER-020] "images test verdict" shall draw five verdicts of the penalty phase: five seconds added, ten seconds added, three seconds removed, a disqualification and no further action. It shall draw no verdict the bot cannot give, nor one of an appeal or an attendance sanction.
