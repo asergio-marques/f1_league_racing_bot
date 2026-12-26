@@ -255,3 +255,32 @@ async def test_confirming_the_configuration_on_from_another_stage_raises_and_wri
 
     if start is not None:
         assert await _row(db_path, season_id) == ("SETUP", start)
+
+
+# ── Every stage function's write ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "current, target",
+    [
+        (SeasonStage.ONGOING, SeasonStage.COMPLETED),
+        (SeasonStage.PENDING_COMPLETION, SeasonStage.CANCELLED),
+        (SeasonStage.PENDING_COMPLETION, SeasonStage.ONGOING),
+        (SeasonStage.WAITING, SeasonStage.PLACEMENTS),
+    ],
+    ids=lambda stage: stage.value,
+)
+async def test_a_move_the_lifecycle_forbids_raises_and_writes_nothing(db_path, current, target):
+    """The season does stand in the stage named, so only the table of permitted moves stops
+    `_move_on`, which every stage function writes through."""
+    from leaguebot.core.services.seasons.season_lifecycle_service import _move_on
+
+    status = status_of_stage(current).value
+    season_id = await _insert(db_path, status, current.value)
+
+    async with get_connection(db_path) as db:
+        with pytest.raises(InvalidStageTransition):
+            await _move_on(db, season_id, current, target)
+        await db.commit()
+
+    assert await _row(db_path, season_id) == (status, current.value)
