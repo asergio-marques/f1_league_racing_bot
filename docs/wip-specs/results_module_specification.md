@@ -358,7 +358,7 @@
 ## What a paste holds
 - [RES-PAS-001] A paste gives one driver to a line, each line holding six fields separated by commas. The formats are the same for a first submission, a resubmission and an amendment.
   - [RES-PAS-002] Blank lines, and spaces around a field, are ignored.
-  - [RES-PAS-003] The lines may stand in any order, the position given on each deciding.
+  - [RES-PAS-003] The lines shall run in the order of their positions, from 1st to last. A paste whose lines do not shall be refused, naming the first line out of place.
   - [RES-PAS-004] A line still carrying the two columns of sanctions once pasted into an amendment shall be refused, saying that sanctions are now reviewed rather than pasted.
 - [RES-PAS-005] "DNF", "DNS", "DSQ", "N/A", "Lap" and "Laps" are read in any case.
 
@@ -416,7 +416,7 @@
 #### The `FL:` line
 - [RES-PAS-051] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
   - [RES-PAS-052] It overrides the comparison of times entirely, and changes no driver's Fastest Lap.
-  - [RES-PAS-053] Without it, the lap goes to the driver among them whose line comes first.
+  - [RES-PAS-053] Without it, the lap goes to the one placed highest.
 - [RES-PAS-054] A paste with an `FL:` line at both ends shall be refused, saying that only one may be given.
 - [RES-PAS-055] So shall a qualifying paste with one, at either end or both, saying that the line is only for race sessions, with any mistakes in its lines listed after.
 - [RES-PAS-056] So shall one naming a driver who is not in the results, or who has no Fastest Lap recorded.
