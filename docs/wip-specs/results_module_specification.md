@@ -740,7 +740,7 @@
   - [RES-AMD-035] A paste is deleted from the channel once read.
 - [RES-AMD-036] A session keeps its points configuration where that is still attached to the season. Otherwise one shall be chosen for it, by any league manager.
 - [RES-AMD-037] Each paste, and each choice of a points configuration, shall be awaited for five minutes from when its prompt appears. One made in time counts though its turn waits.
-  - [RES-AMD-038] Where they pass, the amendment shall end as a refused paste ends it, and the member who ran the command be told that it lapsed and may be run again.
+  - [RES-AMD-038] Where they pass, the amendment shall end with nothing written and its channel deleted. The log channel shall record it, and the member's reply, while it can still be updated, shall say that it lapsed and may be run again. The interaction channel is told nothing.
   - [RES-AMD-039] A button pressed once they have passed shall be refused, seen by its presser alone, and recorded, the message left as it stands.
 - [RES-AMD-040] A paste refused shall end the whole amendment, the pastes already accepted included, with nothing written. The sessions are not asked for again: every one is to be prepared beforehand.
   - [RES-AMD-041] So shall results that leave out a driver who carries a verdict, the refusal naming each.
