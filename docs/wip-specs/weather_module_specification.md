@@ -1,4 +1,46 @@
 # Weather module
+- [WTH-MOD-001] The weather module forecasts the weather of each round of a season: it draws the weather by chance, from the climate of the round's circuit, in three phases ahead of the race, and posts each phase in the forecast channel of the round's division.
+
+## Switching the module on and off
+- [WTH-MOD-004] The module shall be switched on by "module enable weather" and switched off by "module disable weather", each a league admin's command.
+- [WTH-MOD-005] The module shall be off until a league admin first switches it on.
+- [WTH-MOD-006] The module shall be switched on only while the server holds no active season, or before the placements of its season are first confirmed. After that, switching it on shall be refused until the season ends.
+
+### Switching on
+- [WTH-MOD-010] Switching the module on shall check the forecast channel it kept for each division of the season, as the core specification's "Modules" has it:
+  - [WTH-MOD-011] one no longer on the server shall be named, for the league to set again;
+  - [WTH-MOD-012] one another setting has taken meanwhile shall be cleared from the module and named, for the league to set again; and
+  - [WTH-MOD-013] one the bot cannot use as [WTH-SET-010] requires shall keep the module off, the reply naming what the bot lacks there.
+
+### Switching off
+- [WTH-MOD-014] Switching the module off shall cancel every phase, notice and clean-up of its own still to come. The scheduled work of every other module, and each round's own start, shall stand.
+- [WTH-MOD-015] Switching the module off shall keep the draws already made, each division's forecast channel and the three deadlines.
+- [WTH-MOD-016] Switching the module off while a season is live shall withdraw every forecast, mystery round's notice and invalidation notice then standing in it, those of rounds already raced included. The withdrawal is final for the season, since the module cannot be switched on again before it ends.
+  - [WTH-MOD-017] Each division with any of them standing shall first be told, once, in its forecast channel, that the weather module has been switched off, that the forecasts posted there are no longer valid and that no further forecasts will be posted this season.
+  - [WTH-MOD-018] That note shall be posted silently, notifying nobody.
+  - [WTH-MOD-019] It shall be posted even where only an invalidation notice stands. A division with nothing standing shall get none.
+  - [WTH-MOD-020] Each forecast and notice shall then be deleted, as set out under Superseding and clean-up.
+  - [WTH-MOD-021] A division whose forecast channel is no longer set shall have its forecasts and notices deleted with no note, the log channel naming the division and the command that sets the channel.
+  - [WTH-MOD-023] The reply to the command shall say that the forecasts still posted will be replaced by the note, where any stands.
+
+## What the module needs of a season
+- [WTH-MOD-025] While the module is on, confirming a season's placements shall be refused where a division has no forecast channel set, each such division being named.
+- [WTH-MOD-026] It shall be refused too where a division's forecast channel is no longer on the server, or is one the bot cannot use as [WTH-SET-010] requires, naming the division and what the bot lacks there.
+- [WTH-MOD-027] It shall be refused too where a round's Phase 1, Phase 2 or Phase 3 deadline has already passed, nothing being confirmed.
+  - [WTH-MOD-028] A deadline falling exactly at the moment of confirmation counts as passed.
+  - [WTH-MOD-029] A cancelled round shall not be considered.
+  - [WTH-MOD-030] The refusal shall name, for each division, the latest round with a deadline passed, the earliest due of that round's passed deadlines, and when it was due. It shall name no other round and no other deadline.
+  - [WTH-MOD-031] The league's remedy is to move the round or to shorten the deadline. The bot shall do neither for it.
+- [WTH-MOD-032] The placements review shall report each of these faults, and shall withhold the button that confirms the placements while any stands.
+- [WTH-MOD-033] The review and the confirmation shall judge the deadlines by the same rule, and the confirmation shall judge them afresh.
+
+## What the reviews show
+- [WTH-MOD-034] The configuration review and the placements review shall each show whether the module is on.
+- [WTH-MOD-035] While the module is on, both reviews shall show the three deadlines.
+- [WTH-MOD-036] The placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
+
+<!-- Below: the former text, until every section above is in place. -->
+
 - The weather module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
 - The weather module may be disabled via a "module disable" command akin to other modules. May only be used by league admins.
 - The weather module is disabled by default.
