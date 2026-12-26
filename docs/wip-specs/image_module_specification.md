@@ -412,6 +412,8 @@
   - [IMG-TXT-004] by an "inline-size", its width. Its height is then its "max-lines" times its line height, centred on the place the field stands at; or
   - [IMG-TXT-005] by a "shape-inside" naming a rectangle of the template, which is never drawn itself. Where a field has both, the rectangle is used.
 - [IMG-TXT-006] A field that may hold a value of any length, such as the name of a person, a circuit, a country or a grand prix, a date or a time, should be given one.
+  - [IMG-TXT-007] One with none shall be drawn on a single line at the size the template sets, however far it runs, and nothing shall be reported.
+- [IMG-TXT-008] "inline-size", "shape-inside" and "max-lines" are read from the field itself, and not from a group round it. Its font and its line height may be set on either.
 - [IMG-TXT-009] "max-lines" is the number of lines a text may take, whichever way its box is given. Without one, a text in a rectangle may take the lines the rectangle has room for, and any other takes one.
 - [IMG-TXT-010] A text too long for one line shall be broken between words, up to that number of lines. A single word wider than its box shall be broken within itself.
   - [IMG-TXT-011] The line breaks a person typed shall be kept, blank lines among them, each counting as a line.
@@ -419,6 +421,7 @@
   - [IMG-TXT-013] Its line height shall be reduced in proportion, so that a rectangle holds more lines of a smaller text.
   - [IMG-TXT-014] Each field shall be reduced by itself, no other following it.
   - [IMG-TXT-015] A text set below half the size the template gives shall be reported, naming the field.
+  - [IMG-TXT-016] It shall not be set smaller than one pixel, and one that does not fit even so shall be drawn as it is.
 - [IMG-TXT-017] The lines of a text shall be centred on the height of its box, so that one line and two sit alike.
   - [IMG-TXT-018] Those in a rectangle shall start at its top instead.
   - [IMG-TXT-019] Each line shall keep the alignment the field declares.
@@ -427,14 +430,18 @@
   - [IMG-TXT-022] its "shape-inside" names a rectangle the template does not hold;
   - [IMG-TXT-023] it has no width a text could be set in, or no height and no "max-lines";
   - [IMG-TXT-024] its "max-lines" is not a whole number above nought;
+  - [IMG-TXT-025] its "max-lines" is above one and it has neither an "inline-size" nor a "shape-inside"; or
   - [IMG-TXT-026] it may take several lines and no line height is set for it.
 
 ### Fonts
 - [IMG-TXT-027] A template sets its fonts, by "font-family" on a text or on anything it stands in, the nearest one counting. The bot has no setting for them.
 - [IMG-TXT-028] Where several are named the first the machine carries shall be used, for measuring as for drawing.
 - [IMG-TXT-029] Where the machine carries none, another shall take its place and be reported, naming the field and the font.
+  - [IMG-TXT-030] It shall be reported too where the first named is absent and a later one is used.
+  - [IMG-TXT-031] A font embedded in a template shall not be used. The machine must carry it.
 - [IMG-TXT-032] A font the machine carries but cannot read shall keep the picture from being drawn.
 - [IMG-TXT-033] Two machines with different fonts may so draw one picture differently.
+- [IMG-TXT-034] A font installed while the bot runs shall be used once the bot is restarted.
 
 <!-- Below: the former text, until every section above is in place. -->
 
