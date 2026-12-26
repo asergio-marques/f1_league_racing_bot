@@ -104,7 +104,9 @@
 - [WTH-DRW-004] Each phase shall be drawn at most once for a round. One already drawn shall be passed over, unless an amendment has withdrawn it.
 - [WTH-DRW-005] Nothing shall be drawn, recorded or posted as a forecast for a cancelled round or for a round of a cancelled division, however the phase came to be due. A round called off may still be owed its cancellation note, as set out under Cancellations.
 - [WTH-DRW-006] Nothing shall be drawn once the round's scheduled start has passed. A phase held behind a stopped queue until then shall be dropped.
+- [WTH-DRW-007] Nothing shall be drawn while the module is off.
 - [WTH-DRW-008] A phase falling due before the phase it depends on has been drawn shall have that one drawn first, Phase 2 depending on Phase 1 and Phase 3 on Phase 2.
+  - [WTH-DRW-009] Each phase so drawn shall be recorded, logged and posted in its turn, as at its own horizon.
 
 ### The circuit
 - [WTH-DRW-010] Each circuit the bot carries has a mean rain probability (`μ`) and a dispersion (`σ`), packaged with the bot and the same for every league.
@@ -116,6 +118,7 @@
 - [WTH-DRW-014] The distribution's parameters shall be `ν = μ(1 − μ)/σ² − 1`, `α = μν` and `β = (1 − μ)ν`.
 - [WTH-DRW-015] The value drawn shall be held between 0 and 1 and rounded to two decimal places.
 - [WTH-DRW-016] Phase 1 shall be blocked, drawing nothing, where the round's circuit cannot be found, or where its `σ` does not satisfy `0 < σ < √(μ(1 − μ))`. The reason shall be written to the log channel.
+  - [WTH-DRW-017] While Phase 1 is blocked, Phases 2 and 3 shall not be drawn either. Each, as it falls due, shall try Phase 1 again.
 - [WTH-DRW-018] `Rpc` shall be kept, for Phases 2 and 3.
 
 ### Phase 2, the type of each session
@@ -131,6 +134,7 @@
 - [WTH-DRW-026] Phase 3 shall draw, for each session of the round, how many weather slots the session has, and the weather of each slot.
 - [WTH-DRW-027] The weather of a slot shall be one of Clear, Light Cloud, Overcast, Wet and Very Wet.
 - [WTH-DRW-028] The number of slots shall be drawn evenly between 1 and the most the session allows. A mixed session shall have at least 2, unless it allows fewer.
+- [WTH-DRW-029] The most each session allows shall be:
 
 | Round format | Session | Most slots |
 |---|---|---|
