@@ -512,6 +512,38 @@
 ### Portraits the bot obtains
 - [IMG-ART-041] Portraits are the one class the bot may obtain for the league, where the league asks for it, as IMG-POR-001 has it. They are written to the league's folder for them.
 
+## What a picture shows
+- [IMG-SHW-001] A picture shall tell at least what the text it stands for tells, save that a time is shown in one zone for every reader, and that nothing on it can be pressed. It may tell more.
+- [IMG-SHW-002] A picture shall decide nothing. An order, a tie, an award of points or a sanction is drawn as the module that owns it recorded it.
+- [IMG-SHW-003] What a picture and a text both show shall read the same on both.
+- [IMG-SHW-004] What a picture shows shall be read when it is drawn.
+
+### People
+- [IMG-SHW-005] A person shall be drawn under the name they go by on the server, a picture being unable to carry a mention.
+- [IMG-SHW-006] Where that cannot be reached, the first of these that is there shall be taken:
+  - [IMG-SHW-007] the server name recorded in their signup to the season drawn or, where they made none, in their latest;
+  - [IMG-SHW-008] the Discord username recorded in the same signup;
+  - [IMG-SHW-009] the name of a test driver; and
+  - [IMG-SHW-010] their Discord ID.
+- [IMG-SHW-011] Each shall be drawn without any mention, emoji or formatting it holds, the words formatting wraps being kept. A name with nothing left is passed over for the next.
+- [IMG-SHW-012] One person shall have one name throughout a picture.
+- [IMG-SHW-013] A mention of a member within a text a person wrote shall be replaced, where it stands, by that member's name.
+
+### Teams
+- [IMG-SHW-014] A team shall be drawn under its full name, as the division has it when the picture is drawn, whatever has become of its role.
+- [IMG-SHW-015] One team shall have one name throughout a picture.
+- [IMG-SHW-016] Its image shall be found by its shorthand on every picture that draws one.
+
+### Dates and times
+- [IMG-SHW-017] A date and a time shall be drawn in the zone, the clock and the date format the league has set, the zone's abbreviation following the time.
+- [IMG-SHW-018] That zone is the same for every reader, where a text shows each their own.
+
+### Mystery rounds
+- [IMG-SHW-019] A round of the mystery format shall be drawn as any other, on every picture, its track concealed:
+  - [IMG-SHW-020] "Mystery Grand Prix" for its grand prix;
+  - [IMG-SHW-021] "Mystery" for its country and for its track; and
+  - [IMG-SHW-022] the file "mystery.svg" for its flag and for its circuit map, one being shipped for each and a league being free to place its own.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
