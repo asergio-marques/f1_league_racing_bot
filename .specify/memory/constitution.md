@@ -6381,10 +6381,10 @@ them withdrawn when its time runs out or it is over. No restart may leave a butt
 bot cannot answer. A press on a button that has been withdrawn, but that Discord still shows,
 MUST be refused with a reply and recorded.
 
-The bot MUST NOT post to any other channel, nor post anything in the interaction channel but what
-item 4 names. Unsolicited messages in unregistered channels are not permitted. The one exception
-is the answer to the bot owner's own command that syncs the command list, given where it was typed
-and deleted within seconds.
+The bot MUST NOT post to any other channel of the server, nor post anything in the interaction
+channel but what item 4 names. Unsolicited messages in unregistered channels are not permitted.
+The one exception is the answer to the bot owner's own command that syncs the command list, given
+where it was typed and deleted within seconds.
 
 **Rationale**: Keeping output in known, designated channels prevents noise in general server
 channels and makes it trivial for drivers and admins to find the right information.
