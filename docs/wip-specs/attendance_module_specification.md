@@ -249,11 +249,14 @@
 
 ### Who may answer
 - [ATT-ANS-001] Only a driver holding a confirmed placement in the round's division may answer its call. Anybody else who presses one of its buttons shall be told why they may not, and nothing shall be recorded:
+  - [ATT-ANS-002] one who is no driver of the league, that they are not registered as a driver; and
   - [ATT-ANS-003] one whose placement is not committed, or whose seat is in another division, that they are not a member of the division.
 - [ATT-ANS-004] Who can see the channel a call is posted in is the league's to set. The bot shall not manage it.
 - [ATT-ANS-005] A driver placed in the division after its call went out may answer it, and their answer shall be recorded as any other driver's is. They hold no record for the round until they do.
   - [ATT-ANS-006] Where they never answer, they shall hold no record for the round: they are not charged for not answering, the round adds nothing to their total, and they do not appear on its sheet on account of it.
+  - [ATT-ANS-007] A full-time driver who has not answered by the deadline shall all the same be counted on not to race, whenever they were seated, and their seat shall be open to a reserve, as [ATT-RSV-015] has it.
 - [ATT-ANS-008] An answer given on the call of a cancelled round shall be refused and not recorded.
+- [ATT-ANS-009] An answer given while the module is off shall be refused, saying that nothing was recorded.
 
 ### When an answer is locked
 - [ATT-ANS-010] A full-time driver may change their answer until the deadline, and not after.
@@ -261,16 +264,20 @@
 - [ATT-ANS-012] One who has accepted is locked at the deadline, as a full-time driver is, and stays locked whatever they press afterwards, however soon.
 - [ATT-ANS-013] Where the deadline is 0, every driver may answer until the round's scheduled start.
 - [ATT-ANS-014] An answer shall be judged by the moment it was pressed, and never by the moment it is saved. One pressed in time shall never be refused because the change queue ran late.
+- [ATT-ANS-015] A reserve who accepts after the deadline shall be recorded, and shall not be placed.
 
 ### What a press does
 - [ATT-ANS-016] Every press shall be acknowledged at once, to the presser alone, as under way, one after the lock included.
 - [ATT-ANS-017] The acknowledgement shall then be updated with what became of it:
+  - [ATT-ANS-018] "✅ Your RSVP has been updated to **✅ Accepted**.", or the answer given;
   - [ATT-ANS-019] "ℹ️ You are already marked as **✅ Accepted**.", where the driver already held that answer;
   - [ATT-ANS-020] where a lock bars it, that the deadline has passed, that they have already accepted and the deadline has passed, or that the round has started;
+  - [ATT-ANS-021] that the check-in is no longer open, where the round has been cancelled or its call taken down; or
   - [ATT-ANS-022] where it could not be recorded, that it was not, that they are to tell a league manager, and that they are not to assume they are signed up for the round.
 - [ATT-ANS-023] A press for the answer the driver already holds shall change nothing, however soon after another press, and shall leave the time a reserve accepted as it was.
 - [ATT-ANS-024] The saving of an answer and the redrawing of the call shall be jobs of the change queue. The call shall be redrawn once for the answers that wait together.
 - [ATT-ANS-025] A redraw Discord refuses shall stop the queue.
+  - [ATT-ANS-026] Where a league admin discards it, the answer shall stand, the call showing the old one until it is next redrawn.
 - [ATT-ANS-027] A driver shall never be told their answer was recorded where it was not.
 
 ### Looking up the answers
