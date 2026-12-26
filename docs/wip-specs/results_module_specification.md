@@ -1,8 +1,12 @@
 # Results and standings module
+- [RES-MOD-001] The results and standings module governs what a round produced: the results of its sessions, the points they confer, the penalties and appeals settled on them, and the standings of drivers and teams.
+- [RES-MOD-002] What a division, a round, a team, a seat and a driver *are*, the stages of a season and the states of a round are specified in [the core specification](core_specification.md). What a graphic shows is specified in [the image specification](image_module_specification.md), and attendance in [the attendance specification](attendance_module_specification.md).
+- [RES-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [RES-MOD-004] The module shall be switched on by "module enable results" and switched off by "module disable results", each a league admin's command.
 - [RES-MOD-005] It is off by default.
+- [RES-MOD-006] While it is off, every command under "results" shall be refused, and so shall a form opened before it was switched off.
 
 ### Switching on
 - [RES-MOD-007] The module shall not be switched on once a season's placements have been confirmed, until that season ends.
@@ -15,13 +19,17 @@
 ### Switching off
 - [RES-MOD-013] The module may be switched off once the season's placements have been confirmed, so that a league that finds its results unworkable part-way through a championship is not held to it. As the core specification's "Modules" has it, it shall not be switched off in Pending completion.
 - [RES-MOD-014] Switching it off shall switch the attendance module off with it.
+  - [RES-MOD-015] Where attendance has been switched on since the switching off was asked for, it shall be refused and nothing changed, the league admin being told to run it again.
 - [RES-MOD-016] Where a season's placements are confirmed, or attendance is on, the league shall first be told what the switching off will destroy and what it will keep, and nothing shall be written until it is confirmed, with "🔌 Disable and delete the results" ("🔌 Disable both" where attendance is on) or "Keep it".
+  - [RES-MOD-017] Where neither holds, nothing is at stake, and it shall be carried out without asking.
 - [RES-MOD-018] Switching it off shall keep the points configurations, the season's own copy of them, the league's standings setting, and each division's results, standings and verdicts channels.
+  - [RES-MOD-019] Whether each division shows its reserves is kept too.
 - [RES-MOD-020] Switching it off once the season's placements have been confirmed shall destroy that season's results entire:
   - [RES-MOD-021] every result recorded and every standing worked out from them;
   - [RES-MOD-022] every results and standings message posted, the opening classification among them, each deleted from the channel it was posted in, even one the division's channel has been changed from since;
   - [RES-MOD-023] every penalty and appeal verdict announced, and the heading over its round's verdicts with it; and
     - [RES-MOD-024] The announcement of an automatic attendance sanction shall stay where it is, and so shall a heading that also stands over one.
+    - [RES-MOD-025] Where an amendment stands open past its report stage, the announcements it was to replace are left standing, for the league to delete by hand.
   - [RES-MOD-026] every note this module posted that a round or a division was called off, in a results or a standings channel. A season's own note is kept, a season called off being an archive.
 - [RES-MOD-027] An amendment still open shall be ended and its channel deleted, the round it was amending being destroyed with the rest.
 - [RES-MOD-028] Every round of that season awaiting results, report verdicts or appeal verdicts shall be closed as having run without results, so that no round holds its division open and its season uncompletable.
@@ -31,6 +39,7 @@
   - [RES-MOD-032] Where a league admin discards it, the messages it would have removed, and the submission and amendment channels it would have deleted, shall be named with a link to each, for removal by hand, and not counted as removed.
   - [RES-MOD-033] Where a job is discarded after the switch-off itself, the league shall be told that the season can still be completed, and that some of its messages may remain for removal by hand.
   - [RES-MOD-034] Where the switch-off itself is discarded, nothing shall have been changed, and the league shall be told that the module is still on.
+- [RES-MOD-035] The outcome shall give how many results and standings were erased, how many messages and verdicts removed, and how many rounds closed.
 
 ## What the module asks of a season
 - [RES-MOD-036] While the module is on, confirming a season's placements shall be refused where:
@@ -43,6 +52,7 @@
 - [RES-MOD-043] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
 - [RES-MOD-044] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
 - [RES-MOD-045] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
+- [RES-MOD-046] None of it shall be judged again where placements are confirmed mid-season.
 
 ## When the commands may be used
 - [RES-MOD-047] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
