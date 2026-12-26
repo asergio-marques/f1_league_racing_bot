@@ -421,7 +421,7 @@
   - [RES-PAS-042] `5, @REALLY The Last One, KLO, DSQ, N/A, 0.000`
 - [RES-PAS-043] Total Time shall be, for the driver in 1st position, a time without a "+". For every other it shall be a time, a gap to the winner, laps behind, "DNF", "DNS" or "DSQ".
   - [RES-PAS-044] A time faster than the winner's shall be refused.
-  - [RES-PAS-045] Laps behind are written "1 Lap" or "2 Laps", with or without a "+" before it.
+  - [RES-PAS-045] Laps behind are written "1 Lap" or "2 Laps", with or without a "+" before it. No laps behind, as "0 Laps", shall be refused.
 - [RES-PAS-046] Fastest Lap shall be a time or "N/A", whatever became of the driver. Anything else shall be refused, naming the line and the value.
 - [RES-PAS-047] Time Penalties, the penalties given in the game, shall be a time or "N/A", which stands for none.
   - [RES-PAS-048] The Total Time is taken to include them already.
