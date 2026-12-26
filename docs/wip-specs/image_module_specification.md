@@ -1081,12 +1081,14 @@
 | round_<z>_cancelled | optional | no value: the veil over the heading, as IMG-TPL-064 has it |
 
 - [IMG-ATT-004] The rounds and their cells may be left out altogether, the sheet then showing the totals alone.
+- [IMG-ATT-005] The template shipped with the bot draws fifty rows and twelve rounds.
 
 ### What is drawn
 - [IMG-ATT-006] The label and the grand prix name read as they do on the standings, IMG-STA-008 and IMG-STA-009.
 - [IMG-ATT-007] The drivers and their order are those of the textual sheet. The sheet gives no position.
 - [IMG-ATT-008] A total is that of the division alone.
 - [IMG-ATT-009] The team of a driver is the one seating them in the division when the sheet is drawn, and the reserve team for a reserve. A driver with no seat shall be drawn as "Unseated", with the fallback for a team image and nothing reported.
+  - [IMG-ATT-010] Where the seats of the division cannot be read, the team name and its image shall be left out.
 - [IMG-ATT-011] Every round of the division shall have its column, run or not, shown cancelled as it stands when the sheet is drawn.
   - [IMG-ATT-012] A cell shall be empty wherever the round gave the driver no points, whatever the reason, a pardon among them, and nothing shall be reported.
   - [IMG-ATT-013] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted.
@@ -1100,12 +1102,14 @@
 - [IMG-ATT-019] More drivers than the template has rows is a fault, naming those left out, and more rounds than it has columns a fault naming the rounds.
 - [IMG-ATT-020] Rows and rounds beyond the data shall be removed with every cell of theirs, and nothing reported.
 - [IMG-ATT-021] A sheet for a division with no driver cannot be drawn, and is a fault.
+- [IMG-ATT-022] A command placing a driver in a division, in any team but the reserve team, past the rows of the template, shall be refused as IMG-TPL-046 has it.
 - [IMG-ATT-023] At the placements review a template with fewer round columns than the longest calendar of the season shall be a warning.
 
 ### When it is posted
 - [IMG-ATT-024] The sheet of a division shall be posted, in place of the one before, when:
   - [IMG-ATT-025] the penalties of a round are approved;
   - [IMG-ATT-026] the attendance of a round is worked out again after an amendment of it; and
+  - [IMG-ATT-027] "attendance sync" is run, the penalties of attendance are changed during a season, or the season's points are changed.
 - [IMG-ATT-028] It shall also be posted again when a round of the division is cancelled, by itself or with the division or the season, and when a round ends cancelled because none of its sessions was held:
   - [IMG-ATT-029] that of the latest round whose attendance was scored, or the opening one where none was, with the cancelled rounds shown so; and
   - [IMG-ATT-030] nothing, where the division has no sheet standing.
@@ -1120,6 +1124,10 @@
 
 ### When it cannot be drawn
 - [IMG-ATT-039] A sheet posted as text for want of its picture shall be recorded in the log channel, naming the season, the division and the round, or the occasion, with the problem and what puts it right:
+  - [IMG-ATT-040] "attendance sync" while the season is being raced;
+  - [IMG-ATT-041] the amendment of the round once the season is in Pending completion; and
+  - [IMG-ATT-042] for an opening or a final sheet, and for one a season's cancellation posted, that nothing does.
+- [IMG-ATT-043] Where the rounds of the division cannot be read, no sheet shall be posted as a picture or as text, the one standing being left until its job is retried.
 
 ### Its preview
 - [IMG-ATT-044] "images test attendance" shall draw the sheet standing after the round named, with the division's whole calendar.
