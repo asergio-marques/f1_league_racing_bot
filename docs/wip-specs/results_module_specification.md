@@ -92,6 +92,37 @@
 - [RES-CON-027] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
 - [RES-CON-028] Results shall be kept indefinitely.
 
+## Channels
+- [RES-CHN-001] Each division shall have three channels of this module, each set by a command that takes the division's name and a channel:
+  - [RES-CHN-002] the results channel, set by "results channel results", in which the results of its rounds are posted;
+  - [RES-CHN-003] the standings channel, set by "results channel standings", in which its standings are posted; and
+  - [RES-CHN-004] the verdicts channel, set by "results channel verdicts", in which its penalty and appeal verdicts are announced, and automatic attendance sanctions with them.
+- [RES-CHN-006] The bot needs, in each, View Channel, Send Messages and Read Message History, to post there and take its own posts down, and Attach Files where that channel's graphic could be posted as a picture: the results, the standings, a verdict or the heading over a round's verdicts.
+  - [RES-CHN-007] The command setting a channel shall refuse one that lacks any of them, as the core specification's "Channels" sets out.
+  - [RES-CHN-008] The checks made before a repost or an approval shall judge a channel by the same.
+
+### Moving a results or standings channel
+- [RES-CHN-009] Setting a results or standings channel to another shall save it at once, and carry across the posts already up: the results tables of the division, or its standings.
+  - [RES-CHN-010] It shall carry no more than "results rounds sync" or "results standings sync" would post: the verdicts, the opening classification, the final classification, the notes of a round called off and the other kind of post stay where they are.
+  - [RES-CHN-011] Each post shall be put up in the new channel before its old message is deleted from the channel it stood in.
+  - [RES-CHN-012] The carry is a job of its own on the league's lane, so that a setting never stops the queue.
+- [RES-CHN-013] Setting a channel for the first time shall carry nothing, nor shall replacing one that is gone or in which the bot lacks a permission, where the posts stood in it. Such a channel is always replaceable.
+  - [RES-CHN-014] Where the posts still stand in an earlier channel, because a carry into the channel now gone is still waiting, they shall be carried from there into the replacement.
+- [RES-CHN-015] A channel that still stands shall not be moved away from:
+  - [RES-CHN-016] while an amendment of one of the division's rounds is open; nor
+  - [RES-CHN-017] while the season is in Pending completion.
+  - [RES-CHN-018] The refusal shall name the amendment and its round, or the season, and what lifts it, and change nothing.
+- [RES-CHN-019] A carry that finds, as it starts, that it is no longer due shall be dropped, and the log channel shall say that nothing was carried, why, and in which channel the posts stay:
+  - [RES-CHN-020] where the module was switched off, no post stays, the switching off having taken them down;
+  - [RES-CHN-021] where the season has reached Pending completion, the posts stay for the rest of the season;
+  - [RES-CHN-022] where an amendment has opened, the league may post them in the new channel by the sync command once it ends;
+  - [RES-CHN-023] where the channel has been moved again, the later move carries them from where they stand; and
+  - [RES-CHN-024] where the division is gone, nothing more is owed.
+- [RES-CHN-025] A channel set back to the one the posts stand in shall carry nothing.
+- [RES-CHN-026] A carry whose new channel has gone, or lacks what the bot needs of it, shall stop the queue, until the league sets the channel and presses Retry.
+- [RES-CHN-027] A post Discord refuses shall stop the lane and be tried again. One a league admin discards shall be named in the log channel, the carry being recorded `Incomplete`, with the posts not carried and the sync command that posts them.
+- [RES-CHN-028] A carry that is whole shall be recorded `Success`, naming both channels. The notices of a sync apply to its pictures.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The results and standings module may be enabled via a "module enable" command akin to the weather and signup modules. May only be used by league admins.
