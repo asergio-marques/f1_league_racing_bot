@@ -699,6 +699,30 @@
 - [ATT-SYN-020] The reply shall say that the attendance was recalculated, naming the division and the round, and shall list the sanctions applied, or say that none was owed, and any still not applied, each with its reason.
 - [ATT-SYN-021] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
 
+## What is recorded
+
+| What is done | In the log channel | In the audit |
+|---|---|---|
+| The module is switched on | naming each channel to be set again | yes, with one for each channel cleared |
+| The module is switched off | yes; and then "Check-in calls withdrawn", as [ATT-LOG-002] has it | yes |
+| A division's check-in or attendance channel is set | naming the division, the channel and the one it replaced | yes |
+| A setting is changed | naming the new value and the old | yes |
+| A penalty is changed and the season recalculated | the same, with the divisions recalculated and the sanctions applied and not applied | yes, and for each sanction |
+| A driver presses a button of a call | naming the round, the division, the answer and the one it replaced, or why it was refused | no |
+| A call is posted when it is due | nothing, unless its picture fell back | no |
+| A call is posted late | saying so, and when the deadline is | no |
+| A call could not be posted, or was given up | why, and what is left for the round | no |
+| The last notice, the placing of reserves and its announcement | nothing, unless something was discarded or the call was gone | no |
+| "attendance post-check-in" | naming the division and the round | no |
+| "attendance test rsvp" | naming the division, the round, each answer set and each line passed over | no |
+| A pardon is staged | naming the driver, the round, the kind and the justification | no |
+| A staged pardon is removed | naming the driver and the kind | no |
+| A sanction is applied | naming the driver, the total and the limit | yes, as the move or the sack it is |
+| "attendance sync" | as [ATT-SYN-021] has it | for each sanction |
+| A total is set at a return | beneath the line of the placement | yes |
+
+- [ATT-LOG-002] The withdrawal of the calls shall be written to the log channel as the outcome "Check-in calls withdrawn" of the command the league admin ran, the attendance module's own or the results module's that took it with it. Beneath it shall stand the check-in of each call withdrawn: every driver, grouped by answer, and the reserves placed.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
