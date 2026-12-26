@@ -543,7 +543,7 @@
 - [ATT-PAR-028] A pardon kept shall keep who gave it and when.
 
 ## The attendance sheet
-- [ATT-SHT-001] The attendance sheet of a division lists its drivers with their totals, in the division's attendance channel. A division has one sheet standing at a time, save as [ATT-SHT-042] has it.
+- [ATT-SHT-001] The attendance sheet of a division lists its drivers with their totals, in the division's attendance channel. A division has one sheet standing at a time, save as [ATT-SHT-043] has it.
 
 ### Who is on it
 - [ATT-SHT-002] The sheet shall list every driver seated full-time in the division, and every driver with a total recorded in it this season, whether or not they still hold a seat.
@@ -573,38 +573,39 @@
   - [ATT-SHT-022] "Drivers who reach N points will be removed from all driving roles in all divisions."
   - [ATT-SHT-023] Where neither is on, it shall close with neither.
 - [ATT-SHT-024] As text it notifies the drivers it lists. As a picture it carries no text and notifies nobody.
+- [ATT-SHT-025] A text sheet too long for one message shall be posted as several, in order, with nothing cut and no driver's line divided between two. The sheet that follows shall replace all of them.
 
 ### When it is posted
-- [ATT-SHT-025] Once a round's penalty review is approved, the sheet shall be posted with the updated totals.
-- [ATT-SHT-026] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings.
-  - [ATT-SHT-027] The sanctions come after it, so a sheet that stops the queue holds them back until it is posted or discarded. They are delayed, and never passed over.
-  - [ATT-SHT-028] Where a sanction is then applied, the sheet shall be posted again after it, carrying the mark.
-- [ATT-SHT-029] A recalculation shall post the sheet of the division's latest round whose penalties have been approved, and not of the round it was asked for.
-  - [ATT-SHT-030] So shall the amendment of a round's results, which recalculates the round's attendance with the pardons it then carries.
-- [ATT-SHT-031] The sheet of every other division a sacked driver sat in shall be posted again too,
-  - [ATT-SHT-032] save one that has no round scored, whose opening sheet is left as it stands.
-- [ATT-SHT-033] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
-- [ATT-SHT-034] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead.
+- [ATT-SHT-026] Once a round's penalty review is approved, the sheet shall be posted with the updated totals.
+- [ATT-SHT-027] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings.
+  - [ATT-SHT-028] The sanctions come after it, so a sheet that stops the queue holds them back until it is posted or discarded. They are delayed, and never passed over.
+  - [ATT-SHT-029] Where a sanction is then applied, the sheet shall be posted again after it, carrying the mark.
+- [ATT-SHT-030] A recalculation shall post the sheet of the division's latest round whose penalties have been approved, and not of the round it was asked for.
+  - [ATT-SHT-031] So shall the amendment of a round's results, which recalculates the round's attendance with the pardons it then carries.
+- [ATT-SHT-032] The sheet of every other division a sacked driver sat in shall be posted again too,
+  - [ATT-SHT-033] save one that has no round scored, whose opening sheet is left as it stands.
+- [ATT-SHT-034] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
+- [ATT-SHT-035] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead.
 
 #### The opening sheet
-- [ATT-SHT-035] When a season's placements are first confirmed, each division shall be posted an opening sheet, listing every driver seated full-time in it on no attendance points.
-  - [ATT-SHT-036] It shall be ordered by the name of the team, and by the name of the driver within a team.
-  - [ATT-SHT-037] As text it shall be headed "Attendance — Opening Classification".
-- [ATT-SHT-038] The sheet of the first round scored shall replace it.
-- [ATT-SHT-039] It shall not keep the placements from being confirmed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named by the confirmation.
+- [ATT-SHT-036] When a season's placements are first confirmed, each division shall be posted an opening sheet, listing every driver seated full-time in it on no attendance points.
+  - [ATT-SHT-037] It shall be ordered by the name of the team, and by the name of the driver within a team.
+  - [ATT-SHT-038] As text it shall be headed "Attendance — Opening Classification".
+- [ATT-SHT-039] The sheet of the first round scored shall replace it.
+- [ATT-SHT-040] It shall not keep the placements from being confirmed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named by the confirmation.
 
 #### The final sheet
-- [ATT-SHT-040] When a season is completed, each division shall be posted a final sheet, holding the record as it stands at its latest round scored.
-  - [ATT-SHT-041] As text it shall be headed "Attendance — Final Classification".
-- [ATT-SHT-042] It shall be posted beside the sheet of the last round, and both shall stand.
-- [ATT-SHT-043] A cancelled division shall have none,
-  - [ATT-SHT-044] and neither shall one with no round scored.
-- [ATT-SHT-045] It shall not keep the season from being completed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named in the completion's reply and in the log channel.
-- [ATT-SHT-046] Neither sheet is about a round, so a cancelled round shall keep neither from being posted.
+- [ATT-SHT-041] When a season is completed, each division shall be posted a final sheet, holding the record as it stands at its latest round scored.
+  - [ATT-SHT-042] As text it shall be headed "Attendance — Final Classification".
+- [ATT-SHT-043] It shall be posted beside the sheet of the last round, and both shall stand.
+- [ATT-SHT-044] A cancelled division shall have none,
+  - [ATT-SHT-045] and neither shall one with no round scored.
+- [ATT-SHT-046] It shall not keep the season from being completed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named in the completion's reply and in the log channel.
+- [ATT-SHT-047] Neither sheet is about a round, so a cancelled round shall keep neither from being posted.
 
 #### Where it cannot be drawn or read
-- [ATT-SHT-047] A sheet whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division and what fell back.
-- [ATT-SHT-048] A sheet whose rounds or whose division's seats cannot be read shall not be posted at all. The sheet standing shall be left as it is, and the job shall stop the queue.
+- [ATT-SHT-048] A sheet whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division and what fell back.
+- [ATT-SHT-049] A sheet whose rounds or whose division's seats cannot be read shall not be posted at all. The sheet standing shall be left as it is, and the job shall stop the queue.
 
 ## Sanctions
 
