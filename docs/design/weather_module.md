@@ -8,8 +8,7 @@ away. Every path is under `src/leaguebot/` unless it says otherwise.
 It cites the rules it rests on rather than restating them, and is corrected at close-out where it
 and the code part (CLAUDE.md, the `docs/design/` row): what binds every module is
 `architecture.md`'s, core's side of a seam is `core.md`'s, and what a league sees is the weather
-specification's (`docs/wip-specs/weather_module_specification.md`), each cited by its section
-heading.
+specification's (`docs/wip-specs/weather_module_specification.md`), cited by its rules' IDs.
 
 ---
 
@@ -70,19 +69,18 @@ words, composed, to draw the graphic (see "How modules and core fit together"). 
 held in the phase 3 draw's `payload` alone, so no column carries them.
 
 **One flag says a draw stands, and another says a notice was given.** A mystery round's notice is no
-forecast (weather specification, "How a forecast names itself"), so it does not raise `phase1_done`:
-what weather says is drawn, to the amendment's judgement, to the start-up recovery, to `/test-mode
-advance` and to `/season status`, is read through `phases_drawn_on` alone, where `PhasesDrawn`
-holds the three phases and the notice apart and `first_done` says whether a round's first post is
-done: its notice where it is a mystery round, Phase 1 otherwise. So a mystery round changed to
-another type is judged by the forecasts drawn for it, of which there are none, and its Phase 1 is
-still owed (weather specification, "Mystery rounds"). The notice's flag is lowered
-as the notice's record is dropped (`forget_forecast_on`), so a round that is mystery again is owed
-its notice again, except under the clean-up a day after the round, and a division's or a season's
-cancellation (`keep_notice_given`): either
-takes the notice down and leaves the flag set, as it leaves `phaseN_done`, so that the round is not
-read as one whose notice was never given (`forget_forecast_on`'s docstring; weather specification,
-"Supersession and cleanup"). Core carries none of the four flags.
+forecast [WTH-CON-009, WTH-AMD-004], so it does not raise `phase1_done`: what weather says is drawn,
+to the amendment's judgement, to the start-up recovery, to `/test-mode advance` and to `/season
+status`, is read through `phases_drawn_on` alone, where `PhasesDrawn` holds the three phases and the
+notice apart and `first_done` says whether a round's first post is done: its notice where it is a
+mystery round, Phase 1 otherwise. So a mystery round changed to another type is judged by the
+forecasts drawn for it, of which there are none, and its Phase 1 is still owed [WTH-MYS-013]. The
+notice's flag is lowered as the notice's record is dropped (`forget_forecast_on`), so a round that
+is mystery again is owed its notice again, except under the clean-up a day after the round, and a
+division's or a season's cancellation (`keep_notice_given`): either takes the notice down and leaves
+the flag set, as it leaves `phaseN_done`, so that the round is not read as one whose notice was
+never given (`forget_forecast_on`'s docstring; [WTH-STD-009, WTH-MYS-015]). Core carries none of the
+four flags.
 
 ### The switch
 
@@ -104,7 +102,7 @@ a deletion Discord refuses must. Nothing else would ever take them down: the swi
 clean-up with the rest of the timers. The save reads whether any forecast or notice of the live
 season stands (`standing_forecasts_on`, through core's readers) so that the reply says so only where
 one does. What a switch-off keeps beyond the forecasts and notices is the weather specification's
-opening rules.
+[WTH-MOD-016].
 
 The switch-on runs a step before its save, `kept_channels_check` (`core.md`, "Core's change types"),
 handed `forecast_channel.kept_channels`, a reader that asks `channel_needs` of the drawing as the
@@ -241,14 +239,13 @@ change, so that a stop between any two resumes where it stopped (a round called 
 fourth, `notify_forecast`, which posts the cancellation note in place of the draw):
 
 1. **`draw_forecast`**, a save: the phase is drawn and recorded, its flag set and its calculation
-   line written to the log channel, in one save (weather specification, "Supersession and cleanup"),
-   the line naming the round as that section's rule on naming it asks: through core's own naming
-   (`round_called_on`, read on the save's connection, handed to `phase_log_message` as `called`). A
-   phase whose earlier phase has not been drawn plans the earlier phase first. A Phase 1 that cannot
-   be drawn, for a round naming no circuit, a circuit that cannot be resolved or an impossible
-   distribution, writes nothing but its BLOCKED line, which reaches the log channel as the
-   specification's "Generation of weather" says. A mystery round's notice is this job too, with
-   phase 0: it records `mystery_notice_given` and draws nothing.
+   line written to the log channel, in one save [WTH-LOG-001], the line naming the round as
+   [WTH-LOG-002] asks: through core's own naming (`round_called_on`, read on the save's connection,
+   handed to `phase_log_message` as `called`). A phase whose earlier phase has not been drawn plans
+   the earlier phase first. A Phase 1 that cannot be drawn, for a round naming no circuit, a circuit
+   that cannot be resolved or an impossible distribution, writes nothing but its BLOCKED line, which
+   reaches the log channel as the specification says [WTH-DRW-016]. A mystery round's notice is this
+   job too, with phase 0: it records `mystery_notice_given` and draws nothing.
 2. **`post_forecast`**: the forecast is posted. Its record saves the message's ids and channel, and
    it plans the deletion of the forecast it supersedes, then of a standing invalidation notice,
    whichever phase or mystery round notice was posted, so that the notice stays up until what it
@@ -282,7 +279,8 @@ its check drops a second ask as not due once the draw stands. The change's check
 own guards (`draw_still_due`, `post_still_due`) each judge whether the work is still due through one
 function, `_not_due`, which adds the round's format and race time to `draw_guard.lapse`; the draw's
 `round_if_due` judges no race time. What is dropped then, and what a dropped post leaves, is the
-weather specification's "Supersession and cleanup". Every moment is judged at the queue's clock.
+weather specification's [WTH-DRW-006, WTH-PST-029, WTH-PST-028]. Every moment is judged at the
+queue's clock.
 
 ### The clean-up change
 
@@ -291,8 +289,8 @@ forecasts that stands, and for a mystery round's notice and an invalidation noti
 `clean_up_moment`; the phases it reads are one set, `CLEAN_UP_PHASES` in `forecast_kinds`, which the
 amendment, the recovery and the test-mode steps read too, so that none can leave either notice out.
 Why a clean-up keeps the mystery round notice's flag is under "Weather's own columns on core's
-tables". Which rounds are owed it is the weather specification's "Supersession and cleanup" and
-"Changes to a round after generation".
+tables". Which rounds are owed it is the weather specification's [WTH-STD-005, WTH-STD-006,
+WTH-STD-007].
 
 ### The settings and the switch
 
@@ -322,7 +320,7 @@ step. It is a bot change with one opening step and two kinds of job:
    channel as every other deletion does; each `delete_forecast` plans a `delete_forecast_part` for
    every earlier part of a forecast posted in parts. The switch-off's save reads the same
    `standing_forecasts_on` on its own connection, for the reply's line. What is taken is set by the
-   weather specification's opening rules.
+   weather specification's [WTH-MOD-017].
 2. **`post_withdrawal_note`** sends the note to the division's forecast channel through the notice
    handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
    It goes before any deletion of the division. A channel set and gone, or a refused send, raises
@@ -344,7 +342,7 @@ steps the guard would drop every one of them.
 
 The log line is written through the change's `finished_lines`, never through `post_log`, and only
 where a forecast or notice stood. It carries the withdrawal as the command's own outcome, as the
-weather specification's opening rules have it, and its text is `WITHDRAWN` in `forecasts_withdrawn`.
+weather specification has it [WTH-LOG-017], and its text is `WITHDRAWN` in `forecasts_withdrawn`.
 
 ### The steps weather plans for an amendment
 
@@ -353,45 +351,44 @@ deletion of a withdrawn forecast (`delete_forecast`), the notice that the foreca
 (`notify_invalidation`), the draw of a phase now due (`rerun_phase`) and the clean-up a day after
 the round (`clean_up_forecast`).
 
-**A mystery round's notice is no forecast, in an amendment either** (weather specification, "Mystery
-rounds" and "Changes to a round after generation"). The notice's taking down is a `delete_forecast`
-job of phase 0, which `forecast_amendment.round_armed` plans first. The deletion goes through the
-standing-post handler, and the record it closes is the notice's, `mystery_notice_given` being
-lowered with its row. The specification's sections say when the notice comes down and what is posted
-instead. A notice owed is given by a `rerun_phase` job of phase 0, planned after any invalidation
-notice, so that its post takes that one down.
+**A mystery round's notice is no forecast, in an amendment either** [WTH-CON-009, WTH-AMD-004]. The
+notice's taking down is a `delete_forecast` job of phase 0, which `forecast_amendment.round_armed`
+plans first. The deletion goes through the standing-post handler, and the record it closes is the
+notice's, `mystery_notice_given` being lowered with its row. When the notice comes down, and what is
+posted instead, is the specification's [WTH-MYS-012, WTH-MYS-013, WTH-MYS-014]. A notice owed is
+given by a `rerun_phase` job of phase 0, planned after any invalidation notice, so that its post
+takes that one down.
 
-**The invalidation notice is a standing post** (weather specification, "Changes to a round after
-generation"). `round_armed` plans it where a forecast was withdrawn, or where an earlier notice
-stands with no forecast beside it and this amendment changed something. A record of a phase no
-longer drawn, left by a discarded deletion, is no forecast beside it, and a mystery round that
-stays one and whose own notice is posted is planned none. What changed is core's
-`changed`, kept with the save in the values stored and read with an empty default, so an amendment
-stopped across an update raises nothing; weather words it (`invalidation_message`). The job reads
-the round as it stands when it runs, so the notice bears the number the round has after the
-amendment and promises a forecast only where one will still follow; the round's label is handed
-to the message builder, `utils` importing no service. It posts through `post_standing` and records
-the message and channel with the job's mark, first removing a copy left by a try whose record
-failed. A notice already standing is read before the send, and its deletion planned after it, as a
-`delete_forecast_part` job, so that a refused post leaves the old one up.
+**The invalidation notice is a standing post** [WTH-AMD-032, WTH-AMD-033]. `round_armed` plans it
+where a forecast was withdrawn, or where an earlier notice stands with no forecast beside it and
+this amendment changed something. A record of a phase no longer drawn, left by a discarded deletion,
+is no forecast beside it, and a mystery round that stays one and whose own notice is posted is
+planned none. What changed is core's `changed`, kept with the save in the values stored and read
+with an empty default, so an amendment stopped across an update raises nothing; weather words it
+(`invalidation_message`). The job reads the round as it stands when it runs, so the notice bears the
+number the round has after the amendment and promises a forecast only where one will still follow;
+the round's label is handed to the message builder, `utils` importing no service. It posts through
+`post_standing` and records the message and channel with the job's mark, first removing a copy left
+by a try whose record failed. A notice already standing is read before the send, and its deletion
+planned after it, as a `delete_forecast_part` job, so that a refused post leaves the old one up.
 
 ### The cancellation notice
 
 A round, division or season called off posts weather's note through `cancellation_notice`, a job of
-its own on the queue, as the weather specification's "Changes to a round after generation" asks. A
-channel never set is a line saying so, naming the command that sets it; a channel set and gone, or
-a send Discord refuses, stops the queue for Retry.
+its own on the queue, as the weather specification asks [WTH-CAN-001]. A channel never set is a line
+saying so, naming the command that sets it; a channel set and gone, or a send Discord refuses, stops
+the queue for Retry.
 
 **A round called off keeps one weather timer, Phase 1's, and it carries the note.** Core's
 cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as kept at its wiring:
 `weather_p1`, which a mystery round's notice shares). Where no forecast or notice stands the note
 waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
-plans the note in place of drawing, while the note is still due by the rule of the weather
-specification's "Changes to a round after generation" (the round's `cancellation_note_given` records
-it given). The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is
-drawn for one. Where a forecast or notice stands, the cancellation plans the note and the deletion
-of each at once, the note first as attendance's is before the call's take-down, and the timer finds
-the note given. Phases 2 and 3 and the clean-up are removed with the round's other timers.
+plans the note in place of drawing, while the note is still due by the weather specification's
+[WTH-CAN-006, WTH-CAN-009, WTH-CAN-010] (the round's `cancellation_note_given` records it given).
+The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is drawn for one.
+Where a forecast or notice stands, the cancellation plans the note and the deletion of each at once,
+the note first as attendance's is before the call's take-down, and the timer finds the note given.
+Phases 2 and 3 and the clean-up are removed with the round's other timers.
 
 **A division's or a season's cancellation deletes what stands for every round of each division
 told.** It posts one note per division at once, in its own words, whether or not anything stands,
@@ -489,11 +486,11 @@ is. Pinned by `test_one_round_failing_its_recovery_stops_none_of_the_others`,
 
 ### One shared delay for the clean-up
 
-The clean-up of a round falls when the weather specification's "Supersession and cleanup" says, a
-delay `clean_up_moment` holds once (`POST_RACE_CLEANUP_DELAY`, core's), for the forecast's clean-up
-and attendance's check-in clean-up alike, and for the timer, the restart and the amendment's arming
-of each, since each module builds its clean-up lead from it. Pinned for the forecast's restart step
-by `test_the_forecast_clean_up_catch_up_reads_the_queue_s_clock`.
+The clean-up of a round falls when the weather specification says [WTH-STD-005], a delay
+`clean_up_moment` holds once (`POST_RACE_CLEANUP_DELAY`, core's), for the forecast's clean-up and
+attendance's check-in clean-up alike, and for the timer, the restart and the amendment's arming of
+each, since each module builds its clean-up lead from it. Pinned for the forecast's restart step by
+`test_the_forecast_clean_up_catch_up_reads_the_queue_s_clock`.
 
 ---
 
@@ -505,16 +502,16 @@ A forecast is a standing post: posted through the standing-post handler (`post_s
 superseded by the next phase's, and deleted through the same handler (`delete_standing`) from the
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
 mystery notice and the invalidation notice are standing posts of the same kind, the invalidation
-notice carrying the division's role mention and always text, as the weather specification's "Changes
-to a round after generation" has it. Two posts are notices, sent through the notice handler
-(`send_notice`, the cancellation note through core's `post_cancellation_notice`), both silent and
-mentioning nobody. The first is the note that a round, division or season was called off
-(`cancellation_notice`), as that same section has it. The second is the switch-off's note that the
-division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), as the weather
-specification's opening rules have it. It goes through `send_notice` direct because it is not a
-cancellation notice, and `post_cancellation_notice` is core's own part of a cancellation (`core.md`,
-"Posting to Discord"). Neither is edited or deleted later, so neither keeps its id. A phase's
-calculation and BLOCKED lines are log lines ("The forecast change and its steps").
+notice carrying the division's role mention and always text, as the weather specification has it
+[WTH-AMD-029, WTH-AMD-030]. Two posts are notices, sent through the notice handler (`send_notice`,
+the cancellation note through core's `post_cancellation_notice`), both silent and mentioning nobody.
+The first is the note that a round, division or season was called off (`cancellation_notice`), as
+[WTH-CAN-001] has it. The second is the switch-off's note that the division's forecasts are
+withdrawn (`forecasts_withdrawn.post_withdrawal_note`), as [WTH-MOD-018, WTH-MOD-019] has it. It
+goes through `send_notice` direct because it is not a cancellation notice, and
+`post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to Discord").
+Neither is edited or deleted later, so neither keeps its id. A phase's calculation and BLOCKED lines
+are log lines ("The forecast change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
 posted in parts deletes every part, and one posted before the channel was recorded is looked for in
@@ -579,8 +576,7 @@ reads its own horizons, on the save's connection in a save and through its own r
 and answers an `AmendmentPart`: the two refusals for a forecast already drawn, its note,
 `withdrawn`, and `weather_windows`. It reads its horizons back from what core keeps
 (`windows_kept`), reading them afresh where it finds none, so an amendment stopped across an update
-raises nothing. What the note names is the weather specification's "Changes to a round after
-generation".
+raises nothing. What the note names is the weather specification's [WTH-AMD-018].
 
 When the round is armed again, weather answers `round_armed` with its steps and its forecast leads,
 leaving out the phases the amendment draws at once, whose timer, having no lateness limit, would
@@ -645,8 +641,8 @@ Phase 0 is a mystery round's notice, which names no circuit and draws nothing. P
 order: the chance of rain for the round, the rain, mixed or sunny assignment to each session, and
 each session's slot-by-slot weather. A phase's input is the one before it, so a phase whose earlier
 phase is not drawn plans the earlier phase first. Each phase's horizon is the league's own and no
-fixed moment (weather specification, "Generation of weather"). `forecast_messages` numbers the
-invalidation notice 4, which is no phase: nothing is drawn for it and no message names it as one.
+fixed moment [WTH-CON-002]. `forecast_messages` numbers the invalidation notice 4, which is no
+phase: nothing is drawn for it and no message names it as one.
 
 ---
 
@@ -670,8 +666,8 @@ named with every part, by the `undeleted` and `links` the refused job kept, the 
 `not_notified` reads. The deletions a cancellation's notices plan carry `call_target`, by
 which core names them, and weather words none of those; one the test-mode flush plans is worded by
 `forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
-and the notices' names are the weather specification's "Supersession and cleanup". A replaced
-invalidation notice left by a Discard is named whole, never as a part of one.
+and the notices' names are the weather specification's [WTH-STD-017]. A replaced invalidation notice
+left by a Discard is named whole, never as a part of one.
 
 ---
 

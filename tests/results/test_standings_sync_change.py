@@ -277,7 +277,7 @@ async def test_a_standings_sync_with_no_standings_channel_is_refused(tmp_path):
 async def test_a_standings_sync_while_an_amendment_is_open_is_refused_when_it_runs(tmp_path):
     """The queue is stopped ahead of the sync; meanwhile an amendment of round 3 opens in
     channel 705. Once the queue moves, the sync is refused in the command's own words, and
-    nothing is posted (results spec :473)."""
+    nothing is posted [RES-STA-036]."""
     league = await _league(tmp_path)
     holder = await block_queue(league)
     interaction = await _sync(league)

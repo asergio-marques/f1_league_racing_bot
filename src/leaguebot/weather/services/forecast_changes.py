@@ -10,8 +10,8 @@ for the forecasts' timers of a round armed again and for the phases, or the myst
 the amendment gives at once (architecture.md, "Timed work and restarts"). The change's jobs are:
 
 - `draw_forecast` (a save): the phase is drawn and recorded, its flag set and its calculation line
-  written to the log channel, all in the one save (weather specification, "Supersession and
-  cleanup"). A phase whose earlier phase is not done plans the earlier phase first.
+  written to the log channel, all in the one save (weather specification
+  [WTH-LOG-001]). A phase whose earlier phase is not done plans the earlier phase first.
 - `post_forecast`: the forecast is posted, text composed when it is sent (`forecast_text`), the
   picture on the first try alone. Its record saves the message's id with the job's mark, and it
   plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2), then

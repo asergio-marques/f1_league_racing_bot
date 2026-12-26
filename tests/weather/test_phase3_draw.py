@@ -4,16 +4,14 @@ Issue #161: the three phase draws had no automated cover. `run_phase3` was refer
 `test_weather_module_gate.py` (#113) and `test_weather_restart_recovery_horizons.py` (#111),
 both of which exercise the module gate and the recovery horizon rather than the draw.
 
-`weather_module_specification.md`, Phase 3:
+The weather specification's rules on Phase 3:
 
-- "The number of weather slots in-game, <Nslots>, is to be decided randomly, with the maximum
-  number dictated by the number of available weather slots for each of the session types, and
-  the minimum number being 1. However, if a session is determined to be mixed weather, it will
-  obligatorily have a minimum of 2 slots, **save where the session type permits fewer**";
-- "A session whose type was not determined in Phase 2 shall be treated as sunny";
-- the per-slot-type weight formulas, of which the rain and sunny maps are zero for the
-  labels belonging to the other end of the scale;
-- and, from Generation of weather, "Each phase shall be performed at most once per round."
+- the number of slots is drawn between 1 and the most the session allows, a mixed session
+  having at least 2, **unless it allows fewer** [WTH-DRW-028, WTH-DRW-029];
+- a session with no slot type kept from Phase 2 is treated as sunny [WTH-DRW-032];
+- the weights of each slot type [WTH-DRW-030], of which the rain and sunny maps are zero for
+  the labels belonging to the other end of the scale;
+- and each phase is drawn at most once for a round [WTH-DRW-004].
 
 **The `LONG_SPRINT_RACE` case is the one worth having.** That session type caps at a single
 slot, so a mixed sprint race is the sole configuration where the "minimum of 2" and the

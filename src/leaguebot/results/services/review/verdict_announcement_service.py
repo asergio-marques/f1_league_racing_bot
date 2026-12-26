@@ -807,7 +807,7 @@ async def announce_verdict(
     result it was applied to, the driver, the penalty, the description and the justification).
     This raises where it cannot announce, for the queue to stop on and try again: a division with no verdicts
     channel set, a verdicts channel not in the server and a result that cannot be read each
-    fail it, the results specification saying such a division is "reported, not skipped". The
+    fail it, such a division being reported, not passed over [RES-VER-015]. The
     heading is the round's `announce_heading` job and not this one's. *as_text* leaves the
     picture out, as a retry does (Constitution XIV, rule 8).
 

@@ -13,8 +13,8 @@ at that job, with Retry and Discard; no id is saved.
 
 **The check** is the review's own (`_review_moved_on`, as a staging's), and that the submission
 channel can still be reached: where it cannot, the press is refused, the manager told the
-approval question could not be posted, and nothing is started (results spec, Penalties and
-appeals are settled in the submission channel). It is asked again as the change comes up to run.
+approval question could not be posted, and nothing is started [RES-REV-083]. It is asked again as
+the change comes up to run.
 
 **A replaced question is deleted after the new one is up** (#783). Pressing again, on either
 stage, posts the new question first and records it; a step of its own, `withdraw_approval`, then

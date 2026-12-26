@@ -152,7 +152,7 @@ from leaguebot.core.models.round import (
     RoundStatus,
     rearm_owed,
 )
-from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage, stages_leading_to
 from leaguebot.core.models.season_end import CANCELLATION
 from leaguebot.core.services.cancellations import cancellation_notice_service as notices
 from leaguebot.framework.services.posting import standing_posts
@@ -200,6 +200,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
     close_jobs,
     driver_jobs,
     run_driver_pass_on,
+    season_stage_on,
     steps_of_the_modules,
 )
 from leaguebot.core.services.seasons.season_service import (
@@ -1620,6 +1621,9 @@ def season_cancel_change(
         season = await cursor.fetchone()
         if season is None or season["status"] != "ACTIVE":
             return StepResult(result={"refused": SEASON_NO_SEASON})
+        # Judged before anything is written: `cancel_season_on`, last, would raise instead.
+        if await season_stage_on(db, season_id) not in stages_leading_to(SeasonStage.CANCELLED):
+            return StepResult(result={"refused": SEASON_NOT_ONGOING})
         number = int(season["season_number"])
 
         test_mode = await test_mode_on(db)

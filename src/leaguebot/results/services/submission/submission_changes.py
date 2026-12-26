@@ -4,7 +4,7 @@ A round's start timer asks the queue, as the bot, for this change. Its jobs move
 NOT_RUN (`start_round`, written through core's season service so that results writes no `rounds`
 row itself) and record in the same save the lineup the round starts with (core's
 `record_round_lineup_on`), create the round's submission channel beside the interaction channel and record it
-(`create_channel`, results spec, Submitting round results), post the opening that pings the league
+(`create_channel`, [RES-SUB-003]), post the opening that pings the league
 managers' role and the first session's prompt. Where results are off, the round has nothing to wait
 for: it ends FINAL and the change asks the season's wind-down, creating no channel.
 
@@ -54,8 +54,7 @@ be discarded either: without it the round would take no results until the bot ne
 completes, doing nothing, where its round's row is gone.
 
 **`results.submission.all_cancelled`** is what a submission whose every session was entered as
-cancelled hands the league (results spec, Penalties and appeals are settled in the submission
-channel, and The three states of a round's results). **It ends the round cancelled** (`end_round`,
+cancelled hands the league [RES-SUB-055, RES-OUT-024]. **It ends the round cancelled** (`end_round`,
 its first job, which cannot be discarded: without it the round would never finish and its season
 could never be completed): the status, its audit, the division's finishing and the season's move on
 are one save of core's, and the round is marked as not held, which sets it apart from a round

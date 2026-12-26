@@ -6,11 +6,9 @@ the image path — were well covered. Nothing under `tests/` referenced
 `weather_config_service`, `validate_ordering` or any of the three setters. Three fixes
 (#110, #111, #113) had already landed in that untested area by the time this was written.
 
-`weather_module_specification.md` — "The input from all commands shall be validated against
-the current settings so that Phase 1 always precedes Phase 2, and Phase 2 always precedes
-Phase 3. Ergo, the configuration shall follow the rule Phase1*24 > Phase2*24 > Phase3. A
-rejection shall state both offending values converted to hours." — and the packaged defaults
-of 5 days, 2 days and 2 hours.
+The weather specification holds the three deadlines to Phase 1 days × 24 > Phase 2 days × 24 >
+Phase 3 hours, a refusal giving both values at fault in hours [WTH-SET-020], and gives the packaged
+defaults of 5 days, 2 days and 2 hours [WTH-SET-013, WTH-SET-014, WTH-SET-015].
 
 **The strictness of the inequality is pinned deliberately.** `test_phase_3_equal_to_phase_2_is_
 refused` and `test_phase_3_one_hour_inside_phase_2_is_accepted` sit either side of the single

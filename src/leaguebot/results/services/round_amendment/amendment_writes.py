@@ -51,11 +51,7 @@ class AmendmentWouldOrphanVerdictError(Exception):
     and orphaning it keeps a row nothing can ever find — every read of these tables is by the
     foreign key, so a detached verdict is invisible to the republish and to the DSQ map alike.
 
-    Whether an amendment may drop a driver who carries a verdict, and what becomes of that
-    verdict, is a rule the results specification does not yet state. Refusing is the conservative
-    reading until it does (issue #345), and it is what the three-stage replay supersedes: the
-    wizard shows the manager the verdict and lets them decide, which is the answer this exception
-    stands in for.
+    An amendment may not drop a driver who carries a verdict [RES-AMD-042].
     """
 
 
@@ -1120,10 +1116,9 @@ async def sweep_expired_amendments(
     The lapse puts the round back as it was, deletes the amendment's channel and tells the league
     in the log channel, as jobs of the queue: an amendment quietly undone would be worse than one
     left hanging. It is not due, and so not asked, while a stage of the amendment is in hand on the
-    queue, stopped included, nor while the stage-two prompt is (results specification, Amending a
-    submitted session): the next sweep asks again, once the stage is done or an admin has
-    discarded it. The queue carries one lapse of an amendment at a time, so a lapse already asked
-    is not asked again.
+    queue, stopped included, nor while the stage-two prompt is [RES-AMD-070]: the next sweep asks
+    again, once the stage is done or an admin has discarded it. The queue carries one lapse of an
+    amendment at a time, so a lapse already asked is not asked again.
 
     *db_path* is the database the amendments are read from and *queue* the change queue, both
     handed by whoever sweeps (a service does not look them up on the bot). *now* is the moment the

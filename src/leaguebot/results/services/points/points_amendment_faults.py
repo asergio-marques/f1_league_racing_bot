@@ -73,8 +73,7 @@ async def approval_faults(
 
     **A cancelled division is included**, refused at the press: the approval rescores, reposts and
     recalculates its raced rounds as a live division's, so the results, standings, attendance and
-    verdicts channels it configured are asked too, as the results specification's "every division's"
-    requires.
+    verdicts channels it configured are asked too [RES-CHG-047].
 
     **Each module answers for its own channels.** Results knows what its repost needs, and
     attendance, asked through *attendance* (`AttendanceAfterReview.recalculation_faults`), what
