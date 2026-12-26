@@ -74,7 +74,7 @@
 - [ATT-CON-001] Check-in, or RSVP - The asking of a division's drivers, before a round, whether they will race it, and all that follows from it until the round's check-in is over.
 - [ATT-CON-002] Call - The post in a division's check-in channel that asks for the answers, with the buttons that give them.
 - [ATT-CON-003] Last notice - The post that reminds the full-time drivers who have not answered.
-- [ATT-CON-004] Deadline - The moment before a round at which the answers of full-time drivers are locked and the reserves are placed.
+- [ATT-CON-004] Deadline - The moment before a round at which every driver's answer is locked and the reserves are placed.
 - [ATT-CON-005] Answer - What a driver told a call: accepted, tentative or declined. A driver who was called and has given none has not answered.
 - [ATT-CON-006] Record - What the module holds of a driver for a round: their answer, the seat they held, whether they raced, and what they were charged. It is opened by the call, or by the driver's first answer.
 - [ATT-CON-007] Standing - Of a post, still in the channel and on the bot's record.
@@ -259,45 +259,43 @@
 - [ATT-ANS-009] An answer given while the module is off shall be refused, saying that nothing was recorded.
 
 ### When an answer is locked
-- [ATT-ANS-010] A full-time driver may change their answer until the deadline, and not after.
-- [ATT-ANS-011] A driver in the Reserve team who has not accepted may answer, and change their answer, until the round's scheduled start.
-- [ATT-ANS-012] One who has accepted is locked at the deadline, as a full-time driver is, and stays locked whatever they press afterwards, however soon.
-- [ATT-ANS-013] Where the deadline is 0, every driver may answer until the round's scheduled start.
-- [ATT-ANS-014] An answer shall be judged by the moment it was pressed, and never by the moment it is saved. One pressed in time shall never be refused because the change queue ran late.
-- [ATT-ANS-015] A reserve who accepts after the deadline shall be recorded, and shall not be placed.
+- [ATT-ANS-010] A driver may answer, and change their answer, until the deadline, and not after.
+  - [ATT-ANS-011] The deadline is the same for every driver, one of the Reserve team included, whatever they have answered.
+- [ATT-ANS-012] Where the deadline is 0, every driver may answer until the round's scheduled start.
+- [ATT-ANS-013] An answer shall be judged by the moment it was pressed, and never by the moment it is saved. One pressed in time shall never be refused because the change queue ran late.
 
 ### What a press does
-- [ATT-ANS-016] Every press shall be answered at once, to the presser alone: as under way, one after the lock included, or with the refusal where the presser or the call is found not to qualify as the button is pressed.
-- [ATT-ANS-017] The acknowledgement shall then be updated with what became of it:
-  - [ATT-ANS-018] "✅ Your RSVP has been updated to **✅ Accepted**.", or the answer given;
-  - [ATT-ANS-019] "ℹ️ You are already marked as **✅ Accepted**.", where the driver already held that answer;
-  - [ATT-ANS-020] where a lock bars it, that the deadline has passed, that they have already accepted and the deadline has passed, or that the round has started;
-  - [ATT-ANS-021] that the check-in is no longer open, where the round has been cancelled or its call taken down; or
-  - [ATT-ANS-022] where it could not be recorded, that it was not, that they are to tell a league manager, and that they are not to assume they are signed up for the round.
-- [ATT-ANS-023] A press for the answer the driver already holds shall change nothing, however soon after another press, and shall leave the time a reserve accepted as it was.
-- [ATT-ANS-024] The saving of an answer and the redrawing of the call shall be jobs of the change queue. The call shall be redrawn once for the answers that wait together.
-- [ATT-ANS-025] A redraw Discord refuses shall stop the queue.
-  - [ATT-ANS-026] Where a league admin discards it, the answer shall stand, the call showing the old one until it is next redrawn.
-- [ATT-ANS-027] A driver shall never be told their answer was recorded where it was not.
+- [ATT-ANS-014] Every press shall be answered at once, to the presser alone: as under way, one after the lock included, or with the refusal where the presser or the call is found not to qualify as the button is pressed.
+- [ATT-ANS-015] The acknowledgement shall then be updated with what became of it:
+  - [ATT-ANS-016] "✅ Your RSVP has been updated to **✅ Accepted**.", or the answer given;
+  - [ATT-ANS-017] "ℹ️ You are already marked as **✅ Accepted**.", where the driver already held that answer;
+  - [ATT-ANS-018] where the deadline bars it, that the deadline has passed;
+  - [ATT-ANS-019] that the check-in is no longer open, where the round has been cancelled or its call taken down; or
+  - [ATT-ANS-020] where it could not be recorded, that it was not, that they are to tell a league manager, and that they are not to assume they are signed up for the round.
+- [ATT-ANS-021] A press for the answer the driver already holds shall change nothing, however soon after another press, and shall leave the time a reserve accepted as it was.
+- [ATT-ANS-022] The saving of an answer and the redrawing of the call shall be jobs of the change queue. The call shall be redrawn once for the answers that wait together.
+- [ATT-ANS-023] A redraw Discord refuses shall stop the queue.
+  - [ATT-ANS-024] Where a league admin discards it, the answer shall stand, the call showing the old one until it is next redrawn.
+- [ATT-ANS-025] A driver shall never be told their answer was recorded where it was not.
 
 ### Looking up the answers
-- [ATT-ANS-028] Every answer a driver gives shall be kept with the moment it was pressed, beside the answers before it and not in their place, so that a dispute over what was answered, and when, can be settled.
-  - [ATT-ANS-029] The answers set with "attendance test rsvp" shall be kept in the same way, each at the time the form was read.
-- [ATT-ANS-030] A press a lock bars, or for the answer already held, shall be kept too, with why it was refused: the deadline had passed; they had already accepted and the deadline had passed; the round had started; or it was already their answer.
-  - [ATT-ANS-031] One a lock bars shall be kept with the moment it was judged against.
-- [ATT-ANS-032] A press refused for any other reason shall not be kept, and nor shall one refused of a driver who holds no record for the round.
-- [ATT-ANS-033] The answers kept go with the round's records: cleared with them where the call is given up, carried with them where the call is posted again, and discarded with them where the round or the driver is deleted.
-- [ATT-ANS-034] "attendance answers", a league manager's command, shall list the answers of a round, taking the division's name and the round's number.
-- [ATT-ANS-035] It shall be available from the confirmation of the season's placements until the season ends, Pending completion included. The answers of a completed season are not looked up.
-- [ATT-ANS-036] It shall be refused while the module is off, where no such season is running, and where the division or the round is not found.
-- [ATT-ANS-037] It shall list each driver who has pressed a button of the round's call, in the order of their first press, with:
-  - [ATT-ANS-038] the answer standing, or that there is none, where every press of theirs was refused; and
-  - [ATT-ANS-039] every press in the order it was made, with its date and time and, where it was refused, why and, where a lock barred it, the moment it was judged against.
-- [ATT-ANS-040] It shall then name the drivers who hold a record for the round and never pressed a button, as having never answered.
-- [ATT-ANS-041] Where the round holds no records, it shall say that no check-in was recorded for it, its call never having been posted or having been given up.
-- [ATT-ANS-042] The answers of a cancelled round shall be listed as any other's.
-- [ATT-ANS-043] The reply shall be seen by the asker alone, and divided between messages where it is long, never inside one driver's presses.
-- [ATT-ANS-044] It shall record nothing, and shall not wait on the change queue.
+- [ATT-ANS-026] Every answer a driver gives shall be kept with the moment it was pressed, beside the answers before it and not in their place, so that a dispute over what was answered, and when, can be settled.
+  - [ATT-ANS-027] The answers set with "attendance test rsvp" shall be kept in the same way, each at the time the form was read.
+- [ATT-ANS-028] A press the deadline bars, or for the answer already held, shall be kept too, with why it was refused: the deadline had passed, or it was already their answer.
+  - [ATT-ANS-029] One the deadline bars shall be kept with the moment it was judged against.
+- [ATT-ANS-030] A press refused for any other reason shall not be kept, and nor shall one refused of a driver who holds no record for the round.
+- [ATT-ANS-031] The answers kept go with the round's records: cleared with them where the call is given up, carried with them where the call is posted again, and discarded with them where the round or the driver is deleted.
+- [ATT-ANS-032] "attendance answers", a league manager's command, shall list the answers of a round, taking the division's name and the round's number.
+- [ATT-ANS-033] It shall be available from the confirmation of the season's placements until the season ends, Pending completion included. The answers of a completed season are not looked up.
+- [ATT-ANS-034] It shall be refused while the module is off, where no such season is running, and where the division or the round is not found.
+- [ATT-ANS-035] It shall list each driver who has pressed a button of the round's call, in the order of their first press, with:
+  - [ATT-ANS-036] the answer standing, or that there is none, where every press of theirs was refused; and
+  - [ATT-ANS-037] every press in the order it was made, with its date and time and, where it was refused, why and, where the deadline barred it, the moment it was judged against.
+- [ATT-ANS-038] It shall then name the drivers who hold a record for the round and never pressed a button, as having never answered.
+- [ATT-ANS-039] Where the round holds no records, it shall say that no check-in was recorded for it, its call never having been posted or having been given up.
+- [ATT-ANS-040] The answers of a cancelled round shall be listed as any other's.
+- [ATT-ANS-041] The reply shall be seen by the asker alone, and divided between messages where it is long, never inside one driver's presses.
+- [ATT-ANS-042] It shall record nothing, and shall not wait on the change queue.
 
 ## Placing reserves
 
@@ -306,7 +304,7 @@
 - [ATT-RSV-002] They shall be placed on the answers as they stood at the deadline, and against the seats as they stood at the deadline, however late the bot comes to it.
 - [ATT-RSV-003] The deadline shall do three things, each a job of the change queue: place the reserves; lock the call; and announce who races for whom.
   - [ATT-RSV-004] The first shall not be discarded.
-  - [ATT-RSV-005] Locking the call shall take its buttons away from those who may no longer answer.
+  - [ATT-RSV-005] Locking the call shall take its buttons off, for every driver. No redrawing of the call afterwards shall bring them back.
 - [ATT-RSV-006] The seat each driver holds in the division at the deadline shall be recorded, as [ATT-PTS-010] has it.
 - [ATT-RSV-007] In a league that runs without reserves when the deadline falls, the deadline shall record the seats and lock the call, and shall place nobody and post nothing.
   - [ATT-RSV-008] A role given to the Reserve team, or taken from it, after the deadline fell shall change nothing of this, however late the bot comes to it.
