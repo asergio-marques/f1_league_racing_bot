@@ -369,12 +369,15 @@
 - [ATT-CHG-009] A refusal shall say why, and the remedy:
   - [ATT-CHG-010] where the last notice's moment has passed, to move the round further out or to shorten the last notice;
   - [ATT-CHG-011] where the last notice has been posted, to move the round far enough out that its call is still to come, a shorter last notice being no remedy; and
+  - [ATT-CHG-012] where the deadline has passed, to move the round further out or to shorten the deadline.
 - [ATT-CHG-013] The confirmation of the amendment shall say whether the call will be posted at once, or posted again at once keeping every answer.
 
 ### The answers and the reserves
 - [ATT-CHG-014] Where a call is posted again at once, every answer already recorded shall be carried over, and drivers may change them as usual until the deadline.
   - [ATT-CHG-015] A driver of the division with no answer recorded shall be recorded as not having answered.
   - [ATT-CHG-016] An answer recorded for a driver no longer of the division shall be discarded.
+- [ATT-CHG-017] Where a call is taken down to be posted afresh later, the answers given to it shall be kept, shown on the call when it is posted, and count.
+- [ATT-CHG-018] Where a call is posted again, or taken down to be posted later, the reserves already placed for the round shall be placed afresh at its new deadline.
 
 ### Posting the call again
 - [ATT-CHG-019] A call posted again shall carry what changed, the circuit, the format and the moment being named on it.
@@ -383,6 +386,7 @@
 - [ATT-CHG-022] Where posting it again fails, the earlier call shall stand, with its answers, which count, those of drivers no longer of the division excepted. The log channel and the notice of the stop shall say so.
 - [ATT-CHG-023] Where the earlier call cannot be seen either, its message deleted or its channel gone, what is left of it shall be deleted or named and its answers kept, which count if a call is posted before the deadline. The log channel and the amendment's reply shall say that no call can be seen and that it is to be posted by hand with "attendance post-check-in", and never that the call was kept.
 - [ATT-CHG-024] Where a league admin discards the post, the amendment's reply shall say what is left for the round, the earlier call with its answers or none that can be seen, and that the call is to be posted by hand with "attendance post-check-in".
+  - [ATT-CHG-025] The reply shall likewise name anything else of the check-in a discard left undone: buttons not taken off, an announcement not posted, or a message to be deleted by hand, with its link.
 
 ### An amendment that waited
 - [ATT-CHG-026] Whether the call is to be posted shall be judged as the job that posts it runs. A round armed again, by an amendment or by command, after its change waited or stood stopped shall have what fell due meanwhile made good, as a restart does, under test mode too:
