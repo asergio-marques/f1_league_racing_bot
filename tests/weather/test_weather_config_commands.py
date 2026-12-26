@@ -7,7 +7,7 @@ end — the guards a league actually meets — was untested too. This file cover
 The weather specification has all three commands refused while the module is off [WTH-SET-017],
 once the season's placements have been confirmed [WTH-SET-018] and for a value below 1 [WTH-SET-019],
 and has each one carried out reply with all three deadlines [WTH-SET-021] and write them to the
-log channel [WTH-LOG-013].
+log channel [WTH-LOG-014].
 
 A season whose placements are confirmed is `get_confirmed_season`.
 

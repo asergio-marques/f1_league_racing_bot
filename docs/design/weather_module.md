@@ -342,7 +342,7 @@ steps the guard would drop every one of them.
 
 The log line is written through the change's `finished_lines`, never through `post_log`, and only
 where a forecast or notice stood. It carries the withdrawal as the command's own outcome, as the
-weather specification has it [WTH-LOG-016], and its text is `WITHDRAWN` in `forecasts_withdrawn`.
+weather specification has it [WTH-LOG-017], and its text is `WITHDRAWN` in `forecasts_withdrawn`.
 
 ### The steps weather plans for an amendment
 

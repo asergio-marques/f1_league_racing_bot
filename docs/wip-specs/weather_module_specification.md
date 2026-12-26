@@ -329,19 +329,20 @@
   - [WTH-LOG-006] for Phase 3, the slot type of each session, its number of slots, and the weather of each in order.
 - [WTH-LOG-007] Where every slot of a session has the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens.
 - [WTH-LOG-008] It shall carry no database id, the core specification's rule on what a log line shows holding for the whole of it.
-- [WTH-LOG-009] A withdrawn draw shall be kept, marked as invalidated, and not erased.
-- [WTH-LOG-010] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
-- [WTH-LOG-011] The log channel's line of an amendment shall name each forecast it withdrew. Where a phase is then drawn afresh, its calculation shall say that it replaces an earlier one because the round was amended.
+- [WTH-LOG-009] It shall name each session as its forecast does, as [WTH-PST-015] has it, and never by a code of the bot's own.
+- [WTH-LOG-010] A withdrawn draw shall be kept, marked as invalidated, and not erased.
+- [WTH-LOG-011] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
+- [WTH-LOG-012] The log channel's line of an amendment shall name each forecast it withdrew. Where a phase is then drawn afresh, its calculation shall say that it replaces an earlier one because the round was amended.
 
 ### What the commands record
-- [WTH-LOG-012] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
-- [WTH-LOG-013] So shall each of the three deadline commands, one carried out giving all three deadlines, and one that changed nothing saying so.
-- [WTH-LOG-014] "weather config view" shall not be written to the log channel.
-- [WTH-LOG-015] A deadline changed, a forecast channel changed, and the module switched on or off shall each be recorded as an audit entry, a deadline and a channel from the old value to the new.
-- [WTH-LOG-016] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
+- [WTH-LOG-013] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
+- [WTH-LOG-014] So shall each of the three deadline commands, one carried out giving all three deadlines, and one that changed nothing saying so.
+- [WTH-LOG-015] "weather config view" shall not be written to the log channel.
+- [WTH-LOG-016] A deadline changed, a forecast channel changed, and the module switched on or off shall each be recorded as an audit entry, a deadline and a channel from the old value to the new.
+- [WTH-LOG-017] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
 
 ### The status of a season
-- [WTH-LOG-017] "season status" shall show, for each round not called off, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
+- [WTH-LOG-018] "season status" shall show, for each round not called off, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
 
 ## When the bot restarts, moves or is reset
 - [WTH-RST-001] On starting, the bot shall give each phase, and each mystery round's notice, whose horizon has passed and which was not given, for every round of a season whose placements are confirmed and which is neither completed nor cancelled.
