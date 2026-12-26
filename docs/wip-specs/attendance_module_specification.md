@@ -540,6 +540,60 @@
 - [ATT-PAR-026] Once the amendment is approved the round shall carry exactly the pardons that stage held. One removed in it shall be removed from the round.
 - [ATT-PAR-027] A pardon kept shall keep who gave it and when.
 
+## The attendance sheet
+
+### Who is on it
+- [ATT-SHT-002] The sheet shall list every driver seated full-time in the division, and every driver with a total recorded in it this season, whether or not they still hold a seat.
+  - [ATT-SHT-003] A driver of the Reserve team shall be listed from the round they were first placed for, and shall stay listed.
+- [ATT-SHT-005] Drivers shall be listed from most attendance points to least.
+- [ATT-SHT-006] Drivers level on points shall be ordered by team, then by name, then by their Discord user ID,
+- [ATT-SHT-008] Wherever the sheet orders drivers by name, it shall order them by the name the pictures draw for them, so that the text and the picture agree. A driver the server does not show, a test driver or one who has left, shall be ordered by the name the bot holds for them.
+
+### The marks
+- [ATT-SHT-009] The sheet shall mark every driver against whom a sanction still stands, by its kind, on every sheet of the division, the final sheet included. The mark is "Moved to Reserve" or "Sacked".
+- [ATT-SHT-010] "Moved to Reserve" shall stand for a driver whom auto-reserve moved to the Reserve team of this division, until they hold a full-time seat in it again.
+- [ATT-SHT-011] "Sacked" shall stand for a driver whom auto-sack removed from every seat, through any division of the season, until they hold any seat in this division again, one in the Reserve team included.
+  - [ATT-SHT-012] Only a seat in the division of the sheet clears that sheet's mark.
+- [ATT-SHT-013] A driver moved to Reserve and then sacked shall be marked "Sacked" while they hold no seat in the division, and "Moved to Reserve" once they are seated in its Reserve team, until they hold a full-time seat in it.
+- [ATT-SHT-014] The marks shall be judged on the seats held as the sheet is posted, a placement not yet committed being no seat.
+- [ATT-SHT-015] A driver moved or sacked by command shall carry no mark of it. One sanctioned, seated again and then removed by command shows the mark of the sanction again.
+- [ATT-SHT-016] As a picture, the sheet shall also mark a driver whose total has reached the limit, as the image module specification has it, one who reached it at the division's last round and is not sanctioned included.
+
+### As text
+- [ATT-SHT-018] It shall give one driver to a line, as "@driver — 3 attendance points",
+- [ATT-SHT-020] It shall close with the line of the limit that is on:
+  - [ATT-SHT-021] "Drivers who reach N points will be moved to reserve."; or
+  - [ATT-SHT-022] "Drivers who reach N points will be removed from all driving roles in all divisions."
+
+### When it is posted
+- [ATT-SHT-025] Once a round's penalty review is approved, the sheet shall be posted with the updated totals.
+- [ATT-SHT-026] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings.
+  - [ATT-SHT-027] The sanctions come after it, so a sheet that stops the queue holds them back until it is posted or discarded. They are delayed, and never passed over.
+- [ATT-SHT-029] A recalculation shall post the sheet of the division's latest round whose penalties have been approved, and not of the round it was asked for.
+  - [ATT-SHT-030] So shall the amendment of a round's results, which recalculates the round's attendance with the pardons it then carries.
+- [ATT-SHT-031] The sheet of every other division a sacked driver sat in shall be posted again too,
+- [ATT-SHT-033] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
+- [ATT-SHT-034] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's.
+
+#### The opening sheet
+- [ATT-SHT-035] When a season's placements are first confirmed, each division shall be posted an opening sheet, listing every driver seated full-time in it on no attendance points.
+  - [ATT-SHT-036] It shall be ordered by the name of the team, and by the name of the driver within a team.
+  - [ATT-SHT-037] As text it shall be headed "Attendance — Opening Classification".
+- [ATT-SHT-038] The sheet of the first round scored shall replace it.
+- [ATT-SHT-039] It shall not keep the placements from being confirmed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named by the confirmation.
+
+#### The final sheet
+- [ATT-SHT-040] When a season is completed, each division shall be posted a final sheet, holding the record as it stands at its latest round scored.
+  - [ATT-SHT-041] As text it shall be headed "Attendance — Final Classification".
+- [ATT-SHT-042] It shall be posted beside the sheet of the last round, and both shall stand.
+- [ATT-SHT-043] A cancelled division shall have none,
+- [ATT-SHT-045] It shall not keep the season from being completed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named in the completion's reply and in the log channel.
+- [ATT-SHT-046] Neither sheet is about a round, so a cancelled round shall keep neither from being posted.
+
+#### Where it cannot be drawn or read
+- [ATT-SHT-047] A sheet whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division and what fell back.
+- [ATT-SHT-048] A sheet whose rounds or whose division's seats cannot be read shall not be posted at all. The sheet standing shall be left as it is, and the job shall stop the queue.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
