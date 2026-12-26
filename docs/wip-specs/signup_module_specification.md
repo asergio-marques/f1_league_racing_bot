@@ -114,7 +114,8 @@
 
 ### Time slots
 - [SGN-SET-040] No time slot is configured by default, and no more than 25 may be.
-  - [SGN-SET-056] A season's configuration may be confirmed with none configured. Time slots may be added and removed until the season's signups first open, and are then fixed until the season ends.
+  - [SGN-SET-056] A season's configuration may be confirmed with none configured.
+  - [SGN-SET-059] Time slots may be added and removed until the season's signups first open, and are then fixed until the season ends.
 - [SGN-SET-041] "signup time-slot add" shall add a time slot, taking a day of the week and a time of day, in 24-hour form or with am or pm.
   - [SGN-SET-042] The time is accepted in any common spelling — "14:30", "14.30", "14h30", "1430", "7pm", "2:30 pm", or an hour alone — and is always shown in 24-hour form. A time that cannot be read shall be refused.
   - [SGN-SET-043] A day and time already configured shall be refused.
@@ -136,10 +137,11 @@
 ## The signup window
 
 ### Opening the window
-- [SGN-WIN-001] "signup open" shall open the signup window, taking any number of signup tracks, none included, and optionally a close time. It is available only while the active season is in Waiting or in Ongoing.
+- [SGN-WIN-001] "signup open" shall open the signup window, taking any number of signup tracks, none included, and optionally a close time.
   - [SGN-WIN-002] The tracks given are the ones each driver is asked a time for, and shall be kept with the window.
   - [SGN-WIN-003] Tracks are given by their numbers in the league's list of tracks, separated by spaces or commas. An unknown one shall refuse the whole command, naming every unknown number and the range that is valid. A number given more than once shall refuse it too, naming the number.
   - [SGN-WIN-004] Where no track is given, no time shall be asked for, and drivers shall have no time sum to be seeded on.
+- [SGN-WIN-090] "signup open" is available only while the active season is in Waiting or in Ongoing.
 - [SGN-WIN-005] Opening the window shall move the season from Waiting to Signups, or from Ongoing to Ongoing, signups open.
 - [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant, as the core specification sets out. Every such fault shall be named at once, with the command that puts it right.
 - [SGN-WIN-007] Nor, those being in order, shall they be opened:
@@ -210,7 +212,8 @@
   - [SGN-WIN-064] on "Keep it", "↩️ Kept. Nothing was done from this confirmation.";
   - [SGN-WIN-065] after five minutes, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/signup close` again if it is still needed."
   - [SGN-WIN-066] "Keep it" and a lapse shall each be recorded, saying that nothing was done from the confirmation and that the command is to be run again if it is still needed, and claiming nothing of whether signups are open.
-- [SGN-WIN-067] Only the league manager who ran the command may answer the panel. A press by anyone else shall be refused as not theirs, recorded, and leave the panel as it stands. A second press, arriving before the first has closed the panel, shall be refused and recorded.
+- [SGN-WIN-067] Only the league manager who ran the command may answer the panel. A press by anyone else shall be refused as not theirs, recorded, and leave the panel as it stands.
+- [SGN-WIN-091] A second press of the panel, arriving before the first has closed it, shall be refused and recorded.
 - [SGN-WIN-068] A confirmation answered after the window has changed shall be refused, and nothing closed:
   - [SGN-WIN-069] where signups are no longer open, a second confirmation answered after the first has closed them included;
   - [SGN-WIN-070] where signups were closed and opened again since it was asked;
@@ -404,7 +407,8 @@
   - [SGN-END-020] for a driver already approved, pointing to "driver reject" where they are Unassigned;
   - [SGN-END-021] while the module is off; and
   - [SGN-END-022] while a manager who pressed Reject or Request Changes on the signup is still to give the reason, until it is given or lapses.
-    - [SGN-END-023] That is judged when the command is run and when its form is submitted, never when the cancellation comes to run. A Reject pressed after the cancellation is asked for lets it go ahead, and the reason typed then is refused, the signup having moved on.
+    - [SGN-END-023] That is judged when the command is run and when its form is submitted, never when the cancellation comes to run.
+    - [SGN-END-050] A Reject pressed after the cancellation is asked for lets it go ahead, and the reason typed then is refused, the signup having moved on.
 - [SGN-END-024] A cancellation that finds the signup approved, or the module off, by the time it runs shall be refused and recorded. The manager shall be told why, and the driver's channel told nothing.
 - [SGN-END-025] Where the driver's signup channel is gone, the signup ends and nothing is posted.
 
@@ -501,9 +505,10 @@
 - [SGN-DAT-002] Every signup that reached Pending Admin Approval shall be kept, whatever became of it: approved, rejected when reviewed or afterwards, withdrawn, or cancelled. One abandoned, or lapsed, before it was submitted shall not be.
 - [SGN-DAT-003] A driver who signs up more than once in a season shall keep every signup, one record to each.
 - [SGN-DAT-004] The signups of a driver deleted by the driver pass shall stay with the season, under the driver's Discord account.
-- [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, the time slots as they stood when signups first opened, and each window's signup tracks and close time with the window, so that a signup kept remains readable.
+- [SGN-DAT-005] The season's signup configuration — its time slots, its time type, and whether an image was required — shall be kept with the season as it stood when the configuration was confirmed, and the time slots as they stood when signups first opened, so that a signup kept remains readable.
   - [SGN-DAT-006] It is kept only where the module was on when the configuration was confirmed.
   - [SGN-DAT-007] Whether the season asked a nationality is kept by the image module, whether or not this module is on.
+- [SGN-DAT-017] Each window's signup tracks and close time shall be kept with the window, to the same end.
 - [SGN-DAT-008] The signups of a season aborted, or cancelled before it was raced, shall be deleted with it.
 - [SGN-DAT-009] A signup shall keep the Discord account it was made from, and belongs to the driver whichever of their accounts that is.
   - [SGN-DAT-010] The username and display name recorded with it shall stay as they were when the driver's current account changes.
@@ -532,7 +537,8 @@
 - [SGN-LOG-013] A withdrawal shall be recorded.
 - [SGN-LOG-014] A signup ended because its channel was gone shall be recorded, naming the driver and the channel, saying that they may press Sign Up again while signups are open, and whether the channel was gone when the review panel was due, was deleted, or was found deleted when the bot restarted.
 - [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in, given by the name the core specification gives it.
-- [SGN-LOG-016] The line of a rejection, of a request for changes and of a cancellation shall give the reason. That of an approval shall give the nationality it changed.
+- [SGN-LOG-016] The line of a rejection, of a request for changes and of a cancellation shall give the reason.
+- [SGN-LOG-030] The line of an approval shall give the nationality it changed.
 - [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned. Nothing shall be written where there was no window to close.
   - [SGN-LOG-028] A close at its close time or at a restart shall name in that line each step that was not done, and where the window itself was not closed shall say that the close is incomplete.
   - [SGN-LOG-029] At a season's end, or when every division is done, what was not done shall be named in the record of that end.
@@ -563,11 +569,13 @@
 - [SGN-RST-011] A close in hand when the bot stopped shall be finished, as the core specification's "When the bot stops" has it.
 
 ## Test mode
-- [SGN-TST-001] A driver created by test mode signs up as any driver does, through a window opened as any other. "signup start", a league admin's command that exists only while test mode is on, shall do for it what the Sign Up button does for a member, naming the driver by mention.
+- [SGN-TST-001] A driver created by test mode signs up as any driver does, through a window opened as any other.
+- [SGN-TST-025] "signup start", a league admin's command that exists only while test mode is on, shall do for a driver created by test mode what the Sign Up button does for a member, naming the driver by mention.
   - [SGN-TST-002] It shall be refused for a real driver, while test mode is off, while signups are closed, and for a driver whose signup is under way or approved, the first and the last two naming the driver.
 - [SGN-TST-003] Its signup channel shall be named from its test name, and be visible only to holders of the manager role and of the league admin role.
-- [SGN-TST-004] Wherever a signup names such a driver — its channel, its welcome, the review panel, a correction's prompts, its notices, the log channel, the queue's lines and the replies to whoever acted — it shall use the test name, never a mention, and shall name the league admin who acted as the one who acted.
+- [SGN-TST-004] Wherever a signup names such a driver — its channel, its welcome, the review panel, a correction's prompts, its notices, the log channel, the queue's lines and the replies to whoever acted — it shall use the test name, never a mention.
   - [SGN-TST-005] Its test name stands for both its Discord username and its display name.
+- [SGN-TST-026] What a league admin does for such a driver in its signup shall be recorded, and told to whoever acted, as done by that league admin.
 - [SGN-TST-006] While test mode is on, any league admin may type its answers, press its buttons and use its menus, each answer being the driver's own.
   - [SGN-TST-007] Its preferred teammate is typed, the driver being no member of the server, with the same "No Preference" button, and is held to the rule on free text.
   - [SGN-TST-008] Its availability is picked from the same menu as any driver's.
