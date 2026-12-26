@@ -373,16 +373,20 @@
 
 ### Withdrawing
 - [SGN-END-005] A Cancel Signup button shall be at hand to the driver throughout, on every question and while the signup is reviewed or corrected. It ends the signup.
+  - [SGN-END-006] It serves while a correction is being chosen as well.
+  - [SGN-END-007] One press ends the signup, without a confirmation, and ends the whole of it, not the correction alone.
 - [SGN-END-008] A press after the signup has ended, or been approved, shall be refused, saying so, and nothing posted or changed: a driver who is Unassigned or Assigned keeps their state, seat and roles.
 
 ### Lapsing
 - [SGN-END-009] A driver in Pending Signup Completion or Pending Driver Correction who does not answer within 24 hours shall have their signup ended.
   - [SGN-END-010] The 24 hours run from when the bot shows the question, for every question, the preferred teams a correction goes on to included.
   - [SGN-END-011] An answer typed before they ran out counts, though it is saved after.
+  - [SGN-END-012] A correction that lapses ends the whole signup, though it had once been complete.
 
 ### "signup cancel"
 - [SGN-END-013] "signup cancel" shall end the signup under way of the driver it names, whichever of the four states they are in. A league manager may cancel their own.
   - [SGN-END-014] It opens a form with one optional reason. Submitting the form ends the signup at once. Closing it does nothing and records nothing.
+    - [SGN-END-015] The reason may hold up to 1,000 characters.
   - [SGN-END-016] The driver's signup channel shall be told that the signup was cancelled by the manager, with the reason where one was given.
   - [SGN-END-017] The driver may press Sign Up again while signups are open.
 - [SGN-END-018] It shall be refused, saying why, and nothing changed:
@@ -396,6 +400,9 @@
 
 ### Leaving the server
 - [SGN-END-026] A driver who leaves the server while their signup is under way shall have it ended and their channel deleted, with no notice and no hold, as soon as the queue reaches it. A stopped queue leaves the channel standing until it clears.
+  - [SGN-END-027] That holds in all four states, Awaiting Correction Parameter included.
+- [SGN-END-028] An Unassigned or Assigned driver who leaves keeps their state and their seats, and this module does nothing but record it.
+- [SGN-END-029] Where a member leaves before their signup channel is made, their request shall be dropped.
 
 ### A signup channel deleted or gone
 - [SGN-END-030] Where a driver's signup channel is deleted while their signup is under way, whether the bot sees it go or finds it gone, their signup shall end, nothing being posted.
@@ -411,11 +418,13 @@
 ### The notice and the hold
 - [SGN-END-039] However a signup ends, by approval included, the driver's signup channel shall be told, save where the driver has left the server or the channel is gone.
 - [SGN-END-040] Once the notice is posted, the channel shall be held: the driver can still read it and can no longer type in it, and it shall be deleted 24 hours later.
+  - [SGN-END-041] This is so after an approval and a withdrawal as after any other ending, and the notice shall say that the channel will be deleted in 24 hours.
 - [SGN-END-042] Where Discord refuses the notice, the channel shall be neither locked nor set for deletion until the notice is retried or discarded.
   - [SGN-END-043] It stops the driver's own lane where a withdrawal, an approval, a rejection or a league manager's cancellation asked for it, and the league's queue where a close of the window, a lapse or a season's end did.
   - [SGN-END-044] A notice discarded leaves the channel locked and set for deletion without it, and shall be named in the outcome.
 - [SGN-END-045] As the channel is locked, every button and menu the bot left in it shall be taken down: Cancel Signup, the review panel's and a correction's choices.
 - [SGN-END-046] The deletion runs on the driver's own lane. Where Discord refuses it, that lane alone stops, the channel standing until it is retried or discarded.
+- [SGN-END-047] A held channel shall follow the driver to a new account, as the core specification's "A driver's accounts" has it.
 
 ### Every state and event
 - [SGN-END-048] What becomes of a driver, by the state they are in and what happens, shall be as follows. The rules above govern where more is to be said.
