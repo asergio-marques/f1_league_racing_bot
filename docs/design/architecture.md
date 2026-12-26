@@ -1666,7 +1666,7 @@ stated exceptions below them:
    item, awaited together, is this place's too, each task catching its own item's failure and the
    batch going on (`driver_portrait_service.refresh_portraits`, one fetch for each member, a fault
    going to the host's log). Neither applies where an operation's own rule is all or nothing, as a
-   points amendment's save is [RES-CHG-051];
+   points amendment's save is [RES-CHG-052];
 3. around reporting a failure or a refusal, or writing a line to the log channel, where that itself
    might fail:
    keeping a line for retry (`OutputRouter._enqueue_if_configured`), the retry worker's tries to

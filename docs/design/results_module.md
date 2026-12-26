@@ -534,7 +534,7 @@ approved by `amendment_stage_changes`.
 ### The points amendment's approval
 
 **Approve on `/results amend review` installs only what its panel listed**
-[RES-CHG-042]. `review_panel` hands back the panel's text and `listed`, the
+[RES-CHG-043]. `review_panel` hands back the panel's text and `listed`, the
 staged changes' lines, from the one read the diff is written from. The panel carries `listed` in its
 payload, and `points_amendment_change`'s check reads the staged changes again and refuses where they
 differ, at the press and as the change comes up to run. The save checks nothing more: a staging
@@ -542,7 +542,7 @@ command is refused while the approval is in hand, and one still ahead on the que
 refused.
 
 **`/results amend review` is refused while an approval is in hand**
-[RES-CHG-029], in the words a second press gets
+[RES-CHG-030], in the words a second press gets
 (`already_approving_refusal`). The command asks `approval_in_hand` once `review_panel` has returned
 and before anything is posted, so an approval pressed on an open review while the new one is drawn
 is caught; asked before the drawing, it would be missed. It asks ahead of the amendment-mode
@@ -551,7 +551,7 @@ press between that check and the post is the moment left, and that panel's appro
 second one is.
 
 **A change to the staging or the mode closes the open panel**
-[RES-CHG-034]. Each of the four amendment settings (`amendment_settings`)
+[RES-CHG-035]. Each of the four amendment settings (`amendment_settings`)
 plans one step after its save, `close_review`, only where the save changed something. It calls
 `close_open` on the season's review, whose key `review_about` alone forms, for the panel and the
 settings alike, and returns its lines. A fault in it leaves the change saved and its reply as it
@@ -586,7 +586,7 @@ runs (`post_standings_afresh`).
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
-when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-033, RES-AMD-060] and
+when missed is the results specification's [RES-SUB-009, RES-OUT-047, RES-CHG-034, RES-AMD-060] and
 the core specification's ("When the bot stops").
 
 ### The round's `results` job
@@ -978,7 +978,7 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-028, RES-REV-080, RES-AMD-051, RES-CHG-023]. The panel is sent through `chunk_message` as
+[RES-REV-028, RES-REV-080, RES-AMD-051, RES-CHG-024]. The panel is sent through `chunk_message` as
 the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
@@ -1165,7 +1165,7 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
-| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-075, RES-CHG-057] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-075, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |

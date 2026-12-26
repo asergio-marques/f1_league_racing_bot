@@ -245,52 +245,53 @@
   - [RES-CHG-020] It shall offer "📝 Approve the changes" and "Keep it", the question beneath reading "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
   - [RES-CHG-021] Where it is too long for one message it shall be sent as many as it needs, the buttons on the last, nothing being cut.
 - [RES-CHG-022] It shall be refused while amending mode is off.
-- [RES-CHG-023] Under the changes it shall carry, for each division with a round whose penalties are approved, the attendance module's warning of each driver the change takes to or over a limit, judged at the division's latest round. Nothing is added where attendance is off or nobody reaches a limit.
-- [RES-CHG-024] It shall show, beside the changes, every fault that would refuse their approval, so that each is seen while the decision is being taken:
-  - [RES-CHG-025] the positions out of order;
-  - [RES-CHG-026] the division and the channel at fault, with the command that repairs it;
-  - [RES-CHG-027] the round being amended, and its channel; and
-  - [RES-CHG-028] a fault that is no channel's, namely that the bot is no longer in the league's server, cannot read its own permissions there, or cannot read the season. It shall be named with its own next step and no channel command.
-- [RES-CHG-029] It shall be refused at once, and post no panel, while an approval of the season's points is waiting, being carried out or stopped: "⏳ This points amendment is already being approved (job #N). If it has stopped, press Retry or Discard on its notice in the log channel." No job is named where only the approval's close is left.
+- [RES-CHG-023] With nothing staged, it shall say so and offer no buttons.
+- [RES-CHG-024] Under the changes it shall carry, for each division with a round whose penalties are approved, the attendance module's warning of each driver the change takes to or over a limit, judged at the division's latest round. Nothing is added where attendance is off or nobody reaches a limit.
+- [RES-CHG-025] It shall show, beside the changes, every fault that would refuse their approval, so that each is seen while the decision is being taken:
+  - [RES-CHG-026] the positions out of order;
+  - [RES-CHG-027] the division and the channel at fault, with the command that repairs it;
+  - [RES-CHG-028] the round being amended, and its channel; and
+  - [RES-CHG-029] a fault that is no channel's, namely that the bot is no longer in the league's server, cannot read its own permissions there, or cannot read the season. It shall be named with its own next step and no channel command.
+- [RES-CHG-030] It shall be refused at once, and post no panel, while an approval of the season's points is waiting, being carried out or stopped: "⏳ This points amendment is already being approved (job #N). If it has stopped, press Retry or Discard on its notice in the log channel." No job is named where only the approval's close is left.
 
 #### How the panel ends
-- [RES-CHG-030] Whatever ends it, the panel shall close in place, with no buttons, and say there what became of it.
-- [RES-CHG-031] An approval leaves it reading "✅ Confirmed. The outcome follows."
-- [RES-CHG-032] "Keep it" leaves it reading "↩️ Kept. Nothing was done from this confirmation." The staged points and amending mode stay as they are, and the log channel shall record a cancellation, naming who pressed it.
-- [RES-CHG-033] It lapses after five minutes unanswered, saying that nothing was done from it and to run the command again if it is still needed. The staged points and amending mode stay, and the log channel shall record the lapse, naming who ran the command.
-- [RES-CHG-034] A command that changes the staged points or amending mode shall close an open panel of the season, reading "ℹ️ The staged changes or amendment mode changed after this review was drawn, so it has closed. Nothing has been approved. Run `/results amend review` again."
-  - [RES-CHG-035] The log channel shall record no lapse for it, but one line naming both members, "↪️ `/results amend review` started by … was closed by `/results amend session` from …", with "Nothing has been approved. Run /results amend review again." beneath.
-  - [RES-CHG-036] A command that changes nothing leaves the panel open.
+- [RES-CHG-031] Whatever ends it, the panel shall close in place, with no buttons, and say there what became of it.
+- [RES-CHG-032] An approval leaves it reading "✅ Confirmed. The outcome follows."
+- [RES-CHG-033] "Keep it" leaves it reading "↩️ Kept. Nothing was done from this confirmation." The staged points and amending mode stay as they are, and the log channel shall record a cancellation, naming who pressed it.
+- [RES-CHG-034] It lapses after five minutes unanswered, saying that nothing was done from it and to run the command again if it is still needed. The staged points and amending mode stay, and the log channel shall record the lapse, naming who ran the command.
+- [RES-CHG-035] A command that changes the staged points or amending mode shall close an open panel of the season, reading "ℹ️ The staged changes or amendment mode changed after this review was drawn, so it has closed. Nothing has been approved. Run `/results amend review` again."
+  - [RES-CHG-036] The log channel shall record no lapse for it, but one line naming both members, "↪️ `/results amend review` started by … was closed by `/results amend session` from …", with "Nothing has been approved. Run /results amend review again." beneath.
+  - [RES-CHG-037] A command that changes nothing leaves the panel open.
 
 ### Approving
-- [RES-CHG-037] Approving shall overwrite the season's store with the staged points, discard them and switch amending mode off, score every raced round of every division again, and post its results and standings again.
-  - [RES-CHG-038] It is a change of the queue, acknowledged at once with the number of its first job, the reply being updated with its outcome.
-- [RES-CHG-039] An approval shall be made once.
-  - [RES-CHG-040] A press while amending mode is off shall be refused and change nothing.
-  - [RES-CHG-041] A press while another approval of the season is waiting, being carried out or stopped shall be refused at once, naming the job it waits on.
-- [RES-CHG-042] An approval shall be of what its panel listed. Where the staged points are no longer those, at the press or as the approval is carried out, it shall be refused and change nothing: "❌ The staged changes are no longer those this review listed. Nothing was approved. Run `/results amend review` again."
-- [RES-CHG-043] While an approval is waiting, being carried out or stopped, every other command under "results amend" shall be refused, naming the job, and change nothing. The refusal shall say to let it finish, or to press Retry or Discard on its notice, then try again.
+- [RES-CHG-038] Approving shall overwrite the season's store with the staged points, discard them and switch amending mode off, score every raced round of every division again, and post its results and standings again.
+  - [RES-CHG-039] It is a change of the queue, acknowledged at once with the number of its first job, the reply being updated with its outcome.
+- [RES-CHG-040] An approval shall be made once.
+  - [RES-CHG-041] A press while amending mode is off shall be refused and change nothing.
+  - [RES-CHG-042] A press while another approval of the season is waiting, being carried out or stopped shall be refused at once, naming the job it waits on.
+- [RES-CHG-043] An approval shall be of what its panel listed. Where the staged points are no longer those, at the press or as the approval is carried out, it shall be refused and change nothing: "❌ The staged changes are no longer those this review listed. Nothing was approved. Run `/results amend review` again."
+- [RES-CHG-044] While an approval is waiting, being carried out or stopped, every other command under "results amend" shall be refused, naming the job, and change nothing. The refusal shall say to let it finish, or to press Retry or Discard on its notice, then try again.
 
 #### What refuses an approval
-- [RES-CHG-044] An approval shall be refused, changing nothing at all, unless everything it will do can be done. This shall be judged when it is pressed and again as it is carried out, before the season's points are overwritten.
-  - [RES-CHG-045] The staged points shall be in order, by the rule a season's confirmation holds, and the refusal shall word the fault alike. The staged points stay, to be repaired.
-  - [RES-CHG-046] Every results and standings channel set, a cancelled division's included, shall be on the server and hold what the bot needs of it.
-  - [RES-CHG-047] Where attendance is on, the same holds of its attendance channel, and of the verdicts channel where an autosack or autoreserve threshold is set.
-  - [RES-CHG-048] A channel a division has never been given is no fault.
-  - [RES-CHG-049] No division of the season shall have an amendment of a round open, whose corrections the reposts would publish before they are approved.
-  - [RES-CHG-050] A season that cannot be read shall be refused under a heading of its own, saying once that nothing was changed.
+- [RES-CHG-045] An approval shall be refused, changing nothing at all, unless everything it will do can be done. This shall be judged when it is pressed and again as it is carried out, before the season's points are overwritten.
+  - [RES-CHG-046] The staged points shall be in order, by the rule a season's confirmation holds, and the refusal shall word the fault alike. The staged points stay, to be repaired.
+  - [RES-CHG-047] Every results and standings channel set, a cancelled division's included, shall be on the server and hold what the bot needs of it.
+  - [RES-CHG-048] Where attendance is on, the same holds of its attendance channel, and of the verdicts channel where an autosack or autoreserve threshold is set.
+  - [RES-CHG-049] A channel a division has never been given is no fault.
+  - [RES-CHG-050] No division of the season shall have an amendment of a round open, whose corrections the reposts would publish before they are approved.
+  - [RES-CHG-051] A season that cannot be read shall be refused under a heading of its own, saying once that nothing was changed.
 
 #### Carrying it out
-- [RES-CHG-051] The season's points, the staged points, amending mode, the scores, the standings and the attendance recalculation shall be saved together or not at all. The reposts follow.
-  - [RES-CHG-052] The attendance recalculation includes the running totals of every later round, and is applied entire or not at all.
-  - [RES-CHG-053] Where a league admin discards the save, or a job it waits on, nothing shall be changed, and the reply shall say to run "results amend review" again.
-- [RES-CHG-054] Every raced round shall be posted again, those of a division since cancelled included.
-  - [RES-CHG-055] A round not yet raced has nothing posted for it, its standings included.
-  - [RES-CHG-056] Each shall be posted under the state its results have reached. Changing a season's points moves no round to another state.
-  - [RES-CHG-057] The attendance sheets, and the sanctions the change sets off, shall be posted in every division before any results and standings, so that the tables show the seats as the sanctions leave them.
-- [RES-CHG-058] Each replacement shall be posted before the old message is deleted. A post that fails shall stop the queue and be tried again, and one a league admin discards shall be named under `Incomplete`, with the sync commands.
-- [RES-CHG-059] Each driver's sanction shall be a job that stops the queue until it is retried or discarded, and never undoes the approval. One discarded shall be named in the reply and in the approval's `Incomplete` line, with the "attendance sync" command, as the attendance specification describes.
-- [RES-CHG-060] An approval shall not be recorded as a success before the reposting it claims has been done.
+- [RES-CHG-052] The season's points, the staged points, amending mode, the scores, the standings and the attendance recalculation shall be saved together or not at all. The reposts follow.
+  - [RES-CHG-053] The attendance recalculation includes the running totals of every later round, and is applied entire or not at all.
+  - [RES-CHG-054] Where a league admin discards the save, or a job it waits on, nothing shall be changed, and the reply shall say to run "results amend review" again.
+- [RES-CHG-055] Every raced round shall be posted again, those of a division since cancelled included.
+  - [RES-CHG-056] A round not yet raced has nothing posted for it, its standings included.
+  - [RES-CHG-057] Each shall be posted under the state its results have reached. Changing a season's points moves no round to another state.
+  - [RES-CHG-058] The attendance sheets, and the sanctions the change sets off, shall be posted in every division before any results and standings, so that the tables show the seats as the sanctions leave them.
+- [RES-CHG-059] Each replacement shall be posted before the old message is deleted. A post that fails shall stop the queue and be tried again, and one a league admin discards shall be named under `Incomplete`, with the sync commands.
+- [RES-CHG-060] Each driver's sanction shall be a job that stops the queue until it is retried or discarded, and never undoes the approval. One discarded shall be named in the reply and in the approval's `Incomplete` line, with the "attendance sync" command, as the attendance specification describes.
+- [RES-CHG-061] An approval shall not be recorded as a success before the reposting it claims has been done.
 
 ## Submitting a round's results
 

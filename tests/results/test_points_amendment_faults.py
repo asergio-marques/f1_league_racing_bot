@@ -27,7 +27,7 @@ def _switches(answer: object) -> MagicMock:
 async def test_approval_faults_names_a_cancelled_division_s_deleted_attendance_channel(tmp_path):
     """A division cancelled mid-season, attendance on, whose attendance channel (722) has been
     deleted: the approval reposts and recalculates its raced rounds too, so the check names the
-    channel, as [RES-CHG-046, RES-CHG-047] ask (owner,
+    channel, as [RES-CHG-047, RES-CHG-048] ask (owner,
     2026-10-06, "Refuse at the press"). Attendance answers through the real hook it is handed.
     Whether attendance is on is asked of the module switches the check is handed, not of the
     bot's own, which say it is off. The faults are marked as channel faults."""
