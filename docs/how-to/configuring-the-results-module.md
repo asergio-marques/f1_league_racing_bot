@@ -165,7 +165,7 @@ Building a table does **not** put it in your season. Attaching it does, and it c
 
 Reserves are **shown by default**, and this is set per division. Hiding them is a presentation choice and nothing more: a hidden reserve still scores exactly as they did, their points still count towards the team whose car they drove, and unhiding them puts them back in the table with everything they earned. The toggle posts nothing by itself: it shows in the next standings posted, or at once if you run `/results standings sync`.
 
-Every driver seated in a **team** appears in the drivers' table from the start of the season, on nothing, whether or not they have raced yet, and every team appears in the constructors' table on the same terms. A driver sitting in Reserve appears only once they have driven, which is the other half of why this toggle exists.
+Every driver seated in a **team** appears in the drivers' table from the start of the season, on nothing, whether or not they have raced yet, and every team appears in the constructors' table on the same terms. A driver sitting in Reserve appears only once they hold points or have been entered in a session's results, a non-start included, which is the other half of why this toggle exists.
 
 > **Pressing it twice quickly is safe.** The toggle flips from the state it read when you pressed it, so a second press made before the first was carried out asks for the same state: it is refused as a repeat while the first waits, and the bot answers that nothing changed once it has run.
 
