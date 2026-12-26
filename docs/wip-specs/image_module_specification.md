@@ -1246,7 +1246,7 @@
 - [IMG-WEA-009] The templates of Phases 2 and 3 shall have a place for all that a round of theirs can hold:
   - [IMG-WEA-010] four sessions for a sprint round and, in Phase 3, three slots in each; and
   - [IMG-WEA-011] two sessions for any other and, in Phase 3, four slots in each, as an endurance race needs.
-  - [IMG-WEA-012] One that has fewer is at fault, the round it could not draw being named.
+  - [IMG-WEA-012] One that has fewer, or none, is at fault, the round it could not draw being named.
 - [IMG-WEA-013] A short qualifying holds at most two slots, a sprint race one, a long race three and a full race four.
   - [IMG-WEA-014] A full qualifying holds at most three.
 
