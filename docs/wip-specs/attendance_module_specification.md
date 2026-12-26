@@ -507,9 +507,15 @@
 
 ## Pardons
 - [ATT-PAR-001] A pardon waives one of the three penalties a round would charge a driver. The driver shall not be charged that penalty,
+  - [ATT-PAR-002] and shall be charged any other they owe.
 - [ATT-PAR-003] There are three kinds, each judged against the driver's answer and the round's results as they stand:
+  - [ATT-PAR-004] "No-RSVP", for a driver who never answered the call;
+  - [ATT-PAR-005] "Absence", for one who did not accept and did not race; and
+  - [ATT-PAR-006] "No-show", for one who accepted and did not race.
 - [ATT-PAR-007] A driver may be given more than one for a round, so that not answering and not racing may both be waived.
+  - [ATT-PAR-008] The same kind shall not be given to a driver twice.
 - [ATT-PAR-009] A pardon's kind and a driver's answer shall reach a manager only by these names and by "accepted", "tentative", "declined" and "no answer", never by a code of the bot's own.
+- [ATT-PAR-010] Who may give a pardon to whom, themselves included, is the results module specification's to say.
 
 ### Giving one
 - [ATT-PAR-011] "Attendance Pardon", on the prompt of a round's penalty review, shall open a form at once, asking for the driver, the kind of pardon and the justification. The appeals review shall offer none.
@@ -519,7 +525,9 @@
   - [ATT-PAR-015] A typed user ID, a name that matches nobody and a name that matches more than one driver shall be refused, the last asking for a mention instead.
 - [ATT-PAR-016] The kind shall be chosen from a list of the three.
 - [ATT-PAR-017] The justification shall be shown only in the log channel.
+  - [ATT-PAR-018] It is required, and may be up to 300 characters long.
   - [ATT-PAR-019] One holding a role mention, "@everyone" or "@here", in any case, an emoji, or Discord markup shall be refused, saying why. A mention of a driver may stand.
+- [ATT-PAR-020] A pardon that does not fit the driver's answer or the round's results, or that is already staged for that driver, shall be refused, naming the driver, the pardon and why.
 
 ### Until the review is approved
 - [ATT-PAR-021] Staged pardons shall be shown with the staged penalties, on the review's prompt and on its approval message. A review that holds nothing but pardons is approved through that message, and approving it grants them.
@@ -530,6 +538,7 @@
 ### Amending a round
 - [ATT-PAR-025] The report stage of an amendment shall show the pardons the round already carries. Each may be kept or removed, changed by removing it and giving another, and further ones may be given, on the same terms, in that stage alone.
 - [ATT-PAR-026] Once the amendment is approved the round shall carry exactly the pardons that stage held. One removed in it shall be removed from the round.
+- [ATT-PAR-027] A pardon kept shall keep who gave it and when.
 
 <!-- Below: the former text, until every section above is in place. -->
 
