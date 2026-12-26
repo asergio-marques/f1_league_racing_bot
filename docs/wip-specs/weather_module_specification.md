@@ -28,6 +28,7 @@
   - [WTH-MOD-021] A division whose forecast channel is no longer set shall have its forecasts and notices deleted with no note, the log channel naming the division and the command that sets the channel.
   - [WTH-MOD-022] A note Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue. One a league admin discards shall be named in the log channel, and the deletions shall go on.
   - [WTH-MOD-023] The reply to the command shall say that the forecasts still posted will be replaced by the note, where any stands.
+- [WTH-MOD-024] Switching the module off while no season is live shall withdraw in the same way, with the same note word for word, every forecast, mystery round's notice and invalidation notice of a completed season still standing.
 
 ## What the module needs of a season
 - [WTH-MOD-025] While the module is on, confirming a season's placements shall be refused where a division has no forecast channel set, each such division being named.
