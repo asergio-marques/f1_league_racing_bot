@@ -47,7 +47,7 @@ def _bot(*, module_on=True, aspect_on=True, template_valid=True):
 #
 # Judged through `attach_forecast`, which hands back the picture, or None, together with the log
 # lines saying why a picture that was due was not drawn: a picture not due (the module or its
-# weather aspect off) hands back no line (weather spec, "Image generation"; #287, B3).
+# weather aspect off) hands back no line (weather spec [WTH-PST-022]; #287, B3).
 
 
 def _values(description="Initial session forecast", rain_probability="30%", sessions=()):

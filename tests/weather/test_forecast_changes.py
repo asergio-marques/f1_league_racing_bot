@@ -289,9 +289,9 @@ async def test_a_forecast_posted_as_text_where_a_picture_was_due_logs_why(
     reason is written to the log channel, on a line opening with the bot and the change it ran
     for, then "⚠️ Weather image". With the images module off, or its weather pictures
     off, no picture was due: the text is posted and nothing about a picture is written, even
-    where the round could not have been read for one (weather spec, "Image generation";
+    where the round could not have been read for one (weather spec [WTH-PST-022];
     criterion 4). Where round 3 is a mystery round, its notice is posted in place of Phase 1
-    (weather spec, "Mystery rounds"), and a picture that cannot find its round names it the
+    (weather spec [WTH-MYS-002]), and a picture that cannot find its round names it the
     mystery round notice, never a phase (image spec, "Weather image generation", "Generation and
     posting"; criterion 13). A switch or a round that cannot be read, or a drawing that raises,
     is a fault in the bot, and its line names it by its kind alone, never in the exception's
@@ -693,7 +693,8 @@ async def test_a_blocked_phase_writes_its_line_and_nothing_else(tmp_path, blocki
     """Round 3's circuit is one the bot has no row for, or one whose σ makes the draw impossible,
     or round 3 names no circuit at all: the phase's ⚠️ BLOCKED line, naming the round as a league
     reads it ("round 3 in **Pro**", never its database id) and giving its reason, is written to
-    the log channel, nothing is drawn or posted, and the queue goes on (weather spec, "Phase 1")."""
+    the log channel, nothing is drawn or posted, and the queue goes on (weather spec
+    [WTH-DRW-016])."""
     league = await _league(tmp_path)
     await league.write(blocking, TRACK if "tracks" in blocking else ROUND)
 
@@ -829,8 +830,8 @@ async def test_a_forecast_whose_race_passed_while_its_post_stood_stopped_is_drop
 async def test_a_draw_that_stood_stopped_until_its_race_passed_is_dropped_when_retried(tmp_path):
     """Phase 1 asked, and its draw's save fails, stopping the queue at the draw; the queue stays
     stopped past round 3's race. The fault mended, Retry: nothing drawn or recorded, no
-    calculation line written, nothing posted, and the queue goes on (weather spec, "Supersession
-    and cleanup")."""
+    calculation line written, nothing posted, and the queue goes on (weather spec
+    [WTH-DRW-006])."""
     league = await _league(tmp_path)
     await league.write(
         "CREATE TRIGGER refuse_draw BEFORE INSERT ON phase_results "

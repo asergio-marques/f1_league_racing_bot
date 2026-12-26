@@ -4,16 +4,15 @@ Issue #161: the three phase draws had no automated cover. `run_phase2` was refer
 `test_weather_module_gate.py` (#113) and `test_weather_restart_recovery_horizons.py` (#111),
 both of which exercise the module gate and the recovery horizon rather than the draw.
 
-`weather_module_specification.md`, Phase 2:
+The weather specification's rules on Phase 2:
 
-- "A 1000-entry map is to be filled with these three slots for a randomized drawing";
-- "<Ir> shall be equal to ((1000 * <Rpc>) * (1 + <Rpc>) ^ 2) / 5, rounded down";
-- "<Im> shall be equal to (1000 * <Rpc>) - <Ir>, clamped to a minimum value of 0";
-- "<Is> shall be equal to 1000 - <Im> - <Ir>";
-- "From these 1000 slots, 1 shall be taken at random for each of the sessions configured to
-  take place in the round, which shall be remembered for later use in Phase 3";
-- "Where Phase 1 has not been performed for the round, it shall be performed first";
-- and, from Generation of weather, "Each phase shall be performed at most once per round."
+- one slot type is drawn for each session, from a pool of 1000 entries [WTH-DRW-019], and kept
+  for Phase 3 [WTH-DRW-025];
+- the pool holds Ir = 1000 × Rpc × (1 + Rpc)² / 5 rain entries, rounded down [WTH-DRW-021],
+  Im = 1000 × Rpc − Ir mixed ones, no fewer than 0 [WTH-DRW-022], and Is = 1000 − Im − Ir
+  sunny ones [WTH-DRW-023];
+- where Phase 1 has not been drawn, it is drawn first [WTH-DRW-008];
+- and each phase is drawn at most once for a round [WTH-DRW-004].
 
 `random.choice` is patched so the draw is deterministic, and the pool it was handed is
 inspected through the call arguments — which lets the composition be asserted for real rather

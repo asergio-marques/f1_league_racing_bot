@@ -4,15 +4,12 @@ Issue #161: nothing under `tests/` referenced `WeatherCog` at all. The service e
 weather configuration was untested (closed by `test_weather_config_service.py`) and the cog
 end — the guards a league actually meets — was untested too. This file covers the cog end.
 
-`weather_module_specification.md` — "All three commands shall be rejected while the weather
-module is disabled", "All three commands shall reject any value below 1", "If there is an
-ongoing season (read: season approved/active), all three commands must be rejected", and
-"Each successful command shall report the resulting values of all three deadlines, and shall
-be written to the log channel."
+The weather specification has all three commands refused while the module is off [WTH-SET-017],
+once the season's placements have been confirmed [WTH-SET-018] and for a value below 1 [WTH-SET-019],
+and has each one carried out reply with all three deadlines [WTH-SET-021] and write them to the
+log channel [WTH-LOG-013].
 
-On the active-season rule: there is no separate `APPROVED` status — `SeasonStatus` is
-SETUP / ACTIVE / COMPLETED / CANCELLED and approval moves a season to ACTIVE — so the
-specification's "approved/active" is `get_confirmed_season`.
+A season whose placements are confirmed is `get_confirmed_season`.
 
 **Since #439 (slice 7) each deadline is a settings change on the change queue:** refused at
 once in today's words and order where it cannot be carried out, nothing queued; otherwise

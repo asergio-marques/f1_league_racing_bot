@@ -383,7 +383,7 @@ async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
     Phase 2 forecasts drawn. A manager moves it a month out. The confirmation names the round's
     new time as a Discord timestamp, then Phase 1 and
     Phase 2 as withdrawn and promises no redraw, since no phase is drawn while weather is off
-    (weather spec, "Changes to a round after generation"; criterion 5)."""
+    (weather spec [WTH-AMD-015]; criterion 5)."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
     path = await _db(tmp_path, scheduled_at=now + timedelta(hours=3), phase1_done=1, phase2_done=1)
     interaction = _interaction()
