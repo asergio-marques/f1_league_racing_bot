@@ -78,6 +78,18 @@ python -m leaguebot
 Run it from the repository's root, with the virtualenv active: a relative `DB_PATH` is read from
 the folder the bot is started in.
 
+**Upgrading before v1.0.0.** Until `v1.0.0`, a release that changes the database's layout needs
+the database created anew: the league's records are lost, and no backup saved before that release
+can be restored. `v0.5.0` and `v0.5.1` are both such releases, and this will recur until `v1.0.0`
+is released. Upgrade across such a release with no signups open and no season racing. To create the
+database anew, stop the bot and, before the first start, delete `bot.db` (or the file `DB_PATH`
+names), any `-wal` and `-shm` files beside it, and the scheduler's job store (`scheduler.db` beside
+it, or the file `SCHEDULER_DB_PATH` names).
+
+**Upgrading to v0.5.1.** Create the database anew, as above, before the first start. The bot does
+not refuse a `v0.5.0` database: it starts without a warning, and the first results table it goes to
+post stops the change queue.
+
 **Upgrading to v0.5.0.** The bot became an installed package in v0.5.0. After updating to it, run
 `pip install -e .` once in the virtualenv, and start the bot with `python -m leaguebot` rather
 than `python src/bot.py`, changing a service's start command to match. Timed work saved by an
@@ -127,14 +139,10 @@ cp bot.db bot.db-wal bot.db-shm  /your/backup/location/   # -wal/-shm may not ex
 Back both up in the same run, so the pair comes from one moment. Each `.backup` archive is
 self-contained and can be restored by copying it back into place under the original name.
 
-> **Upgrading from v0.4.0 or earlier.** The scheduler used to keep its jobs inside
-> `bot.db`. On the first start after upgrading it begins with an empty `scheduler.db`, and
-> the old jobs are **not** carried across — a season already under way therefore loses its
-> pending weather phases, RSVP notices and result submissions. A season cannot be approved again
-> once it is under way, but `/round rearm` and `/season rearm` arm what a round still owes again,
-> which is the remedy where an upgrade has to be made mid-season. Upgrading between seasons is still
-> kinder, with nothing to do. The abandoned `apscheduler_jobs` table is left inside `bot.db`, unread; drop it or
-> leave it as you prefer.
+> **Upgrading from v0.4.0 or earlier.** No season can go on after the upgrade. The bot refuses to
+> start on a database from before `v0.5.0`, so the database is
+> [created anew](#3-run-the-bot): the league's records, and the weather phases, RSVP notices and
+> result submissions its seasons had scheduled, are not carried across. Upgrade between seasons.
 
 ---
 
