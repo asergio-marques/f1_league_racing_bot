@@ -13,7 +13,7 @@
 - [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off, as the core specification's "Modules" has it:
   - [RES-MOD-009] one no longer on the server, or given to another setting meanwhile, shall be named for the league to set again, and the latter cleared from the module; and
   - [RES-MOD-010] one lacking what the bot needs of it shall keep the module off, the reply naming what it lacks.
-- [RES-MOD-011] Switching it on shall arm the undoing of an amendment left unapproved, so that one whose half-hour passes is put back without waiting for a restart.
+- [RES-MOD-011] Switching it on, and each start of the bot while it is on, shall arm the undoing of an amendment left unapproved, so that one whose half-hour passes is put back without waiting for the next start.
   - [RES-MOD-012] Where that cannot be armed, the module shall stay on and the queue shall not stop. The reply shall say that the check that undoes an amendment left unapproved is not set, and that restarting the bot sets it, and the log channel shall record the failure, naming the kind of fault.
 
 ### Switching off
@@ -179,7 +179,7 @@
   - [RES-PTS-042] It shall be refused for an unknown session, points below 0, a position or a limit below 1, or a fastest lap on a qualifying session.
   - [RES-PTS-043] It shall be refused where the points it gives a session are themselves out of order.
   - [RES-PTS-044] Several mistakes shall be listed one to a line in the log channel, none cut between two messages unless it is longer than a message by itself. A text that cannot be read is not then judged for order.
-  - [RES-PTS-045] Where a fault stops it part-way, nothing of it is saved. The member shall be told so, and to run it again, and the queue goes on.
+  - [RES-PTS-045] Where a fault stops it part-way, nothing of it is saved. The member shall be told so, and to run it again, and the queue goes on. The log line shall name the configuration it was writing.
 - [RES-PTS-046] The reply shall give, for each session, how many positions were set, and the fastest lap and limit it now holds.
 
 ### The order of the points
@@ -231,7 +231,7 @@
 - [RES-CHG-017] Setting what is already staged, a paste of values already staged included, shall change nothing and say so, and shall not count as a change.
 
 ### The review
-- [RES-CHG-018] "results amend review" shall show every value that differs from the season's, from what it is to what it would become: the points of each position, and the points and the limit of each fastest lap.
+- [RES-CHG-018] "results amend review" shall show every value that differs from the season's, from what it is to what it would become: the points of each position, and the points and the limit of each fastest lap, each session by its full name, as "Feature Race".
   - [RES-CHG-019] It shall be seen by the member who ran it alone.
   - [RES-CHG-020] It shall offer "📝 Approve the changes" and "Keep it", the question beneath reading "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
   - [RES-CHG-021] Where it is too long for one message it shall be sent as many as it needs, the buttons on the last, nothing being cut.
@@ -260,7 +260,7 @@
   - [RES-CHG-040] A press while amending mode is off shall be refused and change nothing.
   - [RES-CHG-041] A press while another approval of the season is waiting, being carried out or stopped shall be refused at once, naming the job it waits on.
 - [RES-CHG-042] An approval shall be of what its panel listed. Where the staged points are no longer those, at the press or as the approval is carried out, it shall be refused and change nothing: "❌ The staged changes are no longer those this review listed. Nothing was approved. Run `/results amend review` again."
-- [RES-CHG-043] While an approval is waiting, being carried out or stopped, every other command under "results amend" shall be refused, naming the job, and change nothing.
+- [RES-CHG-043] While an approval is waiting, being carried out or stopped, every other command under "results amend" shall be refused, naming the job, and change nothing. The refusal shall say to let it finish, or to press Retry or Discard on its notice, then try again.
 
 #### What refuses an approval
 - [RES-CHG-044] An approval shall be refused, changing nothing at all, unless everything it will do can be done. This shall be judged when it is pressed and again as it is carried out, before the season's points are overwritten.
@@ -403,7 +403,7 @@
   - [RES-PAS-041] `5, @REALLY The Last One, KLO, DSQ, N/A, 0.000`
 - [RES-PAS-042] Total Time shall be, for the driver in 1st position, a time without a "+". For every other it shall be a time, a gap to the winner, laps behind, "DNF", "DNS" or "DSQ".
   - [RES-PAS-043] Laps behind are written "1 Lap" or "2 Laps", with or without a "+" before it.
-- [RES-PAS-044] Fastest Lap shall be a time or "N/A", whatever became of the driver.
+- [RES-PAS-044] Fastest Lap shall be a time or "N/A", whatever became of the driver. Anything else shall be refused, naming the line and the value.
 - [RES-PAS-045] Time Penalties, the penalties given in the game, shall be a time or "N/A", which stands for none.
   - [RES-PAS-046] The Total Time is taken to include them already.
 - [RES-PAS-047] The drivers shall stand in order of outcome: those on the lead lap, then those lapped, then DNF, then DNS, then DSQ.
@@ -549,7 +549,7 @@
   - [RES-REV-017] Where it was the save, nothing was changed, and the reply shall say so and that the review is being opened again.
 - [RES-REV-018] Discard shall be refused on the jobs that ask for the review again, on those that close its opening, either approval or the opening of the appeals review, and on the one that marks a resubmission. Discarding one would leave the round in its review with no prompt until the bot restarts.
 - [RES-REV-019] Where a table's post or the prompt's is discarded, the opening shall be recorded `Incomplete` rather than `Success`, naming each table not posted, with the commands that post it, and the prompt as being posted again. Where both were, the tables shall be named as posted again with the review, and no command given.
-- [RES-REV-020] An opening the round no longer needs, since it is cancelled or final, its channel is closed or it has moved on, shall be dropped. One that finds the channel missing or unusable shall stop the queue.
+- [RES-REV-020] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel missing from the server or unusable shall stop the queue, for the channel to be put right and Retry pressed.
 
 ### The penalty review
 - [RES-REV-021] The prompt shall carry the staged penalties, the staged pardons, and the buttons "Add Penalty", "No Penalties / Confirm", "Approve", "Resubmit Initial Results" and "Attendance Pardon", with one to remove each entry staged.
@@ -814,7 +814,7 @@
   - [RES-STA-015] the final tiebreak.
 - [RES-STA-016] Only the finishes of a Feature Race count for the second and the third.
   - [RES-STA-017] Only a classified finish counts: a driver who did not finish or was disqualified has taken no position.
-- [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order, with the reserve team after every other and a driver with no seat in the division after the reserves; then, within a team, by the name of the driver; and then by the smaller Discord user ID or, for two teams of one name, the one added to the division first.
+- [RES-STA-018] The final tiebreak is by the name of the team, in alphabetical order whatever their case, with the reserve team after every other and a driver with no seat in the division after the reserves; then, within a team, by the name of the driver; and then by the smaller Discord user ID or, for two teams of one name, the one added to the division first.
   - [RES-STA-019] Drivers are ordered by the name the standings show, as it reads when they are worked out. Where a driver has been renamed since, a round posted again later may place two entries tied on everything else the other way about.
 
 ### Working them out
@@ -879,7 +879,7 @@
 - [RES-STA-066] Where a round, a division or a season is cancelled, or a round ends cancelled for every session being entered as not held, the standings of the latest raced round of each division told shall be posted again, as a picture or as text, a cancelled round being shown cancelled in the picture.
   - [RES-STA-067] It is posted only while the module is on, and only where that round's standings were posted before.
   - [RES-STA-068] It is made at once with the cancellation, after the division's results note where that is posted at once, and never waits for a note that waits for the round's moment.
-- [RES-STA-069] Where no round of the division is raced, its opening classification shall be posted again instead, where one stands, listing the drivers seated when it is posted.
+- [RES-STA-069] Where no round of the division is raced, its opening classification shall be posted again instead, where one stands, listing the drivers seated when it is posted, with every cancelled round shown cancelled.
 - [RES-STA-070] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
   - [RES-STA-071] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
   - [RES-STA-072] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
