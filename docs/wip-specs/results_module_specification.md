@@ -91,7 +91,7 @@
 - [RES-CON-026] The states the round itself moves through are set out in the core specification.
 - [RES-CON-027] Raced round - A round that has results.
 - [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
-- [RES-CON-029] Results shall be kept indefinitely.
+- [RES-CON-029] Results shall be kept indefinitely, save where the module is switched off mid-season, as set out under Switching off.
 
 ## Channels
 - [RES-CHN-001] Each division shall have three channels of this module, each set by a command that takes the division's name and a channel:
@@ -459,7 +459,7 @@
 - [RES-OUT-004] A race table shows the position, the driver, the team, the time, the fastest lap, the penalties given in the game, the sanction of each review and the points gained, those of the fastest lap included.
   - [RES-OUT-005] It shall name who set the fastest lap, and the lap, whether or not it earned points, so that a lap set outside the points, in a race that confers none for it, or by a driver who did not finish is still shown. The points alone show whether it earned any.
   - [RES-OUT-006] Where drivers share it and no `FL:` line settles it, the one who earned the points for it is named or, where none did, the one placed higher.
-  - [RES-OUT-007] The driver named is the one who holds it. A driver who did not start or was disqualified is passed over, though the `FL:` line names them, the next fastest lap being named in their place. This passes no points on.
+  - [RES-OUT-007] The driver named is the one who holds it, save that a driver who did not start or was disqualified is passed over, though the `FL:` line names them, the next fastest lap being named in their place. This passes no points on.
 - [RES-OUT-008] Every posting of results or standings shall name a team by its name, never by a mention of its role.
 - [RES-OUT-009] As text, a table names each driver by a mention, which notifies them, and a driver created by test mode by their test name beside it. It notifies nobody else. A picture notifies nobody.
 - [RES-OUT-010] As text, a table is headed by the season, the division, the round and the session, with the state of the results beneath.
