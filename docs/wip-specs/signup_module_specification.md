@@ -501,6 +501,35 @@
   - [SGN-DAT-015] Where they have none to that season, it shall read their latest of any season.
 - [SGN-DAT-016] A driver's nationality is never read from a signup, but from the driver.
 
+## What is recorded
+- [SGN-LOG-001] What a command, a button, a form or a confirmation records in the log channel is as the core specification's "The record of what changed" sets out. The rules below are the signup module's own.
+- [SGN-LOG-002] Every refusal of "signup channel" shall be recorded.
+- [SGN-LOG-003] Every answer given by a wizard's button or menu — the platform, the availability, the driver type, each preferred team, the preferred teammate, and "No Preference" to either — shall be recorded with the answer, one line to each press or pick. A press that submits the signup or a correction records only that.
+- [SGN-LOG-004] A typed answer shall be recorded only where it is refused, the line saying that the signup was submitted being the record of what was typed.
+- [SGN-LOG-005] A refused press of a wizard's button, a review button or a correction's choice shall be recorded.
+- [SGN-LOG-006] Pressing Reject or Request Changes shall be recorded, and so shall the lapse of the reason asked for.
+- [SGN-LOG-007] The choice of the answer to be corrected shall be recorded, naming the league manager, the driver and the answer.
+- [SGN-LOG-008] The lapse of that choice shall be recorded, naming the league manager who asked for the changes and the driver, and saying which of these followed:
+  - [SGN-LOG-009] the driver is back awaiting review, with a fresh review panel in their channel;
+  - [SGN-LOG-010] their channel was gone and their signup ended; or
+  - [SGN-LOG-011] they were no longer awaiting review when the panel came to be posted, and none was posted.
+- [SGN-LOG-012] A signup ended by its 24 hours shall be recorded, naming the driver and saying that they may press Sign Up again while signups are open, whether the time ran out as the bot ran or a restart found it passed.
+- [SGN-LOG-013] A withdrawal shall be recorded.
+- [SGN-LOG-014] A signup ended because its channel was gone shall be recorded, naming the driver and the channel, saying that they may press Sign Up again while signups are open, and whether the channel was gone when the review panel was due, was deleted, or was found deleted when the bot restarted.
+- [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned and each step that failed. It shall be written only where a window was actually closed.
+  - [SGN-LOG-018] The line of the module's switching off shall likewise give the drivers returned.
+- [SGN-LOG-019] Buttons that Discord refuses to take down shall be recorded in one line, naming the driver's channel, saying that they could not all be removed and that a press of one is refused. A message found already gone is recorded in a line of its own.
+
+### Audit entries
+- [SGN-LOG-020] Every decision a person makes on a signup shall be recorded as an audit entry beside its log line, naming who made it, the driver, and the state the driver left and the state they reached:
+  - [SGN-LOG-021] the start of a signup, by a member or by a league admin for a driver created by test mode;
+  - [SGN-LOG-022] Approve, Reject and Request Changes;
+  - [SGN-LOG-023] a league manager's choice of the answer to be corrected;
+  - [SGN-LOG-024] the driver's own withdrawal; and
+  - [SGN-LOG-025] a league manager's cancellation.
+- [SGN-LOG-026] An approval's audit entry shall record the nationality the driver held and the one they now hold, where it changed.
+- [SGN-LOG-027] An ending the bot makes itself — the 24 hours lapsing, a signup channel gone, a driver leaving the server — is no person's decision and writes none.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
