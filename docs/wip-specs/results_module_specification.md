@@ -434,11 +434,19 @@
 - [RES-SCO-003] The points of the fastest lap shall go to its holder or to nobody. They are never passed on to the next fastest lap.
   - [RES-SCO-004] A holder who did not start, was disqualified, or stands below the lowest position that may earn them receives nothing. One who did not finish may still earn them.
   - [RES-SCO-005] The holder is the driver the `FL:` line names or, without one, the driver with the lowest Fastest Lap.
+  - [RES-SCO-006] A session in which nobody has a Fastest Lap recorded confers none.
 - [RES-SCO-007] The points a driver earns are theirs in that division alone. Racing in two divisions, a driver stands in each on what they earned there.
+- [RES-SCO-008] They are the points of the team the driver raced for in that session too, as set out under Standings.
 
 ### What a sanction does to the order
 - [RES-SCO-009] The seconds of a sanction are added to the driver's total race time, or taken from it.
+  - [RES-SCO-010] The drivers classified on the lead lap shall then be ranked again by their total time, with every penalty counted: those given in the game, and those of both reviews. Two level on time keep the order they had.
+  - [RES-SCO-011] Those lapped, those that did not finish and those that did not start shall follow in the order they had, whatever their seconds. Seconds given to one of them are recorded, shown and announced, and move nobody.
 - [RES-SCO-012] A disqualified driver shall be ranked last in the session.
+  - [RES-SCO-013] Several keep among themselves the order they had.
+  - [RES-SCO-014] In qualifying, the drivers that set a lap shall then be ranked again by best lap, those without one following in the order they had.
+- [RES-SCO-015] No further action re-orders nothing.
+- [RES-SCO-016] No sanction changes a lap time or who holds the fastest lap, save as to whether the holder still earns points for it.
 - [RES-SCO-017] The points shall be worked out again from the new positions, the points of the fastest lap being judged again with them.
 
 <!-- Below: the former text, until every section above is in place. -->
