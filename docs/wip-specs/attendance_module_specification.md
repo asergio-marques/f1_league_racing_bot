@@ -676,6 +676,27 @@
 - [ATT-SAN-055] A sack shall be titled "Sacked", described as "Sacked due to accumulation of attendance points." and read: "<driver> has reached the N attendance point limit in order to be removed from their full-time seat. Therefore, they have been removed from all driving seats effective immediately, and their current full-time seat will be offered to another driver."
 - [ATT-SAN-056] The sack of a driver in the Reserve team of that division, one full-time elsewhere included, shall read instead: "<driver> has reached the N attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately."
 
+## Resynchronising attendance
+- [ATT-SYN-001] "attendance sync", a league manager's command, shall recalculate a division's attendance from a round onwards, taking the division's name and the round's number.
+- [ATT-SYN-002] It shall be refused, nothing being changed:
+  - [ATT-SYN-004] where the season is not in one of the three ongoing stages;
+  - [ATT-SYN-006] while a round of the division has an amendment of its results open, naming that round and its channel;
+  - [ATT-SYN-007] where the round's penalties have not been approved; and
+  - [ATT-SYN-008] where a channel the recalculation posts to cannot be used: an attendance channel or a verdicts channel no longer on the server, or lacking a permission the bot needs there.
+- [ATT-SYN-009] It shall be a change on the queue: acknowledged at once, naming what it does, and the acknowledgement updated with its reply.
+- [ATT-SYN-010] It shall recalculate, from their results, every round of the division from the one given onwards whose penalties have been approved, and apply the sanctions owed, in one save that lands whole or not at all.
+  - [ATT-SYN-011] Rounds before the one given shall be left alone.
+  - [ATT-SYN-012] The sanctions shall be judged as [ATT-SAN-010] has it. A sync given the division's last round applies none.
+- [ATT-SYN-013] It shall then post, each a job of its own: the heading over the sanctions applied; the announcement of each; each lineup a sanction touched; the sheet of the latest of those rounds; and the sheet of each other division a sack reached.
+  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel.
+  - [ATT-SYN-015] Any of them that Discord refuses shall stop the queue.
+  - [ATT-SYN-016] Once the save is made, a stop, a restart or a Retry shall finish the posts and never repeat the save.
+- [ATT-SYN-017] It shall be safe to run again: a sanction already applied shall be neither applied nor announced a second time.
+- [ATT-SYN-018] A sanction that cannot be applied shall be named, and shall stop neither the others, nor the recalculation, nor the queue.
+  - [ATT-SYN-019] One whose roles Discord refuses to change stays applied, the refusal being noted in the host's log.
+- [ATT-SYN-020] The reply shall say that the attendance was recalculated, naming the division and the round, and shall list the sanctions applied, or say that none was owed, and any still not applied, each with its reason.
+- [ATT-SYN-021] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
