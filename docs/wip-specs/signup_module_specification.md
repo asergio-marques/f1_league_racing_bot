@@ -532,6 +532,16 @@
 - [SGN-LOG-026] An approval's audit entry shall record the nationality the driver held and the one they now hold, where it changed.
 - [SGN-LOG-027] An ending the bot makes itself — the 24 hours lapsing, a signup channel gone, a driver leaving the server — is no person's decision and writes none.
 
+## When the bot restarts
+- [SGN-RST-003] A signup whose 24 hours ran out while the bot was stopped shall be ended when it starts.
+- [SGN-RST-004] Every driver in Awaiting Correction Parameter shall be returned to Pending Admin Approval, whatever remains of the five minutes, as set out under Corrections.
+- [SGN-RST-006] A signup whose channel was deleted while the bot was stopped shall be ended, as set out under A signup channel deleted or gone.
+- [SGN-RST-007] A reason a league manager had still to type is no longer waited for, and nothing is recorded of it. The manager presses the button again.
+- [SGN-RST-008] A "signup close" confirmation left open shall be recorded as lapsed.
+- [SGN-RST-009] A held channel whose 24 hours passed shall be deleted, whether the module is on or off, nothing being posted.
+- [SGN-RST-010] A close time still to come shall be set again, and one that passed while the bot was stopped shall close the window at once.
+- [SGN-RST-011] A close in hand when the bot stopped shall be finished, as the core specification's "When the bot stops" has it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The signup module governs how a person becomes a driver of a league: the channel they sign up
