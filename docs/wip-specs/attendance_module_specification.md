@@ -541,12 +541,15 @@
 - [ATT-PAR-027] A pardon kept shall keep who gave it and when.
 
 ## The attendance sheet
+- [ATT-SHT-001] The attendance sheet of a division lists its drivers with their totals, in the division's attendance channel. A division has one sheet standing at a time, save as [ATT-SHT-042] has it.
 
 ### Who is on it
 - [ATT-SHT-002] The sheet shall list every driver seated full-time in the division, and every driver with a total recorded in it this season, whether or not they still hold a seat.
   - [ATT-SHT-003] A driver of the Reserve team shall be listed from the round they were first placed for, and shall stay listed.
+  - [ATT-SHT-004] A driver who left the division before any round of theirs was scored shall not be listed.
 - [ATT-SHT-005] Drivers shall be listed from most attendance points to least.
 - [ATT-SHT-006] Drivers level on points shall be ordered by team, then by name, then by their Discord user ID,
+  - [ATT-SHT-007] teams standing in alphabetical order, whatever their capitals, with the Reserve team after them and drivers who hold no seat after that.
 - [ATT-SHT-008] Wherever the sheet orders drivers by name, it shall order them by the name the pictures draw for them, so that the text and the picture agree. A driver the server does not show, a test driver or one who has left, shall be ordered by the name the bot holds for them.
 
 ### The marks
@@ -560,18 +563,24 @@
 - [ATT-SHT-016] As a picture, the sheet shall also mark a driver whose total has reached the limit, as the image module specification has it, one who reached it at the division's last round and is not sanctioned included.
 
 ### As text
+- [ATT-SHT-017] As text the sheet shall be headed "Attendance Standings".
 - [ATT-SHT-018] It shall give one driver to a line, as "@driver — 3 attendance points",
+  - [ATT-SHT-019] a test driver with their test name, and the mark, where they carry one, at the end of the line.
 - [ATT-SHT-020] It shall close with the line of the limit that is on:
   - [ATT-SHT-021] "Drivers who reach N points will be moved to reserve."; or
   - [ATT-SHT-022] "Drivers who reach N points will be removed from all driving roles in all divisions."
+  - [ATT-SHT-023] Where neither is on, it shall close with neither.
+- [ATT-SHT-024] As text it notifies the drivers it lists. As a picture it carries no text and notifies nobody.
 
 ### When it is posted
 - [ATT-SHT-025] Once a round's penalty review is approved, the sheet shall be posted with the updated totals.
 - [ATT-SHT-026] The sheet that follows a penalty review, the approval of an amendment or a change to a season's points shall be a job of the change queue, posted after the verdicts, where there are any, and before the results and the standings.
   - [ATT-SHT-027] The sanctions come after it, so a sheet that stops the queue holds them back until it is posted or discarded. They are delayed, and never passed over.
+  - [ATT-SHT-028] Where a sanction is then applied, the sheet shall be posted again after it, carrying the mark.
 - [ATT-SHT-029] A recalculation shall post the sheet of the division's latest round whose penalties have been approved, and not of the round it was asked for.
   - [ATT-SHT-030] So shall the amendment of a round's results, which recalculates the round's attendance with the pardons it then carries.
 - [ATT-SHT-031] The sheet of every other division a sacked driver sat in shall be posted again too,
+  - [ATT-SHT-032] save one that has no round scored, whose opening sheet is left as it stands.
 - [ATT-SHT-033] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
 - [ATT-SHT-034] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's.
 
@@ -587,6 +596,7 @@
   - [ATT-SHT-041] As text it shall be headed "Attendance — Final Classification".
 - [ATT-SHT-042] It shall be posted beside the sheet of the last round, and both shall stand.
 - [ATT-SHT-043] A cancelled division shall have none,
+  - [ATT-SHT-044] and neither shall one with no round scored.
 - [ATT-SHT-045] It shall not keep the season from being completed, and one division's shall not keep back another's. Each is a job of the queue: one Discord refuses stops the queue, and one a league admin discards shall be named in the completion's reply and in the log channel.
 - [ATT-SHT-046] Neither sheet is about a round, so a cancelled round shall keep neither from being posted.
 
