@@ -700,6 +700,7 @@
 - [ATT-SYN-021] The run shall be written to the log channel in one entry: the division, the round and how many sanctions were applied and, where any did not apply, each driver, sanction and reason, with the "attendance sync" command that finishes the job.
 
 ## What is recorded
+- [ATT-LOG-001] What is recorded, and in what words, is the core specification's "The record of what changed" to say. This section says what the module's own acts leave behind. An audit entry gives who made the change and, where a value changed, the old value and the new.
 
 | What is done | In the log channel | In the audit |
 |---|---|---|
@@ -722,6 +723,8 @@
 | A total is set at a return | beneath the line of the placement | yes |
 
 - [ATT-LOG-002] The withdrawal of the calls shall be written to the log channel as the outcome "Check-in calls withdrawn" of the command the league admin ran, the attendance module's own or the results module's that took it with it. Beneath it shall stand the check-in of each call withdrawn: every driver, grouped by answer, and the reserves placed.
+- [ATT-LOG-003] A refused command that would have changed something shall be written to the log channel with its reason. "attendance config show" and "attendance answers" shall record nothing.
+- [ATT-LOG-004] "season status" shall show, for each round not called off, under the heading "Check-in", whether its check-in is not called yet, open, closed or cleared, with each of its steps: the call, the last notice, where there is one, the deadline and the clean-up. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
 
 <!-- Below: the former text, until every section above is in place. -->
 
