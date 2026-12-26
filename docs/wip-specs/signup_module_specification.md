@@ -185,7 +185,7 @@
 - [SGN-WIN-045] Closing the window shall return to Not Signed Up only the drivers in Pending Signup Completion.
   - [SGN-WIN-046] Drivers in Pending Admin Approval, Awaiting Correction Parameter and Pending Driver Correction shall keep their place, and may still be approved, rejected or corrected after the window has closed. A league manager may ask for changes after it has closed.
   - [SGN-WIN-047] A driver's last answer still waiting its turn when the close runs is overtaken by it, and the driver is returned as the others are.
-  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too, as the core specification's "The life of a season" has it.
+  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too, as the core specification's "The driver pass" and "Pending completion" have it.
 - [SGN-WIN-049] Each driver returned shall be told once, in their signup channel, that signups have closed, and the channel shall then be held, as set out under The notice and the hold, even where the bot was stopped part-way. A driver who has begun a new signup since shall be left alone.
 - [SGN-WIN-050] The Sign Up button shall be taken down, from the channel it was posted in even where the signup channel has since been replaced, and a "signups are closed" message shall be posted in the signup channel as it stands when the post is made.
   - [SGN-WIN-051] That message shall notify nobody.
@@ -295,7 +295,7 @@
 - [SGN-WIZ-051] A driver shall be able to type in their signup channel only while a question answered by typing stands. Typing shall be taken away while one answered by buttons or a menu alone stands — the platform, the availability, the driver type, the preferred teams and the preferred teammate — and whenever the wizard is unengaged.
 - [SGN-WIZ-052] The wizard shall ignore a message by anyone but the driver.
 - [SGN-WIZ-053] A typed answer shall be marked at once as seen, and judged and answered on its turn on the driver's lane. The next question, or the refusal, follows when that lane reaches it.
-- [SGN-WIZ-054] An answer refused shall leave its question standing, to be answered again.
+- [SGN-WIZ-054] An answer refused shall be told why, and shall leave its question standing, to be answered again.
   - [SGN-WIZ-055] It shall not start the driver's 24 hours again.
   - [SGN-WIZ-056] A refusal quoting a wrong answer shall quote only so much of it as fits one message.
 - [SGN-WIZ-057] An answer typed while an earlier one waits its turn shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken. Where Discord refuses the note or the deletion, it is not tried again, and no lane stops for it.
@@ -447,7 +447,7 @@
 | The season ends | Nothing, before the driver pass | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
 | The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
 
-- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already, as the core specification's "The life of a season" has it.
+- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already, as the core specification's "The driver pass" has it.
 
 ## Unsettled signups
 
