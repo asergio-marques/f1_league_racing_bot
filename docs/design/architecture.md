@@ -1281,8 +1281,8 @@ disarming in the save, which lets a rolled-back save lose a timer.
 switch is read where the work is judged, so that a timer left standing from before the switch-off,
 or one a start-up step asks, does nothing and the host's log says so. A stated exception is work the
 module announced while on and which nothing could arm again later: a held signup channel's 24 hours,
-whose deletion runs while the module is off, as the signup specification's "Enabling signup flow"
-(the disable bullet) says (the docstring of the deletion's change names it, and a test pins it). The
+whose deletion runs while the module is off, as the signup specification says
+[SGN-MOD-028] (the docstring of the deletion's change names it, and a test pins it). The
 start-up sweep honours the same exception: a module marks such a step with `runs_while_off`
 (`framework/utils/hooks.py`), and the sweep runs it whatever the module's switch says, posting
 nothing. A module's step runs while the module is off only where it finishes work the module
