@@ -32,7 +32,7 @@
 
 ## The machine the bot runs on
 - [IMG-MOD-027] Pictures shall be drawn by Inkscape, a program the machine running the bot must carry. Without it no picture shall be drawn.
-  - [IMG-MOD-028] Its absence shall be stated by the season's two reviews, and shall withhold the confirmation of the configuration and of the placements.
+  - [IMG-MOD-028] Its absence shall be stated by the season's two reviews, and shall withhold the confirmation of the configuration and the first confirmation of the placements.
   - [IMG-MOD-029] It shall be stated as well by "images config view", by every preview and by the reply to switching the module on, and no output shall be switched on without it.
 
 ## Switching the module on and off
@@ -88,7 +88,7 @@
 ### The template folder
 - [IMG-SET-025] "images config template-directory" shall set the folder the templates are looked for in, by default "resources/defaults/templates".
 - [IMG-SET-026] A template shall be looked for in that folder alone. Unlike a class of artwork, it has no packaged file behind it.
-- [IMG-SET-027] The folder shall be judged before it is saved, as the placements review judges it: every template of an output that is on shall be found in it and be valid. Otherwise it shall be refused, naming each template at fault with its reason, and the folder in force kept.
+- [IMG-SET-027] The folder shall be judged before it is saved: every template of an output that is on shall be found in it and be valid. Otherwise it shall be refused, naming each template at fault with its reason, and the folder in force kept.
   - [IMG-SET-028] A template that only outputs switched off draw shall not refuse the folder. It is judged when its output is switched on.
 
 ### The template files
@@ -134,7 +134,7 @@
 - [IMG-SET-036] A file a league places in the default folder of its class shall be drawn with nothing configured, and an update of the bot shall not overwrite it.
 - [IMG-SET-037] An update of the bot that changes a default shall change no folder a league's configuration already holds.
 - [IMG-SET-038] Every folder, the template folder included, shall be read as a path from the project's root.
-  - [IMG-SET-039] One leading outside the root, or an empty one, shall be refused and the folder in force kept.
+  - [IMG-SET-039] A path leading outside the root, or an empty path, shall be refused and the folder in force kept.
 - [IMG-SET-040] A folder of artwork that does not exist yet shall be saved all the same, the reply saying that nothing is there yet and that files placed there later will be picked up. One naming a file shall be saved with a warning that it is not a folder.
 
 ### Times and dates
@@ -170,7 +170,7 @@
 ## The colours of a tier
 - [IMG-COL-001] A league may give each division colours of its own, so that one template serves every tier. This is optional: no template shipped with the bot marks a colour slot.
 - [IMG-COL-002] "images config per-tier-colour-toggle" shall take whether pictures are drawn in each tier's colours. By default they are not, and while they are not no colour shall be applied to a template and none asked of a division.
-  - [IMG-COL-003] Switching them on shall never be refused. Unless they were on already, the reply shall name each slot that lacks a colour with the division lacking it, or say that every slot is set.
+  - [IMG-COL-003] Switching them on shall never be refused. Unless they were on already, the reply shall name each slot that lacks a colour IMG-COL-011 asks for with the division lacking it, or say that every slot it asks for is set.
 
 ### The slots of a template
 - [IMG-COL-004] A template marks a slot by a class on an element: "colour-fill-<slot>" for its fill, "colour-stroke-<slot>" for its stroke and "colour-stop-<slot>" for the colour of a gradient stop, the rest of the name being the slot's.
@@ -184,7 +184,7 @@
 ### What a missing colour withholds
 - [IMG-COL-011] While per-tier colours are on, every slot marked by a template that an output switched on draws shall have a colour for every division of the season under way that is not cancelled.
   - [IMG-COL-012] One that has none shall be reported by "images config view" and by both reviews, against every output the template serves, in the same words.
-  - [IMG-COL-013] It shall withhold the confirmation of the configuration and of the placements.
+  - [IMG-COL-013] It shall withhold the confirmation of the configuration and the first confirmation of the placements.
 - [IMG-COL-014] A template that marks no slot shall ask for no colour, whatever another marks, and a league with no division shall be asked for none.
 
 ### Setting one colour
@@ -248,7 +248,7 @@
 - [IMG-REP-019] One not on and sound shall say why beneath itself, each reason with the command that puts it right.
   - [IMG-REP-020] A template at fault shall be named by itself: which phase of the forecast, whether for a sprint round or another, or the notice of a mystery round; qualifying or race results; driver or constructor standings.
   - [IMG-REP-021] One that is off shall say that it is posted as text, the command that switches it on, and all that would have to be put right first: its templates at fault, the module it draws from being off, a missing tier colour, and the absence of Inkscape.
-  - [IMG-REP-022] That shall be what would be shown against it were it on, so that switching it on surprises no one.
+  - [IMG-REP-022] That shall be what would be shown against it were it on, so that switching it on surprises no one. A template too small for the season is the exception, being measured only as the output is switched on.
 
 ### What withholds a confirmation
 - [IMG-REP-023] The following shall be judged at the configuration review as at the placements review, and shall withhold both confirmations:
@@ -258,7 +258,7 @@
   - [IMG-REP-027] a missing tier colour, as IMG-COL-011 has it; and
   - [IMG-REP-028] settings of driver portraits under which none would ever be fetched.
 - [IMG-REP-029] A template at fault that only outputs switched off draw shall be shown as a warning and withhold nothing.
-- [IMG-REP-030] A missing folder of artwork shall be shown as a warning and withhold nothing.
+- [IMG-REP-030] A folder of artwork that is missing or empty shall be shown as a warning and withhold nothing.
 - [IMG-REP-031] Whatever needs the data of a division shall be judged by the placements review alone, as each picture's own section and IMG-PLR-001 have it.
 - [IMG-REP-032] All of this holds until a season's placements have been confirmed for the first time. From then on no fault of a picture, of a template or of this module's settings shall hold up the season: neither a later confirmation of placements nor a driver being placed shall be refused for it. It shall be shown as a warning naming the fault, what will be posted as text and what puts it right.
 - [IMG-REP-033] The review shall name every fault. The confirmation shall name every fault of the module's settings together, once nothing of the season itself refuses it first, and shall be refused before anything of the season is saved.
@@ -278,7 +278,7 @@
 - [IMG-REP-045] A report too long for one message shall be divided over several, between its sections or between the entries of one, never parting an output from the reasons beneath it.
 
 ### Where part of it cannot be read
-- [IMG-REP-046] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so.
+- [IMG-REP-046] Where the templates cannot be read at all, the review shall withhold its button and the confirmation be refused, saying so. Once the season's placements have been confirmed for the first time it shall be a warning, as IMG-REP-032 has it.
 - [IMG-REP-047] Where the colours or the portrait settings cannot be read, that check alone shall be passed over, and nothing withheld for it.
 
 ## Driver portraits
@@ -379,11 +379,11 @@
   - [IMG-TPL-042] Members beyond the data shall be removed, and nothing reported.
   - [IMG-TPL-043] Data beyond the members is a fault: the picture shall not be drawn, neither cut short in silence nor carried on to a second picture. The report shall name the template and give the count of the data, the capacity of the template and what would have been left out.
   - [IMG-TPL-044] A collection a template may leave out altogether shall not be exceeded by a template that declares no member of it.
-  - [IMG-TPL-045] A member the league has and has left empty, such as a team that has recruited nobody, shall be drawn empty and not removed.
+  - [IMG-TPL-045] A member the league has and has left empty, such as a team that has recruited nobody, shall be drawn empty and not removed, save where a picture's section leaves it out.
   - [IMG-TPL-046] Where a collection stands within a member of another and that member's own setting bounds it, as the seats of a team bound its cars, the members declared are the most that can be drawn. Those beyond the member's setting shall be removed, and nothing reported.
 - [IMG-TPL-047] A command that would carry a division past what a template can draw shall be refused and nothing changed, as each picture's section has it. While the season is being raced it shall be a warning, as IMG-REP-032 has it.
   - [IMG-TPL-048] That shall be only while the output is on and its template can be used. Each line of a pasted list of drivers shall be measured as a single command is, and a pasted list of rounds as a whole.
-- [IMG-TPL-049] The placements review shall measure the template of every output that is on against each division of the season that is not cancelled. One with too few teams, seats, reserves, rows, rounds or sessions shall withhold the confirmation, naming the division and the template, how many it needs and how many the template draws, and saying to enlarge the template or switch the output off.
+- [IMG-TPL-049] The placements review shall measure the template of every output that is on against each division of the season that is not cancelled. One with too few teams, seats, reserves, rows, rounds or sessions shall withhold the confirmation, naming the division and the template, how many it needs and how many the template draws, and saying to enlarge the template or switch the output off. Once the season's placements have been confirmed for the first time it shall be a warning, as IMG-REP-032 has it.
 - [IMG-TPL-050] Nothing of an output that is off, nor anything a cancelled division lacks, shall withhold a confirmation. The fault of an output that is off shall be shown as a warning.
 - [IMG-TPL-051] Where a picture has nothing to say without a member, as a calendar with no round, drawing it with none shall be a fault naming the division. Each section says which.
 - [IMG-TPL-052] The number of a member is a value the picture draws only where its section says so, as the row of a classification is a position. Otherwise it is a place on the picture and shall not be drawn.
@@ -979,7 +979,7 @@
 
 ### The rounds
 - [IMG-STA-020] Every round of the division shall have its column, run or not, in the order they are run.
-  - [IMG-STA-021] The cells of a round shall be empty where it is not yet run, is cancelled, or comes after the round the standings stand after. A round is shown cancelled as it stands when the picture is drawn.
+  - [IMG-STA-021] The cells of a round shall be empty where it is not yet run, is cancelled, or comes after the round the standings stand after. A round is shown cancelled as it stands when the picture is drawn. On the constructors' picture its cars are left out, as IMG-STA-030 has it.
   - [IMG-STA-022] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted, standing for the round.
 - [IMG-STA-023] A cell shall carry the position the driver finished that session in or, where they were not classified, "DNF", "DNS" or "DSQ". It shall be empty where they took no part, or the round has no such session.
   - [IMG-STA-024] A template that raises one result beside another in one cell should leave room for an outcome beside an outcome, nothing being reported where they overrun.
@@ -1114,7 +1114,7 @@
 - [IMG-ATT-019] Rows and rounds beyond the data shall be removed with every cell of theirs, and nothing reported.
 - [IMG-ATT-020] A sheet for a division with no driver cannot be drawn, and is a fault.
 - [IMG-ATT-021] A command placing a driver in a division, in any team but the reserve team, past the rows of the template, shall be refused as IMG-TPL-047 has it.
-- [IMG-ATT-022] At the placements review the round columns of the template are measured as IMG-TPL-049 has it.
+- [IMG-ATT-022] At the placements review the rows and the round columns of the template are measured as IMG-TPL-049 has it.
 
 ### When it is posted
 - [IMG-ATT-023] The sheet of a division shall be posted, in place of the one before, when:
@@ -1190,7 +1190,7 @@
   - [IMG-CHK-008] Where it cannot be read the picture shall be drawn without it, and the log channel shall say so.
 - [IMG-CHK-009] A template that draws a card or a plate round the country, the flag or the map should put it in that field's group, IMG-TPL-033, so that it leaves with them.
 - [IMG-CHK-010] More sessions than the template has places for is a fault, naming those left out. Places beyond them shall be removed.
-- [IMG-CHK-011] At the placements review the sessions of the template are measured as IMG-TPL-049 has it, against the round of the season with the most.
+- [IMG-CHK-011] At the placements review the sessions of the template are measured as IMG-TPL-049 has it, against the round of each division with the most.
 
 ### When it is drawn
 - [IMG-CHK-012] It shall be drawn once, when the call is posted: when its notice falls due, when test mode advances to it, or when the bot starts after its time has passed.
@@ -1264,7 +1264,7 @@
 - [IMG-WEA-018] The type of weather of a session is "Sunny", "Mixed" or "Rain", and the weather of a slot "Clear", "Light Cloud", "Overcast", "Wet" or "Very Wet".
 - [IMG-WEA-019] The summary is the weather of the slots in turn, as the text of Phase 3 writes it, and the one weather alone where all of them share it.
 - [IMG-WEA-020] A template that draws a label before an optional field, or a mark between two, should put it in that field's group, IMG-TPL-033.
-- [IMG-WEA-021] Places for sessions or slots beyond those of the round shall be removed, and nothing reported. More sessions than there are places for is a fault, naming them. Slots beyond the places of a session shall be left out.
+- [IMG-WEA-021] Places for sessions or slots beyond those of the round shall be removed, and nothing reported. More sessions or slots than there are places for is a fault, naming them.
 
 ### When it is posted
 - [IMG-WEA-022] It shall be drawn each time the forecast is posted: at its phase's time, again after an amendment of the round withdrew it, when test mode advances to it, and when the bot starts after its time has passed.
@@ -1362,8 +1362,8 @@
 - [IMG-BAN-018] "images test verdict-banner" shall draw the banner of the round named, inventing nothing, and needs no driver in the division.
 
 ## The drawing of placements under review
-- [IMG-PLR-001] The placements review shall draw the calendar and the lineup of every division, and no other picture. The others are answered for by the checks of the configuration, IMG-REP-023.
-- [IMG-PLR-002] Where one of them cannot be drawn before the season's placements are first confirmed:
+- [IMG-PLR-001] Before a season's placements are first confirmed the placements review shall draw the calendar and the lineup of every division, and afterwards the lineups alone, as IMG-LIN-023 has it. The other pictures are answered for by the checks of IMG-REP-023 and IMG-TPL-049.
+- [IMG-PLR-002] Where one of them, of a division that is not cancelled, cannot be drawn before the season's placements are first confirmed:
   - [IMG-PLR-003] the review shall show that section as text, with the fault, and carry on;
   - [IMG-PLR-004] the question and its button shall not be posted, and the placements cannot be confirmed; and
   - [IMG-PLR-005] the manager shall be told privately which picture it was, and to run the review again once it is put right, by them, by the host where the fault is in the bot, or by the host installing Inkscape.
