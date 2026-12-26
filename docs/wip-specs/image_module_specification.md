@@ -1358,6 +1358,11 @@
 - [IMG-PLR-009] Before it draws a lineup the review shall obtain a portrait for each driver who has none, in a league that has the bot obtain them, whichever way it has them brought up to date. One a driver already has shall be left as it is.
   - [IMG-PLR-010] Failing to obtain one shall not withhold the button.
 
+## What is recorded
+- [IMG-LOG-001] What is recorded in the log channel, and how, is set out in the core specification. What is the image module's own is here.
+- [IMG-LOG-002] An import of colours shall be recorded whether it succeeds or fails.
+- [IMG-LOG-003] "images config view" and the previews change nothing and shall not be recorded, refused or not, save for the notices of what a preview drew.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
