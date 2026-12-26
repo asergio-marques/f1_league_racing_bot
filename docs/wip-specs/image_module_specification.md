@@ -1346,6 +1346,18 @@
 ### Its preview
 - [IMG-BAN-018] "images test verdict-banner" shall draw the banner of the round named, inventing nothing, and needs no driver in the division.
 
+## The drawing of placements under review
+- [IMG-PLR-001] The placements review shall draw the calendar and the lineup of every division, and no other picture. The others are answered for by the checks of the configuration, IMG-REP-023.
+- [IMG-PLR-002] Where one of them cannot be drawn:
+  - [IMG-PLR-003] the review shall show that section as text, with the fault, and carry on;
+  - [IMG-PLR-004] the question and its button shall not be posted, and the placements cannot be confirmed; and
+  - [IMG-PLR-005] the manager shall be told privately which picture it was, and to run the review again once it is put right, by them, by the host where the fault is in the bot, or by the host installing Inkscape.
+- [IMG-PLR-006] The confirmation shall draw nothing before it is pressed, resting on nothing that was drawn from having changed since the review, the files of templates and artwork among it.
+- [IMG-PLR-007] What the review draws is shown to be judged and is not posted to any division. The pictures are drawn afresh once the placements are confirmed.
+- [IMG-PLR-008] Each picture shall stand in the part of the review its division has, in the order the review lists them.
+- [IMG-PLR-009] Before it draws a lineup the review shall obtain a portrait for each driver who has none, in a league that has the bot obtain them, whichever way it has them brought up to date. One a driver already has shall be left as it is.
+  - [IMG-PLR-010] Failing to obtain one shall not withhold the button.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
