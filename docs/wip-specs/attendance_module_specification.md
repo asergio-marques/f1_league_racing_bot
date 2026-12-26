@@ -604,6 +604,71 @@
 - [ATT-SHT-047] A sheet whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division and what fell back.
 - [ATT-SHT-048] A sheet whose rounds or whose division's seats cannot be read shall not be posted at all. The sheet standing shall be left as it is, and the job shall stop the queue.
 
+## Sanctions
+
+### Reaching a limit
+- [ATT-SAN-002] A driver holding a full-time seat who reaches the auto-reserve limit shall be moved to the Reserve team of the same division, as the command moving a driver moves them.
+- [ATT-SAN-003] A driver holding a confirmed seat in the division who reaches the auto-sack limit shall be sacked: removed from every seat in every division, full-time or Reserve, and from the driver role with them.
+  - [ATT-SAN-004] A placement not yet committed is no seat, and is not judged.
+- [ATT-SAN-005] A driver in the Reserve team shall be sacked as any other is, and shall lose the Reserve team's role with the seat.
+  - [ATT-SAN-006] So shall one auto-reserve moved there whose total stands at an auto-sack limit set afterwards, though they earned no further point.
+- [ATT-SAN-007] The total judged is the driver's latest, so that a driver who sat out the round judged is sanctioned as if they had raced it.
+- [ATT-SAN-008] Every driver who has reached a limit shall be judged, whatever befell the driver before them.
+
+### At which round
+- [ATT-SAN-010] The sanctions shall be judged at the round the change concerns, its subject round:
+  - [ATT-SAN-011] the round a penalty review approves;
+  - [ATT-SAN-012] the round an amendment corrects;
+  - [ATT-SAN-013] the round "attendance sync" names;
+  - [ATT-SAN-014] for a changed penalty, each division's first round recalculated; and
+  - [ATT-SAN-015] for a change to a season's points, the division's latest round.
+- [ATT-SAN-016] A division's last round is its highest-numbered round that is not cancelled. Where every later round is cancelled, a round is the last.
+- [ATT-SAN-017] Where the subject round is the division's last round, nobody shall be sanctioned, a driver who had already reached a limit before it included. This holds for auto-sack even where the driver races on in another division.
+- [ATT-SAN-018] Where it is an earlier one, a driver shall be sanctioned where their total reaches the limit at the latest approved round that is not the last, a driver whose sanction was discarded before included.
+  - [ATT-SAN-019] A correction to an earlier round made after the last round is approved shall therefore still sanction, and a driver who first reaches the limit at the last round never shall be sanctioned.
+- [ATT-SAN-020] A sanction shall be applied and announced now, at that latest round, and not at the round where the limit would first have been reached.
+- [ATT-SAN-021] A correction shall never undo a sanction already applied.
+
+### Warning of them
+- [ATT-SAN-022] Every approval that can sanction shall first say whom it will. After its pardons or its corrections staged, the penalty review's prompt and approval message, and the appeals' prompt of an amendment, shall carry a warning headed "Attendance limits reached on approval (N):", with a line for each driver the approval will bring to a limit.
+- [ATT-SAN-023] It shall count the pardons staged and, on an amendment, the corrected results.
+- [ATT-SAN-024] Each line shall name the driver, their points, the limit and the sanction, as in "@driver — 7 points, limit 6: approving moves them to Reserve." or "approving sacks them from every seat in every division."
+- [ATT-SAN-026] At a division's last round it shall say instead that no sanction applies, this being the division's last round.
+- [ATT-SAN-027] It shall not name a driver who will not be sanctioned: one in the Reserve team where auto-reserve is concerned, one no longer signed up, or one whose placement is not committed.
+- [ATT-SAN-028] Nothing shall be added where the module is off, no limit is on or nobody reaches one, nor in the report stage of an amendment, which sanctions nobody.
+- [ATT-SAN-029] The panel of "results amend review" shall carry the same warning of a change to a season's points, one for each division, its heading naming the division: "Attendance limits reached on approval in Pro (N):".
+- [ATT-SAN-030] The warning is advice, so that a pardon may be given first. The approval shall judge again as it is carried out.
+
+### Carrying them out
+- [ATT-SAN-031] After a penalty review, the approval of an amendment or a change to a season's points, each driver's sanction shall be a job of its own on the change queue, and so shall the change of their roles and the announcement.
+  - [ATT-SAN-032] A move to Reserve shall first be checked by a job of its own: that the division has a Reserve team, and that the team can take the driver.
+  - [ATT-SAN-033] A test driver holds no roles, and has none changed.
+- [ATT-SAN-034] A sanction that does not apply, or whose roles Discord refuses to change, shall stop the queue until it is retried or discarded, and the drivers after it shall wait.
+  - [ATT-SAN-035] A division with no Reserve team stops it for each driver owed a move, and none is passed over in silence.
+  - [ATT-SAN-036] While the bot still tries it, the notice of the stop shall name the driver, the sanction and the reason, and no "attendance sync" command, a sync applying what the retry would.
+- [ATT-SAN-037] A retry shall apply only what is still owed. A driver already sacked shall never be sacked again, nor one already moved to Reserve moved again.
+- [ATT-SAN-038] Where a role change stopped the queue, the sanction is already saved. A retry shall change the roles and post the announcement.
+  - [ATT-SAN-039] The roles shall be changed even where the module has been switched off meanwhile.
+  - [ATT-SAN-040] A driver who has left the server shall be passed over. One the bot cannot fetch for another reason, or a role that is gone from the server, shall stop the queue.
+- [ATT-SAN-041] The lineup of every division the sanction touched shall be posted again.
+
+#### Where one is discarded
+- [ATT-SAN-042] A sanction a league admin discards shall go unapplied, and the others shall go ahead.
+- [ATT-SAN-043] The log channel and the reply to the approval shall name the driver and the sanction, with the "attendance sync" command that applies what is owed, naming the subject round.
+  - [ATT-SAN-044] Where the season is Pending completion, they shall name amending the round again instead, the sync being refused.
+- [ATT-SAN-045] One whose role change was discarded is applied. It shall be named as applied, with the roles still to take from the driver and to give them by hand, notifying nobody. Its announcement shall still be posted, and no sync named for it.
+- [ATT-SAN-046] One whose announcement was discarded shall be named as applied and not announced.
+- [ATT-SAN-047] A lineup that was discarded shall be named, as one to be posted with the next change to that division's drivers.
+- [ATT-SAN-048] Where any sanction did not apply or could not be announced, the approval shall be written to the log channel as `Incomplete`, and its reply shall no longer read as a plain success.
+- [ATT-SAN-049] Where the job that works out who is owed a sanction is discarded, it shall be named in the same way, with the "attendance sync" command.
+
+#### Where the record is wrong
+- [ATT-SAN-050] No sanction shall be applied on a round whose attendance could not be recorded or whose points could not be charged. After a penalty review these are saved with the penalties, so that where they fail the approval fails whole.
+- [ATT-SAN-051] A post that fails does not make the record wrong. It shall delay the sanctions behind it, and shall not pass them over.
+
+### The announcement
+- [ATT-SAN-056] The sack of a driver in the Reserve team of that division, one full-time elsewhere included, shall read instead: "<driver> has reached the N attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately."
+
 <!-- Below: the former text, until every section above is in place. -->
 
 - <COMMAND CHANGE> The attendance module may be enabled via a "module enable" command akin to other modules. May only be used by league admins.
