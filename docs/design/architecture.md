@@ -1473,7 +1473,7 @@ The exceptions, each with its reason:
   the results picker's choice (`_ConfigSelectView`) replaces the text of a message in the
   submission or amendment channel and takes its buttons down. It is the interaction's own response
   to the press, Discord's one answer to it, and the buttons come down with it. A second press made
-  before they are down is refused by the view itself [RES-SUB-032]: the first press claims the
+  before they are down is refused by the view itself [RES-SUB-034]: the first press claims the
   choice before its edit, so the message names that press's choice, and the press puts the message
   back, buttons and all, where the queue then refuses the choice or fails on it. The
   `_ConfigSelectView` docstring says when the claim is released.

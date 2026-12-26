@@ -573,7 +573,7 @@ class _ConfigSelectView(LeagueView):
     reads it in each line. It is optional so that a view built without one still names its
     button; the lines then say nothing of the session.
 
-    **The first press chooses** [RES-SUB-032]. It claims the
+    **The first press chooses** [RES-SUB-034]. It claims the
     choice (`selected`) before anything is awaited, so a later press — made while the first
     press's check or edit is still on its way, or on a client still showing the buttons — is
     refused by the view itself, seen by its presser alone, naming the configuration claimed, and

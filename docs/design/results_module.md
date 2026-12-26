@@ -1109,7 +1109,7 @@ results specification, say what a league sees [RES-RST-001, RES-RST-004, RES-RST
   approval question its row names.
 
 **A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
-league sees is the results specification's [RES-SUB-037, RES-REV-064]; this is the mechanism. A
+league sees is the results specification's [RES-SUB-039, RES-REV-064]; this is the mechanism. A
 first submission's and a resubmission's picker is recorded in `config_choices` with its post
 (`POST_CONFIG_CHOICE`'s `record`), so that the jobs which end its purpose can find it; an
 amendment's is not, its channel and its five-minute lapse ending it. The entry of a session
@@ -1169,7 +1169,7 @@ Each is stated where it lives and pinned by the test named.
 | Whether a round's banner stands last is judged from the recorded banners' message ids, never by asking Discord | `_round_banner_stands_last_on`'s docstring | `test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
-| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; [RES-SUB-039] | `test_a_press_caught_by_the_entry_closes_its_picker` |
+| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; [RES-SUB-041] | `test_a_press_caught_by_the_entry_closes_its_picker` |
 | A review form's driver list reads the server's member cache and never fetches a member, so the form is sent within the press's three seconds | `review_driver_choices`' docstring | `test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fetched` |
 | An amendment names its sessions as the round does, through `format_session_label` (wrapped by `label_of` or by `session_label`) wherever it speaks, never by the stored code | `label_of`'s docstring | `test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse` |
 | `/results rounds amend`'s session suggestions carry the round's own name as their value, mapped back through the round's format, so that a stored code names no session; the refusal itself is the results specification's [RES-AMD-008] | `_amend_session_autocomplete`'s and `session_named`'s docstrings | the stored-code cases of `test_a_session_option_that_names_no_session_is_refused` |

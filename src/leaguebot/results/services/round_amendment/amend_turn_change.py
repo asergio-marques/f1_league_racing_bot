@@ -21,7 +21,7 @@ amendment of the round find it so. The refusal said in the channel goes with it,
 channel is told of it once the channel is deleted (#949).
 
 A message typed while a turn waits in the channel is turned away at once, with a note and a line
-in the log [RES-SUB-023]. Only the member who opened the amendment is
+in the log [RES-SUB-025]. Only the member who opened the amendment is
 heard.
 
 **A conversation that has ended drops its turns.** The conversation is the amendment's row while

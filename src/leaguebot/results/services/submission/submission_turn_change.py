@@ -31,7 +31,7 @@ kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
 the channel told that the provisional results and standings are being posted, the review following,
-with the number of its first job [RES-SUB-046]. Its ⏳ stays: the review's prompt change clears it
+with the number of its first job [RES-SUB-048]. Its ⏳ stays: the review's prompt change clears it
 once the prompt appears, the member seeing nothing else meanwhile.
 
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
@@ -669,7 +669,7 @@ def turn_steps(
         if all(found["status"] == "CANCELLED" for found in entered):
             # No tables to carry the sessions' notes and no review: the league posts them in the
             # results channel and asks the channel's closing back of this lane
-            # [RES-SUB-048, RES-SUB-049].
+            # [RES-SUB-050, RES-SUB-051].
             order = list(SessionType)
             cancelled = sorted(
                 ((found["session_type"], int(found["id"])) for found in entered),
@@ -787,7 +787,7 @@ def turn_steps(
     async def post_opening_review(ctx: StepContext) -> StepResult:
         """Say in the channel that the provisional results and standings are being posted and the
         review follows, with its first job's number and, where the league's queue is stopped, the
-        job it is stopped at [RES-SUB-046]."""
+        job it is stopped at [RES-SUB-048]."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, review_open_change.KIND, int(payload["round_id"])
