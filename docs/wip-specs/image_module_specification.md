@@ -445,6 +445,7 @@
 
 ## Artwork
 - [IMG-ART-001] Artwork shall be a plain SVG file.
+  - [IMG-ART-002] Files of any other kind, and names in capitals, are not found.
 - [IMG-ART-003] A template may carry pictures of its own on no field. Where one names a file that is not there, no picture shall be drawn, and the element and the file shall be named.
 
 ### The name of a file
@@ -483,11 +484,13 @@
 ### The shape of a slot
 - [IMG-ART-019] Every slot of one class on one template shall have the same proportions, for the circuit maps, team images, flags, portraits, weather conditions and tyres.
   - [IMG-ART-020] Which proportions is the league's to choose: those most slots of the class have are taken, and any slot that differs is a fault, named as one of shape.
+  - [IMG-ART-021] Proportions within a hundredth of each other are the same.
   - [IMG-ART-022] Marks and division logos are not held to it.
 - [IMG-ART-023] A slot may be drawn stretched to its field, by 'preserveAspectRatio="none"', only where it is a mark's. One of any other class that says so is a fault.
 - [IMG-ART-024] Two templates may draw one class in different proportions, and nothing shall be said of it.
 - [IMG-ART-025] Artwork should have the proportions of its slot, with clear margins where its subject does not fill it. Artwork that has not shall be fitted within the slot, its outermost colour carried across the band left over. The bot adds no margin of its own.
 - [IMG-ART-026] The artwork shipped with the bot is drawn at one shape for each class:
+  - [IMG-ART-027] flags at three to two, and every other class square.
   - [IMG-ART-028] Where one is fitted into a slot of another shape it shall be reported, naming both shapes and saying that a file of the league's own ends it.
 
 ### Flags
