@@ -236,7 +236,7 @@ See [Test mode](test-mode.md) for the whole picture.
 
 > **Test mode is a core feature.** How a season is put in it and what ending it does are in [Test mode](test-mode.md); this guide covers only what it changes here.
 
-> **A round whose submission is open blocks `/test-mode advance`.** Paste its results first, then finish the penalty and appeals stages; the refusal tells you which round is waiting, and for what.
+> **A round whose results are still to be pasted blocks `/test-mode advance`.** The refusal tells you which round is waiting. Once its results are in, `advance` moves on to the next step whether or not you have finished its penalty and appeals stages, as the next round of a real season would come round regardless.
 
 ---
 
@@ -568,4 +568,4 @@ Worth knowing so you do not go looking for the setting.
 | `/results amend review` refuses, naming a round being amended | A `/results rounds amend` is open. Nothing was changed — review again once it has finished |
 | `/results amend toggle` refused | Changes are staged — revert or review them first. Or every division of the season is done, in which case the whole group is closed and the season is completed as it stands |
 | Text where you expected a picture | The table worked and the drawing did not — often a drawing file with fewer rows than the division needs. The log channel names the reason |
-| `/test-mode advance` refused | A round's submission is open: its results are still to be pasted, or it is submitted but not settled. Paste its results, or finish its penalty and appeals stages |
+| `/test-mode advance` refused | A round's submission is open and its results are still to be pasted. Paste them in its submission channel |
