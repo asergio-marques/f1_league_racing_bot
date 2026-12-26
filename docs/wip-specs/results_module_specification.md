@@ -147,7 +147,7 @@
   - [RES-PTS-015] It shall be detached from a season whose placements are not yet confirmed.
   - [RES-PTS-016] Where a season whose placements are confirmed holds it, the command shall be refused, naming the season and saying that it may be removed once that season has ended.
   - [RES-PTS-017] A completed or cancelled season keeps its attachment.
-- [RES-PTS-018] Where a season whose placements are not yet confirmed holds the configuration, the command shall name that season, say that it will need another configuration before its placements can be confirmed, and delete nothing until the league admin confirms. Where no such season holds it, it shall be removed without asking.
+- [RES-PTS-018] Where a season whose placements are not yet confirmed holds the configuration, the command shall name that season, say, only where it is the last one attached, that the season will need another before its placements can be confirmed, and delete nothing until the league admin confirms. Where no such season holds it, it shall be removed without asking.
   - [RES-PTS-019] Where such a season has taken the configuration up since a removal was asked for without confirmation, the removal shall be refused as it comes to run, to be asked again.
   - [RES-PTS-020] The question is a private panel, which closes in place with no buttons. "🗑️ Remove it anyway" leaves it reading "✅ Confirmed. The outcome follows."; "Keep it", "↩️ Kept. Nothing was done from this confirmation."; and a lapse says that nothing was done from it and to run the command again for that configuration, naming it, if it is still needed.
   - [RES-PTS-021] A cancel and a lapse shall each be recorded in the log channel.
