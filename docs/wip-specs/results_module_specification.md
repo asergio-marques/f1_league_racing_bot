@@ -286,32 +286,47 @@
 
 ### The submission channel
 - [RES-SUB-001] At the start of every round, the bot shall create a submission channel for the round, in which its results are given.
+  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as the core specification's "The states of a round" sets out.
 - [RES-SUB-003] It shall stand in the category of the interaction channel.
+  - [RES-SUB-004] It is named for the season, the division and the round, as "S1-pro-R3-results". The division's name is written in lower case, with hyphens for its spaces, without any character but a to z, 0 to 9 and the hyphen, and in no more than 24 characters.
 - [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
+  - [RES-SUB-006] Changing either role leaves the submission channels already open as they stand: the league gives the new role its access there, and takes away the old one's, by hand.
 - [RES-SUB-007] The opening shall mention the manager role, and no other role.
+  - [RES-SUB-008] It shall name the round, the division, the round's format and its sessions, and say how results are given.
 - [RES-SUB-009] The channel is created as a job of the queue when the round's start comes, and its first session asked for in it. A round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue reaches it.
   - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. Only Retry moves it.
+  - [RES-SUB-011] The job shall stop where the division has no results channel, or its results channel is gone from the server, naming the command that sets one, until the channel is set and the job retried.
 - [RES-SUB-012] The channel shall be deleted once the round is settled.
 
 ### Which sessions are asked for
 - [RES-SUB-013] The sessions of the round shall be asked for one at a time, in the order Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race, each once the one before it is entered.
   - [RES-SUB-014] A round that is not a sprint round has no Sprint Qualifying and no Sprint Race.
+  - [RES-SUB-015] An endurance round and a mystery round are asked for the same two sessions as a normal one.
+- [RES-SUB-016] Each session's prompt shall name it and give the format of its lines, say that a team is given by its shorthand and, for qualifying, name the tyres, or, for a race, say what the `FL:` line is for.
 - [RES-SUB-017] `CANCELLED`, in place of results, shall enter a session as not held.
+  - [RES-SUB-018] It is read in any case, and only as the whole message.
 
 ### Who is heard, and when
+- [RES-SUB-019] While a session is awaited, every message a league manager types in the channel shall be read as its results. A message of anybody else shall be passed over without an answer.
+- [RES-SUB-020] Only the text of a message is read. An attached file is not, nor is a message edited after it was sent.
 - [RES-SUB-021] A paste shall be marked at once as seen, and answered on its turn on the round's lane. The next session is asked for, or the refusal given, when its turn comes.
   - [RES-SUB-022] One typed in time counts though its turn waits. While the lane is stopped, the submission waits.
 - [RES-SUB-023] A paste typed while an earlier one waits shall be turned away at once and deleted, with a note, which stays, that the earlier one is still waiting and this one was not taken.
 - [RES-SUB-024] Where a session's results are not valid, the refusal shall be posted in the channel and the session asked for again.
   - [RES-SUB-025] A refusal too long for one message shall be sent as many as it needs, no mistake being cut between two unless it is longer than a message by itself.
+- [RES-SUB-026] A session entered shall be answered as saved, or as cancelled, before the next is asked for.
 
 ### Choosing the points configuration
 - [RES-SUB-027] Once the results of a session are accepted, the bot shall post a button for each of the season's points configurations, for one to be chosen for that session. The choice is kept with its results.
   - [RES-SUB-028] Where the season has only one, it shall be chosen without asking, and the choice stated.
+  - [RES-SUB-029] Only a league manager may choose. A press by anybody else shall be refused and recorded.
+  - [RES-SUB-030] In a submission the choice waits for as long as it takes.
+- [RES-SUB-031] Until a configuration is chosen, the session is not entered: it may be pasted again, or entered as cancelled. Each paste accepted offers its own buttons, which enter that paste.
 - [RES-SUB-032] The first press shall choose. A later one shall be refused, seen by its presser alone, naming the configuration chosen, and recorded.
   - [RES-SUB-033] So shall a press made while an earlier one's choice is still being made, saying that the configuration is being chosen.
 - [RES-SUB-034] A choice refused or failed shall leave the buttons standing for another press, save where:
   - [RES-SUB-035] the session has been entered meanwhile, which closes the message; or
+  - [RES-SUB-036] an amendment of the division, or the closing of the submission, stops the session from being saved. The session shall then be pasted again.
 - [RES-SUB-037] Once a session is entered, however it was, every other message offering its configurations shall close in place, with no buttons: "ℹ️ This choice is closed: the Feature Race of round 3 (Pro) has been entered."
   - [RES-SUB-038] A press on one that has not closed yet shall be refused, seen by its presser alone, as "ℹ️ The Feature Race of round 3 (Pro) has already been entered. Nothing was changed.", and recorded.
   - [RES-SUB-039] A press caught by the entry of its session while its choice waited shall close its message, and not offer the buttons again.
@@ -331,6 +346,7 @@
 #### Every session entered as not held
 - [RES-SUB-048] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded, as the core specification sets out, and be announced as a round called off is.
   - [RES-SUB-049] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
+  - [RES-SUB-050] The channel shall first be told that no penalty review is needed.
 - [RES-SUB-051] Where it is a resubmission that enters every session as not held:
   - [RES-SUB-052] the standings of the round from its earlier submission shall be withdrawn, and their messages deleted;
   - [RES-SUB-053] its earlier results tables give way to the notes of its sessions; and
