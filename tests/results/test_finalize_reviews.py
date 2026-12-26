@@ -880,13 +880,13 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     """**D3.** Round 3's appeals (Pro) are being approved with one correction staged, queued
     behind a stopped job or stopped themselves, and the appeals prompt and its clear confirmation
     are still on screen. Alex, a league manager, presses one of their buttons meanwhile. It is
-    refused as the approval under way (results spec, stage two: "Once the approval is under way
-    or done"): nothing is staged, removed, cleared or asked a second time, and one line records
-    the refusal, naming the button, the review, Alex and the reason. The clear confirmation, asked
-    for before the approval, is closed in place with the refusal's words, its buttons gone
-    (#750). Make Changes and Approve on the appeals review's approval question 8901 (#783), the
-    one the review and the submission row name, are refused alike: a second Approve pressed on the
-    question is refused as the approval under way, not as a question replaced."""
+    refused as the approval under way [RES-REV-119]: nothing is staged, removed, cleared or asked a
+    second time, and one line records the refusal, naming the button, the review, Alex and the
+    reason. The clear confirmation, asked for before the approval, is closed in place with the
+    refusal's words, its buttons gone (#750). Make Changes and Approve on the appeals review's
+    approval question 8901 (#783), the one the review and the submission row name, are refused
+    alike: a second Approve pressed on the question is refused as the approval under way, not as a
+    question replaced."""
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import (
         _APPEALS_BEING_APPROVED,
@@ -1279,7 +1279,7 @@ async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
 
 async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
     """Telling a manager to re-run something would leave them believing it finished. The report
-    directs the manager to post the verdict themselves (results spec, verdicts)."""
+    directs the manager to post the verdict themselves [RES-VER-014]."""
     league = await review_league(tmp_path)
 
     interaction = await _verdict_discarded(league, _approve_reports)

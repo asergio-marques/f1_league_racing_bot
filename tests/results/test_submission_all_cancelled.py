@@ -1,8 +1,8 @@
 """A round whose every session is cancelled (#439, slice 6b, C47a).
 
 Where the last paste of a submission enters its session as CANCELLED and every other session was
-cancelled too, there are no Provisional Results to carry the cancelled sessions' notes (results
-spec :363) and the round skips both review stages (:379). The turn hands
+cancelled too, there are no Provisional Results to carry the cancelled sessions' notes [RES-SUB-049]
+and the round skips both review stages [RES-SUB-048]. The turn hands
 `results.submission.all_cancelled` to the league: it posts each session's "This session was
 cancelled." line in the division's results channel, each recorded as that session's results
 message, and then asks round 3's own lane for `results.submission.close_channel`, which says

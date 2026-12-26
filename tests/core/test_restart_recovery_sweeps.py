@@ -294,7 +294,7 @@ async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_p
     amendment had been approved. One line names Alex and says a restart ended it — never
     "lapsed" — with both cases, and what to run in each, beneath it: for the first, the command
     the manager now types; for the second, a command that is actually open at the season's stage
-    (results specification, standings): the two syncs while the season is raced, and amending
+    [RES-MOD-052]: the two syncs while the season is raced, and amending
     the round again once it is pending completion, when both syncs are refused (#470). A manager
     with four sessions amended over an evening needs to know which one went, so the line names
     the round and its division, as every record names them (#482), and the session beneath, named

@@ -47,8 +47,7 @@ first, and a channel Discord refuses to create, are pinned in `test_submission_o
 `results.review.open` is asked rather than the review opened in place, and, since a paste
 answers no interaction, the submission channel is told that the provisional results and standings
 are being posted, the penalty review following, with its job number and, where the league's queue
-is stopped, the job it is stopped at (results spec, "Penalties and appeals are settled in the
-submission channel").
+is stopped, the job it is stopped at [RES-SUB-046].
 """
 from __future__ import annotations
 
@@ -626,7 +625,7 @@ async def test_a_rejected_paste_is_answered_and_the_session_asked_again(tmp_path
 
 async def test_a_rejected_paste_is_logged_with_its_input(tmp_path, monkeypatch):
     """The admin types "garbage". Its turn refuses it and logs it as rejected, with what was
-    typed (results spec :257)."""
+    typed [RES-LOG-002]."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, "garbage")

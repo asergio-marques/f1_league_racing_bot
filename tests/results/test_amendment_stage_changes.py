@@ -975,7 +975,7 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
 
 
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
-    """Results spec, amendment: the rebuild announces each round's report verdicts, then its
+    """[RES-AMD-075] The rebuild announces each round's report verdicts, then its
     appeal verdicts, then posts the attendance sheet and the sanctions, and only then every
     round's results and standings, so that the tables show the seats as the sanctions leave them.
     Round 3's amendment, its reports approved (Liam's and Marco's) and attendance on, with Marco owed
@@ -1241,8 +1241,8 @@ def _sent_saying(league: ReviewLeague, text: str) -> list[int]:
 
 
 async def test_the_rebuild_reposts_every_round_s_results_and_standings_in_round_order(tmp_path):
-    """Results spec, amendment: "Every round of the division shall be reposted, in round order,
-    and not the amended round alone", a repost being a new message. Round 2 comes before the
+    """[RES-AMD-076] Every raced round of the division is reposted, in round order, and not the
+    amended round alone, a repost being a new message. Round 2 comes before the
     amended round 3; round 4 and round 7 after it, round 7 stored first; round 5 is cancelled."""
     league = await _amend_league(tmp_path, reports_approved=True)
     await _seed_round(league, EARLIER_ROUND_ID, 2, "Bahrain")
@@ -1291,8 +1291,8 @@ async def test_an_amendment_s_rebuild_with_only_the_latest_kept_draws_no_earlier
 async def test_every_verdict_from_the_amended_round_on_is_announced_again_under_its_own_round(
     tmp_path,
 ):
-    """Results spec, amendment: "All of a round's verdicts shall be announced, in order, and not
-    only those the amendment changed", every round from the amended one on. Round 4 holds a
+    """[RES-AMD-077] All of a round's verdicts are announced, in order, and not only those the
+    amendment changed, every round from the amended one on. Round 4 holds a
     report for Marco (pit lane speeding) and Liam's upheld appeal (track limits), with the penalty
     row upholding it writes beside it; round 2's verdict for Marco, before the amended round, and
     cancelled round 5's, stand."""
@@ -1382,7 +1382,7 @@ async def test_each_round_s_verdicts_are_announced_again_under_one_heading_of_it
 
 
 async def test_a_report_the_same_size_as_an_upheld_appeal_is_announced_as_a_report(tmp_path):
-    """Results spec, amendment: "All of a round's verdicts shall be announced". Round 4 holds
+    """[RES-AMD-077] All of a round's verdicts are announced. Round 4 holds
     Liam's upheld appeal (5 seconds, track limits), with the penalty row upholding it writes
     beside it, and a separate 5-second report for Liam (unsafe rejoin), neither yet announced.
     The upheld appeal is announced once, as an appeal; the report of the same size is no copy of
@@ -1420,8 +1420,8 @@ async def test_a_report_the_same_size_as_an_upheld_appeal_is_announced_as_a_repo
 
 
 async def test_a_round_s_old_banner_comes_down_once_its_verdicts_are_announced_again(tmp_path):
-    """Results spec, amendment: a round's superseded announcements, "and the banner heading
-    them", are removed only once every one of that round's replacements has been posted. Round 3's
+    """[RES-AMD-079] A round's superseded announcements, and the banner heading them, are
+    removed only once every one of that round's replacements has been posted. Round 3's
     old banner heads Liam's old verdict."""
     league = await _amend_league(tmp_path, reports_approved=True)
     await _banner(league, ROUND_ID, OLD_BANNER)
@@ -1440,8 +1440,8 @@ async def test_a_round_s_old_banner_comes_down_once_its_verdicts_are_announced_a
 
 
 async def test_a_round_left_with_no_verdict_loses_its_old_announcement_and_banner(tmp_path):
-    """Results spec, amendment: "A round left with no verdict at all shall have its superseded
-    announcements and their banner removed likewise." The report stage approved no report for
+    """[RES-AMD-080] A round left with no verdict has its superseded announcements and their
+    banner removed likewise. The report stage approved no report for
     round 3, Liam's old verdict and its banner standing."""
     league = await _amend_league(tmp_path, reports_approved=True)
     async with get_connection(league.db_path) as db:
@@ -1459,8 +1459,8 @@ async def test_a_round_left_with_no_verdict_loses_its_old_announcement_and_banne
 
 
 async def test_a_banner_heading_a_sanction_card_is_kept(tmp_path):
-    """Results spec, amendment: "A banner that also heads an attendance sanction card shall be
-    kept, the card being no verdict and staying where it is." Round 3's old banner heads Liam's
+    """[RES-AMD-081] A banner that also heads an attendance sanction card is kept, the card
+    staying where it is. Round 3's old banner heads Liam's
     old verdict and a sanction card. The rebuild's heading for round 3 is a job of its own (owner,
     Gate 2), recorded as it is posted, so the table holds it beside the kept banner."""
     league = await _amend_league(tmp_path, reports_approved=True)
@@ -1482,7 +1482,7 @@ EARLIER_BANNER = 8983
 
 
 async def test_an_earlier_round_s_banner_is_left_alone(tmp_path):
-    """Results spec, amendment: the verdicts are announced again from the amended round on, so
+    """[RES-AMD-077, RES-AMD-078] The verdicts are announced again from the amended round on, so
     only those rounds' superseded announcements and banners come down. Round 2, before the
     amended round 3, has Marco's announced verdict under its own banner; round 3's old banner heads
     Liam's old verdict."""
@@ -1506,7 +1506,7 @@ async def test_an_earlier_round_s_banner_is_left_alone(tmp_path):
 async def test_a_later_round_s_replacements_do_not_license_the_amended_round_s_take_down(
     tmp_path,
 ):
-    """Results spec, amendment: a round's superseded announcements come down only once every
+    """[RES-AMD-079] A round's superseded announcements come down only once every
     one of *that round's* replacements is posted. Discord refuses round 3's verdict cards, and a
     league admin discards each; round 4's report for Marco is announced again. Each round's heading
     is a job of its own (owner, Gate 2), so round 3's stands over no verdict, and both new
@@ -1579,7 +1579,7 @@ async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
 
 
 async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
-    """Results spec, amendment; image spec, verdict banner: a sanction card goes beneath the
+    """[RES-AMD-082]; image specification, verdict banner. A sanction card goes beneath the
     banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is
     amended in a division already at round 5, whose report for Marco stands under round 5's old
     banner. The rebuild carries the totals to round 5, where Marco is over a threshold. It announces
@@ -1660,8 +1660,8 @@ async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_rai
 
 
 async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_path):
-    """Results spec, amendment: "The attendance sheet shall be reposted once, against the round
-    the running totals stand at". Round 4 is final after the amended round 3, so the sheet is
+    """[RES-AMD-083] The attendance sheet is reposted once, for the round the running totals
+    stand at. Round 4 is final after the amended round 3, so the sheet is
     drawn once, against round 4; who is owed a sanction is asked of attendance for round 3, the
     round the amendment corrects, which attendance judges from (#722). No driver is over a
     threshold."""
@@ -1831,8 +1831,8 @@ async def _appeal_rows(league: ReviewLeague) -> list[tuple[Any, ...]]:
 
 
 async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_path):
-    """Results spec, amendment: "A stage approved without change shall leave the round's decisions
-    exactly as they stood". Alex presses Approve on the report stage, then on the appeals stage,
+    """[RES-AMD-046] A stage approved without change leaves the round's decisions exactly as
+    they stood. Alex presses Approve on the report stage, then on the appeals stage,
     changing nothing. The appeals stage lists Liam's upheld appeal, and the round keeps it once,
     with its text, its author and its time; his report's 5 seconds and his appeal's both count, so
     he still wins from Marco, whom the report alone would have put ahead."""
@@ -1861,7 +1861,7 @@ async def test_an_upheld_appeal_is_kept_through_both_stages_of_an_amendment(tmp_
 
 
 async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(tmp_path):
-    """Results spec, amendment: "a decision removed in the stage is removed from the round". Alex
+    """[RES-AMD-045] A decision removed in the stage is removed from the round. Alex
     approves the report stage, removes Liam's upheld appeal in the appeals stage, presses No
     Changes / Confirm with nothing left staged, and Approve on the question it posts: the round
     holds no appeal, and Liam's report alone counts."""

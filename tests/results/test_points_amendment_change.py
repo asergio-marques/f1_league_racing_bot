@@ -1321,7 +1321,7 @@ def _headed_by(league: Any) -> list[int]:
 async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round(
     tmp_path,
 ):
-    """Results spec, points amendment: every division's attendance sheet and sanctions go before
+    """[RES-CHG-057] Every division's attendance sheet and sanctions go before
     any division's reposts, so that a sack reaching another division lands before its tables are
     drawn. Attendance on, Pro and Am, Marco owed an autoreserve. The save recalculates each
     division's attendance at its round 2; every sheet, Pro's redrawn after Marco's sanction

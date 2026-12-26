@@ -785,7 +785,7 @@ _TABLE_JOBS = ("post_batch_notice", "post_session_results", "post_standings",
 async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger(
     tmp_path,
 ):
-    """Results spec, report approval: the verdicts first, then the attendance sheet, each
+    """[RES-REV-089] The verdicts first, then the attendance sheet, each
     sanction and the lineups and sheets it changes, then the results and standings, so that they
     show the seats as the sanctions leave them, and the appeals prompt last. Marco is owed an
     autoreserve in Pro. Alex approves round 3's reports, a penalty each for Liam and Marco: both
