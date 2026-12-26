@@ -19,33 +19,36 @@
 
 ### Switching off
 - [WTH-MOD-014] Switching the module off shall cancel every phase, notice and clean-up of its own still to come. The scheduled work of every other module, and each round's own start, shall stand.
-- [WTH-MOD-015] Switching the module off shall keep the draws already made, each division's forecast channel and the three deadlines.
-- [WTH-MOD-016] Switching the module off while a season is live shall withdraw every forecast, mystery round's notice and invalidation notice then standing in it, those of rounds already raced included. The withdrawal is final for the season, since the module cannot be switched on again before it ends.
-  - [WTH-MOD-017] Each division with any of them standing shall first be told, once, in its forecast channel, that the weather module has been switched off, that the forecasts posted there are no longer valid and that no further forecasts will be posted this season.
-  - [WTH-MOD-018] That note shall be posted silently, notifying nobody.
-  - [WTH-MOD-019] It shall be posted even where only an invalidation notice stands. A division with nothing standing shall get none.
-  - [WTH-MOD-020] Each forecast and notice shall then be deleted, as set out under Superseding and clean-up.
-  - [WTH-MOD-021] A division whose forecast channel is no longer set shall have its forecasts and notices deleted with no note, the log channel naming the division and the command that sets the channel.
-  - [WTH-MOD-022] A note Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue. One a league admin discards shall be named in the log channel, and the deletions shall go on.
-  - [WTH-MOD-023] The reply to the command shall say that the forecasts still posted will be replaced by the note, where any stands.
-- [WTH-MOD-024] Switching the module off while no season is live shall withdraw in the same way, with the same note word for word, every forecast, mystery round's notice and invalidation notice of a completed season still standing.
+  - [WTH-MOD-015] Where they cannot be removed, the module shall be off all the same, the reply saying so. They shall do nothing while it is off.
+- [WTH-MOD-016] Switching the module off shall keep the draws already made, each division's forecast channel and the three deadlines.
+- [WTH-MOD-017] Switching the module off while a season is live shall withdraw every forecast, mystery round's notice and invalidation notice then standing in it, those of rounds already raced included. The withdrawal is final for the season, since the module cannot be switched on again before it ends.
+  - [WTH-MOD-018] Each division with any of them standing shall first be told, once, in its forecast channel, that the weather module has been switched off, that the forecasts posted there are no longer valid and that no further forecasts will be posted this season.
+  - [WTH-MOD-019] That note shall be posted silently, notifying nobody.
+  - [WTH-MOD-020] It shall be posted even where only an invalidation notice stands. A division with nothing standing shall get none.
+  - [WTH-MOD-021] Each forecast and notice shall then be deleted, as set out under Superseding and clean-up.
+  - [WTH-MOD-022] A division whose forecast channel is no longer set shall have its forecasts and notices deleted with no note, the log channel naming the division and the command that sets the channel.
+  - [WTH-MOD-023] A note Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue. One a league admin discards shall be named in the log channel, and the deletions shall go on.
+  - [WTH-MOD-024] The reply to the command shall say that the forecasts still posted will be replaced by the note, where any stands.
+- [WTH-MOD-025] Switching the module off while no season is live shall withdraw in the same way, with the same note word for word, every forecast, mystery round's notice and invalidation notice of a completed season still standing.
 
 ## What the module needs of a season
-- [WTH-MOD-025] While the module is on, confirming a season's placements shall be refused where a division has no forecast channel set, each such division being named.
-- [WTH-MOD-026] It shall be refused too where a division's forecast channel is no longer on the server, or is one the bot cannot use as [WTH-SET-010] requires, naming the division and what the bot lacks there.
-- [WTH-MOD-027] It shall be refused too where a round's Phase 1, Phase 2 or Phase 3 deadline has already passed, nothing being confirmed.
-  - [WTH-MOD-028] A deadline falling exactly at the moment of confirmation counts as passed.
-  - [WTH-MOD-029] A cancelled round shall not be considered.
-  - [WTH-MOD-030] The refusal shall name, for each division, the latest round with a deadline passed, the earliest due of that round's passed deadlines, and when it was due. It shall name no other round and no other deadline.
-  - [WTH-MOD-031] The league's remedy is to move the round or to shorten the deadline. The bot shall do neither for it.
-- [WTH-MOD-032] The placements review shall report each of these faults, and shall withhold the button that confirms the placements while any stands.
-- [WTH-MOD-033] The review and the confirmation shall judge the deadlines by the same rule, and the confirmation shall judge them afresh.
+- [WTH-MOD-026] While the module is on, confirming a season's placements shall be refused where a division has no forecast channel set, each such division being named.
+- [WTH-MOD-027] It shall be refused too where a division's forecast channel is no longer on the server, or is one the bot cannot use as [WTH-SET-010] requires, naming the division and what the bot lacks there.
+- [WTH-MOD-028] The first confirmation of a season's placements shall be refused too where a round's Phase 1, Phase 2 or Phase 3 deadline has already passed, nothing being confirmed.
+  - [WTH-MOD-029] A deadline falling exactly at the moment of confirmation counts as passed.
+  - [WTH-MOD-030] A cancelled round shall not be considered.
+  - [WTH-MOD-031] The refusal shall name, for each division, the latest round with a deadline passed, the earliest due of that round's passed deadlines, and when it was due. It shall name no other round and no other deadline. Where a later round, or that same one, has already run, it shall name that round as run instead, and no deadline.
+  - [WTH-MOD-032] The deadlines shall be judged together with those of the other modules, one refusal answering for all of them, as the core specification's "Reviewing placements" has it.
+  - [WTH-MOD-033] The league's remedy is to move the round or to shorten the deadline. The bot shall do neither for it.
+- [WTH-MOD-034] The placements review shall report each of these faults, and shall withhold the button that confirms the placements while any stands.
+- [WTH-MOD-035] The review and the confirmation shall judge the deadlines by the same rule, and the confirmation shall judge them afresh.
 
 ## What the reviews show
-- [WTH-MOD-034] The configuration review and the placements review shall each show whether the module is on.
-- [WTH-MOD-035] While the module is on, both reviews shall show the three deadlines.
-- [WTH-MOD-036] The placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
-- [WTH-MOD-037] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
+- [WTH-MOD-036] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
+- [WTH-MOD-037] While the module is on, both reviews shall show the three deadlines.
+- [WTH-MOD-038] That placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
+- [WTH-MOD-039] The review of placements made again mid-season shall show none of these, and shall judge no deadline.
+- [WTH-MOD-040] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
 
 ## Concepts
 - [WTH-CON-001] Phase - One of the three forecasts of a round. Each is given at its own horizon, and each replaces the one before it.
@@ -112,7 +115,7 @@
 ### The circuit
 - [WTH-DRW-010] Each circuit the bot carries has a mean rain probability (`μ`) and a dispersion (`σ`), packaged with the bot and the same for every league.
 - [WTH-DRW-011] No command shall change either.
-- [WTH-DRW-012] "track list", a league manager's command, shall list every circuit the bot carries, each with its identifier, its name and its Grand Prix name.
+- [WTH-DRW-012] "track list", a command of the core bot for a league manager, shall list every circuit the bot carries, each with its identifier, its name and its Grand Prix name.
 
 ### Phase 1, the chance of rain
 - [WTH-DRW-013] Phase 1 shall draw `Rpc` for the round from a Beta distribution set by the `μ` and `σ` of the round's circuit.
@@ -165,17 +168,17 @@
 
 ### Where and to whom
 - [WTH-PST-001] The module shall post in the forecast channel of the round's division and, for its records, in the log channel, and nowhere else. The calculation behind a phase shall be shown in the log channel alone.
-- [WTH-PST-002] Every forecast shall begin with a mention of the division's role, and shall notify it, posted as text and as a picture alike.
+- [WTH-PST-002] Every forecast shall begin with a mention of the division's role, and shall notify it, posted as text and as a picture alike, save one posted again as [WTH-AMD-012] has it.
   - [WTH-PST-003] It shall notify nobody else.
 - [WTH-PST-004] A forecast too long for one message shall be posted in several, all of them counting as the one forecast.
 
 ### What a forecast says
 - [WTH-PST-005] Each forecast, as text and as a picture alike, shall be titled by what its phase describes: "Initial chance of rain" for Phase 1, "Initial session forecast" for Phase 2 and "Final session forecast" for Phase 3.
 - [WTH-PST-006] No forecast shall name its own horizon, another phase's, or the number of its phase.
-- [WTH-PST-007] The Phase 1 forecast shall give the circuit and the chance of rain, and say that a more detailed forecast will follow later.
+- [WTH-PST-007] The Phase 1 forecast, posted as text, shall give the circuit and the chance of rain, and say that a more detailed forecast will follow later.
   - [WTH-PST-008] The chance of rain shall be a percentage, rounded to the nearest whole number, a half rounding up.
-- [WTH-PST-009] The Phase 2 forecast shall give the circuit and, for each session of the round in order, its slot type, and say that an accurate forecast will follow later.
-- [WTH-PST-010] The Phase 3 forecast shall give the circuit and, for each session of the round in order, the sequence of its weather. It shall speak of no forecast to follow.
+- [WTH-PST-009] The Phase 2 forecast, posted as text, shall give the circuit and, for each session of the round in order, its slot type, and say that an accurate forecast will follow later.
+- [WTH-PST-010] The Phase 3 forecast, posted as text, shall give the circuit and, for each session of the round in order, the sequence of its weather. It shall speak of no forecast to follow.
   - [WTH-PST-011] A session of one slot shall show that slot's weather.
   - [WTH-PST-012] A session whose slots all have the same weather shall show that weather once.
   - [WTH-PST-013] Any other session shall show the weather of each slot in order, separated by arrows, each emphasised.
@@ -185,44 +188,46 @@
 
 ### As a picture
 - [WTH-PST-017] Where the image module is on and its weather output switched on, each forecast shall be posted as a picture in place of its text, on a message carrying the mention of the division's role and nothing else.
-- [WTH-PST-018] The pictures of Phases 2 and 3 shall also carry the chance of rain, where their template has a place for it. What else a picture shows is set out in the image module specification's "Weather image generation".
-- [WTH-PST-019] The picture shall be made only once the draw has been recorded and logged, so that it can hold nothing up.
-- [WTH-PST-020] Where a picture was due and could not be made, for any reason, the forecast shall be posted as text just as it would have been, and the reason written to the log channel alone.
-  - [WTH-PST-021] That line shall name the round by its number and division, and the phase. Where the round cannot be read it shall name the phase alone. A mystery round's notice shall be named as the mystery round notice, never as a phase.
-  - [WTH-PST-022] Where the league has switched pictures off, none was due, and nothing shall be recorded.
-- [WTH-PST-023] Six templates shall serve the module: one for Phase 1, one for the mystery round's notice, and for each of Phases 2 and 3 one for sprint rounds and one for every other. The phase and the round's format alone shall choose between them.
+- [WTH-PST-018] A mystery round's notice shall be posted as a picture on the same terms, on a message carrying nothing else.
+- [WTH-PST-019] The pictures of Phases 2 and 3 shall also carry the chance of rain, where their template has a place for it. What else a picture shows is set out in the image module specification's "Weather image generation".
+- [WTH-PST-020] The picture shall be made only once the draw has been recorded and logged, so that it can hold nothing up.
+- [WTH-PST-021] Where a picture was due and could not be made, for any reason, the forecast or the mystery round's notice shall be posted as text just as it would have been, and the reason written to the log channel alone.
+  - [WTH-PST-022] That line shall name the round by its number and division, and the phase. Where the round cannot be read it shall name the phase alone. A mystery round's notice shall be named as the mystery round notice, never as a phase.
+  - [WTH-PST-023] Where the league has switched pictures off, none was due, and nothing shall be recorded.
+- [WTH-PST-024] Six templates shall serve the module: one for Phase 1, one for the mystery round's notice, and for each of Phases 2 and 3 one for sprint rounds and one for every other. The phase and the round's format alone shall choose between them.
 
 ### When a post fails
-- [WTH-PST-024] A forecast, or a mystery round's notice, that Discord refuses, or whose forecast channel is not set or no longer on the server, shall stop the change queue. The notice of the stop shall say in plain words which of these it was.
-  - [WTH-PST-025] Where the channel is not set, it shall name the command that sets it.
-- [WTH-PST-026] A forecast tried again shall be posted as text.
-- [WTH-PST-027] A forecast a league admin discards shall not be posted, then or later. Its draw stands, recorded and logged.
-- [WTH-PST-028] A forecast whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
-- [WTH-PST-029] A draw a league admin discards shall be made when the bot next starts, while the race is still ahead.
+- [WTH-PST-025] A forecast, or a mystery round's notice, that Discord refuses, or whose forecast channel is not set or no longer on the server, shall stop the change queue. The notice of the stop shall say in plain words which of these it was.
+  - [WTH-PST-026] Where the channel is not set, it shall name the command that sets it.
+- [WTH-PST-027] A forecast, or a mystery round's notice, tried again shall be posted as text.
+- [WTH-PST-028] A forecast a league admin discards shall not be posted, then or later. Its draw stands, recorded and logged.
+- [WTH-PST-029] A forecast, or a mystery round's notice, whose turn comes after the round's scheduled start shall be dropped, its draw standing where one was made.
+- [WTH-PST-030] A draw a league admin discards shall be made when a later phase of the round falls due, when the round is amended or armed again, or when the bot next starts, whichever comes first, while the race is still ahead.
 
 ## Superseding and clean-up
 
 ### One forecast at a time
 - [WTH-STD-001] A division shall hold only one forecast for a round at any time. Each forecast, once posted, shall supersede whichever earlier forecast of the round still stands.
 - [WTH-STD-002] The superseded forecast shall be deleted only once the new one is posted, so that a forecast that cannot be posted leaves the earlier one standing.
-- [WTH-STD-003] An invalidation notice shall be deleted once the round's next forecast, of whichever phase, or its mystery round's notice is posted, and never before. A forecast that Discord refuses, or that a league admin discards, shall leave it up.
+- [WTH-STD-003] An invalidation notice shall be deleted once the round's next phase, or its mystery round's notice, is posted. A forecast posted again as [WTH-AMD-012] has it does not count, and a forecast that Discord refuses, or that a league admin discards, shall leave the notice up.
+  - [WTH-STD-004] Until then it shall come down only a day after the round, when a newer notice replaces it, or with a cancellation, the module switched off, or test mode or its season ended.
 
 ### A day after the round
-- [WTH-STD-004] 24 hours after a round's scheduled start, whatever still stands of its forecasts, its mystery round's notice and its invalidation notice shall be deleted.
-- [WTH-STD-005] This holds too for a round that ended cancelled because every session of it was entered as not held, unless its division or its season is cancelled first.
-- [WTH-STD-006] It shall not be done for a round called off, nor for a round of a cancelled division, whose posts come down as set out under Cancellations.
-- [WTH-STD-007] It shall be done after the season has been completed as before it, while the module is on.
-- [WTH-STD-008] A mystery round's notice so deleted is not owed again.
+- [WTH-STD-005] 24 hours after a round's scheduled start, whatever still stands of its forecasts, its mystery round's notice and its invalidation notice shall be deleted.
+- [WTH-STD-006] This holds too for a round that ended cancelled because every session of it was entered as not held, unless its division or its season is cancelled first.
+- [WTH-STD-007] It shall not be done for a round called off, nor for a round of a cancelled division, whose posts come down as set out under Cancellations.
+- [WTH-STD-008] It shall be done after the season has been completed as before it, while the module is on.
+- [WTH-STD-009] A mystery round's notice so deleted is not owed again.
 
 ### How a post is deleted
-- [WTH-STD-009] Each deletion shall be a job of its own on the change queue.
-- [WTH-STD-010] A post shall be deleted from the channel it was posted in, even where the division's forecast channel has since been changed, and a forecast posted in several messages shall be deleted whole.
-- [WTH-STD-011] A deletion Discord refuses shall stop the change queue and be tried again, the post and its record standing meanwhile.
-- [WTH-STD-012] A message already gone from Discord shall count as deleted.
-- [WTH-STD-013] A post whose deletion a league admin discards shall be named, with its link, to be deleted by hand.
-  - [WTH-STD-014] Where it is a forecast in several messages, each message left standing shall be named.
-- [WTH-STD-015] Where what is discarded is the whole of a round's clean-up a day after it, before any deletion was tried, it shall be done when the bot next starts.
-- [WTH-STD-016] Every message about a deletion shall name the phase deleted. A mystery round's notice shall be named as the mystery round notice, and an invalidation notice as the invalidation notice, never as a phase.
+- [WTH-STD-010] Each deletion shall be a job of its own on the change queue.
+- [WTH-STD-011] A post shall be deleted from the channel it was posted in, even where the division's forecast channel has since been changed, and a forecast posted in several messages shall be deleted whole.
+- [WTH-STD-012] A deletion Discord refuses shall stop the change queue and be tried again, the post and its record standing meanwhile.
+- [WTH-STD-013] A message already gone from Discord shall count as deleted.
+- [WTH-STD-014] A post whose deletion a league admin discards shall be named, with its link, to be deleted by hand.
+  - [WTH-STD-015] Where it is a forecast in several messages, each message left standing shall be named.
+- [WTH-STD-016] Where what is discarded is the whole of a round's clean-up a day after it, before any deletion was tried, it shall be done when the bot next starts.
+- [WTH-STD-017] Every message about a deletion shall name the phase deleted. A mystery round's notice shall be named as the mystery round notice, and an invalidation notice as the invalidation notice, never as a phase.
 
 ## Mystery rounds
 - [WTH-MYS-001] No weather shall be drawn for a mystery round: there is no Phase 1, 2 or 3, no chance of rain is calculated, and no calculation is written to the log channel.
@@ -234,53 +239,55 @@
 - [WTH-MYS-007] Where an amendment or a re-arming finds the Phase 1 horizon of a mystery round passed and its notice not yet posted, the notice shall be posted at once, while the race is ahead and the module is on. This holds for a round the amendment made a mystery round too.
 - [WTH-MYS-008] A notice already posted shall not be posted again while the round stays a mystery round.
 - [WTH-MYS-009] A notice Discord refused and a league admin discarded shall be dropped for good. No amendment, re-arming or restart shall post it.
-  - [WTH-MYS-010] Where the job discarded is the recording that comes before the post, the notice shall be posted when the bot next starts, while the race is still ahead.
+  - [WTH-MYS-010] Where the job discarded is the recording that comes before the post, the notice shall be posted when the round is amended or armed again, or when the bot next starts, whichever comes first, while the race is still ahead.
 - [WTH-MYS-011] A mystery round may be amended to another format, with a circuit given in the same amendment, whether or not its notice has been posted. The weather of a mystery round is never revealed by amending it.
   - [WTH-MYS-012] Its notice shall then be deleted, whether the module is on or off.
   - [WTH-MYS-013] Its phases shall then be given as any other round's are: each whose horizon has passed at once, while the race is ahead, Phase 1 first, and the rest at their horizons.
-  - [WTH-MYS-014] No invalidation notice shall be posted for it, no forecast having been withdrawn, unless one of an earlier amendment still stands, as [WTH-AMD-027] has it.
-  - [WTH-MYS-015] Where it is later amended back to a mystery round, it is owed its notice again.
+  - [WTH-MYS-014] No invalidation notice shall be posted for it, no forecast having been withdrawn, unless one of an earlier amendment still stands, as [WTH-AMD-029] has it.
+  - [WTH-MYS-015] Where the notice was so deleted and the round is later amended back to a mystery round, it is owed its notice again.
 
 ## A round amended
 
 ### What may be amended
 - [WTH-AMD-001] A round's circuit shall not be amended while a Phase 1 draw of it will still stand after the amendment, nor its format while a Phase 2 draw will.
-  - [WTH-AMD-002] The league's remedy is to move the round in the same amendment, far enough that the draw is withdrawn.
-- [WTH-AMD-003] A forecast counts as drawn, for what an amendment refuses or withdraws, where its draw stands, whether or not it was posted. A mystery round's notice counts for none.
+  - [WTH-AMD-002] Making a round a mystery round clears its circuit, and is refused on the same terms as any change of circuit.
+  - [WTH-AMD-003] The league's remedy is to move the round in the same amendment, far enough that the draw is withdrawn.
+- [WTH-AMD-004] A forecast counts as drawn, for what an amendment refuses or withdraws, where its draw stands, whether or not it was posted. A mystery round's notice counts for none.
 
 ### What an amendment withdraws
-- [WTH-AMD-004] Each phase of an amended round shall be judged by one question: would it have been given already, had the round always stood at its new moment?
-  - [WTH-AMD-005] Where it would, its draw and its forecast shall stand.
-  - [WTH-AMD-006] Where it would not, its draw shall be withdrawn, the phase counting as not yet given, its forecast shall be deleted, and the phase shall be given at its new horizon.
-- [WTH-AMD-007] A phase that would have been given already, and was not, shall be given at once, while the race is ahead.
-- [WTH-AMD-008] The phases of an amended round shall be given at the league's own deadlines, not at the packaged ones.
-- [WTH-AMD-009] The forecast a division holds for the round shall be the latest whose draw stands. Where none stands, the division shall hold none until the next is given.
-- [WTH-AMD-010] Withdrawing a draw and deleting its forecast shall be done whether the module is on or off. Giving a phase and posting a notice shall be done only while it is on.
-- [WTH-AMD-011] Where that latest forecast was already deleted, having been superseded by one now withdrawn, it shall be posted again with the figures it had, notifying nobody.
-  - [WTH-AMD-012] It shall leave an invalidation notice standing beside it, for the next phase given to take down.
-- [WTH-AMD-013] A withdrawn phase shall not be drawn afresh where everything it was drawn from is unchanged when it is next due. Its earlier draw shall stand again, and its forecast shall be posted with the figures it had.
-  - [WTH-AMD-014] Phase 1 is drawn from the circuit, Phase 2 from Phase 1 and the round's format, and Phase 3 from Phase 2. A change of the date alone therefore keeps every draw, a change of the format keeps Phase 1, and a change of the circuit keeps none.
+- [WTH-AMD-005] Each phase of an amended round shall be judged by one question: would it have been given already, had the round always stood at its new moment?
+  - [WTH-AMD-006] Where it would, its draw and its forecast shall stand.
+  - [WTH-AMD-007] Where it would not, its draw shall be withdrawn, the phase counting as not yet given, its forecast shall be deleted, and the phase shall be given at its new horizon.
+- [WTH-AMD-008] A phase that would have been given already, and was not, shall be given at once, while the race is ahead.
+- [WTH-AMD-009] The phases of an amended round shall be given at the league's own deadlines, not at the packaged ones.
+- [WTH-AMD-010] The forecast a division holds for the round shall be the latest whose draw stands. Where none stands, the division shall hold none until the next is given. This does not hold where a league admin discarded that forecast's post, as [WTH-PST-028] has it.
+- [WTH-AMD-011] Withdrawing a draw and deleting its forecast shall be done whether the module is on or off. Giving a phase and posting a notice shall be done only while it is on.
+- [WTH-AMD-012] Where that latest forecast was already deleted, having been superseded by one now withdrawn, it shall be posted again with the figures it had. It shall show the mention of the division's role, as every forecast does, and notify nobody.
+  - [WTH-AMD-013] It shall leave an invalidation notice standing beside it, for the next phase given to take down.
+- [WTH-AMD-014] A withdrawn phase shall not be drawn afresh where everything it was drawn from is unchanged when it is next due. Its earlier draw shall stand again, and its forecast shall be posted with the figures it had.
+  - [WTH-AMD-015] Phase 1 is drawn from the circuit, Phase 2 from Phase 1 and the round's format, and Phase 3 from Phase 2. A change of the date alone therefore keeps every draw, a change of the format keeps Phase 1, and a change of the circuit keeps none.
 
 ### How an amendment is carried out
-- [WTH-AMD-015] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
-- [WTH-AMD-016] Which forecasts are withdrawn shall be judged as the amendment is saved, and which phases are given at once as the round's timed work is armed again. A phase whose horizon passed while the amendment stood stopped is therefore given at once, whether or not the amendment was saved.
-- [WTH-AMD-017] Each deletion, the invalidation notice, and each phase given at once shall be a job of the amendment's own, and one Discord refuses shall stop the change queue until it is retried or discarded.
-- [WTH-AMD-018] Forecasts and notices whose deletion a day after the round fell due meanwhile shall be deleted then.
-- [WTH-AMD-019] "round rearm" and "season rearm" shall arm a round's phases and its clean-up again by these same rules: a phase whose horizon has passed and that was never given is given at once, and nothing already given is given twice. A re-arming withdraws nothing.
+- [WTH-AMD-016] The confirmation "round amend" asks for shall name each forecast the amendment withdraws, and say that each will be given again only while the module is on. Where forecasts were drawn and none is withdrawn, it shall say that they stand. Where none was drawn, it shall say nothing of forecasts.
+- [WTH-AMD-017] Which forecasts are withdrawn shall be judged as the amendment is saved.
+- [WTH-AMD-018] Which phases are given at once shall be judged as the round's timed work is armed again. A phase whose horizon passed while the amendment stood stopped is therefore given at once, whether or not the amendment was saved.
+- [WTH-AMD-019] Each deletion, the invalidation notice, and each phase given at once shall be a job of the amendment's own, and one Discord refuses shall stop the change queue until it is retried or discarded.
+- [WTH-AMD-020] Forecasts and notices whose deletion a day after the round fell due meanwhile shall be deleted then.
+- [WTH-AMD-021] "round rearm" and "season rearm" shall arm a round's phases and its clean-up again by these same rules: a phase whose horizon has passed and that was never given is given at once, and nothing already given is given twice. A re-arming withdraws nothing.
 
 ### The invalidation notice
-- [WTH-AMD-020] Where an amendment withdraws any forecast, the bot shall post in the division's forecast channel a notice that the forecasts posted for the round no longer stand.
-  - [WTH-AMD-021] It shall name the round by the number it bears after the amendment, and its circuit.
-  - [WTH-AMD-022] It shall list what the amendment changed of the circuit, the date and the format, each old and new, and nothing else. An empty value shall read "not set". A circuit cleared by making the round a mystery round shall not be listed.
-  - [WTH-AMD-023] It shall say that an updated forecast will be posted automatically. For a round made a mystery round it shall say instead that none will be, and once the race has passed it shall say neither.
-  - [WTH-AMD-024] It shall begin with a mention of the division's role and notify that role alone. Where the division has no role set it shall mention and notify nobody.
-  - [WTH-AMD-025] It shall be text, whatever the league's picture settings.
-- [WTH-AMD-026] Where no forecast has been withdrawn, no notice shall be posted, save as the next rule has it.
-- [WTH-AMD-027] Where a round is amended again while its invalidation notice stands and no forecast of the round stands beside it, a new notice shall be posted if the amendment changes the circuit, the date or the format. It shall give the latest change and mention the role again.
-  - [WTH-AMD-028] The earlier notice shall be deleted only once the new one is posted.
-  - [WTH-AMD-029] A mystery round that stays one, and whose own notice is posted, shall get no new notice, and the earlier one shall stay.
-- [WTH-AMD-030] A mystery round moved, and staying one, shall keep its own notice as it stands: nothing is deleted and nothing posted again.
-- [WTH-AMD-031] An invalidation notice Discord refuses shall stop the change queue. One a league admin discards shall be named in the outcome of the amendment, and not posted later.
+- [WTH-AMD-022] Where an amendment withdraws any forecast, the bot shall post in the division's forecast channel a notice that the forecasts posted for the round no longer stand.
+  - [WTH-AMD-023] It shall name the round by the number it bears after the amendment, and its circuit.
+  - [WTH-AMD-024] It shall list what the amendment changed of the circuit, the date and the format, each old and new, and nothing else. An empty value shall read "not set". A circuit cleared by making the round a mystery round shall not be listed.
+  - [WTH-AMD-025] It shall say that an updated forecast will be posted automatically. For a round made a mystery round it shall say instead that none will be, and once the race has passed it shall say neither.
+  - [WTH-AMD-026] It shall begin with a mention of the division's role and notify that role alone. Where the division has no role set it shall mention and notify nobody.
+  - [WTH-AMD-027] It shall be text, whatever the league's picture settings.
+- [WTH-AMD-028] Where no forecast has been withdrawn, no notice shall be posted, save as the next rule has it.
+- [WTH-AMD-029] Where a round is amended again while its invalidation notice stands and no forecast of the round stands beside it, a new notice shall be posted if the amendment changes the circuit, the date or the format. It shall give the latest change and mention the role again.
+  - [WTH-AMD-030] The earlier notice shall be deleted only once the new one is posted.
+  - [WTH-AMD-031] A mystery round that stays one, and whose own notice is posted, shall get no new notice, and the earlier one shall stay.
+- [WTH-AMD-032] A mystery round moved, and staying one, shall keep its own notice as it stands: nothing is deleted and nothing posted again.
+- [WTH-AMD-033] An invalidation notice Discord refuses shall stop the change queue. One a league admin discards shall be named in the outcome of the amendment, and not posted later.
 
 ## Cancellations
 
@@ -300,7 +307,7 @@
 - [WTH-CAN-011] The note of a cancelled round shall be deleted 24 hours after the round's scheduled start, as its forecast would have been. The note of a cancelled division or season shall stay.
 
 ### A round not held
-- [WTH-CAN-012] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-005] has it.
+- [WTH-CAN-012] A round that ends cancelled because every session of it was entered as not held shall have its note posted as it ends. Its forecasts shall stay until 24 hours after its scheduled start, as [WTH-STD-006] has it.
 
 ### A division or a season cancelled
 - [WTH-CAN-013] Every forecast, mystery round's notice and invalidation notice standing in a division told shall be deleted, after the note. The note shall be posted whether or not any stands.
@@ -330,10 +337,10 @@
 - [WTH-LOG-016] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
 
 ### The status of a season
-- [WTH-LOG-017] "season status" shall show, for each round, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round, as done, in hand, still to come or passed over. While the module is off it shall show none of them.
+- [WTH-LOG-017] "season status" shall show, for each round not called off, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
 
 ## When the bot restarts, moves or is reset
-- [WTH-RST-001] On starting, the bot shall give each phase, and each mystery round's notice, whose horizon passed while it was stopped and which was not given, for every round of a season whose placements are confirmed and which is neither completed nor cancelled.
+- [WTH-RST-001] On starting, the bot shall give each phase, and each mystery round's notice, whose horizon has passed and which was not given, for every round of a season whose placements are confirmed and which is neither completed nor cancelled.
   - [WTH-RST-002] It shall do so only for a round whose scheduled start is still ahead, and never for a cancelled round or a round of a cancelled division.
   - [WTH-RST-003] It shall judge the horizons by the league's own deadlines, not by the packaged ones.
   - [WTH-RST-004] It shall take the rounds one by one, the earliest race first.
