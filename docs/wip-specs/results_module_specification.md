@@ -576,7 +576,7 @@
   - [RES-REV-021] Where it was the save, nothing was changed, and the reply shall say so and that the review is being opened again.
 - [RES-REV-022] Discard shall be refused on the jobs that ask for the review again, on those that close its opening, either approval or the opening of the appeals review, and on the one that marks a resubmission. Discarding one would leave the round in its review with no prompt until the bot restarts.
 - [RES-REV-023] Where a table's post or the prompt's is discarded, the opening shall be recorded `Incomplete` rather than `Success`, naming each table not posted, with the commands that post it, and the prompt as being posted again. Where both were, the tables shall be named as posted again with the review, and no command given.
-- [RES-REV-024] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel missing from the server or unusable shall stop the queue, for the channel to be put right and Retry pressed.
+- [RES-REV-024] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel deleted shall have it replaced, as set out above, and one that finds it unusable shall stop the queue, for the channel to be put right and Retry pressed.
 
 ### The penalty review
 - [RES-REV-025] The prompt shall carry the staged penalties, the staged pardons, and the buttons "Add Penalty", "No Penalties / Confirm", "Approve", "Resubmit Initial Results" and "Attendance Pardon", with one to remove each entry staged.
