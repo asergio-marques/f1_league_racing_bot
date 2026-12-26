@@ -249,7 +249,7 @@
 - [RES-CHG-032] "Keep it" leaves it reading "↩️ Kept. Nothing was done from this confirmation." The staged points and amending mode stay as they are, and the log channel shall record a cancellation, naming who pressed it.
 - [RES-CHG-033] It lapses after five minutes unanswered, saying that nothing was done from it and to run the command again if it is still needed. The staged points and amending mode stay, and the log channel shall record the lapse, naming who ran the command.
 - [RES-CHG-034] A command that changes the staged points or amending mode shall close an open panel of the season, reading "ℹ️ The staged changes or amendment mode changed after this review was drawn, so it has closed. Nothing has been approved. Run `/results amend review` again."
-  - [RES-CHG-035] The log channel shall record no lapse for it, but one line naming both members.
+  - [RES-CHG-035] The log channel shall record no lapse for it, but one line naming both members, "↪️ `/results amend review` started by … was closed by `/results amend session` from …", with "Nothing has been approved. Run /results amend review again." beneath.
   - [RES-CHG-036] A command that changes nothing leaves the panel open.
 
 ### Approving
