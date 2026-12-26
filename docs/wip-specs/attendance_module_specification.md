@@ -73,7 +73,21 @@
 
 ## Concepts
 - [ATT-CON-001] Check-in, or RSVP - The asking of a division's drivers, before a round, whether they will race it, and all that follows from it until the round's check-in is over.
+- [ATT-CON-002] Call - The post in a division's check-in channel that asks for the answers, with the buttons that give them.
+- [ATT-CON-003] Last notice - The post that reminds the full-time drivers who have not answered.
+- [ATT-CON-004] Deadline - The moment before a round at which the answers of full-time drivers are locked and the reserves are placed.
+- [ATT-CON-005] Answer - What a driver told a call: accepted, tentative or declined. A driver who was called and has given none has not answered.
+- [ATT-CON-006] Record - What the module holds of a driver for a round: their answer, the seat they held, whether they raced, and what they were charged. It is opened by the call, or by the driver's first answer.
+- [ATT-CON-007] Standing - Of a post, still in the channel and on the bot's record.
+- [ATT-CON-008] Over - Of a round's check-in, ended, so that no call is posted for the round again.
 - [ATT-CON-009] Attendance points - Points charged to a driver for not answering a call, or for not racing a round.
+- [ATT-CON-010] Total - The sum of a driver's attendance points in a division over the season. It is kept as at each round.
+- [ATT-CON-011] Limit - The number of attendance points at which a driver is moved to Reserve (auto-reserve) or sacked (auto-sack).
+- [ATT-CON-012] Sanction - The move to Reserve or the sack a limit brings.
+- [ATT-CON-013] Subject round - The round a change concerns, as [ATT-SAN-010] has it.
+- [ATT-CON-014] A division's last round - Its highest-numbered round that is not cancelled, as [ATT-SAN-016] has it.
+- [ATT-CON-015] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
+- [ATT-CON-016] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them.
 
 <!-- Below: the former text, until every section above is in place. -->
 
