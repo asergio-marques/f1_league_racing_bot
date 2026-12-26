@@ -1194,6 +1194,77 @@
 ### Its preview
 - [IMG-CHK-021] "images test rsvp" shall draw the round as it stands, inventing nothing, with the deadline the attendance module gives it, or its default where none is set, whether or not that module is on.
 
+## Weather image generation
+- [IMG-WEA-001] A weather picture shows the forecast of one phase of one round of one division, or the notice of a mystery round.
+- [IMG-WEA-002] It shall stand in place of the text of that forecast in the division's forecast channel, and nowhere else. The channel the calculations are logged to stays text.
+- [IMG-WEA-003] The message shall carry the mention of the division's role and nothing more. That of the notice of a mystery round carries none.
+
+### The six templates
+- [IMG-WEA-004] There is one template for Phase 1, two for each of Phases 2 and 3, one of them for a sprint round and the other for any other, and one for the notice of a mystery round. The format of the round alone decides which is drawn.
+- [IMG-WEA-005] Those of the three phases shall hold these fields:
+| Field | Needed | What it carries |
+|---|---|---|
+| division_name | mandatory | |
+| season_number, division_tier | optional | |
+| phase_description | mandatory | what the forecast is |
+| round_number | mandatory | the number of the round |
+| race_name | mandatory | its grand prix name |
+| track_name | optional | the name of its track |
+| country_name | optional | the country of its track |
+| track_flag | optional | the flag of that country |
+| rain_probability | mandatory in Phase 1, optional in the others | the chance of rain |
+
+- [IMG-WEA-006] Those of Phase 2 shall hold these too, <x> being the number of a session, in the order they are run, from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| session_<x>_group | mandatory | everything of the session |
+| session_<x>_name | mandatory | the name of the session |
+| session_<x>_slot_type | mandatory | the type of weather drawn |
+| session_<x>_slot_type_icon | optional | its image |
+
+- [IMG-WEA-007] Those of Phase 3 shall hold these instead, <y> being the number of a slot within its session, from 1:
+| Field | Needed | What it carries |
+|---|---|---|
+| session_<x>_group | mandatory | everything of the session, its slots included |
+| session_<x>_name | mandatory | the name of the session |
+| session_<x>_slot_type | optional | the type of weather drawn in Phase 2 |
+| session_<x>_slot_type_icon | optional | its image |
+| session_<x>_summary | optional | the weather of the whole session in one line |
+| session_<x>_slot_<y>_group | mandatory | everything of the slot |
+| session_<x>_slot_<y>_label | mandatory | its weather |
+| session_<x>_slot_<y>_icon | optional | the image of that weather |
+
+- [IMG-WEA-008] That of a mystery round shall hold "division_name" and "round_number", both mandatory, and may hold "season_number" and "division_tier".
+- [IMG-WEA-009] The templates of Phases 2 and 3 shall have a place for all that a round of theirs can hold:
+  - [IMG-WEA-010] four sessions for a sprint round and, in Phase 3, three slots in each; and
+  - [IMG-WEA-011] two sessions for any other and, in Phase 3, four slots in each, as an endurance race needs.
+  - [IMG-WEA-012] One that has fewer is at fault, the round it could not draw being named.
+- [IMG-WEA-013] A short qualifying holds at most two slots, a sprint race one, a long race three and a full race four.
+
+### What is drawn
+- [IMG-WEA-015] The description is "Initial chance of rain" in Phase 1, "Initial session forecast" in Phase 2 and "Final session forecast" in Phase 3.
+- [IMG-WEA-016] The chance of rain is that of Phase 1, in every phase, with its percent sign.
+- [IMG-WEA-017] The sessions are named as on a results picture, IMG-RES-008.
+- [IMG-WEA-018] The type of weather of a session is "Sunny", "Mixed" or "Rain", and the weather of a slot "Clear", "Light Cloud", "Overcast", "Wet" or "Very Wet".
+- [IMG-WEA-019] The summary is the weather of the slots in turn, as the text of Phase 3 writes it, and the one weather alone where all of them share it.
+- [IMG-WEA-020] A template that draws a label before an optional field, or a mark between two, should put it in that field's group, IMG-TPL-033.
+- [IMG-WEA-021] Places for sessions or slots beyond those of the round shall be removed, and nothing reported. More sessions or slots than there are places for is a fault, naming the sessions.
+
+### When it is posted
+- [IMG-WEA-022] It shall be drawn each time the forecast is posted: at its phase's time, again after an amendment of the round withdrew it, when test mode advances to it, and when the bot starts after its time has passed.
+- [IMG-WEA-023] The message of the phase before, and in the end the last one, is taken down as the weather module has it, whether it was a picture or text.
+- [IMG-WEA-024] A failure in one phase shall keep back neither the next nor the same phase of another division.
+- [IMG-WEA-025] The notice of a mystery round is posted when its Phase 1 would be. Nothing is posted for Phases 2 and 3.
+- [IMG-WEA-026] The notice that an amendment withdrew the forecasts of a round shall stay text.
+- [IMG-WEA-027] The log channel shall name a forecast by its round and division, "round 3 in **Pro**", and its phase, by the phase alone where the round cannot be read, and that of a mystery round as "the mystery round notice".
+
+### Its previews
+- [IMG-WEA-028] The four previews shall each draw the picture of that phase, or notice, for the round named, from the template a posting for that round would use.
+- [IMG-WEA-029] The weather shall be invented, and none of the league's read:
+  - [IMG-WEA-030] a chance of rain of 37%;
+  - [IMG-WEA-031] in Phase 2, the three types dealt in turn to the sessions; and
+  - [IMG-WEA-032] in Phase 3, as many slots as each session can hold, the five weathers dealt in turn so that each appears.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 The bot shall be able to compose images out of preprepared SVG templates and post them to the Discord server managed by the bot. This aims to provide an alternate manner for the bot to output the following aspects:
