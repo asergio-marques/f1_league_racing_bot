@@ -37,7 +37,7 @@
 - [WTH-MOD-028] The first confirmation of a season's placements shall be refused too where a round's Phase 1, Phase 2 or Phase 3 deadline has already passed, nothing being confirmed.
   - [WTH-MOD-029] A deadline falling exactly at the moment of confirmation counts as passed.
   - [WTH-MOD-030] A cancelled round shall not be considered.
-  - [WTH-MOD-031] The refusal shall name, for each division, the latest round with a deadline passed, the earliest due of that round's passed deadlines, and when it was due. It shall name no other round and no other deadline. Where a later round, or that same one, has already run, it shall name that round as run instead, and no deadline.
+  - [WTH-MOD-031] The refusal shall name, for each division, the latest round already run, where there is one, and the latest round with a deadline passed, where that is a later one, with the earliest due of that round's passed deadlines and when it was due. It shall name no other round and no other deadline.
   - [WTH-MOD-032] The deadlines shall be judged together with those of the other modules, one refusal answering for all of them [COR-CNF-020].
   - [WTH-MOD-033] The league's remedy is to move the round or to shorten the deadline. The bot shall do neither for it.
 - [WTH-MOD-034] The placements review shall report each of these faults, and shall withhold the button that confirms the placements while any stands.
@@ -46,7 +46,7 @@
 ## What the reviews show
 - [WTH-MOD-036] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
 - [WTH-MOD-037] While the module is on, both reviews shall show the three deadlines.
-- [WTH-MOD-038] That placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
+- [WTH-MOD-038] While the module is on, that placements review shall show each division's forecast channel beside its other channels, or that it has none. While it is off it shall show neither [COR-REV-022].
 - [WTH-MOD-039] The review of placements made again mid-season shall show none of these, and shall judge no deadline.
 - [WTH-MOD-040] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed [COR-REV-068].
 
