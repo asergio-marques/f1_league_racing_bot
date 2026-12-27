@@ -47,7 +47,8 @@ naming the channel in the save that marks it done. A channel Discord refuses to 
 queue, and once discarded is named for deletion by hand.
 
 **The batch notice is a pair of jobs** bracketing a republication, each a job like any other: a
-notice Discord refuses stops the queue (the owner's rule, every failure stops it).
+notice Discord refuses stops the queue (the owner's rule, every failure stops it). One whose channel
+is gone from the server completes, posting nothing (`_post_batch_notice`).
 """
 from __future__ import annotations
 

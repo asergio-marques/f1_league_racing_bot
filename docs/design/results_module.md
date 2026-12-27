@@ -188,8 +188,9 @@ it stands for to `hold_review` (`results/services/review/review_state.py`, keyed
 stage), and the staging change reads it there when it runs; a restart finds none, and the staging is
 then no longer due, as one staged against a prompt a restart replaced is (`review_stage_change`'s
 docstring; `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still
-read from the database and the queue. Once Approve is pressed, what is staged travels in the
-approval's payload, so a stop loses none of it. `clear_held_reviews` empties the store on `/bot
+read from the database and the queue. A submission channel deleted by hand loses it too: the review
+is put up afresh in the new channel ("A submission channel deleted by hand"). Once Approve is
+pressed, what is staged travels in the approval's payload, so a stop loses none of it. `clear_held_reviews` empties the store on `/bot
 pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
@@ -249,7 +250,7 @@ beside the configurations it amends. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `submission/` | `submission_changes` (a round's opening, a postponed round's new lineup, the restart of a first paste cut short, a round whose every session is cancelled, and the closing of its channel), `submission_turn_change` (each paste a turn, for a submission and a resubmission, and the configuration's choice), `submission_steps` (the channel made and the lines posted in a dialogue), `resubmission_changes` (the resubmission started and its swap), `result_submission_service` (the submission's state, a session's save, the swap's writer, the configuration picker, the cancellation refusal and the round called off), `paste_reading` (a paste read and judged, by the lineup its round started with), `round_start` (what a round's start asks, and the submission's lead, which it answers on the leads read and on `round_armed`), `submission_recovery` and `review_recovery` (what a restart does to an open submission) | `round_submission_channels`, `resubmission_drafts`, `session_results` and the driver rows |
+| `submission/` | `submission_changes` (a round's opening, a postponed round's new lineup, the restart of a first paste cut short, a round whose every session is cancelled, and the closing of its channel), `submission_turn_change` (each paste a turn, for a submission and a resubmission, and the configuration's choice), `submission_steps` (the channel made and the lines posted in a dialogue), `resubmission_changes` (the resubmission started and its swap), `channel_replacement` (a submission channel deleted by hand replaced), `result_submission_service` (the submission's state, a session's save, the swap's writer, the configuration picker, the cancellation refusal and the round called off), `paste_reading` (a paste read and judged, by the lineup its round started with), `round_start` (what a round's start asks, and the submission's lead, which it answers on the leads read and on `round_armed`), `submission_recovery` and `review_recovery` (what a restart does to an open submission) | `round_submission_channels`, `resubmission_drafts`, `session_results` and the driver rows |
 | `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the store above), `review_driver_choices` (the drivers a review form offers, their order, and a typed name matched against them), `penalty_service` (a penalty validated and applied), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings` |
 | `round_amendment/` | `amend_changes` (the amendment opened), `amend_turn_change` (each paste a turn, stage one recorded, the channel closed), `amend_end_changes` (the cancel, the lapse, the lapse's timer and the restart's recovery), `amendment_stage_changes` (the two stages approved), `amendment_writes` (the snapshot, the rewrite, the revert, the holds and the sweep), `amend_views` (Cancel Amendment) | `round_amend_channels`, `amend_drafts` |
 | `points/` | `points_config_service` (the league's configurations), `points_settings` (`/results config` and the reserves toggle as settings), `points_paste` (a points table pasted at once), `season_points_service` (attaching, the season's copy, validation, the staged changes and their install, and test mode's seeding, which sits beside `attach_config_on` because it attaches through it), `amendment_mode_service` and `amendment_settings` (the amendment mode and its settings), `points_amendment_change` (its approval), `points_amendment_faults` (what stops its publication), `scoring` (points applied to a session's rows) | the points tables, the season's copy and the modification store |
@@ -273,7 +274,8 @@ class for each subgroup (`ConfigCommands`, `PointsAmendCommands`, `ReservesComma
 bot and the gates). *Rejected:* a `Protocol` in its place, which cannot be a base beside
 `commands.Cog`, whose metaclass it conflicts with (`ResultsSubgroup`'s docstring). `ResultsCog`
 keeps what the subgroups share: the bot, the `on_message` listener that turns a message typed in a
-round's channels into a turn, and the gates (`_module_gate`, `_answer_nothing_changed`,
+round's channels into a turn, the `on_guild_channel_delete` listener that asks the replacement of a
+submission channel deleted by hand, and the gates (`_module_gate`, `_answer_nothing_changed`,
 `_sync_gate`).
 
 The subgroups are declared together in `results_group.py`, as `architecture.md`'s cog bullet has
@@ -321,7 +323,8 @@ league is told.
 The code gives a results change one of three lanes:
 
 - **the league lane**, the default: every command's change, every approval, an opening, a postponed
-  round's new lineup, a swap, a lapse, a sync, the apply of the standings setting and the switch;
+  round's new lineup, a swap, a lapse, a sync, the apply of the standings setting, the switch and the
+  replacement of a deleted submission channel;
 - **the round's lane**, `channel:<submission channel>`, the conversation of a round's submission and
   its review: a paste's turn, the configuration's choice, a resubmission's start, a staging, the
   approval question, the locked channel's warning and its clear, the review's prompt put up, and
@@ -343,6 +346,11 @@ and no conversation's to write. A paste judged before that restore runs may be r
 is about to restore, which is seen and cleared by pasting again; the cross-session check keeps a
 driver from a second team meanwhile. *Rejected:* refusing the save so that the paste is sent again,
 which refuses a paste already accepted.
+
+A job left stopped on the lane of a channel since deleted and replaced keeps its notice until Retry
+or Discard, and holds nothing of the round: the replacement, an Approve and a restart's put-back each
+count only the lane of the channel the submission row names ("A submission channel deleted by
+hand").
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
@@ -417,10 +425,17 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.review.open`, `results.appeals.open`, `results.review.close_stale` | `review_recovery.recover_review` | the review put back at its stage, or a stale one closed; `results.appeals.open`'s `open`† and `close`† |
+| `results.submission.replace_channel` | `recover_review`, for an open submission whose channel is gone | as under "A channel deleted" |
 | `results.submission.restart` | `recover_orphaned_submission_channels`, for a first paste cut short | **`clear`**†: the drivers of the round's sessions marked to keep their place in its lineup, the sessions and the submission row removed, with the line, the records of what the sessions posted left so that the next posting replaces it; `delete_channel`; `results.submission.open` asked afresh |
 | `results.submission.close_channel` | `recover_review`, for a round ended as not held | as under "A follow-on" |
 | `results.amend.lapse` | `recover_orphaned_amend_channels` | as under "A timer" |
 | `results.submission.open`, for a round called off `results.round.cancelled_notice`, or for a postponed round `results.submission.lineup` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
+
+**A channel deleted**
+
+| Kind | Asked by | Jobs |
+|---|---|---|
+| `results.submission.replace_channel` | `ResultsCog.on_guild_channel_delete`; `recover_review`; the `close` of `results.review.open`, `results.review.prompt` or `results.appeals.open` whose prompt found the channel gone | **`settle`**†, which for a first submission clears it and asks `results.submission.open`, and for a round ending as not held does nothing; else `create_channel`†, the round's row pointed at the channel; **`ask_review`**†, the log line and the review asked back. On the league lane, as the bot |
 
 **A follow-on**, asked in another change's save
 
@@ -518,7 +533,8 @@ round's lane and approved on the league lane:
   refuses stops that round alone.
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
-  row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). **Either stage
+  row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). One left on the
+  lane of a deleted channel is not in hand there (`staging_in_hand`). **Either stage
   can ask before it commits, and the question is one kind of change.** `review_confirm_change` posts
   either stage's approval question, whose Approve then commits; the appeals review's clear is a
   staging of its own, followed by that question asked as a change after it, so no approval check
@@ -541,6 +557,29 @@ round's lane and approved on the league lane:
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
+
+### A submission channel deleted by hand
+
+A round's submission and review can be worked only in its channel, so a deleted one is replaced
+[RES-SUB-013, RES-REV-011, RES-REV-013]. One change does it, `results.submission.replace_channel`
+(`channel_replacement`'s docstring), asked from three places: the cog hearing the deletion, a
+restart finding the channel gone, and an opening finding it gone with no deletion heard
+[RES-REV-024]. Gone is the channel's absence from the cached server: a channel that stands and
+cannot be posted in stops the queue for Retry, and a server missing from the cache says nothing.
+
+- **What is owed is judged as the change runs, not as it is asked**, since an approval, a swap or a
+  last paste may be ahead of it on the queue. The same check drops the bot's own deletions, each of
+  which closes or removes the row, or ends the round, first. *Rejected:* the stage named in the
+  request, which the job ahead would have left behind.
+- **Each path that finds the channel gone completes rather than stops**: a review's prompt, the
+  cancel's line, the restart's notice, the batch notice, and the opening's posts and the closing
+  line of a submission. A stop there would hold the lane the replacement waits on.
+- **What waits on the deleted channel's lane is not counted and not discarded.** The queue discards
+  nothing by itself; a conversation's job is dropped on its Retry, the row naming another channel.
+  What a `results.review.prompt` left there still owed, `ask_review` carries over: whether the
+  tables stand, the lines naming a discarded one, and a cancel's line and record.
+- **The reopened first submission is the restart's**: both clear it by `clear_submission_on`, and
+  the replacement's channel is created as an opening's is (`submission_channel_request`).
 
 ### The points amendment's approval
 
@@ -700,8 +739,8 @@ results is on (`core.md`, "Start-up"):
 2. **orphaned amend channels** (`recover_orphaned_amend_channels`), which asks the lapse of every
    amendment a previous process left open;
 3. **orphaned submission channels** (`recover_orphaned_submission_channels`), which hands each open
-   submission to `review_recovery.recover_review`, and asks `results.submission.restart` for one
-   that is no review;
+   submission to `review_recovery.recover_review`, which asks `results.submission.replace_channel`
+   for one whose channel is gone, and asks `results.submission.restart` for one that is no review;
 4. **missed round starts** (`recover_missed_round_starts`), which hands each round of the live
    season still to be run whose start has passed, and each started round owed a new lineup
    (`rounds_owed_a_lineup`), to `ask_round_start`.
@@ -737,7 +776,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [IMG-BAN-008, IMG-BAN-013, IMG-BAN-014]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
-| The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
+| The batch notice (not posted where its channel is gone) | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
 | A submission or amendment channel | bot-owned channel | beside the interaction channel | — | `round_submission_channels.channel_id`, `round_amend_channels.channel_id`, saved in the job's `record` | takes it down |
 | The submission's opening line | in a bot-owned channel | the submission channel | the manager role | the job's result | goes with the channel |
 | The locked channel's warning | in a bot-owned channel | the submission channel | the member who typed | `review_lock_warnings` | goes with the channel |
@@ -1080,7 +1119,8 @@ that no job of the review's announcements swallows one). A step results marks un
 whose discard would leave a round never opened, never final, without its prompt or judged by the
 wrong seats, or a resubmission unrecorded: the opening's `start_round` and `create_channel`, the
 new lineup's `record`, the restart's `clear`, the not-held
-end's `end_round`, the review's `close`, the prompt change's `close`, `results.appeals.open`'s
+end's `end_round`, the three jobs of a deleted channel's replacement, the review's `close`, the
+prompt change's `close`, `results.appeals.open`'s
 `open` and `close`, both approvals' `close`, and the resubmission's `mark` (each reader says what
 dropping it would leave). The results specification says what each discard leaves a league
 [RES-REV-022].
@@ -1104,6 +1144,8 @@ results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that
   saved finishes its posts, every verdict announced once; **a stopped job** stays stopped;
+- **a submission channel deleted while the bot was stopped** is replaced, before anything else of
+  the round is judged [RES-SUB-014, RES-REV-012, RES-RST-007, RES-RST-010];
 - **a first paste cut short** is restarted (`results.submission.restart`), the sessions entered
   lost, and **a review** is put back at its stage with a fresh prompt (`recover_review`);
 - **what a review staged** is lost with the memory that held it (above, "What a restart loses");
@@ -1142,8 +1184,9 @@ gone completes it, and an edit Discord refuses stops the lane. A press on a pick
 entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
 "Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
 an entry made before the queue took it closes its picker in place, since its buttons would offer a
-choice that can only be refused. Every save that closes or deletes a submission calls
-`drop_choices_on`, and results' purge and the pack delete the rows with the submission's, so none
+choice that can only be refused. Every save that closes or deletes a submission, or points it
+at a replacement channel, calls `drop_choices_on`, and results' purge and the pack delete the rows
+with the submission's, so none
 outlives its channel or blocks its round's deletion (no cascade, per `architecture.md`, "The
 database"). A first submission's pickers get no start-up take-down: a restart deletes that channel
 and with it the pickers.
@@ -1175,6 +1218,8 @@ Each is stated where it lives and pinned by the test named.
 | A failed recovery stops none of the other rounds and is reported once | `recover_orphaned_submission_channels`, `RecoveryFailed` | `test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are` |
 | A staging against a prompt a restart replaced is no longer due, and stages nothing | `review_stage_change`'s docstring | `test_a_staging_against_a_replaced_prompt_is_not_due` |
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
+| A deleted channel's replacement judges the round's stage as it runs | `channel_replacement`'s docstring | `test_a_reports_approval_waiting_ahead_finishes_and_its_appeals_stand_in_the_fresh_channel`, `test_an_appeals_approval_waiting_ahead_ends_the_round_and_no_channel_is_created` |
+| A change on the lane of a channel the row no longer names refuses no Approve and keeps no restart from putting the review back | `staging_in_hand`'s and `review_recovery`'s docstrings | `test_a_staging_stopped_in_the_deleted_channel_does_not_refuse_approve_in_the_fresh_one`, `test_a_job_left_stopped_in_a_deleted_channel_never_keeps_the_review_from_coming_back` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
 | An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; [RES-REV-096, RES-AMD-077, RES-CHG-058] | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
