@@ -15,6 +15,7 @@ by hand (Q9, as a cancellation's does); a message already gone completes its del
 from __future__ import annotations
 
 import inspect
+import json
 from datetime import timedelta, timezone
 from typing import Any
 
@@ -139,9 +140,7 @@ async def test_the_day_after_takes_down_the_call_of_a_round_whose_every_session_
 
 @pytest.mark.parametrize("notice", [
     pytest.param((LAST_NOTICE,), id="one message"),
-    pytest.param(LONG_LAST_NOTICE, marks=pytest.mark.xfail(
-        strict=True, reason="#1117: a call's last notice is recorded as one message alone",
-    ), id="two messages"),
+    pytest.param(LONG_LAST_NOTICE, id="two messages"),
 ])
 async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it_for_deletion_by_hand(
     tmp_path, notice,
@@ -278,9 +277,9 @@ async def test_the_clean_up_leaves_the_other_round_of_a_double_header_standing(t
                        tomorrow.astimezone(timezone.utc).isoformat(), ROUND_4)
     await league.write(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-        "posted_at, last_notice_msg_id) VALUES (?, ?, ?, ?, ?, ?)",
+        "posted_at, last_notice_msg_ids) VALUES (?, ?, ?, ?, ?, ?)",
         ROUND_4, PRO, str(ROUND_4_CALL), str(CHECK_IN), league.clock.now.isoformat(),
-        str(ROUND_4_NOTICE),
+        json.dumps([ROUND_4_NOTICE]),
     )
     for message_id in (ROUND_4_CALL, ROUND_4_NOTICE):
         league.channel(CHECK_IN).seed(message_id, "Round 4 check-in")

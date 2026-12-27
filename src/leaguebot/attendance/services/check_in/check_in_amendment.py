@@ -189,10 +189,10 @@ async def check_in_posted_on(db: aiosqlite.Connection, round_id: int) -> tuple[b
     """Whether the round's check-in call stands and whether its last notice has been posted, read
     on *db*, in that order: a round with no call has no last notice either."""
     cursor = await db.execute(
-        "SELECT last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?", (round_id,)
+        "SELECT last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?", (round_id,)
     )
     row = await cursor.fetchone()
-    return (row is not None, row is not None and row["last_notice_msg_id"] is not None)
+    return (row is not None, row is not None and row["last_notice_msg_ids"] is not None)
 
 
 def _call_fell_due(
@@ -298,7 +298,7 @@ async def _amendment_standing(db: aiosqlite.Connection, round_id: int) -> dict[s
     cursor = await db.execute(
         "SELECT EXISTS (SELECT 1 FROM rsvp_embed_messages WHERE round_id = ?) AS called, "
         "EXISTS (SELECT 1 FROM rsvp_embed_messages WHERE round_id = ? "
-        "AND deadline_run_at IS NULL AND distribution_msg_id IS NULL) AS undistributed",
+        "AND deadline_run_at IS NULL AND distribution_msg_ids IS NULL) AS undistributed",
         (round_id, round_id),
     )
     found = await cursor.fetchone()

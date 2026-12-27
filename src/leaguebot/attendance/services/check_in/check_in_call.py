@@ -69,7 +69,7 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
     scheduled_at_of,
     standing_call_row,
 )
-from leaguebot.attendance.services.check_in.check_in_clean_up import earlier_messages, forget_vanished_call
+from leaguebot.attendance.services.check_in.check_in_clean_up import earlier_posts, forget_vanished_call
 from leaguebot.attendance.services.hooks.cancellation_notice import NOTIFY_CHECKIN, notify_checkin_steps
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
@@ -489,11 +489,12 @@ def check_in_steps(
                 else earlier
             )
             then = tuple(
-                PlannedStep(DELETE_EARLIER, {
-                    "channel_id": int(channel_id), "message_id": int(message_id),
-                    "what": "check-in call", "division_name": division,
-                })
-                for message_id, channel_id in earlier_messages(coming_down)
+                step
+                for message_ids, channel_id in earlier_posts(coming_down)
+                for step in standing_posts.replaced(
+                    int(channel_id), message_ids, None, what="check-in call",
+                    division_name=division, name=DELETE_EARLIER,
+                )
             )
         lines: tuple[str, ...] = picture_lines.lines
         if ctx.actor_id is not None and ctx.kind == CHECK_IN_CALL:

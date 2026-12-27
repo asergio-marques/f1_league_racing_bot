@@ -61,7 +61,7 @@ async def _league(tmp_path: Any) -> SeasonLeague:
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
                        when.astimezone(timezone.utc).isoformat(), ROUND_3)
     await league.write(
-        "UPDATE rsvp_embed_messages SET last_notice_msg_id = NULL, distribution_msg_id = NULL "
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = NULL, distribution_msg_ids = NULL "
         "WHERE round_id = ?", ROUND_3,
     )
     return league
@@ -142,7 +142,8 @@ async def test_a_last_notice_after_a_channel_move_goes_to_the_new_channel_and_is
     assert _sent(league) == []
     [posted] = _sent(league, MOVED)
     row = await _call_row(league)
-    assert (row["last_notice_msg_id"], row["last_notice_channel_id"]) == (str(posted), str(MOVED))
+    assert (row["last_notice_msg_ids"], row["last_notice_channel_id"]) == (
+        json.dumps([posted]), str(MOVED))
 
     when = league.clock.now - timedelta(hours=25)
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
@@ -157,8 +158,6 @@ async def test_a_last_notice_after_a_channel_move_goes_to_the_new_channel_and_is
     assert posted not in league.channel(MOVED).messages
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a long last notice is one message, which Discord would refuse")
 async def test_a_long_last_notice_keeps_every_message_for_the_clean_up(tmp_path):
     """A hundred and ten test drivers sit in Pro beside Marco, and none has answered round 3's
     check-in: the last notice naming them runs past 2,000 characters. It is posted as several
@@ -195,8 +194,6 @@ async def test_a_long_last_notice_keeps_every_message_for_the_clean_up(tmp_path)
     assert not set(posted) & set(league.channel(CHECK_IN).messages)
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a long last notice is one message, which Discord would refuse")
 async def test_a_long_last_notice_refused_part_way_stands_once_after_its_next_try(tmp_path):
     """A hundred and ten test drivers sit in Pro beside Marco, and none has answered round 3's
     check-in. Discord takes the last notice's first message, refuses its second and will not delete
@@ -244,8 +241,8 @@ async def test_the_last_notice_s_id_and_channel_are_saved_with_its_mark(tmp_path
 
     [posted] = _sent(league)
     row = await _call_row(league)
-    assert (row["last_notice_msg_id"], row["last_notice_channel_id"]) == (
-        str(posted), str(CHECK_IN),
+    assert (row["last_notice_msg_ids"], row["last_notice_channel_id"]) == (
+        json.dumps([posted]), str(CHECK_IN),
     )
     [change] = await _notice_changes(league)
     [post] = [step for step in await step_rows(league.db_path, change["id"])
@@ -265,7 +262,7 @@ async def test_a_refused_last_notice_stops_the_queue(tmp_path):
 
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "post_last_notice"
-    assert (await _call_row(league))["last_notice_msg_id"] is None
+    assert (await _call_row(league))["last_notice_msg_ids"] is None
 
     league.channel(CHECK_IN).send_fails = None
     league.clock.advance(minutes=1)
@@ -273,7 +270,7 @@ async def test_a_refused_last_notice_stops_the_queue(tmp_path):
 
     assert await stopped_job(league.db_path) is None
     [posted] = _sent(league)
-    assert (await _call_row(league))["last_notice_msg_id"] == str(posted)
+    assert (await _call_row(league))["last_notice_msg_ids"] == json.dumps([posted])
 
 
 async def test_a_last_notice_reached_after_the_deadline_is_dropped(tmp_path):
@@ -287,7 +284,7 @@ async def test_a_last_notice_reached_after_the_deadline_is_dropped(tmp_path):
     await run_queue(league.bot)
 
     assert _sent(league) == []
-    assert (await _call_row(league))["last_notice_msg_id"] is None
+    assert (await _call_row(league))["last_notice_msg_ids"] is None
     assert await stopped_job(league.db_path) is None
 
 
@@ -305,7 +302,7 @@ async def test_a_last_notice_reached_late_before_the_deadline_is_posted(tmp_path
     await retry_job(league.bot)
 
     [posted] = _sent(league)
-    assert (await _call_row(league))["last_notice_msg_id"] == str(posted)
+    assert (await _call_row(league))["last_notice_msg_ids"] == json.dumps([posted])
     assert await stopped_job(league.db_path) is None
 
 
@@ -338,7 +335,7 @@ async def test_a_last_notice_timer_overdue_at_a_restart_under_test_mode_posts_no
     await run_queue(league.bot)
 
     assert _sent(league) == []
-    assert (await _call_row(league))["last_notice_msg_id"] is None
+    assert (await _call_row(league))["last_notice_msg_ids"] is None
     assert await stopped_job(league.db_path) is None
 
 
@@ -368,11 +365,11 @@ async def test_a_last_notice_asked_before_the_late_call_posts_is_posted_once_the
 
     call, notice = _sent(league)
     [row] = await league.rows(
-        "SELECT message_id, last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?",
+        "SELECT message_id, last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?",
         ROUND_4,
     )
     assert row["message_id"] == str(call)
-    assert row["last_notice_msg_id"] == str(notice)
+    assert row["last_notice_msg_ids"] == json.dumps([notice])
     assert await stopped_job(league.db_path) is None
 
 
@@ -416,8 +413,9 @@ async def test_a_timer_fired_on_time_under_test_mode_is_posted_however_late_the_
 
     [posted] = _sent(league)
     [row] = await league.rows(
-        "SELECT message_id, last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?",
+        "SELECT message_id, last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?",
         round_,
     )
-    assert row["message_id" if which == "call" else "last_notice_msg_id"] == str(posted)
+    assert row["message_id" if which == "call" else "last_notice_msg_ids"] == (
+        str(posted) if which == "call" else json.dumps([posted]))
     assert await stopped_job(league.db_path) is None

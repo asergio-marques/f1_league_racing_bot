@@ -433,7 +433,9 @@ CREATE TABLE rsvp_embed_messages (
                     REFERENCES divisions(id),
     message_id  TEXT    NOT NULL,
     channel_id  TEXT    NOT NULL,
-    posted_at   TEXT    NOT NULL, last_notice_msg_id TEXT, distribution_msg_id TEXT,
+    posted_at   TEXT    NOT NULL,
+    -- last_notice_msg_ids, distribution_msg_ids: JSON array of every message of each post, in order.
+    last_notice_msg_ids TEXT, distribution_msg_ids TEXT,
     last_notice_channel_id TEXT, distribution_channel_id TEXT, deadline_run_at TEXT,
     UNIQUE (round_id, division_id)
 );

@@ -587,9 +587,9 @@ class AttendanceService:
             DO UPDATE SET message_id = excluded.message_id,
                           channel_id = excluded.channel_id,
                           posted_at  = excluded.posted_at,
-                          last_notice_msg_id = NULL,
+                          last_notice_msg_ids = NULL,
                           last_notice_channel_id = NULL,
-                          distribution_msg_id = NULL,
+                          distribution_msg_ids = NULL,
                           distribution_channel_id = NULL,
                           deadline_run_at = NULL
             """,
@@ -655,15 +655,15 @@ class AttendanceService:
         db: aiosqlite.Connection,
         round_id: int,
         division_id: int,
-        msg_id: str,
+        msg_ids: list[int],
         channel_id: str | None = None,
     ) -> None:
-        """Store the last-notice ping's message ID for this round on *db*, committing nothing:
+        """Store every message of this round's last-notice ping on *db*, committing nothing:
         the last notice's record is saved with the mark of the job that posted it."""
         await db.execute(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_id = ?, last_notice_channel_id = ?"
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ?, last_notice_channel_id = ?"
             " WHERE round_id = ? AND division_id = ?",
-            (msg_id, channel_id, round_id, division_id),
+            (json.dumps(msg_ids), channel_id, round_id, division_id),
         )
 
     @staticmethod
@@ -671,15 +671,15 @@ class AttendanceService:
         db: aiosqlite.Connection,
         round_id: int,
         division_id: int,
-        msg_id: str,
+        msg_ids: list[int],
         channel_id: str | None = None,
     ) -> None:
-        """Store the reserve distribution announcement's message ID on *db*, committing nothing:
+        """Store every message of the reserve distribution announcement on *db*, committing nothing:
         the announcement's record is saved with the mark of the job that posted it."""
         await db.execute(
-            "UPDATE rsvp_embed_messages SET distribution_msg_id = ?, distribution_channel_id = ?"
+            "UPDATE rsvp_embed_messages SET distribution_msg_ids = ?, distribution_channel_id = ?"
             " WHERE round_id = ? AND division_id = ?",
-            (msg_id, channel_id, round_id, division_id),
+            (json.dumps(msg_ids), channel_id, round_id, division_id),
         )
 
 
@@ -713,8 +713,12 @@ def _rem_from_row(row: aiosqlite.Row) -> RsvpEmbedMessage:
         message_id=row["message_id"],
         channel_id=row["channel_id"],
         posted_at=row["posted_at"],
-        last_notice_msg_id=row["last_notice_msg_id"],
-        distribution_msg_id=row["distribution_msg_id"],
+        last_notice_msg_ids=(
+            json.loads(row["last_notice_msg_ids"]) if row["last_notice_msg_ids"] else None
+        ),
+        distribution_msg_ids=(
+            json.loads(row["distribution_msg_ids"]) if row["distribution_msg_ids"] else None
+        ),
         last_notice_channel_id=row["last_notice_channel_id"],
         distribution_channel_id=row["distribution_channel_id"],
         deadline_run_at=row["deadline_run_at"],

@@ -273,12 +273,12 @@ async def _no_last_notice(league: Any) -> None:
 async def _last_notice_unposted(league: Any) -> str:
     """Round 3's last notice not yet posted, its call standing; gives the message it was."""
     [row] = await league.rows(
-        "SELECT last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?", R3
+        "SELECT last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?", R3
     )
     await league.write(
-        "UPDATE rsvp_embed_messages SET last_notice_msg_id = NULL WHERE round_id = ?", R3
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = NULL WHERE round_id = ?", R3
     )
-    return str(row["last_notice_msg_id"])
+    return str(row["last_notice_msg_ids"])
 
 
 async def _amended(league: Any, number: int = 3, **fields: str) -> Any:
@@ -1036,9 +1036,7 @@ async def test_an_invalidation_notice_discord_refuses_stops_the_queue(tmp_path):
 
 @pytest.mark.parametrize("notice", [
     pytest.param(CALL_MESSAGES[1:2], id="one message"),
-    pytest.param(LONG_LAST_NOTICE, marks=pytest.mark.xfail(
-        strict=True, reason="#1117: a call's last notice is recorded as one message alone",
-    ), id="two messages"),
+    pytest.param(LONG_LAST_NOTICE, id="two messages"),
 ])
 async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_still_posted_again(
     tmp_path, reposts, notice,
@@ -1129,7 +1127,7 @@ async def test_an_amendment_judged_again_when_it_runs_is_refused_in_today_s_word
     assert not league.errors, league.errors
     if meanwhile == "the last notice is posted":
         await league.write(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_id = ? WHERE round_id = ?", notice, R3
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ? WHERE round_id = ?", notice, R3
         )
     elif meanwhile == "the check-in deadline passes":
         league.clock.advance(minutes=11)
@@ -1985,7 +1983,7 @@ async def test_a_check_in_deadline_that_passed_while_the_save_stood_stopped_is_r
     assert await _moment(league) == before
     assert ("edit", PRO_CH.checkin, CALL_MESSAGES[0]) in league.events
     [announced] = _sent_in_check_in(league)
-    assert await _distribution_recorded(league) == str(announced)
+    assert await _distribution_recorded(league) == json.dumps([announced])
     assert reposts.posted == []
 
 
@@ -1995,7 +1993,7 @@ async def _deadline_not_yet_run(league: Any, *, reserves: bool = True) -> None:
     if reserves:
         await reserve_team_has_a_role(league.db_path)
     await league.write(
-        "UPDATE rsvp_embed_messages SET distribution_msg_id = NULL WHERE round_id = ?", R3
+        "UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL WHERE round_id = ?", R3
     )
 
 
@@ -2019,8 +2017,8 @@ def _sent_in_check_in(league: Any) -> list[int]:
 
 async def _distribution_recorded(league: Any) -> Any:
     [row] = await league.rows(
-        "SELECT distribution_msg_id FROM rsvp_embed_messages WHERE round_id = ?", R3)
-    return row["distribution_msg_id"]
+        "SELECT distribution_msg_ids FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    return row["distribution_msg_ids"]
 
 
 async def test_an_amendment_s_late_reserve_placement_cannot_be_discarded(tmp_path, reposts):
@@ -2054,7 +2052,7 @@ async def test_an_amendment_s_late_reserve_placement_cannot_be_discarded(tmp_pat
     assert await stopped_job(league.db_path) is None
     assert ("edit", PRO_CH.checkin, CALL_MESSAGES[0]) in league.events
     [announced] = _sent_in_check_in(league)
-    assert await _distribution_recorded(league) == str(announced)
+    assert await _distribution_recorded(league) == json.dumps([announced])
 
 
 async def test_an_amendment_s_deadline_whose_announcement_is_refused_stops_the_queue(
@@ -2232,9 +2230,7 @@ async def test_an_amendment_s_clean_up_whose_delete_is_refused_stops_the_queue(t
 
 @pytest.mark.parametrize("notice", [
     pytest.param([CALL_MESSAGES[1]], id="one message"),
-    pytest.param([CALL_MESSAGES[1], 7012], marks=pytest.mark.xfail(
-        strict=True, reason="#1117: a call's last notice is recorded as one message alone",
-    ), id="two messages"),
+    pytest.param([CALL_MESSAGES[1], 7012], id="two messages"),
 ])
 async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp_path, notice):
     """Attendance on. Pro's round 3 was raced twenty-three hours and fifty-five minutes ago, its

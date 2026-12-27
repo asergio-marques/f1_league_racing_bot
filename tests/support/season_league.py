@@ -926,9 +926,9 @@ async def ongoing_league(
         call, notice, distribution = CALL_MESSAGES
         await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-            "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (round_id(PRO, 3), PRO, str(call), str(DIVISIONS[PRO][3].checkin), now.isoformat(),
-             str(notice), str(distribution)),
+             json.dumps([notice]), json.dumps([distribution])),
         )
         for user_id, answer in ((LIAM, "ACCEPTED"), (MARCO, "NO_RSVP")):
             await db.execute(
@@ -1062,9 +1062,9 @@ async def whole_call_posted(
     call, notice, distribution = messages
     await league.write(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        round_, PRO, str(call), str(checkin.id), league.clock.now.isoformat(), str(notice),
-        str(distribution),
+        "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        round_, PRO, str(call), str(checkin.id), league.clock.now.isoformat(),
+        json.dumps([notice]), json.dumps([distribution]),
     )
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "

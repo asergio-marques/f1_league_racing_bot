@@ -50,6 +50,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import (
@@ -112,6 +113,7 @@ def check_in_last_notice_steps(
         return reason is None
 
     async def post(ctx: StepContext) -> StepResult:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         round_id = int(ctx.payload["round_id"])
         async with get_connection(ctx.db_path) as db:
             row = await call_row(db, round_id)
@@ -154,7 +156,7 @@ def check_in_last_notice_steps(
         saved = result.result
         await service.update_embed_last_notice_msg_on(
             db, int(saved["round_id"]), int(saved["division_id"]),
-            str(saved["new"][0]), str(saved["channel_id"]),
+            saved["new"], str(saved["channel_id"]),
         )
 
     async def describe(ctx: StepContext) -> str:

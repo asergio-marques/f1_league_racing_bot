@@ -84,10 +84,6 @@ async def _seed_league(db) -> None:
     )
 
 
-#: What #1117 has yet to change of the posts the bot keeps one message id for.
-ONE_ID = "#1117: a calendar, a sheet and a call's two notices keep one message id"
-
-
 async def _core_messages(db) -> frozenset[int]:
     """Core's: the hub panel, each division's lineup and calendar, the calendar of division 1
     standing in two messages (division 3 has posted neither), a review prompt and the reports beneath it, and the stop notices. A stopped job's
@@ -271,7 +267,6 @@ _HELD_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_ID)
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
@@ -341,7 +336,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_ID)
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

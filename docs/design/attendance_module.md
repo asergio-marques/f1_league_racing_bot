@@ -30,7 +30,7 @@ runs, on a connection the change queue or a core hook hands in.
 | `attendance_config` | the module's switch and its eight settings: the three lead times of the check-in (`rsvp_notice_days`, `rsvp_last_notice_hours`, `rsvp_deadline_hours`), the three penalties, and the autoreserve and autosack thresholds (null where off) | `CHECK (id = 1)`; every value but the thresholds is `NOT NULL` with a column default |
 | `attendance_division_config` | one division's check-in channel, its attendance channel, the ids of its live sheet, every message of it in order, and the channel that sheet was posted in | keyed by the division |
 | `driver_round_attendance` | one driver's attendance of one round of one division: the answer (`rsvp_status`, `NO_ANSWER` or a `CheckInAnswer`'s value, with no `CHECK` on the column) and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kinds of sanction noted on the row, the one carrying the total the driver was judged on (`sanction` and `sanction_also`, `SanctionKind`, a row keeping two where a driver moved to Reserve was then sacked on the same total, each check list tied to the enum by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) and the seat the driver held for the round (`seat_kind`, `SeatKind`: `FULL_TIME`, `RESERVE` or `NOT_SEATED`, `NOT NULL` with no default, its check list tied to the enum by `test_an_attendance_row_s_seat_kinds_match_the_enum`), the seat as settled at the check-in's deadline, which every scoring goes by, and what a return after an auto-sack recorded: `total_cap`, the figure the total through the row is held to (null where none), and `sack_returned_at`, on a row noting `AUTOSACK`, the moment the driver was seated again in the division (null while the sack stands unanswered), tied to the note by a `CHECK (sack_returned_at IS NULL OR sanction IS 'AUTOSACK' OR sanction_also IS 'AUTOSACK')` | `UNIQUE (round_id, division_id, driver_profile_id)` |
-| `rsvp_embed_messages` | a round's check-in call and what follows it: the call's message and channel, the last notice's and the distribution's, and `deadline_run_at`, the mark that the deadline has run | `UNIQUE (round_id, division_id)` |
+| `rsvp_embed_messages` | a round's check-in call and what follows it: the call's message and channel, every message of the last notice and of the distribution's announcement with their channels, and `deadline_run_at`, the mark that the deadline has run | `UNIQUE (round_id, division_id)` |
 | `attendance_pardons` | one pardon of one kind (`NO_RSVP`, `ABSENT` or `NO_SHOW`) on one attendance row, with its justification and who granted it | `UNIQUE (attendance_id, pardon_type)`, `CHECK` on the kind, `PardonType`, tied to it by `test_a_pardon_s_types_match_the_enum`; goes with its attendance row by cascade |
 | `check_in_answers` | one press of a check-in button by a driver holding an attendance row: the answer, the moment it was pressed, `refused` (null where it was recorded as the driver's answer, otherwise an `RsvpOutcome` name) and `judged_against`, the lock moment the press was compared with (null for the maintainer's form, which no lock judges) | `CHECK` on the answer, `CheckInAnswer`, tied to it by `test_a_check_in_answer_s_values_match_the_enum`; no `CHECK` on `refused`, whose values live in `RsvpOutcome`; goes with its attendance row by cascade |
 
@@ -76,7 +76,7 @@ write.
 | | `sack_return` (`seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
 | | `attendance_sanctions` (`apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
-| `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the ids of the last notice and the distribution |
+| `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the lists of ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
 | | `check_in_clean_up` | a message forgotten as it comes down, a row deleted with its call |
 | | `check_in_withdrawn` (the take-down job it reuses from `check_in_clean_up`) | a row deleted with its call, as a switch-off withdraws it; the answers and `rounds.checkin_cleared` are left as they stand |
@@ -305,7 +305,7 @@ a league is told.
 | `attendance.check_in.call` | the `rsvp_notice` timer, the restart, `/attendance post-check-in`, `/test-mode advance` | `give_up`, `post_call`, `delete_earlier`; or, for a round called off, `notify_checkin` |
 | `attendance.check_in.last_notice` | the `rsvp_last_notice` timer, `/test-mode advance` | `post_last_notice` |
 | `attendance.check_in.deadline` | the `rsvp_deadline` timer, the restart, `/test-mode advance` | `distribute`, `lock_call`, `announce`; or `close_without_call` |
-| `attendance.check_in.clean_up` | the `rsvp_cleanup` timer, the restart, `/test-mode advance` | `plan`, `delete_message` for each message, `mark_cleared` |
+| `attendance.check_in.clean_up` | the `rsvp_cleanup` timer, the restart, `/test-mode advance` | `plan`, `delete_message` for each post, taking down every message of it, `mark_cleared` |
 | `attendance.check_in.answer` | a press of a button, the maintainer's form | `save_answer` (or `save_answers`), `redraw` |
 | `attendance.check_in.withdrawn` | the switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes attendance with it | `plan_withdrawal`; `post_withdrawal_note` for each division with a call standing; then `take_down_call` for each round, the cancellation's own job without its attendance-on guard |
 | `attendance.sync` | `/attendance sync` | the reserve's capacity, one save, the roles, the cards, lineups and sheets, the closing line |
@@ -562,7 +562,7 @@ with it).
   (`core.md`, "Posting to Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
   `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
-  distribution's announcement, each from the channel it was posted in, and forgets the call's row. A
+  distribution's announcement, every message of each, from the channel it was posted in, and forgets the call's row. A
   deletion Discord refuses stops the lane, and a Discard names the messages for deletion by hand.
 
 **Its steps read no switch, and that is deliberate.** The take-down's guard is attendance being on,
@@ -682,7 +682,7 @@ a job of a change, and goes through the framework's handler for its kind of post
 
 | Post | Kind | Channel | Handler | Id kept |
 |---|---|---|---|---|
-| the check-in call, its last notice and the distribution's announcement | notice | the division's check-in channel, read as it then stands | `send_notice`, naming who it may mention | the job's record, on `rsvp_embed_messages` |
+| the check-in call, its last notice and the distribution's announcement | notice | the division's check-in channel, read as it then stands | `send_notice`, naming who it may mention; a last notice or announcement too long for one message arrives as several | the job's record, on `rsvp_embed_messages`, every message of each |
 | the call's redraw as answers come in | notice | the call's own | `edit_notice` | the call's own |
 | the call's picture drawn again after a restyle | notice | the call's own | `edit_notice`, the new picture as the only attachment; a refusal stops the lane, as every edit's does here (the old picture standing), a drawing that fails keeping it with a log line | the call's own |
 | the call's take-down | notice | the call's own | the one delete step every standing post shares (`delete_standing`) when a call is replaced or cleaned up; `delete_notice` when a cancellation, an amendment or a switch-off takes it down | the row, forgotten as it goes |

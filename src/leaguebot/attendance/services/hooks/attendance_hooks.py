@@ -287,11 +287,13 @@ async def held_messages(db_path: str) -> frozenset[int]:
     held: set[int] = set()
     async with get_connection(db_path) as db:
         for row in await (await db.execute(
-            "SELECT message_id, last_notice_msg_id, distribution_msg_id FROM rsvp_embed_messages"
+            "SELECT message_id FROM rsvp_embed_messages"
         )).fetchall():
             held.update(int(value) for value in row if value is not None and value != "")
-        for row in await (await db.execute(
-            "SELECT attendance_message_ids FROM attendance_division_config"
-        )).fetchall():
-            held.update(int(each) for each in json.loads(row[0] or "[]"))
+        for read in (
+            "SELECT last_notice_msg_ids, distribution_msg_ids FROM rsvp_embed_messages",
+            "SELECT attendance_message_ids FROM attendance_division_config",
+        ):
+            for row in await (await db.execute(read)).fetchall():
+                held.update(int(each) for value in row for each in json.loads(value or "[]"))
     return frozenset(held)

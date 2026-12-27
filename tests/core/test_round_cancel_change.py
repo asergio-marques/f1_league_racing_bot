@@ -457,19 +457,13 @@ async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it
     assert "not notified" not in _success_lines(league)[0]
 
 
-#: Why the cases of `long_check_in_posts` fail yet.
-_ONE_ID = "#1117: a call's last notice is recorded as one message alone"
-
-
 @pytest.mark.parametrize("cleared", [
     "retried",
     "discarded",
     _RENAMED,
     "discarded with two left",
-    pytest.param("retried with long notices",
-                 marks=pytest.mark.xfail(strict=True, reason=_ONE_ID)),
-    pytest.param("discarded with long notices",
-                 marks=pytest.mark.xfail(strict=True, reason=_ONE_ID)),
+    "retried with long notices",
+    "discarded with long notices",
 ])
 async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_the_call_s_record(
     tmp_path, monkeypatch, cleared,

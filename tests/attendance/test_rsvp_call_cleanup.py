@@ -17,6 +17,7 @@ choose. `get_current_embed_message` does, and its tests are at the foot of this 
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -160,7 +161,7 @@ async def _add_call(
         await db.execute(
             "INSERT INTO rsvp_embed_messages "
             "(round_id, division_id, message_id, channel_id, posted_at, "
-            " last_notice_msg_id, distribution_msg_id, deadline_run_at) "
+            " last_notice_msg_ids, distribution_msg_ids, deadline_run_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 round_id,
@@ -168,8 +169,8 @@ async def _add_call(
                 call,
                 str(RSVP_CHANNEL_ID),
                 (scheduled_at - timedelta(days=NOTICE_DAYS)).isoformat(),
-                last_notice,
-                distribution if distributed else None,
+                json.dumps([int(last_notice)]),
+                json.dumps([int(distribution)]) if distributed else None,
                 scheduled_at.isoformat() if distributed else None,
             ),
         )
@@ -552,7 +553,7 @@ async def test_each_check_in_message_s_channel_is_saved_with_it(tmp_path):
     for message_id in (LAST_NOTICE, ANNOUNCEMENT):
         del league.channel(CHECK_IN).messages[message_id]
     await league.write(
-        "UPDATE rsvp_embed_messages SET last_notice_msg_id = NULL, distribution_msg_id = NULL "
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = NULL, distribution_msg_ids = NULL "
         "WHERE round_id = ?", ROUND_3,
     )
     when = league.clock.now + timedelta(hours=3)
@@ -569,9 +570,10 @@ async def test_each_check_in_message_s_channel_is_saved_with_it(tmp_path):
     assert not [mid for kind, cid, mid in league.events if kind == "send" and cid == CHECK_IN]
     [row] = await _call_row(league)
     assert (row["message_id"], row["channel_id"]) == (str(CALL), str(CHECK_IN))
-    assert (row["last_notice_msg_id"], row["last_notice_channel_id"]) == (str(sent[0]), str(MOVED))
-    assert (row["distribution_msg_id"], row["distribution_channel_id"]) == (
-        str(sent[1]), str(MOVED))
+    assert (row["last_notice_msg_ids"], row["last_notice_channel_id"]) == (
+        json.dumps([sent[0]]), str(MOVED))
+    assert (row["distribution_msg_ids"], row["distribution_channel_id"]) == (
+        json.dumps([sent[1]]), str(MOVED))
 
 
 async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(tmp_path):

@@ -29,6 +29,7 @@ or its notice that no reserves were placed, is posted by the deadline's own job 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -164,15 +165,15 @@ async def _seed_embed_row(
         await db.execute(
             "INSERT INTO rsvp_embed_messages "
             "(round_id, division_id, message_id, channel_id, posted_at, "
-            " last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 ROUND_ID,
                 DIVISION_ID,
                 CALL_MSG_ID,
                 str(RSVP_CHANNEL_ID),
                 datetime.now(timezone.utc).isoformat(),
-                last_notice,
-                distribution,
+                None if last_notice is None else json.dumps([int(last_notice)]),
+                None if distribution is None else json.dumps([int(distribution)]),
             ),
         )
         await db.commit()
@@ -564,7 +565,7 @@ async def test_a_repost_that_fails_leaves_the_earlier_call_standing_and_says_so(
         assert "the earlier call still stands" not in notice
         return
     assert stored is not None and stored.message_id == CALL_MSG_ID
-    assert stored.last_notice_msg_id == LAST_NOTICE_MSG_ID
+    assert stored.last_notice_msg_ids == [int(LAST_NOTICE_MSG_ID)]
     assert [event for event in bot.events if event[0] == "delete"] == []
     assert "the earlier call still stands, and the answers given to it count" in notice
 
@@ -600,7 +601,7 @@ async def test_a_repost_that_lands_withdraws_the_earlier_call_after_it(tmp_path)
     assert recorded_at_delete == [str(posted), str(posted)]
     stored = await bot.attendance_service.get_embed_message(ROUND_ID, DIVISION_ID)
     assert stored is not None and stored.message_id == str(posted)
-    assert stored.last_notice_msg_id is None
+    assert stored.last_notice_msg_ids is None
     assert await _answers(db_path) == {
         FULL_TIME_PROFILE: "ACCEPTED",
         RESERVE_PROFILE: "DECLINED",
@@ -624,7 +625,7 @@ async def test_a_last_notice_recorded_while_a_repost_is_sent_comes_down_with_the
     async def _send(*args: Any, **kwargs: Any) -> Any:
         async with get_connection(db_path) as db:
             await db.execute(
-                "UPDATE rsvp_embed_messages SET last_notice_msg_id = '900005' "
+                "UPDATE rsvp_embed_messages SET last_notice_msg_ids = '[900005]' "
                 "WHERE round_id = ? AND division_id = ?",
                 (ROUND_ID, DIVISION_ID),
             )
@@ -640,7 +641,7 @@ async def test_a_last_notice_recorded_while_a_repost_is_sent_comes_down_with_the
     [posted] = _sent(bot)
     stored = await bot.attendance_service.get_embed_message(ROUND_ID, DIVISION_ID)
     assert stored is not None and stored.message_id == str(posted)
-    assert stored.last_notice_msg_id is None
+    assert stored.last_notice_msg_ids is None
 
 
 @pytest.mark.parametrize("fault", [
@@ -821,10 +822,10 @@ def _announced(bot: MagicMock) -> list[str]:
 async def _distribution_recorded(db_path: str) -> Any:
     async with get_connection(db_path) as db:
         cursor = await db.execute(
-            "SELECT distribution_msg_id FROM rsvp_embed_messages WHERE round_id = ?",
+            "SELECT distribution_msg_ids FROM rsvp_embed_messages WHERE round_id = ?",
             (ROUND_ID,),
         )
-        return (await cursor.fetchone())["distribution_msg_id"]
+        return (await cursor.fetchone())["distribution_msg_ids"]
 
 
 @pytest.mark.parametrize("answers, empty_teams, expected", [
@@ -880,7 +881,7 @@ async def test_the_no_reserve_notice_is_posted_and_recorded(
 
     assert _announced(bot) == [expected]
     [posted] = _sent(bot)
-    assert await _distribution_recorded(db_path) == str(posted)
+    assert await _distribution_recorded(db_path) == json.dumps([posted])
 
 
 async def test_a_deadline_with_no_check_in_channel_configured_stops_the_queue_naming_the_command(

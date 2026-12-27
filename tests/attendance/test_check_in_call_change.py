@@ -317,9 +317,7 @@ async def test_a_call_whose_record_fails_removes_its_copy_before_the_next_try(tm
 
 @pytest.mark.parametrize("long", [
     pytest.param(False, id="one message each"),
-    pytest.param(True, id="its last notice and announcement in two messages each",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#1117: a call's last notice is recorded as one message alone"))),
+    pytest.param(True, id="its last notice and announcement in two messages each"),
 ])
 async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it(
     tmp_path, long,

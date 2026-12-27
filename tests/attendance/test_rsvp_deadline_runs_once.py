@@ -8,6 +8,7 @@ change, and the queue runs one change at a time on the league's lane.
 """
 from __future__ import annotations
 
+import json
 from datetime import timedelta, timezone
 
 
@@ -40,7 +41,7 @@ async def _league_past_its_deadline(tmp_path, *, marked: bool, announced: bool):
                        round_id(PRO, 3))
     if not announced:
         del league.channel(DIVISIONS[PRO][3].checkin).messages[CALL_MESSAGES[2]]
-        await league.write("UPDATE rsvp_embed_messages SET distribution_msg_id = NULL "
+        await league.write("UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL "
                            "WHERE round_id = ?", round_id(PRO, 3))
     if marked:
         await league.write("UPDATE rsvp_embed_messages SET deadline_run_at = ? WHERE round_id = ?",
@@ -100,7 +101,7 @@ async def test_a_deadline_marked_run_is_not_run_again_whatever_became_of_its_ann
 
     assert _check_in_events(league) == []
     assert await stopped_job(league.db_path) is None
-    assert (await _call(league))["distribution_msg_id"] is None
+    assert (await _call(league))["distribution_msg_ids"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +162,7 @@ async def test_two_deadline_runs_at_once_post_one_announcement(tmp_path):
                if row["kind"] == "attendance.check_in.deadline"]
     assert len(changes) == 1
     [posted] = _sent(league)
-    assert (await _call(league))["distribution_msg_id"] == str(posted)
+    assert (await _call(league))["distribution_msg_ids"] == json.dumps([posted])
 
 
 async def test_a_deadline_with_a_call_standing_keeps_its_answers(tmp_path):

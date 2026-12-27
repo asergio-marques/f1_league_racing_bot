@@ -70,7 +70,7 @@ async def _calls_standing(db: aiosqlite.Connection, round_ids: Sequence[int]) ->
     its distribution message and the mark of its deadline having run."""
     rows = await tuple_rows_in(
         db,
-        "SELECT round_id, last_notice_msg_id, distribution_msg_id, deadline_run_at "
+        "SELECT round_id, last_notice_msg_ids, distribution_msg_ids, deadline_run_at "
         "FROM rsvp_embed_messages WHERE round_id IN ({marks})",
         round_ids,
     )

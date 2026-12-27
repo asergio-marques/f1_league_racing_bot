@@ -357,7 +357,7 @@ async def _deadline_league(tmp_path: Any, monkeypatch: Any) -> tuple[SeasonLeagu
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
                        when.astimezone(timezone.utc).isoformat(), ROUND_3)
     del league.channel(CHECK_IN).messages[CALL_MESSAGES[2]]
-    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_id = NULL "
+    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL "
                        "WHERE round_id = ?", ROUND_3)
     return league, _drawing(league, tmp_path, monkeypatch)
 

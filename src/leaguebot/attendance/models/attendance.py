@@ -130,8 +130,9 @@ class RsvpEmbedMessage:
     message_id: str
     channel_id: str
     posted_at: str
-    last_notice_msg_id: str | None = None
-    distribution_msg_id: str | None = None
+    #: Every message the last notice and the reserve announcement each stand in, in order.
+    last_notice_msg_ids: list[int] | None = None
+    distribution_msg_ids: list[int] | None = None
     #: The channel each of the two was posted in, which may not be the call's: the division's
     #: check-in channel is read when they are posted, and may have moved since the call.
     last_notice_channel_id: str | None = None

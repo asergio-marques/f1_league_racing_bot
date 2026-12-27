@@ -412,7 +412,7 @@ async def test_misfired_fallback_canonical_order(tmp_path) -> None:
     assert r is not None and (r["phase_number"], r["kind"]) == (6, "rsvp_last_notice")
     async with get_connection(db_path) as db:
         await db.execute(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_id = 'msg2' "
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = '[\"msg2\"]' "
             "WHERE round_id = 1 AND division_id = 1"
         )
         await db.commit()
@@ -557,9 +557,9 @@ async def _stand(
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
                 "(round_id, division_id, message_id, channel_id, posted_at, "
-                " last_notice_msg_id, distribution_msg_id) "
-                "VALUES (?, 1, ?, 'ch1', '2026-01-01T00:00:00', 'last', ?)",
-                (round_id, f"call{round_id}", "dist" if distributed else None),
+                " last_notice_msg_ids, distribution_msg_ids) "
+                "VALUES (?, 1, ?, 'ch1', '2026-01-01T00:00:00', '[\"last\"]', ?)",
+                (round_id, f"call{round_id}", '["dist"]' if distributed else None),
             )
         if status is not None:
             await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (status, round_id))
@@ -932,8 +932,8 @@ async def _last_notice_switched_off(db_path: str) -> None:
         )
         await db.execute(
             "INSERT INTO rsvp_embed_messages "
-            "(round_id, division_id, message_id, channel_id, posted_at, distribution_msg_id) "
-            "VALUES (1, 1, 'call1', 'ch1', '2026-01-01T00:00:00', 'dist1')"
+            "(round_id, division_id, message_id, channel_id, posted_at, distribution_msg_ids) "
+            "VALUES (1, 1, 'call1', 'ch1', '2026-01-01T00:00:00', '[\"dist1\"]')"
         )
         await db.commit()
 
@@ -1034,9 +1034,9 @@ async def test_a_check_in_step_in_hand_on_the_queue_is_not_offered_again(
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
                 "(round_id, division_id, message_id, channel_id, posted_at, "
-                " last_notice_msg_id, distribution_msg_id) "
+                " last_notice_msg_ids, distribution_msg_ids) "
                 "VALUES (1, 1, 'call1', 'ch1', '2026-01-01T00:00:00', ?, ?)",
-                call,
+                [None if each is None else json.dumps([each]) for each in call],
             )
         if phase == 9:
             await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = 1")
