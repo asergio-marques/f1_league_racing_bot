@@ -1149,6 +1149,13 @@
 - [COR-CAL-022] A picture Discord refuses stops the queue, and is tried again as text.
 - [COR-CAL-023] One that a league admin discards leaves the calendar before it standing. It shall be named in the reply, or in the log channel where there is no command to reply to, with "division calendar-sync" as what puts it right.
 
+## Tracks
+- [COR-TRK-001] The bot shall ship a fixed list of 28 circuits. A league shall neither add, edit nor remove one.
+- [COR-TRK-002] Each shall carry a number, the name of the circuit, the name of its grand prix, its location, its country, and the two parameters that govern the draw of its rain [WTH-DRW-010].
+- [COR-TRK-003] A circuit shall be named by its number, by its name, or by the form the suggestions offer, whatever the capitals. Nothing else names one, its grand prix and its country included.
+- [COR-TRK-005] "track list" shall list the circuits with their number, their name and their grand prix. It is a league manager's, private, and needs no season.
+- [COR-TRK-006] A round shall record the name of its circuit.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
