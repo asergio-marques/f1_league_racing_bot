@@ -1,7 +1,7 @@
 """Every rule of the specifications has one number of its own, and nothing cites a missing one.
 
-Issue #1129. The specifications number their rules, and the rest of the repository cites them by
-number alone, thousands of times. A number given to two rules, or withdrawn with a citation left
+Issue #1129. The specifications number their rules, and so does the architecture (#1105). The rest
+of the repository cites them by number alone, thousands of times. A number given to two rules, or withdrawn with a citation left
 behind, sends a reader to the wrong rule or to none, and nothing else would notice.
 
 What this cannot see is a withdrawn number given to another rule later, since a specification keeps
@@ -22,8 +22,20 @@ from tests.support.current_documents import ROOT, current_text_paths
 SPECIFICATIONS = sorted((ROOT / "docs" / "wip-specs").glob("*.md"))
 
 #: Every document that numbers its rules in this form. One that keeps prose beside its rules joins
-#: here and not above, so that its numbers count while its prose needs none.
-RULE_DOCUMENTS = [*SPECIFICATIONS]
+#: here and not above, so that its numbers count while its prose needs none. What else the
+#: architecture's rules are held to is `test_architecture_rule_numbers.py`'s.
+RULE_DOCUMENTS = [*SPECIFICATIONS, ROOT / "docs" / "design" / "architecture.md"]
+
+#: The files outside the documents, the source and the tests that cite a rule: the instructions
+#: people and agents work from, and the tools' settings.
+INSTRUCTIONS = sorted(
+    path
+    for pattern in (
+        "*.md", ".importlinter", "*.toml", "*.ini", "tools/*.py",
+        ".claude/agents/*.md", ".claude/skills/*/*.md", ".claude/workflows/*.js",
+    )
+    for path in ROOT.glob(pattern)
+)
 
 #: A line that states a rule: a bullet, at any depth, opening with its number. Two old rules carry a
 #: letter after theirs; a new rule takes a number of its own (`CLAUDE.md`, "Specification rules").
@@ -81,7 +93,7 @@ def _cited(text: str) -> Iterator[str]:
 
 
 def _citing_paths() -> list[Path]:
-    return sorted({*current_text_paths(), *(ROOT / "tests").rglob("*.py")})
+    return sorted({*current_text_paths(), *(ROOT / "tests").rglob("*.py"), *INSTRUCTIONS})
 
 
 def _read(path: Path) -> str:
@@ -91,7 +103,7 @@ def _read(path: Path) -> str:
 def test_no_number_is_given_to_two_rules():
     counts = Counter(number for path in RULE_DOCUMENTS for number in _numbers(_read(path)))
 
-    assert counts, "no numbered rule was found in the specifications"
+    assert counts, "no numbered rule was found"
     assert sorted(number for number, count in counts.items() if count > 1) == []
 
 
@@ -105,7 +117,7 @@ def test_every_rule_has_a_number():
 
 def test_every_number_cited_is_a_rule_in_force():
     """In the specifications themselves, the design files, the guides, the README, the manual
-    end-to-end specs, the source and the tests."""
+    end-to-end specs, the source, the tests, and the instructions people and agents work from."""
     rules = {rule for path in RULE_DOCUMENTS for rule in _rules_in_force(_read(path))}
     missing = sorted(
         {
