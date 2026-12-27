@@ -581,7 +581,8 @@ server missing from the cache, or marked unavailable, says nothing.
 - **A replaced review comes back while another round of the division is being amended**, asked to
   publish nothing where it would otherwise publish: the opening drops a publishing request of the
   bot's while the amendment holds the division, which would leave the fresh channel with no prompt.
-  *Rejected:* holding the replacement until the amendment ends.
+  A table discarded before then stays unposted, its line in the log channel naming the commands that
+  post it.
 - **What waits on the deleted channel's lane is not counted and not discarded.** The queue discards
   nothing by itself; a conversation's job is dropped on its Retry, the row naming another channel.
   What a `results.review.prompt` left there still owed, `ask_review` carries over: whether the
