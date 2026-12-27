@@ -58,7 +58,8 @@ under the name `images` (`architecture.md`, "How modules and core fit together")
 never switched it on reads as off, and holds no row unless the nationality switch was saved.
 
 The switch-off clears the flag and nothing else: no configuration row is deleted and no toggle
-reset. That is what every module does (`architecture.md`, "How modules and core fit together"): a disable keeps the whole of the
+reset. That is what every module does (`architecture.md`, "How modules and core fit together"): a
+disable keeps the whole of the
 configuration, the portrait settings and the tier colours included, and re-enabling finds it as it
 stood. The daily portrait job the configuration arms is not configuration and is not kept armed: the
 switch-off removes it and the switch-on arms it again ("How a change is carried out", below).
@@ -325,7 +326,8 @@ success line, so that the save stands whatever the arming does, and what a leagu
 fails holds [IMG-POR-023].
 
 The switch-off is one save, the flag and the audit entry, with the daily job removed in a step after
-it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]). What that reply says holds because the job reads the switch as it fires (below).
+it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]). What that reply
+says holds because the job reads the switch as it fires (below).
 
 The switch-on tells its first run by the output rows (`image_aspect_toggles`), which only it
 creates, and not by the configuration row, which the nationality switch's save can create first

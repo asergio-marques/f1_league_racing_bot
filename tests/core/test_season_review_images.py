@@ -371,7 +371,8 @@ async def test_a_report_message_already_gone_does_not_stop_the_rest(tmp_path):
 # own gates, or cancelled at the test-mode backup question, leaves the review and its button
 # standing, to be pressed again within its five minutes, as a press that fails on a fault does. A
 # press whose approval goes through asks the queue to take the review down, ahead of the approval's
-# work, whatever then becomes of it (core specification [COR-REV-058]). These drive the real approval,
+# work, whatever then becomes of it (core specification [COR-REV-058]). These drive the real
+# approval,
 # `season_review_workflows.approve_season`, behind the button, so that what the helper tells the
 # view is what is tested, not what a double says. The review is read from its row: its question Q
 # (999) posted a moment ago in channel 111, its report R (900–902), the evidence its report was

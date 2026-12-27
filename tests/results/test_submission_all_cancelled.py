@@ -602,7 +602,7 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     """Weather is on, and Discord refuses Pro's forecast note after round 3 ends cancelled. The
     queue stops at the note; a league admin discards it. The results note is still posted, and
     the round's one `ROUND_CANCELLED` line names the forecast channel as not notified, the notice
-    discarded (core specification [COR-CAL-023])."""
+    discarded (core specification [COR-RND-022])."""
     league = await _league(tmp_path, weather=True)
     league.channel(FORECAST).send_fails = http_error(discord.Forbidden, status=403,
                                                      text="Missing Access")

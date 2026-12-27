@@ -494,7 +494,8 @@ waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 **Whoever writes a member's name into a text the members at large cannot read puts it in code**
 (`as_written`, in `utils/messages.py`; `member_named` forms a name before its mention, and
 `test_no_name_in_the_bot_stands_bare_before_its_mention` refuses an f-string that writes the name
-there without `as_written`). The core specification's [COR-CHN-026] asks it, and only the writer knows
+there without `as_written`). The core specification's [COR-CHN-026] asks it, and only the writer
+knows
 where a name begins and who reads the text: the log writer is handed a finished string, so it cannot
 tell a name from the words around it. A text formed for a log line keeps its code marks wherever it
 is kept or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts
@@ -629,7 +630,8 @@ overrides discord.py's `dispatch_view`, a private seam of the library: it calls 
 dispatch, then repeats its two lookups, by message id and then by none, counting an item whose view
 has stopped as no match, and starts `answer_leftover_press` in the background where nothing
 matched. The answer admits the press as `LeagueView` does, then answers it as the core
-specification says [COR-PAN-027, COR-PAN-028, COR-PAN-029, COR-PAN-031]: a private panel's text becomes the refusal, and
+specification says [COR-PAN-027, COR-PAN-028, COR-PAN-029, COR-PAN-031]: a private panel's text
+becomes the refusal, and
 Discord's refusal of that edit, or a public message, whose buttons others may hold live, is
 answered privately. While the change queue is held the answer waits for the start-up, which
 registers the live views as it goes, and a press still unanswered when the wait ends is told privately

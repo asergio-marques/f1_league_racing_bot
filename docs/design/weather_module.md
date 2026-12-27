@@ -449,7 +449,8 @@ Weather's turn of the start-up sweep is two steps, named in `wiring.start_up_ste
 of `forecast_recovery` handed the database's path and the change queue, in the order they run:
 
 1. **missed phases** (`recover_missed_phases`): each phase whose horizon passed while the bot was
-   down, for a round whose race is still ahead, is asked; a mystery round's notice included ([WTH-RST-001]; core
+   down, for a round whose race is still ahead, is asked; a mystery round's notice included
+   ([WTH-RST-001]; core
    specification [COR-RST-012]);
 2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
    notice or invalidation notice whose clean-up fell due is asked to come down.

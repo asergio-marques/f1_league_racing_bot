@@ -399,7 +399,8 @@ async def recompute_former_drivers_for_round(
     amendment's stage three, the revert, and, through :func:`rounds_made_final_on`, the two
     closers of core's that make a round FINAL (results switched off, a season cancelled).
 
-    The core specification holds the rule [COR-DRV-025, COR-DRV-026, COR-DRV-027, COR-DRV-028]: a driver has raced a
+    The core specification holds the rule [COR-DRV-025, COR-DRV-026, COR-DRV-027, COR-DRV-028]: a
+    driver has raced a
     round only once that round is FINAL and only by its final results, an entry recording that
     they did not start does not count, and an amendment leaving them no longer having raced
     clears the flag unless another final round marks them. Before this the flag was raised the

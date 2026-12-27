@@ -431,17 +431,22 @@ the confirmation, and anything the dependency table says must go with it. What a
 a module turned on or off is set by the core specification [COR-MOD-007, COR-MOD-012, COR-MOD-019]
 and by each module's, not here.
 
-**Turning a module on is all or nothing, and turning it off keeps its settings.** A module saved as on
+**Turning a module on is all or nothing, and turning it off keeps its settings.** A module saved as
+on
 with a channel it cannot use, or a permission it could not put back, would look ready and fail later,
-in the middle of a season, so its kept channels are checked and what it has to put back is done before
+in the middle of a season, so its kept channels are checked and what it has to put back is done
+before
 the save, and undone where the save does not follow [COR-MOD-020]. The one
 part that may fail after the save is a timed job its own specification arms again later, the league
 being told. A module turned off keeps every setting, so that turning it off to look into
-a fault does not cost a league its setup [COR-MOD-012]. What it produced is another matter, for its own
+a fault does not cost a league its setup [COR-MOD-012]. What it produced is another matter, for its
+own
 specification: results turned off once placements are confirmed takes the season's results with it
 [RES-MOD-020]. Its timed jobs are removed, or left armed where their handler reads the switch as it
-fires and so does nothing. Two act whatever the switch says: the deletion of a held signup channel, and
-a round's start, which is the round's own. A module starts off [COR-MOD-004]. *Rejected:* modules on by
+fires and so does nothing. Two act whatever the switch says: the deletion of a held signup channel,
+and
+a round's start, which is the round's own. A module starts off [COR-MOD-004]. *Rejected:* modules on
+by
 default, which would have a new league answer for features it never chose.
 
 A module's switch-on and switch-off are changes of its own, of the kinds `module.on:<name>` and
@@ -681,7 +686,8 @@ would make the file's write wait on a record of it.
   the conversation no longer due and records nothing, so the message stands untracked until the
   ended conversation's channel is deleted. That one arises only in a conversation's own channel,
   which the ending takes down. The design accepts all three. The third is a
-  conversation's post, which no rule of replacement covers. A `record` that raises is not a stop of the bot: its save is rolled back, its lane stops at
+  conversation's post, which no rule of replacement covers. A `record` that raises is not a stop of
+  the bot: its save is rolled back, its lane stops at
   the job like any failure, and what the step returned is kept on the job (`StepContext.kept`,
   which a step's next try reads, and which the first try finds empty), so the next try removes
   the copy already sent before it posts again. A post of several messages that fails part-way
@@ -868,7 +874,8 @@ stop nobody yet holds the role to clear.
   (a catch-all reporting through `post_log`), and leave the swap unrecorded on the change's job.
 
   Nothing else overtakes the stopped job, so whatever runs outside the queue leaves alone what a
-  change is in hand on, stopped included, as the queue tells it (`unfinished` or `in_hand`). Discord answering that a message is already
+  change is in hand on, stopped included, as the queue tells it (`unfinished` or `in_hand`). Discord
+  answering that a message is already
   gone is no failure: a job that deletes it is done, and one that edits it is done too, with a
   line in the log channel saying the message was gone.
 
@@ -1182,7 +1189,8 @@ late job, or the change it asks for, finds nothing due. Every job is to be armed
 how late it may run (`misfire_grace_time=None`), so that the scheduler never drops one on its own
 and its default grace never decides; the jobs armed otherwise are those the lateness check in
 `tests/repository/test_architecture_rules.py` lists. What each kind does when missed is a rule a
-league notices, so it belongs to the specifications (the core specification's [COR-RST-014, COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
+league notices, so it belongs to the specifications (the core specification's [COR-RST-014,
+COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
 
 *Rejected:* one pass across every module that puts the missed events of all of them in the order they
 fell due, which would need core to read each module's due moments and to interleave modules that no
@@ -1872,7 +1880,8 @@ its docstring. In short: the server is checked once, where a command, button, fo
 arrives, and nowhere after. Below that, nothing in the bot is told which server it is on. The tables
 carry no server id except the one settings row, and the services take none, because the database
 only ever holds the one league. A scope that can never differ is a check that can never fail, and
-misleads whoever reads it, so the guard stands at the one place a second server can arrive. `tests/repository/test_one_league_server.py` and
+misleads whoever reads it, so the guard stands at the one place a second server can arrive.
+`tests/repository/test_one_league_server.py` and
 `test_no_server_id_is_left_outside_server_configs` in `tests/core/test_schema_rules.py` hold this in
 place.
 

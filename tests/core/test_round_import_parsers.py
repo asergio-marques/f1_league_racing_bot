@@ -242,7 +242,8 @@ def test_the_offset_follows_the_season():
 
 
 def test_a_mystery_round_naming_a_track_in_xml_is_refused():
-    """The XML import holds the same rule as the pasted lines (core specification [COR-RND-030]). Division Pro holds one round, a Mystery round on 14 June 2026 at 18:00 Lisbon time
+    """The XML import holds the same rule as the pasted lines (core specification [COR-RND-030]).
+    Division Pro holds one round, a Mystery round on 14 June 2026 at 18:00 Lisbon time
     whose <track> is 14. The round is refused, Pro is read holding no round, and the one fault
     names the division and the line the round is on."""
     divisions, errors = parse_round_xml(_xml(_round(fmt="Mystery", track="14")))

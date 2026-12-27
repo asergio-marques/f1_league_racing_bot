@@ -204,7 +204,9 @@ division holds a moment, and every path that schedules a round asks it: the runn
 amendment (`judge_amendment`, handed the division's rounds), the amendment of a round being set up,
 `/round add`, `/round import` and approval's duplicate check. Each path reads the division's rounds
 and hands them in, so the judge is pure; which rounds hold a moment, a cancelled round holding
-none, is core_specification.md's [COR-RND-006] and is written once, in it. *Rejected:* each path keeping its own inline check, which lets a rule written once per path drift, and a path left to its own
+none, is core_specification.md's [COR-RND-006] and is written once, in it. *Rejected:* each path
+keeping its own inline check, which lets a rule written once per path drift, and a path left to its
+own
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that rule asks, then
 by id, so the order is the same however the rows are read.
 
@@ -405,12 +407,15 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 ### Command groups
 
 **A tier is a role the league configures, never a permission of the server** [COR-WHO-006]. A
-permission belongs to the server and is given for reasons that have nothing to do with a league, while
-a tier belongs to the league: a member may run a championship without being trusted to restructure the
+permission belongs to the server and is given for reasons that have nothing to do with a league,
+while
+a tier belongs to the league: a member may run a championship without being trusted to restructure
+the
 server, and the reverse. *Rejected:* reading Discord's Administrator permission as a tier, which
 confuses the two and refuses the league's own admins the commands meant for them. The five commands
 that repair the settings accept it beside the role, being the only way back in [COR-WHO-007]. A
-factory reset stands outside both tiers [COR-WHO-019], since it erases the roles that would grant it, and the server's owner is the one
+factory reset stands outside both tiers [COR-WHO-019], since it erases the roles that would grant
+it, and the server's owner is the one
 member no role makes or unmakes. `tests/core/test_command_tiers.py` holds every command to
 its tier.
 
@@ -643,7 +648,8 @@ scheduler").
 `RoundJobs` (`core/services/rounds/round_jobs.py`, on the bot as `round_jobs`) is core's side: it
 arms and cancels a round's jobs, removes any stale season-end job, and reads test mode's pending
 jobs and queued events, through the scheduler's generic calls. A round's job is named from the
-round's id and its kind (`_round_job_suffix`), never from its number, since a renumbering would let one
+round's id and its kind (`_round_job_suffix`), never from its number, since a renumbering would let
+one
 round's jobs overwrite another's. The services that arm or cancel a round's jobs are
 handed it by the builder, a module's wiring or a cog; the cogs, the wirings and the builder alone
 read `bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds
