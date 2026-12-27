@@ -1106,6 +1106,24 @@
 - [COR-CAN-035] No announcement shall fail the cancellation. A notice, a deletion or a post Discord refuses, or whose channel is no longer on the server, stops the queue until it is retried or discarded.
 - [COR-CAN-036] What was not done shall be named in the reply and in the log channel, with what puts it right: a channel never set, with the command that sets it; each job discarded; and a deletion discarded, by what the post was, for deletion by hand.
 
+## Arming a round's timed work again
+- [COR-REA-001] A round's timed work, lost to a restore, a fault or a discarded job, may be armed again: by "round rearm", a league manager's, naming a division and a round, or a division alone for every round of it; and by "season rearm", a league admin's, for every round of the season.
+- [COR-REA-002] Both shall be allowed while the season is being raced or in Pending completion, under test mode too.
+- [COR-REA-003] They shall be refused while the season's end is in hand [COR-END-015], for a season in any other stage, and for a division or a round not found. They shall be judged again as they come to run.
+- [COR-REA-004] What each round owes shall be judged as it runs:
+  - [COR-REA-005] one still to be run or awaiting its results owes all its timed work;
+  - [COR-REA-006] one raced, or that ended cancelled because every session was entered as not held, owes its clean-ups of the day after alone; and
+  - [COR-REA-007] one called off owes nothing.
+- [COR-REA-008] It shall be carried out on the change queue, each round by a job of its own, its standing timers taken down first, so that none is left and none runs twice. It catches up what fell due meanwhile as an amended round's arming does [COR-AMD-028], and repeats nothing already done.
+- [COR-REA-009] It shall be answered once, naming the rounds being armed and those with nothing left. The log channel is told the same, and then once as each round is armed, naming the member, the round and what was armed. Nothing is audited, no configuration being changed.
+- [COR-REA-010] A round that owes nothing by the time it runs, or whose season has ended, shall be dropped, the log channel being told.
+- [COR-REA-011] An arming a league admin discards leaves the timed work as it stands, perhaps with none. The notice of the stop shall say so and name the command to run once the fault is cleared, and the outcome shall say that the round was not armed again.
+
+### After a cancellation refused at its save
+- [COR-REA-012] The timed work removed for a cancellation that is then refused shall be armed again as it stood, by the bot itself, each round by a job of its own.
+  - [COR-REA-013] It judges what each round owes, and catches up, as [COR-REA-004] and [COR-REA-008] have it.
+  - [COR-REA-014] The reply and the log channel shall say that the cancellation was refused and that the timed work is being armed again, naming each round for a division or a season.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
