@@ -762,9 +762,9 @@ built from the round as it raced, and the missed starts come last so that a roun
 recoveries asked open again is left to that opening (the comments in `start_up_steps`;
 `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
-save one whose channel is gone, whose replacement is asked whatever else of it is in hand unless a
-replacement of that channel already is, and reads `queue_records.ever_asked` as the durable mark
-that a last paste finished (its module docstring).
+save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
+else of it is in hand unless a replacement of that channel already is, and reads
+`queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring).
 
 **A failed recovery reports once.** A round that cannot be recovered stops none of the others; once
 every round is gone through, the step raises one `RecoveryFailed` naming each and carrying
