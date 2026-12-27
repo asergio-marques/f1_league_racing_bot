@@ -554,7 +554,8 @@ since a stage does not say whether signups ever opened. The slot settings and th
 after the other on the league's lane, so no slot moves under an opening
 (`test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn`). The close-time group's check
 reads the switch itself and judges no fixed configuration, and the switch-on refuses where the
-module is already on. **The close-time group judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
+module is already on. **The close-time group judges the stored
+time against the queue's clock** (`close_time_ahead`, the clock passed to
 `close_time_settings`, never the wall's); what a time already passed means for each command is
 the specification's [SGN-WIN-039, SGN-WIN-040]. **A slot is removed by its identity,
 not its rank**, the command resolving the rank to a day and time at the ask
