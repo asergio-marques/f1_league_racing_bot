@@ -565,10 +565,11 @@ would make the file's write wait on a record of it.
   module's specification lets a restart lose: the change it feeds reads it, and finds its work no
   longer due after a restart, as results' penalty-review staging does. A bot's request that this
   check finds no longer due (a review reopened for a round that has since gone final) is dropped,
-  not stopped: only an unusable channel stops its lane, a deleted one being replaced
-  (`results_module.md`, "A submission channel deleted by hand"). Where a league should read why,
-  the check gives the verdict a line (`Verdict.not_due`'s `line`), and the queue writes it to the log
-  channel in the save that ends the change, as results' carry of a moved channel's posts does.
+  not stopped: only an unusable submission channel stops its lane there, a deleted one being
+  replaced (`results_module.md`, "A submission channel deleted by hand"). Where a league should
+  read why, the check gives the verdict a line (`Verdict.not_due`'s `line`), and the queue writes it
+  to the log channel in the save that ends the change, as results' carry of a moved channel's posts
+  does.
 - **All or nothing in one step.** Where a change must be all or nothing (as the results
   specification's "Changing points system mid-season" requires of an approval), everything it
   saves is saved in one step behind the gate, and only its posts come after, as
