@@ -1701,6 +1701,151 @@ def test_the_lookup_rule_cites_the_architecture_s_rule():
     assert "[ARC-LAY-035]" in doc
 
 
+# ── 10d. A post's text is divided by its handler alone ──────────────────────────────────────
+
+#: The functions that divide a text for Discord's limit (`utils/messages.py`).
+_DIVIDERS = frozenset({"chunk_message", "messages_of", "paginate_fenced"})
+#: The handlers' functions that post or edit a text.
+_TEXT_HANDLERS = frozenset({
+    "send_notice", "post_standing", "edit_standing", "post_in_owned_channel",
+    "edit_in_owned_channel",
+})
+#: The files that divide a text by design: the log writer, whose lines are no handler's post, and
+#: the one place the three handlers divide theirs.
+DIVIDING_ALLOWED = frozenset({
+    "framework/services/posting/output_router.py",
+    "framework/services/posting/long_posts.py",
+})
+
+
+def _names_in(node: ast.AST) -> set[str]:
+    return {each.id for each in ast.walk(node) if isinstance(each, ast.Name)}
+
+
+def _holds(node: ast.AST, call: ast.Call) -> bool:
+    return any(each is call for each in ast.walk(node))
+
+
+def _parts_of(function: list[ast.AST], call: ast.Call) -> set[str]:
+    """The names *function*'s nodes give the parts *call* divides a text into: those it is
+    assigned to, and those a loop over it, or over a name already found, gives each part."""
+    parts: set[str] = set()
+    while True:
+        found: set[str] = set()
+        for node in function:
+            if isinstance(node, ast.Assign) and _holds(node.value, call):
+                found |= {name for target in node.targets for name in _names_in(target)}
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)) and (
+                _holds(node.iter, call) or _names_in(node.iter) & parts
+            ):
+                found |= _names_in(node.target)
+        if found <= parts:
+            return parts
+        parts |= found
+
+
+def _is_a_private_reply(call: ast.Call) -> bool:
+    """Whether *call* answers a member privately, as an ephemeral reply does."""
+    return any(
+        each.arg == "ephemeral" and isinstance(each.value, ast.Constant) and each.value.value is True
+        for each in call.keywords
+    )
+
+
+def _given(call: ast.Call) -> set[str]:
+    """The names *call* is given as they stand, not read from inside a longer argument."""
+    given = [*call.args, *(each.value for each in call.keywords)]
+    return {each.id for each in given if isinstance(each, ast.Name)}
+
+
+def _texts_divided_outside_the_handlers_among(nodes) -> Counter[tuple[str, str]]:
+    """The texts among *nodes* divided for a post outside the handlers, counted by file and
+    function: a divider's call whose parts are not a private reply's, and a handler given a
+    loop's own part as its text, however that part was cut."""
+    functions: dict[tuple[str, str], list[ast.AST]] = {}
+    for path, function, node in nodes:
+        if path not in DIVIDING_ALLOWED:
+            functions.setdefault((path, function), []).append(node)
+    found: Counter[tuple[str, str]] = Counter()
+    for key, inside in functions.items():
+        calls = [node for node in inside if isinstance(node, ast.Call)]
+        for call in calls:
+            if _call_name(call) in _DIVIDERS:
+                parts = _parts_of(inside, call)
+                answered = any(_is_a_private_reply(each) and _given(each) & parts for each in calls)
+                posted = any(
+                    _call_name(each) in _TEXT_HANDLERS and _given(each) & parts for each in calls
+                )
+                found[key] += int(posted or not answered)
+        for loop in inside:
+            if isinstance(loop, (ast.For, ast.AsyncFor)):
+                each_part = _names_in(loop.target)
+                found[key] += sum(
+                    1 for call in ast.walk(loop)
+                    if isinstance(call, ast.Call) and _call_name(call) in _TEXT_HANDLERS
+                    and {arg.id for arg in call.args[1:] if isinstance(arg, ast.Name)} & each_part
+                )
+    return +found
+
+
+def test_no_post_s_text_is_divided_outside_the_handlers():
+    """A handler divides a text too long for one message, so nothing that posts divides its own:
+    not with a divider of `utils/messages.py`, whether it posts the parts or hands them on, and
+    not by sending the handler one part of a loop after another. A private reply and a log line
+    are no handler's post, and are divided where they are sent."""
+    _check("a post's text is divided by its handler alone",
+           _texts_divided_outside_the_handlers_among(_nodes()), {})
+
+
+def test_the_dividing_check_sees_a_text_divided_by_a_helper_or_posted_in_a_loop_and_passes_a_private_reply():
+    """Counted: a text a helper divides and hands back, one divided into a job's lines, and one
+    cut by hand whose parts are posted in a loop. Passed: a long text handed to the handler whole,
+    a handler called for each division with a text of its own, a listing answered to a member
+    privately in parts, and the log writer's lines."""
+    counted = {
+        "handed back": "def divided(text):\n    return chunk_message(text)\n",
+        "handed on": (
+            "def sections(report, text):\n    report.extend(chunk_message(text, records=True))\n"
+        ),
+        "a job for each": (
+            "def jobs(text):\n    return [say(part) for part in messages_of(text)]\n"
+        ),
+        "cut by hand": (
+            "async def post(channel, text):\n"
+            "    for part in cut(text):\n"
+            "        await post_standing(channel, part, mentions=None)\n"
+        ),
+    }
+    passed = {
+        "whole": "async def post(channel, text):\n    await send_notice(channel, text)\n",
+        "one for each division": (
+            "async def post(channels, divisions):\n"
+            "    for division in divisions:\n"
+            "        await send_notice(channels[division.id], f'{division.name} is over')\n"
+        ),
+        "a private reply": (
+            "async def answer(interaction, text):\n"
+            "    for part in chunk_message(text):\n"
+            "        await interaction.followup.send(part, ephemeral=True)\n"
+        ),
+        "a private reply, its last part apart": (
+            "async def answer(interaction, text, view):\n"
+            "    *earlier, last = chunk_message(text)\n"
+            "    for part in earlier:\n"
+            "        await interaction.followup.send(part, ephemeral=True)\n"
+            "    await interaction.followup.send(last, view=view, ephemeral=True)\n"
+        ),
+    }
+    for name, source in counted.items():
+        assert sum(_texts_divided_outside_the_handlers_among(_sample(source)).values()) == 1, name
+    for name, source in passed.items():
+        assert not _texts_divided_outside_the_handlers_among(_sample(source)), name
+    writer = "async def write(channel, text):\n    for part in chunk_message(text):\n        await channel.send(part)\n"
+    assert not _texts_divided_outside_the_handlers_among(
+        _sample(writer, "framework/services/posting/output_router.py")
+    )
+
+
 # ── 11. Each table is written by the module that owns it ────────────────────────────────────
 
 #: The module that owns each table the schema declares [ARC-DAT-007]. Core owns the driver and

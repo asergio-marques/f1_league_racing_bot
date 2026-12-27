@@ -6,11 +6,11 @@ where Discord refuses the post or the channel is gone, to be tried again on the 
 discarded. The line mentions nobody but the member the payload's `mention` names, by id. It is
 repeatable: two requests for the same line are two lines.
 
-**A line too long for one message is posted in parts**, divided at its line breaks
-(`chunk_message`), in order. Where a part after the first fails, whether Discord refuses it or the
-connection drops, the job stops keeping how many are posted (`RESULT_SENT`, on `StepFailedOnDiscord.result`), and the next try posts
-the rest alone, never a part twice. A refusal of the first part stops as a single message's does.
-Pinned by `test_a_long_tell_is_posted_in_parts`.
+**A line too long for one message is posted as several** by the notice handler [ARC-PST-020].
+Where one of them fails, those already sent are taken down and the next try posts the whole line;
+one Discord would not delete is kept on the job, and that try removes it first
+(`standing_posts.remove_kept`) [ARC-PST-022]. Pinned by `test_a_long_tell_is_posted_in_parts`.
+Every message posted is kept on the job too, for a line posted and then not saved as done.
 
 The mid-season confirmation uses it, to tell the review's channel that the placements were not
 confirmed.
@@ -28,19 +28,20 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.framework.services.queue.change_types import ChangeType, CheckContext, Step, StepContext
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.utils.messages import chunk_message
 
 KIND = "channel.tell"
 TELL = "tell"
-RESULT_SENT = "sent"
 
 
 @posts_in_a_job
 async def _tell(ctx: StepContext) -> StepResult:
-    """Post the line. A channel no longer on the server stops the queue naming it; whatever
-    Discord refuses raises through, and the worker stops the queue at the job."""
+    """Post the line, first removing what the last try left standing. A channel no longer on the
+    server stops the queue naming it; whatever Discord refuses raises through, and the worker
+    stops the queue at the job."""
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     channel_id = int(ctx.payload["channel_id"])
     channel = ctx.bot.get_channel(channel_id)
     if channel is None:
@@ -56,16 +57,10 @@ async def _tell(ctx: StepContext) -> StepResult:
         if mention is not None
         else discord.AllowedMentions.none()
     )
-    parts = chunk_message(str(ctx.payload["text"]))
-    posted = int((ctx.kept or {}).get(RESULT_SENT, 0))
-    for number, part in enumerate(parts[posted:], start=posted):
-        try:
-            await send_notice(channel, part, mentions=allowed)
-        except Exception as exc:  # noqa: BLE001 — a later part's fault of any kind keeps the count
-            if number == 0:
-                raise
-            raise StepFailedOnDiscord(str(exc), result={RESULT_SENT: number}) from exc
-    return StepResult(result={"told": True})
+    sent = await send_notice(channel, str(ctx.payload["text"]), mentions=allowed)
+    return StepResult(
+        result={"told": True, "new": [each.id for each in sent], "channel_id": channel_id}
+    )
 
 
 async def _describe(ctx: StepContext) -> str:

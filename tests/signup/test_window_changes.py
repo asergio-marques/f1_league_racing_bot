@@ -559,10 +559,10 @@ async def test_an_information_message_refused_at_a_later_part_is_taken_down_befo
 ):
     """The league offers a slot at every hour of the week, so the information message goes in
     parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
-    runs `/signup open` and the queue stops at `post_info`: the earlier parts stand in the signup
-    channel (620), with no button, and signups are still closed. Discord accepts posts again and
-    a league manager presses Retry: the parts the first try posted are deleted before any part is
-    posted again; the message then stands in 620 once, all its parts the retry's, and the window
+    runs `/signup open` and the queue stops at `post_info`: the earlier parts, sent to the signup
+    channel (620), are taken down at once, so nothing without its button stands while the queue is
+    stopped, and signups are still closed. Discord accepts posts again and a league manager
+    presses Retry: the message then stands in 620 once, all its parts the retry's, and the window
     is recorded open keeping those parts' ids, the last carrying the button."""
     league = await _league(tmp_path)
     await _every_hour_a_slot(league.db_path)
@@ -573,9 +573,10 @@ async def test_an_information_message_refused_at_a_later_part_is_taken_down_befo
 
     job = await stopped_job(league.db_path)
     assert job is not None and job["name"] == "post_info"
-    first_try = [part.id for part in league.posts()]
+    first_try = [mid for kind, cid, mid in league.events
+                 if kind == "send" and cid == SIGNUP_CHANNEL]
     assert first_try
-    assert all(part.view is None for part in league.posts())
+    assert league.posts() == []
     assert not (await league.config())["signups_open"]
 
     league.signup.fail_when = None
@@ -600,15 +601,16 @@ async def test_an_information_message_refused_at_a_later_part_and_discarded_name
     tmp_path,
 ):
     """The league offers a slot at every hour of the week, so the information message goes in
-    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
-    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
-    signup channel (620). A league admin presses Discard: the queue is no longer stopped, the
+    parts. Discord refuses the last part, the one carrying the Sign Up button, and will not delete
+    the earlier ones either. Manager 77 runs `/signup open` and the queue stops at `post_info`, the
+    earlier parts standing in the signup channel (620). A league admin presses Discard: the queue is no longer stopped, the
     earlier parts are left standing, and manager 77's reply names each of them, in 620, for
     deletion by hand, as a discarded deletion is named. Signups stay closed, no part's id is kept,
     and the season still waits for its window."""
     league = await _league(tmp_path)
     await _every_hour_a_slot(league.db_path)
     league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    league.signup.message_delete_fails = http_error(text="Discord is down")
     interaction = await _open(league)
     await run_queue(league.bot)
     job = await stopped_job(league.db_path)
@@ -637,16 +639,17 @@ async def test_a_retry_refused_before_its_first_part_and_then_discarded_names_no
     tmp_path,
 ):
     """The league offers a slot at every hour of the week, so the information message goes in
-    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
-    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
-    signup channel (620) and kept by the job. Discord now refuses every post, and a league manager
-    presses Retry: the earlier parts are deleted, then the retry is refused at its first part, and
+    parts. Discord refuses the last part, the one carrying the Sign Up button, and will not delete
+    the earlier ones either. Manager 77 runs `/signup open` and the queue stops at `post_info`, the
+    earlier parts standing in the signup channel (620) and kept by the job. Discord deletes again
+    but now refuses every post, and a league manager presses Retry: the earlier parts are deleted, then the retry is refused at its first part, and
     the queue stops again. A league admin presses Discard: the queue is no longer stopped, and
     manager 77's reply says signups were not opened but names no message and asks nothing to be
     deleted by hand, since no part stands in 620. Signups stay closed and no part's id is kept."""
     league = await _league(tmp_path)
     await _every_hour_a_slot(league.db_path)
     league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    league.signup.message_delete_fails = http_error(text="Discord is down")
     interaction = await _open(league)
     await run_queue(league.bot)
     job = await stopped_job(league.db_path)
@@ -654,6 +657,7 @@ async def test_a_retry_refused_before_its_first_part_and_then_discarded_names_no
     earlier = [part.id for part in league.posts()]
     assert earlier
 
+    league.signup.message_delete_fails = None
     league.signup.fail_when = lambda _content, _kwargs: True
     await retry_job(league.bot)
 

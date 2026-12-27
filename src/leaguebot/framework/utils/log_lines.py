@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -287,10 +287,16 @@ def retry_failed_line(
     )
 
 
-def discarded_line(named: str, job_id: int, job: str, request: str) -> str:
+def discarded_line(
+    named: str, job_id: int, job: str, request: str, standing: Sequence[str] = ()
+) -> str:
     """The log channel's line for *named*, a league admin, discarding job *job_id*, *job* being
-    what it does and *request* the change it belongs to: what was not done is beneath it."""
-    return f"{named} | Discard job #{job_id} | Discarded\n  not done: {job} for {request}"
+    what it does and *request* the change it belongs to: what was not done is beneath it, and
+    then a link to each message of *standing*, those the job's post left standing."""
+    line = f"{named} | Discard job #{job_id} | Discarded\n  not done: {job} for {request}"
+    if standing:
+        line += f"\n  left standing, to delete by hand: {', '.join(standing)}"
+    return line
 
 
 async def record_refusal(

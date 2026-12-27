@@ -545,8 +545,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.test_roster_remove` | `/test-mode roster remove` | the fake driver deleted, their history kept, and the audit entry | — |
 | `core.test_roster_clear` | `/test-mode roster clear` | every fake driver of the division deleted, their history kept, and an audit entry for each | — |
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
-| `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of the calendar it replaced |
-| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [COR-CAL-023] |
+| `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of every message of the calendar it replaced |
+| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of every message of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [COR-CAL-023] |
 | `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
@@ -763,14 +763,14 @@ files; this section says what core posts through them.
 | Post | Kind | Channel | Posted by | Found again by |
 |---|---|---|---|---|
 | A division's lineup | standing post | `divisions.lineup_channel_id` | `lineup_posting.lineup_step` → `LineupPoster.refresh_lineup` | `divisions.lineup_message_id` with `lineup_message_channel_id`, saved in the job's `record` |
-| A division's calendar | standing post | `divisions.calendar_channel_id` | `calendar_post_service.calendar_steps` | `divisions.calendar_message_id` with `calendar_message_channel_id`, saved in the job's `record` |
+| A division's calendar | standing post | `divisions.calendar_channel_id` | `calendar_post_service.calendar_steps` | `divisions.calendar_message_ids`, every message in order, with `calendar_message_channel_id`, saved in the job's `record` |
 | The hub's panel | standing post | `server_configs.hub_channel_id` | `hub_service.refresh_panel`, which edits in place or posts again where gone | `server_configs.hub_message_id`, saved in the job's `record` |
-| A season review's report, pictures and drawing notice | notice | the channel the review was run in | `season.review.post`'s jobs | the question's row (`season_review_prompts.report_message_ids`) |
+| A season review's report, pictures and drawing notice | notice | the channel the review was run in | `season.review.post`'s jobs | the question's row (`season_review_prompts.report_message_ids`), every message of each |
 | A season review's question | notice | as above | `post_question` | `season_review_prompts.message_id` |
 | A review's expiry or closing notice | notice | as above | `season.review.take_down`'s `post_expiry` | not kept |
 | The approval's batch notice | notice | the review's channel | `season.approve`'s `post_batch_notice` | its job's result, read by the job that deletes it |
 | A line to the review's channel | notice | the review's channel | `season.approve.tell`, `channel.tell` | not kept |
-| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands the message back | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
+| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands back what the handler gives, every message of the note | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
 
 The log channel's lines and the stop notice are the framework's (`framework.md`, "Posting to
 Discord"). A replaced standing post of core's is deleted by a job after the new one, built by the
@@ -783,7 +783,14 @@ it). An amendment, the cancellations and results' ending of a round with every s
 share the words for a discarded one (`calendar_left_undone`); the other changes that post it word
 their own discard. An amendment's `close` plans its post, so a discard of the `close` is named in
 the same words, where the save read the division's calendar as posted. A season cancelled for good
-words its own for a discarded post alone, no command posting its calendar again.
+words its own for a discarded post alone, no command posting its calendar again. A textual calendar
+too long for one message stands in several: the deletion takes down every one, and a discard of it
+links each one left.
+
+**The season review hands each section and each picture's text to the handler whole.** One too long
+for one message is posted as several, and each job hands back every id in `new`. The question's row
+is keyed by the message that carries the button, the last of the question's; its earlier messages
+join `report_message_ids`, so that the take-down deletes them all.
 
 **Where a picture falls back to text** [COR-CAL-018, COR-LIN-016]: the lineup's in
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,

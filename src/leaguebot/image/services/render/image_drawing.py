@@ -1324,11 +1324,11 @@ class ImageDrawing:
         review is already long, and `/images config view` is where the sixteen lines belong.
 
         Keeps no blank line among its lines and indents each reason beneath its output (outputs
-        and the other entries at two spaces, a reason at six), because the two reviews divide a
-        long section between its entries (records mode of `chunk_message`), which keeps an
-        output with its reasons only while every reason is indented deeper than its output. For the
-        same indent, no line is a "- " bullet: Discord nests an indented one, and draws the entries
-        after it inside its list.
+        and the other entries at two spaces, a reason at six), because the handler that posts each
+        review divides a long section between its entries (`utils.messages.messages_of`), which
+        keeps an output with its reasons only while every reason is indented deeper than its
+        output. For the same indent, no line is a "- " bullet: Discord nests an indented one, and
+        draws the entries after it inside its list.
         `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins
         the section's lines; no test divides the real section, the reviews' tests standing in a
         section of their own.

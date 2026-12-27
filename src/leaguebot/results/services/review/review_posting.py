@@ -72,6 +72,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     DRAWN_KEYS,
     drawn_kept,
+    left_standing,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import Round, RoundStatus
@@ -854,12 +855,15 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
     since deleted holds none of them. A message that cannot be removed fails the job again,
     keeping what it still has to remove.
     """
-    ids = [int(i) for i in (kept or {}).get("new") or []]
-    channel_id = (kept or {}).get("channel_id")
+    if kept is None:
+        return
+    ids = [int(i) for i in kept.get("new") or []]
+    channel_id = kept.get("channel_id")
     if not ids or channel_id is None:
         return
     channel = as_text_channel(guild.get_channel(int(channel_id)))
     if channel is None:
+        kept["new"] = []
         return
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
@@ -874,12 +878,13 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
             f"removed",
             result={"new": left, "channel_id": int(channel_id)},
         )) from (failures[0] if failures else None)
+    kept["new"] = []
 
 
 def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:
-    """What a failed send left standing, which `_send_chunked` puts on the failure, as a result."""
-    left = getattr(error, "left_standing", None)
-    return {"new": list(left), "channel_id": channel_id} if left else None
+    """What a failed send left standing, noted on the failure, as a result."""
+    left = left_standing(error).get("new")
+    return {"new": left, "channel_id": channel_id} if left else None
 
 
 def _deletes(
@@ -1479,11 +1484,11 @@ async def _post_batch_notice(ctx: StepContext) -> StepResult:
     if channel_gone(guild, channel_id):
         return StepResult(result={"gone": True})
     channel = _channel(guild, channel_id, "submission")
-    message = await send_notice(
+    message = (await send_notice(
         channel,
         ctx.step_payload.get("text") or DEFAULT_NOTICE,
         mentions=discord.AllowedMentions.none(),
-    )
+    ))[-1]
     return StepResult(
         result={"message_id": message.id, "channel_id": channel_id, "link": message.jump_url}
     )

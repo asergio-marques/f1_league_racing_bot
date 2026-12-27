@@ -47,6 +47,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons import season_service
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.owned_channel_handler import (
     edit_in_owned_channel,
     post_in_owned_channel,
@@ -178,9 +179,10 @@ def create_channel_step(record: Record) -> Step:
 async def _send(
     channel: discord.TextChannel, text: str, *, mentions: discord.AllowedMentions, refused: str,
     view: discord.ui.View | None = None,
-) -> int:
+) -> list[int]:
     """The one place a dialogue's line is sent: *text* to *channel*, notifying only what
-    *mentions* allows, and the id of the message posted.
+    *mentions* allows, and the ids of the messages posted, in order: several where *text* needs
+    them, the last carrying *view*.
 
     Both posting steps below send through it, so the module has one posting step to list and
     every post states who it may notify. *view*, where given, is the buttons the line carries.
@@ -201,11 +203,15 @@ def post_step(
 
     The payload is ``channel_id``, ``text`` and, optionally, ``mention_role_ids`` and
     ``mention_user_ids``: the only roles and members the line may notify (none where absent). It
-    returns ``{"message_id": <id>}``. *describing* is what a stop or a Discard says the job was
-    doing; *record*, where given, is written in the save that marks the job done.
+    returns ``{"message_id": <id>, "new": [<id>, ...], "channel_id": <id>}``: ``message_id`` is
+    the last message's where the text needs several, and ``new`` names every one. It first
+    removes what an earlier try left standing: what it posted and could not record, or could not
+    take down. *describing* is what a stop or a Discard says the job was doing; *record*, where
+    given, is written in the save that marks the job done.
     """
 
     async def post(ctx: StepContext) -> StepResult:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         payload = ctx.step_payload
         guild = await _guild(ctx)
         channel = guild.get_channel(int(payload["channel_id"]))
@@ -216,10 +222,10 @@ def post_step(
         mentions = discord.AllowedMentions(
             everyone=False, users=members or False, roles=roles or False
         )
-        message_id = await _send(
+        ids = await _send(
             channel, str(payload["text"]), mentions=mentions, refused="the line could not be posted"
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1], "new": ids, "channel_id": channel.id})
 
     async def describe(_ctx: StepContext) -> str:
         return describing
@@ -244,11 +250,11 @@ def post_choice_step(
         channel = guild.get_channel(int(payload["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             raise StepFailedOnDiscord("the dialogue's channel is not in the server")
-        message_id = await _send(
+        ids = await _send(
             channel, str(payload["text"]), mentions=discord.AllowedMentions.none(),
             refused="the choice could not be posted", view=await view_for(ctx),
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1]})
 
     async def describe(_ctx: StepContext) -> str:
         return describing
@@ -257,13 +263,13 @@ def post_choice_step(
 
 
 @posts_in_a_job
-async def _close_choice(message: discord.PartialMessage, text: str) -> None:
-    """The one place a picker is closed: *message* edited to *text* with no buttons. A message
+async def _close_choice(channel: discord.TextChannel, message_id: int, text: str) -> None:
+    """The one place a picker is closed: the message *message_id* of *channel* edited to *text* with no buttons. A message
     already gone raises `discord.NotFound` untouched, for the queue to complete the job on; any
     other refusal raises `StepFailedOnDiscord`."""
     try:
         await edit_in_owned_channel(
-            message, mentions=discord.AllowedMentions.none(), content=text, view=None
+            channel, [message_id], text, mentions=discord.AllowedMentions.none(), view=None
         )
     except discord.NotFound:
         raise
@@ -323,9 +329,7 @@ def take_down_choice_step() -> Step:
         channel = guild.get_channel(int(payload["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             return StepResult(result={"gone": True}, lines=(_choice_gone_line(ctx),))
-        await _close_choice(
-            channel.get_partial_message(int(payload["message_id"])), str(payload["text"])
-        )
+        await _close_choice(channel, int(payload["message_id"]), str(payload["text"]))
         return StepResult(result={"closed": True})
 
     async def describe(ctx: StepContext) -> str:
@@ -358,11 +362,11 @@ def post_prompt_step() -> Step:
             SessionType(payload["session_type"]),
             is_sprint=row.format is RoundFormat.SPRINT,
         )
-        message_id = await _send(
+        ids = await _send(
             channel, text, mentions=discord.AllowedMentions.none(),
             refused="the prompt could not be posted",
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1]})
 
     async def describe(_ctx: StepContext) -> str:
         return "posting the prompt for the next session"

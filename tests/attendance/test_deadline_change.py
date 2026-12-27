@@ -19,6 +19,8 @@ lock or announcement stops the queue, and a discarded announcement is named and 
 from __future__ import annotations
 
 import inspect
+import json
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
@@ -51,6 +53,7 @@ from tests.support.season_league import (
     attendance_from_the_database,
     ongoing_league,
     round_id,
+    seat_many,
 )
 from tests.support.teams import reserve_team_has_a_role
 
@@ -83,7 +86,7 @@ async def _league(tmp_path: Any, *, reserves: bool = True) -> SeasonLeague:
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
                        when.astimezone(timezone.utc).isoformat(), ROUND_3)
     del league.channel(CHECK_IN).messages[CALL_MESSAGES[2]]
-    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_id = NULL "
+    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL "
                        "WHERE round_id = ?", ROUND_3)
     return league
 
@@ -277,7 +280,7 @@ async def test_the_timer_asks_for_the_deadline_and_the_queue_distributes_locks_a
     assert _edited(league) == [CALL]
     [posted] = _sent(league)
     row = await _call_row(league)
-    assert row["distribution_msg_id"] == str(posted)
+    assert row["distribution_msg_ids"] == json.dumps([posted])
     assert datetime.fromisoformat(row["deadline_run_at"]) == league.clock.now
     [change] = await _deadline_changes(league)
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == [
@@ -337,7 +340,7 @@ async def test_placing_the_reserves_cannot_be_discarded(tmp_path):
     assert await _placement(league, RHEA) == (ECHO, 0)
     assert _edited(league) == [CALL]
     [posted] = _sent(league)
-    assert (await _call_row(league))["distribution_msg_id"] == str(posted)
+    assert (await _call_row(league))["distribution_msg_ids"] == json.dumps([posted])
 
 
 async def test_a_refused_lock_stops_the_queue_with_the_reserves_placed(tmp_path):
@@ -386,7 +389,7 @@ async def test_a_refused_announcement_stops_the_queue_and_a_discard_names_it_lea
     assert "announcement" in league.log()[len(told_before):].lower()
     assert await _placement(league, RHEA) == (ECHO, 0)
     row = await _call_row(league)
-    assert row["distribution_msg_id"] is None
+    assert row["distribution_msg_ids"] is None
     assert row["deadline_run_at"] is not None
 
 
@@ -400,7 +403,7 @@ async def test_a_discarded_announcement_is_not_run_again_at_a_restart(tmp_path):
     await _ask(league)
     await run_queue(league.bot)
     await discard_job(league.bot)
-    assert (await _call_row(league))["distribution_msg_id"] is None
+    assert (await _call_row(league))["distribution_msg_ids"] is None
 
     assert ROUND_3 not in await _restart_asks(league)
 
@@ -421,7 +424,7 @@ async def test_a_call_gone_completes_its_lock_with_a_line(tmp_path):
               if step["name"] == "lock_call"]
     assert lock["done_at"] is not None
     [posted] = _sent(league)
-    assert (await _call_row(league))["distribution_msg_id"] == str(posted)
+    assert (await _call_row(league))["distribution_msg_ids"] == json.dumps([posted])
 
 
 async def test_a_deadline_with_no_call_closes_the_check_in_and_asks_the_clean_up(tmp_path):
@@ -484,9 +487,92 @@ async def test_the_announcement_goes_to_the_division_s_current_check_in_channel_
     assert _sent(league) == []
     [posted] = _sent(league, MOVED)
     row = await _call_row(league)
-    assert (row["distribution_msg_id"], row["distribution_channel_id"]) == (
-        str(posted), str(MOVED),
+    assert (row["distribution_msg_ids"], row["distribution_channel_id"]) == (
+        json.dumps([posted]), str(MOVED),
     )
+
+
+async def test_a_long_reserve_announcement_keeps_every_message_for_the_clean_up(tmp_path):
+    """Sixty test drivers sit in Pro's Reserve team beside Rhea, and all have accepted round 3's
+    call: the announcement of where each was placed runs past 2,000 characters. It is posted as
+    several messages, every reserve's line whole, and the call keeps all of them. The round's
+    clean-up, a day after the race, takes every one down."""
+    from leaguebot.attendance.services.check_in.check_in_clean_up import ask_check_in_clean_up
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    league = await _league(tmp_path)
+    accepted = _deadline(league) - timedelta(hours=1)
+    await _reserves(league, rhea=accepted)
+    reserves = await seat_many(league, 60, team=RESERVE_TEAM, round_=ROUND_3, answer="ACCEPTED",
+                               accepted_at=accepted.isoformat(), kind=RESERVE)
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    posted = _sent(league)
+    assert len(posted) > 1
+    texts = [league.channel(CHECK_IN).messages[each].content for each in posted]
+    assert all(len(text) <= 2000 for text in texts)
+    lines = [line for text in texts for line in text.split("\n")]
+    for number, driver in enumerate(reserves, start=1):
+        [line] = [line for line in lines if f"<@{driver}>" in line]
+        assert re.fullmatch(
+            rf"  <@{driver}> \(Test Driver {number}\) (→ \*\*.+\*\*|— \*\*Standby\*\* .+)", line
+        ), line
+    row = await _call_row(league)
+    assert json.loads(row["distribution_msg_ids"]) == posted
+    assert row["distribution_channel_id"] == str(CHECK_IN)
+
+    when = league.clock.now - timedelta(hours=25)
+    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                       when.astimezone(timezone.utc).isoformat(), ROUND_3)
+    await ask_check_in_clean_up(league.bot.change_queue, league.db_path, ROUND_3,
+                                origin=ChangeOrigin.BOT)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert not set(posted) & set(league.channel(CHECK_IN).messages)
+
+
+async def test_a_long_reserve_announcement_refused_part_way_stands_once_after_a_retry(tmp_path):
+    """Sixty test drivers sit in Pro's Reserve team beside Rhea, and all have accepted round 3's
+    call. Discord takes the announcement's first message, refuses its second and will not delete
+    the first: the queue stops with the first standing and nothing recorded. Once Discord answers
+    and a league manager presses Retry, that message is deleted before the announcement is posted:
+    the whole of it stands once, every reserve named once, and the call keeps its messages
+    alone."""
+    league = await _league(tmp_path)
+    accepted = _deadline(league) - timedelta(hours=1)
+    await _reserves(league, rhea=accepted)
+    reserves = await seat_many(league, 60, team=RESERVE_TEAM, round_=ROUND_3, answer="ACCEPTED",
+                               accepted_at=accepted.isoformat(), kind=RESERVE)
+    check_in = league.channel(CHECK_IN)
+    check_in.fail_when = lambda _content, _kwargs: bool(_sent(league))
+    check_in.message_delete_fails = http_error(text="Discord is down")
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None and stopped["name"] == "announce"
+    [first] = _sent(league)
+    assert first in check_in.messages
+    assert (await _call_row(league))["distribution_msg_ids"] is None
+
+    check_in.fail_when = None
+    check_in.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert first not in check_in.messages
+    posted = _sent(league)[1:]
+    assert league.events.index(("delete", CHECK_IN, first)) < league.events.index(
+        ("send", CHECK_IN, posted[0]))
+    texts = [check_in.messages[each].content for each in posted]
+    for driver in reserves:
+        assert sum(text.count(f"<@{driver}>") for text in texts) == 1
+    assert json.loads((await _call_row(league))["distribution_msg_ids"]) == posted
 
 
 @pytest.mark.parametrize("queue_ran_first", [
@@ -725,7 +811,7 @@ async def test_a_league_without_reserves_closes_the_check_in_and_posts_nothing(t
     assert _sent(league) == []
     row = await _call_row(league)
     assert datetime.fromisoformat(row["deadline_run_at"]) == league.clock.now
-    assert row["distribution_msg_id"] is None
+    assert row["distribution_msg_ids"] is None
     assert await _seat_kinds(league) == {LIAM: FULL_TIME, MARCO: FULL_TIME}
 
 
@@ -793,4 +879,4 @@ async def test_a_deadline_queued_before_the_bot_recorded_its_reserves_is_still_r
     assert await stopped_job(league.db_path) is None
     assert _edited(league) == [CALL]
     [posted] = _sent(league)
-    assert (await _call_row(league))["distribution_msg_id"] == str(posted)
+    assert (await _call_row(league))["distribution_msg_ids"] == json.dumps([posted])

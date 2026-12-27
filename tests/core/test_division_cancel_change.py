@@ -191,9 +191,9 @@ async def _second_call(league: Any) -> None:
     call, notice, distribution = R4_CALL
     await league.write(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        R4, PRO, str(call), str(PRO_CH.checkin), league.clock.now.isoformat(), str(notice),
-        str(distribution),
+        "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        R4, PRO, str(call), str(PRO_CH.checkin), league.clock.now.isoformat(),
+        json.dumps([notice]), json.dumps([distribution]),
     )
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "

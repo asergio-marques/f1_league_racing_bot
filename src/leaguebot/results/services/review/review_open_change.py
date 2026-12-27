@@ -130,6 +130,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundStatus
 from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
@@ -155,7 +156,6 @@ from leaguebot.results.services.review.review_message_parts import (
 )
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
-from leaguebot.results.services.publishing.results_post_service import _delete_posting
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
     DELETE_MESSAGE,
@@ -328,19 +328,17 @@ async def _post_review_prompt(
             result={"channel_deleted": True, "channel_id": int(row["channel_id"])}
         )
     channel = _channel(guild, int(row["channel_id"]), "submission")
-    # A try that posted the prompt and failed to save its id left the message standing.
-    kept = parts_of(ctx.kept)
-    if kept:
-        await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",
-                              kind="owned", now=ctx.now, failures=[])
+    # The prompt a try posted and failed to save the ids of, or what a post refused part-way
+    # could not take down.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
     )
     parts = await send_review_prompt(ctx.bot, channel, state)
-    return StepResult(
-        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
-    )
+    return StepResult(result={
+        "message_id": parts[-1], "message_ids": parts, "new": parts, "channel_id": channel.id,
+    })
 
 
 def _post_prompt_job(

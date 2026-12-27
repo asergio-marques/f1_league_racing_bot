@@ -67,9 +67,9 @@ def round_label(round_number: int, track_name: str | None) -> str:
 @posts_in_a_job
 async def post_cancellation_message(
     guild, channel_id: int | None, text: str, *, mentions: discord.AllowedMentions, **parts,
-) -> discord.Message | str:
+) -> list[discord.Message] | str:
     """Post a module's cancellation notice *text* to *channel_id* on *guild*, as a job on the
-    change queue, returning the message posted, or "no channel is set" where *channel_id* is
+    change queue, returning every message posted, or "no channel is set" where *channel_id* is
     None, raising `StepFailedOnDiscord` (no cause) where the channel is set and gone, and `from`
     Discord's refusal where it refuses the send. Any other exception is a fault of the bot's own
     and propagates unchanged.

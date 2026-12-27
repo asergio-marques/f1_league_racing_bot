@@ -9,8 +9,8 @@ does.
 **It is plain text, never an embed.** Discord notifies no one for a mention inside an embed, so
 the ping the message ends with would reach nobody. Plain text holds 2,000 characters a message, and
 a league that offers many slots outruns that, so the text goes in as many messages as it needs
-(`signup_posting.post_standing_parts`), divided between its blocks, the mention and the Sign Up
-button on the last, where a driver's eye ends.
+[ARC-PST-020], handed over as its blocks so that a heading stays with its list, the mention and
+the Sign Up button on the last, where a driver's eye ends.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.signup.models.signup_module import time_type_label
-from leaguebot.signup.services.signup_posting import post_standing_parts
+from leaguebot.signup.services.signup_posting import post_standing_message
 from leaguebot.signup.services.signup_views import SignupButtonView
 from leaguebot.signup.services.window_close import close_time_ahead
 
@@ -61,9 +61,8 @@ async def post_information(
     the messages posted, in order, the last carrying the button. Whether it says a nationality is
     asked is the image module's switch, asked of *drawing* (`read_nationality_collected`).
 
-    Raises `StepFailedOnDiscord` where the channel cannot be found or Discord refuses a part;
-    where parts were already posted its result holds them (`post_standing_parts`). The caller
-    records the ids, in the save that marks its job done.
+    Raises `StepFailedOnDiscord` where the channel cannot be found or Discord refuses a message
+    (`post_standing_message`). The caller records the ids, in the save that marks its job done.
     """
     guild = await league_guild(bot)
     found = None if guild is None else guild.get_channel(int(channel_id))
@@ -87,24 +86,27 @@ async def post_information(
     if ahead is not None:
         parsed = datetime.fromisoformat(ahead)
         close_line = f"\n**Auto-closes:** {stamp(parsed)} ({stamp(parsed, 'R')})"
-    role_line = f"\n\n{base_role.mention} — click below to sign up!" if base_role else ""
     time_type = time_type_label(settings.time_type)
-    text = (
-        "**🏁 Driver Signups Are Open!**\n\n"
-        "**Available time slots:**\n"
-        + "\n".join(f"- {s.display_label}" for s in slots)
-        + f"\n\n**Tracks:**\n{tracks_display}"
-        + f"\n\n**Time type:** {time_type}"
-        + f"\n**Time image proof:** {'Required' if settings.time_image_required else 'Not required'}"
-        + f"\n**Nationality:** {'Required' if nationality_asked else 'Not required'}"
-        + close_line
-        + role_line
-    )
+    #: The message's blocks, an empty one being the blank line between two.
+    blocks = [
+        "**🏁 Driver Signups Are Open!**",
+        "",
+        "**Available time slots:**\n" + "\n".join(f"- {s.display_label}" for s in slots),
+        "",
+        f"**Tracks:**\n{tracks_display}",
+        "",
+        f"**Time type:** {time_type}"
+        f"\n**Time image proof:** {'Required' if settings.time_image_required else 'Not required'}"
+        f"\n**Nationality:** {'Required' if nationality_asked else 'Not required'}"
+        + close_line,
+    ]
+    if base_role:
+        blocks += ["", f"{base_role.mention} — click below to sign up!"]
     mentions = (
         discord.AllowedMentions(roles=[base_role]) if base_role
         else discord.AllowedMentions.none()
     )
-    return await post_standing_parts(
-        found, text, view=SignupButtonView(queue), mentions=mentions,
+    return await post_standing_message(
+        found, blocks, view=SignupButtonView(queue), mentions=mentions,
         refused=f"the information message could not be posted in channel {found.id}",
     )

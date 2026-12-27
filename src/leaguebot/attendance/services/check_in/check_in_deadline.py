@@ -63,6 +63,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.notice_handler import edit_notice, send_notice
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import (
@@ -295,6 +296,7 @@ def check_in_deadline_steps(
         )
 
     async def announce(ctx: StepContext) -> StepResult:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         round_id = int(ctx.step_payload["round_id"])
         division_id = int(ctx.step_payload["division_id"])
         division = ctx.payload.get("division_name", "?")
@@ -325,13 +327,13 @@ def check_in_deadline_steps(
                 f"set one with `/attendance channel rsvp`, then press Retry."
             )
         try:
-            message = await send_notice(channel, text, mentions=mentions)
+            messages = await send_notice(channel, text, mentions=mentions)
         except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
             raise StepFailedOnDiscord(
                 f"the reserve announcement could not be posted: {str(exc) or type(exc).__name__}"
             ) from exc
         return StepResult(result={
-            "new": [message.id], "channel_id": message.channel.id,
+            "new": [message.id for message in messages], "channel_id": channel.id,
             "round_id": round_id, "division_id": division_id,
         })
 
@@ -343,7 +345,7 @@ def check_in_deadline_steps(
             return
         await service.update_embed_distribution_msg_on(
             db, int(saved["round_id"]), int(saved["division_id"]),
-            str(saved["new"][0]), str(saved["channel_id"]),
+            saved["new"], str(saved["channel_id"]),
         )
 
     async def describe_announce(ctx: StepContext) -> str:

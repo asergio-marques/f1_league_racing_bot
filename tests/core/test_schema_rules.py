@@ -651,7 +651,7 @@ async def test_every_module_column_is_in_the_schema(db_path):
 POSTED_IN = {
     ("appeal_records", "announcement_message_id"): "announcement_channel_id",
     ("appeal_records", "announcement_message_ids"): "announcement_channel_id",
-    ("attendance_division_config", "attendance_message_id"): "attendance_message_channel_id",
+    ("attendance_division_config", "attendance_message_ids"): "attendance_message_channel_id",
     ("called_off_notes", "message_id"): "channel_id",
     ("config_choices", "message_id"): "channel_id",
     ("classification_posts", "standings_message_id"): "standings_message_channel_id",
@@ -660,7 +660,7 @@ POSTED_IN = {
         "constructor_standings_message_channel_id",
     ("classification_posts", "constructor_standings_message_ids"):
         "constructor_standings_message_channel_id",
-    ("divisions", "calendar_message_id"): "calendar_message_channel_id",
+    ("divisions", "calendar_message_ids"): "calendar_message_channel_id",
     ("divisions", "lineup_message_id"): "lineup_message_channel_id",
     ("forecast_messages", "message_id"): "channel_id",
     ("forecast_messages", "message_ids"): "channel_id",
@@ -682,8 +682,8 @@ POSTED_IN = {
     ("round_submission_channels", "appeals_prompt_message_ids"): "channel_id",
     ("round_submission_channels", "approval_message_ids"): "channel_id",
     ("rsvp_embed_messages", "message_id"): "channel_id",
-    ("rsvp_embed_messages", "last_notice_msg_id"): "last_notice_channel_id",
-    ("rsvp_embed_messages", "distribution_msg_id"): "distribution_channel_id",
+    ("rsvp_embed_messages", "last_notice_msg_ids"): "last_notice_channel_id",
+    ("rsvp_embed_messages", "distribution_msg_ids"): "distribution_channel_id",
     ("season_review_prompts", "message_id"): "channel_id",
     ("season_review_prompts", "report_message_ids"): "channel_id",
     ("session_results_posts", "results_message_id"): "results_message_channel_id",

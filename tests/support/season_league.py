@@ -883,6 +883,9 @@ async def post_config_review(league: SeasonLeague) -> Review:
 
 #: Pro's round 3's check-in call: the call, its last notice and its distribution announcement.
 CALL_MESSAGES = (7001, 7002, 7003)
+#: The last notice and the reserve announcement of that call where `long_check_in_posts` has made
+#: each stand in two messages.
+LONG_LAST_NOTICE, LONG_ANNOUNCEMENT = (7002, 7012), (7003, 7013)
 #: The message Pro's calendar was last posted as, in channel 601.
 CALENDAR_MESSAGE = 6001
 #: The channel `open_submission` records a round's results submission in.
@@ -923,9 +926,9 @@ async def ongoing_league(
         call, notice, distribution = CALL_MESSAGES
         await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-            "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (round_id(PRO, 3), PRO, str(call), str(DIVISIONS[PRO][3].checkin), now.isoformat(),
-             str(notice), str(distribution)),
+             json.dumps([notice]), json.dumps([distribution])),
         )
         for user_id, answer in ((LIAM, "ACCEPTED"), (MARCO, "NO_RSVP")):
             await db.execute(
@@ -933,8 +936,8 @@ async def ongoing_league(
                 "rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
                 (round_id(PRO, 3), PRO, profile_id(user_id), answer),
             )
-        await db.execute("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
-                         (str(CALENDAR_MESSAGE), PRO))
+        await db.execute("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                         (json.dumps([CALENDAR_MESSAGE]), PRO))
         if horizons is not None:
             await db.execute(
                 "INSERT OR REPLACE INTO weather_pipeline_config "
@@ -1059,9 +1062,9 @@ async def whole_call_posted(
     call, notice, distribution = messages
     await league.write(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        round_, PRO, str(call), str(checkin.id), league.clock.now.isoformat(), str(notice),
-        str(distribution),
+        "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        round_, PRO, str(call), str(checkin.id), league.clock.now.isoformat(),
+        json.dumps([notice]), json.dumps([distribution]),
     )
     await league.write(
         "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
@@ -1071,6 +1074,63 @@ async def whole_call_posted(
     for message_id in messages:
         checkin.seed(message_id, "check-in")
         _refusing_delete(league, checkin.messages[message_id])
+
+
+async def long_check_in_posts(league: SeasonLeague) -> tuple[int, ...]:
+    """The last notice and the reserve announcement of Pro's round 3 were each too long for one
+    message: a second message of each (`LONG_LAST_NOTICE`, `LONG_ANNOUNCEMENT`) stands in Pro's
+    check-in channel beside the first, and the call records both. Discord refuses to delete one
+    while its id is in `league.undeletable`. Gives the ids of all five messages of the check-in,
+    the call's first."""
+    checkin = league.channel(DIVISIONS[PRO][3].checkin)
+    for post in (LONG_LAST_NOTICE, LONG_ANNOUNCEMENT):
+        checkin.seed(post[1], "Round 3 check-in, continued")
+        _refusing_delete(league, checkin.messages[post[1]])
+    await league.write(
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ?, distribution_msg_ids = ? "
+        "WHERE round_id = ?",
+        json.dumps(LONG_LAST_NOTICE), json.dumps(LONG_ANNOUNCEMENT), round_id(PRO, 3),
+    )
+    return (CALL_MESSAGES[0], *LONG_LAST_NOTICE, *LONG_ANNOUNCEMENT)
+
+
+#: The first of the drivers `seat_many` seats: an id as long as Discord's own.
+MANY = 900000000000000001
+
+
+async def seat_many(
+    league: SeasonLeague, count: int, *, team: int, round_: int, answer: str,
+    accepted_at: str | None = None, attended: bool | None = None, kind: str = "FULL_TIME",
+) -> list[int]:
+    """*count* test drivers, `Test Driver 1` onwards, seated in Pro's team *team* with their
+    placements committed, each with a row of round *round_*: their *answer* to its check-in,
+    given at *accepted_at*, the seat *kind* they held and whether they *attended*, None where it
+    is not raced yet. Gives their Discord ids, in the order seated."""
+    users = [MANY + index for index in range(count)]
+    async with get_connection(league.db_path) as db:
+        for index, user_id in enumerate(users):
+            profile = 1000 + index
+            await db.execute(
+                "INSERT INTO driver_profiles (id, discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, ?, 'ASSIGNED', 1, ?)",
+                (profile, str(user_id), f"Test Driver {index + 1}"),
+            )
+            seat = await db.execute(
+                "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, ?)", (team, 10 + index, profile),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (profile, SEASON_ID, PRO, seat.lastrowid),
+            )
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, accepted_at, attended, seat_kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (round_, PRO, profile, answer, accepted_at, attended, kind),
+            )
+        await db.commit()
+    return users
 
 
 async def notes_due(league: SeasonLeague) -> None:
@@ -1127,8 +1187,8 @@ async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
             message_ids=f"[{STANDINGS_POSTED[division]}]", channel_id=channels.standings,
         )
         await db.execute(
-            "UPDATE attendance_division_config SET attendance_message_id = ? "
-            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+            "UPDATE attendance_division_config SET attendance_message_ids = ? "
+            "WHERE division_id = ?", (json.dumps([SHEET_POSTED[division]]), division),
         )
         await db.commit()
     league.channel(channels.standings).seed(STANDINGS_POSTED[division], "round 1 standings")
@@ -1169,8 +1229,8 @@ async def opening_posts_up(league: SeasonLeague, division: int = PRO) -> None:
                 message_ids=f"[{message_id}]", channel_id=channels.standings,
             )
         await db.execute(
-            "UPDATE attendance_division_config SET attendance_message_id = ? "
-            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+            "UPDATE attendance_division_config SET attendance_message_ids = ? "
+            "WHERE division_id = ?", (json.dumps([SHEET_POSTED[division]]), division),
         )
         await db.commit()
     for message_id in OPENING_POSTED[division]:

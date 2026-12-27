@@ -64,12 +64,12 @@ async def _seed(
         if call:
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
-                "(round_id, division_id, message_id, channel_id, posted_at, last_notice_msg_id, "
-                " distribution_msg_id, deadline_run_at) "
+                "(round_id, division_id, message_id, channel_id, posted_at, last_notice_msg_ids, "
+                " distribution_msg_ids, deadline_run_at) "
                 "VALUES (1, 1, 'call1', 'ch1', '2026-10-14T12:00:00+00:00', ?, ?, ?)",
                 (
-                    "last1" if last_notice else None,
-                    "dist1" if announced else None,
+                    json.dumps(["last1"]) if last_notice else None,
+                    json.dumps(["dist1"]) if announced else None,
                     "2026-10-19T10:00:00+00:00" if deadline_marked else None,
                 ),
             )

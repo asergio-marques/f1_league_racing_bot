@@ -49,7 +49,7 @@ def _rounds(count=2):
 
 def _division(**overrides):
     values = dict(
-        id=7, name="Elite", tier=1, calendar_channel_id=999, calendar_message_id=None
+        id=7, name="Elite", tier=1, calendar_channel_id=999, calendar_message_ids=None
     )
     values.update(overrides)
     return NS(**values)
@@ -83,7 +83,7 @@ async def test_the_textual_calendar_keeps_its_heading(monkeypatch):
     thing naming the list of rounds."""
     drawing = CalendarDrawingStub(wanted=False)
     channel, _ = _channel()
-    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=555))
+    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=[555]))
 
     await cps.post_division_calendar(
         drawing, _guild(channel), _division(), _rounds(), TRACKS
@@ -156,7 +156,7 @@ def test_a_mystery_round_reads_as_mystery_in_the_text():
 async def test_uncommanded_posting_falls_back_to_text_on_a_fatal_render(monkeypatch):
     drawing = CalendarDrawingStub(problem="template is missing a field")
     channel, _ = _channel()
-    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=555))
+    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=[555]))
 
     result = await cps.post_division_calendar(
         drawing, _guild(channel), _division(), _rounds(), TRACKS
@@ -182,7 +182,7 @@ async def test_commanded_posting_is_rejected_and_posts_nothing(monkeypatch):
     )
 
     assert result.problem == "bad template"
-    assert result.message_id is None
+    assert result.message_ids == []
     replace.assert_not_awaited()
 
 
@@ -252,7 +252,7 @@ async def test_a_raising_post_raises_and_queues_no_retry(tmp_path, monkeypatch, 
     with pytest.raises(StepFailedOnDiscord):
         with in_a_job():
             await cps.post_division_calendar(
-                CalendarDrawingStub(wanted=False), guild, _division(calendar_message_id=111),
+                CalendarDrawingStub(wanted=False), guild, _division(calendar_message_ids=[111]),
                 _rounds(), TRACKS,
             )
 
@@ -265,7 +265,7 @@ async def test_a_post_as_text_draws_nothing(monkeypatch):
     """A retried post goes as text (Constitution XIV rule 8): with the league drawing its
     calendar, nothing is drawn and the textual calendar is posted."""
     drawing = CalendarDrawingStub(wanted=True)
-    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=555))
+    monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=[555]))
     channel, _ = _channel()
 
     result = await cps.post_division_calendar(
@@ -293,7 +293,7 @@ async def test_the_calendar_post_notifies_nobody(tmp_path, as_graphic):
             image_path=png if as_graphic else None,
         )
 
-    assert posted == 555
+    assert posted == [555]
     assert notified(channel.send.await_args.kwargs.get("allowed_mentions")) == NOBODY
 
 

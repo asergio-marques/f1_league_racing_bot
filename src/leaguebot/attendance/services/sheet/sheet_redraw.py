@@ -78,10 +78,10 @@ async def redraw_on(
     season's cancellation, that the earlier post stands."""
     division_id = int(target["division_id"])
     row = await (await db.execute(
-        "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?",
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?",
         (division_id,),
     )).fetchone()
-    if row is None or not row["attendance_message_id"]:
+    if row is None or not row["attendance_message_ids"]:
         return CancellationNotices()
     round_id = await latest_scored_round(db, division_id)
     if round_id is None:

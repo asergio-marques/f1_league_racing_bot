@@ -166,31 +166,37 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
 LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [
-        None,
-        lambda: http_error(discord.Forbidden, status=403, text="Missing Access"),
-        lambda: OSError("Connection reset by peer"),
-    ],
-    ids=["whole", "refused part-way", "connection lost part-way"],
-)
-async def test_a_long_tell_is_posted_in_parts(env, failure):
+@pytest.mark.parametrize("failure, undeletable", [
+    pytest.param(None, False, id="whole"),
+    pytest.param(lambda: http_error(discord.Forbidden, status=403, text="Missing Access"), False,
+                 id="refused part-way"),
+    pytest.param(lambda: OSError("Connection reset by peer"), False,
+                 id="connection lost part-way"),
+    pytest.param(lambda: http_error(discord.Forbidden, status=403, text="Missing Access"), True,
+                 id="refused part-way and the first message undeletable"),
+])
+async def test_a_long_tell_is_posted_in_parts(env, failure, undeletable):
     """The bot asks for three lines of a thousand characters each to be told in channel 707, too
     long for one message: they are posted as three messages, in order, each under Discord's limit.
-    Where the second fails once, Discord refusing it or the connection lost, the queue stops at the
-    tell with the first posted; a minute later it is tried again and posts the second and third
-    alone, never the first a second time."""
+    Where the second fails once, Discord refusing it or the connection lost, the first is taken
+    down at once and the queue stops at the tell with nothing standing; a minute later it is tried
+    again and posts all three, which alone stand. Where Discord will not delete the first either,
+    it stands until that next try, which deletes it before posting the three."""
     parts = LONG.split("\n")
     if failure is not None:
         original = env.channel.send.side_effect
         sends = {"n": 0}
+        deletes: list[Any] = []
 
         async def _failing_once(content: str = "", **kwargs: Any) -> Any:
             sends["n"] += 1
             if sends["n"] == 2:
                 raise failure()
-            return await original(content, **kwargs)
+            message = await original(content, **kwargs)
+            if undeletable and sends["n"] == 1:
+                deletes.append(message.delete.side_effect)
+                message.delete.side_effect = http_error(text="Discord is down")
+            return message
 
         env.channel.send.side_effect = _failing_once
     await _tell(env, text=LONG)
@@ -200,10 +206,51 @@ async def test_a_long_tell_is_posted_in_parts(env, failure):
     if failure is not None:
         assert (await stopped_job(env.db_path))["name"] == "tell"
         assert env.channel.sent == parts[:1]
+        first = list(env.channel.posted)
+        assert [message.content for message in first] == (parts[:1] if undeletable else [])
+        for message in first:
+            message.delete.side_effect = deletes[0]
         env.clock.advance(minutes=1)
         await run_queue(env.bot)
+        assert not any(message in env.channel.posted for message in first)
 
-    assert env.channel.sent == parts
+    assert [message.content for message in env.channel.posted] == parts
     assert all(len(part) <= 2000 for part in env.channel.sent)
     assert await stopped_job(env.db_path) is None
     assert _states(await change_rows(env.db_path)) == ["DONE"]
+
+
+async def test_a_discarded_long_tell_posted_but_not_recorded_has_each_message_named(env):
+    """A line too long for one message is told in channel 707 and posted as three messages, and
+    saving that it was posted fails, as a fault of the database would: the queue stops at the tell.
+    A league admin discards it: the log channel's line links all three messages, for deletion by
+    hand."""
+    import dataclasses
+
+    from leaguebot.framework.models.change import ChangeOrigin
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    change_type = channel_tell_change()
+
+    async def _record_fails(db: Any, ctx: Any, result: Any) -> None:
+        raise RuntimeError("disk I/O error")
+
+    attach_queue(env.bot, env.db_path, now=env.clock, types=(dataclasses.replace(
+        change_type,
+        steps={"tell": dataclasses.replace(change_type.steps["tell"], record=_record_fails)},
+    ),))
+    await env.bot.change_queue.ask(
+        "channel.tell", {"channel_id": CHANNEL, "text": LONG},
+        what="telling the review's channel", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(env.bot)
+
+    posted = [message.id for message in env.channel.posted]
+    assert len(posted) == 3
+    assert (await stopped_job(env.db_path))["name"] == "tell"
+
+    await discard_job(env.bot)
+
+    [said] = [line for line in env.bot.log_channel.sent if "| Discard job #" in line]
+    for message_id in posted:
+        assert f"/{CHANNEL}/{message_id}" in said

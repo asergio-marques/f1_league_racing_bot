@@ -31,7 +31,7 @@ service by its file, not its folder.
 |---|---|---|
 | `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
-| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
+| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
@@ -134,8 +134,9 @@ data is in `framework/models/change.py`: `StepKind` (`SAVE`, `ACT`, `DELETE`, `E
 `StepResult`, `DrawnNotices` (one picture's notices, as a reply lists them), `NoticeBlock` (a
 picture's notices marked as such, so the job that drew it can open them), `DrawnKept` and
 `drawn_kept` (what a post job's earlier tries kept on their stops), `StepFailedOnDiscord`,
-`GuildUnavailable`, the lane names and the keys a job that drew puts on its result
-(`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
+`GuildUnavailable`, `note_left_standing` and `left_standing` (which note on a failure the messages
+its post left standing, and read them back), the lane names and the keys a job that drew puts on its
+result (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
 `DRAWN_LINKED`, `DRAWN_PICTURES`). The engineering decisions that govern the queue are in its module
 docstring, and those that govern a step's kinds, its record and a fault's ending in `change_types`',
 each pinned by a test in
@@ -146,6 +147,13 @@ each pinned by a test in
   the save alone, with a fixed lock order. *Rejected:* one worker for every lane, which holds a
   conversation behind the league's Discord calls; and SQLite's own busy wait, which gives up where
   a save is held longer (the module docstring; `test_two_lanes_saves_never_overlap`).
+- **A failed post's job keeps what it left standing.** The messages noted on a failure are added
+  to `new`, beside their `channel_id` and whatever else the job keeps, and a try that removes an
+  earlier one's messages takes them out again, so a Discard's line links each message still standing
+  and none already gone. An edit whose message is gone stops the queue, where it would otherwise
+  complete, while an extra message of it is left standing
+  (`test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept`,
+  `test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing`).
 - **A post's id is saved with its mark** (`Step.record`). *Rejected:* a `SAVE` job after each post
   to write its id, which doubles the jobs a change numbers and stops on (`change_types`' docstring).
 - **A change starts only if it is still queued:** the claim that sets it running is conditioned
@@ -213,12 +221,13 @@ each pinned by a test in
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue starts.
 A message typed into a conversation's channel is answered through `typed_turns`. A line told to a
 channel as a change of its own is `channel.tell` (`channel_tell_change`); a line longer than a
-message holds is posted in parts, and where one part fails the retry sends what is left. It is also
-how the queue tells the interaction channel the outcome of a change that deleted the channel its
-reply, or its message to the member, stood in (`ChangeType.reply_taken_down`; `architecture.md`,
-"One queue"). The press of a change that deleted the channel it stood in is not followed up on:
-where the log channel fails, neither the stop notice nor the delivery of a job's lines falls back on
-a follow-up to the press (`_answerable_in_place`), which could only fail.
+message holds is posted as several, and where one of them fails those already sent are taken down
+and the retry posts the whole line. It is also how the queue tells the interaction channel the
+outcome of a change that deleted the channel its reply, or its message to the member, stood in
+(`ChangeType.reply_taken_down`; `architecture.md`, "One queue"). The press of a change that deleted
+the channel it stood in is not followed up on: where the log channel fails, neither the stop notice
+nor the delivery of a job's lines falls back on a follow-up to the press (`_answerable_in_place`),
+which could only fail.
 
 ### The standstill
 
@@ -452,33 +461,50 @@ The framework posts two things of its own:
 | A log line | log line | the log channel the league's settings name (`LeagueSettings`) | `OutputRouter.post_log`, or `queue_log_on` in a step's save, delivered with the link of each line handed back | `pending_messages`, until delivered |
 | The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `queued_change_steps.notice_message_id`, or the queue's memory until that save lands (lost at a restart) |
 
+A text too long for one message is posted as several [ARC-PST-020]. `long_posts` serves the three
+handlers that post: it is handed each handler's own send, edit and delete of one message and calls
+Discord through nothing else. It sends the messages `messages_of` divides the text into, in order,
+the buttons, the picture and the embed on the last, and gives them all back [ARC-PST-021]. Where one
+fails, those already sent are deleted at once, one failed delete never stopping the next, and a
+message still standing is noted on the failure [ARC-PST-022]. An edit posts any extra messages
+first, then edits, and gives back the ids that now stand and those no longer needed, for the
+caller's next job to delete; a failure after the extras are up, a message found gone included,
+takes them down.
+
 The job that deletes a replaced standing post [ARC-CHG-020] is built by `standing_posts`
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
 (`remove_kept`). Its docstring holds the shape.
 
-The jobs that may delete many messages of one channel (a review's and a table's parts, a signup's
-and a season review's messages) go through `bulk_delete.delete_several`. The factory reset batches
-its own (`core.md`), and a job with only a few to delete, such as the check-in's clean-up, deletes
-them one by one. `delete_several` is handed a handler's single delete and its bulk delete: the
-notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes the
-one its messages need. They go in as few requests as Discord takes where they are young enough and
-the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
+`replaced` takes one id or the list of a post's messages and plans one job either way. The job
+keeps only the messages Discord refused, with a link to each, and whatever names a deletion left
+undone names them all (`left_behind`;
+`test_a_replaced_post_of_several_messages_is_deleted_by_one_job_keeping_only_those_refused`).
+
+The jobs that may delete many messages of one channel (a replaced post of several messages, a
+review's and a table's parts, a signup's and a season review's messages) go through
+`bulk_delete.delete_several`. The factory reset batches its own (`core.md`), and a job with only a
+few to delete, such as the check-in's take-down (a cancellation, an amendment or a switch-off),
+deletes them one by one. `delete_several` is handed a handler's single delete and its bulk delete:
+the notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes
+the one its messages need. They go in as few requests as Discord takes where they are young enough
+and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
 trade-offs: age judged by the message's id against the queue's clock, Manage Messages used where
 held and never asked for, and a refused batch tried again one by one so that a failure names only
 what Discord refused.
 
 The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
-the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), their
-post jobs hand it back as `old_channel_id` and `replaced` plans the delete in `posted_in` of it.
-Weather's forecast (`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a
-round's standings, a classification, the Sign Up button and the closed notice call `posted_in`
-themselves. In results a replaced table or standing goes through `_deletes` from
-`PostedTable.old_channel_id`, while the switch-off's erase (the purge), a resubmission's withdrawals
-and the cancelled change's old tables call `posted_in` on the recorded channel directly; signup
-passes it straight into the payload of its delete. Where none was recorded the delete falls back to
-the present channel, and no constraint pairs an id with its channel; `posted_in`'s docstring holds
-the reasons, and `test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in`
-pins the fallback.
+the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), the
+calendar and the sheet a list of ids, their post jobs hand it back as `old_channel_id` and
+`replaced` plans the delete in `posted_in` of it. Weather's forecast
+(`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a round's standings,
+a classification, the Sign Up button and the closed notice call `posted_in` themselves. In results a
+replaced table or standing goes through `_deletes` from `PostedTable.old_channel_id`, while the
+switch-off's erase (the purge), a resubmission's withdrawals and the cancelled change's old tables
+call `posted_in` on the recorded channel directly; signup passes it straight into the payload of its
+delete. Where none was recorded the delete falls back to the present channel, and no constraint
+pairs an id with its channel; `posted_in`'s docstring holds the reasons, and
+`test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in` pins the
+fallback.
 
 **The log writer contains its own faults** [ARC-PST-002], in `OutputRouter._read_config`,
 `_try_send` and `_enqueue_if_configured`

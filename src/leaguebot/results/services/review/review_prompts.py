@@ -11,11 +11,11 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.services.seasons import season_service
+from leaguebot.framework.services.posting.owned_channel_handler import post_in_owned_channel
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
-from leaguebot.results.services.review.review_message_parts import post_in_parts
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -120,7 +120,7 @@ async def send_review_prompt(
 ) -> list[int]:
     """Post the penalty review prompt of *state* in *sub_channel*, notifying nobody, in as many
     messages as it needs (#722), and register its view on the last, so that its buttons keep
-    working across a restart. Gives every part's id in the order posted; *state* learns them too.
+    working across a restart. Gives every message's id in the order posted; *state* learns them too.
 
     The one place the prompt is sent, which the review's `post_review_prompt` job calls (#439).
     """
@@ -131,7 +131,9 @@ async def send_review_prompt(
 
     view = PenaltyReviewView(state=state)
     content = await _render_prompt_content(state)
-    parts = await post_in_parts(sub_channel, content, view=view, what="penalty review prompt")
+    parts = await post_in_owned_channel(
+        sub_channel, content, mentions=discord.AllowedMentions.none(), view=view
+    )
     state.prompt_message_ids = parts
     state.prompt_message_id = parts[-1]
     bot.add_view(view, message_id=parts[-1])
@@ -144,7 +146,7 @@ async def send_appeals_prompt(
 ) -> list[int]:
     """Post the appeals review prompt of *state* in *sub_channel*, notifying nobody, in as many
     messages as it needs (#722), and register its view on the last, so that its buttons keep
-    working across a restart. Gives every part's id in the order posted; *state* learns them too.
+    working across a restart. Gives every message's id in the order posted; *state* learns them too.
 
     The one place the appeals prompt is sent, which `_post_appeals_prompt` and the queue's
     `post_appeals_prompt` job both call (#439).
@@ -156,8 +158,8 @@ async def send_appeals_prompt(
 
     appeals_view = AppealsReviewView(state=state)
     content = await _render_appeals_prompt_content(state)
-    parts = await post_in_parts(
-        sub_channel, content, view=appeals_view, what="appeals review prompt"
+    parts = await post_in_owned_channel(
+        sub_channel, content, mentions=discord.AllowedMentions.none(), view=appeals_view
     )
     state.appeals_prompt_message_ids = parts
     state.appeals_prompt_message_id = parts[-1]

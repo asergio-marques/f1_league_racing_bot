@@ -11,6 +11,7 @@ holds Pro's calendar channel (601) with its old calendar (6001) standing.
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -23,7 +24,15 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
     _type,
     env,
 )
-from tests.support.change_queue import http_error, in_a_job, run_queue, step_rows, stopped_job
+from tests.support.change_queue import (
+    discard_job,
+    http_error,
+    in_a_job,
+    run_queue,
+    step_rows,
+    stopped_job,
+    tier_member,
+)
 from tests.support.review_league import channel
 
 CALENDAR_CHANNEL = 601
@@ -134,6 +143,46 @@ async def test_a_replaced_message_discord_refuses_stops_the_queue_keeping_its_li
     assert job is not None and job["name"] == "delete_replaced"
     assert job["result"]["link"] == calendar.messages[OLD].jump_url
     assert OLD in calendar.messages
+
+
+async def test_a_replaced_post_of_several_messages_is_deleted_by_one_job_keeping_only_those_refused(
+    env,
+):
+    """Pro's old calendar stands in three messages (6001 to 6003) and its new one in two. One job
+    is planned for the three. Discord refuses to delete the second: the first and the third are
+    deleted all the same, and the queue stops at the job. Discarded, it names the second message
+    alone, by its link, for deletion by hand."""
+    from leaguebot.framework.services.posting import standing_posts
+    from leaguebot.framework.services.queue.change_types import StepView
+
+    calendar = _server(env)
+    second, third = OLD + 1, OLD + 2
+    for message_id in (second, third, NEWER):
+        calendar.seed(message_id, "another part of a calendar")
+    links = {each: calendar.messages[each].jump_url for each in (OLD, second, third)}
+    refusal = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    calendar.bulk_fails = refusal
+    calendar.messages[second].delete = AsyncMock(side_effect=refusal)
+    planned = standing_posts.replaced(CALENDAR_CHANNEL, [OLD, second, third], [NEW, NEWER],
+                                      what="calendar", division_name="Pro")
+    assert len(planned) == 1
+    _queue(env, _type(steps=[standing_posts.delete_replaced_step()], opening=planned))
+
+    await _ask(env)
+    await run_queue(env.bot)
+
+    job = await stopped_job(env.db_path)
+    assert job is not None and job["name"] == "delete_replaced"
+    assert set(calendar.messages) == {second, NEW, NEWER}
+
+    await discard_job(env.bot, user=tier_member("admin"))
+    [job] = await step_rows(env.db_path)
+    named = standing_posts.not_deleted(
+        StepView(name=job["name"], payload=json.loads(job["payload"]), result=job["result"],
+                 done=True)
+    )
+    assert named is not None and named.startswith("**Pro** — its earlier calendar")
+    assert [each for each, link in links.items() if link in named] == [second]
 
 
 async def test_a_replaced_message_whose_channel_is_gone_completes_its_delete(env):

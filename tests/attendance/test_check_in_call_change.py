@@ -44,6 +44,7 @@ from tests.support.season_league import (
     PRO,
     SeasonLeague,
     attendance_from_the_database,
+    long_check_in_posts,
     ongoing_league,
     profile_id,
     round_id,
@@ -314,11 +315,19 @@ async def test_a_call_whose_record_fails_removes_its_copy_before_the_next_try(tm
     assert row["message_id"] == str(posted)
 
 
-async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it(tmp_path):
+@pytest.mark.parametrize("long", [
+    pytest.param(False, id="one message each"),
+    pytest.param(True, id="its last notice and announcement in two messages each"),
+])
+async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it(
+    tmp_path, long,
+):
     """Round 3's call stands (7001 to 7003, Liam accepted). A call asked to replace it is posted
-    first; then each of the earlier call's three messages is deleted by a job of its own. Liam's
-    answer carries over, and the new call is the one recorded."""
+    first; then the earlier call, its last notice and its announcement are each deleted by a job
+    of its own, every message of one that stands in two included (7012 and 7013). Liam's answer
+    carries over, and the new call is the one recorded."""
     league = await _call_league(tmp_path)
+    standing = await long_check_in_posts(league) if long else CALL_MESSAGES
 
     await _ask(league, ROUND_3, replacing=True)
     await run_queue(league.bot)
@@ -326,7 +335,7 @@ async def test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_afte
     assert await stopped_job(league.db_path) is None
     [posted] = _sent(league)
     sent_at = league.events.index(("send", CHECK_IN, posted))
-    for message_id in CALL_MESSAGES:
+    for message_id in standing:
         assert league.events.index(("delete", CHECK_IN, message_id)) > sent_at
     [change] = await _call_changes(league)
     names = [step["name"] for step in await step_rows(league.db_path, change["id"])]

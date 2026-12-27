@@ -66,6 +66,7 @@ from tests.support.change_queue import (
     ADMIN_ROLE_ID,
     MANAGER_ROLE_ID,
     change_rows,
+    http_error,
     member_interaction,
     queued_log_lines,
     retry_job,
@@ -797,29 +798,50 @@ async def test_a_refusal_too_long_for_one_message_is_sent_whole(
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
-async def test_a_long_refusal_stopped_part_way_posts_only_the_rest_on_a_retry(
-    tmp_path, monkeypatch,
+def _refusals_standing(league: SeasonLeague) -> list[str]:
+    """What stands in the submission channel besides the sessions' prompts, in order."""
+    return [message.content for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+            if not message.content.startswith("📋 Submit **")]
+
+
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, id="the first message taken down at once"),
+    pytest.param(True, id="the first message undeletable until the retry"),
+])
+async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(
+    tmp_path, monkeypatch, undeletable,
 ):
     """The admin pastes the qualifying with twenty-five drivers from outside the division. Discord
-    takes the refusal's first message and refuses its second: the turns of the submission channel
-    stop. Once Discord takes it and a league manager presses Retry, the rest is posted and the
-    qualifying asked for again, the first message not posted a second time."""
+    takes the refusal's first message and refuses its second: the first is taken down at once, and
+    the turns of the submission channel stop with nothing of the refusal standing. Where Discord
+    will not delete the first either, it stands until the retry. Once Discord answers and a league
+    manager presses Retry, the whole refusal stands once, every mistake in order, the first try's
+    message gone, and the qualifying is asked for again."""
     league = await _paste_league(tmp_path, monkeypatch)
     sub = league.channel(SUBMISSION_CHANNEL)
+    before = _refusals_standing(league)
     sub.fail_when = lambda content, _kwargs: content.startswith("- ")
+    if undeletable:
+        sub.message_delete_fails = http_error(text="Discord is down")
 
     await _paste(league, MANY_OUTSIDERS)
 
     assert await stopped_job(league.db_path) is not None
-    assert len(_refusal_posts(league)) == 1
+    [first] = _refusal_posts(league)
+    assert _refusals_standing(league) == before + ([first] if undeletable else [])
+    first_id = [mid for kind, cid, mid in league.events
+                if (kind, cid) == ("send", SUBMISSION_CHANNEL)][-1]
 
     sub.fail_when = None
+    sub.message_delete_fails = None
     await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
 
     assert await stopped_job(league.db_path) is None
-    assert [line for post in _refusal_posts(league) for line in post.splitlines()] == [
+    whole = _refusals_standing(league)[len(before):]
+    assert [line for post in whole for line in post.splitlines()] == [
         "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
     ]
+    assert first_id not in sub.messages
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
@@ -1116,3 +1138,42 @@ async def test_a_paste_into_a_submission_closed_by_a_cancellation_is_refused_and
     assert await _entered(league) == []
     assert league.texts(RESULTS_606) == []
     assert await _review_asks(league) == []
+
+
+async def test_a_long_refusal_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The admin pastes the qualifying with twenty-five drivers from outside the division. The
+    refusal is posted in several messages, saving that it was posted fails once, as a fault of the
+    database would, and the turns of the submission channel stop. Retried, the whole refusal stands
+    once: the messages of the first try are taken down before it is posted again."""
+    import dataclasses
+
+    league = await _paste_league(tmp_path, monkeypatch)
+    before = _refusals_standing(league)
+    queue = league.bot.change_queue
+    change_type = queue._type("results.submission.turn")
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed and str(ctx.step_payload["text"]).startswith("❌"):
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "post": dataclasses.replace(change_type.steps["post"], record=_record_fails_once),
+    }))
+
+    await _paste(league, MANY_OUTSIDERS)
+
+    assert await stopped_job(league.db_path) is not None
+    assert len(_refusals_standing(league)) - len(before) > 1
+
+    await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
+
+    assert await stopped_job(league.db_path) is None
+    whole = _refusals_standing(league)[len(before):]
+    assert [line for post in whole for line in post.splitlines()] == [
+        "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
+    ]

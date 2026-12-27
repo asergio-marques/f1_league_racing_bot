@@ -16,6 +16,8 @@ database.
 from __future__ import annotations
 
 import json
+import re
+from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -61,6 +63,8 @@ PRO_CALENDAR = DIVISIONS[PRO][3].calendar
 MOVED_CALENDAR = 608
 #: The link Discord gives Pro's old calendar, which a discarded deletion names.
 OLD_LINK = f"https://discord.test/{PRO_CALENDAR}/{CALENDAR_MESSAGE}"
+#: The second message of that calendar, where it was too long for one.
+SECOND_CALENDAR_MESSAGE = 6011
 
 
 
@@ -100,8 +104,8 @@ def _calendar_events(league: Any) -> list[tuple[str, int]]:
 
 
 async def _calendar_id(league: Any) -> str | None:
-    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", PRO)
-    return row["calendar_message_id"]
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", PRO)
+    return row["calendar_message_ids"]
 
 
 def _undeletable(league: Any, message_id: int) -> None:
@@ -120,7 +124,7 @@ async def test_the_new_calendar_is_posted_before_the_old_one_is_deleted_by_a_job
     await _run_through(league, "post_calendar")
     new = _calendar_events(league)[0][1]
     assert _calendar_events(league) == [("send", new)]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
 
     await run_queue(league.bot)
@@ -156,9 +160,9 @@ async def test_a_calendar_is_deleted_from_the_channel_it_was_posted_in_after_the
     [delete] = [job for job in await _jobs(league) if job["name"] == "delete_replaced"]
     assert delete["payload"]["channel_id"] == PRO_CALENDAR
     [row] = await league.rows(
-        "SELECT calendar_message_id, calendar_message_channel_id FROM divisions WHERE id = ?", PRO)
-    assert (row["calendar_message_id"], int(row["calendar_message_channel_id"])) == (
-        str(new), MOVED_CALENDAR)
+        "SELECT calendar_message_ids, calendar_message_channel_id FROM divisions WHERE id = ?", PRO)
+    assert (row["calendar_message_ids"], int(row["calendar_message_channel_id"])) == (
+        json.dumps([new]), MOVED_CALENDAR)
 
 
 async def test_a_calendar_post_refused_leaves_the_old_calendar_and_plans_no_delete(tmp_path):
@@ -171,50 +175,68 @@ async def test_a_calendar_post_refused_leaves_the_old_calendar_and_plans_no_dele
     await run_queue(league.bot)
     assert (await stopped_job(league.db_path))["name"] == "post_calendar"
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
 
     await discard_job(league.bot)
 
     assert "delete_replaced" not in [job["name"] for job in await _jobs(league)]
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
 
 
+@pytest.mark.parametrize("in_two", [
+    pytest.param(False, id="one message"),
+    pytest.param(True, id="two messages"),
+])
 @pytest.mark.parametrize("occasion", [
     pytest.param("round cancel", id="round cancel"),
     pytest.param("season approval", id="season approval"),
 ])
 async def test_an_old_calendar_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
-    tmp_path, monkeypatch, occasion,
+    tmp_path, monkeypatch, occasion, in_two,
 ):
-    """The new calendar is posted; Discord refuses to delete the old one: the queue stops at the
-    deletion, and once a league admin discards it the reply names the old calendar with its link,
-    for deletion by hand. Both calendars stand."""
+    """The new calendar is posted; Discord refuses to delete the old one, which stands in one
+    message or in two: the queue stops at the deletion, and once a league admin discards it the
+    reply names the old calendar with the link of each of its messages, for deletion by hand. Both
+    calendars stand."""
+    old = [CALENDAR_MESSAGE, SECOND_CALENDAR_MESSAGE] if in_two else [CALENDAR_MESSAGE]
     if occasion == "round cancel":
         league = await ongoing_league(tmp_path)
-        _undeletable(league, CALENDAR_MESSAGE)
-        asked = await _cancel(league)
-        named = (f"the earlier calendar could not be deleted ({OLD_LINK}); delete it by hand")
+        said = "the earlier calendar could not be deleted"
+        whole = f"{said} ({OLD_LINK}); delete it by hand"
     else:
         league = await season_league(tmp_path, monkeypatch=monkeypatch)
-        await league.write("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
-                           str(CALENDAR_MESSAGE), PRO)
+        await league.write("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                           json.dumps([CALENDAR_MESSAGE]), PRO)
         league.channel(PRO_CALENDAR).seed(CALENDAR_MESSAGE, "Pro's calendar")
-        _undeletable(league, CALENDAR_MESSAGE)
+        said = "**Pro** — its earlier calendar could not be deleted"
+        whole = f"{said} ({OLD_LINK}): delete it by hand."
+    if in_two:
+        league.channel(PRO_CALENDAR).seed(SECOND_CALENDAR_MESSAGE, "the rest of Pro's calendar")
+        await league.write("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                           json.dumps(old), PRO)
+    for message_id in old:
+        _undeletable(league, message_id)
+    if occasion == "round cancel":
+        asked = await _cancel(league)
+    else:
         asked = await press_approve(league)
         assert not league.errors, league.errors
-        named = (f"**Pro** — its earlier calendar could not be deleted ({OLD_LINK}): delete it "
-                 "by hand.")
 
     await run_queue(league.bot)
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "delete_replaced"
-    assert OLD_LINK in str(stopped["result"])
 
     await discard_job(league.bot)
 
-    assert named in reply(asked)
-    assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
+    assert await stopped_job(league.db_path) is None
+    if in_two:
+        [named] = [line for line in reply(asked).splitlines() if said in line]
+        assert "by hand" in named
+        assert all(f"https://discord.test/{PRO_CALENDAR}/{each}" in named for each in old), named
+    else:
+        assert whole in reply(asked)
+    assert set(old) <= set(league.channel(PRO_CALENDAR).messages)
     assert len(league.texts(PRO_CALENDAR)) == 1
 
 
@@ -232,7 +254,7 @@ async def test_a_stop_between_the_calendar_post_and_its_delete_deletes_the_old_o
     assert CALENDAR_MESSAGE not in league.channel(PRO_CALENDAR).messages
     assert len(league.texts(PRO_CALENDAR)) == 1
     [new] = list(league.channel(PRO_CALENDAR).messages)
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     assert [job["name"] for job in await _jobs(league) if job["done_at"]].count(
         "delete_replaced") == 1
 
@@ -244,7 +266,7 @@ async def test_a_calendar_whose_id_could_not_be_saved_removes_the_copy_before_it
     the copy it sent; Retry deletes that copy first, posts once more and saves the new id."""
     league = await ongoing_league(tmp_path)
     await league.write(
-        "CREATE TRIGGER refuse_calendar_id BEFORE UPDATE OF calendar_message_id ON divisions "
+        "CREATE TRIGGER refuse_calendar_id BEFORE UPDATE OF calendar_message_ids ON divisions "
         "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
     )
     await _cancel(league)
@@ -264,7 +286,7 @@ async def test_a_calendar_whose_id_could_not_be_saved_removes_the_copy_before_it
     [new] = [mid for kind, mid in events[2:] if kind == "send"]
     assert events[2:] == [("send", new), ("delete", CALENDAR_MESSAGE)]
     assert list(league.channel(PRO_CALENDAR).messages) == [new]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
 
 
 async def test_the_calendar_replaced_is_read_when_the_job_runs(tmp_path):
@@ -273,7 +295,7 @@ async def test_the_calendar_replaced_is_read_when_the_job_runs(tmp_path):
     league = await ongoing_league(tmp_path)
     await _cancel(league)
     await _run_through(league, "apply")
-    await league.write("UPDATE divisions SET calendar_message_id = '6005' WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = '[6005]' WHERE id = ?", PRO)
     league.channel(PRO_CALENDAR).seed(6005, "Pro's calendar, posted again")
 
     await run_queue(league.bot)
@@ -298,7 +320,60 @@ async def test_a_first_calendar_plans_no_delete(tmp_path, monkeypatch):
     assert "post_calendar" in names
     assert "delete_replaced" not in names
     [new] = list(league.channel(PRO_CALENDAR).messages)
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
+
+
+async def _calendar_ids(league: Any) -> list[int]:
+    """Every message Pro's calendar is recorded as standing in, in order."""
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", PRO)
+    return json.loads(row["calendar_message_ids"])
+
+
+async def test_a_text_calendar_too_long_for_one_message_is_posted_as_several_and_replaced_whole(
+    tmp_path,
+):
+    """Pro's season has 40 rounds, some 2,300 characters of calendar. Round 3 is cancelled: the
+    calendar is posted as two messages, every round's line whole and in order, and the division
+    keeps both. Round 4 is then cancelled: the new calendar is up, in two messages again, before
+    either of the last one is deleted, one job then deletes both, and the new ones alone stand."""
+    league = await ongoing_league(tmp_path)
+    for number in range(5, 41):
+        await league.write(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, ?, 'NORMAL', ?, ?, 'NOT_RUN')",
+            5000 + number, PRO, number, "Circuit de Barcelona-Catalunya",
+            (league.clock.now + timedelta(days=30 * number)).astimezone(timezone.utc).isoformat(),
+        )
+
+    await _cancel(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    calendar = league.channel(PRO_CALENDAR)
+    first = list(calendar.messages)
+    assert len(first) == 2
+    assert await _calendar_ids(league) == first
+    texts = [message.content for message in calendar.messages.values()]
+    assert all(len(text) <= 2000 for text in texts)
+    heading, *lines = "\n".join(texts).split("\n")
+    assert "Pro" in heading
+    assert len(lines) == 40
+    for number, line in enumerate(lines, start=1):
+        assert re.fullmatch(rf"(~~)?Round {number}: .+ — <t:\d+:F>(~~ — Cancelled)?", line), line
+
+    league.events.clear()
+    await cancel_round(league, "Pro", 4)
+    assert not league.errors, league.errors
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    second = list(calendar.messages)
+    assert len(second) == 2 and not set(second) & set(first)
+    assert await _calendar_ids(league) == second
+    assert [kind for kind, _ in _calendar_events(league)] == ["send", "send", "delete", "delete"]
+    last = [row for row in await change_rows(league.db_path) if row["kind"] == ROUND_CANCEL_KIND][-1]
+    assert [job["name"] for job in await step_rows(league.db_path, last["id"])].count(
+        "delete_replaced") == 1
 
 
 # ── A calendar fallen back to text, recorded by its own job (#283, S12) ──────────────────────

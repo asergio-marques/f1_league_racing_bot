@@ -635,7 +635,7 @@ def _round_change(
         if any(field == "scheduled_at" for field, _ in ctx.payload["changes"]):
             await renumber_rounds_on(db, division_id)
         division = await sole_row(await db.execute(
-            "SELECT calendar_message_id FROM divisions WHERE id = ?", (division_id,)
+            "SELECT calendar_message_ids FROM divisions WHERE id = ?", (division_id,)
         ))
         return StepResult(
             result={
@@ -643,7 +643,7 @@ def _round_change(
                 **kept,
                 "saved": True,
                 "changed": differences,
-                "calendar_posted": bool(division["calendar_message_id"]),
+                "calendar_posted": bool(division["calendar_message_ids"]),
                 "round_number": row["round_number"],
             },
             lines=(

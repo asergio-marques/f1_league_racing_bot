@@ -24,7 +24,7 @@ declared in `framework/db/migrations/001_baseline.sql`.
 | Table | One row is | Held to it by |
 |---|---|---|
 | `phase_results` | one draw of one phase (1 to 3) of one round: the inputs and the outputs as a JSON `payload`, its `status` and when it was made | `CHECK` on the phase number and on the status; a partial unique index on `(round_id, phase_number)` where the status is `ACTIVE` |
-| `forecast_messages` | one standing post of one kind (a forecast of phase 1 to 3, a mystery round's notice as 0, the invalidation notice as 4) of one round of one division: the id of its last message, every id when it was sent in parts (`message_ids`), and the channel it was posted in (`channel_id`) | a unique index on `(round_id, division_id, phase_number)` (`uq_forecast_messages_round_div_phase`), `CHECK` on `phase_number`, which a test ties to `CLEAN_UP_PHASES` |
+| `forecast_messages` | one standing post of one kind (a forecast of phase 1 to 3, a mystery round's notice as 0, the invalidation notice as 4) of one round of one division: the id of its last message, the id of every message it was posted in (`message_ids`), and the channel it was posted in (`channel_id`) | a unique index on `(round_id, division_id, phase_number)` (`uq_forecast_messages_round_div_phase`), `CHECK` on `phase_number`, which a test ties to `CLEAN_UP_PHASES` |
 | `weather_pipeline_config` | the league's three horizons (`phase_1_days`, `phase_2_days`, `phase_3_hours`) | `CHECK (id = 1)`; every value `NOT NULL` with the packaged default as its column default |
 
 A withdrawn draw is not deleted: its row is kept as `INVALIDATED` beside the standing one, which is
@@ -361,9 +361,10 @@ with an empty default, so an amendment stopped across an update raises nothing; 
 (`invalidation_message`). The job reads the round as it stands when it runs, so the notice bears the
 number the round has after the amendment and promises a forecast only where one will still follow;
 the round's label is handed to the message builder, `utils` importing no service. It posts through
-`post_standing` and records the message and channel with the job's mark, first removing a copy left
-by a try whose record failed. A notice already standing is read before the send, and its deletion
-planned after it, as a `delete_forecast_part` job, so that a refused post leaves the old one up.
+`post_standing` and records every message and the channel with the job's mark, first removing a
+copy left by a try whose record failed. A notice already standing is read before the send, and its
+deletion planned after it, as one `delete_forecast_part` job for all its messages, so that a refused
+post leaves the old one up.
 
 ### The cancellation notice
 
@@ -503,9 +504,13 @@ goes through `send_notice` direct because it is not a cancellation notice, and
 Neither is edited or deleted later, so neither keeps its id. A phase's calculation and BLOCKED lines
 are log lines ("The forecast change and its steps").
 
-A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
-posted in parts deletes every part, and one posted before the channel was recorded is looked for in
-the division's present channel.
+The handler divides a text forecast or invalidation notice too long for one message, gives back
+the id of every message, and, where one is refused, takes down those it had sent [ARC-PST-020 to
+022]; weather splits no text of its own.
+
+A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast or
+notice posted as several messages deletes every one, and one posted before the channel was recorded
+is looked for in the division's present channel.
 
 **The graphic falls back to text, and says why.** The image module draws the forecast's graphic, on
 the first try alone, from the words weather hands it (`ForecastValues`, declared by image) and
@@ -653,7 +658,7 @@ named with every part, by the `undeleted` and `links` the refused job kept, the 
 which core names them, and weather words none of those; one the test-mode flush plans is worded by
 `forecast_kept` ("The cancellation notice"). What each leaves is in `forecast_failure`'s docstring,
 and the notices' names are the weather specification's [WTH-STD-017]. A replaced invalidation notice
-left by a Discard is named whole, never as a part of one.
+left by a Discard is named whole, never as a part of one, by a link to each message left standing.
 
 ---
 

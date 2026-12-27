@@ -430,8 +430,8 @@ async def _empty_submission(league: Any) -> None:
 
 
 async def _am_calendar_posted(league: Any) -> None:
-    await league.write("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
-                       str(AM_CALENDAR_MESSAGE), AM)
+    await league.write("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                       json.dumps([AM_CALENDAR_MESSAGE]), AM)
     league.channel(AM_CH.calendar).seed(AM_CALENDAR_MESSAGE, "Am's calendar")
 
 
@@ -1862,7 +1862,7 @@ async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not
     2026-12-07), and not Am's calendar, which was posted: its fallback is its job's own line."""
     league = await ongoing_league(tmp_path, weather=True, attendance=True, images=True)
     await league.write("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
-    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     await _am_calendar_posted(league)
     draw_calendars_with(league.bot, monkeypatch,
                         CalendarDrawingStub(fault=RuntimeError("the template has no rows")))

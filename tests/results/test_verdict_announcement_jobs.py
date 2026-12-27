@@ -414,6 +414,76 @@ async def test_a_report_verdict_saves_the_message_and_channel_it_was_announced_i
     assert str(row["announcement_channel_id"]) == str(VERDICTS_CHANNEL)
 
 
+#: The sixty sentences of a justification of some 3,000 characters.
+SENTENCES = [f"Sentence {number} of the ruling, on the pass into turn four."
+             for number in range(1, 61)]
+
+
+def _long_verdict() -> StagedPenalty:
+    """Five seconds for Liam in round 3's Feature Race, justified by `SENTENCES`: a verdict too
+    long for one message."""
+    return StagedPenalty(
+        driver_user_id=LIAM, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
+        penalty_seconds=5, description="Corner cutting", justification=" ".join(SENTENCES),
+    )
+
+
+async def test_a_text_verdict_too_long_for_one_message_records_every_message(tmp_path):
+    """Alex approves five seconds for Liam in round 3 with a justification of 60 sentences, some
+    3,000 characters. The verdict is posted as several messages, the driver named on the first and
+    every word of the justification in order, nothing cut, and the penalty's record keeps them
+    all."""
+    league = await review_league(tmp_path)
+    await _approve_reports(league, [_long_verdict()])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    channel = league.channel(VERDICTS_CHANNEL)
+    sent = league.sent_to(VERDICTS_CHANNEL)
+    [first] = [mid for mid in sent if f"<@{LIAM}>" in (channel.messages[mid].content or "")]
+    posted = sent[sent.index(first):]
+    assert len(posted) > 1
+    texts = [channel.messages[mid].content for mid in posted]
+    assert all(len(text) <= 2000 for text in texts)
+    assert " ".join(SENTENCES) in " ".join(" ".join(texts).split())
+    assert json.loads(await one(
+        league.db_path, "SELECT announcement_message_ids FROM penalty_records",
+    )) == posted
+
+
+async def test_a_long_text_verdict_refused_part_way_stands_once_after_a_retry(tmp_path):
+    """Alex approves five seconds for Liam in round 3 with a justification of some 3,000
+    characters. Discord takes the heading and the verdict's first message, refuses its second and
+    will not delete the first: the queue stops with that message standing. Once Discord answers and
+    a league manager presses Retry, it is deleted before the verdict is posted: under the heading
+    the whole verdict stands once, and the penalty's record keeps its messages alone."""
+    league = await review_league(tmp_path)
+    channel = league.channel(VERDICTS_CHANNEL)
+    channel.fail_when = lambda _content, _kwargs: len(league.sent_to(VERDICTS_CHANNEL)) >= 2
+    channel.message_delete_fails = http_error(text="Discord is down")
+    await _approve_reports(league, [_long_verdict()])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) == "announce_verdict"
+    heading, first = league.sent_to(VERDICTS_CHANNEL)
+    assert f"<@{LIAM}>" in channel.messages[first].content
+
+    channel.fail_when = None
+    channel.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_at(league) is None
+    posted = league.sent_to(VERDICTS_CHANNEL)[2:]
+    assert set(channel.messages) == {heading, *posted}
+    assert league.events.index(("delete", VERDICTS_CHANNEL, first)) < league.events.index(
+        ("send", VERDICTS_CHANNEL, posted[0]))
+    texts = [channel.messages[mid].content for mid in posted]
+    assert " ".join(SENTENCES) in " ".join(" ".join(texts).split())
+    assert json.loads(await one(
+        league.db_path, "SELECT announcement_message_ids FROM penalty_records",
+    )) == posted
+
+
 async def test_an_appeal_verdict_saves_the_message_it_was_announced_in(tmp_path):
     league = await _appeals_league(tmp_path)
     await _approve_appeals(league, [penalty(LIAM, seconds=-5)])

@@ -3,8 +3,8 @@
 A notice is a message posted to say something to whoever is waiting in a channel. It is one of
 the output handlers [ARC-PST-001], and the handler sends and nothing else: **the caller says
 whom the notice may notify** (*mentions*, required, so that no notice leaves it to the bot's
-default), the handler gives back the message, and whatever Discord raises reaches the caller
-unchanged, a `discord.NotFound` included, so that the change queue's own handling of a refusal
+default), the handler gives back every message it posted, and whatever Discord raises reaches
+the caller unchanged, a `discord.NotFound` included, so that the change queue's own handling of a refusal
 goes on as before. A caller that wants a reason of its own wraps the failure in
 `StepFailedOnDiscord` itself. Every function runs in a job of the change queue and carries
 `posts_in_a_job`; a post off the queue cannot go through it.
@@ -30,8 +30,10 @@ the graphics; `send_notice` and `delete_notice` are what those jobs call.
 **`send_notice` is also the season review's posting point** (`season_review_changes`): its
 pictures, report sections and question are sent through it with their other parts (*parts*), so
 that core keeps one send of its own rather than a second beside it for the review alone.
-`edit_notice` edits a notice in place: the check-in call is, as drivers answer and when its
-buttons come off at the deadline.
+A text too long for one message is posted as several (`long_posts`). `edit_notice` edits one
+message in place, its embed, buttons and attachments: the check-in call is, as drivers answer and
+when its buttons come off at the deadline. An edit of a post's text goes through `long_posts`, as
+`edit_standing` and `edit_in_owned_channel` do.
 
 A cancellation's own notice is posted and found through `cancellation_notice_service`
 (`post_cancellation_notice`, `require_division`), core's own part of a cancellation, not through
@@ -42,29 +44,40 @@ that.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import discord
 
+from leaguebot.framework.services.posting.long_posts import post_whole
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 
 
 @posts_in_a_job
-async def send_notice(channel, text: str | None, *, mentions: discord.AllowedMentions, **parts):
-    """Send the notice *text* to *channel* and give the message, raising whatever Discord raises.
-    *text* is None for a notice that is its parts alone, the check-in call's embed with no role to
-    mention.
+async def send_notice(
+    channel, text: str | Sequence[str] | None, *, mentions: discord.AllowedMentions, **parts
+) -> list[discord.Message]:
+    """Send the notice *text* to *channel* and give every message posted, in order, raising
+    whatever Discord raises. *text* is one string or the pieces of one (`messages_of`), and is
+    None for a notice that is its parts alone, the check-in call's embed with no role to mention.
 
     *mentions* says whom the notice may notify, and is required: a caller that wants nobody
     notified says so with ``AllowedMentions.none()``. *parts* are the message's other parts (a
     ``file``, a ``view``, ``silent``) for a post that is more than a line: the season review's
     pictures and question, and a cancellation note sent silently.
     """
-    return await channel.send(text, allowed_mentions=mentions, **parts)
+    return await post_whole(
+        channel, text, parts,
+        send=lambda content, given: channel.send(content, allowed_mentions=mentions, **given),
+        delete=delete_notice,
+    )
 
 
 @posts_in_a_job
 async def edit_notice(message, *, mentions: discord.AllowedMentions, **parts) -> None:
-    """Edit the notice *message* in place with *parts* (its ``content``, ``embed`` or ``view``),
-    raising whatever Discord raises, a message already gone (``discord.NotFound``) included.
+    """Edit the notice *message* in place with *parts* (its ``embed``, ``view`` or
+    ``attachments``), raising whatever Discord raises, a message already gone
+    (``discord.NotFound``) included. A post's text is not edited here: that goes through
+    `long_posts`, which divides it.
 
     *mentions* says whom the edited notice may notify, and is required.
     """

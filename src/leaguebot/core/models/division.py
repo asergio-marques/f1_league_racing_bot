@@ -28,10 +28,11 @@ class Division:
     lineup_channel_id: int | None = None
     calendar_channel_id: int | None = None
     lineup_message_id: int | None = None
-    #: The message carrying this division's calendar. Written by every calendar posting,
+    #: The messages carrying this division's calendar, in order: a textual calendar too long
+    #: for one Discord message stands in several. Written by every calendar posting,
     #: graphic or textual, and deleted by the image flow when it replaces it — an
     #: attachment cannot be added to a message already posted (Constitution XIV.8).
-    calendar_message_id: int | None = None
-    #: The channel that message was posted in, which the division's calendar channel may have
+    calendar_message_ids: list[int] | None = None
+    #: The channel those messages were posted in, which the division's calendar channel may have
     #: left since; None for a calendar posted before it was recorded.
     calendar_message_channel_id: int | None = None

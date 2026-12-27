@@ -26,9 +26,10 @@ discarded, leaves the cards beneath none. A points amendment, a `/attendance syn
 mid-season penalty change all head their cards so. Nothing here posts a heading that cannot
 fail.
 
-**A verdict is a job for each record** (`announce_verdict`), its `record` saving the message and
-channel it was announced in with the job's mark. A try that posted and failed to save its id left
-the message standing, which the next try removes first from `ctx.kept`.
+**A verdict is a job for each record** (`announce_verdict`), its `record` saving every message it
+was announced in, and the channel, with the job's mark. A try that posted and failed to save them,
+or that could not take down what it had sent of a longer verdict, left messages standing, which the
+next try removes first from `ctx.kept`; a sanction's card does the same.
 
 **The appeals prompt is a job** (`post_appeals_prompt`), planned after the verdicts: it opens the
 appeals stage in the round's submission channel, and its `record` saves the prompt's id on the
@@ -191,9 +192,10 @@ def verdict_steps(
 
     async def record_verdict(db: Any, ctx: StepContext, result: StepResult) -> None:
         payload = ctx.step_payload
+        first, *rest = [int(each) for each in result.result["new"]]
         await vas._record_announcement_on(
             db, payload["table"], int(payload["record"]["id"]),
-            int(result.result["message_id"]), result.result["channel_id"],
+            first, result.result["channel_id"], later_ids=rest,
         )
 
     async def record_lineup(db: Any, ctx: StepContext, result: StepResult) -> None:
@@ -538,8 +540,9 @@ async def _channel_of(ctx: StepContext, round_id: int) -> tuple[Any, dict[str, A
 
 
 async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
-    """Remove the message the job's last try sent and could not save the id of, so that a retry
-    leaves no second copy."""
+    """Remove the heading the job's last try sent and could not save the id of, so that a retry
+    leaves no second copy. A heading is one message; a verdict's or a card's may be several
+    (`standing_posts.remove_kept`)."""
     message_id = (ctx.kept or {}).get("message_id")
     if message_id is None:
         return
@@ -628,18 +631,16 @@ async def _post_appeals_prompt(
     if channel_gone(guild, channel_id):
         return StepResult(result={"channel_deleted": True, "channel_id": channel_id})
     channel = _channel(guild, channel_id, "submission")
-    # A try that posted the prompt and failed to save its id left the message standing.
-    kept = parts_of(ctx.kept)
-    if kept:
-        await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
-                              kind="owned", now=ctx.now, failures=[])
+    # The prompt a try posted and failed to save the ids of, or what a post refused part-way
+    # could not take down.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, division_id, channel.id
     )
     parts = await send_appeals_prompt(ctx.bot, channel, state)
-    return StepResult(
-        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
-    )
+    return StepResult(result={
+        "message_id": parts[-1], "message_ids": parts, "new": parts, "channel_id": channel.id,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -711,7 +712,7 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
         else:
             text, parts = None, {"file": attachment}  # a drawn banner's message carries no text
         try:
-            message = await send_notice(channel, text, mentions=_NO_MENTIONS, **parts)
+            message = (await send_notice(channel, text, mentions=_NO_MENTIONS, **parts))[-1]
         except discord.HTTPException as refused:
             raise drawn.carried_by(StepFailedOnDiscord(
                 f"the heading over the verdicts could not be posted: {refused}"
@@ -760,7 +761,7 @@ async def _announce_verdict(
     # What the picture said when it was drawn, on the first try, is kept with every stop that
     # follows, so that the try which posts hands it back with its own.
     try:
-        await _take_down_kept(channel, ctx)
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         announced = await vas.announce_verdict(
             ctx.bot, driver_names_read, ctx.db_path, round_id, payload["table"],
             payload["record"], drawing=drawing, as_text=ctx.tries > 0,
@@ -770,7 +771,7 @@ async def _announce_verdict(
     drawn = _verdict_lines(ctx, announced.fallback)
     return StepResult(
         result={
-            "message_id": announced.message_id, "channel_id": announced.channel_id,
+            "new": announced.message_ids, "channel_id": announced.channel_id,
             **drawn.result(),
         },
         lines=drawn.lines, linked=drawn.linked,
@@ -838,14 +839,18 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
     posted = {**{key: value for key, value in result.items() if key != "faults"}, **drawn.result()}
     if result.get("new") is None:
         return StepResult(result=posted, lines=drawn.lines, linked=drawn.linked)
-    old = result.get("old")
+    # A sheet too long for one message stands in several, and one job takes down every message
+    # of the one replaced.
+    gone = (
+        [int(each) for each in result.get("old") or () if int(each) not in result["new"]]
+        if result.get("takes_slot") else []
+    )
     then = (
         _deletes(
             standing_posts.posted_in(result.get("old_channel_id"), int(result["channel_id"])),
-            [int(old)], "attendance sheet",
+            gone, "attendance sheet",
         )
-        if result.get("takes_slot") and old is not None and int(old) != int(result["new"])
-        else ()
+        if gone else ()
     )
     return StepResult(result=posted, then=then, lines=drawn.lines, linked=drawn.linked)
 
@@ -1131,14 +1136,21 @@ async def _announce_sanction(ctx: StepContext, hook: AttendanceAfterReview) -> S
     payload = ctx.step_payload
     # Headed by the approved round's banner, not the round the thresholds were read at.
     try:
-        fallback = await hook.announce_sanction(
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        announced = await hook.announce_sanction(
             int(payload.get("heading_round_id", payload["round_id"])), int(payload["division_id"]),
             payload["candidate"], as_text=ctx.tries > 0,
         )
     except StepFailedOnDiscord as stop:
         raise _carrying_verdict_lines(ctx, stop) from stop.__cause__
-    drawn = _verdict_lines(ctx, fallback)
-    return StepResult(result=drawn.result(), lines=drawn.lines, linked=drawn.linked)
+    drawn = _verdict_lines(ctx, None if announced is None else announced.fallback)
+    posted = (
+        {} if announced is None
+        else {"new": announced.message_ids, "channel_id": announced.channel_id}
+    )
+    return StepResult(
+        result={**posted, **drawn.result()}, lines=drawn.lines, linked=drawn.linked,
+    )
 
 
 async def _describe_lineup(ctx: StepContext) -> str:

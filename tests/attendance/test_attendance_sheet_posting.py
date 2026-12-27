@@ -12,6 +12,7 @@ the ordering is pinned by the queued tests in ``tests/attendance/test_sheet_post
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
@@ -186,8 +187,8 @@ async def _config(db_path, *, prior: str | None):
         await db.execute("DELETE FROM attendance_division_config")
         await db.execute(
             "INSERT INTO attendance_division_config "
-            "(division_id, attendance_channel_id, attendance_message_id) VALUES (7, '900', ?)",
-            (prior,),
+            "(division_id, attendance_channel_id, attendance_message_ids) VALUES (7, '900', ?)",
+            (None if prior is None else json.dumps([int(prior)]),),
         )
         await db.commit()
 
@@ -195,7 +196,7 @@ async def _config(db_path, *, prior: str | None):
 async def _stored_message_id(db_path) -> str | None:
     async with aiosqlite.connect(db_path) as db:
         cur = await db.execute(
-            "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = 7"
+            "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = 7"
         )
         row = await cur.fetchone()
     return row[0] if row else None
@@ -218,7 +219,7 @@ async def test_exactly_one_send_site_is_exercised_and_nothing_is_deleted(sheet_d
 
     assert len([e for e in journal if e.startswith("send:")]) == 1
     assert not [e for e in journal if e.startswith("delete:")], journal
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.asyncio
@@ -235,7 +236,7 @@ async def test_a_failed_post_leaves_the_previous_sheet_standing(sheet_db):
             await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
 
     assert not any(e.startswith("delete:") for e in journal), journal
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.asyncio
@@ -251,11 +252,11 @@ async def test_the_replacements_id_is_returned(sheet_db):
     with in_a_job():
         posted = await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
 
-    assert int(posted.message_id) == 5001
+    assert posted.message_ids == [5001]
     assert int(posted.channel_id) == 900
     assert posted.takes_slot is True
-    assert posted.previous == "4242"
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert posted.previous == [4242]
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.asyncio
@@ -512,7 +513,7 @@ async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
         await post_attendance_sheet(None, guild, sheet_db, round_id=9, division_id=7)
 
     assert journal == []
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.asyncio
@@ -523,8 +524,8 @@ async def test_no_channel_configured_posts_nothing_and_deletes_nothing(sheet_db)
     async with get_connection(sheet_db) as db:
         await db.execute("DELETE FROM attendance_division_config")
         await db.execute(
-            "INSERT INTO attendance_division_config (division_id, attendance_message_id) "
-            "VALUES (7, '4242')"
+            "INSERT INTO attendance_division_config (division_id, attendance_message_ids) "
+            "VALUES (7, '[4242]')"
         )
         await db.commit()
 
@@ -814,7 +815,7 @@ async def test_a_name_read_that_fails_stops_the_sheet_for_retry(sheet_db, images
         )
 
     assert not [entry for entry in journal if entry.startswith(("send:", "delete:"))], journal
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.parametrize(
@@ -951,9 +952,9 @@ async def test_the_opening_sheet_takes_the_live_slot(sheet_db):
         )
 
     assert posted.takes_slot is True
-    assert posted.previous == "4242"
+    assert posted.previous == [4242]
     assert not [entry for entry in journal if entry.startswith("delete:")]
-    assert await _stored_message_id(sheet_db) == "4242"
+    assert await _stored_message_id(sheet_db) == "[4242]"
 
 
 @pytest.mark.asyncio
@@ -970,7 +971,7 @@ async def test_the_final_sheet_stands_beside_the_last_rounds(sheet_db):
             occasion=_occasion("SEASON_FINAL"),
         )
 
-    assert await _stored_message_id(sheet_db) == "4242", "the slot must be left as it was"
+    assert await _stored_message_id(sheet_db) == "[4242]", "the slot must be left as it was"
     assert not [entry for entry in journal if entry.startswith("delete:")]
     assert [entry for entry in journal if entry.startswith("send:")]
 

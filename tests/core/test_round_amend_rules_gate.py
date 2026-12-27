@@ -7,6 +7,7 @@ decides correctly and is never consulted is the failure this file is here to cat
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -430,8 +431,8 @@ async def _called(path: str, *, notified: bool = False) -> None:
     async with get_connection(path) as db:
         await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-            "posted_at, last_notice_msg_id) VALUES (1, 1, '7001', '77', ?, ?)",
-            (datetime.now(timezone.utc).isoformat(), "7002" if notified else None),
+            "posted_at, last_notice_msg_ids) VALUES (1, 1, '7001', '77', ?, ?)",
+            (datetime.now(timezone.utc).isoformat(), json.dumps([7002]) if notified else None),
         )
         await db.commit()
 

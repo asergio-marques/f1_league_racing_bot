@@ -354,11 +354,13 @@ def closing_steps(
         mentions = discord.AllowedMentions(
             everyone=False, roles=False, users=[discord.Object(id=int(ctx.step_payload["user_id"]))]
         )
-        await post(
+        # The notice quotes a manager's reason, so it can run to several messages [ARC-PST-022].
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        message_ids = await post(
             channel, str(ctx.step_payload["notice"]), mentions=mentions,
             refused=f"the closing notice could not be posted in channel {channel.id}",
         )
-        return StepResult(result={})
+        return StepResult(result={"new": message_ids, "channel_id": channel.id})
 
     def _hold(ctx: StepContext, channel: discord.TextChannel | None) -> dict[str, Any]:
         """A season's end's closing: the driver's timers away, the channel's deletion armed. Gives
@@ -725,7 +727,7 @@ def window_close_steps(
         found = None if guild is None or channel_id is None else guild.get_channel(int(channel_id))
         if not isinstance(found, discord.TextChannel):
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
-        message_id = await post_standing_message(
+        [message_id] = await post_standing_message(
             found, CLOSED_NOTICE, mentions=discord.AllowedMentions.none(),
             refused=f"the closed notice could not be posted in channel {found.id}",
         )

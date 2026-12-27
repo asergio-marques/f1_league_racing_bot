@@ -579,16 +579,17 @@ posted (`job_waiting` on `POST_CLOSED`, stopped included), when no button goes u
 so in its result (`HELD_BACK`), as the specification has it [SGN-SET-033]; the old
 message is not taken down, since a move while a window is open is allowed only once the old channel
 is gone from the server, and the message with it; a fault in it leaves the channel saved and the
-reply says what was not posted, the parts already up taken down first (`standing_posts.remove_kept`)
-so that a half-posted message is never left to answer for the window, and where Discord refuses that
-too the reply names the parts left standing (`_post_information`'s docstring, `channel_setting`).
-Where signups are closed and a closed notice stands in another channel, two more steps follow:
-`CARRY_CLOSED` posts it in the new channel, keeping the new message and channel as the notice's
-record, and `DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a
-message or channel already gone counting as done. A failure of either step, refused or not, is named
-once in the reply and recorded as a failure line, the channel staying saved and the lane going on: a
-refused post leaves the old notice standing for the next opening (none, where its channel is gone),
-and a refused delete names the old message with its link (`channel_setting`'s module docstring;
+reply says what was not posted. The handler has by then taken down the parts already up
+[ARC-PST-022], and the step tries once more, through `standing_posts.remove_kept`, any it could not,
+so that a half-posted message is not left to answer for the window; where that fails too, the reply
+names the parts still standing (`_post_information`'s docstring, `channel_setting`). Where signups
+are closed and a closed notice stands in another channel, two more steps follow: `CARRY_CLOSED`
+posts it in the new channel, keeping the new message and channel as the notice's record, and
+`DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a message or
+channel already gone counting as done. A failure of either step, refused or not, is named once in
+the reply and recorded as a failure line, the channel staying saved and the lane going on: a refused
+post leaves the old notice standing for the next opening (none, where its channel is gone), and a
+refused delete names the old message with its link (`channel_setting`'s module docstring;
 [SGN-SET-021, SGN-SET-024, SGN-SET-034]). Pinned by
 `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`,
 `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old`,
@@ -636,11 +637,12 @@ leave):
 | `lapse`, `post_panel` | `signup.correction.lapse` | a correction nobody can choose, or no panel | `test_the_lapse_itself_cannot_be_discarded`, `test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse` |
 
 **What they post is bounded by construction** [ARC-PST-016]. The review panel runs as long as the
-driver's answers do, so `post_review_panel` divides it through `chunk_message` into messages Discord
-takes, the buttons on the last; a try Discord refuses part-way keeps the ids of the parts sent, for
-the next try to remove before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
-`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes those
-parts on a best effort and completes, so the undiscardable job never sticks
+driver's answers do, so the bot-owned channel handler divides it into messages Discord takes
+[ARC-PST-020], the buttons on the last; where Discord refuses one, those already sent come down at
+once [ARC-PST-022], and the job keeps only what could not be deleted, for the next try to remove
+before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
+`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes any
+still standing on a best effort and completes, so the undiscardable job never sticks
 (`test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears`). A refusal quotes at most
 `_QUOTED_AT_MOST` characters of what the driver typed
 (`test_a_long_wrong_answer_is_refused_in_one_message`).
@@ -738,9 +740,9 @@ job.
 
 | Post | Kind | Channel | Handler | Found again by |
 |---|---|---|---|---|
-| the information message with its Sign Up button | standing post | the signup channel | `post_standing_parts`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
+| the information message with its Sign Up button | standing post | the signup channel | `post_standing_message`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
-| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
+| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a message of a failed post that could not be taken down is kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
 **A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
@@ -785,20 +787,20 @@ case of a row just taken over; a press carrying no id for a side is not judged o
 mention inside an embed, so the message is text, as the signup specification
 has it [SGN-WIN-027], and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
 and Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
-outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`) and
-puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses after
-others went up raises `StepFailedOnDiscord` with their ids in its `result`, which the job keeps, so
-the next try takes them down through `remove_kept` before it posts again; the specification's rule
-for a discard follows from the same kept result. Every close plans one `delete_button` job, which
-takes every part down from the channel they were posted in (`delete_standing_parts`, one bulk
-request where Discord allows). *Rejected:* the embed with only the ping moved to a line of message
-text above it, which holds a longer text in one message but keeps the Embed Links need. Whether the
-bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
-`channel_uses`), so that the commands and checks the specification names [SGN-SET-019]
-refuse a role that would be shown and not pinged. The need carries the second way out every refusal
-for it offers, `/signup open`'s included, so that core words only what it is handed and the way out
-is worded once; where another permission is missing beside it, the refusal offers it for its own
-permission alone (`other_ways_out`), since it answers nothing else.
+outruns, so signup hands the standing-post handler the message's blocks and the handler divides
+between them [ARC-PST-020], the Sign Up button on the last message, where a driver's eye ends. A
+message Discord refuses after others went up takes those down at once [ARC-PST-022]; the job keeps
+only what Discord would not delete, which its next try removes through `remove_kept` before it posts
+again, and which the specification's rule for a discard names. Every close plans one `delete_button`
+job, which takes every part down from the channel they were posted in (`delete_standing_parts`, one
+bulk request where Discord allows). *Rejected:* the embed with only the ping moved to a line of
+message text above it, which holds a longer text in one message but keeps the Embed Links need.
+Whether the bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
+`channel_uses`), so that the commands and checks the specification names [SGN-SET-019] refuse a role
+that would be shown and not pinged. The need carries the second way out every refusal for it offers,
+`/signup open`'s included, so that core words only what it is handed and the way out is worded once;
+where another permission is missing beside it, the refusal offers it for its own permission alone
+(`other_ways_out`), since it answers nothing else.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up

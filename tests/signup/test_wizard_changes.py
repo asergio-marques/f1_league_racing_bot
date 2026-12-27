@@ -2541,3 +2541,97 @@ async def test_a_withdrawal_asked_behind_an_expiry_that_proves_not_due_goes_thro
     assert len(_told(league)) == 1
     assert _expired(league) == []
     assert await _signup_audits(league) == ["SIGNUP_WITHDRAW"]
+
+
+async def test_a_long_welcome_left_part_posted_is_removed_before_it_is_posted_again(
+    tmp_path, monkeypatch,
+):
+    """Kevin presses Sign Up, and the welcome with its first question runs to more than one
+    message. Discord takes its first, refuses the second and will not delete the first: the queue
+    stops at `post_welcome`. Once Discord answers again, Retry deletes the message left standing
+    before it posts the welcome, so the welcome stands once."""
+    from leaguebot.signup.services.wizard_service import WizardService
+
+    question = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    monkeypatch.setattr(
+        WizardService, "_prompt_for_state", staticmethod(lambda *_a, **_k: question))
+    league = await _league(tmp_path)
+    create = league.guild.create_text_channel.side_effect
+    made: list[Any] = []
+
+    async def _create(*args: Any, **kwargs: Any) -> Any:
+        held = await create(*args, **kwargs)
+        held.fail_when = lambda content, _kwargs: "Item 039" in content
+        held.message_delete_fails = http_error(text="Discord is down")
+        made.append(held)
+        return held
+
+    league.guild.create_text_channel.side_effect = _create
+
+    await _press_sign_up(league)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_welcome"
+    [held] = made
+    assert [m for m in held.messages.values() if "Item 000" in m.content]
+
+    held.fail_when = None
+    held.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len([m for m in held.messages.values() if "Item 000" in m.content]) == 1
+    assert len([m for m in held.messages.values() if "Item 039" in m.content]) == 1
+
+
+async def test_a_long_welcome_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """Kevin presses Sign Up, and the welcome with its first question runs to more than one
+    message. It is posted whole, saving that it was posted fails once, as a fault of the database
+    would, and the queue stops at `post_welcome`. Retried, the messages of the first try are
+    deleted before the welcome is posted again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.signup.services.wizard_service import WizardService
+
+    question = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    monkeypatch.setattr(
+        WizardService, "_prompt_for_state", staticmethod(lambda *_a, **_k: question))
+    league = await _league(tmp_path)
+    create = league.guild.create_text_channel.side_effect
+    made: list[Any] = []
+
+    async def _create(*args: Any, **kwargs: Any) -> Any:
+        made.append(await create(*args, **kwargs))
+        return made[-1]
+
+    league.guild.create_text_channel.side_effect = _create
+    queue = league.bot.change_queue
+    change_type = queue._type("signup.start")
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "post_welcome": dataclasses.replace(
+            change_type.steps["post_welcome"], record=_record_fails_once,
+        ),
+    }))
+
+    await _press_sign_up(league)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_welcome"
+    [held] = made
+    assert len([m for m in held.messages.values() if "Item" in m.content]) > 1
+
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len([m for m in held.messages.values() if "Item 000" in m.content]) == 1
+    assert len([m for m in held.messages.values() if "Item 039" in m.content]) == 1

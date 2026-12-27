@@ -559,28 +559,19 @@ class SeasonCog(commands.Cog):
         )
         roleless = {t["name"] for t in teams_with_roles if not t["role_id"] and not t["is_reserve"]}
 
-        # ── Send one message per subsection ─────────────────────
+        # ── One post per subsection ─────────────────────────────
         #
         # In the order a manager reads them: the season and what is switched on,
         # then each module's own configuration, then the image outputs. A subsection
         # holding nothing is not sent at all — a module that is off has no
         # configuration to review, and an empty heading is only noise.
         #
-        # Still chunked underneath. The image subsection alone can carry nine
-        # outputs, each with its cause and its remedy, and pass the 2000-character
-        # limit on its own; an over-long send loses the message, not merely its tail. The
-        # image subsection is divided between its outputs, never between an output and the
-        # reasons indented beneath it, so it is chunked in records mode.
-        blocks = (
-            (header_lines, False),
-            *[(section.lines, False) for section in sections],
-            (image_lines, True),
-        )
-        for block, by_entry in blocks:
+        # Each is handed over whole: one past Discord's limit (the image subsection alone can
+        # be) is divided by the posting handler, an output staying with the reasons beneath it.
+        for block in (header_lines, *[section.lines for section in sections], image_lines):
             body = "\n".join(block).strip()
-            if not body:
-                continue
-            report.extend(chunk_message(body, records=by_entry))
+            if body:
+                report.append(body)
 
         # ── Per-division blocks (4 messages each) ────────────────
         # The rounds are read once here, and the review's calendars are made from them.
@@ -736,11 +727,11 @@ class SeasonCog(commands.Cog):
             division_channel_faults_read=self.bot.division_channel_faults_read,
         )
         if unsettled:
-            report.extend(chunk_message(
+            report.append(
                 "\u26a0\ufe0f **Unsettled signups** — each is to be placed with "
                 "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
                 + "\n".join(f"- {line}" for line in unsettled)
-            ))
+            )
         # No season-wide report of rounds already inside a configured window: naming every
         # round against every window it had missed runs to sixty lines where two would do,
         # and past Discord's 2000-character limit for a season built wholly in the past,
@@ -863,9 +854,7 @@ class SeasonCog(commands.Cog):
         report: list[str] = []
         pictures: list[dict[str, Any]] = []
         placements = await self.bot.placement_service.uncommitted_placements(season.id)
-        report.extend(chunk_message(
-            f"**Placements Review (Season #{season.season_number}) — mid-season**"
-        ))
+        report.append(f"**Placements Review (Season #{season.season_number}) — mid-season**")
 
         divisions = [
             division
@@ -901,7 +890,7 @@ class SeasonCog(commands.Cog):
                     "after_sections": len(report),
                 })
             else:
-                report.extend(chunk_message("\n".join(block)))
+                report.append("\n".join(block))
 
         lines: list[str] = []
         if placements:
@@ -915,7 +904,7 @@ class SeasonCog(commands.Cog):
         else:
             lines.append("*No new placement to confirm.*")
         lines.append("")
-        report.extend(chunk_message("\n".join(lines)))
+        report.append("\n".join(lines))
 
         unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
@@ -926,11 +915,11 @@ class SeasonCog(commands.Cog):
             self.bot.module_service, self.bot.image_drawing
         )
         if unsettled:
-            report.extend(chunk_message(
+            report.append(
                 "⚠️ **Unsettled signups** — each is to be placed with "
                 "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
                 + "\n".join(f"- {line}" for line in unsettled)
-            ))
+            )
             await poster.reply(
                 "⛔ **Every signup must be settled before placements are confirmed.** "
                 f"{len(unsettled)} signup(s) are not, each named in the review above. "
@@ -1042,30 +1031,23 @@ class SeasonCog(commands.Cog):
             lines.append(f"  {team['full_name']} — `{team['name']}` → {role}")
         lines.append("")
 
-        # The image subsection is divided between its entries, never between an output and the
-        # reasons indented beneath it, so it is chunked in records mode (as in the placements
-        # review); the others are divided by line.
-        section_lines: list[tuple[list[str], bool]] = [
-            (lines, False),
-            *[(section.lines, False) for section in sections],
-        ]
+        section_lines: list[list[str]] = [lines, *[section.lines for section in sections]]
         images_on = await module.is_enabled("images")
-        section_lines.append((await self._build_image_review_section(images_on), True))
+        section_lines.append(await self._build_image_review_section(images_on))
         report: list[str] = []
-        for block, by_entry in section_lines:
+        for block in section_lines:
             body = "\n".join(block).strip()
-            if not body:
-                continue
-            report.extend(chunk_message(body, records=by_entry))
+            if body:
+                report.append(body)
 
         faults = await self.bot.configuration_faults(season.id, interaction.guild)
         if faults:
             body = "\n".join(f"- {fault}" for fault in faults)
-            report.extend(chunk_message(
+            report.append(
                 "⛔ **The configuration cannot be confirmed yet.**\n"
                 f"{body}\n"
                 "Put these right, then run `/season config-review` again."
-            ))
+            )
         await self._ask_review(
             interaction, "/season config-review", season.id, report, [],
             offered=not faults, view="configuration",

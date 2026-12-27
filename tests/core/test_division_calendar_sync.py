@@ -81,7 +81,7 @@ def _season(stage: SeasonStage = SeasonStage.ONGOING, *, season_number: int = 7)
 
 def _division(*, name="Pro", calendar=700):
     return SimpleNamespace(id=11, name=name, tier=1, calendar_channel_id=calendar,
-                           calendar_message_id=None, calendar_message_channel_id=None)
+                           calendar_message_ids=None, calendar_message_channel_id=None)
 
 
 _UNSET = object()
@@ -142,7 +142,7 @@ def _interaction():
 
 def _posting(*, problem=None, image=False, notices=()):
     return CalendarPosting(
-        division_id=11, posted_as_image=image, message_id=None if problem else 9001,
+        division_id=11, posted_as_image=image, message_ids=[] if problem else [9001],
         problem=problem, notices=list(notices),
     )
 

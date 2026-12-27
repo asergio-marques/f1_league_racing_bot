@@ -375,7 +375,7 @@ async def test_no_calendar_is_posted_where_none_stood(tmp_path):
     """Pro's calendar was never posted. Round 3 ends cancelled when the admin types CANCELLED for
     its race, and no calendar is posted (core specification [COR-CAL-011])."""
     league = await _league(tmp_path)
-    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
 
     await _cancel_the_race(league)
     await run_queue(league.bot)

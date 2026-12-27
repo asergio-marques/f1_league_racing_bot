@@ -85,13 +85,13 @@ async def _seed_league(db) -> None:
 
 
 async def _core_messages(db) -> frozenset[int]:
-    """Core's: the hub panel, each division's lineup and calendar (division 3 has posted
-    neither), a review prompt and the reports beneath it, and the stop notices. A stopped job's
+    """Core's: the hub panel, each division's lineup and calendar, the calendar of division 1
+    standing in two messages (division 3 has posted neither), a review prompt and the reports beneath it, and the stop notices. A stopped job's
     notice is held; a cleared job's is a stale record, not held."""
     await db.execute("INSERT INTO server_configs (id, hub_message_id) VALUES (1, 1001)")
-    for division_id, lineup, calendar in ((1, 1011, 1012), (2, 1021, 1022)):
+    for division_id, lineup, calendar in ((1, 1011, "[1012, 1013]"), (2, 1021, "[1022]")):
         await db.execute(
-            "UPDATE divisions SET lineup_message_id = ?, calendar_message_id = ? WHERE id = ?",
+            "UPDATE divisions SET lineup_message_id = ?, calendar_message_ids = ? WHERE id = ?",
             (lineup, calendar, division_id),
         )
     await db.execute(
@@ -115,7 +115,7 @@ async def _core_messages(db) -> frozenset[int]:
             "VALUES (?, 0, 'post', ?, 1, ?, 'refused', ?, 500)",
             (change_id, done_at, _POSTED_AT, notice),
         )
-    return frozenset({1001, 1011, 1012, 1021, 1022, 1031, 1032, 1033, 1041})
+    return frozenset({1001, 1011, 1012, 1013, 1021, 1022, 1031, 1032, 1033, 1041})
 
 
 async def _weather_messages(db) -> frozenset[int]:
@@ -206,19 +206,21 @@ async def _results_messages(db) -> frozenset[int]:
 
 async def _attendance_messages(db) -> frozenset[int]:
     """Attendance's: each round's check-in call, with the last notice and the distribution
-    posted beneath it where there were any, and each division's attendance sheet. The ids it
-    keeps as text are held as ids all the same."""
+    posted beneath it where there were any, and each division's attendance sheet. Round 1's two
+    notices and division 1's sheet each stand in two messages. The ids it keeps as text are held as
+    ids all the same."""
     await db.execute(
         "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES "
-        "(1, 1, '4001', '850', ?, '4002', '4003'), (2, 2, '4011', '851', ?, NULL, NULL)",
+        "posted_at, last_notice_msg_ids, distribution_msg_ids) VALUES "
+        "(1, 1, '4001', '850', ?, '[4002, 4004]', '[4003, 4005]'), (2, 2, '4011', '851', ?, NULL, NULL)",
         (_POSTED_AT, _POSTED_AT),
     )
     await db.execute(
         "INSERT INTO attendance_division_config (division_id, attendance_channel_id, "
-        "attendance_message_id) VALUES (1, '852', '4021'), (2, '853', '4031'), (3, '854', NULL)"
+        "attendance_message_ids) VALUES (1, '852', '[4021, 4022]'), (2, '853', '[4031]'), "
+        "(3, '854', NULL)"
     )
-    return frozenset({4001, 4002, 4003, 4011, 4021, 4031})
+    return frozenset({4001, 4002, 4003, 4004, 4005, 4011, 4021, 4022, 4031})
 
 
 async def _signup_messages(db) -> frozenset[int]:
@@ -290,7 +292,7 @@ async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
 _MESSAGE_COLUMNS = {
     ("server_configs", "hub_message_id"): "core",
     ("divisions", "lineup_message_id"): "core",
-    ("divisions", "calendar_message_id"): "core",
+    ("divisions", "calendar_message_ids"): "core",
     ("season_review_prompts", "message_id"): "core",
     ("season_review_prompts", "report_message_ids"): "core",
     ("queued_change_steps", "notice_message_id"): "core",
@@ -323,9 +325,9 @@ _MESSAGE_COLUMNS = {
     ("round_amend_channels", "superseded_announcements"): "results",
     ("review_lock_warnings", "message_id"): "results",
     ("rsvp_embed_messages", "message_id"): "attendance",
-    ("rsvp_embed_messages", "last_notice_msg_id"): "attendance",
-    ("rsvp_embed_messages", "distribution_msg_id"): "attendance",
-    ("attendance_division_config", "attendance_message_id"): "attendance",
+    ("rsvp_embed_messages", "last_notice_msg_ids"): "attendance",
+    ("rsvp_embed_messages", "distribution_msg_ids"): "attendance",
+    ("attendance_division_config", "attendance_message_ids"): "attendance",
     ("signup_module_config", "signup_button_message_id"): "signup",
     ("signup_module_config", "signup_button_message_ids"): "signup",
     ("signup_module_config", "signup_closed_message_id"): "signup",

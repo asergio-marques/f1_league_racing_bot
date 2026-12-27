@@ -67,6 +67,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
 from leaguebot.core.services.drivers.driver_names import read_nationality_collected
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -494,7 +495,8 @@ def start_change(
         async with get_connection(ctx.db_path) as db:
             track_map = await track_service.get_track_name_map(db)
         greeted = f"**{fake}**" if fake is not None else f"<@{user_id}>"
-        await post(
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        message_ids = await post(
             found,
             f"Welcome to the signup wizard, {greeted}!\n"
             + WizardService._prompt_for_state(
@@ -515,7 +517,7 @@ def start_change(
         started = f"{ctx.named} | Signup | Started"
         if fake is not None:
             started += f"\n  driver: {fake}"
-        return StepResult(result={}, lines=(started,))
+        return StepResult(result={"new": message_ids, "channel_id": found.id}, lines=(started,))
 
     async def describe_delete(_ctx: StepContext) -> str:
         return "deleting the channel of the driver's earlier signup"

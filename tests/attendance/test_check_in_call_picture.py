@@ -357,7 +357,7 @@ async def _deadline_league(tmp_path: Any, monkeypatch: Any) -> tuple[SeasonLeagu
     await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
                        when.astimezone(timezone.utc).isoformat(), ROUND_3)
     del league.channel(CHECK_IN).messages[CALL_MESSAGES[2]]
-    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_id = NULL "
+    await league.write("UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL "
                        "WHERE round_id = ?", ROUND_3)
     return league, _drawing(league, tmp_path, monkeypatch)
 
@@ -665,7 +665,7 @@ async def test_a_restyle_that_redraws_only_check_in_pictures_does_not_say_calend
         from tests.support import saves
 
         await saves.set_aspect(league.db_path, "calendar", True)
-        await league.write("UPDATE divisions SET calendar_message_id = NULL")
+        await league.write("UPDATE divisions SET calendar_message_ids = NULL")
 
     asked = await _restyle(league)
     await run_queue(league.bot)

@@ -94,7 +94,7 @@ class ClassificationOccasion(Enum):
         """Whether this posting claims the attendance sheet's one live message id.
 
         Attendance keeps exactly one sheet per division, in
-        ``attendance_division_config.attendance_message_id``, each posting replacing the last.
+        ``attendance_division_config.attendance_message_ids``, each posting replacing the last.
         The opening sheet claims that slot: round one then replaces it in the ordinary way, and
         the division is never left holding a stale opening sheet beside a live one.
 

@@ -36,6 +36,7 @@ from the unix seconds the bot supplies, and that number is the only part the bot
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
@@ -236,10 +237,10 @@ def _logged(bot: MagicMock) -> str:
 async def _recorded_notice(db_path: str) -> str | None:
     async with get_connection(db_path) as db:
         cursor = await db.execute(
-            "SELECT last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?",
+            "SELECT last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?",
             (ROUND_ID,),
         )
-        return (await cursor.fetchone())["last_notice_msg_id"]
+        return (await cursor.fetchone())["last_notice_msg_ids"]
 
 
 # ---------------------------------------------------------------------------
@@ -494,7 +495,7 @@ async def test_the_posted_notice_is_recorded_for_the_cleanup(tmp_path):
     await _ask(bot)
 
     [posted] = _sent(bot)
-    assert await _recorded_notice(db_path) == str(posted)
+    assert await _recorded_notice(db_path) == json.dumps([posted])
 
 
 # ---------------------------------------------------------------------------

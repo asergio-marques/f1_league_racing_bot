@@ -166,19 +166,19 @@ because the framework and core each hold too many services for a flat folder to 
 framework's are `queue/` (the change queue, its types and records, the stop view, the typed turns,
 the setting change, the audit writers, the standstill), `posting/` (the four handlers for each kind
 of post, the log writer among them, the retry queue, the standing posts, the channel notice, the
-delete of several messages of one channel), `switches/` (the module service, which holds the keyed
-hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the start-up
-sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
-`cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
-the arming of a round's timed work through the framework's scheduler), `drivers/` (drivers, teams,
-placements, the lineup and the changes to them), `settings/` (which answers the framework's
-questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
-state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
-drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
-output's switch to a picture runs on the channels it posts to, and the redraw of the pictures
-already standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind:
-every check reads a file's kind from the first folder below its part or the framework, so
-`core/services/seasons/season_service.py` is a service of core.
+delete of several messages of one channel, the posting of a long text as several), `switches/` (the
+module service, which holds the keyed hook the modules' switch readers sign up on) and `jobs/` (the
+scheduler's timers and the start-up sweep). Core's are `seasons/` (with the readers of a season's
+confirmation and review), `cancellations/`, `rounds/` (divisions, rounds and their amendments,
+tracks, the calendar post, and the arming of a round's timed work through the framework's
+scheduler), `drivers/` (drivers, teams, placements, the lineup and the changes to them), `settings/`
+(which answers the framework's questions of the league), `test_mode/`, `upkeep/` (backup, pack,
+factory reset and the in-memory state) and `modules/` (the hub and its About option, and what core
+asks of the modules, such as the drawing protocol and the check a switch-on runs on the channels its
+module kept, and the one an output's switch to a picture runs on the channels it posts to, and the
+redraw of the pictures already standing that a restyle of their dates asks, `dated_pictures.py`). A
+folder is not a kind: every check reads a file's kind from the first folder below its part or the
+framework, so `core/services/seasons/season_service.py` is a service of core.
 
 *Rejected:* keeping the services flat, where unrelated topics lie side by side in one folder too
 long to read.
@@ -987,10 +987,11 @@ a conversation's own channel, which the ending takes down. The design accepts al
 is a conversation's post, which no rule of replacement covers. A `record` that raises is not a stop
 of the bot: its save is rolled back, its lane stops at the job like any failure, and what the step
 returned is kept on the job (`StepContext.kept`, which a step's next try reads, and which the first
-try finds empty), so the next try removes the copy already sent before it posts again. A post of
-several messages that fails part-way keeps the ids already sent the same way. Scanning the channel
-to spot such a copy is not done: `steward_module.md` §7 rejects scanning a channel as guesswork, and
-that reasoning carries over.
+try finds empty), so the next try removes the copy already sent before it posts again. Where one
+message of a post of several fails, those already sent are taken down at once [ARC-PST-022], and
+only one that could not be deleted is kept on the job, for the next try to remove. Scanning the
+channel to spot a copy left behind is not done: `steward_module.md` §7 rejects scanning a channel
+as guesswork, and that reasoning carries over.
 
 Every part answers `held_messages_read` so that the test-mode purge leaves the post (the core
 specification's [COR-PRG-003]). A guard test holds every column whose name records a message id to a
@@ -1938,10 +1939,20 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
   *Held by:* in part: `test_architecture_rules.py::test_posts_go_through_the_output_handlers`, for a
   handler, not for which.
   - [ARC-PST-002] A handler shall send, edit or delete and nothing else, and raise what Discord
-    raises. The log writer alone contains its failures.
+    raises. A text too long for one message is several sends and edits, and a post that fails
+    part-way the deletes of what it sent. The log writer alone contains its failures.
     *Held by:* `test_notice_handler.py::test_a_notice_handler_raises_what_discord_raises`,
     `test_owned_channel_handler.py::test_the_owned_channel_handler_raises_what_discord_raises`,
     `test_standing_post_handler.py::test_delete_standing_deletes_and_raises_what_discord_raises`.
+- [ARC-PST-020] A post's text shall be divided for Discord's limit by its handler alone.
+  *Held by:* `test_architecture_rules.py::test_no_post_s_text_is_divided_outside_the_handlers`.
+- [ARC-PST-021] A handler shall give back every message of a post.
+  *Held by:*
+  `test_long_posts.py::test_a_long_text_is_posted_as_several_and_every_message_is_given_back`.
+- [ARC-PST-022] A post that fails part-way shall be taken down before it is tried again.
+  *Held by:*
+  `test_long_posts.py::test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
+  `test_long_posts.py::test_an_edit_that_fails_after_its_extra_messages_takes_them_down`.
 
 The posts the bot makes fall into four kinds, and each kind has its own ways of failing and of being
 changed later:
@@ -1953,31 +1964,47 @@ changed later:
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception [ARC-CHG-021] states |
 
-The code that makes a post still builds its own text, pictures and buttons, and saves the message id
-it is handed back. The caller of the notice, standing-post and bot-owned channel handlers states who
-the post may mention (a required argument, so that no post leaves it to Discord's default), and the
-handler hands back the message or its id and, when asked, edits or deletes a message, deletes
-several of one channel in one request, or deletes a bot-owned channel whole. A `NotFound` is raised
-with the rest, so that the queue's own handling of a message already gone, and a caller's reason of
-its own wrapped in `StepFailedOnDiscord`, work as they would for a call made directly. The log
-writer switches a line's mentions off itself and splits a long one. Whatever keeps the log channel
-from taking a line, it is kept: a line posted on its own (`post_log`) is put on the retry queue
-where it cannot be posted, its channel gone, refused or no text channel included, and a line a
-change saves is on that queue before it is sent [ARC-CHG-037]. A waiting line is delivered to the
-log channel as it is when it is tried, so that a channel set again after the old was deleted takes
-the lines that waited for it. The two kinds [ARC-PST-012] excepts go to the host's log where they
-cannot be posted: were the retry worker's own lines queued, a row stuck while the channel is
-unreachable would queue a warning about itself on every try. The stop notice is posted again its own
-way. `send_log_text`, the retry's own send, raises what Discord raises to the retry worker, which
-counts it. Retrying is the change queue's, except for log lines. Each handler is a service in the
-framework, in a file of its own:
+The code that makes a post still builds its own text, pictures and buttons, and saves the message
+ids it is handed back. It hands its text over whole, as one string or as the pieces of one, each a
+passage that stays together: the handler divides it, through `messages_of` (`utils/messages.py`), as
+the core specification's [COR-CHN-031] has it. The caller of the notice, standing-post and bot-owned
+channel handlers states who the post may mention (a required argument, so that no post leaves it to
+Discord's default), and the handler hands back every message posted, or its id, and, when asked,
+edits or deletes a post, deletes several messages of one channel in one request, or deletes a
+bot-owned channel whole.
+
+The three handlers post a long text the same way, through
+`framework/services/posting/long_posts.py`. It never calls Discord: each handler hands it its own
+send, edit and delete of one message, so the handlers stay the only ways to post. The messages go
+in order, the buttons, the picture and the embed on the last, and each notifies only those it
+names whom the post may notify. Where one fails, those already sent are deleted at once, what
+Discord raised is raised, and a message that cannot be deleted is noted on it for the queue to
+keep, as the core specification's [COR-CHN-032] asks. An edit posts any extra messages first,
+then edits, and gives back the messages that now stand and those no longer needed, which its
+caller deletes in the job after [ARC-CHG-020]. *Rejected:* each module dividing its own text,
+which a module has only to forget once for its post to stop the queue where no retry succeeds.
+*Rejected:* `long_posts` calling Discord itself, a fifth way to post. *Rejected:* leaving the
+messages sent until the next try, which leaves half a post standing for as long as the queue is
+stopped. A `NotFound` is raised with the rest, so that the queue's own handling of a message already
+gone, and a caller's reason of its own wrapped in `StepFailedOnDiscord`, work as they would for a
+call made directly. The log writer switches a line's mentions off itself and splits a long one.
+Whatever keeps the log channel from taking a line, it is kept: a line posted on its own (`post_log`)
+is put on the retry queue where it cannot be posted, its channel gone, refused or no text channel
+included, and a line a change saves is on that queue before it is sent [ARC-CHG-037]. A waiting line
+is delivered to the log channel as it is when it is tried, so that a channel set again after the old
+was deleted takes the lines that waited for it. The two kinds [ARC-PST-012] excepts go to the host's
+log where they cannot be posted: were the retry worker's own lines queued, a row stuck while the
+channel is unreachable would queue a warning about itself on every try. The stop notice is posted
+again its own way. `send_log_text`, the retry's own send, raises what Discord raises to the retry
+worker, which counts it. Retrying is the change queue's, except for log lines. Each handler is a
+service in the framework, in a file of its own:
 
 | Handler | File | Its functions |
 |---|---|---|
 | Log writer | `framework/services/posting/output_router.py` | the router, and `send_log_text`, which divides a line and sends it mentioning nobody, for the retry of a late one |
-| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
+| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, which changes one message's embed, buttons and attachments, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
 | Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing`, `delete_standing` and `delete_standings`, which deletes several messages of one channel in one request |
-| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
+| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `set_owned_buttons`, which changes one message's buttons alone, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
 
 Every function of the three handlers runs in the jobs of a change, so a post off the queue cannot go
 through one.
@@ -2078,8 +2105,8 @@ The four kinds excepted, each with its reason:
 
 Every post keeps three things, whichever handler sends it:
 
-- **Its message id.** The owning module saves the id the handler hands back in the posting step, and
-  asks the handler to delete the message it replaces in the step after, so each table keeps one
+- **Its message ids.** The owning module saves every id the handler hands back in the posting step,
+  and asks the handler to delete the messages it replaces in the step after, so each table keeps one
   writer. A message nobody recorded can never be found again, to be edited or deleted. Its channel
   is kept with it, since the channel a post belongs to can move before the post is next edited,
   replaced or deleted, and a message looked for in another channel is not found there. The schema is
@@ -2150,11 +2177,11 @@ channel cannot take.
 change queue, as two mechanisms for one job.
 
 A post that cannot be dropped and cannot be made stops its lane for good, so the text of one is
-bounded before it is posted: text built from what a member typed or a league configured is divided
-through `chunk_message`, the parts posted one after another, or limited where the quoted part is
-accepted at a length (a wrong answer quoted back in a refusal). A text nothing bounds, such as a
-panel of a league's own long configuration posted as one message, is a fault waiting for the league
-that writes it.
+bounded before it is posted: text built from what a member typed or a league configured goes
+through a handler, which posts it as as many messages as it needs [ARC-PST-020], or is limited
+where the quoted part is accepted at a length (a wrong answer quoted back in a refusal). A text
+nothing bounds, such as a league's own long configuration set into an embed, is a fault waiting for
+the league that writes it.
 
 The remedy for a post whose channel has gone is to set another, so a job that read its channel as it
 was asked would fail at every try after it.
@@ -2255,8 +2282,9 @@ bot hit an internal fault.
   `test_log_lines.py::test_record_abandoned_writes_each_standard_form_and_never_raises`.
 - [ARC-ERR-009] Every line for the log channel shall go through the log writer.
   *Held by:* `test_architecture_rules.py::test_only_the_router_writes_the_log_channel`.
-  - [ARC-ERR-010] Text too long for one message shall be divided by `chunk_message`, a list of
-    records only between its records.
+  - [ARC-ERR-010] A log line or a reply too long for one message shall be divided by
+    `chunk_message`, a list of records only between its records; a post is divided by its handler
+    [ARC-PST-020].
     *Held by:* for the dividing,
     `test_chunk_message.py::test_records_are_divided_only_between_records`.
   - [ARC-ERR-011] Code inside a job shall return its lines (`StepResult`) and never call `post_log`.
@@ -2290,12 +2318,12 @@ a list of records (`records=True`): the text is blocks joined by blank lines, an
 between blocks, so that no record is split across two messages; a block too long for one message is
 divided between its entries, a line with the lines indented beneath it, and only a line too long
 alone is cut at the limit. *Rejected:* dividing an over-long block by line, which can part a line
-from the lines indented beneath it, such as an output from its reasons. A reply or post that lists
-records or sections, such as `/signup unassigned list` or `/images config view`, or the outputs of
-the placements review's and the config review's image section, divides through it. A line that a
-job's work has to report is returned as a line of the job so that the log channel records it once,
-among the job's own lines and with its subject, and a notice or a fault carries the name of what was
-being drawn or done.
+from the lines indented beneath it, such as an output from its reasons. A reply that lists records
+or sections, such as `/signup unassigned list` or `/images config view`, divides through it. A
+post's text is divided by its handler, between its pieces (`messages_of`), on the same building
+blocks [ARC-PST-020]. A line that a job's work has to report is returned as a line of the job so
+that the log channel records it once, among the job's own lines and with its subject, and a notice
+or a fault carries the name of what was being drawn or done.
 
 ### A command's own errors
 
@@ -2632,38 +2660,42 @@ own.
   that opens its connection and one handed it. The log channel's check lists the nine places that
   may name the channel. The posting check passes over the four handler files (`POSTING_ALLOWED`) and
   a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry with no reason or no
-  function; the router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names
-  the two calls that are not posts. The lookup check covers every service and hook `LeagueBot`
-  declares but the change queue and what the bot itself holds; a helper the cogs use may, as a cog
-  does, and so may the bot's handler of an event's error (`on_event_error`), which the builder
-  attaches to the bot as its `on_error`, and the helpers a service calls that are in
-  `LOOKUPS_ALLOWED`. The scan of reads covers core's tables too, and sees tables, not columns, so a
-  module's read of its own columns on a core table is named for good, `READS_OF_OWN_COLUMNS`; a
-  table whose name is spliced into an f-string after `FROM` or `JOIN` cannot be told, so each counts
-  unless its function was read by hand and found to name only its own module's tables,
-  `SPLICED_READS_READ_BY_HAND`, which holds the count exactly, the tuples of table names those
-  functions iterate checked to name their own module's tables alone. The column check reads the
-  entry point and every other module's wiring too, and counts the column's name in any string
-  outside a docstring, in SQL or as a row's key, and each attribute named for it, read or set. The
-  change queue's own default clock is the one reading of the wall clock allowed
-  (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls `report_failure` as a
-  statement directly in its body, or sits directly in the body of a `for` loop, is in a place by its
-  shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place 1, the stated exceptions,
-  place 2's task of its own for each item, place 3's guards around reporting and writing a log line,
-  the fourth place's hand-off across a thread, and the fifth and sixth places' handlers. The check
-  of timer kinds in core counts a weather phase or a check-in timer anywhere in its code, and
-  weather's clean-up or results' submission where it stands as a timer's kind; a docstring is not
-  counted. The job check and the check of cogs handling their own errors are absolute, with no list
-  of breaches left to grow, and the log channel's check holds its nine places for good; every other
-  check lists today's breaches, each under the work that removes it. The check of a save outside a
-  queued change counts each function's `.commit()` and `.executescript()` calls, and a function
-  writing on a handed connection commits nothing and is not counted. It allows for good the
-  migrations run at start-up (`run_migrations` and `_enable_wal`, the journal mode set on the
-  database file itself), the queue's own records, the retry queue for log lines, `/bot pack`, the
-  image module's portrait register, and `backup_service._write_empty_database`, which writes the
-  scheduler's empty file and not the league's. The connection-state check refuses, outside the
-  database code, a SQL function added with `create_function`, an authoriser, an assignment to
-  `row_factory` or `isolation_level`, and a PRAGMA, ATTACH or temporary table
+  function. The dividing check refuses a call of a function that divides a text for Discord's limit
+  (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are answered to a member
+  privately, and a handler given each part of a loop as its text, and passes over the two files that
+  divide a text by design (`DIVIDING_ALLOWED`): the log writer's and `long_posts`. The router is
+  exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names the two calls that are not
+  posts. The lookup check covers every service and hook `LeagueBot` declares but the change queue
+  and what the bot itself holds; a helper the cogs use may, as a cog does, and so may the bot's
+  handler of an event's error (`on_event_error`), which the builder attaches to the bot as its
+  `on_error`, and the helpers a service calls that are in `LOOKUPS_ALLOWED`. The scan of reads
+  covers core's tables too, and sees tables, not columns, so a module's read of its own columns on a
+  core table is named for good, `READS_OF_OWN_COLUMNS`; a table whose name is spliced into an
+  f-string after `FROM` or `JOIN` cannot be told, so each counts unless its function was read by
+  hand and found to name only its own module's tables, `SPLICED_READS_READ_BY_HAND`, which holds the
+  count exactly, the tuples of table names those functions iterate checked to name their own
+  module's tables alone. The column check reads the entry point and every other module's wiring too,
+  and counts the column's name in any string outside a docstring, in SQL or as a row's key, and each
+  attribute named for it, read or set. The change queue's own default clock is the one reading of
+  the wall clock allowed (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls
+  `report_failure` as a statement directly in its body, or sits directly in the body of a `for`
+  loop, is in a place by its shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place
+  1, the stated exceptions, place 2's task of its own for each item, place 3's guards around
+  reporting and writing a log line, the fourth place's hand-off across a thread, and the fifth and
+  sixth places' handlers. The check of timer kinds in core counts a weather phase or a check-in
+  timer anywhere in its code, and weather's clean-up or results' submission where it stands as a
+  timer's kind; a docstring is not counted. The job check, the dividing check and the check of cogs
+  handling their own errors are absolute, with no list of breaches left to grow, and the log
+  channel's check holds its nine places for good; every other check lists today's breaches, each
+  under the work that removes it. The check of a save outside a queued change counts each function's
+  `.commit()` and `.executescript()` calls, and a function writing on a handed connection commits
+  nothing and is not counted. It allows for good the migrations run at start-up (`run_migrations`
+  and `_enable_wal`, the journal mode set on the database file itself), the queue's own records, the
+  retry queue for log lines, `/bot pack`, the image module's portrait register, and
+  `backup_service._write_empty_database`, which writes the scheduler's empty file and not the
+  league's. The connection-state check refuses, outside the database code, a SQL function added with
+  `create_function`, an authoriser, an assignment to `row_factory` or `isolation_level`, and a
+  PRAGMA, ATTACH or temporary table
   (`test_a_lent_connection_carries_only_what_the_database_code_sets`); the few functions that set up
   a connection of their own, opened with `sqlite3.connect` and never lent, are named for good.
 

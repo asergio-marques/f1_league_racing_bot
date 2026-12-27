@@ -51,7 +51,7 @@ async def calendars_restyled(
             "only_if_posted": True,
         })
         for division in await seasons.get_divisions(season.id)
-        if division.status == DivisionStatus.ACTIVE.value and division.calendar_message_id
+        if division.status == DivisionStatus.ACTIVE.value and division.calendar_message_ids
     ]
 
 

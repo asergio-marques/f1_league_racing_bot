@@ -33,7 +33,7 @@ async def test_send_notice_sends_the_text_with_the_mentions_given_and_gives_the_
     with in_a_job():
         sent = await send_notice(channel, "Drawing the graphics…", mentions=mentions)
 
-    assert sent is message
+    assert sent == [message]
     channel.send.assert_awaited_once_with("Drawing the graphics…", allowed_mentions=mentions)
 
 
@@ -66,11 +66,12 @@ async def test_edit_notice_edits_the_message_with_the_mentions_given():
 
     _channel_, message = _channel()
     mentions = discord.AllowedMentions(roles=[MagicMock(id=555)], users=False, everyone=False)
+    embed = discord.Embed(title="Check-in closes soon")
     with in_a_job():
-        result = await edit_notice(message, mentions=mentions, content="Check-in closes soon")
+        result = await edit_notice(message, mentions=mentions, embed=embed)
 
     assert result is None
-    message.edit.assert_awaited_once_with(content="Check-in closes soon", allowed_mentions=mentions)
+    message.edit.assert_awaited_once_with(embed=embed, allowed_mentions=mentions)
 
 
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
@@ -93,7 +94,7 @@ async def test_a_notice_handler_raises_what_discord_raises(error):
         with pytest.raises(type(error)) as sent:
             await send_notice(channel, "Drawing the graphics…", mentions=mentions)
         with pytest.raises(type(error)) as edited:
-            await edit_notice(message, mentions=mentions, content="…")
+            await edit_notice(message, mentions=mentions, view=None)
         with pytest.raises(type(error)) as deleted:
             await delete_notice(message)
         with pytest.raises(type(error)) as deleted_together:
@@ -127,7 +128,7 @@ async def test_a_notice_outside_a_job_is_refused_before_it_is_sent():
     with pytest.raises(PostedOutsideAJob):
         await send_notice(channel, "Drawing the graphics…", mentions=mentions)
     with pytest.raises(PostedOutsideAJob):
-        await edit_notice(message, mentions=mentions, content="…")
+        await edit_notice(message, mentions=mentions, view=None)
     with pytest.raises(PostedOutsideAJob):
         await delete_notice(message)
 

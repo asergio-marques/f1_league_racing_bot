@@ -9,6 +9,8 @@ sanction and its one post is Pro's sheet.
 """
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -37,12 +39,14 @@ from tests.support.change_queue import (
 from tests.support.review_league import channel
 from tests.support.season_league import (
     DIVISIONS,
+    ECHO,
     LIAM,
     PRO,
     ongoing_league,
     profile_id,
     round_id,
     run_attendance_channel_command,
+    seat_many,
 )
 from tests.support.settings_league import unruled
 from tests.support.undecorate import undecorate
@@ -196,17 +200,17 @@ OLD_SHEET_LINK = f"https://discord.test/{SHEET}/{OLD_SHEET}"
 async def _old_sheet_standing(league: Any) -> None:
     """Pro's sheet stands as message 6200, recorded as the division's live sheet."""
     await league.write(
-        "UPDATE attendance_division_config SET attendance_message_id = ? WHERE division_id = ?",
-        str(OLD_SHEET), PRO,
+        "UPDATE attendance_division_config SET attendance_message_ids = ? WHERE division_id = ?",
+        json.dumps([OLD_SHEET]), PRO,
     )
     league.channel(SHEET).seed(OLD_SHEET, "Pro's attendance sheet")
 
 
 async def _sheet_id(league: Any) -> Any:
     [row] = await league.rows(
-        "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?", PRO,
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?", PRO,
     )
-    return row["attendance_message_id"]
+    return row["attendance_message_ids"]
 
 
 async def test_the_new_sheet_is_posted_before_the_old_one_is_deleted_by_a_job(tmp_path):
@@ -230,7 +234,7 @@ async def test_the_new_sheet_is_posted_before_the_old_one_is_deleted_by_a_job(tm
     assert [job["name"] for job in await _sync_jobs(league)
             if job["name"] in ("post_sheet", "delete_replaced")] == ["post_sheet",
                                                                      "delete_replaced"]
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
 
 
 #: The channel Pro's sheet moves to: one the league's server holds and no division uses.
@@ -262,11 +266,61 @@ async def test_a_sheet_is_deleted_from_the_channel_it_was_posted_in_after_the_ch
     assert _sheet_events(league) == [("delete", OLD_SHEET)]
     assert OLD_SHEET not in league.channel(SHEET).messages
     [row] = await league.rows(
-        "SELECT attendance_message_id, attendance_message_channel_id "
+        "SELECT attendance_message_ids, attendance_message_channel_id "
         "FROM attendance_division_config WHERE division_id = ?", PRO,
     )
-    assert (str(row["attendance_message_id"]), int(row["attendance_message_channel_id"])) == (
-        str(new), MOVED_SHEET)
+    assert (row["attendance_message_ids"], int(row["attendance_message_channel_id"])) == (
+        json.dumps([new]), MOVED_SHEET)
+
+
+async def _sheet_ids(league: Any) -> list[int]:
+    """Every message Pro's live sheet is recorded as standing in, in order."""
+    [row] = await league.rows(
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?", PRO,
+    )
+    return json.loads(row["attendance_message_ids"])
+
+
+async def test_a_text_sheet_too_long_for_one_message_is_posted_as_several_and_replaced_whole(
+    tmp_path,
+):
+    """Fifty test drivers sit in Pro beside Liam, each having raced round 1 without checking in,
+    some 3,000 characters of sheet. Alex runs `/attendance sync` for Pro from round 1: the sheet is
+    posted as two messages, every driver's line whole and named once, and the division keeps both.
+    He runs it again: the new sheet is up, in two messages, before either of the last one is
+    deleted, one job then deletes both, and the new ones alone stand."""
+    league = await _scored_league(tmp_path)
+    drivers = await seat_many(league, 50, team=ECHO, round_=ROUND_1, answer="NO_RSVP",
+                              attended=True)
+
+    await _sync_pro(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    sheet = league.channel(SHEET)
+    first = list(sheet.messages)
+    assert len(first) == 2
+    assert await _sheet_ids(league) == first
+    texts = [message.content for message in sheet.messages.values()]
+    assert all(len(text) <= 2000 for text in texts)
+    lines = "\n".join(texts).split("\n")
+    for number, driver in enumerate(drivers, start=1):
+        [line] = [line for line in lines if f"<@{driver}>" in line]
+        assert re.fullmatch(
+            rf"<@{driver}> \(Test Driver {number}\) — \d+ attendance points?", line
+        ), line
+    assert len([line for line in lines if f"<@{LIAM}>" in line]) == 1
+
+    league.events.clear()
+    await _sync_pro(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    second = list(sheet.messages)
+    assert len(second) == 2 and not set(second) & set(first)
+    assert await _sheet_ids(league) == second
+    assert [kind for kind, _ in _sheet_events(league)] == ["send", "send", "delete", "delete"]
+    assert [job["name"] for job in await _sync_jobs(league)].count("delete_replaced") == 1
 
 
 async def test_a_sheet_s_id_is_saved_with_its_post_and_the_final_sheet_saves_none(tmp_path):
@@ -283,15 +337,15 @@ async def test_a_sheet_s_id_is_saved_with_its_post_and_the_final_sheet_saves_non
     await _run_sync_through(league, "post_sheet")
 
     [(_sent, new)] = _sheet_events(league)
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
     assert OLD_SHEET in league.channel(SHEET).messages, "the old sheet went too soon"
 
     async with get_connection(league.db_path) as db:
         await attendance_sheet.record_sheet_on(
-            db, PRO, {"new": 6300, "old": str(new), "channel_id": SHEET, "takes_slot": False},
+            db, PRO, {"new": [6300], "old": [new], "channel_id": SHEET, "takes_slot": False},
         )
         await db.commit()
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
 
 
 async def test_a_sheet_whose_grid_cannot_be_read_stops_and_leaves_the_standing_one(tmp_path):
@@ -331,7 +385,7 @@ async def test_a_sheet_whose_grid_cannot_be_read_stops_and_leaves_the_standing_o
     assert (await stopped_job(league.db_path))["name"] == "post_sheet"
     assert _sheet_events(league) == []
     assert OLD_SHEET in league.channel(SHEET).messages
-    assert str(await _sheet_id(league)) == str(OLD_SHEET)
+    assert await _sheet_id(league) == json.dumps([OLD_SHEET])
 
     await league.write(
         "ALTER TABLE driver_round_attendance RENAME COLUMN points_unreadable TO points_awarded"
@@ -341,7 +395,7 @@ async def test_a_sheet_whose_grid_cannot_be_read_stops_and_leaves_the_standing_o
     assert await stopped_job(league.db_path) is None
     [(sent, new)] = [event for event in _sheet_events(league) if event[0] == "send"]
     assert ("delete", OLD_SHEET) in _sheet_events(league)
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
 
 
 async def test_an_old_sheet_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(

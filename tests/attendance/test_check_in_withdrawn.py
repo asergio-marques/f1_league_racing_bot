@@ -144,7 +144,7 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     league = await ongoing_league(tmp_path, attendance=True)
     sheet_channel = DIVISIONS[PRO][3].attendance
     await league.write(
-        "UPDATE attendance_division_config SET attendance_message_id = '6040', "
+        "UPDATE attendance_division_config SET attendance_message_ids = '[6040]', "
         "attendance_message_channel_id = ? WHERE division_id = ?", str(sheet_channel), PRO)
     league.channel(sheet_channel).seed(6040, "Pro's attendance sheet")
 

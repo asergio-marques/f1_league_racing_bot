@@ -8,6 +8,7 @@ a sheet is in `sheet_posting`.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Collection, Mapping, Sequence, Set
 from dataclasses import dataclass, field
@@ -181,7 +182,9 @@ async def post_attendance_sheet(
         return None
 
     channel_id = int(row["attendance_channel_id"])
-    prior_msg_id = row["attendance_message_id"]
+    prior_msg_ids = (
+        json.loads(row["attendance_message_ids"]) if row["attendance_message_ids"] else None
+    )
     prior_channel_id = row["attendance_message_channel_id"]
 
     channel = as_text_channel(guild.get_channel(channel_id))
@@ -312,13 +315,13 @@ async def post_attendance_sheet(
             # textual body beside the attachment would tell a league everything twice and ping
             # every driver from a message whose point is the image — and the graphic carries
             # names precisely so that it carries no mention.
-            new_message_id = await post_standing(
+            new_message_ids = await post_standing(
                 channel, None,
                 mentions=discord.AllowedMentions.none(), file=attachment,
             )
         else:
             # The text names its drivers by mention, and notifies them, as it always has.
-            new_message_id = await post_standing(
+            new_message_ids = await post_standing(
                 channel, content, mentions=discord.AllowedMentions(users=True)
             )
     except discord.HTTPException as exc:
@@ -339,7 +342,7 @@ async def post_attendance_sheet(
     # it, so it neither claims the slot nor deletes what is in it. Claiming the slot would
     # only hand some later posting the means to delete the season's last word.
     return PostedSheet(
-        message_id=new_message_id, channel_id=channel_id, previous=prior_msg_id,
+        message_ids=new_message_ids, channel_id=channel_id, previous=prior_msg_ids,
         takes_slot=occasion.takes_the_live_slot,
         previous_channel=int(prior_channel_id) if prior_channel_id else None,
         faults=(
@@ -399,17 +402,18 @@ def _sheet_label(
 
 @dataclass(frozen=True)
 class PostedSheet:
-    """What `post_attendance_sheet` posted: *message_id* in *channel_id*, replacing *previous*
-    (the id recorded as the division's live sheet when it ran, or None), and whether the
+    """What `post_attendance_sheet` posted: *message_ids* in *channel_id*, in order (a textual
+    sheet too long for one message stands in several), replacing *previous* (the ids recorded as
+    the division's live sheet when it ran, or None), and whether the
     occasion *takes_slot*, that is, replaces the live sheet and is recorded as it.
     *previous_channel* is the channel *previous* was recorded as posted in (None for a sheet
     posted before it was recorded; the division's attendance channel may have moved since).
     *faults* are the lines for a fault the graphic fell back from, the sheet going out as text or
     drawn without a part (none where it was drawn whole or not asked for)."""
 
-    message_id: int
+    message_ids: list[int]
     channel_id: int
-    previous: str | None
+    previous: list[int] | None
     takes_slot: bool
     previous_channel: int | None = None
     faults: tuple[str, ...] = ()
@@ -422,7 +426,7 @@ def sheet_result(posted: PostedSheet | None) -> dict[str, Any]:
     if posted is None:
         return {}
     result: dict[str, Any] = {
-        "new": posted.message_id, "old": posted.previous, "old_channel_id": posted.previous_channel,
+        "new": posted.message_ids, "old": posted.previous, "old_channel_id": posted.previous_channel,
         "channel_id": posted.channel_id, "takes_slot": posted.takes_slot,
     }
     if posted.faults:
@@ -444,12 +448,12 @@ async def record_sheet_on(db: aiosqlite.Connection, division_id: int, posted: Ma
     Only a sheet that takes the live slot is saved: the final sheet of a season stands beside the
     last round's and leaves the live sheet as it was.
     """
-    if not posted.get("takes_slot") or posted.get("new") is None:
+    if not posted.get("takes_slot") or not posted.get("new"):
         return
     await db.execute(
-        "UPDATE attendance_division_config SET attendance_message_id = ?, "
+        "UPDATE attendance_division_config SET attendance_message_ids = ?, "
         "attendance_message_channel_id = ? WHERE division_id = ?",
-        (str(posted["new"]), str(posted["channel_id"]), division_id),
+        (json.dumps(posted["new"]), str(posted["channel_id"]), division_id),
     )
 
 

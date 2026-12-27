@@ -15,6 +15,7 @@ over core's round jobs on a real scheduler started paused. The status is judged 
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -146,11 +147,12 @@ async def _season(
             if r.get("call"):
                 await db.execute(
                     "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, "
-                    "channel_id, posted_at, last_notice_msg_id, distribution_msg_id) "
+                    "channel_id, posted_at, last_notice_msg_ids, distribution_msg_ids) "
                     "VALUES (?, ?, ?, 'ch1', '2026-03-01T00:00:00', ?, ?)",
                     (
                         r["id"], r.get("division", 1), f"call{r['id']}",
-                        "last" if last_notice_hours else None, f"dist{r['id']}",
+                        json.dumps(["last"]) if last_notice_hours else None,
+                        json.dumps([f"dist{r['id']}"]),
                     ),
                 )
         await db.commit()

@@ -284,13 +284,15 @@ async def produce_stranding(
     *season_cancelled*.
     """
 
-    from leaguebot.framework.models.change import StepFailedOnDiscord, drawn_lines_kept
+    from leaguebot.framework.models.change import (
+        StepFailedOnDiscord, drawn_lines_kept, left_standing,
+    )
     from leaguebot.results.services.publishing.results_post_service import DRAWN_LINES_ATTRIBUTE
 
     try:
         return await posting
     except Exception as failure:
-        stranded = [int(each) for each in getattr(failure, "left_standing", None) or []]
+        stranded = left_standing(failure).get("new")
         lines = drawn_lines_kept(kept) + _with_host_remedy(
             getattr(failure, DRAWN_LINES_ATTRIBUTE, ()), subject=_SUBJECTS[what],
             season_cancelled=season_cancelled,

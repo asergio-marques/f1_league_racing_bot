@@ -29,6 +29,7 @@ down — each is logged and the rest of the recovery continues.
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -121,14 +122,15 @@ async def _make_db(
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
                 "(round_id, division_id, message_id, channel_id, posted_at, "
-                " distribution_msg_id) "
+                " distribution_msg_ids) "
                 "VALUES (?, ?, ?, '770001', ?, ?)",
                 (
                     ROUND_ID,
                     DIVISION_ID,
                     str(MESSAGE_ID),
                     datetime.now(timezone.utc).isoformat(),
-                    distribution_msg_id,
+                    None if distribution_msg_id is None
+                    else json.dumps([int(distribution_msg_id)]),
                 ),
             )
             if marked:

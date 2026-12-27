@@ -13,12 +13,14 @@ import discord
 import pytest
 
 from tests.support.change_queue import http_error, in_a_job
+from tests.support.mentions import NOBODY, notified
 
 
 def _channel():
     message = MagicMock(id=5150)
     channel = MagicMock(id=900)
     channel.send = AsyncMock(return_value=message)
+    channel.get_partial_message = MagicMock(return_value=message)
     channel.delete = AsyncMock()
     return channel, message
 
@@ -32,7 +34,7 @@ async def test_a_post_in_an_owned_channel_gives_the_id_and_notifies_only_whom_it
     with in_a_job():
         posted = await post_in_owned_channel(channel, "<@123>, paste the results", mentions=mentions)
 
-    assert posted == message.id
+    assert posted == [message.id]
     call = channel.send.await_args
     assert (call.args[0] if call.args else call.kwargs["content"]) == "<@123>, paste the results"
     assert call.kwargs["allowed_mentions"] is mentions
@@ -102,24 +104,40 @@ async def test_an_owned_channel_post_outside_a_job_is_refused_before_it_is_sent(
 
 async def test_a_message_in_an_owned_channel_is_edited_in_place_notifying_only_whom_it_names():
     """The approval message in a submission channel is edited to its new text and buttons once,
-    notifying only whom the caller names; outside a job the edit is refused before it is sent."""
-    from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
+    notifying only whom the caller names, and given back as the one that stands; its buttons are
+    then taken off alone, its text left and nobody notified. Outside a job either edit is refused
+    before it is sent."""
+    from leaguebot.framework.services.posting.owned_channel_handler import (
+        edit_in_owned_channel,
+        set_owned_buttons,
+    )
     from leaguebot.framework.utils.in_a_job import PostedOutsideAJob
 
-    message = MagicMock(id=5150)
+    channel, message = _channel()
     message.edit = AsyncMock()
     view = MagicMock(name="view")
     mentions = discord.AllowedMentions.none()
     with pytest.raises(PostedOutsideAJob):
-        await edit_in_owned_channel(message, mentions=mentions, content="Approved", view=view)
+        await edit_in_owned_channel(channel, [5150], "Approved", mentions=mentions, view=view)
+    with pytest.raises(PostedOutsideAJob):
+        await set_owned_buttons(message, None)
     message.edit.assert_not_awaited()
 
     with in_a_job():
         assert await edit_in_owned_channel(
-            message, mentions=mentions, content="Approved", view=view
-        ) is None
+            channel, [5150], "Approved", mentions=mentions, view=view
+        ) == ([5150], [])
 
     message.edit.assert_awaited_once_with(allowed_mentions=mentions, content="Approved", view=view)
+
+    message.edit.reset_mock()
+    with in_a_job():
+        assert await set_owned_buttons(message, None) is None
+
+    message.edit.assert_awaited_once()
+    changed = dict(message.edit.await_args.kwargs)
+    assert notified(changed.pop("allowed_mentions")) == NOBODY
+    assert changed == {"view": None}
 
 
 async def test_a_message_in_an_owned_channel_is_deleted():
@@ -144,29 +162,31 @@ async def test_a_message_in_an_owned_channel_is_deleted():
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
 async def test_an_owned_channel_message_edit_or_delete_raises_what_discord_raises(error):
-    """Discord refusing the edit or the delete of one message, or the delete of several in one
+    """Discord refusing the edit, the change of buttons or the delete of one message, or the delete of several in one
     request, or the message being gone (404), reaches the caller as Discord raised it."""
     from leaguebot.framework.services.posting.owned_channel_handler import (
         delete_in_owned_channel,
         delete_several_in_owned_channel,
         edit_in_owned_channel,
+        set_owned_buttons,
     )
 
-    message = MagicMock(id=5150)
+    channel, message = _channel()
     message.edit = AsyncMock(side_effect=error)
     message.delete = AsyncMock(side_effect=error)
-    channel, _message = _channel()
     channel.delete_messages = AsyncMock(side_effect=error)
     with in_a_job():
         with pytest.raises(type(error)) as edited:
-            await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(),
-                                        content="Approved")
+            await edit_in_owned_channel(channel, [5150], "Approved",
+                                        mentions=discord.AllowedMentions.none())
+        with pytest.raises(type(error)) as buttons:
+            await set_owned_buttons(message, None)
         with pytest.raises(type(error)) as deleted:
             await delete_in_owned_channel(message)
         with pytest.raises(type(error)) as deleted_together:
             await delete_several_in_owned_channel(channel, [5150, 5151])
 
-    assert edited.value is deleted.value is deleted_together.value is error
+    assert edited.value is buttons.value is deleted.value is deleted_together.value is error
 
 
 async def test_several_messages_in_an_owned_channel_are_deleted_in_one_request():

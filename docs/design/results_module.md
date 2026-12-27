@@ -196,26 +196,30 @@ the store on `/bot pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 
 **A prompt, an appeals prompt or an approval question may be several messages**
 (`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the text
-is divided through `chunk_message`, the parts are posted one after another and the buttons sit on
-the last alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a
-driver the manager is about to sanction. *Rejected:* a second id column for a second message, which
-cannot hold a prompt that needs a third. The post's `record` saves every id with its channel
-(`ids_as_text`), and a part Discord refuses after others stand raises `StepFailedOnDiscord` keeping
-the parts standing, which the next try takes down before it posts the whole again, so that a retry
-never leaves a half-prompt beside a whole one. A message always comes down, is replaced and is
-restored whole: the take-downs of an approval, a resubmission, an amendment's stage and a restart's
-old prompt delete every part, and a button's press carries only the last, so `parts_ending_at` reads
-the earlier parts from the row.
+sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the
+bot-owned channel handler divides the text [ARC-PST-020], and the buttons sit on the last message
+alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
+the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
+hold a prompt that needs a third. The post's `record` saves every id with its channel
+(`ids_as_text`). Where one message is refused, those already sent are taken down at once
+[ARC-PST-022], and only what Discord would not delete is kept on the job, for the next try to remove
+(`standing_posts.remove_kept`) or for a Discard to name [COR-CHN-032]. A message always comes down,
+is replaced and is restored whole: the take-downs of an approval, a resubmission, an amendment's
+stage and a restart's old prompt delete every message of it, and a button's press carries only the
+last, so `parts_ending_at` reads the earlier ones from the row.
 
-**A redraw posts afresh where the parts change in number, and deletes the superseded parts in a
-step after the post** (`redraw_in_parts`, `review_stage_change`): where the new text needs as many
-messages as stand, each is edited in place, and otherwise the whole is posted anew with the old
-left standing, so that a refused part leaves the old prompt as it was and the review is never
-without one. The id of the part with the buttons is the row's, and a staging against a prompt
-whose last part a redraw replaced is no longer due. A redraw whose record failed is retried
-without taking down the prompt it left standing, and with the parts it superseded still named in its
-result for deletion (`superseded`). Pinned by
+**A redraw edits the messages standing and posts or deletes only the difference**
+(`edit_in_owned_channel`, `review_stage_change`): any extra message is posted first, then each
+standing one is edited, the buttons going on the last and coming off the others, so that a refused
+extra message leaves the old prompt as it was and the review is never without one. Messages no
+longer needed are deleted by the job after [ARC-CHG-020]. The extra messages go to the bottom of
+the channel, so the prompt's messages stay in order though others may stand between them. The id of
+the message with the buttons is the row's, which is what a press on the prompt carries, and a
+staging against a prompt whose last message a redraw moved on from is no longer due. A redraw that
+finds a message gone takes down the extra ones it posted, and stops the queue where it cannot, so
+that none stands unrecorded [COR-CHN-032]. A redraw whose record failed is retried against the
+messages the prompt now stands in, with those it superseded still named in its result for deletion
+(`superseded`). Pinned by
 `test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing`,
 `test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded`
 and `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
@@ -777,10 +781,10 @@ results makes is a job of a change, and every function that posts carries `posts
 |---|---|---|---|---|---|
 | A session's results table, or its "cancelled" line | standing post | the division's results channel | as text, the drivers it names; as a picture, nobody | `session_results_posts`, with the channel it was posted in, saved in the job's `record` (`_record_session_post`) | takes it down, from the channel it was posted in |
 | A round's standings | standing post | the division's standings channel | as for a table | `round_standings_posts`, with each championship's channel, saved in the job's `record` (`set_standings_message_id_on`) | takes it down, from the channel it was posted in |
-| The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; a part posted before a failure is kept on the job and removed by its next try | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
-| A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
+| The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; where a posting fails part-way, the job keeps what was already posted for the other championship and any message of the refused one that could not be taken down, and its next try removes them | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
+| A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, every message of it, saved in the job's `record` (`_record_announcement_on`) | takes every message down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
-| An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [RES-VER-009, RES-AMD-084, RES-VER-026]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
+| An attendance sanction card | notice | the verdicts channel | the driver it names | kept in no table; the job's result alone, for its next try to remove; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [RES-VER-009, RES-AMD-084, RES-VER-026]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
 | The batch notice (not posted where its channel is gone) | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
@@ -882,24 +886,28 @@ docstring holds the shape:
   tables or to the standings, so that a carry posts and deletes as a sync does
   (`results.channel.carry`, under "What starts each change").
 
-**A table too long for one message is split** (`_split_content`, under Discord's limit, on line
-breaks) and sent through the standing-post handler one chunk after another, with nothing pacing the
-posts but the lane, one job at a time. **Every chunk's id is recorded** [ARC-PST-005], the anchor
-first, and a deletion takes down exactly the messages recorded, through the shared bulk delete
-(`framework.md`, "Posting to Discord") with the delete pair of the post's kind (`DELETES`) and no
-fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's
-later chunks by walking forward from its anchor, which cannot tell one posting's continuation from
-the next posting down (`_send_chunked`'s and `_delete_posting`'s docstrings;
-`test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent:** a send
-that fails part-way takes its first chunks down, and what it could not take down travels on the
-failure for the next try to remove first
-(`test_a_posting_that_fails_part_way_takes_its_first_chunks_down`).
+**A table too long for one message is divided by the standing-post handler** [ARC-PST-020], which
+sends its messages one after another, with nothing pacing the posts but the lane, one job at a time.
+**Every message's id is recorded** [ARC-PST-005], the anchor first, and a deletion takes down
+exactly the messages recorded, through the shared bulk delete (`framework.md`, "Posting to Discord")
+with the delete pair of the post's kind (`DELETES`) and no fetch of each message first: only a
+refused delete leaves a message. *Rejected:* finding a posting's later chunks by walking forward
+from its anchor, which cannot tell one posting's continuation from the next posting down
+(`_delete_posting`'s docstring; `test_nothing_that_merely_follows_the_posting_is_deleted`). **A
+posting is whole or absent** [ARC-PST-022]: the handler takes down the messages of a table refused
+part-way, and what it could not take down is noted on the failure for the next try to remove first
+(`test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
+`test_a_message_that_cannot_be_taken_down_is_noted_on_the_failure`). Where a picture gave way to
+text, a table of the other championship already sent is noted with it
+(`_produce_standings_sections`).
 
 **The text standings are edited in place** where the new text fits in one message, the job is not
 a fresh repost and the standings channel is still the one they were posted in; a shorter table
-hands back the chunks it no longer fills for deletion (`produce_standings`). Where the channel has
-moved they are posted afresh in the present one and the old message is handed back for deletion
-from where it stands, as the results specification has it [RES-OUT-028].
+hands back the messages it no longer fills for deletion (`produce_standings`). A longer text is
+posted afresh, as is one whose message is gone, and either takes down what still stands of the old
+posting [RES-OUT-053]. Where the channel has moved they are posted afresh in the present one and the
+old message is handed back for deletion from where it stands, as the results specification has it
+[RES-OUT-028].
 
 ### Pictures and their fallbacks
 
@@ -1030,8 +1038,8 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel is sent through `chunk_message` as
-the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
+[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel, a private reply, is sent through
+`chunk_message`, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
@@ -1207,7 +1215,7 @@ Each is stated where it lives and pinned by the test named.
 | The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
 | A session's posting is kept on its own row, never on its `session_results` row, so a resubmission leaves it standing | `set_session_post_on`'s docstring, the baseline's comment on `session_results_posts` | `test_a_resubmission_leaves_where_each_table_stands_untouched` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
-| A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |
+| A posting's messages are the ids recorded; nothing that follows it is deleted | `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted` |
 | The opening re-judges the round as it comes up to run; nothing holds it back | `ask_round_start`, `submission_changes`' docstring | `test_a_round_whose_amendment_stopped_across_the_restart_moves_its_start_ahead_is_not_opened`, `test_the_late_job_and_the_catch_up_both_firing_open_the_round_once` |
 | Under test mode a start that passed before the bot came up is left to the advance | `ask_round_start` | `test_under_test_mode_a_missed_round_start_is_left_to_the_advance` |
 | The amendment sweep is a standing interval job, not a timer per amendment nor one that re-arms itself | `amendment_writes.schedule_amendment_sweep` | `test_the_sweep_is_scheduled_as_a_standing_job`, `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback` |

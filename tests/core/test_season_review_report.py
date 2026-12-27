@@ -518,22 +518,16 @@ async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
     """Every module on, the image module's section running past Discord's 2000 characters: the
     review asked of the queue opens with the season and its modules, then signup's, attendance's,
-    results', weather's and the image module's sections, each a message of its own, ahead of the
-    divisions. The long section is split, not lost: no message passes 2000 characters, and every
-    one of its lines is posted.
-
-    The section lists fourteen outputs switched off, each with two reasons indented beneath it,
-    as the image module writes them. It is divided only between outputs (#802): its heading
-    opens the first part alone, no part begins with a reason, and every reason is posted in the
-    same message as its output."""
+    results', weather's and the image module's sections, each a post of its own, ahead of the
+    divisions. The long section, fourteen outputs switched off, each with two reasons indented
+    beneath it as the image module writes them, is one post too, handed over whole: dividing it
+    is the posting handler's."""
     cog = _cog(db_path, weather=True, signup=True, results=True, attendance=True, images=True)
-    outputs = {
-        f"  ❌ Output {n:02}": [
-            f"      ↳ Reason {r} for output {n:02}: " + "x" * 40 for r in "ab"
-        ]
-        for n in range(14)
-    }
-    image_lines = [line for output, reasons in outputs.items() for line in (output, *reasons)]
+    image_lines = [
+        line for n in range(14)
+        for line in (f"  ❌ Output {n:02}",
+                     *(f"      ↳ Reason {r} for output {n:02}: " + "x" * 40 for r in "ab"))
+    ]
     cog._build_image_review_section = AsyncMock(
         return_value=["**Image output**", *image_lines, ""]
     )
@@ -547,23 +541,10 @@ async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_t
     assert [
         message.startswith(heading) for message, heading in zip(report[1:6], headings)
     ] == [True] * 5
-    assert all(len(message) <= 2000 for message in report)
+    assert len(report[5]) > 2000
+    assert report[5] == "\n".join(["**Image output**", *image_lines])
     public = _public(messages)
-    assert all(line.strip() in public for line in image_lines)
     assert public.index("**Image output**") < public.index("# PRO (Tier 1)")
-    image_parts = []
-    for message in report[5:]:
-        if message.startswith("\u2500"):
-            break
-        image_parts.append(message)
-    assert len(image_parts) > 1
-    assert [part.count("**Image output**") for part in image_parts] == [1] + [0] * (
-        len(image_parts) - 1
-    )
-    assert not any(part.startswith("      ↳") for part in image_parts)
-    for output, reasons in outputs.items():
-        [part] = [part for part in image_parts if output in part.split("\n")]
-        assert all(reason in part.split("\n") for reason in reasons)
 
 
 async def test_the_weather_deadlines_are_reviewed(db_path):

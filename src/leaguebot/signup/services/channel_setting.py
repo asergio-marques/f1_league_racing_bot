@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -74,6 +75,7 @@ from leaguebot.framework.models.change import (
     StepKind,
     StepResult,
     Verdict,
+    left_standing,
 )
 from leaguebot.core.services.seasons.approval_checks import channel_on_server
 from leaguebot.framework.models.refusal import Refused
@@ -114,6 +116,8 @@ if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.signup.services.signup_module_service import SignupModuleService
+
+log = logging.getLogger(__name__)
 
 KIND = "signup.setting.channel"
 COMMAND = "/signup channel"
@@ -228,11 +232,11 @@ def _post_information(
 
     The record saves the ids of every part (the last carries the button) and the channel in the
     save that marks the step done. Like every step after a setting's save it ends on a fault and
-    never stops the lane, so no later try finds an earlier copy to remove: where Discord refuses a
-    part after others were posted, the step takes those down itself before it fails; its reply
-    says what was not done, and where Discord refuses that take-down too, the failure names the
-    parts left standing for deletion by hand. The step is no longer due where the window has closed
-    or the signup channel has moved on since.
+    never stops the lane, so no later try finds an earlier copy to remove: where a part fails
+    after others were posted, refused or on a dropped connection, the step takes those down itself
+    before it fails; its reply says what was not done, and where the take-down fails too, the
+    failure names the parts left standing for deletion by hand. The step is no longer due where the
+    window has closed or the signup channel has moved on since.
     """
 
     async def due(ctx: StepContext) -> bool:
@@ -252,14 +256,20 @@ def _post_information(
                 track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
                 close_at=ctx.step_payload["close_at"], drawing=drawing,
             )
-        except StepFailedOnDiscord as refused:
-            # The step ends on a fault and is never tried again, so the parts a refusal part-way
-            # left in the new channel come down here, before the refusal goes on. Where Discord
-            # refuses that too, the parts still standing are named for deletion by hand.
+        except Exception as failed:  # noqa: BLE001 — re-raised, the parts left standing named
+            # The step ends on a fault and is never tried again, so the parts the handler could
+            # not take down as the post failed, on a refusal or a dropped connection alike, are
+            # tried once more here, before the failure goes on. Where that fails too, they are
+            # named for deletion by hand.
+            kept = left_standing(failed)
             try:
-                await standing_posts.remove_kept(ctx.bot, refused.result)
-            except StepFailedOnDiscord as stuck:
-                left = [int(each) for each in (stuck.result or {}).get("new", [])]
+                await standing_posts.remove_kept(ctx.bot, kept)
+            except Exception as stuck:  # noqa: BLE001 — whatever stopped it, name what stands
+                log.warning(
+                    "the parts of the signup information could not be removed: %s", stuck,
+                    exc_info=True,
+                )
+                left = [int(each) for each in kept["new"]]
                 guild = await league_guild(ctx.bot)
                 names = ", ".join(
                     f"https://discord.com/channels/{guild.id}/{channel_id}/{each}"
@@ -267,13 +277,14 @@ def _post_information(
                     for each in left
                 )
                 raise StepFailedOnDiscord(
-                    refused.reason,
+                    failed.reason if isinstance(failed, StepFailedOnDiscord)
+                    else f"the signup information could not be posted in channel {channel_id}",
                     notice=(
                         f"{'The part' if len(left) == 1 else 'The parts'} of the information "
                         f"message left standing in <#{channel_id}> could not be deleted "
                         f"({names}): delete {'it' if len(left) == 1 else 'them'} by hand."
                     ),
-                ) from refused
+                ) from failed
             raise
         return StepResult(result={"new": message_ids, "channel_id": channel_id})
 
@@ -375,7 +386,7 @@ def _carry_closed(signup: "SignupModuleService") -> After:
                 "the signup channel could not be found to post in", notice=await left()
             )
         try:
-            message_id = await post_standing_message(
+            [message_id] = await post_standing_message(
                 channel, CLOSED_NOTICE, mentions=discord.AllowedMentions.none(),
                 refused=f"the closed notice could not be posted in channel {new_id}",
             )

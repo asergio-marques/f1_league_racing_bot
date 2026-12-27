@@ -491,56 +491,75 @@ def _content_of(call: tuple[tuple, dict]):
     return args[1] if len(args) > 1 else kwargs.get("content")
 
 
-def _sending(channel: MagicMock, *, first_id: int, refuse_from: int | None = None) -> None:
-    """*channel* answers each send with a message whose id counts up from *first_id*, and
-    refuses the send numbered *refuse_from* (from 1) and every one after it."""
+def _sending(
+    channel: MagicMock, *, first_id: int, refuse_from: int | None = None, undeletable: bool = False
+) -> dict[int, MagicMock]:
+    """*channel*, whose id is 999, answers each send with a message whose id counts up from
+    *first_id*, and refuses the send numbered *refuse_from* (from 1) and every one after it, and
+    each deletion where *undeletable*. Returns the messages standing in it, by id."""
     count = 0
+    standing: dict[int, MagicMock] = {}
+    sent: dict[int, MagicMock] = {}
 
-    async def send(*_args, **_kwargs):
+    async def send(content=None, **_kwargs):
         nonlocal count
         count += 1
         if refuse_from is not None and count >= refuse_from:
             raise _refusal(discord.Forbidden, 403, "Missing Permissions")
-        return _make_mock_message(first_id + count - 1)
+        message = _make_mock_message(first_id + count - 1)
+        message.content = content
 
+        async def delete(*_args, **_kwargs):
+            if undeletable:
+                raise _refusal(discord.Forbidden, 403, "Missing Permissions")
+            del standing[message.id]
+
+        message.delete = AsyncMock(side_effect=delete)
+        standing[message.id] = sent[message.id] = message
+        return message
+
+    channel.id = 999
     channel.send = AsyncMock(side_effect=send)
+    channel.get_partial_message = MagicMock(side_effect=sent.get)
+    return standing
 
 
 async def test_a_text_forecast_goes_through_the_standing_post_handler_in_parts(
     tmp_path, monkeypatch
 ):
     """The Phase 2 forecast of division 1, too long for one message, is posted as text to channel
-    999, letting role 1 notify. Each part `chunk_message` divides it into goes through the
-    standing-post handler, in order, to that channel and with role 1's mentions; the ids of the
-    messages sent come back in order."""
+    999, letting role 1 notify. It is handed whole, once, to the standing-post handler, for that
+    channel and with role 1's mentions; it stands as several messages, each one Discord takes,
+    nothing cut and in order, and their ids come back in that order."""
     from leaguebot.framework.services.posting.output_router import OutputRouter
-    from leaguebot.utils.messages import chunk_message
     from leaguebot.weather.services.forecast_cleanup_service import post_phase_message
 
     bot = _make_bot(await _make_db(str(tmp_path)))
     bot.output_router = OutputRouter(bot, bot.config_service, now=lambda: bot.change_queue.now())
     channel = bot.get_channel.return_value
-    _sending(channel, first_id=501)
+    standing = _sending(channel, first_id=501)
     calls = _spy_on_post_standing(monkeypatch)
     text = "\n".join(f"line {i}" * 40 for i in range(200))
-    parts = chunk_message(text)
-    assert len(parts) > 1, "this forecast was meant to be divided"
 
     with in_a_job():
         sent = await post_phase_message(bot, division_id=1, channel_id=999, phase_number=2,
                                         text=text, mentions=ROLE_1)
 
     bot.get_channel.assert_called_once_with(999)
-    assert [_channel_of(call) for call in calls] == [channel] * len(parts)
-    assert [_content_of(call) for call in calls] == parts
-    assert all(call[1]["mentions"] is ROLE_1 for call in calls)
-    assert list(sent) == list(range(501, 501 + len(parts)))
+    [call] = calls
+    assert (_channel_of(call), _content_of(call)) == (channel, text)
+    assert call[1]["mentions"] is ROLE_1
+    assert len(standing) > 1
+    assert list(sent) == list(standing)
+    assert all(len(message.content) <= 2000 for message in standing.values())
+    assert "\n".join(message.content for message in standing.values()) == text
 
 
 @pytest.mark.parametrize(
     "case",
     [
         "second-part-refused",
+        "first-part-undeletable",
         "channel-gone",
         "not-a-text-channel",
     ],
@@ -551,14 +570,14 @@ async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monke
     words and never Discord's error:
     - second-part-refused: it is two parts long and Discord refuses the second. The stop notice
       reads "Discord refused or failed a request from the bot", raised from Discord's fault. The
-      first part went through the standing-post handler, and the stop keeps its id and the channel
-      (``new``, ``channel_id``) for the next try to remove;
+      first part is taken down at once, and nothing is noted as left standing;
+    - first-part-undeletable: the same, and Discord will not delete the first part either: its id
+      and the channel are noted on Discord's fault, for the next try to remove;
     - channel-gone: the channel is not cached and Discord says it is not found: "the forecast
       channel <#999> is no longer on the server";
     - not-a-text-channel: the channel is a voice channel: "<#999> is not a text channel"."""
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.framework.services.posting.output_router import OutputRouter
-    from leaguebot.utils.messages import chunk_message
     from leaguebot.weather.services.forecast_cleanup_service import post_phase_message
 
     bot = _make_bot(await _make_db(str(tmp_path)))
@@ -566,9 +585,11 @@ async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monke
     channel = bot.get_channel.return_value
     calls = _spy_on_post_standing(monkeypatch)
     text = "a" * 1500 + "\n" + "b" * 1500
-    if case == "second-part-refused":
-        assert len(chunk_message(text)) == 2, "this forecast was meant to be two parts"
-        _sending(channel, first_id=501, refuse_from=2)
+    in_parts = case in ("second-part-refused", "first-part-undeletable")
+    standing: dict[int, MagicMock] = {}
+    if in_parts:
+        standing = _sending(channel, first_id=501, refuse_from=2,
+                            undeletable=case == "first-part-undeletable")
         words = "Discord refused or failed a request from the bot"
     elif case == "channel-gone":
         bot.get_channel.return_value = None
@@ -586,10 +607,17 @@ async def test_a_text_forecast_part_refused_keeps_the_parts_sent(tmp_path, monke
                                      text=text, mentions=ROLE_1)
 
     assert ChangeQueue._fault_kind(err.value) == words
-    if case == "second-part-refused":
+    if in_parts:
+        left = [501] if case == "first-part-undeletable" else []
         assert isinstance(err.value.__cause__, discord.Forbidden)
-        assert err.value.result == {"new": [501], "channel_id": 999}
-        assert [_content_of(call) for call in calls] == chunk_message(text)
+        assert list(standing) == left
+        assert channel.send.await_count == 2
+        assert [_content_of(call) for call in calls] == [text]
+        from leaguebot.framework.models.change import left_standing
+
+        assert left_standing(err.value.__cause__) == (
+            {"new": left, "channel_id": 999} if left else {}
+        )
 
 
 async def test_a_graphic_forecast_goes_through_the_standing_post_handler(tmp_path, monkeypatch):

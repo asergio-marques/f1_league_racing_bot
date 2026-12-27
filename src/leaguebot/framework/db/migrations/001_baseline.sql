@@ -433,7 +433,9 @@ CREATE TABLE rsvp_embed_messages (
                     REFERENCES divisions(id),
     message_id  TEXT    NOT NULL,
     channel_id  TEXT    NOT NULL,
-    posted_at   TEXT    NOT NULL, last_notice_msg_id TEXT, distribution_msg_id TEXT,
+    posted_at   TEXT    NOT NULL,
+    -- last_notice_msg_ids, distribution_msg_ids: JSON array of every message of each post, in order.
+    last_notice_msg_ids TEXT, distribution_msg_ids TEXT,
     last_notice_channel_id TEXT, distribution_channel_id TEXT, deadline_run_at TEXT,
     UNIQUE (round_id, division_id)
 );
@@ -601,7 +603,8 @@ CREATE TABLE "divisions" (
     calendar_channel_id INTEGER,
     lineup_message_id   INTEGER,
     lineup_message_channel_id INTEGER,
-    calendar_message_id TEXT,
+    -- calendar_message_ids: JSON array of every message the calendar stands in, in order.
+    calendar_message_ids TEXT,
     calendar_message_channel_id INTEGER,
     UNIQUE (season_id, name COLLATE NOCASE)
 );
@@ -695,7 +698,8 @@ CREATE TABLE "attendance_division_config" (
                                REFERENCES divisions(id),
     rsvp_channel_id        TEXT,
     attendance_channel_id  TEXT,
-    attendance_message_id  TEXT,
+    -- attendance_message_ids: JSON array of every message the live sheet stands in, in order.
+    attendance_message_ids TEXT,
     attendance_message_channel_id TEXT
 );
 

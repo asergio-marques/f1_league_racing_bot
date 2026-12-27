@@ -54,6 +54,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -67,13 +68,10 @@ from leaguebot.results.services.review import review_state, appeals_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
 from leaguebot.results.services.review import review_posting
 from leaguebot.results.services.review.review_message_parts import (
-    delete_parts,
     ids_as_text,
     ids_from_text,
-    parts_left_by,
     standing_parts,
 )
-from leaguebot.framework.utils.channels import as_text_channel
 
 __all__ = ["KIND", "review_stage_change"]
 
@@ -206,8 +204,9 @@ async def _stage(ctx: StepContext) -> StepResult:
 async def _redraw(ctx: StepContext) -> StepResult:
     """Edit the review's prompt to show what is staged, as the review's own refresh does (it
     raises, to stop the round's lane at this job, where Discord refuses the edit). Where the text
-    now needs another number of messages the prompt is posted afresh, and the parts it supersedes
-    are deleted by steps of their own after this one, whose record names the new parts."""
+    now needs more messages only the extra ones are posted; where it needs fewer, those no longer
+    needed are deleted by a step of its own after this one, whose record names the messages the
+    prompt stands in."""
     state = _review(ctx.payload)
     if state is None:
         return StepResult(result={"gone": True})
@@ -222,17 +221,12 @@ async def _redraw(ctx: StepContext) -> StepResult:
         )
 
     kept = ctx.kept or {}
+    # What a redraw refused part-way could not take down of the extra messages it posted. The
+    # prompt's own messages are never among them.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     # A try whose redraw returned but whose record failed has left the prompt standing in the
-    # parts the state now names, and the parts it superseded still to delete: neither is to be
-    # taken down here as a refused try's parts are. A try refused part-way through posting the
-    # prompt afresh left the parts it posted standing, beside the prompt as it was.
+    # messages the state now names, and those it superseded still to delete.
     carried = [int(part) for part in kept.get("superseded") or []] if kept.get("drawn") else []
-    left = [] if kept.get("drawn") else [
-        part for part in parts_left_by(kept) if part not in standing()
-    ]
-    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if left and channel is not None:
-        await delete_parts(channel, left, now=ctx.now, what="part of the prompt a refused try left")
 
     before = standing()
     if appeals:

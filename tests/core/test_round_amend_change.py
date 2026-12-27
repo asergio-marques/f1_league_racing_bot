@@ -60,6 +60,7 @@ from tests.support.season_league import (
     DIVISIONS,
     ECHO,
     LIAM,
+    LONG_LAST_NOTICE,
     MARCO,
     GOLF,
     PRO,
@@ -70,6 +71,7 @@ from tests.support.season_league import (
     amendment_changes,
     cancel_round,
     cancellation_changes,
+    long_check_in_posts,
     ongoing_league,
     posted_forecast,
     profile_id,
@@ -271,12 +273,12 @@ async def _no_last_notice(league: Any) -> None:
 async def _last_notice_unposted(league: Any) -> str:
     """Round 3's last notice not yet posted, its call standing; gives the message it was."""
     [row] = await league.rows(
-        "SELECT last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?", R3
+        "SELECT last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?", R3
     )
     await league.write(
-        "UPDATE rsvp_embed_messages SET last_notice_msg_id = NULL WHERE round_id = ?", R3
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = NULL WHERE round_id = ?", R3
     )
-    return str(row["last_notice_msg_id"])
+    return str(row["last_notice_msg_ids"])
 
 
 async def _amended(league: Any, number: int = 3, **fields: str) -> Any:
@@ -771,27 +773,36 @@ async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is
                  [f"**Track:** not set → {SUZUKA}", "**Format:** Mystery → Normal"],
                  id="a mystery round made a Normal round"),
 ])
+@pytest.mark.parametrize("notices", [
+    pytest.param([8004], id="one message"),
+    pytest.param([8004, 8014], id="two messages"),
+])
 async def test_a_round_amended_again_while_its_invalidation_notice_stands_replaces_the_notice(
-    tmp_path, fields, changes,
+    tmp_path, fields, changes, notices,
 ):
     """Weather on; Pro's round 3 is ninety days out, its forecasts withdrawn by an earlier
-    amendment whose notice (message 8004) still stands, no new forecast being out. It is amended
-    again: from Silverstone to Suzuka, or, having been made a mystery round, which names no
-    circuit, to a Normal round at Suzuka. A new notice names this latest change alone, a circuit
-    the round did not have as "not set", and notifies Pro's role again; once it is up the old one
-    is deleted, and the new one is the one recorded."""
+    amendment whose notice still stands, in one message (8004) or, being too long for one, in two
+    (8004 and 8014), no new forecast being out. It is amended again: from Silverstone to Suzuka,
+    or, having been made a mystery round, which names no circuit, to a Normal round at Suzuka. A
+    new notice names this latest change alone, a circuit the round did not have as "not set", and
+    notifies Pro's role again; once it is up every message of the old one is deleted, and the new
+    one is the one recorded."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     if "format" in fields:
         await league.write(
             "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
     await posted_forecast(league, R3, 4, 8004)
+    if len(notices) > 1:
+        league.channel(PRO_CH.forecast).seed(notices[1], "the rest of the notice")
+        await league.write("UPDATE forecast_messages SET message_ids = ? WHERE round_id = ?",
+                           json.dumps(notices), R3)
     await _amended(league, **fields)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    [(kind, notice), deleted] = _forecast_events(league)
-    assert kind == "send" and deleted == ("delete", 8004)
+    [(kind, notice), *deleted] = _forecast_events(league)
+    assert kind == "send" and sorted(deleted) == sorted(("delete", each) for each in notices)
     assert league.texts(PRO_CH.forecast) == [
         f"<@&{PRO_ROLE}> " + _invalidation(f"Round 3 ({SUZUKA})", *changes)]
     [sent] = league.channel(PRO_CH.forecast).send.await_args_list
@@ -929,6 +940,9 @@ async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told
     pytest.param("replaced", "delete_forecast_part",
                  "deleting the earlier invalidation notice of **Pro**",
                  id="replaced by a second notice"),
+    pytest.param("replaced in two messages", "delete_forecast_part",
+                 "deleting the earlier invalidation notice of **Pro**",
+                 id="in two messages, replaced by a second notice"),
     pytest.param("updated", "delete_forecast",
                  "deleting the invalidation notice of round 3 in **Pro**",
                  id="its updated forecast up"),
@@ -939,31 +953,39 @@ async def test_an_invalidation_notice_an_amendment_cannot_delete_stops_the_queue
     """Weather on; Pro's round 3, at Silverstone Circuit, has an earlier amendment's notice
     (message 8004) standing and no forecast, and is brought forward to three days out, so that a
     second notice replaces 8004 and phase 1 is then drawn and posted at once, which takes the
-    second notice down. Discord refuses to delete 8004, or refuses to delete the second notice:
-    the queue stops, the log channel naming the job by the invalidation notice, which still
-    stands. A league admin discards it: the amendment's reply names the invalidation notice for
-    deletion by hand, with its link. Neither calls it a phase, a withdrawn forecast or a part of
-    anything."""
+    second notice down. Discord refuses to delete the first notice, which stands in one message
+    (8004) or, being too long for one, in two (8004 and 8014), or refuses to delete the second
+    notice: the queue stops, the log channel naming the job by the invalidation notice, which
+    still stands. A league admin discards it: the amendment's reply names the invalidation notice
+    for deletion by hand, with the link of each of its messages. Neither calls it a phase, a
+    withdrawn forecast or a part of anything."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", R3)
     for session in ("SHORT_QUALIFYING", "LONG_RACE"):
         await league.write("INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
                            R3, session)
     await posted_forecast(league, R3, 4, 8004)
-    refused = 8004
+    refused = [8004]
+    if which == "replaced in two messages":
+        refused = [8004, 8014]
+        forecast = league.channel(PRO_CH.forecast)
+        forecast.seed(8014, "the rest of the notice")
+        _refusing_delete(league, forecast.messages[8014])
+        await league.write("UPDATE forecast_messages SET message_ids = ? WHERE round_id = ?",
+                           json.dumps(refused), R3)
     press = await _amended(league, scheduled_at=_at(league, days=3))
     if which == "updated":
         await _run_through(league, "delete_forecast_part")
-        refused = (await _forecasts(league))[4]
-        _refusing_delete(league, league.channel(PRO_CH.forecast).messages[refused])
-    league.undeletable.add(refused)
+        refused = [(await _forecasts(league))[4]]
+        _refusing_delete(league, league.channel(PRO_CH.forecast).messages[refused[0]])
+    league.undeletable.update(refused)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) == job
-    assert refused in league.channel(PRO_CH.forecast).messages
+    assert set(refused) <= set(league.channel(PRO_CH.forecast).messages)
     if which == "updated":
-        assert (await _forecasts(league))[4] == refused
+        assert [(await _forecasts(league))[4]] == refused
     [stopped] = _stop_notices(league)
     assert name in stopped
 
@@ -971,10 +993,14 @@ async def test_an_invalidation_notice_an_amendment_cannot_delete_stops_the_queue
 
     assert (await _change(league))["state"] == "DONE"
     outcome = _outcome(press)
-    named = ("**Pro** — forecast channel: the invalidation notice could not be deleted, and a "
-             "league admin discarded it; delete it by hand (")
-    [bullet] = [line for line in outcome.splitlines() if named in line]
-    assert str(refused) in bullet
+    if len(refused) == 1:
+        assert ("**Pro** — forecast channel: the invalidation notice could not be deleted, and a "
+                "league admin discarded it; delete it by hand (") in outcome
+    [bullet] = [line for line in outcome.splitlines()
+                if "**Pro** — forecast channel: the invalidation notice" in line]
+    assert "by hand" in bullet
+    for each in refused:
+        assert f"/{PRO_CH.forecast}/{each}" in bullet, bullet
     for wrong in ("Phase 4", "withdrawn", "a part of"):
         assert wrong not in stopped and wrong not in outcome
 
@@ -1004,8 +1030,12 @@ async def test_an_invalidation_notice_discord_refuses_stops_the_queue(tmp_path):
             "be posted, and a league admin discarded it") in outcome
 
 
+@pytest.mark.parametrize("notice", [
+    pytest.param(CALL_MESSAGES[1:2], id="one message"),
+    pytest.param(LONG_LAST_NOTICE, id="two messages"),
+])
 async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_still_posted_again(
-    tmp_path, reposts,
+    tmp_path, reposts, notice,
 ):
     """Attendance on; round 3's call stands (messages 7001 to 7003) and the round is brought
     forward to three days out, inside its call's window. Discord refuses to delete the last
@@ -1013,26 +1043,34 @@ async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_stil
     posted again while it stands stopped. A league admin discards the take-down: the amendment
     goes on, the call is posted again beside the message left standing, and the reply names 7002
     to remove by hand: "1 message could not be deleted and must be removed by hand", with a link
-    to it."""
+    to it.
+
+    Where the last notice (7002 and 7012) and the reserve announcement (7003 and 7013) each stand
+    in two messages, the call and both messages of the announcement come down at the take-down,
+    and the reply names both of the notice's: "2 messages could not be deleted", with their
+    links."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
-    league.undeletable.add(CALL_MESSAGES[1])
+    standing = await long_check_in_posts(league) if len(notice) > 1 else CALL_MESSAGES
+    league.undeletable.update(notice)
     press = await _amended(league, scheduled_at=_at(league, days=3))
     await run_queue(league.bot)
     assert await _stopped_at(league) == "take_down_call"
     assert len(await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3)) == 1
-    assert CALL_MESSAGES[1] in league.channel(PRO_CH.checkin).messages
+    assert set(standing) & set(league.channel(PRO_CH.checkin).messages) == set(notice)
     assert reposts.posted == []
 
     await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert reposts.posted == [(R3, PRO)]
-    assert CALL_MESSAGES[1] in league.channel(PRO_CH.checkin).messages
+    assert set(notice) <= set(league.channel(PRO_CH.checkin).messages)
     outcome = _outcome(press)
     assert outcome.startswith(AMENDED) and NOT_DONE in outcome
-    assert (f"**Pro** — check-in call: 1 message could not be deleted and must be removed by "
-            f"hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})") in outcome
+    counted = "1 message" if len(notice) == 1 else f"{len(notice)} messages"
+    links = ", ".join(f"https://discord.test/{PRO_CH.checkin}/{each}" for each in notice)
+    assert (f"**Pro** — check-in call: {counted} could not be deleted and must be removed by "
+            f"hand ({links})") in outcome
 
 
 @pytest.mark.parametrize("meanwhile", [
@@ -1085,7 +1123,7 @@ async def test_an_amendment_judged_again_when_it_runs_is_refused_in_today_s_word
     assert not league.errors, league.errors
     if meanwhile == "the last notice is posted":
         await league.write(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_id = ? WHERE round_id = ?", notice, R3
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ? WHERE round_id = ?", notice, R3
         )
     elif meanwhile == "the check-in deadline passes":
         league.clock.advance(minutes=11)
@@ -1941,7 +1979,7 @@ async def test_a_check_in_deadline_that_passed_while_the_save_stood_stopped_is_r
     assert await _moment(league) == before
     assert ("edit", PRO_CH.checkin, CALL_MESSAGES[0]) in league.events
     [announced] = _sent_in_check_in(league)
-    assert await _distribution_recorded(league) == str(announced)
+    assert await _distribution_recorded(league) == json.dumps([announced])
     assert reposts.posted == []
 
 
@@ -1951,7 +1989,7 @@ async def _deadline_not_yet_run(league: Any, *, reserves: bool = True) -> None:
     if reserves:
         await reserve_team_has_a_role(league.db_path)
     await league.write(
-        "UPDATE rsvp_embed_messages SET distribution_msg_id = NULL WHERE round_id = ?", R3
+        "UPDATE rsvp_embed_messages SET distribution_msg_ids = NULL WHERE round_id = ?", R3
     )
 
 
@@ -1975,8 +2013,8 @@ def _sent_in_check_in(league: Any) -> list[int]:
 
 async def _distribution_recorded(league: Any) -> Any:
     [row] = await league.rows(
-        "SELECT distribution_msg_id FROM rsvp_embed_messages WHERE round_id = ?", R3)
-    return row["distribution_msg_id"]
+        "SELECT distribution_msg_ids FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    return row["distribution_msg_ids"]
 
 
 async def test_an_amendment_s_late_reserve_placement_cannot_be_discarded(tmp_path, reposts):
@@ -2010,7 +2048,7 @@ async def test_an_amendment_s_late_reserve_placement_cannot_be_discarded(tmp_pat
     assert await stopped_job(league.db_path) is None
     assert ("edit", PRO_CH.checkin, CALL_MESSAGES[0]) in league.events
     [announced] = _sent_in_check_in(league)
-    assert await _distribution_recorded(league) == str(announced)
+    assert await _distribution_recorded(league) == json.dumps([announced])
 
 
 async def test_an_amendment_s_deadline_whose_announcement_is_refused_stops_the_queue(
@@ -2186,17 +2224,29 @@ async def test_an_amendment_s_clean_up_whose_delete_is_refused_stops_the_queue(t
     assert row["checkin_cleared"] == 0
 
 
-async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp_path):
+@pytest.mark.parametrize("notice", [
+    pytest.param([CALL_MESSAGES[1]], id="one message"),
+    pytest.param([CALL_MESSAGES[1], 7012], id="two messages"),
+])
+async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp_path, notice):
     """Attendance on. Pro's round 3 was raced twenty-three hours and fifty-five minutes ago, its
     call standing (7001 to 7003). It is moved to a day from now; the save stops, and ten minutes
     on, past the check-in's clean-up due a day after the old moment, a league admin discards it.
-    Discord refuses to delete the last notice (7002) and the queue stops there. A league admin
-    discards that too: the reply, still within Discord's fourteen minutes, names the last notice
-    by its link, for the admin to open and delete by hand, not by a bare message id."""
+    Discord refuses to delete the last notice, which stands in one message (7002) or in two (7002
+    and 7012), and the queue stops there. A league admin discards that too: the reply, still within
+    Discord's fourteen minutes, names each message of the last notice by its link, for the admin to
+    open and delete by hand, not by a bare message id."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     await _place_r3(league, hours=-23, minutes=-55)
-    league.undeletable.add(CALL_MESSAGES[1])
+    if len(notice) > 1:
+        checkin = league.channel(PRO_CH.checkin)
+        checkin.seed(notice[1], "the rest of the last notice")
+        _refusing_delete(league, checkin.messages[notice[1]])
+        await league.write(
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ? WHERE round_id = ?",
+            json.dumps(notice), R3)
+    league.undeletable.update(notice)
     press = await _amended(league, scheduled_at=_at(league, days=1))
     with _renumbering_fails():
         await run_queue(league.bot)
@@ -2205,12 +2255,18 @@ async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp
         await discard_job(league.bot)
     assert await _stopped_at(league) == "delete_message"
 
-    await discard_job(league.bot)
+    while await _stopped_at(league) == "delete_message":
+        await discard_job(league.bot)
+    assert await _stopped_at(league) is None
 
     told = _outcome(press)
-    named = ("could not be deleted a day after the round, and a league admin discarded it; "
-             f"delete it by hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})")
-    assert named in told, told
+    if len(notice) == 1:
+        named = ("could not be deleted a day after the round, and a league admin discarded it; "
+                 f"delete it by hand (https://discord.test/{PRO_CH.checkin}/{notice[0]})")
+        assert named in told, told
+    for each in notice:
+        assert any(f"https://discord.test/{PRO_CH.checkin}/{each}" in line and "by hand" in line
+                   for line in told.splitlines()), told
 
 
 async def test_the_clean_ups_that_fell_due_while_the_save_stood_stopped_are_run_once_it_is_discarded(
@@ -4574,8 +4630,8 @@ def _calendar_events(league: Any, channel_id: int = PRO_CH.calendar) -> list[tup
 
 
 async def _calendar_id(league: Any, division: int = PRO) -> str | None:
-    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", division)
-    return row["calendar_message_id"]
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", division)
+    return row["calendar_message_ids"]
 
 
 async def _rounds_told(league: Any) -> str:
@@ -4638,7 +4694,7 @@ async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
     calendar standing and recorded as it was."""
     league = await ongoing_league(tmp_path)
     league.channel(AM_CH.calendar).seed(6101, "Am's calendar")
-    await league.write("UPDATE divisions SET calendar_message_id = '6101' WHERE id = ?", AM)
+    await league.write("UPDATE divisions SET calendar_message_ids = '[6101]' WHERE id = ?", AM)
     await _amended(league, **(changed or {"scheduled_at": _at(league, days=150)}))
 
     await run_queue(league.bot)
@@ -4651,9 +4707,9 @@ async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
     ]
     [(sent, new), (deleted, old)] = _calendar_events(league)
     assert (sent, deleted, old) == ("send", "delete", CALENDAR_MESSAGE)
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     assert _calendar_events(league, AM_CH.calendar) == []
-    assert await _calendar_id(league, AM) == "6101"
+    assert await _calendar_id(league, AM) == "[6101]"
 
 
 async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
@@ -4661,7 +4717,7 @@ async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
     round 4, and the amendment goes through: nothing is posted in Pro's calendar channel, none is
     recorded, and the reply says nothing of a calendar."""
     league = await ongoing_league(tmp_path)
-    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     press = await _amended(league, scheduled_at=_at(league, days=150))
 
     await run_queue(league.bot)
@@ -4760,7 +4816,7 @@ async def test_a_discarded_close_of_an_amendment_names_the_calendar_it_did_not_p
     Where it never was, neither says anything of a calendar."""
     league = await ongoing_league(tmp_path)
     if not posted:
-        await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+        await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     monkeypatch.setattr(
         "leaguebot.core.services.rounds.round_amend_change.format_round_list",
         MagicMock(side_effect=RuntimeError("database is locked")),

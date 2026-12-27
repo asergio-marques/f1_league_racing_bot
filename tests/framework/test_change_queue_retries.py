@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import discord
 import pytest
@@ -33,6 +34,7 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
 )
+from tests.support.review_league import channel as fake_channel
 
 HOUR_LINE = "still fails after an hour. The bot has stopped trying on its own"
 
@@ -219,3 +221,118 @@ async def test_a_message_already_gone_completes_an_edit_with_a_line(env, caplog)
     assert any(gone in line for line in await _lines(env))
     assert await _states(env) == ["DONE"]
     _assert_gone_logged_once(caplog)
+
+
+# ---------------------------------------------------------------------------
+# What a post that failed part-way left standing
+# ---------------------------------------------------------------------------
+
+#: A channel, and the two messages of a post in it that could not be taken down.
+POST_CHANNEL, LEFT, LEFT_TOO = 601, 7001, 7002
+DRAWN = "The calendar's picture used the fallback flag"
+
+
+def _left_standing(error: Exception, *message_ids: int) -> Exception:
+    """*error*, noted as the posting handlers note it: *message_ids* still stand in the channel."""
+    from leaguebot.framework.models.change import note_left_standing
+
+    note_left_standing(error, POST_CHANNEL, list(message_ids))
+    return error
+
+
+def _drawn_stop() -> Any:
+    """A post job's stop keeping what its picture was drawn with."""
+    return _api().StepFailedOnDiscord("the calendar could not be posted").carrying((DRAWN,))
+
+
+@pytest.mark.parametrize("earlier_try", [
+    pytest.param(False, id="kept by the same failure"),
+    pytest.param(True, id="kept by an earlier try"),
+])
+async def test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept(
+    env, earlier_try,
+):
+    """A post job fails with two of its messages still standing (7001 and 7002 in channel 601),
+    noted on the error Discord raised. What its picture was drawn with is kept too, by the same
+    stop, which the job raised from Discord's error, or by the try before, which posted nothing.
+    The stopped job keeps the picture's lines, both messages and their channel."""
+    api = _api()
+    tries: list[int] = []
+
+    async def _post(_ctx):
+        tries.append(1)
+        if earlier_try and len(tries) == 1:
+            raise _drawn_stop()
+        error = _left_standing(http_error(), LEFT, LEFT_TOO)
+        if earlier_try:
+            raise error
+        raise _drawn_stop() from error
+
+    _queue(env, _type(steps=[api.Step("post", api.StepKind.ACT, _post)]))
+
+    await _ask(env)
+    await run_queue(env.bot)
+    if earlier_try:
+        await _try_when_due(env)
+
+    job = await _stopped(env)
+    assert job["result"] == {
+        "drawn_lines": [DRAWN], "new": [LEFT, LEFT_TOO], "channel_id": POST_CHANNEL,
+    }
+
+
+async def test_a_try_that_removed_the_earlier_messages_and_failed_again_keeps_none_of_them(env):
+    """A post job's first try leaves 7001 standing, and keeps its picture's lines. Its next try
+    takes 7001 down, as every posting job begins by doing, and Discord then refuses the post, with
+    nothing left standing. The job no longer keeps 7001, so nothing names a message already gone,
+    and it keeps the picture's lines still."""
+    from leaguebot.framework.services.posting.standing_posts import remove_kept
+
+    api = _api()
+    channel = fake_channel(POST_CHANNEL, [])
+    channel.seed(LEFT, "a message the first try sent")
+    guild = MagicMock(spec=discord.Guild)
+    guild.get_channel = MagicMock(side_effect={POST_CHANNEL: channel}.get)
+    env.bot.get_guild = MagicMock(return_value=guild)
+
+    async def _post(ctx):
+        if ctx.kept is None:
+            raise _drawn_stop() from _left_standing(http_error(), LEFT)
+        await remove_kept(ctx.bot, ctx.kept)
+        raise http_error()
+
+    _queue(env, _type(steps=[api.Step("post", api.StepKind.ACT, _post)]))
+
+    await _ask(env)
+    await run_queue(env.bot)
+    assert (await _stopped(env))["result"]["new"] == [LEFT]
+    await _try_when_due(env)
+
+    job = await _stopped(env)
+    assert job["tries"] == 2
+    assert channel.messages == {}
+    assert not job["result"].get("new")
+    assert job["result"]["drawn_lines"] == [DRAWN]
+
+
+async def test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing(
+    env,
+):
+    """An edit posts an extra message (7001), finds the message it edits gone, and cannot take the
+    extra down. A message gone completes an edit, but here the queue stops at the job, which keeps
+    7001 and its channel; the line saying the message was gone is not written."""
+    api = _api()
+    gone = "ℹ️ The dummy message was gone, so it was not edited."
+    error = _left_standing(
+        http_error(discord.NotFound, status=404, text="Unknown Message"), LEFT
+    )
+    _queue(env, _type(steps=[
+        _flaky("edit", {"fail": error}, kind=api.StepKind.EDIT, gone_line=gone),
+    ]))
+
+    await _ask(env)
+    await run_queue(env.bot)
+
+    job = await _stopped(env)
+    assert job["result"] == {"new": [LEFT], "channel_id": POST_CHANNEL}
+    assert not any(gone in line for line in await _lines(env))

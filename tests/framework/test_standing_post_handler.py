@@ -21,6 +21,7 @@ def _channel():
     message.delete = AsyncMock()
     channel = MagicMock(id=800)
     channel.send = AsyncMock(return_value=message)
+    channel.get_partial_message = MagicMock(return_value=message)
     return channel, message
 
 
@@ -36,21 +37,21 @@ async def test_post_standing_sends_text_an_embed_or_a_file_with_the_mentions_giv
 
     channel, message = _channel()
     with in_a_job():
-        assert await post_standing(channel, "Round 1 — Monza", mentions=mentions) == message.id
+        assert await post_standing(channel, "Round 1 — Monza", mentions=mentions) == [message.id]
     call = channel.send.await_args
     assert _content(call) == "Round 1 — Monza"
     assert call.kwargs["allowed_mentions"] is mentions
 
     channel, message = _channel()
     with in_a_job():
-        assert await post_standing(channel, mentions=mentions, embed=embed) == message.id
+        assert await post_standing(channel, mentions=mentions, embed=embed) == [message.id]
     call = channel.send.await_args
     assert call.kwargs["embed"] is embed and not _content(call)
     assert call.kwargs["allowed_mentions"] is mentions
 
     channel, message = _channel()
     with in_a_job():
-        assert await post_standing(channel, mentions=mentions, file=picture) == message.id
+        assert await post_standing(channel, mentions=mentions, file=picture) == [message.id]
     call = channel.send.await_args
     assert call.kwargs["file"] is picture
     assert call.kwargs["allowed_mentions"] is mentions
@@ -59,13 +60,15 @@ async def test_post_standing_sends_text_an_embed_or_a_file_with_the_mentions_giv
 async def test_edit_standing_edits_with_the_mentions_given():
     from leaguebot.framework.services.posting.standing_post_handler import edit_standing
 
-    _channel_, message = _channel()
+    channel, message = _channel()
     mentions = discord.AllowedMentions.none()
     view = MagicMock(name="view")
     with in_a_job():
-        result = await edit_standing(message, mentions=mentions, content="The hub", view=view)
+        standing, surplus = await edit_standing(
+            channel, [message.id], "The hub", mentions=mentions, view=view
+        )
 
-    assert result is None
+    assert (standing, surplus) == ([message.id], [])
     message.edit.assert_awaited_once()
     call = message.edit.await_args
     assert call.kwargs["content"] == "The hub"
@@ -79,16 +82,16 @@ async def test_edit_standing_takes_a_part_off_when_given_as_none_and_leaves_one_
     from leaguebot.framework.services.posting.standing_post_handler import edit_standing
 
     mentions = discord.AllowedMentions.none()
-    _channel_, message = _channel()
+    channel, message = _channel()
     with in_a_job():
-        await edit_standing(message, mentions=mentions, content="x", view=None)
+        await edit_standing(channel, [message.id], "x", mentions=mentions, view=None)
     call = message.edit.await_args
     assert call.kwargs["content"] == "x"
     assert "view" in call.kwargs and call.kwargs["view"] is None
 
-    _channel_, message = _channel()
+    channel, message = _channel()
     with in_a_job():
-        await edit_standing(message, mentions=mentions, content="x")
+        await edit_standing(channel, [message.id], "x", mentions=mentions)
     call = message.edit.await_args
     assert call.kwargs["content"] == "x"
     assert "view" not in call.kwargs
@@ -119,7 +122,7 @@ async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
         with pytest.raises(type(error)) as posted:
             await post_standing(channel, "Round 1", mentions=mentions)
         with pytest.raises(type(error)) as edited:
-            await edit_standing(message, mentions=mentions, content="Round 1")
+            await edit_standing(channel, [message.id], "Round 1", mentions=mentions)
         with pytest.raises(type(error)) as deleted:
             await delete_standing(message)
         with pytest.raises(type(error)) as deleted_together:
@@ -152,7 +155,7 @@ async def test_a_standing_post_cannot_be_made_without_saying_who_it_may_notify()
         with pytest.raises(TypeError):
             await post_standing(channel, "Round 1")
         with pytest.raises(TypeError):
-            await edit_standing(message, content="Round 1")
+            await edit_standing(channel, [message.id], "Round 1")
 
     channel.send.assert_not_awaited()
     message.edit.assert_not_awaited()
@@ -171,7 +174,7 @@ async def test_a_standing_post_outside_a_job_is_refused_before_it_is_sent():
     with pytest.raises(PostedOutsideAJob):
         await post_standing(channel, "Round 1", mentions=mentions)
     with pytest.raises(PostedOutsideAJob):
-        await edit_standing(message, mentions=mentions, content="Round 1")
+        await edit_standing(channel, [message.id], "Round 1", mentions=mentions)
     with pytest.raises(PostedOutsideAJob):
         await delete_standing(message)
 

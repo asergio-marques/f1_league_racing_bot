@@ -39,7 +39,7 @@ def _rounds(count=2):
 
 
 def _division():
-    return NS(id=7, name="Elite", tier=1, calendar_channel_id=999, calendar_message_id=None)
+    return NS(id=7, name="Elite", tier=1, calendar_channel_id=999, calendar_message_ids=None)
 
 
 def _drawing(*, images_on=True, aspect_on=True, flag_directory="resources/defaults/flags",

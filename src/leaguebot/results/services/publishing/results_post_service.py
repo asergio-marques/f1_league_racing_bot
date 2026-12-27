@@ -57,7 +57,7 @@ from leaguebot.results.services.publishing import (
 )
 from leaguebot.results.services.module.division_channels import channel_needs
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
-from leaguebot.framework.models.change import AuditRecord
+from leaguebot.framework.models.change import AuditRecord, note_left_standing
 from leaguebot.framework.services.queue.setting_change import Saved
 from leaguebot.results.models.session_result import (
     DriverSessionResult,
@@ -77,13 +77,12 @@ from leaguebot.core.services.settings.channel_registry_service import (
 from leaguebot.core.services.drivers.team_service import team_names_for_instances
 from leaguebot.results.utils import results_formatter
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
-
-_MSG_MAX = 1990  # Leave a small margin under Discord's 2000-char limit
 
 #: Whom a results or standings table posted as text may notify: the drivers it names, as it
 #: always has, and no role and not @everyone. A table drawn as a picture carries no mention text,
@@ -189,65 +188,6 @@ PICTURE_FAULTS_ATTRIBUTE = "picture_faults"
 def fault_of(error: BaseException) -> str:
     """What to say of *error* in a log line: its message, else its type."""
     return str(error) or type(error).__name__
-
-
-def _split_content(text: str) -> list[str]:
-    """Split *text* into chunks ≤ _MSG_MAX chars, breaking on newlines where possible."""
-    if len(text) <= _MSG_MAX:
-        return [text]
-    chunks: list[str] = []
-    current: list[str] = []
-    current_len = 0
-    for line in text.splitlines(keepends=True):
-        if current_len + len(line) > _MSG_MAX and current:
-            chunks.append("".join(current).rstrip("\n"))
-            current = [line]
-            current_len = len(line)
-        else:
-            current.append(line)
-            current_len += len(line)
-    if current:
-        chunks.append("".join(current).rstrip("\n"))
-    return chunks or [text[:_MSG_MAX]]
-
-
-@posts_in_a_job
-async def _send_chunked(channel: discord.TextChannel, content: str) -> list[int]:
-    """Send *content* to *channel*, splitting into multiple messages if needed, through core's
-    standing-post handler, notifying the drivers it names.
-
-    Returns **every** message's id, the anchor first, so that all of them can be recorded.
-
-    It used to return the anchor alone, and only the anchor was persisted; the rest were found
-    again by walking forward from it over bot-authored messages. That walk cannot tell this
-    posting's continuation from the next posting down, so it was wrong wherever two of the
-    bot's own postings sit together — which the amendment replay makes ordinary, posting a
-    replacement before destroying the original (#345). Recording what was sent removes the
-    guess entirely.
-    """
-    chunks = _split_content(content)
-    sent: list[int] = []
-    try:
-        for chunk in chunks:
-            sent.append(await post_standing(channel, chunk, mentions=_TABLE_MENTIONS))
-    except Exception as failure:
-        # **A posting is whole or absent** (#345). The chunks already sent are recorded nowhere
-        # until the whole posting is, so leaving them would strand the start of a table in the
-        # channel with no route by which the bot could ever take it down.
-        stranded: list[int] = []
-        for message_id in sent:
-            try:
-                await delete_standing(channel.get_partial_message(message_id))
-            except discord.HTTPException as exc:  # NotFound and Forbidden both derive from it
-                log.warning("_send_chunked: could not take down chunk %s: %s", message_id, exc)
-                if not isinstance(exc, discord.NotFound):
-                    stranded.append(message_id)
-        if stranded:
-            # What it could not take down, on the failure itself, for a caller that keeps the
-            # ids and removes them before it posts again (the change queue's posting jobs).
-            setattr(failure, "left_standing", stranded)
-        raise
-    return sent
 
 
 def _ids_json(messages: list[discord.Message]) -> str:
@@ -747,7 +687,7 @@ async def produce_session_results(
             fault = drawing.drawing_fault(exc)
         if file is not None:
             try:
-                message_id = await post_standing(
+                [message_id] = await post_standing(
                     results_channel, None,
                     mentions=discord.AllowedMentions.none(), file=file,
                 )
@@ -766,7 +706,9 @@ async def produce_session_results(
                 drawing.discard_attachment(file)
 
     try:
-        sent = await _send_chunked(results_channel, f"{heading}\n{label}\n{table}")
+        sent = await post_standing(
+            results_channel, f"{heading}\n{label}\n{table}", mentions=_TABLE_MENTIONS
+        )
     except Exception as failure:
         # What the picture had to say, and why it was not posted, is kept on the stop, for the
         # try that posts to hand back.
@@ -802,10 +744,11 @@ async def produce_cancelled_session_line(
         previous, previous_channel = await session_post_on(
             db, session_result.round_id, session_type.value
         )
-    sent = await _send_chunked(
+    sent = await post_standing(
         results_channel,
         f"🚫 **Round {round_number} — {session_label}** ({division_name}): "
         "This session was cancelled.",
+        mentions=_TABLE_MENTIONS,
     )
     return PostedTable(sent, previous, old_channel_id=previous_channel)
 
@@ -1022,7 +965,7 @@ async def produce_standings(
                     if file is None:
                         continue
                     try:
-                        message_id = await post_standing(
+                        [message_id] = await post_standing(
                             standings_channel,
                             None,
                             mentions=discord.AllowedMentions.none(), file=file,
@@ -1123,9 +1066,11 @@ async def produce_standings(
             try:
                 existing_msg = await standings_channel.fetch_message(existing_msg_id)
                 # Only edit in-place when the content fits in a single message; otherwise
-                # fall through to send afresh so we can chunk across multiple messages.
-                if len(content) <= _MSG_MAX:
-                    await edit_standing(existing_msg, mentions=_TABLE_MENTIONS, content=content)
+                # fall through to post it afresh, in as many as it needs [RES-OUT-053].
+                if len(content) <= DISCORD_MESSAGE_LIMIT:
+                    await edit_standing(
+                        standings_channel, [existing_msg_id], content, mentions=_TABLE_MENTIONS
+                    )
                     sent_msg = existing_msg
                     # **A shorter table leaves the chunks it no longer fills** (#345). Editing the
                     # anchor in place is the cheap path, but a posting that was three messages and
@@ -1152,12 +1097,22 @@ async def produce_standings(
                         or [existing_msg_id]
                     )
             except discord.NotFound:
-                # Only a table already gone is posted afresh; a refusal reaches the job and stops its lane.
+                # Only a table already gone is posted afresh; a refusal reaches the job and stops its
+                # lane. The fresh post replaces whatever else of the old one still stands.
                 sent_msg = None
-                stale = []
+                stale = [
+                    message_id
+                    for message_id in (
+                        await get_standings_message_ids(
+                            db_path, division_id, round_id, STANDINGS_DRIVERS
+                        )
+                        or []
+                    )
+                    if message_id != existing_msg_id
+                ]
 
         if sent_msg is None:
-            sent = await _send_chunked(standings_channel, content)
+            sent = await post_standing(standings_channel, content, mentions=_TABLE_MENTIONS)
             tables = [PostedTable(
                 sent, stale, championship=STANDINGS_DRIVERS, fault=fault, old_channel_id=existing_in
             )]
@@ -1244,8 +1199,8 @@ async def _produce_standings_sections(
     replacement is up, so the channel is never without that championship's standings.
 
     *already_sent* names the pictures the job posted before these tables: a table refused
-    after them carries their ids with its own on ``left_standing``, so the queue's job removes
-    them before its next try. *faults* names, for a championship whose picture Discord refused,
+    after them notes their ids on its failure as left standing (`note_left_standing`), with any
+    of its own, so the queue's job removes them before its next try. *faults* names, for a championship whose picture Discord refused,
     why its text stands, which goes on its table for the job to say.
     """
     posted: list[PostedTable] = []
@@ -1260,17 +1215,13 @@ async def _produce_standings_sections(
             db_path, division_id, round_id, championship
         )
         try:
-            sent = await _send_chunked(standings_channel, content)
+            sent = await post_standing(standings_channel, content, mentions=_TABLE_MENTIONS)
         except Exception as failure:
             # The tables already sent stand, recorded nowhere: handed on the failure with what
             # this one could not take down, so that the queue's job removes them before its
             # next try and a legacy caller can take them down.
             earlier = [*already_sent, *(message_id for table in posted for message_id in table.new)]
-            if earlier:
-                setattr(
-                    failure, "left_standing",
-                    [*earlier, *getattr(failure, "left_standing", [])],
-                )
+            note_left_standing(failure, standings_channel.id, earlier)
             raise
         old: list[int] = []
         if previous_id is not None:

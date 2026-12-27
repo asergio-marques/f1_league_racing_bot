@@ -91,7 +91,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import SIGNUP_ANSWER, parse_nationality
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, refusal_line
-from leaguebot.utils.messages import as_written, chunk_message
+from leaguebot.utils.messages import as_written
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import (
@@ -945,11 +945,12 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 queue, state, user_id, snapshot.team_names, signup=signup(),
                 config=config, drivers=drivers(), fake=fake, slots=snapshot.slots,
             )
-        await post(
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        message_ids = await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),
             refused=f"the next question could not be posted in channel {channel.id}",
         )
-        return StepResult(result={})
+        return StepResult(result={"new": message_ids, "channel_id": channel.id})
 
     async def describe_judge(_ctx: StepContext) -> str:
         return "reading a signup answer"
@@ -1189,14 +1190,14 @@ def submit_change(
 async def post_review_panel(
     channel: discord.TextChannel, user_id: str, *, signup: "SignupModuleService", db_path: str,
     drivers: "DriverService", view: Callable[[], discord.ui.View],
-) -> int | None:
-    """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
-    message, the one carrying the buttons, or None where there was no signup to post. The panel runs
-    as long as the driver's answers do, so it is divided through `chunk_message` into messages
-    Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
-    the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
-    the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
-    next try removes them before it posts the panel again (`standing_posts.remove_kept`).
+) -> list[int] | None:
+    """Post the review panel of *user_id*'s signup in *channel*, and give the ids of its messages,
+    in order, the last the one carrying the buttons, or None where there was no signup to post. The
+    panel runs as long as the driver's answers do, so it is posted as several messages where it is
+    too long for one, the Approve / Request Changes / Reject buttons *view* gives on the last (#459,
+    [ARC-PST-020]). Raises `StepFailedOnDiscord` where Discord refuses one, those already sent
+    being taken down, and any Discord would not delete noted on the failure for the job to keep, so
+    that its next try removes them before it posts the panel again [ARC-PST-022].
 
     The panel notifies the driver whose signup it is and nobody else, a fake driver's panel
     nobody at all. It quotes the driver's free-text answers and a picked teammate's name, any of
@@ -1213,29 +1214,16 @@ async def post_review_panel(
     async with get_connection(db_path) as db:
         track_map = await track_service.get_track_name_map(db)
     fake = await drivers.fake_driver_name(user_id) is not None
-    parts = chunk_message(
-        WizardService._format_review_panel(
-            record, slot_labels, track_name_map=track_map, fake=fake,
-        )
+    text = WizardService._format_review_panel(
+        record, slot_labels, track_name_map=track_map, fake=fake,
     )
     mentions = discord.AllowedMentions(
         everyone=False, roles=False, users=[] if fake else [discord.Object(id=int(user_id))],
     )
-    sent: list[int] = []
-    for number, part in enumerate(parts, start=1):
-        try:
-            sent.append(await post(
-                channel, part, view=view() if number == len(parts) else None,
-                mentions=mentions,
-                refused=f"the review panel could not be posted in channel {channel.id}",
-            ))
-        except StepFailedOnDiscord as refusal:
-            if sent:
-                raise StepFailedOnDiscord(
-                    refusal.reason, result={"new": sent, "channel_id": channel.id},
-                ) from refusal.__cause__
-            raise
-    return sent[-1]
+    return await post(
+        channel, text, view=view(), mentions=mentions,
+        refused=f"the review panel could not be posted in channel {channel.id}",
+    )
 
 
 def correction_lapse_line(
@@ -1404,14 +1392,16 @@ def panel_change(
             taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
             who = await mention_or_name(ctx.db_path, user_id)
             earlier = _earlier_review_lines(ctx.named, who, channel.id, taken)
-        panel_message_id = await post_review_panel(
+        message_ids = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),
         )
-        posted = panel_message_id is not None
+        posted = message_ids is not None
         lines = () if lapse is None else (correction_lapse_line(lapse, panel=posted),)
         return StepResult(
-            result={"panel_message_id": panel_message_id} if posted else {"no_record": True},
+            result={
+                "panel_message_id": message_ids[-1], "new": message_ids, "channel_id": channel.id,
+            } if message_ids is not None else {"no_record": True},
             lines=earlier + lines,
         )
 

@@ -192,6 +192,7 @@
   - [COR-CHN-027] A post or an answer members at large can read shall give it as plain text, as shall a picture, a file, and the choices of a menu or of a command's option.
   - [COR-CHN-028] A text naming only drivers created by test mode may leave their names as plain text.
 - [COR-CHN-031] A text too long for one message shall be posted as several, in order, with nothing cut and no line of a list divided, save one naming several members, which is divided between their names. Where the text is one that is posted again, the new one replaces every message of the old.
+- [COR-CHN-032] Where Discord refuses one message of such a text, those already posted shall be taken down before it is tried again. Where the post is discarded, any still standing shall be named, for deletion by hand.
 - [COR-CHN-029] A refusal shall name what is wrong and, where there is one, what puts it right.
 - [COR-CHN-030] Suggestions that cannot be made in time shall come back empty, and the command shall still take what is typed.
 

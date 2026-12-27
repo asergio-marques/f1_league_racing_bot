@@ -9,6 +9,7 @@ their own. A round ending with every session entered as not held writes the same
 """
 from __future__ import annotations
 
+import json
 import os
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, MagicMock
@@ -65,7 +66,8 @@ def _bot(db_path, *, weather=True, results=True, attendance=True):
 
 def _division(message_id=None):
     return NS(
-        id=DIVISION_ID, name="Pro", mention_role_id=ROLE_ID, calendar_message_id=message_id
+        id=DIVISION_ID, name="Pro", mention_role_id=ROLE_ID,
+        calendar_message_ids=None if message_id is None else [message_id],
     )
 
 
@@ -85,9 +87,10 @@ async def _with_call(db_path, *, round_id=ROUND_ID) -> None:
         )
         await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id,"
-            " posted_at, last_notice_msg_id, distribution_msg_id)"
+            " posted_at, last_notice_msg_ids, distribution_msg_ids)"
             " VALUES (?, ?, ?, ?, '2026-09-26T18:00:00', ?, ?)",
-            (round_id, DIVISION_ID, str(CALL_MSG), str(RSVP), str(LAST_MSG), str(DIST_MSG)),
+            (round_id, DIVISION_ID, str(CALL_MSG), str(RSVP),
+             json.dumps([LAST_MSG]), json.dumps([DIST_MSG])),
         )
         for profile_id, user_id, status in ((1, "101", "ACCEPTED"), (2, "102", "DECLINED")):
             await db.execute(

@@ -34,6 +34,7 @@ season — which is the thing a maintainer reaching the end of the queue actuall
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from contextlib import ExitStack, contextmanager
@@ -722,7 +723,7 @@ async def test_a_fired_check_in_phase_is_logged_by_name(tmp_path, phase, name):
 async def test_a_deadline_whose_announcement_was_refused_is_not_offered_again(tmp_path):
     """Test mode on, attendance and results on. Round 3's check-in deadline has run, its
     distribution saved and marked (`deadline_run_at`), but Discord refused its announcement, so
-    none is recorded (`distribution_msg_id` NULL). The scheduler holds nothing more. The next
+    none is recorded (`distribution_msg_ids` NULL). The scheduler holds nothing more. The next
     advance moves on to the round's results phase (4), not the deadline (7) again, which would
     do nothing and hold every later step behind it (#439)."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
@@ -734,8 +735,8 @@ async def test_a_deadline_whose_announcement_was_refused_is_not_offered_again(tm
         await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
         await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
-            "posted_at, last_notice_msg_id, distribution_msg_id, deadline_run_at) "
-            "VALUES (?, ?, 'call', 'ch1', '2026-05-27T00:00:00', 'last', NULL, "
+            "posted_at, last_notice_msg_ids, distribution_msg_ids, deadline_run_at) "
+            "VALUES (?, ?, 'call', 'ch1', '2026-05-27T00:00:00', '[\"last\"]', NULL, "
             "'2026-05-31T22:00:00')",
             (ROUND_ID, DIVISION_ID),
         )
@@ -1441,7 +1442,7 @@ async def test_an_advanced_last_notice_is_posted_after_the_real_deadline(tmp_pat
     await run_queue(league.bot)
 
     [posted] = _sent(league)
-    assert (await _call_row(league))["last_notice_msg_id"] == str(posted)
+    assert (await _call_row(league))["last_notice_msg_ids"] == json.dumps([posted])
     assert await stopped_job(league.db_path) is None
 
 
@@ -1478,11 +1479,11 @@ async def test_advance_posts_the_call_then_the_last_notice_after_their_timers_fi
 
     call, notice = _sent(league)
     [row] = await league.rows(
-        "SELECT message_id, last_notice_msg_id FROM rsvp_embed_messages WHERE round_id = ?",
+        "SELECT message_id, last_notice_msg_ids FROM rsvp_embed_messages WHERE round_id = ?",
         ROUND_4,
     )
     assert row["message_id"] == str(call)
-    assert row["last_notice_msg_id"] == str(notice)
+    assert row["last_notice_msg_ids"] == json.dumps([notice])
     assert await stopped_job(league.db_path) is None
 
 

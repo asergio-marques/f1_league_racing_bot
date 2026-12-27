@@ -297,7 +297,7 @@ async def pack(
 
             # The message ids the bot keeps to edit its own posts.
             await db.execute(
-                "UPDATE divisions SET lineup_message_id = NULL, calendar_message_id = NULL"
+                "UPDATE divisions SET lineup_message_id = NULL, calendar_message_ids = NULL"
             )
 
             await db.execute(RELEASE_CLAIM_SQL)

@@ -3,7 +3,8 @@
 The clean-up is `attendance.check_in.clean_up`, asked by its timer a day after the round and by the
 restart: its `plan` job reads the messages the round's check-in left recorded (the call, the last
 notice and the announcement, each with the channel it was posted in), one `delete_message` job
-takes each down, through the one delete step every standing post shares, and `mark_cleared` marks
+takes each post down, every message of it, through the one delete step every standing post shares,
+and `mark_cleared` marks
 the round's check-in over, naming in the log channel any message a league admin discarded the
 deletion of, for deletion by hand. A refused deletion stops the queue. `mark_cleared` cannot be
 discarded (#439, slice 8): dropped, the next restart would take the round's answers for a call
@@ -24,6 +25,7 @@ record is forgotten by the job's own record, in the save that marks the job done
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Any
@@ -80,15 +82,15 @@ log = logging.getLogger(__name__)
 #: in, so that a message deleted is forgotten by the column that held it.
 _MESSAGE_COLUMNS = {
     "message_id": "channel_id",
-    "last_notice_msg_id": "last_notice_channel_id",
-    "distribution_msg_id": "distribution_channel_id",
+    "last_notice_msg_ids": "last_notice_channel_id",
+    "distribution_msg_ids": "distribution_channel_id",
 }
 
 
 _MESSAGE_WHAT = {
     "message_id": "check-in call",
-    "last_notice_msg_id": "last check-in notice",
-    "distribution_msg_id": "reserve announcement",
+    "last_notice_msg_ids": "last check-in notice",
+    "distribution_msg_ids": "reserve announcement",
 }
 
 
@@ -102,10 +104,11 @@ def _doing_clean_up(payload: dict[str, Any]) -> str:
 async def _forget_message(db: aiosqlite.Connection, payload: dict[str, Any]) -> None:
     """Forget a check-in message the clean-up took down, or whose deletion a league admin
     discarded, on *db* and committing nothing: the call's deletion drops the call's record, the
-    others clear their id and channel from it."""
+    others clear their ids and channel from it. *payload*'s `recorded` is the column's value as
+    the plan read it, so that a post made since is not forgotten with it."""
     column = str(payload["column"])
     where = "round_id = ? AND division_id = ? AND " + column + " = ?"
-    args = (int(payload["round_id"]), int(payload["division_id"]), str(payload["message_id"]))
+    args = (int(payload["round_id"]), int(payload["division_id"]), str(payload["recorded"]))
     if column == "message_id":
         await db.execute("DELETE FROM rsvp_embed_messages WHERE " + where, args)  # noqa: S608
         return
@@ -166,10 +169,18 @@ def check_in_clean_up_steps() -> dict[str, Step]:
             for column, channel_column in _MESSAGE_COLUMNS.items():
                 if call[column] is None:
                     continue
+                # The call's column holds one id, the others a list of every message of the post.
+                ids = (
+                    [int(call[column])] if column == "message_id"
+                    else [int(each) for each in json.loads(call[column])]
+                )
+                [step] = standing_posts.replaced(
+                    int(call["channel_id"]), ids, None, what=_MESSAGE_WHAT[column],
+                    division_name=row["division_name"], name=DELETE_MESSAGE,
+                    old_channel_id=call[channel_column],
+                )
                 deletes.append(PlannedStep(DELETE_MESSAGE, {
-                    **base, "column": column, "message_id": int(call[column]),
-                    "channel_id": int(call[channel_column] or call["channel_id"]),
-                    "what": _MESSAGE_WHAT[column],
+                    **base, **step.payload, "column": column, "recorded": str(call[column]),
                 }))
         return StepResult(
             result={"planned": len(deletes)},
@@ -199,10 +210,10 @@ def check_in_clean_up_steps() -> dict[str, Step]:
             if view.name == DELETE_MESSAGE and "discarded" in (view.result or {}):
                 # Nothing would take it down again from its record, so the record goes with it.
                 await _forget_message(db, view.payload)
-                # Named by the link its refused deletion kept, for an admin to open; by its
+                # Named by the links its refused deletion kept, for an admin to open; by its
                 # channel where it kept none.
-                link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-                left.append(f"{link} ({view.payload.get('what', 'message')})")
+                where, _them = standing_posts.left_behind(view)
+                left.append(f"{where} ({view.payload.get('what', 'message')})")
         await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (round_id,))
         lines: tuple[str, ...] = ()
         if left:
@@ -283,17 +294,18 @@ async def ask_check_in_clean_up(
     await queue.ask(CHECK_IN_CLEAN_UP, payload, what=_doing_clean_up(payload), origin=origin)
 
 
-def earlier_messages(call: RsvpEmbedMessage) -> list[tuple[str, str]]:
-    """Each message of *call*, with the channel it was posted in: the call, its last notice and
-    its distribution announcement. A message with no channel recorded is the call's."""
+def earlier_posts(call: RsvpEmbedMessage) -> list[tuple[list[int], str]]:
+    """Each post of *call*, as the ids of its messages with the channel it was posted in: the
+    call, its last notice and its distribution announcement. A post with no channel recorded is
+    in the call's."""
     return [
-        (message_id, channel_id or call.channel_id)
-        for message_id, channel_id in (
-            (call.message_id, call.channel_id),
-            (call.last_notice_msg_id, call.last_notice_channel_id),
-            (call.distribution_msg_id, call.distribution_channel_id),
+        (message_ids, channel_id or call.channel_id)
+        for message_ids, channel_id in (
+            ([int(call.message_id)], call.channel_id),
+            (call.last_notice_msg_ids, call.last_notice_channel_id),
+            (call.distribution_msg_ids, call.distribution_channel_id),
         )
-        if message_id is not None
+        if message_ids
     ]
 
 
@@ -324,7 +336,11 @@ def check_in_deletes(
         links: list[str] = []
         cause: discord.HTTPException | None = None
         server_id: int | None = None
-        for message_id, channel_id in earlier_messages(stored):
+        for message_id, channel_id in (
+            (each, channel_id)
+            for message_ids, channel_id in earlier_posts(stored)
+            for each in message_ids
+        ):
             channel = as_text_channel(bot.get_channel(int(channel_id)))
             if channel is None:
                 # A channel gone from the server has no partial message to link: the link is

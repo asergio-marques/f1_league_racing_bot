@@ -288,20 +288,10 @@ def window_open_change(
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel_id = int(cfg.signup_channel_id)
-        try:
-            message_ids = await post_information(
-                ctx.bot, signup=signup, config=config, queue=queue(),
-                channel_id=channel_id, track_ids=track_ids, close_at=close_at, drawing=drawing,
-            )
-        except StepFailedOnDiscord as refused:
-            if refused.result is not None:
-                raise
-            # Nothing was posted this try, and the earlier try's parts are down: the job keeps
-            # none, so a Discard does not name them as standing.
-            raise StepFailedOnDiscord(
-                refused.reason, result={"new": [], "channel_id": channel_id},
-                notice=refused.notice,
-            ) from refused.__cause__
+        message_ids = await post_information(
+            ctx.bot, signup=signup, config=config, queue=queue(),
+            channel_id=channel_id, track_ids=track_ids, close_at=close_at, drawing=drawing,
+        )
         audited: dict[str, Any] = {"track_ids": track_ids}
         if close_at:
             audited["close_at"] = close_at

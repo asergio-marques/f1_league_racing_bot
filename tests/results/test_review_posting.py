@@ -693,21 +693,44 @@ async def test_a_stopped_post_lands_once_the_channel_is_set_and_retried(tmp_path
     assert await stopped_job(league.db_path) is None
 
 
+async def _a_long_race(league: _League) -> None:
+    """Sixty drivers of Team 3001 classified in round 3's Feature Race, from second place on: its
+    table then runs past what one message holds."""
+    from tests.support.teams import seed_team_instances
+
+    async with get_connection(league.db_path) as db:
+        await seed_team_instances(db, DIVISION_ID, 3001)
+        [(session,)] = await (await db.execute(
+            "SELECT id FROM session_results WHERE round_id = ? AND session_type = 'FEATURE_RACE'",
+            (ROUND_ID,),
+        )).fetchall()
+        for position in range(2, 62):
+            await db.execute(
+                "INSERT INTO race_session_results (session_result_id, driver_user_id, "
+                "team_instance_id, finishing_position, laps_behind) VALUES (?, ?, 3001, ?, 1)",
+                (session, 5000 + position, position),
+            )
+        await db.commit()
+
+
 async def test_a_post_that_fails_part_way_removes_what_it_sent_before_its_next_try(tmp_path):
+    """Round 3's results, sixty drivers long, are posted in parts. Discord refuses the second part
+    and will not delete the first either, so the queue stops with the first standing. Once Discord
+    answers, a Retry takes it down first and posts the whole table, which alone stands."""
     league = await _league(tmp_path, results_message_id=None)
+    await _a_long_race(league)
     results = league.channel(RESULTS_CHANNEL)
     results.fail_send_at = 2
     results.delete_fails = http_error(text="Discord is down")
-    with patch("leaguebot.results.services.publishing.results_post_service._MSG_MAX", 40):
-        await _ask(league)
-        await run_queue(league.bot)
-        assert (await stopped_job(league.db_path))["name"] == "post_session_results"
-        first_try = league.sent_to(RESULTS_CHANNEL)
-        assert first_try and set(first_try) <= set(results.messages)
+    await _ask(league)
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_session_results"
+    first_try = league.sent_to(RESULTS_CHANNEL)
+    assert first_try and set(first_try) <= set(results.messages)
 
-        results.fail_send_at = None
-        results.delete_fails = None
-        await retry_job(league.bot)
+    results.fail_send_at = None
+    results.delete_fails = None
+    await retry_job(league.bot)
 
     standing = set(results.messages)
     assert not standing & set(first_try)
@@ -718,24 +741,25 @@ async def test_a_post_that_fails_part_way_removes_what_it_sent_before_its_next_t
 
 
 async def test_a_discarded_part_posted_table_names_its_stranded_messages(tmp_path):
-    """The results post sends its first chunk and Discord refuses the second; the chunk sent
-    cannot be removed, nor on the retry. A league admin discards the job: the outcome names the
-    message left standing and its channel for deletion by hand, beside the line naming the sync
-    commands, as nothing else will remove it."""
+    """The results post, sixty drivers long, sends its first message and Discord refuses the
+    second; the message sent cannot be removed, nor on the retry. A league admin discards the job:
+    the outcome names the message left standing and its channel for deletion by hand, beside the
+    line naming the sync commands, as nothing else will remove it, and the log channel's line for
+    the Discard links it."""
     league = await _league(tmp_path, results_message_id=None)
+    await _a_long_race(league)
     results = league.channel(RESULTS_CHANNEL)
     results.fail_send_at = 2
     results.delete_fails = http_error(text="Discord is down")
-    with patch("leaguebot.results.services.publishing.results_post_service._MSG_MAX", 40):
-        interaction = await _ask(league)
-        await run_queue(league.bot)
-        assert (await stopped_job(league.db_path))["name"] == "post_session_results"
-        stranded = league.sent_to(RESULTS_CHANNEL)
-        assert stranded and set(stranded) <= set(results.messages)
+    interaction = await _ask(league)
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_session_results"
+    stranded = league.sent_to(RESULTS_CHANNEL)
+    assert stranded and set(stranded) <= set(results.messages)
 
-        await retry_job(league.bot)
-        assert (await stopped_job(league.db_path))["name"] == "post_session_results"
-        await discard_job(league.bot)
+    await retry_job(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_session_results"
+    await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert set(stranded) <= set(results.messages)
@@ -744,6 +768,8 @@ async def test_a_discarded_part_posted_table_names_its_stranded_messages(tmp_pat
     assert f"<#{RESULTS_CHANNEL}>" in line
     assert all(str(message_id) in line for message_id in stranded)
     assert "/results rounds sync" in reply
+    [said] = [text for text in league.bot.log_channel.sent if "| Discarded" in text]
+    assert all(f"/{RESULTS_CHANNEL}/{message_id}" in said for message_id in stranded)
 
 
 #: Round 3's constructors' standings, posted as a text table of their own beside the drivers'.
@@ -955,6 +981,41 @@ async def test_standings_that_still_fit_are_edited_in_place_and_nothing_is_delet
     assert standings.messages[OLD_STANDINGS].content != "provisional standings"
     edit = standings.messages[OLD_STANDINGS].edit.await_args
     assert notified(edit.kwargs.get("allowed_mentions")) == USERS_ONLY
+
+
+#: The second message of round 3's standings, where they stand in two.
+OLD_STANDINGS_SECOND = 8814
+
+
+async def test_standings_whose_first_message_was_deleted_by_hand_are_posted_afresh_and_the_rest_deleted(
+    tmp_path,
+):
+    """Round 3's standings stand in two messages, 8801 and 8814, and somebody deleted the first by
+    hand. The standings are posted again, short enough now for one message: one new table is posted
+    and recorded, and 8814 is deleted after it, so that no part of the old table stands beside the
+    new one."""
+    league = await _league(tmp_path)
+    standings = league.channel(STANDINGS_CHANNEL)
+    standings.seed(OLD_STANDINGS_SECOND, "the rest of the provisional standings")
+    async with get_connection(league.db_path) as db:
+        await set_standings_message_id_on(
+            db, DIVISION_ID, ROUND_ID, OLD_STANDINGS,
+            message_ids=json.dumps([OLD_STANDINGS, OLD_STANDINGS_SECOND]),
+        )
+        await db.commit()
+    del standings.messages[OLD_STANDINGS]
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [new] = league.sent_to(STANDINGS_CHANNEL)
+    assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) == new
+    assert await get_standings_message_ids(league.db_path, DIVISION_ID, ROUND_ID) == [new]
+    # Besides the new table the channel holds only round 4's, which this round leaves alone.
+    assert set(standings.messages) == {new, OLD_LATER_STANDINGS}
+    assert league.events.index(("send", STANDINGS_CHANNEL, new)) < league.events.index(
+        ("delete", STANDINGS_CHANNEL, OLD_STANDINGS_SECOND))
 
 
 async def test_a_refused_standings_edit_stops_the_queue_and_posts_no_second_table(tmp_path):
@@ -2828,7 +2889,7 @@ async def test_a_refused_picture_s_line_survives_a_retry_that_cannot_remove_the_
     tmp_path, caplog,
 ):
     """Round 3's results are posted again with the results picture drawn. Discord refuses the
-    picture's upload, takes the first chunk of the text it falls back to and refuses the second,
+    picture's upload, takes the first chunk of the text it falls back to, sixty drivers long, and refuses the second,
     and refuses to delete the chunk, so the queue stops with it standing. On the first Retry
     Discord still refuses to delete the chunk, and the queue stops again; on the second the chunk
     is removed and the text posted. The
@@ -2842,9 +2903,8 @@ async def test_a_refused_picture_s_line_survives_a_retry_that_cannot_remove_the_
     results = league.channel(RESULTS_CHANNEL)
     results.fail_send_at = _SendsRefused(1, 3)
     results.delete_fails = http_error(text="Discord is down")
-    with await _drawn(league, tmp_path, "results"), patch(
-        "leaguebot.results.services.publishing.results_post_service._MSG_MAX", 40,
-    ):
+    with await _drawn(league, tmp_path, "results"):
+        await _a_long_race(league)
         await _ask(league)
         await run_queue(league.bot)
         assert (await stopped_job(league.db_path))["name"] == "post_session_results"

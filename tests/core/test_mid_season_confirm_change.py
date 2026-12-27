@@ -827,6 +827,46 @@ async def test_a_confirmation_whose_reply_is_updated_tells_the_channel_nothing(
     assert "tell_review_channel" in [job["name"] for job in await _jobs(league)]
 
 
+async def test_a_confirmation_s_told_line_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The bot restarts after Confirm placements is pressed, so the review's channel is told how
+    the confirmation ended. The line is posted, saving that it was posted fails once, as a fault of
+    the database would, and the queue stops at `tell_review_channel`. Retried, the line of the
+    first try is deleted before it is posted again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.core.services.seasons.mid_season_confirm_change import KIND
+
+    league = await _league(tmp_path, monkeypatch)
+    await _pressed(league)
+    await league.restart()
+    queue = league.bot.change_queue
+    change_type = queue._type(KIND)
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "tell_review_channel": dataclasses.replace(
+            change_type.steps["tell_review_channel"], record=_record_fails_once,
+        ),
+    }))
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "tell_review_channel"
+
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    standing = league.channel(REVIEW_CHANNEL).messages.values()
+    assert sum(CHANNEL_CONFIRMED in (m.content or "") for m in standing) == 1
+
+
 async def test_a_refusal_at_run_after_the_reply_expired_is_told_in_the_review_s_channel(
     tmp_path, monkeypatch,
 ):

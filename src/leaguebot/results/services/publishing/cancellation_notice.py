@@ -157,10 +157,10 @@ async def post_note(
     round_number: int | None = None,
     track_name: str | None = None,
     kind: NoteChannel = NoteChannel.RESULTS,
-) -> discord.Message | str:
+) -> list[discord.Message] | str:
     """Post results' note of *division*'s cancellation to its results channel, or, for *kind*
     standings, a round's standings note to its standings channel, silently, as a job on the change
-    queue. Returns the message, or "no channel is set" where the division has none;
+    queue. Returns what was posted, or "no channel is set" where the division has none;
     raises `StepFailedOnDiscord` (no cause) where the channel is set and gone, and `from`
     Discord's refusal where it refuses the send; any other exception is a fault of the bot's own
     and propagates unchanged.
@@ -279,8 +279,9 @@ def notify_results_steps(*, modules: "ModuleService", seasons: SeasonService) ->
             )
             if isinstance(posted, str):
                 return StepResult(result={"unset": True})
+            note = posted[-1]  # the note is one short line
             return StepResult(result={
-                "sent": True, "message_id": posted.id, "channel_id": posted.channel.id,
+                "sent": True, "message_id": note.id, "channel_id": note.channel.id,
             })
 
         return notify
