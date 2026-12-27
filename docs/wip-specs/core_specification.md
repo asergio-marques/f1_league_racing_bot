@@ -101,6 +101,7 @@
 - [COR-WHO-033] A button of the hub's panel shall ask nothing. Whoever can see the hub may press it.
 - [COR-WHO-034] A channel the bot opens to the manager role shall be opened to the league admin role on the same terms.
 - [COR-WHO-035] Nobody, a league admin included, shall decide on their own signup [SGN-REV-004], nor give themselves a sanction, a correction, a finding of no further action or an attendance pardon [RES-REV-004]. Nothing else is barred to a member for acting upon themselves.
+- [COR-WHO-036] Changing the manager role or the league admin role shall leave the permissions of every private channel already open, and of the signup channel, as they stand. The league gives the new role its access there, and takes away the old one's, by hand. The command's reply shall say so. A channel opened afterwards is given the roles as they then are.
 
 ## The league's roles
 - [COR-ROL-001] Two roles shall describe a member's standing in the league, whichever modules are on:
