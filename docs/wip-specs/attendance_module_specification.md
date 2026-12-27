@@ -162,7 +162,7 @@
   - [ATT-SET-047] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
 - [ATT-SET-048] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
 - [ATT-SET-049] Auto-reserve shall move a driver from their seat to the Reserve team of the same division. It shall not act upon a driver already in the Reserve team.
-  - [ATT-SET-050] In a league that runs without reserves [COR-TEA-050], a value other than 0 shall be refused. Clearing the Reserve team's role is refused in its turn while auto-reserve is on [COR-TEA-047], so that the two never disagree.
+  - [ATT-SET-050] In a league that runs without reserves [COR-TEA-050], a value other than 0 shall be refused. While the module is on, clearing the Reserve team's role is refused in its turn while auto-reserve is on [COR-TEA-047].
 
 ## The check-in call
 

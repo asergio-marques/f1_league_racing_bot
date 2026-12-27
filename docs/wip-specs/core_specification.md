@@ -1239,7 +1239,7 @@
 - [COR-TEA-044] Its role decides whether the league runs with reserves. It is set and cleared with "team modify", whose form for it holds the role alone, an empty field clearing it.
   - [COR-TEA-045] Once placements have been first confirmed a role it holds may only be replaced. A league whose Reserve team has none may still set one.
   - [COR-TEA-046] Clearing it shall be refused while any driver sits in a Reserve team of the season, a placement not yet committed and a driver created by test mode included, naming each.
-  - [COR-TEA-047] Clearing it shall be refused while the attendance module's auto-reserve is on, saying to set it to 0 first [ATT-SET-050].
+  - [COR-TEA-047] Clearing it shall be refused while the attendance module is on and its auto-reserve is on, saying to set it to 0 first [ATT-SET-050].
   - [COR-TEA-048] These shall be judged again as the change comes up to run.
   - [COR-TEA-049] The reply and the log line give the role it held, an arrow, and the role it holds or `cleared`.
 - [COR-TEA-050] A Reserve team with no role means that the league runs **without reserves**. A role since deleted from the server still counts as held, being something to repair.
