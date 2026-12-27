@@ -483,10 +483,12 @@ undone names them all (`left_behind`;
 
 The jobs that may delete many messages of one channel (a replaced post of several messages, a
 review's and a table's parts, a signup's and a season review's messages) go through
-`bulk_delete.delete_several`. The factory reset batches its own (`core.md`). `delete_several` is handed a handler's single delete and its bulk delete: the
-notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes the
-one its messages need. They go in as few requests as Discord takes where they are young enough and
-the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
+`bulk_delete.delete_several`. The factory reset batches its own (`core.md`), and a job with only a
+few to delete, such as the check-in's take-down (a cancellation, an amendment or a switch-off),
+deletes them one by one. `delete_several` is handed a handler's single delete and its bulk delete:
+the notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes
+the one its messages need. They go in as few requests as Discord takes where they are young enough
+and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
 trade-offs: age judged by the message's id against the queue's clock, Manage Messages used where
 held and never asked for, and a refused batch tried again one by one so that a failure names only
 what Discord refused.
