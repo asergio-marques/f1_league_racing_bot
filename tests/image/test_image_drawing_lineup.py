@@ -182,7 +182,7 @@ async def test_every_aspect_gate_lets_a_switch_nobody_signed_up_for_through(aspe
 async def test_a_drawn_lineup_leaves_out_a_driver_not_yet_confirmed(db_path, monkeypatch, draw):
     """Pro, in a season being raced, seats Zara (placement confirmed), Yuri (placed mid-season and
     not yet confirmed) and a third seat with no placement. Pro's lineup is drawn, as the lineup of
-    record and as `/team lineup`'s output alike: Zara is drawn, Yuri is not [IMG-LIN-003]."""
+    record and as `/team lineup`'s output alike: Zara is drawn, Yuri is not [COR-LIN-006]."""
     from leaguebot.image.utils.svg_document import load_svg
 
     _portraits_spied(monkeypatch)

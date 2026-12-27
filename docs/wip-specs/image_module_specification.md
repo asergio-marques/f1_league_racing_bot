@@ -55,7 +55,7 @@
 - [IMG-MOD-042] It shall remove the scheduled update of driver portraits, and no portrait shall be fetched while the module is off.
   - [IMG-MOD-043] Where the scheduled update cannot be removed the league shall be told that the setting is saved and that the update does nothing while the module is off.
 - [IMG-MOD-044] The reply shall say that every output goes back to text and that the configuration is kept.
-- [IMG-MOD-045] Switching the module off while the calendar output is on shall have the calendars already posted posted again as text [COR-CAL-012].
+- [IMG-MOD-045] Switching the module off while the calendar output is on changes the calendars already posted too, as core has it [COR-CAL-012].
 
 ## Settings
 - [IMG-SET-001] A setting given the value it already holds shall change nothing and say so. The bulk form and the import of colours do likewise where every colour they name is already held, the import still naming each block it passed over.
@@ -64,7 +64,7 @@
 - [IMG-SET-004] What a setting is refused for shall be looked for when it is asked, and again as it is carried out, so that a change made in between is not missed.
 - [IMG-SET-005] A setting that could not be saved shall leave nothing saved, and the reply shall say to run the command again.
 - [IMG-SET-006] Where a setting was saved but what the reply tells beside it (a folder's state, a contrast, a slot no template marks) could not be worked out, the reply shall say that the setting is saved, that it could not be checked against the templates, and that "images config view" shows how it stands.
-- [IMG-SET-007] A template, a folder or a colour that changes shall post nothing again. It takes effect at the next posting.
+- [IMG-SET-007] A template, a folder or a colour that changes takes effect at the next posting.
 
 ### Switching an output
 - [IMG-SET-008] "images config toggle" shall take one of the nine outputs and flip it.
@@ -81,7 +81,7 @@
   - [IMG-SET-019] The channel the bot takes commands in shall be judged for the lineup and for the calendar, whose pictures are posted there too, and named once.
   - [IMG-SET-020] Switching an output off shall judge no channel.
   - [IMG-SET-021] Where the bot cannot tell, nothing shall change and the reply shall say to run the command again.
-- [IMG-SET-022] Switching the calendar output either way shall have the calendars already posted posted again in the form it now takes [COR-CAL-012].
+- [IMG-SET-022] Switching the calendar output either way changes the calendars already posted too, as core has it [COR-CAL-012].
 - [IMG-SET-023] An output shall stay on where the module it draws from is later switched off. It then has nothing to post.
 - [IMG-SET-024] An output the bot cannot yet draw on the occasions it is posted shall be named as such by the reply to switching it on and by "images config view", and neither shall say so of one it can.
 
@@ -144,7 +144,7 @@
 - [IMG-SET-044] "images config time-format" shall choose between the 24-hour clock, the default, and the 12-hour clock.
 - [IMG-SET-045] "images config date-format" shall choose how dates are written, each choice shown by example:
   - [IMG-SET-046] "Sun 14 Jun 2026", the default; "14 Jun 2026"; "14/06/2026"; "06/14/2026"; "2026-06-14"; "Sunday 14th June 2026"; "14th June 2026"; "Sunday 14 June 2026"; "14 June 2026"; "June 14, 2026"; and "Sunday, June 14th, 2026".
-- [IMG-SET-047] A zone, a clock or a date format that changes shall have the pictures already posted that carry a date drawn again: the calendars [COR-CAL-012] and the check-in calls [ATT-CAL-071]. One already held shall change nothing.
+- [IMG-SET-047] What a zone, a clock or a date format that changes does to the pictures already posted is core's for the calendars [COR-CAL-012], and attendance's for the check-in calls [ATT-CAL-071]. One already held shall change nothing.
 
 ### The colour of the fastest lap
 - [IMG-SET-048] "images config fastest-lap-colour" shall set the colour that marks the fastest lap of a race on its results, by default "#A020F0".
@@ -184,7 +184,7 @@
 ### What a missing colour withholds
 - [IMG-COL-011] While per-tier colours are on, every slot marked by a template that an output switched on draws shall have a colour for every division of the season under way that is not cancelled.
   - [IMG-COL-012] One that has none shall be reported by "images config view" and by both reviews, against every output the template serves, in the same words.
-  - [IMG-COL-013] It shall withhold the confirmation of the configuration and the first confirmation of the placements.
+  - [IMG-COL-013] What that withholds is core's [COR-CNF-023].
 - [IMG-COL-014] A template that marks no slot shall ask for no colour, whatever another marks, and a league with no division shall be asked for none.
 
 ### Setting one colour
@@ -583,7 +583,7 @@
   - [IMG-PST-022] The message shall open with the member and the change it was written for, or with the bot where no member caused it, and say what was drawn: the championship, the session or the round.
   - [IMG-PST-023] One met once shall name its field. One met several times shall be told once, with how many.
   - [IMG-PST-024] A template shall be named as the league knows it, "the calendar template", and no kind by a code.
-- [IMG-PST-025] A command that drew a picture shall list its notices in its reply too, under "Image notices", by the picture they were met in, each with a link to the message in the log channel.
+- [IMG-PST-025] A command or a button that drew a picture shall list its notices in its reply too, under "Image notices", by the picture they were met in, each with a link to the message in the log channel.
   - [IMG-PST-026] Where that message could not be written, the link alone shall be left out.
   - [IMG-PST-027] It shall list those of every picture it drew.
   - [IMG-PST-028] The notices of a picture that then had to be posted as text, or whose command was refused for it, shall be listed all the same.
@@ -680,9 +680,8 @@
 ## Lineup image generation
 - [IMG-LIN-001] A lineup shows the teams of one division and the drivers in their seats, one lineup to a division.
   - [IMG-LIN-002] It shows who is seated for the season, not who drives in one round. The reserves an attendance module gives a seat for a round do not change it.
-  - [IMG-LIN-003] A driver whose placement is not confirmed shall not be drawn, save at the placements review.
   - [IMG-LIN-004] A driver seated in several divisions shall be drawn in each.
-- [IMG-LIN-005] It shall stand in place of the textual lineup, in the division's channel, in the reply to "team lineup" and at the placements review alike.
+- [IMG-LIN-005] It shall stand in place of the textual lineup.
 - [IMG-LIN-006] A lineup template shall hold these fields, <x> being the place of a team and <y> of a seat, each from 1:
 | Field | Needed | What it carries |
 |---|---|---|
@@ -722,9 +721,6 @@
 - [IMG-LIN-017] The reserve team shall be left out altogether where it has no driver.
 - [IMG-LIN-018] Places beyond the division's reserves shall be drawn empty.
 - [IMG-LIN-019] More reserves than the template has places for is a fault, naming those left out as far as the first eight.
-
-### "team lineup"
-- [IMG-LIN-027] Ten of the pictures of "team lineup" at most go in a message, the rest following in others.
 
 ### Its preview
 - [IMG-LIN-037] "images test lineup" shall draw the teams of the division, the reserve team included where the league runs with reserves, and the drivers seated in them, as IMG-PRE-011 has it.
@@ -819,7 +815,6 @@
 
 ### What stays text
 - [IMG-RES-046] The note of a session that was not held shall stay text.
-- [IMG-RES-048] The guide shall tell a league that a post with no text cannot be found by searching the channel, its file's name being all there is to go on, and that a league wanting tables it can search should leave the output off. That holds of the standings and the attendance sheet too.
 
 ### Its preview
 - [IMG-RES-049] "images test results" shall draw one picture for each session the round is run over, each as "Final Results".
@@ -839,7 +834,7 @@
 
 ## Standings image generation
 - [IMG-STA-001] A standings picture shows one championship of one division after one round. There are two for each round: the drivers' and the constructors'.
-- [IMG-STA-002] They shall stand in place of the textual standings, as two messages, the drivers' first.
+- [IMG-STA-002] They shall stand in place of the textual standings, each a picture of its own.
 - [IMG-STA-003] Both templates shall hold these fields, <x> being the number of a row and <z> of a round, each from 1:
 | Field | Needed | What it carries |
 |---|---|---|
@@ -895,8 +890,8 @@
 - [IMG-STA-009] The grand prix name shall be empty on the opening and the final classification, and the stage on the opening one alone.
 
 ### The rows
-- [IMG-STA-010] The drivers' standings list whom the textual ones list: every driver of the division who is no reserve, with points or without, and a reserve only while "results reserves toggle" is on and they hold points or have been entered in the results of a session, qualifying included.
-- [IMG-STA-011] The constructors' standings list every team of the division but the reserve team, with points or without.
+- [IMG-STA-010] The drivers' standings list whom the textual ones list [RES-STA-002, RES-STA-027].
+- [IMG-STA-011] The constructors' standings list whom the textual ones list [RES-STA-007].
 - [IMG-STA-012] The position is the one the standings recorded, so that where a reserve is not listed the numbers skip theirs.
 - [IMG-STA-013] The team of a driver is the one seating them when the picture is drawn, and the reserve team for a reserve.
   - [IMG-STA-014] A driver with no seat in the division shall be drawn as "Unseated", with the fallback for a team image and nothing reported.
@@ -945,11 +940,11 @@
   - [IMG-STA-052] It shall name the drivers' template and the constructors' template apart.
 
 ### One without the other
-- [IMG-STA-067] A failure of one championship shall not keep the other from being a picture. The text of the one that failed shall carry its championship alone.
+- [IMG-STA-067] The text posted for one that cannot be drawn shall carry its championship alone.
 
 ### The opening and the final classification
 - [IMG-STA-068] The opening classification [RES-STA-038] shall be drawn so:
-  - [IMG-STA-069] it lists every driver of the division but its reserves, and every team, on no points, with every round of the calendar and no cell filled;
+  - [IMG-STA-069] no cell of a round is filled, every round of the calendar having its column;
   - [IMG-STA-070] its teams are in alphabetical order, and its drivers in that of their team and then of their own name; and
   - [IMG-STA-071] it shows no change of position.
 
@@ -1012,7 +1007,7 @@
 - [IMG-ATT-010] Every round of the division shall have its column, run or not, shown cancelled as it stands when the sheet is drawn.
   - [IMG-ATT-011] A cell shall be empty wherever the round gave the driver no points, whatever the reason, a pardon among them, and nothing shall be reported.
   - [IMG-ATT-012] The flag of a round is found as on the calendar, and drawn whether or not nationalities are accepted.
-- [IMG-ATT-013] A driver shall be shown as "Moved to Reserve" or as "Sacked" on every sheet for as long as that sanction stands against them, and as "Sacked" alone where both do.
+- [IMG-ATT-013] A driver the sheet marks "Moved to Reserve" or "Sacked" [ATT-SHT-009] shall be drawn so marked, and as "Sacked" alone where both stand.
 - [IMG-ATT-014] The limit is that of the automatic sanction the league has on: "RESERVE AT" with the points set by "attendance config autoreserve", or "SACKED AT" with those set by "attendance config autosack". Where both are recorded it is the latter.
   - [IMG-ATT-015] Where neither is on, the limit shall be left out, and nothing reported.
 - [IMG-ATT-016] A total that has reached the limit shall carry the mark of the limit reached, and one at most two points short of it the mark of the limit near.
@@ -1025,7 +1020,7 @@
 - [IMG-ATT-022] At the placements review the rows and the round columns of the template are measured as IMG-TPL-049 has it.
 
 ### The opening sheet
-- [IMG-ATT-032] The opening sheet lists every driver of the division but its reserves, on no points, in the order of the opening standings, IMG-STA-070.
+- [IMG-ATT-032] The opening sheet is drawn with no cell filled, listing whom the textual one lists, in its order [ATT-SHT-036, ATT-SHT-037].
 
 ### Where part of it cannot be read
 - [IMG-ATT-044] Where the tracks cannot be read, the sheet shall be drawn without the flags of its rounds, and the log channel told.
@@ -1074,7 +1069,7 @@
 ### What is drawn
 - [IMG-CHK-005] The format is "Normal", "Sprint", "Endurance" or "Mystery".
 - [IMG-CHK-006] The sessions are named as on a results picture, IMG-RES-008.
-- [IMG-CHK-007] The deadline is the one the attendance module holds full-time drivers to. That of the reserves is not shown.
+- [IMG-CHK-007] The deadline is the attendance module's [ATT-ANS-010].
   - [IMG-CHK-008] Where it cannot be read the picture shall be drawn without it, and the log channel shall say so.
 - [IMG-CHK-009] A template that draws a card or a plate round the country, the flag or the map should put it in that field's group, IMG-TPL-033, so that it leaves with them.
 - [IMG-CHK-010] More sessions than the template has places for is a fault, naming those left out. Places beyond them shall be removed.
@@ -1182,17 +1177,17 @@
 - [IMG-VER-007] The stage is "Post-Race Penalty", "Appeal" or "Attendance Sanction".
 - [IMG-VER-008] The kind is "Attendance Sanction" for a sanction, and "Stewards' Verdict" for the others.
 - [IMG-VER-009] The sanction is worded as in the text, and never in the short form of a results picture.
-- [IMG-VER-010] The description and the justification are drawn as they were entered. Where one was not, the words the text puts in its place are drawn.
+- [IMG-VER-010] The description and the justification are drawn as they were entered.
 - [IMG-VER-011] The team is the one the driver drove for in that session, as IMG-RES-011 has it. An attendance sanction names none, its team name and image being left out and nothing reported.
 
 ### Its preview
 - [IMG-VER-020] "images test verdict" shall draw five verdicts of the penalty phase: five seconds added, ten seconds added, three seconds removed, a disqualification and no further action. It shall draw no verdict the bot cannot give, nor one of an appeal or an attendance sanction.
 - [IMG-VER-021] All shall be on one driver of the division, in sessions of the round named.
-- [IMG-VER-022] Their texts shall between them hold one of a single line, one that fills its box, one a little too long for it, one very much too long for it, and one not entered.
+- [IMG-VER-022] Their texts shall between them hold one of a single line, one that fills its box, one a little too long for it, and one very much too long for it.
 
 ## Verdict banner image generation
 - [IMG-BAN-001] A verdict banner heads the verdicts one approval announced, naming their round. It names no session, driver, team or sanction.
-- [IMG-BAN-002] It has an output and a template of its own. Either of the banner and the verdicts may be drawn without the other, and a banner that cannot be drawn shall never keep a verdict from being posted.
+- [IMG-BAN-002] It has an output and a template of its own. Either of the banner and the verdicts may be drawn without the other.
 - [IMG-BAN-003] The template shall hold these fields:
 | Field | Needed | What it carries |
 |---|---|---|
@@ -1207,14 +1202,13 @@
 
 ### Beside it
 - [IMG-BAN-006] A banner shall carry no text beside it. Where it is off or cannot be drawn, a line of text naming the season, the division and the round stands for it.
-- [IMG-BAN-007] The guide shall tell a league what that costs, as IMG-RES-048 has it.
 
 ### Its preview
 - [IMG-BAN-018] "images test verdict-banner" shall draw the banner of the round named, inventing nothing, and needs no driver in the division.
 
 ## Portraits for a review
 - [IMG-PLR-010] Before it draws a lineup the review shall obtain, within the time IMG-POR-034 allows, a portrait for each driver who has none, in a league that has the bot obtain them, whichever way it has them brought up to date. One a driver already has shall be left as it is.
-  - [IMG-PLR-011] Failing to obtain one shall not withhold the button.
+  - [IMG-PLR-011] Failing to obtain one is no fault of the picture.
 
 ## What is recorded
 - [IMG-LOG-001] What is recorded in the log channel, and how, is set out in the core specification [COR-LOG-004]. What is the image module's own is here.

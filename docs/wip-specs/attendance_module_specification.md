@@ -6,10 +6,10 @@
 ## Switching the module on and off
 - [ATT-MOD-004] The module shall be switched on by "module enable attendance" and switched off by "module disable attendance", each a league admin's command.
 - [ATT-MOD-005] The module shall be off until a league admin first switches it on.
-- [ATT-MOD-006] The module shall not be switched on once the season's placements have been confirmed, until that season ends.
+- [ATT-MOD-006] When the module may be switched on is set out in the core specification [COR-MOD-007].
 - [ATT-MOD-007] It shall not be switched on while the results module is off. The refusal shall name the results module.
 - [ATT-MOD-008] Switching on the module when it is already on, and switching it off when it is already off, shall be refused.
-- [ATT-MOD-009] It may be switched off at any time, save while the season is Pending completion, when it shall be refused.
+- [ATT-MOD-009] When it may be switched off is set out there too [COR-MOD-007].
 - [ATT-MOD-010] Each refusal shall be judged when the command is given and again as the change queue carries it out.
 
 ### Switching on
@@ -57,7 +57,7 @@
 - [ATT-MOD-046] The first confirmation of a season's placements shall be refused where a round's call, last notice or deadline has already fallen due, nothing being confirmed.
   - [ATT-MOD-047] One falling exactly at the moment of confirmation counts as passed.
   - [ATT-MOD-048] A cancelled round shall not be considered.
-  - [ATT-MOD-049] The refusal shall name, for each division, the latest round already run, where there is one. Where a later round has a moment passed, or any round where none has been run, it shall name the latest such round, the earliest due of the moments of that round that have passed, a weather forecast's included, and when it was due. It shall name no other round and no other moment.
+  - [ATT-MOD-049] What the refusal names is core's [COR-CNF-020].
   - [ATT-MOD-050] The league's remedy is to move the round or to shorten the notice. The bot shall neither post the call late nor confirm the placements without it.
 - [ATT-MOD-051] The placements review shall report this, and shall withhold the button that confirms the placements while it stands.
 - [ATT-MOD-052] The review and the confirmation shall judge it by the same rule, and the confirmation shall judge it afresh.
@@ -91,13 +91,13 @@
 ## Configuring the module
 - [ATT-SET-001] Every command of this section is a league manager's.
 - [ATT-SET-002] Each shall be refused while the module is off.
-- [ATT-SET-003] A command given the value its setting already holds shall change nothing and shall say so.
+- [ATT-SET-003] A command given the value its setting already holds, a channel apart, shall change nothing and shall say so.
 
 ### Channels
 - [ATT-SET-004] "attendance channel rsvp" shall set a division's check-in channel, in which its calls are posted, taking the division's name and the channel.
 - [ATT-SET-005] "attendance channel attendance" shall set a division's attendance channel, in which its attendance sheet is posted, taking the same.
 - [ATT-SET-006] The division shall be one of the season being built or raced, a season Pending completion included. Its name shall be matched whatever its capitals.
-- [ATT-SET-007] Each shall be refused, in this order: where the module is off; where no season is live; where the season has no such division; where another setting uses the channel, naming it; and where the bot lacks a permission it needs there, naming each.
+- [ATT-SET-007] Each shall be refused, in this order: where the module is off; where no season is live; where the season has no such division; where another setting uses the channel, naming it; where it is that channel already [COR-CHN-007]; and where the bot lacks a permission it needs there, naming each.
 - [ATT-SET-008] The bot needs of a check-in channel View Channel, Send Messages, Embed Links and Read Message History, and Attach Files where the call could be posted with a picture. The command shall refuse a channel lacking any [COR-CHN-011].
 - [ATT-SET-009] The bot needs of an attendance channel View Channel, Send Messages and Read Message History, and Attach Files where the sheet could be posted as a picture. The command shall refuse a channel lacking any, in the same way.
 - [ATT-SET-010] Both commands shall be carried out even while the change queue is stopped, so that a lost channel can be put right.
@@ -192,7 +192,7 @@
 - [ATT-CAL-021] Whenever the call is drawn it shall list the division as it is then seated. A driver placed in the division after the call went out is therefore listed on it, showing no answer until they give one,
   - [ATT-CAL-022] and one who has left the division is no longer listed.
 - [ATT-CAL-023] A call posted for a round that already holds answers shall show them.
-- [ATT-CAL-024] A call whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division, the round and what fell back.
+- [ATT-CAL-024] A call whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the season, the division, the round and what fell back.
 - [ATT-CAL-025] A call tried again after a stop shall be posted as text.
 
 ### The last notice
@@ -230,7 +230,7 @@
 - [ATT-CAL-053] Where Discord refuses to delete any message of a call being taken down, the log channel shall name it, for a league admin to delete by hand, unless the change that took it down names it itself.
 
 ### The call's picture drawn again
-- [ATT-CAL-071] Where the zone, the clock or the date format of the pictures changes while the module is on, each call standing with a picture, in a season neither completed nor cancelled, shall have it drawn again and swapped where it stands, before its deadline or after, the rest of the message being left alone.
+- [ATT-CAL-071] Where the zone, the clock or the date format of the pictures changes while the module and the check-in picture output are both on, each call standing with a picture, in a season neither completed nor cancelled, shall have it drawn again and swapped where it stands, before its deadline or after, the rest of the message being left alone.
   - [ATT-CAL-072] One that cannot be drawn shall leave the old picture standing, and be recorded in the log channel, naming the call.
   - [ATT-CAL-073] One whose change Discord refuses shall stop the queue until it is retried or discarded, the old picture standing meanwhile. A call whose message is gone shall be passed over.
   - [ATT-CAL-074] A call without a picture has none swapped, and switching its output on or off swaps none.
@@ -434,7 +434,7 @@
 - [ATT-CAN-021] A message Discord refuses to delete shall stop the queue until it is retried. One a league admin discards shall be named to them, to be deleted by hand.
 - [ATT-CAN-022] Where a division or a season is cancelled, the call still standing of a round already raced, or of one that ended cancelled because every session of it was entered as not held, shall be taken down in the same way, without waiting out its 24 hours.
   - [ATT-CAN-023] Its answers shall be kept and its check-in be over.
-  - [ATT-CAN-024] One left standing because its taking down was discarded when its own round was cancelled shall not be tried again, and stays to be deleted by hand.
+  - [ATT-CAN-024] One left standing because its taking down was discarded when its own round was cancelled shall not be tried again [COR-CAN-032], and stays to be deleted by hand.
 
 ### The record of the check-in
 - [ATT-CAN-025] The check-in of each round a cancellation calls off, and of one that ends cancelled because every session of it was entered as not held, shall be written to the log channel beneath the entry of the cancellation or of the round's ending. It shall be read before the round's call is taken down.
@@ -741,7 +741,7 @@
 
 - [ATT-LOG-002] The withdrawal of the calls shall be written to the log channel as the outcome "Check-in calls withdrawn" of the command the league admin ran, the attendance module's own or the results module's that took it with it. Beneath it shall stand the check-in of each call withdrawn: every driver, grouped by answer, and the reserves placed.
 - [ATT-LOG-003] A refused command that would have changed something shall be written to the log channel with its reason. "attendance config show" and "attendance answers" shall record nothing.
-- [ATT-LOG-004] "season status" shall show, for each round not called off, under the heading "Check-in", whether its check-in is not called yet, open, closed or cleared, with each of its steps: the call, the last notice, where there is one, the deadline and the clean-up. How it marks each step is the core specification's to say [COR-ONG-009, COR-ONG-014]. While the module is off it shall show none of them.
+- [ATT-LOG-004] "season status" shall show, for each round not called off, under the heading "Check-in", whether its check-in is not called yet, open, closed or cleared, with each of its steps: the call, the last notice, where there is one, the deadline and the clean-up. Which step is passed over, and how each is marked, is the core specification's to say [COR-ONG-009, COR-ONG-014]. While the module is off it shall show none of them.
 
 ## When the bot restarts
 - [ATT-RST-001] A call that fell due while the bot was stopped shall be posted when it next starts, provided the round's deadline is still ahead. Drivers shall answer it in the time left. Under test mode it is not, as [ATT-TST-028] has it.

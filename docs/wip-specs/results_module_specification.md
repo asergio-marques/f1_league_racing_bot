@@ -9,7 +9,7 @@
 - [RES-MOD-006] While it is off, every command under "results" shall be refused, and so shall a form opened before it was switched off.
 
 ### Switching on
-- [RES-MOD-007] The module shall not be switched on once a season's placements have been confirmed, until that season ends.
+- [RES-MOD-007] When the module may be switched on is set out in the core specification [COR-MOD-007].
 - [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off [COR-MOD-013]:
   - [RES-MOD-009] one no longer on the server, or given to another setting meanwhile, shall be named for the league to set again, and the latter cleared from the module; and
   - [RES-MOD-010] one lacking what the bot needs of it shall keep the module off, the reply naming what it lacks.
@@ -512,6 +512,7 @@
 ### Replacing what is posted
 - [RES-OUT-027] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
 - [RES-OUT-028] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
+- [RES-OUT-053] Standings kept as text that fit one message, in the channel they stand in, are edited there instead of being replaced.
 - [RES-OUT-029] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
   - [RES-OUT-030] Where only one of the two standings cannot be drawn or posted as a picture, that one alone shall be posted as text.
 - [RES-OUT-031] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
@@ -538,8 +539,8 @@
   - [RES-OUT-048] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
 - [RES-OUT-049] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
 - [RES-OUT-050] The standings of each division told shall be posted again, as set out under Standings.
-- [RES-OUT-051] The results and the standings of a round shall be posted apart, a failure of one not keeping back the other.
-- [RES-OUT-052] A table or the standings posted as text because Discord refused their picture shall be recorded in the log channel, with Discord's reason and with the command that posts the picture.
+- [RES-OUT-051] The results and the standings of a round shall each be a job of its own. A picture of one that cannot be drawn does not touch the other. One that stops the queue holds back what follows it until it is retried or discarded.
+- [RES-OUT-052] A table or the standings posted as text because Discord refused their picture shall be recorded in the log channel, with Discord's reason and with the command that posts the picture, or that none does [RES-STA-073].
 
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
@@ -937,7 +938,7 @@
   - [RES-STA-073] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
   - [RES-STA-074] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
 - [RES-STA-075] The standings of a cancelled round shall not be posted.
-- [RES-STA-076] As pictures, the message of each of the two standings shall be kept, replaced and deleted on its own.
+- [RES-STA-076] As pictures, the message of each of the two standings, the drivers' first, shall be kept, replaced and deleted on its own.
 
 ## What is recorded
 - [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel [COR-LOG-004].

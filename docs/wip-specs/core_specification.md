@@ -755,7 +755,7 @@
   - [COR-CNF-017] One Discord refuses to show the bot counts as lacking View Channel. One that cannot be looked up for any other reason shall not be counted missing.
 - [COR-CNF-018] A moment falling exactly as the confirmation is made counts as passed.
 - [COR-CNF-019] A cancelled round shall be exempt from both rules of dates.
-- [COR-CNF-020] The refusal over dates shall name, for each division, the two rounds of [COR-REV-026], and answer for every module at once.
+- [COR-CNF-020] The refusal over dates shall name, for each division, the two rounds of [COR-REV-026] and no other, giving for the second the earliest due of its moments that have passed, whichever module's, and when it was due. One refusal answers for every module.
 - [COR-CNF-021] A confirmation failing any requirement shall be refused with nothing committed. It may name the first kind of fault alone, the review being what names them all.
 - [COR-CNF-022] What can change while it waits on the queue shall be judged again as it is carried out, and each time its save is tried again: the state of the season, its dates, its channels, whether pictures can be drawn, and every refusal of a module. One refused then confirms nothing, is told as any refusal is, and the queue goes on.
 

@@ -67,7 +67,7 @@
 
 ### The signup channel
 - [SGN-SET-003] The signup channel shall be set by "signup channel".
-  - [SGN-SET-004] Naming the channel already set shall change nothing, its permissions included.
+  - [SGN-SET-004] Naming the channel already set shall be refused, nothing being changed, its permissions included [COR-CHN-007].
   - [SGN-SET-005] It shall not be the interaction channel, nor any other channel the bot already uses [COR-CHN-005].
 - [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands [COR-ROL-008].
 - [SGN-SET-007] While the module is on, the signup channel shall be visible only to the bot and to holders of the base role, the manager role and the league admin role.
