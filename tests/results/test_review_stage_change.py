@@ -431,6 +431,43 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
     assert await _prompt_row(league.db_path) == (parts[-1], parts)
 
 
+async def test_a_redraw_that_finds_the_prompt_deleted_and_cannot_take_down_its_extra_message_stops_the_queue(  # noqa: E501
+    tmp_path,
+):
+    """Round 3's prompt stands as one message (8900), which somebody has deleted by hand, when Alex
+    adds a penalty for Liam and attendance warns of forty drivers, so the redrawn prompt needs
+    several messages. Discord takes the extra ones, answers "not found" for the prompt and will not
+    delete the extra ones: round 3's lane stops at the redraw, the job keeping every extra message
+    and the channel it stands in. Discord then answers again and Retry is pressed: those messages
+    are deleted, no message of the prompt is left standing unrecorded and nothing is left stopped
+    [COR-QUE-085]."""
+    league = await review_league(tmp_path)
+    state = _state(league)
+    state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    del submission.messages[PROMPT]
+    others = set(submission.messages)
+    submission.message_delete_fails = http_error(text="Discord is down")
+
+    await _add_penalty(state, _alex(league))
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "redraw"
+    extra = league.sent_to(SUBMISSION_CHANNEL)
+    assert extra, "the redraw posted no extra message before it found the prompt gone"
+    assert set(submission.messages) - others == set(extra)
+    kept = stopped["result"]
+    assert (kept["new"], kept["channel_id"]) == (extra, SUBMISSION_CHANNEL)
+
+    submission.message_delete_fails = None
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert set(extra) <= set(league.deleted_in(SUBMISSION_CHANNEL))
+    assert set(submission.messages) == others
+
+
 @pytest.mark.parametrize("needs", [
     pytest.param("more", id="more messages"),
     pytest.param("as many", id="as many messages"),
