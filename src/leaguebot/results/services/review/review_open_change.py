@@ -65,7 +65,7 @@ heard. Here, in `results.review.prompt` and in `results.appeals.open`, the resul
 go out as ever, the prompt's job completes with ``channel_deleted``, saving no message id, the
 cancel's line completes too, and `close` asks for `results.submission.replace_channel`
 (`channel_replacement`), which posts the review in a fresh channel. Gone is the channel's absence
-from the cached server.
+from a cached server that is available (`channel_gone`).
 
 The payload is ``round_id``, ``label``, ``publish`` (whether the interim results go out),
 ``returning`` (``"cancelled"`` or ``"failed"`` for a resubmission's return, ``"restart"`` for
@@ -924,7 +924,7 @@ def review_open_change(
         """Say the sessions entered were lost; completing, posting nothing, where the channel is
         gone."""
         guild = await _league_guild(ctx.bot)
-        if as_text_channel(guild.get_channel(int(ctx.step_payload["channel_id"]))) is None:
+        if channel_gone(guild, int(ctx.step_payload["channel_id"])):
             return StepResult(result={"posted": False})
         text = DELETED_NOTICE if ctx.payload.get("channel_deleted") else RESTART_NOTICE
         return await notice.run(replace(ctx, step_payload={**ctx.step_payload, "text": text}))

@@ -1014,6 +1014,40 @@ async def test_a_server_marked_unavailable_has_no_channel_read_as_deleted(tmp_pa
     assert DELETED not in league.log()
 
 
+async def test_a_restart_notice_waits_out_a_server_marked_unavailable(tmp_path):
+    """A restart cut short the resubmission of round 3, and Discord marks the server unavailable,
+    its cache holding none of the channels, once the review's prompt is posted and before the
+    notice. The queue stops rather than passing the notice over, and a Retry once the server is
+    back tells channel 702 that the sessions entered were lost [RES-RST-008]."""
+    league = await _league(
+        tmp_path, in_review=True, results_posted=True, resubmitting=True,
+        round_status="AWAITING_REPORT_VERDICTS",
+    )
+    submission = league.channel(SUBMISSION_CHANNEL)
+
+    def _outage(_content: str, kwargs: dict[str, Any]) -> bool:
+        if type(kwargs.get("view")).__name__ == PENALTY_VIEW:
+            league.guild.unavailable = True
+            league.channels.pop(SUBMISSION_CHANNEL)
+        return False
+
+    submission.fail_when = _outage
+    await _open(
+        league, by_bot=True, publish=False, returning="restart", while_resubmitting=True,
+        started_by_named="Alex", round_label="round 3 (Pro)",
+    )
+
+    assert await stopped_job(league.db_path, "league") is not None
+
+    league.guild.unavailable = False
+    league.channels[SUBMISSION_CHANNEL] = submission
+    submission.fail_when = None
+    await retry_job(league.bot, lane="league")
+
+    assert await stopped_job(league.db_path) is None
+    assert any("sessions entered so far" in text for text in _texts_in(league, SUBMISSION_CHANNEL))
+
+
 # ---------------------------------------------------------------------------
 # A prompt that finds its channel gone, a table discarded
 # ---------------------------------------------------------------------------
