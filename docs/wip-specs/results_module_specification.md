@@ -53,7 +53,8 @@
 - [RES-MOD-044] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
 - [RES-MOD-045] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
 - [RES-MOD-046] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
-- [RES-MOD-047] None of it shall be judged again where placements are confirmed mid-season.
+- [RES-MOD-047] What is asked of the points shall not be judged again where placements are confirmed mid-season. What is asked of the channels shall be [COR-CNF-014].
+- [RES-MOD-054] While the module is on, the placements review made before the first confirmation shall show each division's results, standings and verdicts channels beside its other channels, or that it has none. While it is off it shall show none of them [COR-REV-022].
 
 ## When the commands may be used
 - [RES-MOD-048] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
@@ -488,7 +489,7 @@
 - [RES-OUT-011] A post too long for one message shall be sent as several, divided between two lines.
 
 #### The values shown
-- [RES-OUT-012] A value that does not apply shall read "—".
+- [RES-OUT-012] As text, a value that does not apply shall read "—". What a picture draws for one is the image specification's [IMG-RES-024].
 - [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap does not apply, and as text reads "—".
 - [RES-OUT-014] The gap of a qualifying table is worked out from the best laps: to the lap of the driver in 1st position or, where that driver has none, of the first driver holding one. The driver in 1st position, and a driver not classified, show none.
 - [RES-OUT-015] The time of a race table is the winner's total time and, for every other driver, the interval to it; for a lapped driver, "+1 Lap" or "+2 Laps"; and for a driver not classified, their outcome.
@@ -608,7 +609,7 @@
   - [RES-REV-046] Those they carry are the penalties given in the game and those of both reviews.
   - [RES-REV-047] Removing a staged entry, in either review, shall be refused where it would leave the driver with more time taken back than penalties, saying which negative sanction to remove first.
 - [RES-REV-048] The description and the justification are both mandatory, and both are published in the verdict.
-  - [RES-REV-049] Neither shall be longer than 200 characters.
+  - [RES-REV-049] Neither shall be longer than 200 characters or, while verdicts are posted as pictures, the image module and its verdict output both being on, than 1,000.
   - [RES-REV-050] One holding a role mention, "@everyone" or "@here", in any case, shall be refused. A mention of a driver stands.
   - [RES-REV-051] One holding an emoji, the server's own or a standard one, shall be refused, naming it. A symbol that is text by default, such as a tick, a star or an arrow, is no emoji.
   - [RES-REV-052] One holding Discord markup shall be refused, quoting it: formatting (bold, italics, underline, strikethrough, code, spoilers), a heading, quote or subtext line, a masked link, and a mention of a channel, a time or a command. A list and a bare link are no markup.
@@ -737,6 +738,7 @@
 - [RES-VER-021] A verdict posted as text for want of its picture shall be recorded in the log channel, naming the season, the division, the round, the session and the driver, with what puts it right:
   - [RES-VER-022] for a penalty or a correction, to correct the verdict template and, once the round is final, amend the round to announce it again; and
   - [RES-VER-023] for an attendance sanction, that no command posts it again and the text stands.
+- [RES-VER-029] A verdict whose text is too long for one message shall be posted as several, in order, with nothing cut.
 
 ### The heading
 - [RES-VER-024] A heading over attendance sanctions alone shall not be posted where the attendance module is switched off before they are.
