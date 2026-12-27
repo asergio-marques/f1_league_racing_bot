@@ -792,9 +792,10 @@ def round_holding(
     A cancelled round holds no moment, so it is never returned.
 
     The one judge of a shared moment for every path that schedules a round of a division: no two
-    rounds of one division are scheduled at the same moment [COR-RND-005]. Pure: it reads what it is handed and decides nothing about what to refuse, so each
-    path keeps its own wording. Moments are compared as instants, so one written with another
-    offset still clashes. *other_than* is the round being moved, which never clashes with itself.
+    rounds of one division are scheduled at the same moment [COR-RND-005]. Pure: it reads what
+    it is handed and decides nothing about what to refuse, so each path keeps its own wording.
+    Moments are compared as instants, so one written with another offset still clashes.
+    *other_than* is the round being moved, which never clashes with itself.
     """
     skipped = None if other_than is None else other_than.id
     return next(

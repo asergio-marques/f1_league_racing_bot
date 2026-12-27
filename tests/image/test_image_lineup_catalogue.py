@@ -11,7 +11,7 @@ with it. What that removed:
 Covers:
   1. Enumeration from the template alone — no binding, because there is nothing to bind.
   2. `team_<x>_name` and `team_<x>_driver_<y>_name` mandatory throughout declared blocks.
-  3. `team_<x>_group` optional; the reserve's group mandatory.
+  3. `team_<x>_group` and the reserve's group both optional.
   4. Blocks numbered contiguously from 1; a gap is fatal.
   5. Seat slots counted **per block**, so blocks may differ in size.
   6. The seats are a *ceiling* [IMG-TPL-046], exactly as the constructors grid's cars are.

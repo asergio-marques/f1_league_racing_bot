@@ -3,7 +3,7 @@
 Covers `resolve_drawing` for both championships:
   1. The heading fields and the lifecycle label.
   2. The classification's composition, shared with the textual standings
-     [IMG-STA-010] [IMG-STA-011].
+     [IMG-STA-010, IMG-STA-011].
   3. Names, through the person and team conventions.
   4. The drivers graphic drawing the team seating the driver **now** [IMG-STA-013].
   5. The three derived columns arriving finished — the utility does no arithmetic (XIV.7).

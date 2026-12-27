@@ -232,9 +232,8 @@ def build_lineup_drawing(root, teams):
     )
 
 
-#: The track `/images test results` draws. Silverstone stands on every server's track list,
-#: so this satisfies [IMG-PRE-004] without the command
-#: reading anything live.
+#: The track the sample results are drawn at. Silverstone stands on every server's track list,
+#: so the build needs to read nothing live.
 SAMPLE_RESULTS_TRACK = "British Grand Prix"
 
 
@@ -969,9 +968,9 @@ def build_spec(template_key: str, root, *, teams=None, variant=None) -> FillSpec
         from leaguebot.image.services.aspects.image_calendar_service import build_fill_spec
         from leaguebot.framework.utils.paths import resolve_within_project_root
 
-        # The packaged track directory. `/images test` reads no live data here, and
-        # a preview must still resolve its assets — without a directory every round image
-        # would report its asset class unconfigured and the preview would refuse to draw.
+        # The packaged track directory. The sample build reads no league's configuration, so it
+        # supplies the directory itself — without one every round image would report its asset
+        # class unconfigured and nothing would be drawn.
         try:
             track_directory = resolve_within_project_root("resources/defaults/tracks")
         except Exception:  # noqa: BLE001
