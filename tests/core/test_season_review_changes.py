@@ -765,8 +765,6 @@ async def test_a_refused_review_picture_falls_back_to_text_in_the_same_try(posti
     assert contents[-1] == QUESTION
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a review's long text is one message, which Discord would refuse")
 async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_several_and_taken_down_whole(
     posting,
 ):
@@ -809,7 +807,7 @@ async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_se
 
     assert await stopped_job(posting.db_path) is None
     question = _question(posting.channel)
-    standing = [m for m in posting.channel.messages if m is not question]
+    standing = [m for m in reversed(posting.channel.messages) if m is not question]
     texts = [m.content for m in standing]
     assert all(len(text) <= 2000 for text in texts)
     of_images = [text for text in texts if "Output " in text]
