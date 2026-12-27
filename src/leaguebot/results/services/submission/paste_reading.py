@@ -209,12 +209,14 @@ def _validate_qualifying_row_wizard(line: str) -> ParsedQualifyingRow | str:
     )
 
 
-def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
+def _validate_race_row_wizard(line: str) -> ParsedRaceRow | str:
     """Parse and validate a single race-result line for the main submission wizard (6 fields).
 
     Fields: Position, Driver mention, Team (its shorthand), Total Time, Fastest Lap,
     Ingame Penalties
     Postrace and appeal penalty fields default to N/A; outcome is derived from Total Time.
+    The winner, whose Total Time must be an absolute time, is the driver in position 1, wherever
+    their line stands in the paste [RES-PAS-043].
     """
     parts = [p.strip() for p in line.strip().split(",")]
     if len(parts) != 6:
@@ -237,7 +239,7 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
     team_role_id = parse_role_mention(team_str)
 
     total_upper = total_time.upper()
-    if is_first:
+    if position == 1:
         if parse_time(total_time) is None:
             return (
                 f"1st-place Total Time must be an absolute time (e.g. 1:23:45.678), "
@@ -357,10 +359,7 @@ def fl_override_fault(
     theirs. A driver listed twice has a recorded lap where either row does. A paste with no result
     lines earns neither: it is refused for that alone.
     """
-    read = [
-        _validate_race_row_wizard(line, is_first=(i == 1))
-        for i, line in enumerate((ln for ln in lines if ln.strip()), start=1)
-    ]
+    read = [_validate_race_row_wizard(line) for line in lines if line.strip()]
     if not read:
         return None
     theirs = [
@@ -424,10 +423,11 @@ def validate_submission_block(
     mistake of one kind, ends no check, and every row that can be read is held to the rest. Two
     checks wait, since they would otherwise report mistakes that are not there. A missing
     position is looked for only once every row can be read, an unread row's position being
-    unknown. The finishing or qualifying order is judged only once every row can be read and the
-    positions are sound, the order being read from them.
+    unknown. The order, of the lines and of the outcomes, is judged only once every row can be
+    read and the positions are sound, being read from them.
 
-    Checks: field formats; sequential positions from 1; drivers in the round's lineup; valid
+    Checks: field formats; sequential positions from 1; lines in the order of their positions,
+    from 1st to last; drivers in the round's lineup; valid
     team roles; each driver entered under the team they held (reserves may sub for any team);
     max 2 drivers per team per session, a driver listed twice counting once; and, where
     *other_active_assignments* is given, that no driver disagrees with another ACTIVE session of
@@ -475,7 +475,7 @@ def validate_submission_block(
             else:
                 qualifying_rows.append(qualifying)
         else:
-            race = _validate_race_row_wizard(line, is_first=(i == 1))
+            race = _validate_race_row_wizard(line)
             if isinstance(race, str):
                 errors.append(f"Row {i}: {race}")
             else:
@@ -500,6 +500,16 @@ def validate_submission_block(
                     "All positions must be sequential starting from 1."
                 )
                 positions_sound = False
+                break
+
+    # The lines must run from 1st to last; the first one out of place is named [RES-PAS-003]
+    if positions_sound:
+        for i, row in enumerate(parsed_rows, start=1):
+            if row.position != i:
+                errors.append(
+                    f"Row {i}: position {row.position} is out of place. "
+                    "The lines must run in order of position, from 1st to last."
+                )
                 break
 
     # Each driver must appear exactly once

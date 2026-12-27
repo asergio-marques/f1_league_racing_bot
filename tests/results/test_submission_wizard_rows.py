@@ -87,7 +87,7 @@ def test_a_qualifying_row_must_have_six_fields(validator, line):
 
 
 def test_a_race_row_must_have_six_fields():
-    result = _validate_race_row_wizard("1, <@1>, <@&2>", is_first=True)
+    result = _validate_race_row_wizard("1, <@1>, <@&2>")
 
     assert _refused(result)
     assert "6 comma-separated fields" in result
@@ -131,7 +131,7 @@ def test_a_position_that_is_not_a_whole_number_is_refused(position):
 def test_a_race_position_typed_as_a_superscript_is_refused():
     """The race validator tests the position for itself, so the qualifying test does not cover
     it."""
-    result = _validate_race_row_wizard(_race(position="²"), is_first=False)
+    result = _validate_race_row_wizard(_race(position="²"))
 
     assert result == "Position must be a positive integer, got `²`"
 
@@ -226,7 +226,7 @@ def test_the_three_acceptable_gap_forms(gap):
 def test_the_leading_race_row_must_give_an_absolute_time(total_time):
     """A delta in first place would be a gap to nobody, a zero one included, and every
     following driver's gap is computed from this one."""
-    result = _validate_race_row_wizard(_race(total_time=total_time), is_first=True)
+    result = _validate_race_row_wizard(_race(total_time=total_time))
 
     assert _refused(result)
     assert "absolute time" in result
@@ -238,42 +238,42 @@ def test_the_leading_race_row_must_give_an_absolute_time(total_time):
 def test_a_following_race_row_accepts_every_way_of_being_behind(total_time):
     """A delta, an absolute time, a lap gap, or a retirement — all four are real outcomes
     and refusing any of them would refuse a real race."""
-    result = _validate_race_row_wizard(_race(position="2", total_time=total_time), is_first=False)
+    result = _validate_race_row_wizard(_race(position="2", total_time=total_time))
 
     assert not _refused(result)
 
 
 def test_a_following_race_row_refuses_anything_else():
-    result = _validate_race_row_wizard(_race(position="2", total_time="ages"), is_first=False)
+    result = _validate_race_row_wizard(_race(position="2", total_time="ages"))
 
     assert _refused(result)
     assert "Total Time" in result
 
 
 def _retired(outcome: str, fastest_lap: str):
-    """A row's arguments for P2 retired with *outcome*, giving *fastest_lap*."""
-    return (_race(position="2", total_time=outcome, fastest_lap=fastest_lap), False)
+    """A row for P2 retired with *outcome*, giving *fastest_lap*."""
+    return _race(position="2", total_time=outcome, fastest_lap=fastest_lap)
 
 
 @pytest.mark.parametrize(
-    ("row", "is_first", "fastest_lap"),
+    ("row", "fastest_lap"),
     [
-        pytest.param(_race(fastest_lap="quick"), True, "quick", id="finisher-quick"),
+        pytest.param(_race(fastest_lap="quick"), "quick", id="finisher-quick"),
     ]
     + [
         pytest.param(
-            *_retired(outcome, lap), lap, id=f"{outcome.lower()}-{name}",
+            _retired(outcome, lap), lap, id=f"{outcome.lower()}-{name}",
         )
         for outcome in ("DNF", "DNS", "DSQ")
         for lap, name in (("1:23.4", "tenth"), ("abc", "abc"), ("—", "dash"))
     ],
 )
-def test_a_race_fastest_lap_must_be_a_time_or_absent(row, is_first, fastest_lap):
+def test_a_race_fastest_lap_must_be_a_time_or_absent(row, fastest_lap):
     """A finisher's row, or a DNF, DNS or DSQ row at P2, gives a Fastest Lap that is neither a
     time the bot reads nor N/A: "quick", a time to a tenth ("1:23.4"), "abc" or a dash. The row
     is refused, and the refusal names the Fastest Lap and quotes the cell back ([RES-PAS-023,
     RES-PAS-046]; #769)."""
-    result = _validate_race_row_wizard(row, is_first=is_first)
+    result = _validate_race_row_wizard(row)
 
     assert _refused(result)
     assert "Fastest Lap" in result
@@ -281,26 +281,26 @@ def test_a_race_fastest_lap_must_be_a_time_or_absent(row, is_first, fastest_lap)
 
 
 @pytest.mark.parametrize(
-    ("row", "is_first"),
+    "row",
     [
-        pytest.param(_race(fastest_lap="1:23.456"), True, id="finisher-time"),
-        pytest.param(_race(fastest_lap="N/A"), True, id="finisher-n/a"),
-        pytest.param(_race(fastest_lap="n/a"), True, id="finisher-lower-n/a"),
-        pytest.param(*_retired("DNF", "1:23.456"), id="dnf-time"),
-        pytest.param(*_retired("DNS", "1:23.456"), id="dns-time"),
-        pytest.param(*_retired("DSQ", "1:23.456"), id="dsq-time"),
+        pytest.param(_race(fastest_lap="1:23.456"), id="finisher-time"),
+        pytest.param(_race(fastest_lap="N/A"), id="finisher-n/a"),
+        pytest.param(_race(fastest_lap="n/a"), id="finisher-lower-n/a"),
+        pytest.param(_retired("DNF", "1:23.456"), id="dnf-time"),
+        pytest.param(_retired("DNS", "1:23.456"), id="dns-time"),
+        pytest.param(_retired("DSQ", "1:23.456"), id="dsq-time"),
     ],
 )
-def test_the_two_acceptable_fastest_lap_forms(row, is_first):
+def test_the_two_acceptable_fastest_lap_forms(row):
     """A finisher's row gives a time or N/A, and a DNF, DNS or DSQ row at P2 gives a real time:
     the row is accepted. A retirement's N/A is pinned in `test_result_submission_service.py`."""
-    result = _validate_race_row_wizard(row, is_first=is_first)
+    result = _validate_race_row_wizard(row)
 
     assert not _refused(result)
 
 
 def test_time_penalties_must_be_a_time_or_absent():
-    result = _validate_race_row_wizard(_race(penalties="five seconds"), is_first=True)
+    result = _validate_race_row_wizard(_race(penalties="five seconds"))
 
     assert _refused(result)
     assert "Time Penalties" in result
@@ -308,7 +308,7 @@ def test_time_penalties_must_be_a_time_or_absent():
 
 @pytest.mark.parametrize("penalties", ["5.000", "0:05.000", "N/A"])
 def test_the_acceptable_penalty_forms(penalties):
-    result = _validate_race_row_wizard(_race(penalties=penalties), is_first=True)
+    result = _validate_race_row_wizard(_race(penalties=penalties))
 
     assert not _refused(result)
 
@@ -323,7 +323,7 @@ def test_a_parsed_row_carries_no_later_penalty_at_all():
     penalties are applied by the review stages as records with a justification and an author.
     A parsed row has no field for them, so nothing typed can reach them (#345)."""
     qualifying = _validate_qualifying_row_wizard(_qualifying())
-    race = _validate_race_row_wizard(_race(), is_first=True)
+    race = _validate_race_row_wizard(_race())
 
     for row in (qualifying, race):
         assert not hasattr(row, "postrace_penalty")
@@ -334,8 +334,6 @@ def test_a_parsed_row_carries_no_later_penalty_at_all():
 def test_the_outcome_is_derived_from_the_time_field(outcome):
     """The manager types the retirement once, in the time field, rather than repeating it
     in a column of its own — so the two can never disagree."""
-    race = _validate_race_row_wizard(
-        _race(position="2", total_time=outcome), is_first=False
-    )
+    race = _validate_race_row_wizard(_race(position="2", total_time=outcome))
 
     assert race.outcome.upper().endswith(outcome)
