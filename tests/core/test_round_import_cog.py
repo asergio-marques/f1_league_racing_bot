@@ -374,7 +374,7 @@ def test_a_modal_title_fits_discords_limit(title):
 
 # ── Every refusal of the two import forms is recorded (#482) ──────────────
 #
-# The core specification's "The record of what changed": a refusal is one line in the log
+# The core specification's [COR-LOG-011]: a refusal is one line in the log
 # channel naming the member, what was refused and why. A refusal by an import form names the
 # form, and an import rejected for several problems carries every one of them in its line.
 

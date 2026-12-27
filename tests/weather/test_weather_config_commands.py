@@ -30,8 +30,8 @@ tests keep their spec-bound doubles: **`spec=` is load-bearing there**, as it is
 `test_attendance_config_commands.py` — a cog calling a method the real service does not define
 raises `AttributeError` rather than being silently recorded (#119). Do not relax it.
 
-**Every outcome is recorded in the log channel** (#482; the core specification's "The record
-of what changed"): a refusal as one "⛔" line naming the command, a success as one line naming
+**Every outcome is recorded in the log channel** (#482; the core specification's [COR-LOG-004]): a
+refusal as one "⛔" line naming the command, a success as one line naming
 the command with the three deadlines beneath, and a value the deadline already holds as one
 "Nothing changed" line.
 """

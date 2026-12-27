@@ -1,7 +1,7 @@
 """What the image module's commands write to the league's log channel.
 
 Every command that changes something, or tries to, records every outcome there, whoever used it
-(the core specification's "The record of what changed"; #482): a refusal as one "⛔" line naming
+(the core specification's [COR-LOG-004]; #482): a refusal as one "⛔" line naming
 the command, or the form that refused it. A command that changes nothing — `/images config
 view` and the twelve previews — records no outcome of its own.
 

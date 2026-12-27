@@ -472,7 +472,7 @@ async def test_a_lineup_that_cannot_be_read_raises_out_of_the_commanded_draw(
     """Pro's lineup drawn as `/team lineup`'s output, where the division cannot be read (the
     database will not open): the drawing lets the error out, for the command's failure path to
     tell the member and the log channel, and never turns it into refusal words naming the error
-    (core spec, "When a command fails": the reply "shall not name the exception"). Nothing is said
+    (core spec [COR-FLT-003]: the reply "shall not name the exception"). Nothing is said
     in the log channel or Pro's lineup channel by the drawing itself."""
     import sqlite3
 

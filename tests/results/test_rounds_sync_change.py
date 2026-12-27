@@ -8,7 +8,8 @@ standings, results switched on, images off unless a test turns them on. A manage
 command, the queue is run, and the test reads the channels, the database and what the manager was
 told. Each session is posted again, then the message it replaces deleted by a job of its own, in
 round order; a table Discord refuses stops the queue, and its next try posts the text. The sync's
-gates are checked again when it runs (core spec :125), so one waiting behind a stopped queue is
+gates are checked again when it runs (core specification [COR-QUE-014]), so one waiting behind a
+stopped queue is
 refused as the command would be.
 """
 from __future__ import annotations
@@ -346,7 +347,7 @@ async def test_a_rounds_sync_s_reply_names_the_session_picture_drawn_with_notice
 async def test_a_rounds_sync_waiting_while_an_amendment_opens_is_refused_when_it_runs(tmp_path):
     """The queue is stopped ahead of the sync; meanwhile an amendment of round 3 opens in
     channel 705. Once the queue moves, the sync is refused in the command's own words, and
-    nothing is posted ([RES-OUT-040]; core specification, "How a change is carried out")."""
+    nothing is posted ([RES-OUT-040]; core specification [COR-QUE-014])."""
     league = await _league(tmp_path)
     holder = await block_queue(league)
     interaction = await _sync(league)

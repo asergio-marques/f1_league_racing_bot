@@ -2,7 +2,7 @@
 
 `_liam_ (<@42>)` shows as an italic "liam", and a manager then searches for the wrong name.
 `member_named` forms the pair with the name in code; a pair formed by hand is the way back to the
-bare name (the core specification's "The record of what changed").
+bare name (the core specification's [COR-LOG-010]).
 """
 from __future__ import annotations
 

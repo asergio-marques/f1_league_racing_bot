@@ -810,7 +810,7 @@ async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, bu
 # ---------------------------------------------------------------------------
 # Every refusal is recorded (#482)
 #
-# The core specification's "The record of what changed": a refusal replies as today and writes
+# The core specification's [COR-LOG-011]: a refusal replies as today and writes
 # one line naming the member, what was refused and why. A button names itself and the review it
 # belongs to.
 # ---------------------------------------------------------------------------
@@ -1165,7 +1165,7 @@ async def test_taking_down_a_split_approval_question_deletes_every_part_and_keep
 # ---------------------------------------------------------------------------
 # The clear confirmation's cancel and lapse are recorded (#482)
 #
-# The core specification's "The record of what changed": a cancel and a lapse each write one
+# The core specification's [COR-LOG-012]: a cancel and a lapse each write one
 # line naming the member, with, beneath it, that nothing was done from that confirmation and what
 # to do next.
 # ---------------------------------------------------------------------------

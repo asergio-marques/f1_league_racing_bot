@@ -663,7 +663,8 @@ async def test_a_discarded_calendar_repost_says_no_command_posts_it_again_once_t
 
 
 #: How a discarded calendar repost is named once the season's end was discarded as well: the
-#: season is not cancelled, so `/division calendar-sync` still posts it (W1; core :495).
+#: season is not cancelled, so `/division calendar-sync` still posts it (W1; core specification
+#: [COR-CAL-023]).
 CALENDAR_DISCARDED_NOT_ENDED = (
     "**Pro** — calendar: the calendar could not be posted, and a league admin discarded it; run "
     "`/division calendar-sync` while the season is still being raced"

@@ -932,7 +932,7 @@ async def test_going_back_keeps_the_corrections(tmp_path):
 # ---------------------------------------------------------------------------
 # Every refusal is recorded (#482)
 #
-# The core specification's "The record of what changed": a refusal replies as today and writes
+# The core specification's [COR-LOG-011]: a refusal replies as today and writes
 # one line naming the member, what was refused and why. A button names itself and the review it
 # belongs to.
 # ---------------------------------------------------------------------------

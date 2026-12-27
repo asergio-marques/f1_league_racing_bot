@@ -412,8 +412,8 @@ async def test_every_stored_job_names_the_runner_by_its_pinned_module_path(servi
     **The path is pinned.** `SQLAlchemyJobStore` saves a job's callable as text, its module's path
     and its name, and imports that path again when it loads the job. Moving the file, or renaming
     the runner, leaves every job a saved job store holds unloadable: the host's own after an
-    update, and the scheduler's database in every saved test-mode state (core_specification.md,
-    "Saving a state and returning to it"). The scheduler moved to the framework's `jobs/` while no
+    update, and the scheduler's database in every saved test-mode state (core_specification.md
+    [COR-SAV-009]). The scheduler moved to the framework's `jobs/` while no
     league ran the bot (#544), when no saved job store mattered; a later move fails here before it
     lands."""
     import pickle

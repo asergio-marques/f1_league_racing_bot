@@ -1,7 +1,7 @@
 """A list in the bot's messages is a Discord Markdown list (#642).
 
 A bullet character typed into a message shows as that character; a dash at the head of a line is
-rendered by Discord as a bullet point (the core specification's "Channels").
+rendered by Discord as a bullet point (the core specification's [COR-CHN-025]).
 """
 from __future__ import annotations
 

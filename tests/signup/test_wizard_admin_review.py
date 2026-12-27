@@ -449,8 +449,7 @@ async def test_an_approval_whose_role_job_is_discarded_is_still_recorded(tmp_pat
 async def test_a_driver_who_has_left_is_named_by_mention_alone(tmp_path, outcome, action):
     """Kevin has left the server. Manager 77's Approve, or the reason 77 types after Reject or
     Request Changes, is carried out by the queue, and its line names Kevin by mention alone
-    beneath 77's line, never by the raw id beside it (core specification, "The record of what
-    changed")."""
+    beneath 77's line, never by the raw id beside it (core specification [COR-LOG-010])."""
     league = await _league(tmp_path)
     league.absent.add(SIGNING_UP)
 

@@ -527,7 +527,7 @@ async def test_silence_leaves_no_answer():
 # What the log channel holds for the question (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's "The record of what changed": a confirmation cancelled or left to
+# The core specification's [COR-LOG-012]: a confirmation cancelled or left to
 # lapse is recorded, naming the member, saying that nothing was done from that confirmation and
 # what to do next; a refusal is one line naming the member and why; a failure is recorded as every
 # failure is. Alex (id 77) is the league manager approving the season, under test mode.
@@ -770,7 +770,7 @@ async def test_a_backup_stopped_by_a_fault_is_recorded_and_the_approval_goes_on(
     approved anyway, never the fault's own text — a manager cannot act on a traceback, and the
     season is not the thing that went wrong; the approval goes on; and the log gets one failure
     line naming Alex and the save button. The reply's outcome is the core specification's
-    "Saving a season before its placements are confirmed": "The manager shall be told that it was
+    [COR-SAV-029]: "The manager shall be told that it was
     not taken and the confirmation shall continue".
     """
     from leaguebot.core.services.upkeep import backup_service

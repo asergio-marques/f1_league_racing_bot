@@ -1,13 +1,14 @@
 """A points edit that changes nothing is answered and recorded as such (#482; #439, slice 7).
 
-The rule is the core specification's "The record of what changed": a request that changes
+The rule is the core specification's [COR-LOG-009]: a request that changes
 nothing replies that nothing changed, writes no audit entry, and records one line in the success
 form saying so. `/results config session`, `fl` and `fl-plimit`, and `/results amend session`,
 `fl` and `fl-plimit`, set to the value the table (or the modification store) already holds are
 such requests, as is `/results amend revert` with nothing staged.
 
 Each runs on the change queue: acknowledged at once, and judged held when it runs, never when it
-is asked (core :125; results :177, :211), so each test runs the queue and reads the reply as the
+is asked (core specification [COR-QUE-014]; results :177, :211), so each test runs the queue and
+reads the reply as the
 acknowledgement's update and the line from the log.
 
 A same-value amend stages nothing, so it leaves the modified flag as it stood and does not block

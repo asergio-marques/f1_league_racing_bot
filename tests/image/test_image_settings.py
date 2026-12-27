@@ -2,8 +2,8 @@
 
 Every `/images` command that changes the module's configuration asks one settings change:
 acknowledged at once naming what is being set, checked at the ask and again as it runs, and saving
-the value, its audit entry and its log line in one save (core specification, "The record of what
-changed" and "How a change is carried out"; the image specification's "Settings",
+the value, its audit entry and its log line in one save (core specification [COR-LOG-001] and
+[COR-QUE-014]; the image specification's "Settings",
 "The colours of a tier" and "Driver portraits"). The work a setting does not need after its save
 (checking it against the templates, arming or removing the daily portrait job) runs as a job of its
 own, which may fail without holding up the queue; where the change arms the daily job, the Success line waits for the arming,

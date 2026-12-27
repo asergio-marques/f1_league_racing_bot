@@ -1025,7 +1025,7 @@ async def test_mid_season_placements_changed_since_the_review_are_not_confirmed(
     appeared. He is refused privately, the reply naming Pro's rounds as changed and
     `/season placements-review` as the command to run again, and nothing is confirmed. The
     button deletes nothing itself: it asks the queue to take the review down, ending refused, as
-    a review closed because the season has changed ends (core :282, :296)."""
+    a review closed because the season has changed ends (core specification [COR-REV-060])."""
     from tests.core.test_review_outcomes_recorded import AREA, _season_since_the_review
     from tests.support.change_queue import acknowledgement
 
@@ -1047,7 +1047,7 @@ async def test_mid_season_placements_changed_since_the_review_are_not_confirmed(
 
 # ── What the log channel holds for the mid-season review (#482) ────────────────────
 #
-# The core specification's "The record of what changed": a refusal is one line naming the
+# The core specification's [COR-LOG-011]: a refusal is one line naming the
 # member, what was refused and why, and a review that posts its question writes one line
 # naming who ran it. A refusal by ✅ Confirm placements names the button and the review it
 # belongs to, and one whose reply is a list carries every item of it.

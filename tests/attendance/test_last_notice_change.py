@@ -248,7 +248,7 @@ async def test_a_last_notice_timer_overdue_at_a_restart_under_test_mode_posts_no
     """Test mode is on. Round 3's last notice fell due while the bot was down, its call standing
     and its check-in deadline an hour ahead. As the bot starts again the last notice's timer
     fires, handed round 3, and the queue runs: no last notice is posted or recorded, as a restart
-    under test mode posts no late call (core spec, "Test mode"), and the queue does not stop."""
+    under test mode posts no late call (core spec [COR-TST-040]), and the queue does not stop."""
     from tests.attendance.test_check_in_call_change import timer_of
 
     league = await _league(tmp_path)

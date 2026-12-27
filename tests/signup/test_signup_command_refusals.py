@@ -1,6 +1,6 @@
 """Every `/signup …` command a manager is turned away from is recorded in the log channel (#482).
 
-The core specification's "The record of what changed": a refusal is one line naming the member,
+The core specification's [COR-LOG-011]: a refusal is one line naming the member,
 what was refused and why, and the member is answered exactly as before. A view or a list changes
 nothing and records nothing, a refusal included.
 

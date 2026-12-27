@@ -2,7 +2,7 @@
 
 A season review ends in a public question with one button — ✅ Approve on a placements review
 before the season starts, ✅ Confirm placements on one of a season being raced, ✅ Confirm
-configuration on a configuration review. The core specification's "The record of what changed"
+configuration on a configuration review. The core specification's [COR-LOG-004]
 asks every outcome of it to be recorded: a press refused is one line naming the presser, the
 button and its review, and a review left for its five minutes one lapse line naming the member
 who ran it, with what became of it and what to do next.
@@ -465,7 +465,8 @@ async def test_a_review_whose_press_failed_says_so_when_it_lapses(
     nothing is deleted, the approval (or confirmation) is never asked, and no take-down is asked.
     Left to lapse after that, its expiry timer fires and the queue takes it down; its lapse line
     says an earlier press failed and may have been partly done, to check the failure line before
-    running the review again, and does not claim that nothing was done (core :105, :118, :282).
+    running the review again, and does not claim that nothing was done (core specification
+    [COR-REV-064]).
     A fault after the take-down is asked, in the approval's own asking, is not this case: the
     review is then already coming down, ending confirmed."""
     from leaguebot.core.services.seasons import season_fingerprint_service as sfs
@@ -504,7 +505,7 @@ async def test_a_review_whose_press_failed_says_so_when_it_lapses(
 
 # ── Five minutes from posting, whatever is pressed (#482, F10) ─────────────
 #
-# The core specification's "Confirming placements": "The button shall stand for five minutes from
+# The core specification's [COR-REV-044]: "The button shall stand for five minutes from
 # the posting of the review that carries it." The five minutes are the review's expiry timer,
 # armed once when its question is posted (C97a): no press, a refused one included, re-arms it, and
 # a press after them is judged by the question's `posted_at`.

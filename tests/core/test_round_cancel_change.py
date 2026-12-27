@@ -2431,7 +2431,8 @@ async def test_round_cancel_refuses_a_round_whose_every_session_was_entered_canc
     """Every session of round 3 in Pro was entered as not held. Before the round has ended,
     `/round cancel` for it is refused as having accepted a session, naming its submission
     channel; once it has ended cancelled, as already cancelled. Either way at once, with one ⛔
-    line, no cancellation asked, no timed work removed and its status unchanged (core :472)."""
+    line, no cancellation asked, no timed work removed and its status unchanged (core specification
+    [COR-CAN-003])."""
     league = await ongoing_league(tmp_path, attendance=True)
     await setup(league)
     before = await _status(league)

@@ -367,11 +367,11 @@ async def test_a_report_message_already_gone_does_not_stop_the_rest(tmp_path):
 
 # ── A press refused, or cancelled, leaves the review standing (#439) ───────
 #
-# The core specification's "Confirming placements": a press refused at the press by the approval's
+# The core specification's [COR-REV-055]: a press refused at the press by the approval's
 # own gates, or cancelled at the test-mode backup question, leaves the review and its button
 # standing, to be pressed again within its five minutes, as a press that fails on a fault does. A
 # press whose approval goes through asks the queue to take the review down, ahead of the approval's
-# work, whatever then becomes of it (core :288). These drive the real approval,
+# work, whatever then becomes of it (core specification [COR-REV-058]). These drive the real approval,
 # `season_review_workflows.approve_season`, behind the button, so that what the helper tells the
 # view is what is tested, not what a double says. The review is read from its row: its question Q
 # (999) posted a moment ago in channel 111, its report R (900–902), the evidence its report was
@@ -761,7 +761,8 @@ async def _kinds_queued(cog) -> list[str]:
 async def test_a_press_the_queue_refuses_at_once_leaves_the_review_standing(tmp_path, monkeypatch):
     """Every gate at the press passes, so Alex's approval goes through the button to the queue,
     whose own check refuses it at once (a round's date gone by while the press was worked). That
-    is a refused press (core :288): Alex is told why, nothing is saved, no take-down and no
+    is a refused press (core specification [COR-REV-055]): Alex is told why, nothing is saved, no
+    take-down and no
     approval is left on the queue, the review's row stands and its question is undeleted. Pressed
     again within its five minutes, the press is judged afresh and refused the same way, the
     review still standing."""
@@ -794,7 +795,8 @@ async def test_a_press_the_queue_refuses_for_a_changed_season_ends_the_review_as
     """Alex presses Approve; the season is as the review described it when the button compares
     it, so every gate passes, but it changes before the queue's own check of the approval, which
     refuses it as changed. The review no longer describes the season, so it is closed for that
-    (core :282, :296): Alex is told the season changed and nothing was approved; no approval is
+    (core specification [COR-REV-060]): Alex is told the season changed and nothing was approved; no
+    approval is
     left on the queue; and the review's take-down is asked once, as the bot's, naming question Q
     (999) and its report R (900–902), ending refused, the ending of a review closed because the
     season has changed, neither expired nor confirmed. The button deletes and posts nothing

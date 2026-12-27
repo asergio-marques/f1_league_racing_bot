@@ -686,7 +686,7 @@ async def test_every_channel_command_here_audits_its_ids_as_integers(tmp_path, w
 # Every refusal is recorded (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's "The record of what changed": a refusal is one line naming the
+# The core specification's [COR-LOG-011]: a refusal is one line naming the
 # member, what was refused and why. Each reply stays word for word as today, the channel guard's
 # two answers included: a channel doing another job, and a channel already doing this one.
 

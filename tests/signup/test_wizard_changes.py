@@ -313,7 +313,8 @@ async def test_a_discarded_channel_creation_leaves_the_driver_free_to_press_sign
 async def test_a_discarded_start_posts_no_welcome_and_arms_no_24_hours(tmp_path):
     """Kevin presses Sign Up; his channel (6500) is made, but the save that starts his signup
     fails (the driver profiles refuse the write) and an admin discards that job. The jobs after it
-    find they are no longer due (core :130): no 24 hours are armed and neither the welcome nor
+    find they are no longer due (core specification [COR-QUE-060]): no 24 hours are armed and
+    neither the welcome nor
     the first question is posted in his channel; he is told his signup was not started and to
     press Sign Up again."""
     league = await _league(tmp_path)

@@ -1879,7 +1879,8 @@ async def test_a_press_hands_the_approval_what_remains_of_the_review_s_five_minu
     the season is as its evidence describes it. Alex presses Approve on a view just built for it:
     the approval is asked once, handed as its deadline the question's posting time plus five
     minutes, about one minute on, so a backup question under test mode shares what is left of
-    the review's five minutes rather than taking five of its own (core :281)."""
+    the review's five minutes rather than taking five of its own (core specification
+    [COR-SAV-028])."""
     from datetime import timedelta
 
     from leaguebot.core.services.seasons.season_review_changes import REVIEW_WINDOW

@@ -9,7 +9,8 @@ comes back. The other sweeps are pinned beside their own: the season review's ta
 **An abandoned amendment's lapse is asked of the change queue** (#439, slice 6b, C64). The sweep
 puts nothing back, deletes nothing and writes nothing itself: it asks `results.amend.lapse` as the
 bot, with the restart's wording, before the queue starts, and leaves alone an amendment whose
-lapse is already in hand (core spec :133). The queue's jobs put the round back, delete the channel
+lapse is already in hand (core specification [COR-RST-003]). The queue's jobs put the round back,
+delete the channel
 and close its row with the deletion's mark, so a crash between them is resumed rather than run
 again.
 
@@ -140,7 +141,8 @@ async def _winner(league) -> int:
 
 async def test_a_second_restart_leaves_a_lapse_in_hand_alone(tmp_path):
     """The bot stops again before the queue has run the lapse the first restart asked for. The
-    second restart finds that lapse in hand and asks no other (core :133): one lapse, one line."""
+    second restart finds that lapse in hand and asks no other (core specification [COR-RST-003]):
+    one lapse, one line."""
     from tests.support.change_queue import run_queue
 
     league = await _amend_league(tmp_path)

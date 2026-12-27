@@ -1,12 +1,13 @@
 """Every refusal of `/results amend` toggle, revert, session, fl and fl-plimit is recorded (#482; #439, slice 7).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why. Each case runs one of the commands against a
 running season in a state the bot turns it away in — amendment mode off, or on with changes
 staged when the manager asks to switch it off — and expects today's reply, seen by the manager
 alone, and exactly one standard refusal line.
 
-The commands ask a change on the queue, checked at the ask (core :125): where the state when
+The commands ask a change on the queue, checked at the ask (core specification [COR-QUE-012]): where
+the state when
 asked refuses it, the refusal is given at once and nothing is queued.
 
 The league is built from the production migrations with the real queue, so a case holds whatever

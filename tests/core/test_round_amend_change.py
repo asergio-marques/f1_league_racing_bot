@@ -2642,7 +2642,7 @@ async def test_under_test_mode_a_round_whose_moment_passed_while_its_save_stood_
     admin discards the save: the round stands at its old moment, gone by, and still to be run.
     Neither is its results submission armed nor is it run at once, `/test-mode advance` running a
     test season's rounds in their turn (owner, 2026-10-09: "Leave it to /test-mode advance"), as
-    the season's approval leaves them (core specification, "What confirming placements does")."""
+    the season's approval leaves them (core specification [COR-TST-039])."""
     league = await ongoing_league(tmp_path)
     await league.set_test_mode(True)
     await _place_r3(league, hours=2, minutes=5)
@@ -2664,8 +2664,8 @@ async def test_under_test_mode_an_amended_round_whose_moment_is_ahead_is_left_to
 ):
     """Test mode on, results on, weather off. Pro's round 3 is moved to a hundred and fifty days
     out, and the amendment goes through. The season's approval armed no results job for its
-    rounds, leaving each to `/test-mode advance` (core specification, "What confirming placements
-    does"): the amendment arms none either, though the round's moment is still ahead, so that the
+    rounds, leaving each to `/test-mode advance` (core specification [COR-TST-039]): the amendment
+    arms none either, though the round's moment is still ahead, so that the
     round does not open on time by the clock while its neighbours wait for the advance. Outside
     test mode it is armed (`test_a_stop_after_the_amendment_is_saved_arms_the_round_again_on_restart`)."""
     league = await ongoing_league(tmp_path)
@@ -4093,7 +4093,7 @@ async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tm
 # `/round amend` wrote two success lines for one amendment: the service's "/round amend (field)"
 # line, naming the fields by their columns, and the confirmation's own. The one line is in the
 # cogs' success form, and is saved with the amendment, so it stands whatever fails after the
-# save: the core specification's "The record of what changed".
+# save: the core specification's [COR-LOG-001].
 
 
 @pytest.mark.parametrize(
