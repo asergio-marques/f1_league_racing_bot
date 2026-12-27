@@ -537,6 +537,48 @@ async def test_a_long_reserve_announcement_keeps_every_message_for_the_clean_up(
     assert not set(posted) & set(league.channel(CHECK_IN).messages)
 
 
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long announcement is one message, which Discord would refuse")
+async def test_a_long_reserve_announcement_refused_part_way_stands_once_after_a_retry(tmp_path):
+    """Sixty test drivers sit in Pro's Reserve team beside Rhea, and all have accepted round 3's
+    call. Discord takes the announcement's first message, refuses its second and will not delete
+    the first: the queue stops with the first standing and nothing recorded. Once Discord answers
+    and a league manager presses Retry, that message is deleted before the announcement is posted:
+    the whole of it stands once, every reserve named once, and the call keeps its messages
+    alone."""
+    league = await _league(tmp_path)
+    accepted = _deadline(league) - timedelta(hours=1)
+    await _reserves(league, rhea=accepted)
+    reserves = await seat_many(league, 60, team=RESERVE_TEAM, round_=ROUND_3, answer="ACCEPTED",
+                               accepted_at=accepted.isoformat(), kind=RESERVE)
+    check_in = league.channel(CHECK_IN)
+    check_in.fail_when = lambda _content, _kwargs: bool(_sent(league))
+    check_in.message_delete_fails = http_error(text="Discord is down")
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None and stopped["name"] == "announce"
+    [first] = _sent(league)
+    assert first in check_in.messages
+    assert (await _call_row(league))["distribution_msg_ids"] is None
+
+    check_in.fail_when = None
+    check_in.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert first not in check_in.messages
+    posted = _sent(league)[1:]
+    assert league.events.index(("delete", CHECK_IN, first)) < league.events.index(
+        ("send", CHECK_IN, posted[0]))
+    texts = [check_in.messages[each].content for each in posted]
+    for driver in reserves:
+        assert sum(text.count(f"<@{driver}>") for text in texts) == 1
+    assert json.loads((await _call_row(league))["distribution_msg_ids"]) == posted
+
+
 @pytest.mark.parametrize("queue_ran_first", [
     pytest.param(False, id="the timer asks before the queue runs"),
     pytest.param(True, id="the timer asks after the queue has run"),

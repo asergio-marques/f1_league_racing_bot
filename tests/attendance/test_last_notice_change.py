@@ -195,6 +195,45 @@ async def test_a_long_last_notice_keeps_every_message_for_the_clean_up(tmp_path)
     assert not set(posted) & set(league.channel(CHECK_IN).messages)
 
 
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long last notice is one message, which Discord would refuse")
+async def test_a_long_last_notice_refused_part_way_stands_once_after_its_next_try(tmp_path):
+    """A hundred and ten test drivers sit in Pro beside Marco, and none has answered round 3's
+    check-in. Discord takes the last notice's first message, refuses its second and will not delete
+    the first: the queue stops with the first standing and nothing recorded. Once Discord answers,
+    the next try deletes that message before posting: the whole notice stands once, every driver
+    named once, and the call keeps its messages alone."""
+    league = await _league(tmp_path)
+    drivers = await seat_many(league, 110, team=ECHO, round_=ROUND_3, answer="NO_RSVP")
+    check_in = league.channel(CHECK_IN)
+    check_in.fail_when = lambda _content, _kwargs: bool(_sent(league))
+    check_in.message_delete_fails = http_error(text="Discord is down")
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None and stopped["name"] == "post_last_notice"
+    [first] = _sent(league)
+    assert first in check_in.messages
+    assert (await _call_row(league))["last_notice_msg_ids"] is None
+
+    check_in.fail_when = None
+    check_in.message_delete_fails = None
+    league.clock.advance(minutes=1)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert first not in check_in.messages
+    posted = _sent(league)[1:]
+    assert league.events.index(("delete", CHECK_IN, first)) < league.events.index(
+        ("send", CHECK_IN, posted[0]))
+    texts = [check_in.messages[each].content for each in posted]
+    for driver in drivers:
+        assert sum(text.count(f"<@{driver}>") for text in texts) == 1
+    assert json.loads((await _call_row(league))["last_notice_msg_ids"]) == posted
+
+
 async def test_the_last_notice_s_id_and_channel_are_saved_with_its_mark(tmp_path):
     """The notice's message id and the channel it was posted in are saved on round 3's call, and
     the posting job is marked done."""

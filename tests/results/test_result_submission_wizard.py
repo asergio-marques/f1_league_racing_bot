@@ -66,6 +66,7 @@ from tests.support.change_queue import (
     ADMIN_ROLE_ID,
     MANAGER_ROLE_ID,
     change_rows,
+    http_error,
     member_interaction,
     queued_log_lines,
     retry_job,
@@ -805,24 +806,36 @@ def _refusals_standing(league: SeasonLeague) -> list[str]:
 
 @pytest.mark.xfail(strict=True,
                    reason="#1117: a refusal stopped part-way keeps what it sent and posts the rest")
-async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(tmp_path, monkeypatch):
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, id="the first message taken down at once"),
+    pytest.param(True, id="the first message undeletable until the retry"),
+])
+async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(
+    tmp_path, monkeypatch, undeletable,
+):
     """The admin pastes the qualifying with twenty-five drivers from outside the division. Discord
     takes the refusal's first message and refuses its second: the first is taken down at once, and
-    the turns of the submission channel stop with nothing of the refusal standing. Once Discord
-    takes it and a league manager presses Retry, the whole refusal stands once, every mistake in
-    order, and the qualifying is asked for again."""
+    the turns of the submission channel stop with nothing of the refusal standing. Where Discord
+    will not delete the first either, it stands until the retry. Once Discord answers and a league
+    manager presses Retry, the whole refusal stands once, every mistake in order, the first try's
+    message gone, and the qualifying is asked for again."""
     league = await _paste_league(tmp_path, monkeypatch)
     sub = league.channel(SUBMISSION_CHANNEL)
     before = _refusals_standing(league)
     sub.fail_when = lambda content, _kwargs: content.startswith("- ")
+    if undeletable:
+        sub.message_delete_fails = http_error(text="Discord is down")
 
     await _paste(league, MANY_OUTSIDERS)
 
     assert await stopped_job(league.db_path) is not None
-    assert len(_refusal_posts(league)) == 1
-    assert _refusals_standing(league) == before
+    [first] = _refusal_posts(league)
+    assert _refusals_standing(league) == before + ([first] if undeletable else [])
+    first_id = [mid for kind, cid, mid in league.events
+                if (kind, cid) == ("send", SUBMISSION_CHANNEL)][-1]
 
     sub.fail_when = None
+    sub.message_delete_fails = None
     await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
 
     assert await stopped_job(league.db_path) is None
@@ -830,6 +843,7 @@ async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(tmp_pa
     assert [line for post in whole for line in post.splitlines()] == [
         "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
     ]
+    assert first_id not in sub.messages
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
