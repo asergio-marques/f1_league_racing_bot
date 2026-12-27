@@ -358,6 +358,50 @@ async def test_a_channel_deleted_in_the_first_submission_opens_it_again_in_a_fre
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
+async def test_an_opening_stopped_in_a_channel_since_deleted_is_passed_over_for_the_fresh_one(
+    tmp_path,
+):
+    """Round 3's submission is opened: its channel is created, but Discord refuses the opening
+    message in it, stopping the league's lane. The channel is then deleted by hand, and the stop
+    retried. The two messages still owed to the deleted channel are passed over, and the
+    submission is opened in a fresh channel, its opening message and its first session's prompt
+    posted there; the queue is not left stopped [RES-SUB-013]."""
+    from leaguebot.framework.models.change import ChangeOrigin
+    from tests.results.test_submission_restart_change import OPEN_KIND, ROUND_3, _submission
+    from tests.results.test_submission_restart_change import _league as _submitting
+
+    league = await _submitting(tmp_path)
+    await league.write("DELETE FROM session_results WHERE round_id = ?", ROUND_3)
+    await league.write("DELETE FROM round_submission_channels WHERE round_id = ?", ROUND_3)
+    making = league.guild.create_text_channel.side_effect
+
+    async def refusing(name: str, **kwargs: Any) -> Any:
+        made = await making(name, **kwargs)
+        made.send_fails = http_error(status=403, text="Missing Access")
+        return made
+
+    league.guild.create_text_channel.side_effect = refusing
+    await league.bot.change_queue.ask(
+        OPEN_KIND, {"round_id": ROUND_3}, origin=ChangeOrigin.BOT,
+        what="opening round 3's results submission",
+    )
+    await run_queue(league.bot)
+    [first] = league.created
+    assert (await stopped_job(league.db_path, "league"))["name"] == "post_opening"
+    league.guild.create_text_channel.side_effect = making
+
+    await _delete_by_hand(league, first)
+    await retry_job(league.bot, lane="league")
+
+    assert await stopped_job(league.db_path) is None
+    [fresh] = [made for made in league.created if made != first]
+    assert await _submission(league) == [{"channel_id": fresh, "closed": 0}]
+    opening, prompt = league.texts(fresh)
+    assert "Results submission open for **Round 3** (Pro)" in opening
+    assert "📋 Submit" in prompt
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("opening_first", [
     pytest.param(True, id="opening-asked-before-the-deletion"),
     pytest.param(False, id="opening-asked-after-it"),
