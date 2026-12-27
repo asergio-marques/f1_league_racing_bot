@@ -166,7 +166,7 @@ because the framework and core each hold too many services for a flat folder to 
 framework's are `queue/` (the change queue, its types and records, the stop view, the typed turns,
 the setting change, the audit writers, the standstill), `posting/` (the four handlers for each kind
 of post, the log writer among them, the retry queue, the standing posts, the channel notice, the
-delete of several messages of one channel), `switches/` (the module service, which holds the keyed
+delete of several messages of one channel, the posting of a long text as several), `switches/` (the module service, which holds the keyed
 hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the start-up
 sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
 `cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
@@ -1938,10 +1938,20 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
   *Held by:* in part: `test_architecture_rules.py::test_posts_go_through_the_output_handlers`, for a
   handler, not for which.
   - [ARC-PST-002] A handler shall send, edit or delete and nothing else, and raise what Discord
-    raises. The log writer alone contains its failures.
+    raises. A text too long for one message is several sends and edits, and a post that fails
+    part-way the deletes of what it sent. The log writer alone contains its failures.
     *Held by:* `test_notice_handler.py::test_a_notice_handler_raises_what_discord_raises`,
     `test_owned_channel_handler.py::test_the_owned_channel_handler_raises_what_discord_raises`,
     `test_standing_post_handler.py::test_delete_standing_deletes_and_raises_what_discord_raises`.
+- [ARC-PST-020] A post's text shall be divided for Discord's limit by its handler alone.
+  *Held by:* `test_architecture_rules.py::test_no_post_s_text_is_divided_outside_the_handlers`.
+- [ARC-PST-021] A handler shall give back every message of a post.
+  *Held by:*
+  `test_long_posts.py::test_a_long_text_is_posted_as_several_and_every_message_is_given_back`.
+- [ARC-PST-022] A post that fails part-way shall be taken down before it is tried again.
+  *Held by:*
+  `test_long_posts.py::test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
+  `test_long_posts.py::test_an_edit_that_fails_after_its_extra_messages_takes_them_down`.
 
 The posts the bot makes fall into four kinds, and each kind has its own ways of failing and of being
 changed later:
@@ -1953,11 +1963,28 @@ changed later:
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception [ARC-CHG-021] states |
 
-The code that makes a post still builds its own text, pictures and buttons, and saves the message id
-it is handed back. The caller of the notice, standing-post and bot-owned channel handlers states who
-the post may mention (a required argument, so that no post leaves it to Discord's default), and the
-handler hands back the message or its id and, when asked, edits or deletes a message, deletes
-several of one channel in one request, or deletes a bot-owned channel whole. A `NotFound` is raised
+The code that makes a post still builds its own text, pictures and buttons, and saves the message ids
+it is handed back. It hands its text over whole, as one string or as the pieces of one, each a
+passage that stays together: the handler divides it, through `messages_of` (`utils/messages.py`),
+as the core specification's [COR-CHN-031] has it. The caller of the notice, standing-post and
+bot-owned channel handlers states who the post may mention (a required argument, so that no post
+leaves it to Discord's default), and the handler hands back every message posted, or its id, and,
+when asked, edits or deletes a post, deletes several messages of one channel in one request, or
+deletes a bot-owned channel whole.
+
+The three handlers post a long text the same way, through
+`framework/services/posting/long_posts.py`. It never calls Discord: each handler hands it its own
+send, edit and delete of one message, so the handlers stay the only ways to post. The messages go
+in order, the buttons, the picture and the embed on the last, and each notifies only those it
+names whom the post may notify. Where one fails, those already sent are deleted at once, what
+Discord raised is raised, and a message that cannot be deleted is noted on it for the queue to
+keep, as the core specification's [COR-CHN-032] asks. An edit posts any extra messages first,
+then edits, and gives back the messages that now stand and those no longer needed, which its
+caller deletes in the job after [ARC-CHG-020]. *Rejected:* each module dividing its own text,
+which a module has only to forget once for its post to stop the queue where no retry succeeds.
+*Rejected:* `long_posts` calling Discord itself, a fifth way to post. *Rejected:* leaving the
+messages sent until the next try, which leaves half a post standing for as long as the queue is
+stopped. A `NotFound` is raised
 with the rest, so that the queue's own handling of a message already gone, and a caller's reason of
 its own wrapped in `StepFailedOnDiscord`, work as they would for a call made directly. The log
 writer switches a line's mentions off itself and splits a long one. Whatever keeps the log channel
@@ -1975,9 +2002,9 @@ framework, in a file of its own:
 | Handler | File | Its functions |
 |---|---|---|
 | Log writer | `framework/services/posting/output_router.py` | the router, and `send_log_text`, which divides a line and sends it mentioning nobody, for the retry of a late one |
-| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
+| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, which changes one message's embed, buttons and attachments, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
 | Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing`, `delete_standing` and `delete_standings`, which deletes several messages of one channel in one request |
-| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
+| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `set_owned_buttons`, which changes one message's buttons alone, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
 
 Every function of the three handlers runs in the jobs of a change, so a post off the queue cannot go
 through one.
@@ -2150,11 +2177,11 @@ channel cannot take.
 change queue, as two mechanisms for one job.
 
 A post that cannot be dropped and cannot be made stops its lane for good, so the text of one is
-bounded before it is posted: text built from what a member typed or a league configured is divided
-through `chunk_message`, the parts posted one after another, or limited where the quoted part is
-accepted at a length (a wrong answer quoted back in a refusal). A text nothing bounds, such as a
-panel of a league's own long configuration posted as one message, is a fault waiting for the league
-that writes it.
+bounded before it is posted: text built from what a member typed or a league configured goes
+through a handler, which posts it as as many messages as it needs [ARC-PST-020], or is limited
+where the quoted part is accepted at a length (a wrong answer quoted back in a refusal). A text
+nothing bounds, such as a league's own long configuration set into an embed, is a fault waiting for
+the league that writes it.
 
 The remedy for a post whose channel has gone is to set another, so a job that read its channel as it
 was asked would fail at every try after it.
@@ -2255,8 +2282,9 @@ bot hit an internal fault.
   `test_log_lines.py::test_record_abandoned_writes_each_standard_form_and_never_raises`.
 - [ARC-ERR-009] Every line for the log channel shall go through the log writer.
   *Held by:* `test_architecture_rules.py::test_only_the_router_writes_the_log_channel`.
-  - [ARC-ERR-010] Text too long for one message shall be divided by `chunk_message`, a list of
-    records only between its records.
+  - [ARC-ERR-010] A log line or a reply too long for one message shall be divided by
+    `chunk_message`, a list of records only between its records; a post is divided by its handler
+    [ARC-PST-020].
     *Held by:* for the dividing,
     `test_chunk_message.py::test_records_are_divided_only_between_records`.
   - [ARC-ERR-011] Code inside a job shall return its lines (`StepResult`) and never call `post_log`.
@@ -2290,9 +2318,10 @@ a list of records (`records=True`): the text is blocks joined by blank lines, an
 between blocks, so that no record is split across two messages; a block too long for one message is
 divided between its entries, a line with the lines indented beneath it, and only a line too long
 alone is cut at the limit. *Rejected:* dividing an over-long block by line, which can part a line
-from the lines indented beneath it, such as an output from its reasons. A reply or post that lists
-records or sections, such as `/signup unassigned list` or `/images config view`, or the outputs of
-the placements review's and the config review's image section, divides through it. A line that a
+from the lines indented beneath it, such as an output from its reasons. A reply that lists records
+or sections, such as `/signup unassigned list` or `/images config view`, divides through it. A
+post's text is divided by its handler, between its pieces (`messages_of`), on the same building
+blocks [ARC-PST-020]. A line that a
 job's work has to report is returned as a line of the job so that the log channel records it once,
 among the job's own lines and with its subject, and a notice or a fault carries the name of what was
 being drawn or done.

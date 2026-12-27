@@ -672,7 +672,7 @@ async def _send_verdict(
     if attachment is not None:
         try:
             try:
-                message = await send_notice(
+                [message] = await send_notice(
                     target_channel, f"<@{driver_discord_id}>", mentions=_VERDICT_MENTIONS,
                     file=attachment,
                 )
@@ -695,7 +695,7 @@ async def _send_verdict(
         driver_display_name=driver_display_name,
     )
     try:
-        message = await send_notice(target_channel, content, mentions=_VERDICT_MENTIONS)
+        message = (await send_notice(target_channel, content, mentions=_VERDICT_MENTIONS))[-1]
     except discord.HTTPException as refused:
         raise VerdictRefused(refused, lines, fault) from refused
     return SentVerdict(message, fault, lines)

@@ -29,7 +29,6 @@ def _content(call):
     return call.args[0] if call.args else call.kwargs.get("content")
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: post_standing gives one id, not every message's")
 async def test_post_standing_sends_text_an_embed_or_a_file_with_the_mentions_given_and_gives_the_id():
     from leaguebot.framework.services.posting.standing_post_handler import post_standing
 
@@ -58,7 +57,6 @@ async def test_post_standing_sends_text_an_embed_or_a_file_with_the_mentions_giv
     assert call.kwargs["allowed_mentions"] is mentions
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: edit_standing takes one message, not the ids a post stands in")
 async def test_edit_standing_edits_with_the_mentions_given():
     from leaguebot.framework.services.posting.standing_post_handler import edit_standing
 
@@ -78,7 +76,6 @@ async def test_edit_standing_edits_with_the_mentions_given():
     assert call.kwargs["allowed_mentions"] is mentions
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: edit_standing takes one message, not the ids a post stands in")
 async def test_edit_standing_takes_a_part_off_when_given_as_none_and_leaves_one_not_given():
     """The hub panel loses its buttons when nothing is offered: a part given as None reaches
     the edit and takes it off, while a part not given is left out and stays as it stands."""
@@ -100,7 +97,6 @@ async def test_edit_standing_takes_a_part_off_when_given_as_none_and_leaves_one_
     assert "view" not in call.kwargs
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: edit_standing takes one message, not the ids a post stands in")
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
 async def test_delete_standing_deletes_and_raises_what_discord_raises(error):

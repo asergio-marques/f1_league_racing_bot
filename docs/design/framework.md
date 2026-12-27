@@ -31,7 +31,7 @@ service by its file, not its folder.
 |---|---|---|
 | `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
-| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
+| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
@@ -460,6 +460,16 @@ The framework posts two things of its own:
 |---|---|---|---|---|
 | A log line | log line | the log channel the league's settings name (`LeagueSettings`) | `OutputRouter.post_log`, or `queue_log_on` in a step's save, delivered with the link of each line handed back | `pending_messages`, until delivered |
 | The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `queued_change_steps.notice_message_id`, or the queue's memory until that save lands (lost at a restart) |
+
+A text too long for one message is posted as several [ARC-PST-020]. `long_posts` serves the three
+handlers that post: it is handed each handler's own send, edit and delete of one message and calls
+Discord through nothing else. It sends the messages `messages_of` divides the text into, in order,
+the buttons, the picture and the embed on the last, and gives them all back [ARC-PST-021]. Where one
+fails, those already sent are deleted at once, one failed delete never stopping the next, and a
+message still standing is noted on the failure [ARC-PST-022]. An edit posts any extra messages
+first, then edits, and gives back the ids that now stand and those no longer needed, for the
+caller's next job to delete; a failure after the extras are up, a message found gone included,
+takes them down.
 
 The job that deletes a replaced standing post [ARC-CHG-020] is built by `standing_posts`
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left

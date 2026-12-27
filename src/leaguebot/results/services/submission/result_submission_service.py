@@ -31,8 +31,8 @@ from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.owned_channel_handler import (
-    edit_in_owned_channel,
     post_in_owned_channel,
+    set_owned_buttons,
 )
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.core.models.round import ROUND_CANCELLABLE, ROUND_TERMINAL, RoundFormat
@@ -1084,7 +1084,7 @@ async def take_down_cancel_message(message: discord.Message | discord.PartialMes
     Discord refuses otherwise raises `StepFailedOnDiscord`, for the job to stop the queue on.
     """
     try:
-        await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(), view=None)
+        await set_owned_buttons(message, None)
     except discord.NotFound:
         pass
     except discord.HTTPException as exc:

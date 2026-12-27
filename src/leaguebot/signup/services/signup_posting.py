@@ -29,8 +29,8 @@ import discord
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.framework.services.posting.owned_channel_handler import (
     delete_owned_channel,
-    edit_in_owned_channel,
     post_in_owned_channel,
+    set_owned_buttons,
 )
 from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.standing_post_handler import (
@@ -56,7 +56,7 @@ async def post(
     *mentions* allows, and give the id of the message posted. Raises `StepFailedOnDiscord` with
     *refused* where Discord refuses it."""
     try:
-        return await post_in_owned_channel(channel, text, mentions=mentions, view=view)
+        return (await post_in_owned_channel(channel, text, mentions=mentions, view=view))[-1]
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 
@@ -70,7 +70,7 @@ async def post_standing_message(
     notifying only what *mentions* allows, and give the id of the message posted. Raises
     `StepFailedOnDiscord` with *refused* where Discord refuses it."""
     try:
-        return await post_standing(channel, text, mentions=mentions, view=view)
+        return (await post_standing(channel, text, mentions=mentions, view=view))[-1]
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 
@@ -96,7 +96,7 @@ async def post_standing_parts(
     sent: list[int] = []
     for number, part in enumerate(parts, start=1):
         try:
-            sent.append(await post_standing(
+            sent.extend(await post_standing(
                 channel, part, mentions=mentions,
                 view=view if number == len(parts) else None,
             ))
@@ -150,10 +150,7 @@ async def replace_view(
     `discord.HTTPException` is caught, by name: any other fault raises and stops the job's lane.
     """
     try:
-        await edit_in_owned_channel(
-            channel.get_partial_message(message_id), mentions=discord.AllowedMentions.none(),
-            view=view,
-        )
+        await set_owned_buttons(channel.get_partial_message(message_id), view)
     except discord.NotFound:
         return "gone"
     except discord.HTTPException:
@@ -194,10 +191,7 @@ async def take_buttons_down(
             if message.author != me or not _carries(message, matches):
                 continue
             try:
-                await edit_in_owned_channel(
-                    message, mentions=discord.AllowedMentions.none(),
-                    view=None if leaving is None else leaving(),
-                )
+                await set_owned_buttons(message, None if leaving is None else leaving())
             except discord.NotFound:
                 gone += 1
             except discord.HTTPException:

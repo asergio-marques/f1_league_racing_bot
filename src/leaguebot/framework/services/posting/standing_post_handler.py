@@ -3,8 +3,9 @@
 A standing post is one the bot keeps up to date in place: a calendar, a team lineup, the hub
 panel, a weather forecast. It is one of the output handlers [ARC-PST-001], and the handler sends and
 nothing else: **the caller says whom the post may notify** (*mentions*, required, so that no
-standing post leaves it to the bot's default), `post_standing` gives back the id of the message for
-the caller to keep, `edit_standing` edits it in place, and `delete_standing` deletes the one a new
+standing post leaves it to the bot's default), `post_standing` gives back the id of every message it
+posted for the caller to keep, a text too long for one message being posted as several
+(`long_posts`), `edit_standing` edits them in place, and `delete_standing` deletes one a new
 post replaced, `delete_standings` several of one channel in one request. Whatever Discord raises
 reaches the caller unchanged, a `discord.NotFound` included, so that the change queue's own handling
 of a message already gone goes on as before; a caller that wants a reason of its own wraps the
@@ -18,26 +19,31 @@ cannot go through it.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import discord
 from discord.utils import MISSING
 
+from leaguebot.framework.services.posting.long_posts import edit_whole, post_whole
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 
 
 @posts_in_a_job
 async def post_standing(
     channel,
-    content: str | None = None,
+    content: str | Sequence[str] | None = None,
     *,
     mentions: discord.AllowedMentions,
     embed: discord.Embed | None = None,
     file: discord.File | None = None,
     view: discord.ui.View | None = None,
-) -> int:
+) -> list[int]:
     """Post a standing post to *channel*, notifying only whom *mentions* names, and give the
-    id of the message sent, raising whatever Discord raises.
+    id of every message sent, in order, raising whatever Discord raises.
 
-    The post is whichever of *content*, *embed*, *file* and *view* are given.
+    The post is whichever of *content*, *embed*, *file* and *view* are given. *content* is one
+    string or the pieces of one (`messages_of`), posted as several messages where it is too long
+    for one, the embed, picture and buttons on the last.
     """
     parts: dict = {}
     if embed is not None:
@@ -46,29 +52,39 @@ async def post_standing(
         parts["file"] = file
     if view is not None:
         parts["view"] = view
-    message = await channel.send(content, allowed_mentions=mentions, **parts)
-    return message.id
+    sent = await post_whole(
+        channel, content, parts,
+        send=lambda text, given: channel.send(text, allowed_mentions=mentions, **given),
+        delete=delete_standing,
+    )
+    return [message.id for message in sent]
 
 
 @posts_in_a_job
 async def edit_standing(
-    message,
+    channel,
+    message_ids: Sequence[int],
+    content: str | Sequence[str],
     *,
     mentions: discord.AllowedMentions,
-    content: str | None = MISSING,
-    embed: discord.Embed | None = MISSING,
     view: discord.ui.View | None = MISSING,
-) -> None:
-    """Edit the standing post *message* in place with whichever of *content*, *embed* and *view*
-    are given, notifying only whom *mentions* names, raising whatever Discord raises, a message
-    already gone (``discord.NotFound``) included.
+) -> tuple[list[int], list[int]]:
+    """Edit the standing post in the messages *message_ids* of *channel* to show *content*,
+    notifying only whom *mentions* names, and give the ids it now stands in and those it no
+    longer needs, which the caller deletes (`long_posts.edit_whole`). Raises whatever Discord
+    raises, a message already gone (``discord.NotFound``) included.
 
-    A part left out is left as it stands; a part given as ``None`` is taken off the post, as the
-    hub panel's buttons are when nothing is offered.
+    *view* left out leaves the buttons as they stand; given as ``None``, they are taken off, as
+    the hub panel's are when nothing is offered.
     """
-    given = {"content": content, "embed": embed, "view": view}
-    parts = {name: part for name, part in given.items() if part is not MISSING}
-    await message.edit(allowed_mentions=mentions, **parts)
+    return await edit_whole(
+        channel, message_ids, content, view,
+        send=lambda text, buttons: channel.send(
+            text, allowed_mentions=mentions, **({} if buttons is None else {"view": buttons})
+        ),
+        edit=lambda message, changes: message.edit(allowed_mentions=mentions, **changes),
+        delete=delete_standing,
+    )
 
 
 @posts_in_a_job

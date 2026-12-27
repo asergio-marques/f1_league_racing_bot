@@ -584,7 +584,9 @@ def season_approval_change(
             raise StepFailedOnDiscord(
                 f"the channel <#{channel_id}> no longer exists or cannot be posted in"
             )
-        message = await send_notice(channel, NOTICE_TEXT, mentions=discord.AllowedMentions.none())
+        message = (await send_notice(
+            channel, NOTICE_TEXT, mentions=discord.AllowedMentions.none()
+        ))[-1]
         return StepResult(
             result={"message_id": message.id, "channel_id": channel_id, "link": message.jump_url}
         )

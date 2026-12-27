@@ -457,7 +457,7 @@ def check_in_steps(
             parts: dict[str, Any] = {"embed": embed, "view": view_of(round_id)}
             if attachment is not None:
                 parts["file"] = attachment
-            message = await send_notice(
+            [message] = await send_notice(
                 channel,
                 f"<@&{role}>\n" if role else None,
                 mentions=discord.AllowedMentions(roles=bool(role)),

@@ -25,7 +25,6 @@ def _channel():
     return channel, message
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: post_in_owned_channel gives one id, not every message's")
 async def test_a_post_in_an_owned_channel_gives_the_id_and_notifies_only_whom_it_names():
     from leaguebot.framework.services.posting.owned_channel_handler import post_in_owned_channel
 
@@ -103,7 +102,6 @@ async def test_an_owned_channel_post_outside_a_job_is_refused_before_it_is_sent(
     channel.delete.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: edit_in_owned_channel takes one message, and nothing changes buttons alone")
 async def test_a_message_in_an_owned_channel_is_edited_in_place_notifying_only_whom_it_names():
     """The approval message in a submission channel is edited to its new text and buttons once,
     notifying only whom the caller names, and given back as the one that stands; its buttons are
@@ -161,7 +159,6 @@ async def test_a_message_in_an_owned_channel_is_deleted():
     channel.delete.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: edit_in_owned_channel takes one message, and nothing changes buttons alone")
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
 async def test_an_owned_channel_message_edit_or_delete_raises_what_discord_raises(error):

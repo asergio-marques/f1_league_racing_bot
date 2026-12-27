@@ -140,13 +140,13 @@ def check_in_last_notice_steps(
             if silent else discord.AllowedMentions.none()
         )
         try:
-            message = await send_notice(channel, content, mentions=mentions)
+            messages = await send_notice(channel, content, mentions=mentions)
         except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
             raise StepFailedOnDiscord(
                 f"the last notice could not be posted: {str(exc) or type(exc).__name__}"
             ) from exc
         return StepResult(result={
-            "new": [message.id], "channel_id": message.channel.id,
+            "new": [message.id for message in messages], "channel_id": channel.id,
             "round_id": round_id, "division_id": division_id,
         })
 

@@ -327,9 +327,9 @@ async def post_phase_message(
         if attachment is None:
             return await _post_text_parts(channel, channel_id, text, mentions)
         try:
-            return [await post_standing(
+            return await post_standing(
                 channel, attachment_text, file=attachment, mentions=mentions
-            )]
+            )
         except discord.HTTPException as exc:
             log.warning(
                 "post_phase_message: failed to post phase %s for division %s: %s",
@@ -388,7 +388,7 @@ async def _post_text_parts(
     sent: list[int] = []
     for part in chunk_message(text):
         try:
-            sent.append(await post_standing(channel, part, mentions=mentions))
+            sent.extend(await post_standing(channel, part, mentions=mentions))
         except discord.HTTPException as exc:
             log.error(
                 "post_phase_message: HTTP error posting to forecast channel id=%s: %s",

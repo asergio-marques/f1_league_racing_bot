@@ -48,7 +48,7 @@ async def post_in_parts(
     posted: list[int] = []
     for number, chunk in enumerate(chunks, 1):
         try:
-            posted.append(
+            posted.extend(
                 await post_in_owned_channel(
                     channel, chunk, mentions=discord.AllowedMentions.none(),
                     view=view if number == len(chunks) else None,
@@ -102,8 +102,8 @@ async def redraw_in_parts(
     if len(chunks) == len(old):
         for number, (part, chunk) in enumerate(zip(old, chunks), 1):
             await edit_in_owned_channel(
-                await channel.fetch_message(part), mentions=discord.AllowedMentions.none(),
-                content=chunk, view=view if number == len(chunks) else None,
+                channel, [part], chunk, mentions=discord.AllowedMentions.none(),
+                view=view if number == len(chunks) else None,
             )
         return list(old)
     return await post_in_parts(channel, content, view=view, what=what)

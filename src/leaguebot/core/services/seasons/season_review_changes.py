@@ -576,7 +576,7 @@ def season_review_post_change(
     async def post_drawing_notice(ctx: StepContext) -> StepResult:
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel = await _channel_of(ctx)
-        message = await send_notice(channel, DRAWING_NOTICE, mentions=_NO_MENTIONS)
+        message = (await send_notice(channel, DRAWING_NOTICE, mentions=_NO_MENTIONS))[-1]
         return StepResult(result={"new": message.id, "channel_id": channel.id})
 
     @posts_in_a_job
@@ -606,7 +606,7 @@ def season_review_post_change(
         if drawn is not None:
             attachment = discord.File(str(drawn), filename=drawn.name)
             try:
-                message = await send_notice(
+                [message] = await send_notice(
                     channel, PICTURE_HEADINGS.get(str(picture["kind"]), str(picture["name"])),
                     mentions=_NO_MENTIONS, file=attachment,
                 )
@@ -617,9 +617,9 @@ def season_review_post_change(
                 attachment.close()
                 discard_drawn(drawn)
         if message is None:
-            message = await send_notice(
+            message = (await send_notice(
                 channel, str(picture["text"]), mentions=_NO_MENTIONS
-            )
+            ))[-1]
         result: dict[str, Any] = {
             "new": message.id, "channel_id": channel.id,
             RESULT_NOTICES: list(notices), RESULT_DRAWN: str(picture["name"]),
@@ -663,9 +663,9 @@ def season_review_post_change(
     async def post_report(ctx: StepContext) -> StepResult:
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel = await _channel_of(ctx)
-        message = await send_notice(
+        message = (await send_notice(
             channel, str(ctx.step_payload["text"]), mentions=_NO_MENTIONS
-        )
+        ))[-1]
         return StepResult(result={"new": message.id, "channel_id": channel.id})
 
     @posts_in_a_job
@@ -677,10 +677,10 @@ def season_review_post_change(
             return StepResult(result={"dropped": True})
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel = await _channel_of(ctx)
-        message = await send_notice(
+        message = (await send_notice(
             channel, str(ctx.payload["question"]), mentions=_NO_MENTIONS,
             view=approve_view(dict(ctx.payload)),
-        )
+        ))[-1]
         line = f"{ctx.named} | {ctx.payload['review']} | Review posted"
         return StepResult(
             result={

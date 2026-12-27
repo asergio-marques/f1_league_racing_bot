@@ -1483,11 +1483,11 @@ async def _post_batch_notice(ctx: StepContext) -> StepResult:
     if channel_gone(guild, channel_id):
         return StepResult(result={"gone": True})
     channel = _channel(guild, channel_id, "submission")
-    message = await send_notice(
+    message = (await send_notice(
         channel,
         ctx.step_payload.get("text") or DEFAULT_NOTICE,
         mentions=discord.AllowedMentions.none(),
-    )
+    ))[-1]
     return StepResult(
         result={"message_id": message.id, "channel_id": channel_id, "link": message.jump_url}
     )

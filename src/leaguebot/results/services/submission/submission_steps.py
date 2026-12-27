@@ -186,7 +186,7 @@ async def _send(
     every post states who it may notify. *view*, where given, is the buttons the line carries.
     Raises `StepFailedOnDiscord` with *refused* where Discord refuses it."""
     try:
-        return await post_in_owned_channel(channel, text, mentions=mentions, view=view)
+        return (await post_in_owned_channel(channel, text, mentions=mentions, view=view))[-1]
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 
@@ -257,13 +257,13 @@ def post_choice_step(
 
 
 @posts_in_a_job
-async def _close_choice(message: discord.PartialMessage, text: str) -> None:
-    """The one place a picker is closed: *message* edited to *text* with no buttons. A message
+async def _close_choice(channel: discord.TextChannel, message_id: int, text: str) -> None:
+    """The one place a picker is closed: the message *message_id* of *channel* edited to *text* with no buttons. A message
     already gone raises `discord.NotFound` untouched, for the queue to complete the job on; any
     other refusal raises `StepFailedOnDiscord`."""
     try:
         await edit_in_owned_channel(
-            message, mentions=discord.AllowedMentions.none(), content=text, view=None
+            channel, [message_id], text, mentions=discord.AllowedMentions.none(), view=None
         )
     except discord.NotFound:
         raise
@@ -323,9 +323,7 @@ def take_down_choice_step() -> Step:
         channel = guild.get_channel(int(payload["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             return StepResult(result={"gone": True}, lines=(_choice_gone_line(ctx),))
-        await _close_choice(
-            channel.get_partial_message(int(payload["message_id"])), str(payload["text"])
-        )
+        await _close_choice(channel, int(payload["message_id"]), str(payload["text"]))
         return StepResult(result={"closed": True})
 
     async def describe(ctx: StepContext) -> str:

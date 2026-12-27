@@ -270,12 +270,12 @@ async def replace_calendar_message(
         # module's own discard, which knows its render directories as its private rule.
         attachment = discord.File(str(image_path), filename=image_path.name)
         try:
-            return await post_standing(
+            return (await post_standing(
                 channel, content, mentions=discord.AllowedMentions.none(), file=attachment
-            )
+            ))[-1]
         finally:
             attachment.close()
-    return await post_standing(channel, content, mentions=discord.AllowedMentions.none())
+    return (await post_standing(channel, content, mentions=discord.AllowedMentions.none()))[-1]
 
 
 async def post_division_calendar(

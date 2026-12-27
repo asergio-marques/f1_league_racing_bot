@@ -265,7 +265,7 @@ class LineupPoster:
                 assert image_path is not None  # true by construction: send_as_image says so
                 attachment = discord.File(str(image_path), filename=image_path.name)
                 try:
-                    new_msg_id = await post_standing(
+                    [new_msg_id] = await post_standing(
                         channel, mentions=discord.AllowedMentions.none(), file=attachment
                     )
                 except discord.HTTPException as exc:
@@ -284,7 +284,7 @@ class LineupPoster:
 
             embed = self._lineup_embed(div_name, await self._lineup_rows(division_id))
             try:
-                new_msg_id = await post_standing(
+                [new_msg_id] = await post_standing(
                     channel, mentions=discord.AllowedMentions.none(), embed=embed
                 )
             except discord.HTTPException as exc:

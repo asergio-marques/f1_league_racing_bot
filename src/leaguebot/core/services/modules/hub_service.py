@@ -346,9 +346,10 @@ async def refresh_panel(
     if cfg.hub_message_id is not None:
         try:
             await edit_standing(
-                channel.get_partial_message(cfg.hub_message_id),
+                channel,
+                [cfg.hub_message_id],
+                content,
                 mentions=discord.AllowedMentions.none(),
-                content=content,
                 view=view,
             )
             return {"edited": cfg.hub_message_id, "channel_id": channel.id}
@@ -359,9 +360,9 @@ async def refresh_panel(
                 f"The hub panel in <#{channel.id}> could not be updated: {exc}"
             ) from exc
     try:
-        message_id = await post_standing(
+        message_id = (await post_standing(
             channel, content, mentions=discord.AllowedMentions.none(), view=view
-        )
+        ))[-1]
     except discord.HTTPException as exc:
         raise StepFailedOnDiscord(
             f"The hub panel could not be posted in <#{channel.id}>: {exc}"

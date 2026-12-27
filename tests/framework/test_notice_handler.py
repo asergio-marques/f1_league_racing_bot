@@ -25,7 +25,6 @@ def _channel():
     return channel, message
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: send_notice gives one message, not every message")
 async def test_send_notice_sends_the_text_with_the_mentions_given_and_gives_the_message():
     from leaguebot.framework.services.posting.notice_handler import send_notice
 

@@ -229,7 +229,7 @@ async def _send_chunked(channel: discord.TextChannel, content: str) -> list[int]
     sent: list[int] = []
     try:
         for chunk in chunks:
-            sent.append(await post_standing(channel, chunk, mentions=_TABLE_MENTIONS))
+            sent.extend(await post_standing(channel, chunk, mentions=_TABLE_MENTIONS))
     except Exception as failure:
         # **A posting is whole or absent** (#345). The chunks already sent are recorded nowhere
         # until the whole posting is, so leaving them would strand the start of a table in the
@@ -747,7 +747,7 @@ async def produce_session_results(
             fault = drawing.drawing_fault(exc)
         if file is not None:
             try:
-                message_id = await post_standing(
+                [message_id] = await post_standing(
                     results_channel, None,
                     mentions=discord.AllowedMentions.none(), file=file,
                 )
@@ -1022,7 +1022,7 @@ async def produce_standings(
                     if file is None:
                         continue
                     try:
-                        message_id = await post_standing(
+                        [message_id] = await post_standing(
                             standings_channel,
                             None,
                             mentions=discord.AllowedMentions.none(), file=file,
@@ -1125,7 +1125,9 @@ async def produce_standings(
                 # Only edit in-place when the content fits in a single message; otherwise
                 # fall through to send afresh so we can chunk across multiple messages.
                 if len(content) <= _MSG_MAX:
-                    await edit_standing(existing_msg, mentions=_TABLE_MENTIONS, content=content)
+                    await edit_standing(
+                        standings_channel, [existing_msg_id], content, mentions=_TABLE_MENTIONS
+                    )
                     sent_msg = existing_msg
                     # **A shorter table leaves the chunks it no longer fills** (#345). Editing the
                     # anchor in place is the cheap path, but a posting that was three messages and

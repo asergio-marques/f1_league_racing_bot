@@ -325,13 +325,13 @@ def check_in_deadline_steps(
                 f"set one with `/attendance channel rsvp`, then press Retry."
             )
         try:
-            message = await send_notice(channel, text, mentions=mentions)
+            messages = await send_notice(channel, text, mentions=mentions)
         except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
             raise StepFailedOnDiscord(
                 f"the reserve announcement could not be posted: {str(exc) or type(exc).__name__}"
             ) from exc
         return StepResult(result={
-            "new": [message.id], "channel_id": message.channel.id,
+            "new": [message.id for message in messages], "channel_id": channel.id,
             "round_id": round_id, "division_id": division_id,
         })
 

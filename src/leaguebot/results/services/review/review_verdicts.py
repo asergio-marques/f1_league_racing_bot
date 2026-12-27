@@ -711,7 +711,7 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
         else:
             text, parts = None, {"file": attachment}  # a drawn banner's message carries no text
         try:
-            message = await send_notice(channel, text, mentions=_NO_MENTIONS, **parts)
+            message = (await send_notice(channel, text, mentions=_NO_MENTIONS, **parts))[-1]
         except discord.HTTPException as refused:
             raise drawn.carried_by(StepFailedOnDiscord(
                 f"the heading over the verdicts could not be posted: {refused}"

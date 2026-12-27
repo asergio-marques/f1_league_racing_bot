@@ -312,15 +312,15 @@ async def post_attendance_sheet(
             # textual body beside the attachment would tell a league everything twice and ping
             # every driver from a message whose point is the image — and the graphic carries
             # names precisely so that it carries no mention.
-            new_message_id = await post_standing(
+            [new_message_id] = await post_standing(
                 channel, None,
                 mentions=discord.AllowedMentions.none(), file=attachment,
             )
         else:
             # The text names its drivers by mention, and notifies them, as it always has.
-            new_message_id = await post_standing(
+            new_message_id = (await post_standing(
                 channel, content, mentions=discord.AllowedMentions(users=True)
-            )
+            ))[-1]
     except discord.HTTPException as exc:
         log.warning("post_attendance_sheet: failed to post sheet for division %s: %s", division_id, exc)
         raise StepFailedOnDiscord(

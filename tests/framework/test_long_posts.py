@@ -33,9 +33,6 @@ LIAM, STRANGER, LAST = 9000000000000000012, 9000000000000000013, 900000000000000
 _LINES = [f"Round {n:03d} — Silverstone Circuit, in a full-length race" for n in range(1, 101)]
 TWO, THREE, ONE = "\n".join(_LINES[:60]), "\n".join(_LINES), "\n".join(_LINES[:5])
 
-NOT_DIVIDED = "#1117: the handler sends a long text as one message"
-NOT_EDITED = "#1117: the handler edits one message and cannot post or give up others"
-
 
 async def _notice(channel: Any, text: str, **parts: Any) -> list[int]:
     from leaguebot.framework.services.posting.notice_handler import send_notice
@@ -123,7 +120,6 @@ def _dropped() -> Exception:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_DIVIDED)
 @posting
 async def test_a_long_text_is_posted_as_several_and_every_message_is_given_back(post):
     """A calendar of 100 lines, some 5,500 characters, is posted through each handler: three
@@ -141,7 +137,6 @@ async def test_a_long_text_is_posted_as_several_and_every_message_is_given_back(
     assert "\n".join(message.content for message in standing) == THREE
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_DIVIDED)
 @pytest.mark.parametrize("post, parts", [
     pytest.param(_notice, ("view", "file"), id="a notice"),
     pytest.param(_standing, ("view", "file", "embed"), id="a standing post"),
@@ -178,7 +173,6 @@ async def test_the_buttons_and_the_picture_go_on_the_last_message_and_the_mentio
     assert told == [{LIAM}, *(set() for _ in earlier[1:]), {LAST}]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_DIVIDED)
 @pytest.mark.parametrize("failure", [
     pytest.param(_forbidden, id="a refusal"),
     pytest.param(_dropped, id="a dropped connection"),
@@ -205,7 +199,6 @@ async def test_a_later_message_refused_takes_down_those_already_sent_and_raises_
     assert left_standing(error) == {}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_DIVIDED)
 @pytest.mark.parametrize("failure, undeletable, noted", [
     pytest.param(_forbidden, {1: _forbidden}, [0], id="Discord refuses one delete"),
     pytest.param(_dropped, {1: _dropped, 2: _dropped}, [0, 1],
@@ -240,7 +233,6 @@ async def test_a_message_that_cannot_be_taken_down_is_noted_on_the_failure(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_EDITED)
 @pytest.mark.parametrize("before, text", [
     pytest.param([FIRST], TWO, id="one message to two"),
     pytest.param([FIRST, SECOND], THREE, id="two messages to three"),
@@ -273,7 +265,6 @@ async def test_an_edit_that_needs_more_messages_posts_the_rest_and_moves_the_but
     assert all(message.view is None for message in earlier) and last.view is buttons
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_EDITED)
 @editing
 async def test_an_edit_that_needs_as_many_messages_edits_each_and_posts_nothing(edit):
     """A prompt of two messages, its buttons on the second, is edited to another text of two: both
@@ -298,7 +289,6 @@ async def test_an_edit_that_needs_as_many_messages_edits_each_and_posts_nothing(
     assert first.view is None and second.view is buttons
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_EDITED)
 @editing
 async def test_an_edit_that_needs_fewer_messages_hands_back_those_to_delete(edit):
     """A prompt of three messages is edited to a text of one: the first is edited to the whole
@@ -346,7 +336,6 @@ async def _found_gone_and_an_extra_undeletable(channel: Any) -> tuple[Exception,
     return error, 1
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_EDITED)
 @pytest.mark.parametrize("fails", [
     pytest.param(_extra_refused, id="an extra message refused"),
     pytest.param(_edit_refused, id="an edit refused"),

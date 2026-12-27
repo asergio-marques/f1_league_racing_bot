@@ -5,8 +5,10 @@ A bot-owned channel is one the bot creates for a piece of work and deletes when 
 done, a round's results submission channel among them. It is one of the output handlers
 [ARC-PST-001], and the handler sends and nothing else: **the caller says whom the post may notify**
 (*mentions*, required, so that no line in such a channel leaves it to the bot's default),
-`post_in_owned_channel` gives back the id of the message for the caller to keep,
-`edit_in_owned_channel` edits one in place, `delete_in_owned_channel` deletes one,
+`post_in_owned_channel` gives back the id of every message it posted for the caller to keep, a
+text too long for one message being posted as several (`long_posts`), `edit_in_owned_channel`
+edits them in place, `set_owned_buttons` changes one's buttons alone, `delete_in_owned_channel`
+deletes one,
 `delete_several_in_owned_channel` several in one request, and `delete_owned_channel` deletes the
 channel whole, with the reason the audit log shows. Whatever Discord raises reaches the caller
 unchanged, a `discord.NotFound` included; a caller that wants a reason of its own wraps the failure
@@ -19,36 +21,70 @@ it.
 
 from __future__ import annotations
 
-import discord
+from collections.abc import Sequence
 
+import discord
+from discord.utils import MISSING
+
+from leaguebot.framework.services.posting.long_posts import edit_whole, post_whole
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 
 
 @posts_in_a_job
 async def post_in_owned_channel(
     channel,
-    text: str,
+    text: str | Sequence[str],
     *,
     mentions: discord.AllowedMentions,
     view: discord.ui.View | None = None,
-) -> int:
+) -> list[int]:
     """Post *text* in the bot-owned *channel*, notifying only whom *mentions* names, and give
-    the id of the message sent, raising whatever Discord raises.
+    the id of every message sent, in order, raising whatever Discord raises.
 
-    *view*, where given, is the buttons the line carries."""
+    *text* is one string or the pieces of one (`messages_of`). *view*, where given, is the
+    buttons the post carries, on its last message."""
     parts: dict = {}
     if view is not None:
         parts["view"] = view
-    message = await channel.send(text, allowed_mentions=mentions, **parts)
-    return message.id
+    sent = await post_whole(
+        channel, text, parts,
+        send=lambda content, given: channel.send(content, allowed_mentions=mentions, **given),
+        delete=delete_in_owned_channel,
+    )
+    return [message.id for message in sent]
 
 
 @posts_in_a_job
-async def edit_in_owned_channel(message, *, mentions: discord.AllowedMentions, **parts) -> None:
-    """Edit the message *message* of a bot-owned channel in place with *parts* (its ``content``
-    and ``view``), notifying only whom *mentions* names, raising whatever Discord raises, a
-    message already gone (``discord.NotFound``) included."""
-    await message.edit(allowed_mentions=mentions, **parts)
+async def edit_in_owned_channel(
+    channel,
+    message_ids: Sequence[int],
+    text: str | Sequence[str],
+    *,
+    mentions: discord.AllowedMentions,
+    view: discord.ui.View | None = MISSING,
+) -> tuple[list[int], list[int]]:
+    """Edit the post in the messages *message_ids* of the bot-owned *channel* to show *text*,
+    notifying only whom *mentions* names, and give the ids it now stands in and those it no
+    longer needs, which the caller deletes (`long_posts.edit_whole`). Raises whatever Discord
+    raises, a message already gone (``discord.NotFound``) included.
+
+    *view* left out leaves the buttons as they stand; given as ``None``, they are taken off."""
+    return await edit_whole(
+        channel, message_ids, text, view,
+        send=lambda content, buttons: channel.send(
+            content, allowed_mentions=mentions, **({} if buttons is None else {"view": buttons})
+        ),
+        edit=lambda message, changes: message.edit(allowed_mentions=mentions, **changes),
+        delete=delete_in_owned_channel,
+    )
+
+
+@posts_in_a_job
+async def set_owned_buttons(message, view: discord.ui.View | None) -> None:
+    """Give the message *message* of a bot-owned channel the buttons of *view*, or none where
+    *view* is None, its text left as it is and nobody notified, raising whatever Discord raises,
+    a message already gone (``discord.NotFound``) included."""
+    await message.edit(allowed_mentions=discord.AllowedMentions.none(), view=view)
 
 
 @posts_in_a_job

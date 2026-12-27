@@ -770,7 +770,7 @@ files; this section says what core posts through them.
 | A review's expiry or closing notice | notice | as above | `season.review.take_down`'s `post_expiry` | not kept |
 | The approval's batch notice | notice | the review's channel | `season.approve`'s `post_batch_notice` | its job's result, read by the job that deletes it |
 | A line to the review's channel | notice | the review's channel | `season.approve.tell`, `channel.tell` | not kept |
-| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands the message back | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
+| A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands back what the handler gives, every message of the note | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
 
 The log channel's lines and the stop notice are the framework's (`framework.md`, "Posting to
 Discord"). A replaced standing post of core's is deleted by a job after the new one, built by the

@@ -1290,14 +1290,14 @@ def amendment_steps(
                 f"the channel <#{forecast_channel_id}> is no longer on the server"
             )
         try:
-            message_id = await post_standing(
+            message_id = (await post_standing(
                 channel,
                 invalidation_message(
                     round_label(rnd.round_number, rnd.track_name),
                     ctx.step_payload.get("changed", []), follows, role_id,
                 ),
                 mentions=_role_mentions(role_id),
-            )
+            ))[-1]
         except discord.HTTPException as exc:
             raise StepFailedOnDiscord(
                 f"the message could not be posted to <#{forecast_channel_id}>: {exc}"
