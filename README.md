@@ -78,6 +78,8 @@ python -m leaguebot
 Run it from the repository's root, with the virtualenv active: a relative `DB_PATH` is read from
 the folder the bot is started in.
 
+### Upgrading
+
 **Upgrading before v1.0.0.** Until `v1.0.0`, a release that changes the database's layout needs
 the database created anew: the league's records are lost, and no backup saved before that release
 can be restored. `v0.5.0` and `v0.5.1` are both such releases, and this will recur until `v1.0.0`

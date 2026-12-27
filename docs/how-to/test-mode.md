@@ -65,8 +65,6 @@ Runs the single next pending event and reports what it did. Run it repeatedly to
 > **The job store is its own file: `scheduler.db`, beside `bot.db` unless `SCHEDULER_DB_PATH` says otherwise.** It used to live inside `bot.db`; it was moved out because APScheduler writes to it synchronously, on the event loop, and sharing a file with the league data stalled everything else the bot was doing.
 >
 > This changes how you reset. **Deleting `bot.db` alone no longer clears the queue** — the jobs outlive it, and `advance` will go on offering events for rounds that no longer exist. To start genuinely clean, delete both. To clear only the queue and keep the league data, delete `scheduler.db` on its own; the bot rebuilds it empty on the next start, and approval re-creates the jobs for an approved season.
->
-> Anything that predates the split still has an `apscheduler_jobs` table inside `bot.db`. It is ignored from now on, and nothing reads it — leave it or drop it as you prefer.
 
 Ordering is APScheduler's own fire-time order:
 
@@ -119,7 +117,7 @@ When there is nothing left, `advance` says so and points at `/season complete`.
 /season status
 ```
 
-Prints every round of the active season with where it stands, per division, under a header naming the season's number and its stage (`**Season 1 — Pending completion**`). It is a manager's command and not a test mode one, and works whether test mode is on or not, but it is the way to see where you are without advancing: each division's next round moves on as `advance` races its rounds. Each step reads ✅ done, ⏳ due with a date, ⚠️ due with a date and **no timer**, ⏭️ passed over, or 🧪 due with a date and **run by `/test-mode advance`**, the last being a result submission left to `advance` by design (the results module on and the weather module off), not a lost one. The closing line under test mode reads "Run `/test-mode advance` to run it." A weather step never done for a round whose race has been run reads ⏭️, since `advance` passes it over (see [Advancing the schedule](#advancing-the-schedule)). A raced round keeps its lines: it shows its forecasts, how its check-in ended (a cleared round shows every check-in step done, its record having gone with them) and its results by session. A step a league has switched off is left out rather than marked: the forecasts and a mystery round's notice while the weather module is off, as the check-in and the results are while theirs are. With the results module off each round shows its start alone. `Last notice` is left out too where `/attendance config rsvp-last-notice` is 0. The README's [`/season status`](../../README.md#season-status--summary-of-the-season-being-raced) has the whole layout.
+Prints every round of the active season with where it stands, per division, under a header naming the season's number and its stage (`**Season 1 — Pending completion**`). It is a manager's command and not a test mode one, and works whether test mode is on or not, but it is the way to see where you are without advancing: each division's next round moves on as `advance` races its rounds. Each step reads ✅ done, ⏳ due with a date, ⚠️ due with a date and **no timer**, ⏭️ passed over, or 🧪 due with a date and **run by `/test-mode advance`**, the last being a result submission left to `advance` by design (the results module on and the weather module off), not a lost one. The closing line under test mode reads "Run `/test-mode advance` to run it." A weather step never done for a round whose race has been run reads ⏭️, since `advance` passes it over (see [Advancing the schedule](#advancing-the-schedule)). A raced round keeps its lines: it shows its forecasts, how its check-in ended (a cleared round shows every check-in step done, its record having gone with them) and its results by session. A step a league has switched off is left out rather than marked: the forecasts and a mystery round's notice while the weather module is off, as the check-in and the results are while theirs are. With the results module off each round shows its start alone. `Last notice` is left out too where `/attendance config rsvp-last-notice` is 0. The core guide's [Step 13](configuring-the-core-bot.md#step-13--running-the-season) describes the reply.
 
 > **A job is found by its round and its event type** (#426): the `round_id` it carries, and its ID less the `_s{S}_d{D}_r{N}_id{round_id}` suffix — the way `advance` cancels a round's results job, never by an ID rebuilt to match. A mystery round's notice is armed as `weather_p1`, so its `Mystery notice` reads that job.
 
@@ -341,6 +339,32 @@ The same purge asked again while the first waits is refused as a repeat; one of 
 
 ## Access
 
-Every `/test-mode` command, and `/signup start`, is a **league admin's** — it requires the league admin role and the configured command channel; the `/driver` and other `/signup` commands this document walks keep their own tiers. The whole of test mode sits at that tier, `/test-mode backup` no more than the rest: switching test mode on rewrites what the bot believes about a server, and a restore replaces everything it holds. Full parameter tables are in the [Test Mode Commands](../../README.md#test-mode-commands) section of the README, and for `/attendance test rsvp`, which sits under the attendance module's own group, in [the attendance guide](configuring-the-attendance-module.md#commands).
+Every `/test-mode` command, and `/signup start`, is a **league admin's** — it requires the league admin role and the configured command channel; the `/driver` and other `/signup` commands this document walks keep their own tiers. The whole of test mode sits at that tier, `/test-mode backup` no more than the rest: switching test mode on rewrites what the bot believes about a server, and a restore replaces everything it holds. `/attendance test rsvp` sits under the attendance module's own group, and is listed in [the attendance guide](configuring-the-attendance-module.md#commands).
 
 The league admin role carries the manager role's tier within it, so a league admin does not need to be given the manager role as well. Discord's Administrator permission is not a way in — it reaches only `/bot init` and the four commands that change one setting each.
+
+---
+
+## Commands
+
+Each is refused while test mode is off, save `/test-mode toggle`. A fake driver is named by its mention, offered by its test name as you type.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/test-mode toggle` | — | League admin | Switches test mode on or off, while the season is in configuration |
+| `/test-mode advance` | — | League admin | Runs the next scheduled event at once |
+| `/test-mode roster add` | `driver_name` | League admin | Creates one fake driver |
+| `/test-mode roster add-bulk` | — | League admin | Opens a box to create many, one `ID,Driver name` to a line |
+| `/test-mode roster sign-up-bulk` | — | League admin | Opens a box to create, sign up and approve many, one `ID,Driver name,Nationality` to a line. Only while signups are open |
+| `/test-mode roster list` | `division` (optional) | League admin | Lists the fake drivers with their mentions, nationalities and seats |
+| `/test-mode roster remove` | `user` | League admin | Removes a fake driver who has never signed up or raced |
+| `/test-mode roster clear` | `division` | League admin | Removes every fake driver seated in a division. Refused where any of them has signed up or raced |
+| `/signup start` | `user` | League admin | Starts a fake driver's signup |
+| `/test-mode set-former-driver` | `user`, `value` | League admin | Sets whether a driver counts as having raced |
+| `/test-mode backup save` | — | League admin | Saves both databases, replacing the last save |
+| `/test-mode backup lock` | — | League admin | Locks the save against being replaced, or unlocks it |
+| `/test-mode backup status` | — | League admin | Shows what is saved, and whether it is locked |
+| `/test-mode backup restore` | — | League admin | Puts the save back at the next restart. Asks first |
+| `/test-mode purge` | `channel` (optional) | League admin | Deletes the bot's old posts from one channel, or from every one it uses but the log channel. Asks first |
+
+While test mode is on, `/driver` and `/signup cancel` take the driver as a mention too, and `/driver reassign` takes two mentions, `old_user` and then `new_user`, with no `old_account`.
