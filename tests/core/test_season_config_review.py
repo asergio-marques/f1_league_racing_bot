@@ -715,7 +715,8 @@ async def test_a_sound_configuration_is_reported_and_offered_for_confirmation(mo
     the league running without reserves; its Modules section lists
     the five in the placements review's order and words, each on or off with until when that can
     change, signup's channel beside its line; the review ends in the question asking to confirm
-    the configuration, open for the next 5 minutes.
+    the configuration, open for the next 5 minutes, saying what is fixed once it is confirmed and
+    that signup's time slots are not.
     The command writes no line to the log channel itself, no refusal and no "Review posted": the
     line naming who ran it is written once its question is posted (#482, criterion 6)."""
     bot = _report_bot(signup=True, test_mode=True)
@@ -744,6 +745,7 @@ async def test_a_sound_configuration_is_reported_and_offered_for_confirmation(mo
     assert "/team modify team:Reserve" not in report
     assert "Do you confirm this season's configuration?" in messages[-1]
     assert "for the next 5 minutes" in messages[-1]
+    assert "the signup module, save its time slots, are fixed for this season." in messages[-1]
     assert (review["channel_id"], review["season_id"]) == (COMMAND_CHANNEL, SEASON_ID)
     assert (review["reviewer_id"], review["review"]) == (REVIEWER, "/season config-review")
     assert review["evidence"]

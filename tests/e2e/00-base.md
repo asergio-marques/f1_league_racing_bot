@@ -364,8 +364,9 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
 ### The signup's availability slot
 
-19. A signup window needs an availability slot, and once the configuration is confirmed (step
-    21) the signup module's settings are fixed for the season, so the slot is added now.
+19. A signup window needs an availability slot. One may be added until the season's signups first
+    open, after the configuration is confirmed (step 21) included; it is added now, beside the rest
+    of the signup module's settings, which that confirmation fixes.
 
     **Do:** `/signup time-slot add day:Monday time:20:00`
 
@@ -404,7 +405,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       - last, the question, with a **✅ Confirm configuration** button:
         ```
         📋 **Do you confirm this season's configuration?**
-        Reviewed by <@<your id>>. Confirmation is open to them or to a league admin for the next 5 minutes. Once confirmed, the team list, the game edition, test mode and the signup module are fixed for this season.
+        Reviewed by <@<your id>>. Confirmation is open to them or to a league admin for the next 5 minutes. Once confirmed, the team list, the game edition, test mode and the signup module, save its time slots, are fixed for this season.
         ```
     - **Log:** `<you> | /season config-review | Review posted`
 

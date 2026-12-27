@@ -1074,8 +1074,8 @@ class SeasonCog(commands.Cog):
                 "📋 **Do you confirm this season's configuration?**\n"
                 f"Reviewed by <@{interaction.user.id}>. Confirmation is open to them or to a "
                 f"league admin for the next {REVIEW_MINUTES} minutes. Once "
-                "confirmed, the team list, the game edition, test mode and the signup module "
-                "are fixed for this season."
+                "confirmed, the team list, the game edition, test mode and the signup module, "
+                "save its time slots, are fixed for this season."
             ),
         )
 
