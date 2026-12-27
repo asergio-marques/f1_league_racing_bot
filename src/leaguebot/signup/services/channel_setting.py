@@ -74,6 +74,7 @@ from leaguebot.framework.models.change import (
     StepKind,
     StepResult,
     Verdict,
+    left_standing,
 )
 from leaguebot.core.services.seasons.approval_checks import channel_on_server
 from leaguebot.framework.models.refusal import Refused
@@ -253,11 +254,11 @@ def _post_information(
                 close_at=ctx.step_payload["close_at"], drawing=drawing,
             )
         except StepFailedOnDiscord as refused:
-            # The step ends on a fault and is never tried again, so the parts a refusal part-way
-            # left in the new channel come down here, before the refusal goes on. Where Discord
-            # refuses that too, the parts still standing are named for deletion by hand.
+            # The step ends on a fault and is never tried again, so the parts the handler could
+            # not take down as the post failed are tried once more here, before the refusal goes
+            # on. Where Discord refuses that too, they are named for deletion by hand.
             try:
-                await standing_posts.remove_kept(ctx.bot, refused.result)
+                await standing_posts.remove_kept(ctx.bot, left_standing(refused))
             except StepFailedOnDiscord as stuck:
                 left = [int(each) for each in (stuck.result or {}).get("new", [])]
                 guild = await league_guild(ctx.bot)
@@ -375,7 +376,7 @@ def _carry_closed(signup: "SignupModuleService") -> After:
                 "the signup channel could not be found to post in", notice=await left()
             )
         try:
-            message_id = await post_standing_message(
+            [message_id] = await post_standing_message(
                 channel, CLOSED_NOTICE, mentions=discord.AllowedMentions.none(),
                 refused=f"the closed notice could not be posted in channel {new_id}",
             )

@@ -554,9 +554,6 @@ async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_pi
     assert config["signup_button_message_channel_id"] == SIGNUP_CHANNEL
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1117: the messages sent before a refused one stand until the next try",
-)
 async def test_an_information_message_refused_at_a_later_part_is_taken_down_before_it_is_posted_again(
     tmp_path,
 ):

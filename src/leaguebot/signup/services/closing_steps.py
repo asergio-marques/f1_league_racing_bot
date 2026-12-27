@@ -725,7 +725,7 @@ def window_close_steps(
         found = None if guild is None or channel_id is None else guild.get_channel(int(channel_id))
         if not isinstance(found, discord.TextChannel):
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
-        message_id = await post_standing_message(
+        [message_id] = await post_standing_message(
             found, CLOSED_NOTICE, mentions=discord.AllowedMentions.none(),
             refused=f"the closed notice could not be posted in channel {found.id}",
         )

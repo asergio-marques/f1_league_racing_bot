@@ -5,9 +5,9 @@ every post states who it may notify. The posting itself is core's: a line in a d
 channel, a channel the bot made for that driver, goes through the bot-owned channel handler
 (`post` and `delete_channel`), and the information message and the closed notice, which the bot
 keeps standing in the signup channel, through the standing-post handler (`post_standing_message`,
-and `post_standing_parts` and `delete_standing_parts` for the information message, which runs to as
-many messages as its text needs). What is signup's is the wrap: where Discord refuses a post, the job fails with the reason the
-caller gives.
+and `delete_standing_parts` for the information message, which runs to as many messages as its
+text needs). What is signup's is the wrap: where Discord refuses a post, the job fails with the
+reason the caller gives.
 
 The edits signup makes to messages it did not just post are decoration, so a refusal of one is
 handed back for the caller to note, never raised: `replace_view` swaps the buttons of one message
@@ -20,7 +20,7 @@ channel holding one driver's dialogue. Each edit goes through the bot-owned chan
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Literal
 
@@ -39,11 +39,10 @@ from leaguebot.framework.services.posting.standing_post_handler import (
     post_standing,
 )
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.utils.messages import chunk_message
 
 __all__ = [
     "ButtonsTaken", "delete_channel", "delete_standing_parts", "post", "post_standing_message",
-    "post_standing_parts", "replace_view", "take_buttons_down",
+    "replace_view", "take_buttons_down",
 ]
 
 
@@ -63,48 +62,21 @@ async def post(
 
 @posts_in_a_job
 async def post_standing_message(
-    channel: discord.TextChannel, text: str | None = None, *, mentions: discord.AllowedMentions,
-    refused: str, view: discord.ui.View | None = None,
-) -> int:
+    channel: discord.TextChannel, text: str | Sequence[str] | None = None, *,
+    mentions: discord.AllowedMentions, refused: str, view: discord.ui.View | None = None,
+) -> list[int]:
     """Send the standing post of *text* and *view*, whichever are given, to the signup *channel*,
-    notifying only what *mentions* allows, and give the id of the message posted. Raises
-    `StepFailedOnDiscord` with *refused* where Discord refuses it."""
+    notifying only what *mentions* allows, and give the ids of the messages posted, in order.
+    *text* is one string or the pieces of one, posted as several messages where it is too long
+    for one, *view* on the last [ARC-PST-020].
+
+    Raises `StepFailedOnDiscord` with *refused* where Discord refuses one. Those already sent are
+    taken down, and any Discord would not delete is noted on the failure, for the job to keep
+    [ARC-PST-022]."""
     try:
-        return (await post_standing(channel, text, mentions=mentions, view=view))[-1]
+        return await post_standing(channel, text, mentions=mentions, view=view)
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
-
-
-@posts_in_a_job
-async def post_standing_parts(
-    channel: discord.TextChannel, text: str, *, mentions: discord.AllowedMentions,
-    refused: str, view: discord.ui.View,
-) -> list[int]:
-    """Send the standing post of *text* to the signup *channel* in as many messages as Discord's
-    limit makes it, divided between its blocks (`chunk_message` with *records*), notifying only
-    what *mentions* allows, and give the ids of the messages posted, in order. *view* is on the
-    last message alone, so that the text's close, the ping a driver is asked to answer, sits
-    above it.
-
-    Raises `StepFailedOnDiscord` with *refused* where Discord refuses a part. Its `result` holds
-    the ids of the parts sent (as `new`, with `channel_id`), none where the first is refused, for
-    the job to keep, so that its next try removes them before it posts again
-    (`standing_posts.remove_kept`). It is given even when empty: a try that fails replaces what
-    the job kept, so that the parts an earlier try posted and this one removed are not named as
-    still standing."""
-    parts = chunk_message(text, records=True)
-    sent: list[int] = []
-    for number, part in enumerate(parts, start=1):
-        try:
-            sent.extend(await post_standing(
-                channel, part, mentions=mentions,
-                view=view if number == len(parts) else None,
-            ))
-        except discord.HTTPException as error:
-            raise StepFailedOnDiscord(
-                refused, result={"new": sent, "channel_id": channel.id},
-            ) from error
-    return sent
 
 
 @posts_in_a_job

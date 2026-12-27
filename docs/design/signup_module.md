@@ -738,7 +738,7 @@ job.
 
 | Post | Kind | Channel | Handler | Found again by |
 |---|---|---|---|---|
-| the information message with its Sign Up button | standing post | the signup channel | `post_standing_parts`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
+| the information message with its Sign Up button | standing post | the signup channel | `post_standing_message`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
 | the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
@@ -785,12 +785,12 @@ case of a row just taken over; a press carrying no id for a side is not judged o
 mention inside an embed, so the message is text, as the signup specification
 has it [SGN-WIN-027], and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
 and Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
-outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`) and
-puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses after
-others went up raises `StepFailedOnDiscord` with their ids in its `result`, which the job keeps, so
-the next try takes them down through `remove_kept` before it posts again; the specification's rule
-for a discard follows from the same kept result. Every close plans one `delete_button` job, which
-takes every part down from the channel they were posted in (`delete_standing_parts`, one bulk
+outruns, so signup hands the standing-post handler the message's blocks and the handler divides
+between them [ARC-PST-020], the Sign Up button on the last message, where a driver's eye ends. A
+message Discord refuses after others went up takes those down at once [ARC-PST-022]; the job keeps
+only what Discord would not delete, which its next try removes through `remove_kept` before it posts
+again, and which the specification's rule for a discard names. Every close plans one `delete_button`
+job, which takes every part down from the channel they were posted in (`delete_standing_parts`, one bulk
 request where Discord allows). *Rejected:* the embed with only the ping moved to a line of message
 text above it, which holds a longer text in one message but keeps the Embed Links need. Whether the
 bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
