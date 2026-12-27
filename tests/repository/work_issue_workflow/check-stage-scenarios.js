@@ -4,7 +4,8 @@
 const q = (kind, t) => ({ kind, question: t, context: 'the spec says nothing', options: [{ label: 'a', meaning: 'x' }], recommendation: 'a' })
 module.exports = {
   // The architecture and design checks run first; the product owner then settles the business
-  // questions they met in its own pass, with no triage agent of its own (#483).
+  // questions they met in its own pass, with no triage agent of its own (#483). A rule the plan
+  // would change and one that is missing both reach the owner, and one it follows does not (#1129).
   deadCheckerAndPassedOnQuestion: {
     args: { stage: 'check', issue: '#999', plan: 'PLAN TEXT', modules: ['steward'], commit: 'abc123' },
     respond(label, prompt) {
@@ -13,11 +14,11 @@ module.exports = {
       if (label === 'check:product') {
         if (!prompt.includes('passed on to you') || !prompt.includes('biz from arch?') || !prompt.includes('"ref": "c1"')) throw new Error('the product owner was not given the question passed on')
         if (!prompt.includes('Already put to the owner') || !prompt.includes('eng?')) throw new Error('the product owner is not told what was put to the owner')
-        return { specRules: [{ rule: 'R', source: 'S', status: 'would-change' }], criteria: [{ criterion: 'c', source: 's' }], questions: [q('business', 'po?')], citations: [{ question: 'biz from arch?', answer: 'the spec says y', source: 'results § X', ref: 'c1' }], documentsOwed: [], raised: [], notes: [] }
+        return { specRules: [{ rule: 'R', source: 'S', status: 'would-change' }, { rule: 'none covers it', source: 'S', status: 'missing' }, { rule: 'F', source: 'S', status: 'follows' }], criteria: [{ criterion: 'c', source: 's' }], questions: [q('business', 'po?')], citations: [{ question: 'biz from arch?', answer: 'the spec says y', source: 'results § X', ref: 'c1' }], documentsOwed: [], raised: [], notes: [] }
       }
       throw new Error('unexpected agent ' + label)
     },
-    expect: (r, { labels }) => r.failed.join() === 'design' && r.questions.length === 2 && r.citations.length === 1 && r.planChanges.join() === 'do x' && r.issue === '999' && r.specRulesToSettle.length === 1
+    expect: (r, { labels }) => r.failed.join() === 'design' && r.questions.length === 2 && r.citations.length === 1 && r.planChanges.join() === 'do x' && r.issue === '999' && r.specRulesToSettle.map(s => s.status).join() === 'would-change,missing'
       && labels.indexOf('check:product') > labels.indexOf('check:architecture') && labels.indexOf('check:product') > labels.indexOf('check:design'),
   },
   // The product owner's own engineering questions still go to the issue reviewer's triage.
