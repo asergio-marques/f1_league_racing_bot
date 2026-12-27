@@ -360,7 +360,8 @@ def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
     approved season's timed work and of an amended round's, the creation of a round's results
     submission channel, the save of a round's, a division's and a season's cancellation once
     their timed work is removed, the forgetting of a review taken down, and the start of a round's
-    results submission and the clearing of one a restart cut short, and the last job of a penalty
+    results submission and the clearing of one a restart cut short, the three jobs that replace a
+    round's deleted submission channel, and the last job of a penalty
     review's opening and of its prompt's posting, both jobs of an appeals review's reopening, and
     the last job of a reports approval and of an appeals approval, the marking of a round's
     resubmission, and the placing of a round's reserves and the marking of its check-in over,
@@ -399,6 +400,9 @@ def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
         ("results.submission.lineup", "record"),
         ("results.submission.open", "create_channel"),
         ("results.submission.open", "start_round"),
+        ("results.submission.replace_channel", "ask_review"),
+        ("results.submission.replace_channel", "create_channel"),
+        ("results.submission.replace_channel", "settle"),
         ("results.submission.restart", "clear"),
         ("season.approve", "arm"),
         ("season.cancel", "apply"),

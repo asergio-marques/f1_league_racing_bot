@@ -612,8 +612,15 @@ async def open_amendment_in_division(db_path: str, division_id: int) -> dict[str
     own, read on the same connection.
     """
     async with get_connection(db_path) as db:
-        rounds = await season_service.division_rounds_in_order_on(db, division_id)
-        open_on = await _open_amendments_among_on(db, (each.id for each in rounds))
+        return await open_amendment_in_division_on(db, division_id)
+
+
+async def open_amendment_in_division_on(
+    db: aiosqlite.Connection, division_id: int
+) -> dict[str, Any] | None:
+    """`open_amendment_in_division`, read on *db*, for a save that asks."""
+    rounds = await season_service.division_rounds_in_order_on(db, division_id)
+    open_on = await _open_amendments_among_on(db, (each.id for each in rounds))
     for each in rounds:
         row = open_on.get(each.id)
         if row is not None:

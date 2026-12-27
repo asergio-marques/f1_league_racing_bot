@@ -40,6 +40,7 @@ from typing import Any
 
 import aiosqlite
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
@@ -99,17 +100,29 @@ async def staging_in_hand(
 ) -> bool:
     """Whether the review's lane holds a staging or a confirmation in hand, a stopped one included.
 
+    A round's own review counts only those of the channel the submission row names: one left
+    stopped on the lane of a channel since deleted and replaced holds nothing of the round
+    [RES-REV-011].
+
     Both are asked with the press that made them and shown on the lane in their turn; an Approve
     pressed before they are shown would approve a review the manager has not yet seen as it stands
     (C56a). The review is the round's own, or the amendment's where *amendment* is set: the two
     keep their lanes apart, as their channels are.
     """
-    held = await unfinished(db_path, [STAGE_KIND, KIND])
-    return any(
-        int(p["round_id"]) == round_id
-        and bool(p.get("amendment")) == amendment
-        for p in held
-    )
+    held = [
+        p for p in await unfinished(db_path, [STAGE_KIND, KIND])
+        if int(p["round_id"]) == round_id and bool(p.get("amendment")) == amendment
+    ]
+    if not held or amendment:
+        return bool(held)
+    async with get_connection(db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT channel_id FROM round_submission_channels WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+    return row is None or any(int(p["channel_id"]) == int(row["channel_id"]) for p in held)
 
 
 async def approval_wait_refusal(

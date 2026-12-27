@@ -52,9 +52,21 @@ REVIEW_KINDS: tuple[str, ...] = (
 )
 
 
-async def round_in_hand(db_path: str, round_id: int) -> bool:
-    """Whether a change of any review kind naming *round_id* is queued, running or stopped."""
-    return any(p.get("round_id") == round_id for p in await unfinished(db_path, REVIEW_KINDS))
+async def round_in_hand(db_path: str, round_id: int, *, channel_id: int) -> bool:
+    """Whether a change of any review kind naming *round_id* is queued, running or stopped.
+
+    A `results.review.prompt` counts only where it names *channel_id*, the submission channel the
+    round's row names: one naming another waits on the lane of a channel deleted and replaced
+    since (#1023), and is not counted here, though `division_job_in_hand` still counts it. An
+    amendment's prompt is in its own channel and counts whatever that is.
+    """
+    elsewhere = [kind for kind in REVIEW_KINDS if kind != review_open_change.PROMPT_KIND]
+    if any(p.get("round_id") == round_id for p in await unfinished(db_path, elsewhere)):
+        return True
+    return any(
+        p.get("round_id") == round_id and p.get("channel_id") == channel_id
+        for p in await unfinished(db_path, (review_open_change.PROMPT_KIND,))
+    )
 
 
 async def division_job_in_hand(db_path: str, division_id: int) -> int | None:

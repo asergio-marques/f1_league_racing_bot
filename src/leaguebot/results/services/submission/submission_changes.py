@@ -13,7 +13,7 @@ would never open for results and its season could never be completed; without th
 never have its results submitted. Discard on either is refused and only Retry clears it (core spec
 :137). A start dropped by Retry, because its round was cancelled meanwhile, leaves nothing owed
 (`still_due`). The channel's posts are planned by the creation itself, which knows the channel they
-go in.
+go in, and neither is due once that channel is gone from the server: its replacement makes its own.
 
 **A round whose start falls while the queue is stopped** is asked for all the same and waits its
 turn: it stays NOT_RUN, and so cancellable, until the queue reaches the opening (Q17). A round
@@ -113,6 +113,7 @@ from leaguebot.core.services.drivers.team_service import (
 )
 from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, kept_line
 from leaguebot.core.services.seasons.season_service import set_round_status_on
+from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.results.services.publishing.standings_redraw import REDRAW_STANDINGS
@@ -154,6 +155,7 @@ from leaguebot.results.services.submission.submission_steps import (
 from leaguebot.results.utils import results_formatter
 
 if TYPE_CHECKING:
+    from leaguebot.core.models.server_config import ServerConfig
     from leaguebot.image.services.render.image_drawing import ImageDrawing
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -182,8 +184,9 @@ END_ROUND = "end_round"
 __all__ = [
     "ALL_CANCELLED_KIND", "CLOSE_KIND", "KIND", "LINEUP_KIND", "RESTART_KIND", "advance_step",
     "ask_submission_lineup", "ask_submission_open", "ask_submission_restart",
-    "submission_all_cancelled_change", "submission_close_change", "submission_lineup_change",
-    "submission_open_change", "submission_restart_change",
+    "clear_submission_on", "submission_all_cancelled_change", "submission_channel_request",
+    "submission_close_change", "submission_lineup_change", "submission_open_change",
+    "submission_restart_change",
 ]
 
 def _make_slug(name: str) -> str:
@@ -191,6 +194,30 @@ def _make_slug(name: str) -> str:
     slug = name.lower().replace(" ", "-")
     slug = re.sub(r"[^a-z0-9-]", "", slug)
     return slug[:24]  # keep channel name short
+
+
+async def _channel_not_gone(ctx: StepContext) -> bool:
+    """Whether the channel a post goes in still stands on the server: a submission channel
+    deleted by hand takes its posts with it, and its replacement makes its own. A server missing
+    from the cache, or unavailable, says nothing, so the post stays due."""
+    guild = await league_guild(ctx.bot)
+    return guild is None or not channel_gone(guild, int(ctx.step_payload["channel_id"]))
+
+
+def submission_channel_request(
+    server: ServerConfig | None, facts: season_service.RoundFacts,
+) -> dict[str, Any]:
+    """What the channel of a round's submission is created with (`create_channel_step`): its name,
+    the channel whose category it joins (the league's interaction channel) and the roles that may
+    read and write in it, the league managers' and the league admins'. The opening and the
+    replacement of a deleted channel both ask with it, so that the two channels are alike."""
+    roles = () if server is None else (server.manager_role_id, server.league_admin_role_id)
+    return {
+        "name": f"S{facts.season_number}-{_make_slug(facts.division_name)}-"
+                f"R{facts.round_number}-results",
+        "beside_channel_id": None if server is None else server.interaction_channel_id,
+        "role_ids": [each for each in roles if each],
+    }
 
 
 def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]) -> ChangeType:
@@ -238,6 +265,9 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             row = await season_service.round_facts_on(db, int(ctx.payload["round_id"]))
         return row is not None and row.status is not RoundStatus.CANCELLED
 
+    async def opening_due(ctx: StepContext) -> bool:
+        return await not_cancelled(ctx) and await _channel_not_gone(ctx)
+
     async def start_round(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         round_id = int(ctx.payload["round_id"])
         row = await season_service.round_facts_on(db, round_id)
@@ -263,7 +293,6 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             await record_round_lineup_on(db, round_id, row.division_id)
         server = await config.get_server_config_on(db)
         manager_role = None if server is None else server.manager_role_id
-        admin_role = None if server is None else server.league_admin_role_id
         fmt = row.format
         is_sprint = fmt is RoundFormat.SPRINT
         sessions = ", ".join(
@@ -277,11 +306,8 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             "session."
         )
         first = await expected_session_on(db, round_id)
-        slug = _make_slug(row.division_name)
         create: dict[str, Any] = {
-            "name": f"S{row.season_number}-{slug}-R{row.round_number}-results",
-            "beside_channel_id": None if server is None else server.interaction_channel_id,
-            "role_ids": [each for each in (manager_role, admin_role) if each],
+            **submission_channel_request(server, row),
             "round_number": row.round_number,
             "division_id": row.division_id,
             "division_name": row.division_name,
@@ -399,9 +425,9 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             ),
             POST_OPENING: dataclasses.replace(
                 post_step(POST_OPENING, describing="posting the results submission's opening"),
-                still_due=not_cancelled,
+                still_due=opening_due,
             ),
-            POST_PROMPT: dataclasses.replace(post_prompt_step(), still_due=not_cancelled),
+            POST_PROMPT: dataclasses.replace(post_prompt_step(), still_due=opening_due),
         },
         check=check,
         key=lambda payload: f"{KIND}:{payload['round_id']}",
@@ -623,6 +649,18 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     return step
 
 
+async def clear_submission_on(db: aiosqlite.Connection, round_id: int) -> None:
+    """Clear *round_id*'s first submission on *db*, committing nothing: its sessions, its
+    submission row, which ends the old conversation, and its pickers. The drivers of those sessions
+    are first marked to keep their place in the round's lineup, should the round be moved ahead and
+    its lineup taken again. The restart's clearing and the replacement of a deleted channel both
+    call it, inside their save."""
+    await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
+    await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
+    await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
+    await drop_choices_on(db, round_id)
+
+
 def submission_restart_change() -> ChangeType:
     """The `results.submission.restart` change type, for the builder to register.
 
@@ -656,12 +694,7 @@ def submission_restart_change() -> ChangeType:
         facts = await season_service.round_facts_on(db, round_id)
         if row is None or facts is None:
             return StepResult(result={"cleared": False})
-        # The drivers of the sessions about to be cleared keep their place in the round's lineup,
-        # should the round be moved ahead and its lineup taken again.
-        await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
-        await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
-        await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
-        await drop_choices_on(db, round_id)
+        await clear_submission_on(db, round_id)
         line = (
             "System | Bot restarted mid-result-submission | Notice\n"
             f"  round: R{facts.round_number}\n"
@@ -747,6 +780,19 @@ async def ask_submission_restart(
     )
 
 
+async def _round_has_submission(ctx: CheckContext) -> Verdict:
+    """Whether the round still has a submission row, whichever channel it names: a channel deleted
+    by hand is replaced while the round's ending waits, and the ending is due all the same."""
+    async with get_connection(ctx.db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT 1 FROM round_submission_channels WHERE round_id = ?",
+                (int(ctx.payload["round_id"]),),
+            )
+        ).fetchone()
+    return Verdict.go() if row is not None else Verdict.not_due("the round's submission is gone")
+
+
 async def _submission_standing(ctx: CheckContext) -> Verdict:
     async with get_connection(ctx.db_path) as db:
         row = await (
@@ -797,6 +843,9 @@ def submission_all_cancelled_change(
     the point it can end from, it writes and plans nothing. ``ask_close`` asks the closing of the
     channel of the round's lane in its own save either way. A discarded line leaves the others and
     the closing to go on.
+
+    The change is due while the round has a submission row, and ``ask_close`` closes the channel
+    that row names: a channel deleted by hand while the change waited has been replaced.
     """
 
     async def end_round(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -904,7 +953,14 @@ def submission_all_cancelled_change(
 
     async def ask_close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.payload
-        asked = {"round_id": int(payload["round_id"]), "channel_id": int(payload["channel_id"])}
+        round_id = int(payload["round_id"])
+        row = await (
+            await db.execute(
+                "SELECT channel_id FROM round_submission_channels WHERE round_id = ?", (round_id,),
+            )
+        ).fetchone()
+        channel_id = payload["channel_id"] if row is None else row["channel_id"]
+        asked = {"round_id": round_id, "channel_id": int(channel_id)}
         return StepResult(
             result={"asked": True},
             follow_ons=(FollowOn(
@@ -974,7 +1030,7 @@ def submission_all_cancelled_change(
         opening=(),
         plan=plan,
         steps=steps,
-        check=_submission_standing,
+        check=_round_has_submission,
         key=lambda payload: f"{ALL_CANCELLED_KIND}:{payload['round_id']}",
         doing=lambda payload: f"posting round {payload['round_number']}'s cancelled sessions",
         outcome=lambda _ctx: "",
@@ -989,8 +1045,9 @@ def submission_close_change() -> ChangeType:
 
     The payload is ``round_id`` and ``channel_id``. It says "⏭️" in the channel and deletes it;
     the deletion's record closes the round's row, so a channel that could not be deleted keeps it
-    for the retry. The conversation stands while the row names the channel. A restart that finds a
-    round ended cancelled with its channel still open asks it with ``restart``: the line was
+    for the retry. The line is not due where the channel is gone from the server, and the deletion
+    then completes at once. The conversation stands while the row names the channel. A restart that
+    finds a round ended cancelled with its channel still open asks it with ``restart``: the line was
     said when the round ended, so it only deletes the channel, which a channel already gone
     completes.
     """
@@ -1037,7 +1094,10 @@ def submission_close_change() -> ChangeType:
         opening=(),
         plan=plan,
         steps={
-            POST: post_step(describing="posting the closing line in the submission channel"),
+            POST: dataclasses.replace(
+                post_step(describing="posting the closing line in the submission channel"),
+                still_due=_channel_not_gone,
+            ),
             DELETE_CHANNEL: dataclasses.replace(
                 posting_steps()[DELETE_CHANNEL], record=record_closed
             ),

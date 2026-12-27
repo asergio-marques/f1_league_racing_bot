@@ -42,6 +42,11 @@ mid-submission would delete the results the resubmission was meant to supersede.
 asks for the review back returning from a restart, and the abandon is that opening's own jobs
 (#439, slice 6b, C53), so these cases alone run on a real queue.
 
+**A channel deleted while the bot was stopped is replaced** (#1023). Recovery asks, as the bot, for
+`results.submission.replace_channel` of the round, whatever stage it is in, and leaves a
+replacement in hand to the queue. What the replacement does is pinned in
+`test_submission_channel_deleted.py`.
+
 **One unrecoverable round stops nothing else, and is reported.** This runs inside start-up, so a
 round that cannot be recovered must not stop the rest being recovered — nor stop the bot finishing
 its start-up at all. A guild missing from the cache is ordinary on a large bot and a deleted
@@ -287,17 +292,29 @@ async def test_a_guild_missing_from_the_cache_still_clears_the_row(tmp_path):
     assert [kind for kind, _ in _asked(stub)] == ["results.submission.restart"]
 
 
+#: The change that gives a round a fresh submission channel in place of a deleted one.
+REPLACE_KIND = "results.submission.replace_channel"
+
+
+def _asked_replacement(stub) -> None:
+    """Recovery asked one thing alone: the replacement of round 3's channel 700, naming the
+    round and its division."""
+    payload = _asked_once(stub, REPLACE_KIND)
+    assert payload["channel_id"] == CHANNEL_ID
+    assert (payload["round_number"], payload["division_name"]) == (3, "Pro")
+    assert [kind for kind, _ in _asked(stub)] == [REPLACE_KIND]
+
+
 async def test_a_channel_already_gone_still_reopens_the_wizard(tmp_path):
     """Someone deleted it by hand between the crash and the restart, which changes nothing
-    about the round needing its results: recovery still asks the queue for round 3's restart, and
-    nothing else."""
+    about the round needing its results: recovery asks the queue to replace round 3's channel,
+    which opens the submission again, and asks nothing else [RES-SUB-014]."""
     db_path = await _make_db(tmp_path, name="recover_nochannel")
     stub = _bot(db_path, channel=None)
 
     await _recover(stub)
 
-    _asked_restart(stub)
-    assert [kind for kind, _ in _asked(stub)] == ["results.submission.restart"]
+    _asked_replacement(stub)
 
 
 # ---------------------------------------------------------------------------
@@ -488,12 +505,24 @@ async def test_a_review_whose_guild_is_missing_is_left_intact(tmp_path, round_st
     assert await _rows(db_path, "session_results") == 1
 
 
-async def test_a_review_whose_channel_is_missing_is_left_intact(tmp_path):
-    db_path = await _make_db(tmp_path, name="recover_review_nochannel", in_penalty_review=1)
+@pytest.mark.parametrize(
+    "round_status",
+    ["AWAITING_REPORT_VERDICTS", "AWAITING_APPEAL_VERDICTS"],
+    ids=["penalty review", "appeals"],
+)
+async def test_a_review_whose_channel_is_missing_has_it_replaced_and_keeps_its_results(
+    tmp_path, round_status: str,
+):
+    """Round 3's submission channel was deleted while the bot was stopped, the round in its
+    penalty review or in its appeals review. Recovery asks the queue to replace the channel, and
+    nothing else; the round's results and its submission stand [RES-REV-012]."""
+    db_path = await _make_db(tmp_path, name="recover_review_nochannel", in_penalty_review=1,
+                             round_status=round_status)
     stub = _bot(db_path, channel=None)
 
     await _recover(stub)
 
+    _asked_replacement(stub)
     assert await _rows(db_path, "round_submission_channels") == 1
     assert await _rows(db_path, "session_results") == 1
 
@@ -726,7 +755,8 @@ async def test_a_restart_mid_resubmission_keeps_the_results_and_restores_the_rev
 async def test_a_restart_mid_resubmission_says_the_earlier_results_stand(tmp_path):
     """The manager was part-way through pasting; the prompt coming back unexplained would
     look as though the pastes had been accepted. The review opening's `post_restart_notice` job
-    tells channel 702 that the earlier results still stand."""
+    tells channel 702 that the sessions entered so far were lost and that the earlier results
+    still stand [RES-RST-008]."""
     from tests.results.test_review_open_change import SUBMISSION_CHANNEL, _contents
 
     league = await _resubmitting_league(tmp_path)
@@ -734,8 +764,9 @@ async def test_a_restart_mid_resubmission_says_the_earlier_results_stand(tmp_pat
     done = await _restart(league)
 
     assert "post_restart_notice" in done
-    assert any("The earlier results still stand" in text
-               for text in _contents(league, SUBMISSION_CHANNEL))
+    [notice] = [text for text in _contents(league, SUBMISSION_CHANNEL)
+                if "The earlier results still stand" in text]
+    assert "the sessions entered so far were lost" in notice
 
 
 async def test_a_restart_mid_resubmission_is_recorded_as_a_lapse(tmp_path):
@@ -790,19 +821,23 @@ async def test_a_resubmission_announcement_already_gone_does_not_stop_the_recove
 
 async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_out(tmp_path):
     """Alex (id 4242) pressed 🔄 Resubmit Initial Results on round 3 (Pro), and the bot
-    restarted part-way through; meanwhile the submission channel was deleted. There is nowhere
-    to post the notice or take down the Cancel button, but the round must not stay stuck as
-    resubmitting: the review opening's restart notice completes posting nothing, the flag comes
-    down, the round's results stay, and the one lapse line naming Alex is written as it would be
-    with the channel there [RES-RST-010]."""
-    from tests.results.test_review_open_change import SUBMISSION_CHANNEL
+    restarted part-way through; meanwhile the submission channel was deleted. The resubmission is
+    ended as it would be with the channel there: the flag comes down, the round's results stay and
+    one lapse line names Alex. The penalty review's prompt stands in a fresh channel, which the
+    round's submission now names [RES-RST-010]."""
+    from tests.results.test_review_open_change import SUBMISSION_CHANNEL, _channel_row
+    from tests.results.test_review_open_change import _recover as _recover_and_run
+    from tests.support.change_queue import stopped_job
 
     league = await _resubmitting_league(tmp_path, started_by=STARTER)
     league.channels.pop(SUBMISSION_CHANNEL)
 
-    done = await _restart(league)
+    await _recover_and_run(league)
 
-    assert "post_restart_notice" in done
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert (await _channel_row(league.db_path))["channel_id"] == made
+    assert _standing_prompts(league, made) != []
     assert await _resubmitting_flag(league.db_path) == 0
     assert await _rows(league.db_path, "session_results") == 1
     records = _lapse_lines(league)
@@ -816,3 +851,85 @@ async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_
         "  The sessions entered were lost. The earlier results stand. "
         "Press Resubmit again to re-enter them."
     ]
+
+
+# ---------------------------------------------------------------------------
+# A channel deleted, with jobs of the round left on the queue (#1023)
+# ---------------------------------------------------------------------------
+
+
+def _standing_prompts(league, channel_id: int) -> list[int]:
+    """The penalty review prompts standing in the channel."""
+    return [mid for mid, message in league.channel(channel_id).messages.items()
+            if type(message.view).__name__ == "PenaltyReviewView"]
+
+
+async def test_a_job_left_stopped_in_a_deleted_channel_never_keeps_the_review_from_coming_back(
+    tmp_path,
+):
+    """Discord refused round 3's review prompt in channel 702 after its last paste, stopping the
+    round's lane, and the channel was deleted while the bot was stopped. At the restart a fresh
+    channel is created with one prompt in it, the tables not posted again, though the old prompt's
+    job is still in hand. The bot restarts again, that job still stopped if nobody has cleared it:
+    the review is put back in the same fresh channel, a new prompt replacing the one there."""
+    from tests.results.test_review_open_change import (
+        RESULTS_CHANNEL,
+        SUBMISSION_CHANNEL,
+        _league,
+        _open,
+    )
+    from tests.results.test_review_open_change import _recover as _recover_and_run
+    from tests.support.change_queue import stopped_job
+
+    league = await _league(tmp_path)
+    league.channel(SUBMISSION_CHANNEL).fail_when = (
+        lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
+    )
+    await _open(league)
+    lane = f"channel:{SUBMISSION_CHANNEL}"
+    assert (await stopped_job(league.db_path, lane))["name"] == "post_review_prompt"
+    league.channels.pop(SUBMISSION_CHANNEL)
+
+    await _recover_and_run(league)
+
+    [made] = league.created
+    [first] = _standing_prompts(league, made)
+    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+
+    await _recover_and_run(league)
+
+    assert league.created == [made]
+    [second] = _standing_prompts(league, made)
+    assert second != first
+    assert await stopped_job(league.db_path, "league") is None
+
+
+async def test_a_restart_with_a_replacement_in_hand_asks_no_second_one(tmp_path):
+    """Round 3 is in its penalty review and its channel 702 was deleted by hand; the replacement
+    is stopped, Discord refusing to create a channel, when the bot restarts. Recovery leaves the
+    round to it, asking neither a second replacement nor the review. Once Discord allows it, a
+    Retry creates one channel, with one prompt in it."""
+    from leaguebot.results.cogs.results_cog import ResultsCog
+    from tests.results.test_review_open_change import SUBMISSION_CHANNEL, _league
+    from tests.results.test_review_open_change import _recover as _recover_and_run
+    from tests.support.change_queue import http_error, retry_job, run_queue, stopped_job
+    from tests.support.review_league import PROMPT, changes_of
+
+    league = await _league(tmp_path, in_review=True, results_posted=True, prompt=PROMPT,
+                           round_status="AWAITING_REPORT_VERDICTS")
+    league.create_fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    gone = league.channels.pop(SUBMISSION_CHANNEL)
+    await ResultsCog(league.bot).on_guild_channel_delete(gone)
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path, "league"))["name"] == "create_channel"
+
+    await _recover_and_run(league)
+
+    assert len(await changes_of(league.db_path, REPLACE_KIND)) == 1
+    assert await changes_of(league.db_path, "results.review.open") == []
+
+    league.create_fails = None
+    await retry_job(league.bot)
+
+    [made] = league.created
+    assert len(_standing_prompts(league, made)) == 1

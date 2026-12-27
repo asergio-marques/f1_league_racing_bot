@@ -47,7 +47,8 @@ naming the channel in the save that marks it done. A channel Discord refuses to 
 queue, and once discarded is named for deletion by hand.
 
 **The batch notice is a pair of jobs** bracketing a republication, each a job like any other: a
-notice Discord refuses stops the queue (the owner's rule, every failure stops it).
+notice Discord refuses stops the queue (the owner's rule, every failure stops it). One whose channel
+is gone from the server completes, posting nothing (`_post_batch_notice`).
 """
 from __future__ import annotations
 
@@ -82,7 +83,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.services.queue.change_types import (
     OutcomeContext, Step, StepContext, drawn_notices_in,
 )
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
 from leaguebot.framework.services.posting import standing_posts
@@ -1470,8 +1471,13 @@ async def _describe_notice_delete(ctx: StepContext) -> str:
 
 
 async def _post_batch_notice(ctx: StepContext) -> StepResult:
+    """Post the notice that results are being updated, completing with nothing posted where its
+    channel is gone from the server: nobody is there to read it, and a stop would hold back the
+    replacement of a submission channel deleted by hand."""
     guild = await _league_guild(ctx.bot)
     channel_id = int(ctx.step_payload["channel_id"])
+    if channel_gone(guild, channel_id):
+        return StepResult(result={"gone": True})
     channel = _channel(guild, channel_id, "submission")
     message = await send_notice(
         channel,

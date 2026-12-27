@@ -744,7 +744,7 @@ own design pass.
 | signup | held signup channels | asks the deletion of each hold past its `held_until`, whatever signup's switch says (`runs_while_off`); arms nothing |
 | results | amendment sweep | arms results' standing sweep of lapsed amendments |
 | results | orphaned amend channels | asks each open amendment's lapse; before the submission channels, for the reason its comment gives |
-| results | orphaned submission channels | asks each open submission's review or restart |
+| results | orphaned submission channels | asks each open submission's review or restart, or the replacement of its channel where that is gone |
 | results | missed round starts | asks the opening of each round whose start passed while the bot was down, and the lineup of each postponed round whose new start passed, through the `results` job's own handler |
 | attendance | missed check-in calls | asks each check-in call that fell due |
 | attendance | RSVP views and deadlines | routes each check-in message's view again and asks each deadline passed |

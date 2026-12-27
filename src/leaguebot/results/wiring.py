@@ -442,6 +442,9 @@ def register_change_types(
         submission_restart_change,
     )
     from leaguebot.results.services.round_amendment.amendment_writes import cancel_amendment_sweep
+    from leaguebot.results.services.submission.channel_replacement import (
+        channel_replacement_change,
+    )
     from leaguebot.results.services.submission.submission_turn_change import (
         submission_config_change,
         submission_turn_change,
@@ -460,6 +463,7 @@ def register_change_types(
         submission_open_change(config=bot.config_service, now=lambda: bot.change_queue.now())
     )
     bot.change_queue.register(submission_restart_change())
+    bot.change_queue.register(channel_replacement_change(config=bot.config_service))
     bot.change_queue.register(submission_lineup_change(now=lambda: bot.change_queue.now()))
     bot.change_queue.register(
         submission_all_cancelled_change(

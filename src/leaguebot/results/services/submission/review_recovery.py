@@ -5,13 +5,21 @@ Restart recovery decides here, per round: `recover_orphaned_submission_channels`
 put back by asking the change queue, as the bot, for the change that does it
 (``results.review.open``, ``results.appeals.open``, ``results.review.close_stale``): recovery posts nothing and deletes nothing of a review itself.
 
+**A channel deleted while the bot was stopped is replaced before anything else is judged** (#1023):
+where the server is in the cache, the channel is gone from it and the round is neither final nor
+cancelled, recovery asks `results.submission.replace_channel`, whatever stage the round is at and
+whatever else of it is in hand, unless a replacement of that channel is in hand already. A final
+round is given no new channel [RES-RST-011].
+
 **A round whose review, or whose submission, a change is carrying out is left alone**, a stopped
 one included: a paste's turn, the cancelled sessions' lines or the closing of the channel they
-leave, a resubmission or its swap (`SUBMISSION_KINDS`). Recovery over any of them would delete the
+leave, a resubmission or its swap, a channel's replacement (`SUBMISSION_KINDS`). Recovery over any of them would delete the
 sessions of a finished round as a first paste cut short, or end a resubmission whose swap is queued. Nothing
 overtakes a stopped job, so the change finishes it, and a second prompt posted beside it would
-replace the one a queued approval was pressed on and refuse that approval at its check. A round with
-no change in hand is put back by the stage it was left at:
+replace the one a queued approval was pressed on and refuse that approval at its check. **A change
+on the lane of a channel the row no longer names is not counted**: it was left stopped in a channel
+deleted and replaced since, and counting it would keep every later restart from putting the review
+back. A round with no change in hand is put back by the stage it was left at:
 
 - its report stage (the review flag is up): ``results.review.open`` with ``publish = not
   results_posted``, so interim results already posted are not posted again, and the old prompt's id
@@ -37,8 +45,7 @@ returning ``False``, and `submission_recovery` asks the queue for it as `results
 
 A resubmission a restart cut short is ended by the review's opening itself. Its collection lived
 in memory; recovery asks ``results.review.open`` returning from a restart, whose own jobs clear the
-flag and the drafts, take the Cancel button down and tell the channel (and complete, posting
-nothing, where the channel is gone).
+flag and the drafts, take the Cancel button down and tell the channel.
 The "penalties already applied" warning is gone with the column it read: the queue carries what was
 staged, so a penalty applied and unannounced cannot happen.
 
@@ -58,11 +65,15 @@ from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import ever_asked, unfinished
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
 from leaguebot.results.services.submission import resubmission_changes, submission_changes, submission_turn_change
+from leaguebot.results.services.submission.channel_replacement import (
+    KIND as REPLACE_CHANNEL_KIND,
+    ask_channel_replacement,
+)
 from leaguebot.results.services.review.review_changes import round_in_hand
 from leaguebot.results.services.review.review_message_parts import ids_from_text
 
@@ -94,9 +105,9 @@ def _name_every_part(
 
 #: Every kind of change that carries out part of a round's submission: a paste's turn, the
 #: cancelled sessions' lines and the closing of a channel they leave, a resubmission and its swap,
-#: and the opening of the submission and its clearing at a restart (the row of an opening whose
-#: prompt is still to be posted already stands open). A payload names its round, or only the
-#: channel it was typed in.
+#: the opening of the submission and its clearing at a restart (the row of an opening whose
+#: prompt is still to be posted already stands open), and the replacement of a deleted channel. A
+#: payload names its round, or only the channel it was typed in.
 SUBMISSION_KINDS: tuple[str, ...] = (
     submission_changes.KIND,
     submission_changes.RESTART_KIND,
@@ -108,15 +119,42 @@ SUBMISSION_KINDS: tuple[str, ...] = (
     submission_changes.ALL_CANCELLED_KIND,
     submission_changes.CLOSE_KIND,
     resubmission_changes.KIND,
+    REPLACE_CHANNEL_KIND,
+)
+
+#: Those of `SUBMISSION_KINDS` that run on the lane of the channel their payload names.
+_CHANNEL_LANE_KINDS: tuple[str, ...] = (
+    submission_turn_change.KIND,
+    submission_turn_change.CONFIG_KIND,
+    submission_turn_change.RESUBMISSION_KIND,
+    submission_turn_change.RESUBMISSION_CONFIG_KIND,
+    submission_changes.CLOSE_KIND,
+    resubmission_changes.KIND,
 )
 
 
 async def _submission_in_hand(db_path: str, round_id: int, channel_id: int) -> bool:
     """Whether a change of a submission kind naming *round_id* or its *channel_id* is queued,
+    running or stopped. One on a channel's own lane counts only where that channel is
+    *channel_id*, the one the round's row names."""
+    elsewhere = [kind for kind in SUBMISSION_KINDS if kind not in _CHANNEL_LANE_KINDS]
+    if any(
+        payload.get("round_id") == round_id or payload.get("channel_id") == channel_id
+        for payload in await unfinished(db_path, elsewhere)
+    ):
+        return True
+    return any(
+        payload.get("channel_id") == channel_id
+        for payload in await unfinished(db_path, _CHANNEL_LANE_KINDS)
+    )
+
+
+async def _replacement_in_hand(db_path: str, round_id: int, channel_id: int) -> bool:
+    """Whether the replacement of *channel_id*, the deleted channel of *round_id*, is queued,
     running or stopped."""
     return any(
-        payload.get("round_id") == round_id or payload.get("channel_id") == channel_id
-        for payload in await unfinished(db_path, SUBMISSION_KINDS)
+        payload.get("round_id") == round_id and payload.get("channel_id") == channel_id
+        for payload in await unfinished(db_path, (REPLACE_CHANNEL_KIND,))
     )
 
 __all__ = ["recover_review"]
@@ -137,12 +175,27 @@ async def recover_review(
 
     *row* is the round's open submission channel row with its round's ``status``, ``division_id``,
     ``round_number`` and the division's ``division_name``. *guild* is the league's server, or
-    ``None`` where it is not in the cache, in which case a round that is a review is left as it is
+    ``None`` where it is not in the cache (or unavailable, which is read the same), in which case a round that is a review is left as it is
     for the next restart to find.
     """
     round_id = int(row["round_id"])
-    if await round_in_hand(bot.db_path, round_id) or await _submission_in_hand(
-        bot.db_path, round_id, int(row["channel_id"])
+    channel_id = int(row["channel_id"])
+    # A server Discord has marked unavailable is cached with no channels, so it is read as one
+    # missing from the cache.
+    if guild is not None and guild.unavailable is True:
+        guild = None
+    # Gone is absence from the server; a channel that stands and cannot be posted in is not
+    # gone, and a server missing from the cache says nothing either way.
+    if (
+        guild is not None and channel_gone(guild, channel_id)
+        and row["status"] not in (RoundStatus.FINAL.value, RoundStatus.CANCELLED.value)
+    ):
+        if not await _replacement_in_hand(bot.db_path, round_id, channel_id):
+            await ask_channel_replacement(queue, bot.db_path, round_id, channel_id)
+            log.info("Recovery: asked the queue to replace round %s's deleted channel", round_id)
+        return True
+    if await round_in_hand(bot.db_path, round_id, channel_id=channel_id) or await _submission_in_hand(
+        bot.db_path, round_id, channel_id
     ):
         log.info("Recovery: round %s's review is in hand on the queue, left to it", round_id)
         return True
@@ -219,20 +272,13 @@ async def _put_back(
         )
         log.info("Recovery: asked the queue to close the channel of round %s, ended cancelled", round_id)
         return
-    channel = as_text_channel(guild.get_channel(channel_id))
-    if channel is None:
+    # Only a final round reaches here with its channel gone, any other having had it replaced, and
+    # a final round is given no new one [RES-RST-011].
+    if channel_gone(guild, channel_id):
         log.warning(
-            "Recovery: channel %s not found, cannot restore the review of round %s",
+            "Recovery: channel %s of round %s is gone, and a final round is given no new one",
             channel_id, round_id,
         )
-        if resubmitting and stage == "report":
-            # The round must not stay stuck as resubmitting with its channel gone: the review's
-            # opening ends the resubmission and records its lapse, posting nothing.
-            await queue.ask(
-                review_open_change.KIND,
-                {**await _restart_payload(bot, row, round_label), "channel_gone": True},
-                origin=_BOT, what=f"ending the resubmission of {round_label}",
-            )
         return
 
     if stage == "final":

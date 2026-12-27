@@ -94,7 +94,7 @@ from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import OutcomeContext, Step, StepContext
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.image.models import verdict_banner_drawing
 from leaguebot.results.services.review import verdict_announcement_service as vas
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
@@ -577,6 +577,8 @@ def appeals_prompt_step(
         return await _post_appeals_prompt(ctx, queue, server_config, router, attendance)
 
     async def record(db: Any, ctx: StepContext, result: StepResult) -> None:
+        if result.result.get("channel_deleted"):
+            return
         await db.execute(
             "UPDATE round_submission_channels SET appeals_prompt_message_id = ?, "
             "appeals_prompt_message_ids = ? WHERE round_id = ?",
@@ -613,13 +615,18 @@ async def _post_appeals_prompt(
     ctx: StepContext, queue: ChangeQueue, server_config: ReadServerConfig, router: OutputRouter,
     attendance: AttendanceAfterReview,
 ) -> StepResult:
-    """Open the appeals stage in the channel the report stage ran in. Raises where it cannot."""
+    """Open the appeals stage in the channel the report stage ran in. Raises where it cannot.
+
+    Where that channel is gone from the server it posts nothing and completes with
+    ``channel_deleted``, for the change to ask for its replacement [RES-REV-024]."""
     payload = ctx.step_payload
     round_id, division_id = int(payload["round_id"]), int(payload["division_id"])
     channel_id = await _submission_channel_id(ctx.db_path, round_id)
     if channel_id is None:
         raise LookupError(f"round {round_id} has no submission channel to post the prompt in")
     guild = await _league_guild(ctx.bot)
+    if channel_gone(guild, channel_id):
+        return StepResult(result={"channel_deleted": True, "channel_id": channel_id})
     channel = _channel(guild, channel_id, "submission")
     # A try that posted the prompt and failed to save its id left the message standing.
     kept = parts_of(ctx.kept)

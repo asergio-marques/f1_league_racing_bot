@@ -9,8 +9,9 @@ together with every child beneath it, so every command runs with this cog's `sel
 to read in one file is split by subgroup rather than into a cog for each, as the architecture's cog
 bullet gives it (`docs/design/architecture.md`).
 
-What is left here is what the subgroups share: the cog's bot, the listener that guards a round's
-channels, and the gates the subgroups' commands call.
+What is left here is what the subgroups share: the cog's bot, the listeners of a round's channels
+(the guard on what is typed in them, and the replacement of a submission channel deleted by hand),
+and the gates the subgroups' commands call.
 """
 from __future__ import annotations
 
@@ -83,6 +84,27 @@ class ResultsCog(
             self.bot, message, queue=self.bot.change_queue,
             config=await self.bot.config_service.get_server_config(),
             router=self.bot.output_router,
+        )
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        """A channel of the server was deleted: where a round's submission stands open in it, the
+        change queue is asked, as the bot, to replace it, and the change's own check decides
+        whether the round is still owed one (`channel_replacement`). The bot's own deletions fire
+        this too, and each finds the row closed or gone, or its round over. Only a channel of the
+        league's own server counts."""
+        if await is_foreign_guild(self.bot, channel.guild.id):
+            return
+        from leaguebot.results.services.submission.channel_replacement import (
+            ask_channel_replacement,
+            round_of_open_submission,
+        )
+
+        round_id = await round_of_open_submission(self.bot.db_path, channel.id)
+        if round_id is None:
+            return
+        await ask_channel_replacement(
+            self.bot.change_queue, self.bot.db_path, round_id, channel.id
         )
 
     # ------------------------------------------------------------------
