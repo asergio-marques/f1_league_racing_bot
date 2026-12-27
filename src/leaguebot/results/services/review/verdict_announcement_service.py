@@ -444,7 +444,8 @@ def _build_announcement_message(
     justification_text: str,
     driver_display_name: str | None = None,
 ) -> str:
-    """Build the full announcement message per contract."""
+    """A verdict as text: its season, division, round and session, the driver, what was decided,
+    the description and the justification [RES-VER-002]."""
     season_prefix = f"Season {season_number} " if season_number is not None else ""
     heading = f"**{season_prefix}{division_name} Round {round_number} \u2014 {session_label}**"
     separator = "\u2501" * 35
