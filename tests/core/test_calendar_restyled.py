@@ -18,6 +18,7 @@ the admin was told.
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -157,8 +158,8 @@ def _as_picture(league: Any, channel_id: int) -> list[bool]:
 
 
 async def _calendar_id(league: Any, division: int = PRO) -> str | None:
-    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", division)
-    return row["calendar_message_id"]
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", division)
+    return row["calendar_message_ids"]
 
 
 async def _logged(league: Any) -> list[str]:
@@ -197,8 +198,8 @@ async def test_a_restyled_date_reposts_only_calendars_already_posted_as_pictures
     it has one, left standing; and the queue is not stopped."""
     league, stub = await _league(tmp_path, monkeypatch)
     if am is not None:
-        await league.write("UPDATE divisions SET status = ?, calendar_message_id = ? WHERE id = ?",
-                           am, str(AM_CALENDAR_MESSAGE), AM)
+        await league.write("UPDATE divisions SET status = ?, calendar_message_ids = ? WHERE id = ?",
+                           am, json.dumps([AM_CALENDAR_MESSAGE]), AM)
         league.channel(AM_CALENDAR).seed(AM_CALENDAR_MESSAGE, "Am's calendar")
 
     asked = await _restyle(league, route)
@@ -208,10 +209,11 @@ async def test_a_restyled_date_reposts_only_calendars_already_posted_as_pictures
     assert last_said(asked) == f"{TODAY[route]}\n{POSTED_AGAIN_LINE}"
     new = _reposted(league)
     assert _as_picture(league, PRO_CALENDAR) == [True]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     assert stub.drawn == ["Pro"]
     assert _events(league, AM_CALENDAR) == []
-    assert await _calendar_id(league, AM) == (None if am is None else str(AM_CALENDAR_MESSAGE))
+    assert await _calendar_id(league, AM) == (
+        None if am is None else json.dumps([AM_CALENDAR_MESSAGE]))
     assert await stopped_job(league.db_path) is None
 
 
@@ -236,7 +238,7 @@ async def test_a_restyle_that_changes_no_picture_reposts_nothing(tmp_path, monke
         assert reply == TODAY["time-zone"]
     assert stub.drawn == []
     assert _events(league, PRO_CALENDAR) == []
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
 
 
 async def test_a_calendar_that_cannot_be_drawn_is_posted_again_as_text(tmp_path, monkeypatch):
@@ -256,7 +258,7 @@ async def test_a_calendar_that_cannot_be_drawn_is_posted_again_as_text(tmp_path,
     assert await stopped_job(league.db_path) is None
     new = _reposted(league)
     assert _as_picture(league, PRO_CALENDAR) == [False]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     logged = await _logged(league)
     named = [line for line in logged
              if "Calendar posted as text" in line and "division: Pro" in line
@@ -298,7 +300,7 @@ async def test_a_refused_repost_stops_the_lane_and_retries_as_text(tmp_path, mon
     assert await stopped_job(league.db_path) is None
     new = _reposted(league)
     assert _as_picture(league, PRO_CALENDAR) == [False]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
 
 
 async def test_a_discarded_repost_names_the_division_and_the_sync_in_the_log(
@@ -318,7 +320,7 @@ async def test_a_discarded_repost_names_the_division_and_the_sync_in_the_log(
 
     assert await stopped_job(league.db_path) is None
     assert list(league.channel(PRO_CALENDAR).messages) == [CALENDAR_MESSAGE]
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
     named = [line for line in await _logged(league)
              if "Pro" in line and "still stands" in line and SYNC in line]
     assert len(named) == 1, await _logged(league)

@@ -23,6 +23,7 @@ one the next replacement deletes.
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -141,7 +142,8 @@ class CalendarPosting:
 
     division_id: int
     posted_as_image: bool = False
-    message_id: int | None = None
+    #: Every message the calendar was posted in, in order; empty where nothing was posted.
+    message_ids: list[int] = field(default_factory=list)
     channel_id: int | None = None
     problem: str | None = None
     fault_source: FaultSource = FaultSource.LEAGUE
@@ -152,13 +154,13 @@ class CalendarPosting:
         """True where a graphic was wanted, could not be made, and text stood in its place.
 
         Not true for every problem: an unset calendar channel is also a `problem` with no
-        picture, but posts nothing at all (no `message_id`), so it is a fallback to nothing
+        picture, but posts nothing at all (no `message_ids`), so it is a fallback to nothing
         rather than to text.
         """
         return (
             self.problem is not None
             and not self.posted_as_image
-            and self.message_id is not None
+            and bool(self.message_ids)
         )
 
 
@@ -201,7 +203,7 @@ async def render_for_command(
 
     The counterpart of the image drawing's `draw_review_lineup`, and it exists for the
     same reason: `/season placements-review` shows a manager what their league will see, and that is
-    not the calendar *of record*. This function writes no ``calendar_message_id``, deletes
+    not the calendar *of record*. This function writes no ``calendar_message_ids``, deletes
     nothing from the calendar channel and touches no channel at all — which
     :func:`post_division_calendar` necessarily does, and is why a flag on it would not
     serve.
@@ -247,13 +249,14 @@ async def replace_calendar_message(
     *,
     content: str | None,
     image_path: Path | None,
-) -> int:
-    """Post the calendar that replaces the division's last, and give the new message's id.
+) -> list[int]:
+    """Post the calendar that replaces the division's last, and give the id of each message it
+    is posted in, in order: a textual calendar too long for one Discord message is several.
 
     It goes through the standing-post handler and notifies nobody.
 
-    Deleting the message replaced is the job after this one (`standing_posts`), and saving the
-    id is the post job's `record`: this sends and nothing else, so a post Discord refuses can
+    Deleting the messages replaced is the job after this one (`standing_posts`), and saving the
+    ids is the post job's `record`: this sends and nothing else, so a post Discord refuses can
     never have taken the old calendar down.
 
     *content* is None for a graphic, which carries no message text of its own, and the
@@ -270,12 +273,12 @@ async def replace_calendar_message(
         # module's own discard, which knows its render directories as its private rule.
         attachment = discord.File(str(image_path), filename=image_path.name)
         try:
-            return (await post_standing(
+            return await post_standing(
                 channel, content, mentions=discord.AllowedMentions.none(), file=attachment
-            ))[-1]
+            )
         finally:
             attachment.close()
-    return (await post_standing(channel, content, mentions=discord.AllowedMentions.none()))[-1]
+    return await post_standing(channel, content, mentions=discord.AllowedMentions.none())
 
 
 async def post_division_calendar(
@@ -361,7 +364,7 @@ async def post_division_calendar(
             content = textual_calendar(division.name, rounds)
 
         try:
-            message_id = await replace_calendar_message(
+            message_ids = await replace_calendar_message(
                 channel, content=content, image_path=image_path
             )
         except discord.HTTPException as exc:
@@ -371,7 +374,7 @@ async def post_division_calendar(
             setattr(failure, POSTING_ATTRIBUTE, result)
             raise failure from exc
 
-        result.message_id = message_id
+        result.message_ids = message_ids
         result.posted_as_image = image_path is not None
         return result
     finally:
@@ -518,7 +521,7 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
         division = await division_of(ctx)
         if division is None:
             return False
-        return not value_of(ctx, "only_if_posted") or bool(division.calendar_message_id)
+        return not value_of(ctx, "only_if_posted") or bool(division.calendar_message_ids)
 
     async def post_calendar(ctx: StepContext) -> StepResult:
         # What the picture said when it was drawn, on the first try, is kept with every stop that
@@ -586,10 +589,10 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                 "fault_source": posting.fault_source.value,
                 RESULT_NOTICES: [*kept.notices, *posting.notices],
                 RESULT_DRAWN: _drawn_as(division.name, season_number),
-                "rejected": posting.problem is not None and posting.message_id is None,
+                "rejected": posting.problem is not None and not posting.message_ids,
                 "posted_as_image": posting.posted_as_image,
-                "new": posting.message_id,
-                "old": division.calendar_message_id,
+                "new": posting.message_ids or None,
+                "old": division.calendar_message_ids,
                 "old_channel_id": division.calendar_message_channel_id,
                 "channel_id": posting.channel_id,
             },
@@ -597,19 +600,20 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
             linked=_notices_index(kept, earlier, tuple(posting.notices)),
             # A posting that put nothing up (a commanded render that failed) replaces nothing.
             then=standing_posts.replaced(
-                posting.channel_id, division.calendar_message_id, posting.message_id,
+                posting.channel_id, division.calendar_message_ids, posting.message_ids,
                 what="calendar", division_name=division.name,
                 old_channel_id=division.calendar_message_channel_id,
-            ) if posting.message_id is not None else (),
+            ) if posting.message_ids else (),
         )
 
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         new = result.result.get("new")
-        if new is not None:
+        if new:
             await db.execute(
-                "UPDATE divisions SET calendar_message_id = ?, calendar_message_channel_id = ? "
+                "UPDATE divisions SET calendar_message_ids = ?, calendar_message_channel_id = ? "
                 "WHERE id = ?",
-                (str(new), result.result.get("channel_id"), int(value_of(ctx, "division_id"))),
+                (json.dumps(new), result.result.get("channel_id"),
+                 int(value_of(ctx, "division_id"))),
             )
 
     async def describe(ctx: StepContext) -> str:

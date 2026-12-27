@@ -561,7 +561,7 @@ The press is answered at once, Discord showing "thinking…" privately while the
 2. **Arms the season's timed work** — forecasts with weather on, every round's result collection whatever modules you run, and check-in calls with attendance on. It is done after the save, so a season that is not approved has nothing armed.
 3. **Confirms every placement's roles**: division and team roles are granted to every placed driver, or the division's alone where the team has no role set, one job each. With the signup module off, and a driver role set, the driver role is granted in the same job; a driver role the bot cannot give stops the queue as any grant does, and Retry follows once you have put it right.
 4. **Posts the lineup** to each division's lineup channel.
-5. **Posts the calendar** to each division's calendar channel.
+5. **Posts the calendar** to each division's calendar channel. A long text calendar arrives as several messages, in order.
 6. **Posts the opening classification** to each division's standings channel, and the opening sheet to its attendance channel — every driver and team on zero, with the season's rounds drawn empty beside them.
 
 Your season is **ongoing** from the moment it is saved in step 1, before anything is granted or posted. So a round you spot as wrong while the calendar is still arriving can be moved with `/round amend` straight away, and `/round add` is closed from then on.
@@ -930,7 +930,7 @@ A button pressed by someone who may not use it, or on a notice whose job no long
 | "Unknown track" | The circuit name has to match exactly. Use the ID instead, or `/track list` to see the spellings |
 | A round appears at the wrong time to your drivers | You entered local time, not UTC. `/round amend` it |
 | The calendar in the channel is out of date | It changes by itself only on an amendment, a cancellation or a restyle of the pictures' dates. Where one of those posts was discarded, or for any other change, run `/division calendar-sync` while the season is still being raced |
-| A calendar, a lineup or an attendance sheet stands twice in its channel | The new one was posted but the deletion of the old one stopped the queue. Press Retry on its notice; if a league admin discarded it, the reply and the log channel name the old message with a link, and you delete it by hand |
+| A calendar, a lineup or an attendance sheet stands twice in its channel | The new one was posted but the deletion of the old one stopped the queue. Press Retry on its notice; if a league admin discarded it, the reply and the log channel name the old post with a link to each of its messages, and you delete them by hand |
 | A division posts nothing where the others post fine | That division is missing the channel for it. Check step 9 |
 | The season will not complete | Some round has not had its appeals review approved. The refusal names them — approve the appeals in each round's submission channel, or cancel a round that will never be raced |
 | Drivers placed mid-season were turned down on their own | Every division finished while their placements were still unconfirmed. There was no round left for them, so their placements were discarded and they returned to Not Signed Up |

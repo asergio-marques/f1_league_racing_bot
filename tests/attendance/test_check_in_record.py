@@ -65,7 +65,8 @@ def _bot(db_path, *, weather=True, results=True, attendance=True):
 
 def _division(message_id=None):
     return NS(
-        id=DIVISION_ID, name="Pro", mention_role_id=ROLE_ID, calendar_message_id=message_id
+        id=DIVISION_ID, name="Pro", mention_role_id=ROLE_ID,
+        calendar_message_ids=None if message_id is None else [message_id],
     )
 
 

@@ -1633,7 +1633,7 @@ async def test_the_check_in_is_written_beneath_the_success_line(tmp_path):
 
 async def test_a_calendar_never_posted_is_left_alone(tmp_path):
     league = await ongoing_league(tmp_path)
-    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     interaction = await _asked(league)
 
     await _done(league)
@@ -1661,8 +1661,8 @@ async def test_the_calendar_is_posted_again_with_the_round_shown_cancelled(tmp_p
     struck = [line for line in calendar[0].splitlines() if "— Cancelled" in line]
     assert len(struck) == 1 and "3" in struck[0]
     assert CALENDAR_MESSAGE not in league.channel(PRO_CH.calendar).messages
-    held = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", PRO)
-    assert held[0]["calendar_message_id"] != str(CALENDAR_MESSAGE)
+    held = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", PRO)
+    assert held[0]["calendar_message_ids"] != json.dumps([CALENDAR_MESSAGE])
 
 
 async def test_a_retried_calendar_is_posted_as_text(tmp_path, monkeypatch):

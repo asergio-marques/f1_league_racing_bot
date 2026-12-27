@@ -1053,6 +1053,8 @@ The command is acknowledged at once ("⏳ Posting the calendar of **Pro** again.
 
 It reposts in whichever form your configuration calls for: the image where the images module and the `calendar` aspect are both on, the traditional text otherwise. It works either way, and is not gated on the images module.
 
+**A long text calendar arrives as several messages.** One too long for a single Discord message is posted as several, in order, with nothing cut and no round's line divided. The calendar that replaces it takes down every one of them once the new one is up. Where Discord refuses one of the new messages, those already sent are taken down before it is tried again.
+
 **A calendar drawn with notices says so in your reply.** Where the picture was drawn but not exactly as your template and artwork asked, the reply ends with **⚠️ Image notices**: the calendar, a *see them in the log* link to the log channel's message holding the notices, and each notice beneath. The log message is written before the reply, so the link works when you read it; where the log channel would not take it, the reply still lists the notices and carries no link. A calendar you retried as text keeps the notices of the try that failed.
 
 > **Why it reposts rather than edits.** An attachment cannot be added to a message that already exists, so the bot posts the new calendar first and deletes the old one as a job after it, only once the new one is up. If generation fails, nothing is deleted and nothing is posted — you are told what is wrong and the previous calendar still stands.

@@ -601,7 +601,8 @@ CREATE TABLE "divisions" (
     calendar_channel_id INTEGER,
     lineup_message_id   INTEGER,
     lineup_message_channel_id INTEGER,
-    calendar_message_id TEXT,
+    -- calendar_message_ids: JSON array of every message the calendar stands in, in order.
+    calendar_message_ids TEXT,
     calendar_message_channel_id INTEGER,
     UNIQUE (season_id, name COLLATE NOCASE)
 );

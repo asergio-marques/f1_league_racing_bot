@@ -10,6 +10,7 @@ text.
 """
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -78,8 +79,8 @@ def _outcome(interaction: Any) -> str:
 
 
 async def _calendar_id(league: Any) -> str | None:
-    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", PRO)
-    return row["calendar_message_id"]
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", PRO)
+    return row["calendar_message_ids"]
 
 
 def _calendar_events(league: Any) -> list[tuple[str, int]]:
@@ -152,7 +153,7 @@ async def test_a_calendar_sync_is_acknowledged_and_updated_with_its_outcome(tmp_
     [new] = list(league.channel(PRO_CALENDAR).messages)
     assert new != CALENDAR_MESSAGE
     assert _calendar_events(league) == [("send", new), ("delete", CALENDAR_MESSAGE)]
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
 
 
 @pytest.mark.parametrize("failure", [
@@ -172,7 +173,7 @@ async def test_a_calendar_sync_that_cannot_post_stops_the_queue_and_queues_nothi
         )
     else:
         await league.write(
-            "CREATE TRIGGER refuse_calendar_id BEFORE UPDATE OF calendar_message_id ON divisions "
+            "CREATE TRIGGER refuse_calendar_id BEFORE UPDATE OF calendar_message_ids ON divisions "
             "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
         )
 
@@ -244,7 +245,7 @@ async def test_a_calendar_sync_whose_render_fails_posts_nothing_and_says_the_old
 
     assert league.texts(PRO_CALENDAR) == []
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
     assert _outcome(interaction) == (
         f"\u274c The calendar for **Pro** was not posted \u2014 {words}\n"
         "Nothing was deleted; the previous calendar still stands."
@@ -382,4 +383,4 @@ async def test_a_discarded_calendar_sync_says_the_previous_calendar_still_stands
         "calendar still stands; run `/division calendar-sync` again."
     )
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
-    assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])

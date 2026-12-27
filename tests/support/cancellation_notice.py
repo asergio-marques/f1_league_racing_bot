@@ -80,7 +80,7 @@ def notice_guild(missing: tuple[int, ...] = ()) -> tuple[Any, dict[int, Any]]:
 
 def pro(role_id: int | None = ROLE_ID) -> Any:
     """Pro, its role *role_id*."""
-    return NS(id=DIVISION_ID, name="Pro", mention_role_id=role_id, calendar_message_id=None)
+    return NS(id=DIVISION_ID, name="Pro", mention_role_id=role_id, calendar_message_ids=None)
 
 
 def notice_module(module: str) -> Any:

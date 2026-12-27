@@ -55,8 +55,8 @@ async def _seed(db_path: str, *, stage: str = "COMPLETED", test_mode: int = 0) -
             INSERT INTO seasons (id, start_date, status, season_number, stage)
             VALUES (1, '2026-01-01', '{status}', 1, '{stage}');
             INSERT INTO divisions (id, season_id, name, mention_role_id, lineup_channel_id,
-                lineup_message_id, calendar_channel_id, calendar_message_id)
-            VALUES (1, 1, 'Pro', 50, 51, 52, 53, '54');
+                lineup_message_id, calendar_channel_id, calendar_message_ids)
+            VALUES (1, 1, 'Pro', 50, 51, 52, 53, '[54]');
             INSERT INTO rounds (id, division_id, round_number, format, scheduled_at)
             VALUES (1, 1, 1, 'NORMAL', '2026-01-08T18:00:00+00:00');
             INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id,
@@ -319,7 +319,7 @@ async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
     assert await _count(db_path, "forecast_messages") == 0
     assert await _count(db_path, "rsvp_embed_messages") == 0
     division = await _one(db_path, "SELECT * FROM divisions")
-    assert (division["lineup_message_id"], division["calendar_message_id"]) == (None, None)
+    assert (division["lineup_message_id"], division["calendar_message_ids"]) == (None, None)
     attendance = await _one(db_path, "SELECT * FROM attendance_division_config")
     assert attendance["attendance_message_id"] is None
     submission = await _one(db_path, "SELECT * FROM round_submission_channels")

@@ -936,8 +936,8 @@ async def ongoing_league(
                 "rsvp_status, seat_kind) VALUES (?, ?, ?, ?, 'FULL_TIME')",
                 (round_id(PRO, 3), PRO, profile_id(user_id), answer),
             )
-        await db.execute("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
-                         (str(CALENDAR_MESSAGE), PRO))
+        await db.execute("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                         (json.dumps([CALENDAR_MESSAGE]), PRO))
         if horizons is not None:
             await db.execute(
                 "INSERT OR REPLACE INTO weather_pipeline_config "

@@ -491,8 +491,9 @@ held and never asked for, and a refused batch tried again one by one so that a f
 what Discord refused.
 
 The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
-the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), their
-post jobs hand it back as `old_channel_id` and `replaced` plans the delete in `posted_in` of it.
+the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), the
+calendar a list of ids, their post jobs hand it back as `old_channel_id` and `replaced` plans the
+delete in `posted_in` of it.
 Weather's forecast (`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a
 round's standings, a classification, the Sign Up button and the closed notice call `posted_in`
 themselves. In results a replaced table or standing goes through `_deletes` from

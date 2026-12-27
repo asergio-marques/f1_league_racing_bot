@@ -4638,8 +4638,8 @@ def _calendar_events(league: Any, channel_id: int = PRO_CH.calendar) -> list[tup
 
 
 async def _calendar_id(league: Any, division: int = PRO) -> str | None:
-    [row] = await league.rows("SELECT calendar_message_id FROM divisions WHERE id = ?", division)
-    return row["calendar_message_id"]
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", division)
+    return row["calendar_message_ids"]
 
 
 async def _rounds_told(league: Any) -> str:
@@ -4702,7 +4702,7 @@ async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
     calendar standing and recorded as it was."""
     league = await ongoing_league(tmp_path)
     league.channel(AM_CH.calendar).seed(6101, "Am's calendar")
-    await league.write("UPDATE divisions SET calendar_message_id = '6101' WHERE id = ?", AM)
+    await league.write("UPDATE divisions SET calendar_message_ids = '[6101]' WHERE id = ?", AM)
     await _amended(league, **(changed or {"scheduled_at": _at(league, days=150)}))
 
     await run_queue(league.bot)
@@ -4715,9 +4715,9 @@ async def test_an_amended_round_s_calendar_is_posted_again_with_what_changed(
     ]
     [(sent, new), (deleted, old)] = _calendar_events(league)
     assert (sent, deleted, old) == ("send", "delete", CALENDAR_MESSAGE)
-    assert await _calendar_id(league) == str(new)
+    assert await _calendar_id(league) == json.dumps([new])
     assert _calendar_events(league, AM_CH.calendar) == []
-    assert await _calendar_id(league, AM) == "6101"
+    assert await _calendar_id(league, AM) == "[6101]"
 
 
 async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
@@ -4725,7 +4725,7 @@ async def test_an_amended_round_s_calendar_never_posted_is_left_alone(tmp_path):
     round 4, and the amendment goes through: nothing is posted in Pro's calendar channel, none is
     recorded, and the reply says nothing of a calendar."""
     league = await ongoing_league(tmp_path)
-    await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+    await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     press = await _amended(league, scheduled_at=_at(league, days=150))
 
     await run_queue(league.bot)
@@ -4824,7 +4824,7 @@ async def test_a_discarded_close_of_an_amendment_names_the_calendar_it_did_not_p
     Where it never was, neither says anything of a calendar."""
     league = await ongoing_league(tmp_path)
     if not posted:
-        await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
+        await league.write("UPDATE divisions SET calendar_message_ids = NULL WHERE id = ?", PRO)
     monkeypatch.setattr(
         "leaguebot.core.services.rounds.round_amend_change.format_round_list",
         MagicMock(side_effect=RuntimeError("database is locked")),

@@ -91,7 +91,7 @@ def _division(*, channel=CALENDAR_CHANNEL, message_id=None):
         name="Pro",
         tier=1,
         calendar_channel_id=channel,
-        calendar_message_id=message_id,
+        calendar_message_ids=None if message_id is None else [message_id],
     )
 
 
@@ -166,9 +166,9 @@ def _sent_text(channel) -> str:
 async def _stored_message_id(db_path):
     async with get_connection(db_path) as db:
         cursor = await db.execute(
-            "SELECT calendar_message_id FROM divisions WHERE id = ?", (DIVISION_ID,)
+            "SELECT calendar_message_ids FROM divisions WHERE id = ?", (DIVISION_ID,)
         )
-        return (await cursor.fetchone())["calendar_message_id"]
+        return (await cursor.fetchone())["calendar_message_ids"]
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ async def test_a_league_without_the_graphic_gets_the_text(tmp_path):
     assert result.posted_as_image is False
     assert "Pro" in _sent_text(channel)
     assert "Silverstone" in _sent_text(channel)
-    assert result.message_id == NEW_MESSAGE_ID
+    assert result.message_ids == [NEW_MESSAGE_ID]
     assert await _stored_message_id(db_path) is None
 
 

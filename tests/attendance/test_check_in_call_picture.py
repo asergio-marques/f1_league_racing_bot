@@ -665,7 +665,7 @@ async def test_a_restyle_that_redraws_only_check_in_pictures_does_not_say_calend
         from tests.support import saves
 
         await saves.set_aspect(league.db_path, "calendar", True)
-        await league.write("UPDATE divisions SET calendar_message_id = NULL")
+        await league.write("UPDATE divisions SET calendar_message_ids = NULL")
 
     asked = await _restyle(league)
     await run_queue(league.bot)

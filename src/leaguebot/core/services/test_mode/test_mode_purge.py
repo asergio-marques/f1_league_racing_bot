@@ -50,15 +50,18 @@ async def core_held_messages(db_path: str) -> frozenset[int]:
         for sql in (
             "SELECT hub_message_id FROM server_configs",
             "SELECT lineup_message_id FROM divisions",
-            "SELECT calendar_message_id FROM divisions",
             "SELECT message_id FROM season_review_prompts",
         ):
             cursor = await db.execute(sql)
             for row in await cursor.fetchall():
                 held |= _ids(row[0])
-        cursor = await db.execute("SELECT report_message_ids FROM season_review_prompts")
-        for row in await cursor.fetchall():
-            held |= {int(item) for item in json.loads(row[0] or "[]")}
+        for sql in (
+            "SELECT report_message_ids FROM season_review_prompts",
+            "SELECT calendar_message_ids FROM divisions",
+        ):
+            cursor = await db.execute(sql)
+            for row in await cursor.fetchall():
+                held |= {int(item) for item in json.loads(row[0] or "[]")}
         held |= await notice_message_ids_on(db)
     return frozenset(held)
 
