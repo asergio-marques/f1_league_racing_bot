@@ -1352,6 +1352,42 @@
 - [COR-PLC-036] None of these commands tells the driver anything.
 - [COR-PLC-037] A driver no longer on the server is passed over as roles are given or taken.
 
+## A driver's accounts
+- [COR-ACC-001] A driver shall own every Discord account they have raced under. One is their **current** account and the others are past ones. Any of them identifies the driver.
+- [COR-ACC-002] An account shall belong to one driver.
+- [COR-ACC-003] Any account of theirs shall name them wherever a driver is named: a result, a penalty, a pardon, an appeal, an amendment, a command, a check-in. It is read at the moment of use, so that a submission or a review already open when the account changes accepts both.
+- [COR-ACC-004] A driver shall be named to every command and form by a mention, and never by a bare identifier.
+  - [COR-ACC-005] One created by test mode, and an account no longer on the server, are named by a mention typed as `<@id>`.
+  - [COR-ACC-006] Where a form's driver field is typed, the list of drivers being too long to offer, it shall take an account name, a test name or a mention, of any account the driver has held.
+- [COR-ACC-007] Nothing the league holds of a driver shall be rewritten when their account changes. A signup, a result, a standing and a history entry each keep the account they were written under.
+- [COR-ACC-008] Their results, standings, points and history shall count them once, whichever account each stands under, and whatever is drawn or posted from then on names them by their current one. A message already posted is not rewritten.
+
+### Changing it
+- [COR-ACC-009] "driver reassign", a league manager's, shall make another account a driver's current one, the one it replaces joining their past ones.
+  - [COR-ACC-010] The driver may be named by any of their accounts, and a past one may be made current again.
+- [COR-ACC-011] It shall be allowed only in Placements and in Ongoing, placements.
+- [COR-ACC-012] It shall be refused, changing nothing:
+  - [COR-ACC-013] where the new account is not a member of the server;
+  - [COR-ACC-014] where it would give a driver created by test mode a real account, or a real driver a test one;
+  - [COR-ACC-016] where it is a past account of another driver;
+  - [COR-ACC-017] while either has a signup in progress, saying to finish or withdraw it first; and
+  - [COR-ACC-018] where the two cannot be merged [COR-ACC-030].
+- [COR-ACC-019] The driver's roles shall belong to their current account: it is given the driver, division and team roles they hold, and the one replaced loses them where it is still on the server. With the signup module off the driver role moves only for a driver with a committed placement.
+  - [COR-ACC-020] A role Discord will not move shall be reported, the change of account standing.
+- [COR-ACC-021] A signup channel held open shall move to the new account, and still be deleted when it was due.
+  - [COR-ACC-022] Where the new account holds one of its own, that one is kept and the other deleted.
+  - [COR-ACC-023] Permissions Discord will not set there shall be reported, the change standing.
+- [COR-ACC-024] Their portrait is not carried over [IMG-POR-033].
+- [COR-ACC-026] A past account shall not sign up [SGN-WIZ-007].
+- [COR-ACC-027] Only the current account leaving the server is the driver leaving it.
+
+### Merging two drivers
+- [COR-ACC-028] Where the new account is another driver's current one, the two shall be merged into one driver who owns every account of both.
+  - [COR-ACC-029] The one with a seat or a signup in the live season is kept, or otherwise the driver named. The other's results, history, seats, attendance and former-driver flag join it.
+- [COR-ACC-030] It shall be refused where both hold a seat or a signup in the live season, and where both took part in one division of one season, by a confirmed seat or by results.
+  - [COR-ACC-031] The same division by name in different seasons, and different divisions of one season, are no obstacle.
+- [COR-ACC-032] An account with no profile but results or standings of its own is held to the same rule, and otherwise its records become the driver's.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
