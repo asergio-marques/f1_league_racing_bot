@@ -507,9 +507,9 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     Marco ahead, opens with "FL: <@103>", Conor, a member not in it, or "FL: <@102>", Marco, whose Fastest
     Lap is N/A. Once its turn runs, nothing is written, Liam still ahead; the amendment channel
     is told the reason, and the log channel carries one refusal line in the standard form,
-    refused for Alex, giving the override as the reason (results :358, :478; #769). The reason
-    names the session as round 3 names it, "session Race: FL override …" on a normal round and
-    "session Feature Race: FL override …" on a sprint round, never the stored code (#720). Both
+    refused for Alex, giving the override as the reason ([RES-PAS-057, RES-AMD-041]; #769). The
+    reason names the session as round 3 names it, "session Race: FL override …" on a normal round
+    and "session Feature Race: FL override …" on a sprint round, never the stored code (#720). Both
     the channel and the log line give the driver's name in code. The interaction channel is sent
     one message, ending with the reason the log line gives (#949)."""
     league = await _league(tmp_path, monkeypatch, round_format=round_format)

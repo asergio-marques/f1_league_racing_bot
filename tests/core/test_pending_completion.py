@@ -223,7 +223,7 @@ async def test_an_open_window_is_closed_before_the_pending_placements_are_turned
     now closed" post's own job records the window closed and, in the same record, audits the
     close once, by the system, from "open" to "closed" as JSON, and writes its one "🔒 Signups
     closed as every division is done"
-    line, which names no member and states the one driver returned beneath it (signup :67)."""
+    line, which names no member and states the one driver returned beneath it [SGN-LOG-017]."""
     from tests.support.change_queue import queued_log_lines, step_rows
     from tests.support.season_league import signing_up, window_open
 

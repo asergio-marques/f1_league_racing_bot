@@ -9,9 +9,9 @@ channel comes back on the driver's own lane (`signup.closing`, `signup.choices`)
 press or type as a manager does and read what the queue saved and posted once it has run.
 
 **Every failure of the role is survivable, deliberately.** A missing role, a role the bot cannot
-grant, a driver who has left the server: none of them may stop an approval part-way (signup
-:122). `tests/signup/test_review_changes.py` pins the queue's shape of each change; this file
-pins the rules each outcome holds.
+grant, a driver who has left the server: none of them may stop an approval part-way
+[SGN-REV-018]. `tests/signup/test_review_changes.py` pins the queue's shape of each change; this
+file pins the rules each outcome holds.
 
 **All three hold the channel for 24 hours rather than deleting it.** The driver is told the
 outcome in the channel, so deleting it at once would take the message with it. Approval's hold,

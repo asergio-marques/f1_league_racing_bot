@@ -183,7 +183,7 @@ async def _recover(
     pytest.param({"season_stage": "PENDING_COMPLETION"}, id="a season pending completion"),
     # Round 21 started 25 hours ago, its Phase 3 forecast and its call standing, and ended
     # cancelled because every session of it was entered as not held: the catch-up asks both its
-    # clean-ups, as for any round a day past (#439, slice 8, Part E; attendance :75; weather :143).
+    # clean-ups, as for any round a day past (#439, slice 8, Part E) [ATT-CAN-017, WTH-STD-006].
     pytest.param({"round_status": "CANCELLED", "not_held": 1}, id="every session not held"),
 ])
 async def test_a_round_a_day_past_has_both_its_cleanups_run(tmp_path, seed):

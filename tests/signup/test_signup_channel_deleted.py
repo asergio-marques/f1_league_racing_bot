@@ -7,8 +7,9 @@ or correcting waits out their 24 hours. On the queue the signup cog's `on_guild_
 asks, as the bot, the ending of the signup whose wizard names the channel (`signup.end`, reason
 `CHANNEL_GONE`, found "deleted"), and the restart asks the same for every in-progress signup whose
 channel it finds gone (found "restart"). The ending returns the driver to Not Signed Up in one
-save that may not be discarded, posts nothing and writes one line in the log channel (signup
-:112, decided 2026-10-24). A channel deleted after its signup ended changes nothing.
+save that may not be discarded, posts nothing and writes one line in the log channel
+([SGN-END-030, SGN-LOG-014], decided 2026-10-24). A channel deleted after its signup ended changes
+nothing.
 
 The league: `_league` from the wizard's tests, at Signups with the window open. Kevin (105) signs
 up in his signup channel 6405.

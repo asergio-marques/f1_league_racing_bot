@@ -1502,8 +1502,8 @@ async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_
     still filling in the wizard, is returned by the close. The window's close is audited once,
     by the system, from "open" to "closed" as JSON, and its one "🔒 Signups closed as the season
     ended" line written in that
-    post's record: it names no member, and states the one driver returned beneath it (signup
-    :67). Driver 106, awaiting a league manager's approval, is left as they are: the close
+    post's record: it names no member, and states the one driver returned beneath it
+    [SGN-LOG-017]. Driver 106, awaiting a league manager's approval, is left as they are: the close
     returns only drivers still filling in the wizard (signup spec, "signup close"), so 106 is
     neither returned nor told nor locked by it, and the line counts the one driver. The rest of
     the queue completes the season."""
