@@ -3,14 +3,14 @@ deletes a message in it, and deletes that channel.
 
 A bot-owned channel is one the bot creates for a piece of work and deletes when the work is
 done, a round's results submission channel among them. It is one of the output handlers
-(`docs/design/architecture.md`, "Posting to Discord"), and the handler sends and nothing else:
-**the caller says whom the post may notify** (*mentions*, required, so that no line in such a
-channel leaves it to the bot's default), `post_in_owned_channel` gives back the id of the
-message for the caller to keep, `edit_in_owned_channel` edits one in place,
-`delete_in_owned_channel` deletes one, `delete_several_in_owned_channel` several in one request,
-and `delete_owned_channel` deletes the channel whole, with the reason the audit log shows. Whatever Discord raises reaches the caller unchanged, a
-`discord.NotFound` included; a caller that wants a reason of its own wraps the failure in
-`StepFailedOnDiscord` itself.
+[ARC-PST-001], and the handler sends and nothing else: **the caller says whom the post may notify**
+(*mentions*, required, so that no line in such a channel leaves it to the bot's default),
+`post_in_owned_channel` gives back the id of the message for the caller to keep,
+`edit_in_owned_channel` edits one in place, `delete_in_owned_channel` deletes one,
+`delete_several_in_owned_channel` several in one request, and `delete_owned_channel` deletes the
+channel whole, with the reason the audit log shows. Whatever Discord raises reaches the caller
+unchanged, a `discord.NotFound` included; a caller that wants a reason of its own wraps the failure
+in `StepFailedOnDiscord` itself.
 
 Creating the channel, and what the dialogue in it says, are the caller's. Every function runs in
 a job of the change queue and carries `posts_in_a_job`; a post off the queue cannot go through

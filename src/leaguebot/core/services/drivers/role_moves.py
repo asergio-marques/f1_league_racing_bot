@@ -3,10 +3,10 @@ the lane.
 
 A driver's seat is the league's record, and the roles that follow it are Discord's copy: a role
 Discord refuses to give or take leaves nothing half-done and nothing waiting on it, the member
-being able to be given or relieved of it by hand. architecture.md, "A job that fails stops its
-lane", makes such a step end the job on its fault (`Step.on_fault`), so the change that planned it
-goes on to its lineups and its line and reports what was not done, rather than the lane stopping
-for a Retry or a Discard that could change nothing a league sees.
+being able to be given or relieved of it by hand. [ARC-CHG-026] makes such a step end the job on
+its fault (`Step.on_fault`), so the change that planned it goes on to its lineups and its line and
+reports what was not done, rather than the lane stopping for a Retry or a Discard that could
+change nothing a league sees.
 
 `role_move_step` takes a member's roles first and gives theirs after. A step planned for each member
 carries `{"user_id", "revoke", "grant"}`, the roles' ids as the change read them inside its save. A

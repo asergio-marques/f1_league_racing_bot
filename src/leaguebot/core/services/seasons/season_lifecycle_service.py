@@ -111,9 +111,9 @@ async def season_stage_on(db: aiosqlite.Connection, season_id: int) -> SeasonSta
     """The stage of season *season_id*, read on *db*; None where there is no such season or it
     holds no stage.
 
-    For a module reading core's tables only through core's services (architecture.md, "The
-    database"): the stage a query of its own took off a join of `seasons` with its own table comes
-    from here, on the connection it was handed. It writes nothing and commits nothing.
+    For a module reading core's tables only through core's services [ARC-DAT-009]: the stage a
+    query of its own took off a join of `seasons` with its own table comes from here, on the
+    connection it was handed. It writes nothing and commits nothing.
     """
     cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (season_id,))
     row = await cursor.fetchone()

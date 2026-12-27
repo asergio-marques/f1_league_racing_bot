@@ -63,8 +63,8 @@ _Identity = tuple[int, int]
 #:
 #: Module state rather than a pool object handed to every service: lending sits behind
 #: `get_connection`, so every caller still passes just a path, and no pool has to be built at
-#: start-up and handed to each plain-function service (architecture.md, "Services stay attached
-#: to the bot"). It is empty at import and nothing is opened then.
+#: start-up and handed to each plain-function service [ARC-DAT-002]. It is empty at import and
+#: nothing is opened then.
 _idle: dict[tuple[str, float], list[tuple[aiosqlite.Connection, _Identity]]] = {}
 _idle_lock = threading.Lock()
 
@@ -423,15 +423,15 @@ async def run_migrations(db_path: str) -> None:
     - A test pinning the SHA-256 of each migration file (read with universal newlines) is added,
       so an edited applied file fails the suite.
 
-    **Each file is applied whole, or not at all** (architecture.md, "A database update is applied
-    whole, or not at all"). For each pending file the foreign keys are switched off (a pragma
-    SQLite ignores inside a transaction, so it is issued first; the migrations' own connection is
-    never lent, so nothing has to switch them back), then the file runs in one transaction. Before
-    it commits, ``PRAGMA foreign_key_check`` must find no row pointing at a missing parent, or
-    :class:`MigrationBreaksForeignKeys` is raised naming the first few. The ``schema_migrations``
-    row is written in the same save. Any fault rolls the whole file back, the row with it, and is
-    raised again. This is SQLite's own procedure for changing a table: with the keys on, a rebuild
-    would delete the rows a cascade links to the table dropped.
+    **Each file is applied whole, or not at all** [ARC-DAT-022]. For each pending file the foreign
+    keys are switched off (a pragma SQLite ignores inside a transaction, so it is issued first;
+    the migrations' own connection is never lent, so nothing has to switch them back), then the
+    file runs in one transaction. Before it commits, ``PRAGMA foreign_key_check`` must find no row
+    pointing at a missing parent, or :class:`MigrationBreaksForeignKeys` is raised naming the
+    first few. The ``schema_migrations`` row is written in the same save. Any fault rolls the
+    whole file back, the row with it, and is raised again. This is SQLite's own procedure for
+    changing a table: with the keys on, a rebuild would delete the rows a cascade links to the
+    table dropped.
 
     **Three constraints on a migration file**, which that procedure puts on it:
 

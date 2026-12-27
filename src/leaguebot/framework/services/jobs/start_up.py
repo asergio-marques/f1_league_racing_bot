@@ -1,5 +1,5 @@
-"""The bot's start-up, run once per process (architecture.md, "Start-up runs once, in one
-function", steps 5 to 7, and "Timed work and restarts").
+"""The bot's start-up, run once per process (architecture.md, "Start-up", steps 5 to 7,
+and "The sweep").
 
 `start_up` is the sweep. It is handed the builder's `StartingHook`, the module service, the change
 queue, the scheduler service and the log channel's `post_log`. It starts the scheduler **paused**,
@@ -19,15 +19,15 @@ expiry timer can fire.
 before the sweep's first step, once per process, by the same guard, each through the job runner.
 
 **Everything is contained, by the job runner.** The sweep goes through `run_job`, one step at a
-time (architecture.md, "Errors and failures"): a step, a module's switch read, a module's list of
-steps and the queue's start that raises is logged with its traceback, naming it, and reported to
-the log channel by one line (`start_up_failure_line`, in place of the runner's own); the rest carry
-on, the module's later steps included, so one failing recovery neither stops the others nor leaves
-the queue unstarted. `run_job` says whether the work succeeded, so a module whose switch or list of
-steps cannot be read is passed over: a switch that is not signed up (`SwitchNotSignedUp`) is a
-fault in the bot's assembly and is reported, never read as off. A queue that fails to start (a
-locked database) goes no further, and the scheduler is resumed all the same, so scheduled jobs are
-not held paused for the rest of the run. The sweep holds no catch-all of its own.
+time [ARC-ERR-004]: a step, a module's switch read, a module's list of steps and the queue's start
+that raises is logged with its traceback, naming it, and reported to the log channel by one line
+(`start_up_failure_line`, in place of the runner's own); the rest carry on, the module's later
+steps included, so one failing recovery neither stops the others nor leaves the queue unstarted.
+`run_job` says whether the work succeeded, so a module whose switch or list of steps cannot be read
+is passed over: a switch that is not signed up (`SwitchNotSignedUp`) is a fault in the bot's
+assembly and is reported, never read as off. A queue that fails to start (a locked database) goes
+no further, and the scheduler is resumed all the same, so scheduled jobs are not held paused for
+the rest of the run. The sweep holds no catch-all of its own.
 
 **The hold is released whatever happens.** An outer `finally` calls `release()` on the queue, so a
 scheduler that cannot even start paused does not leave every member's request waiting for the rest

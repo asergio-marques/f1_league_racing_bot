@@ -279,10 +279,10 @@ async def attempt_delivery(
     the log channel; then mark_failed is called to increment the counter.
     The warning fires every cycle once the threshold is crossed.
 
-    **Its three catch-alls are place 3** of the architecture's catch-all rule (around writing a
-    line to the log channel): a log channel that cannot be read, found or written to fails the
-    delivery, which is logged with its traceback and stays kept and counted for the next try
-    (FR-009). The tries themselves are the worker's, a loop of its own.
+    **Its three catch-alls are of the third place** [ARC-ERR-017] (around writing a line to the
+    log channel): a log channel that cannot be read, found or written to fails the delivery,
+    which is logged with its traceback and stays kept and counted for the next try (FR-009).
+    The tries themselves are the worker's, a loop of its own.
     """
     import discord
 
@@ -414,9 +414,9 @@ async def _post_own_line(router: "OutputRouter", message: str) -> None:
     unreachable. A line that cannot be posted, or written before the bot is set up, goes to the
     host's log at WARNING instead. Never raises.
 
-    **Its catch-all is place 3** of the architecture's catch-all rule (around writing a line to the
-    log channel): the worker's own line is the one it falls back to the host's log for, since the
-    log channel is what failed.
+    **Its catch-all is of the third place** [ARC-ERR-017] (around writing a line to the log
+    channel): the worker's own line is the one it falls back to the host's log for, since the log
+    channel is what failed.
     """
     try:
         channel = await router.log_destination()

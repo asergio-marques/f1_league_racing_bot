@@ -29,8 +29,7 @@ calls it directly only to say more than the base classes can — to add context 
 import into configuration Standard"), or to state `outcome`, what became of a change the command
 undid itself ("The module is still off." in place of "It may have been partly done"). Having
 called it, the command returns without raising again, so that one failure still makes one line.
-That catch-all is a form of the first place `docs/design/architecture.md`'s "Errors and
-failures" allows one.
+That catch-all is a form of the first place [ARC-ERR-015].
 
 Refusals are *not* failures, and they never reach this. A command that refuses answers the
 member itself, through `refuse` in `framework/utils/log_lines.py`, rather than raising

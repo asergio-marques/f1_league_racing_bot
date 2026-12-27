@@ -7,8 +7,7 @@ purge is refused as a repeat**, the key being the channel named or "all" for a p
 so a purge of another channel queues behind it.
 
 **It holds the hook it asks the parts through.** `held_messages_read` is handed in by the builder
-that registers it and is read from no bot (architecture.md, "Services stay attached to the bot, and
-are built in one place").
+that registers it and is read from no bot [ARC-LAY-035].
 
 **The messages are chosen at the change's turn, not when the member confirmed.** One `choose` job
 per channel previewed reads the channel as it stands then, asks every part which messages it holds,

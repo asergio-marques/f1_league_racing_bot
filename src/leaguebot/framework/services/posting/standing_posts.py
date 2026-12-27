@@ -1,15 +1,15 @@
 """What every standing post shares: the job that deletes the message a post replaced.
 
 A standing post (a calendar, a lineup, an attendance sheet, a results table, a forecast) is two
-jobs of a change (architecture.md, "How a change is carried out", "Posts are remembered", and
-"Posting to Discord"). The *post* job reads, as it runs, the message it replaces from the place
-the owning module keeps it, posts (the picture on the first try alone, text on every later one)
-and returns `{"new": <id>, "old": <id or None>, "old_channel_id": <id or None>, "channel_id": <id>,
-...}`. Its `record` saves the new id, with the channel it was posted in, in the save that marks the
-job done, and it plans, through `StepResult.then`, the `delete_replaced` job that `replaced` builds
-for the old message, in the channel the old one was posted in. A post discarded plans nothing, so
-nothing is deleted; a deletion discarded leaves both messages standing, and `not_deleted` names
-the earlier one for deletion by hand. No function under these flows commits its own id.
+jobs of a change [ARC-CHG-018, ARC-CHG-020]. The *post* job reads, as it runs, the message it
+replaces from the place the owning module keeps it, posts (the picture on the first try alone, text
+on every later one) and returns `{"new": <id>, "old": <id or None>, "old_channel_id": <id or None>,
+"channel_id": <id>, ...}`. Its `record` saves the new id, with the channel it was posted in, in the
+save that marks the job done, and it plans, through `StepResult.then`, the `delete_replaced` job
+that `replaced` builds for the old message, in the channel the old one was posted in. A post
+discarded plans nothing, so nothing is deleted; a deletion discarded leaves both messages standing,
+and `not_deleted` names the earlier one for deletion by hand. No function under these flows commits
+its own id.
 
 A try after a `record` that failed removes the copy it sent first: each post job begins with
 `remove_kept`, which deletes the ids in the job's kept result and raises `StepFailedOnDiscord`,

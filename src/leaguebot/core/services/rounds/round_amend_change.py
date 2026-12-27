@@ -48,7 +48,7 @@ longer bears is not doubled.
 
 `amendment_in_hand` reads the queue for an amendment of a division, so that a cancellation is
 refused while one is waiting, running or stopped. It is read from the queue, never from memory
-(architecture.md, "How a change is carried out").
+[ARC-CHG-005].
 """
 from __future__ import annotations
 

@@ -152,7 +152,7 @@ class AdvanceSteps:
     (`LeagueBot.advance_steps`), as it signs a kind's handler up with the scheduler
     (`register_timer`) and a module's switch reader with the module service (`register_switch`): a
     keyed hook is an object of its own, never a registry the module keeps for the process
-    (architecture.md, "How modules and core fit together").
+    [ARC-MOD-009].
     """
 
     def __init__(self) -> None:

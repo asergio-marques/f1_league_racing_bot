@@ -8,8 +8,7 @@ the host's log, and whatever should be caught up after a longer stop is caught u
 module's start-up steps, signed up by its wiring. A one-off timer, an overdue results submission,
 a round's forecast phases and clean-up, and a round's four check-in timers are armed with no
 lateness limit, and fire at once on start whatever the stop. What becomes of a job missed in a
-longer stop is its kind's handler's to decide (`docs/design/architecture.md`, "Timed work and
-restarts").
+longer stop is its kind's handler's to decide [ARC-TIM-002].
 
 The separation is deliberate and is not tidiness. `SQLAlchemyJobStore` is synchronous, and
 it is attached to an `AsyncIOScheduler`, so every job it adds, updates or removes writes to
@@ -159,19 +158,18 @@ def prepare_jobstore(jobstore_path: str) -> None:
 
 
 class SchedulerService:
-    """The one place a job is made, found or removed (`docs/design/architecture.md`, "Timed
-    work and restarts").
+    """The one place a job is made, found or removed [ARC-TIM-004].
 
     Every cancel is a clean-up, and removing a job never raises. A job that has already fired, or
     was never armed, is the ordinary case and what the caller wanted: APScheduler says so with
     `JobLookupError`, which is caught by name and passed over in silence. Any other failure — a job
     store that cannot be read or written — is a real fault, and is logged as a warning with its
-    traceback and then swallowed. That broad handler is a stated exception in architecture.md's
-    "Errors and failures": every cancel is a clean-up, so a job that will not go is logged and left,
-    whether the caller is a teardown list (a season cancelled, a module switched off, signups
-    closed, a pack), where it must not stop the rest, or a single cancel. `cancel_all` counts only
-    the jobs that went. A cancel that first lists the store (`cancel_all`) does raise where that
-    cannot be read, before it removes anything."""
+    traceback and then swallowed. That broad handler is a stated exception [ARC-ERR-026]: every
+    cancel is a clean-up, so a job that will not go is logged and left, whether the caller is a
+    teardown list (a season cancelled, a module switched off, signups closed, a pack), where it must
+    not stop the rest, or a single cancel. `cancel_all` counts only the jobs that went. A cancel
+    that first lists the store (`cancel_all`) does raise where that cannot be read, before it
+    removes anything."""
 
     #: Whether `hold` paused the scheduler, so `release` resumes only what it paused.
     _held: bool = False
@@ -218,8 +216,8 @@ class SchedulerService:
 
         A timer armed again for the same kind and key replaces the earlier. It is armed with no
         lateness limit (`misfire_grace_time=None`), so one missed while the bot was down fires
-        when it starts (architecture.md, "Timed work and restarts"). It is armed by a job of its
-        own, after the job whose record saved its row, never inside a record.
+        when it starts [ARC-TIM-006]. It is armed by a job of its own, after the job whose
+        record saved its row, never inside a record.
         """
         self._scheduler.add_job(
             _one_off_timer_job,

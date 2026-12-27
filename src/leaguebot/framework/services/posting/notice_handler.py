@@ -1,13 +1,13 @@
 """The notice handler: the one place the bot sends, edits and deletes a notice.
 
 A notice is a message posted to say something to whoever is waiting in a channel. It is one of
-the output handlers (`docs/design/architecture.md`, "Posting to Discord"), and the handler sends
-and nothing else: **the caller says whom the notice may notify** (*mentions*, required, so that
-no notice leaves it to the bot's default), the handler gives back the message, and whatever
-Discord raises reaches the caller unchanged, a `discord.NotFound` included, so that the change
-queue's own handling of a refusal goes on as before. A caller that wants a reason of its own
-wraps the failure in `StepFailedOnDiscord` itself. Every function runs in a job of the change
-queue and carries `posts_in_a_job`; a post off the queue cannot go through it.
+the output handlers [ARC-PST-001], and the handler sends and nothing else: **the caller says
+whom the notice may notify** (*mentions*, required, so that no notice leaves it to the bot's
+default), the handler gives back the message, and whatever Discord raises reaches the caller
+unchanged, a `discord.NotFound` included, so that the change queue's own handling of a refusal
+goes on as before. A caller that wants a reason of its own wraps the failure in
+`StepFailedOnDiscord` itself. Every function runs in a job of the change queue and carries
+`posts_in_a_job`; a post off the queue cannot go through it.
 
 **The "drawing graphics" notice is one use of it**, and the one this file began as.
 Rendering is slow — Inkscape on the Raspberry Pi the bot runs on takes seconds per

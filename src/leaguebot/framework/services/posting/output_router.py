@@ -9,12 +9,12 @@ while an earlier turn waits is also sent from here (`turn_away`), at once and of
 Which channels exist, and what each may carry, is Constitution Principle VII and
 `core/services/settings/channel_registry_service.py`.
 
-The router is one of four output handlers (`docs/design/architecture.md`, "Posting to Discord"):
-the log writer. The others are the notice handler (`notice_handler.py`), the standing-post
-handler (`standing_post_handler.py`) and the bot-owned channel handler
-(`owned_channel_handler.py`), each a service of the framework's beside it. `send_log_text` is the log
-writer's send for a caller that holds the channel already, which the retry worker is: it divides
-a late line and sends it mentioning nobody, and raises what Discord raises.
+The router is one of four output handlers [ARC-PST-001]: the log writer. The others are the notice
+handler (`notice_handler.py`), the standing-post handler (`standing_post_handler.py`) and the
+bot-owned channel handler (`owned_channel_handler.py`), each a service of the framework's beside it.
+`send_log_text` is the log writer's send for a caller that holds the channel already, which the
+retry worker is: it divides a late line and sends it mentioning nobody, and raises what Discord
+raises.
 
 What it holds are the rules for a log line: a mention in it names without notifying, a record
 longer than one message is split, both are sent with mentions switched off, and a line that
@@ -73,9 +73,9 @@ async def send_log_text(channel: discord.TextChannel, content: str) -> None:
 class OutputRouter:
     """Writes the log channel, a failure to post contained; `log_destination` raises by design.
 
-    **The time is the builder's** (architecture.md, "The time is always passed in"): *now* is the
-    change queue's clock as the builder hands it, and the router reads it for the time it stamps a
-    queued line with, the time of a failed delivery's try and the window a member is warned within.
+    **The time is the builder's** [ARC-TIM-028]: *now* is the change queue's clock as the builder
+    hands it, and the router reads it for the time it stamps a queued line with, the time of a
+    failed delivery's try and the window a member is warned within.
     """
 
     def __init__(
@@ -88,9 +88,8 @@ class OutputRouter:
     ) -> None:
         self._bot = bot
         self._now = now
-        # Handed in by the builder, which is the one place services are wired (architecture.md,
-        # "Services stay attached to the bot, and are built in one place"): the router reads the
-        # log channel from it and looks no service up on the bot.
+        # Handed in by the builder, which is the one place services are wired [ARC-LAY-034]: the
+        # router reads the log channel from it and looks no service up on the bot.
         self._config = config_service
         self._retry_db_path: Optional[str] = retry_db_path
         # The interactions whose member has been warned, by id, with when each was made.
@@ -119,9 +118,9 @@ class OutputRouter:
         """The server configuration for a line to post, or ``None`` where it cannot be had.
 
         ``None`` is a bot not yet set up, or a database that refuses the read. The log writer
-        contains its own failures rather than raising them (`docs/design/architecture.md`), so
-        either is written to the host's log, a locked database with its traceback, and the
-        caller takes ``None`` as it takes a line it could not post.
+        contains its own failures rather than raising them [ARC-PST-002], so either is written
+        to the host's log, a locked database with its traceback, and the caller takes ``None``
+        as it takes a line it could not post.
         """
         try:
             config = await self._config.get_server_config()

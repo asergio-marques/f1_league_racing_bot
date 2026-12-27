@@ -22,12 +22,11 @@ routes, and a stale answer would refuse a channel that is genuinely free.
 
 **Core reads its own channels and asks each module for the rest.** The lineup and calendar
 channels, and the interaction, log and hub channels, are core's columns, read here. A module's
-channels are the module's own columns (architecture.md, "Each table is read and written by its
-owner alone"), so the registry asks each module for the uses of a channel through the bot's
-`channel_uses_read` hook (:func:`find_channel_use`), and the factory reset asks each for every
-channel it holds, in any season, through `setting_channels_read`, each answering with the
-:class:`DiscordTargets` it holds (:func:`channel_ids_in` parses the ids a module's own statement
-selects, for that).
+channels are the module's own columns [ARC-DAT-010], so the registry asks each module for the
+uses of a channel through the bot's `channel_uses_read` hook (:func:`find_channel_use`), and the
+factory reset asks each for every channel it holds, in any season, through
+`setting_channels_read`, each answering with the :class:`DiscordTargets` it holds
+(:func:`channel_ids_in` parses the ids a module's own statement selects, for that).
 """
 
 from __future__ import annotations
@@ -330,8 +329,8 @@ async def unusable_refusal(
     only on what Discord proves: one gone is "no longer on the server", one lacking a permission
     names each, in Discord's own words and in the order *needs* asks for them. With no *guild*, or
     no answer from Discord, the check **stands aside** and the channel is saved, logged on the
-    host: the same exception a confirmation makes (architecture.md, "A reader or a check that
-    stands aside"). Returned rather than sent, as :func:`channel_refusal` is.
+    host: the same exception a confirmation makes [ARC-ERR-021]. Returned rather than sent,
+    as :func:`channel_refusal` is.
     """
     mention = f"<#{channel_id}>"
     if guild is None:

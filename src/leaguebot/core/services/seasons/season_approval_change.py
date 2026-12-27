@@ -20,19 +20,18 @@ and its commitment. It imports nothing from a module and no cog, and reaches a m
 only through what the builder hands it (`season_approval_change`'s parameters); `ctx.bot` is used
 for Discord alone, the league's server.
 
-**Everything the approval writes is one job** (`apply`, architecture.md, "All or nothing in one
-step"): every round's sessions, the points snapshot, the commitment of the placements and the move
-to Ongoing are one save, reading nothing but the connection it is handed, so a fault leaves the
-season in Placements with nothing written and the queue stops at it to retry. A retry judges
-the approval again before it saves (`apply`, `judge`), the setup being open meanwhile.
-**Everything else
-follows the save as a job of its own**, each of which stops the queue where it fails: arming the
-timed work (after the save, so that a stop before it leaves
-no job armed against a season still in Placements; it cannot be discarded, since without it no
-round would ever run, and only Retry moves the queue on), each driver's roles, the notice that the
-season's posts are being made, each division's lineup, calendar, opening standings and opening
-sheet, and the notice's deletion. The closing job writes the one line that records the approval
-and what a league admin discarded. A job tried again posts as text (Constitution XIV, rule 8).
+**Everything the approval writes is one job** (`apply`) [ARC-CHG-008]: every round's sessions, the
+points snapshot, the commitment of the placements and the move to Ongoing are one save, reading
+nothing but the connection it is handed, so a fault leaves the season in Placements with nothing
+written and the queue stops at it to retry. A retry judges the approval again before it saves
+(`apply`, `judge`), the setup being open meanwhile. **Everything else follows the save as a job of
+its own**, each of which stops the queue where it fails: arming the timed work (after the save, so
+that a stop before it leaves no job armed against a season still in Placements; it cannot be
+discarded, since without it no round would ever run, and only Retry moves the queue on), each
+driver's roles, the notice that the season's posts are being made, each division's lineup,
+calendar, opening standings and opening sheet, and the notice's deletion. The closing job writes
+the one line that records the approval and what a league admin discarded. A job tried again posts
+as text (Constitution XIV, rule 8).
 """
 from __future__ import annotations
 

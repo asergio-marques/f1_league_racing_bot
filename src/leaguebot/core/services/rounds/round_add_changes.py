@@ -24,8 +24,8 @@ the moment, the division, a round of the division already at that moment, and th
 An import is refused whole, with every fault it holds listed.
 
 **The calendar's room is asked by `calendar_round_refusal`,** for the rounds the division would
-hold: one catch, a stated exception (architecture.md, "A catch-all error handler"), stands aside
-where the guard itself cannot run, so that a round is refused for a real over-capacity alone.
+hold: one catch, a stated exception [ARC-ERR-021], stands aside where the guard itself cannot
+run, so that a round is refused for a real over-capacity alone.
 """
 
 from __future__ import annotations

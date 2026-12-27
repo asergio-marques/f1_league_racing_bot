@@ -1279,7 +1279,7 @@ async def live_season(db_path: str) -> Season | None:
 async def live_season_on(db: aiosqlite.Connection) -> Season | None:
     """`live_season` on *db*, a connection the caller holds: what a save has written there is
     read back with the rest. For a module planning inside its own save that needs the live
-    season's stage (architecture.md, "The database"). It writes nothing and commits nothing."""
+    season's stage [ARC-DAT-009]. It writes nothing and commits nothing."""
     cursor = await db.execute(
         "SELECT id, start_date, status, season_number, stage FROM seasons "
         "WHERE status IN ('SETUP', 'ACTIVE') "
@@ -1302,11 +1302,11 @@ async def season_exists(db_path: str, season_id: int) -> bool:
 async def division_first_round(db_path: str, division_id: int) -> Round | None:
     """*division_id*'s first round by round number, or None where it has none.
 
-    For a module reading core's tables only through core's services (architecture.md, "How
-    modules and core fit together"), where the caller has the database path and no
-    `SeasonService` of its own: results' and attendance's opening posts are drawn against this
-    round, since every cell of the grid both sheets draw is keyed by a round and this one's is
-    empty, which is exactly what an opening posting should show.
+    For a module reading core's tables only through core's services [ARC-DAT-009], where the
+    caller has the database path and no `SeasonService` of its own: results' and attendance's
+    opening posts are drawn against this round, since every cell of the grid both sheets draw
+    is keyed by a round and this one's is empty, which is exactly what an opening posting
+    should show.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -1345,11 +1345,11 @@ async def division_in_ongoing_season(db_path: str, name: str) -> Division | None
 async def division_rounds_on(db: aiosqlite.Connection, division_id: int) -> list[int]:
     """*division_id*'s round ids, newest round number first, read on *db*.
 
-    For a hook subscriber handed the completion's own connection (architecture.md, "The
-    database"): a query joining another owner's table is split at the table line, each half
-    asked of its owner on the connection the asker was handed, so both halves read inside the
-    same save. Results' `final_round_on` takes this half — core's own `rounds` — and asks its
-    own `session_results` for the first of these ids that the division actually raced, rather
+    For a hook subscriber handed the completion's own connection [ARC-DAT-009]: a query
+    joining another owner's table is split at the table line, each half asked of its owner on
+    the connection the asker was handed, so both halves read inside the same save. Results'
+    `final_round_on` takes this half — core's own `rounds` — and asks its own
+    `session_results` for the first of these ids that the division actually raced, rather
     than joining the two tables in one query.
     """
     cursor = await db.execute(
@@ -1365,11 +1365,11 @@ async def division_round_states_on(
     """Each round of *division_id* as ``{round id: (round number, status)}``, in round order, read
     on *db*; empty for none.
 
-    For a module reading core's tables only through core's code (architecture.md, "The
-    database") that asks only where a round stands and which comes before which: the round's
-    cancellation, and the finalised rounds before it. It reads the number and the status and
-    nothing else, so that a round's format or date it has no use for is not parsed.
-    `division_rounds_in_order_on` is the whole round. It writes nothing and commits nothing.
+    For a module reading core's tables only through core's code [ARC-DAT-009] that asks only
+    where a round stands and which comes before which: the round's cancellation, and the
+    finalised rounds before it. It reads the number and the status and nothing else, so that
+    a round's format or date it has no use for is not parsed. `division_rounds_in_order_on`
+    is the whole round. It writes nothing and commits nothing.
     """
     cursor = await db.execute(
         "SELECT id, round_number, status FROM rounds WHERE division_id = ? ORDER BY round_number",
@@ -1385,10 +1385,10 @@ async def active_season_rounds_on(db: aiosqlite.Connection) -> list[tuple[int, i
     """The ``(round_id, division_id)`` of every round of an ACTIVE season, in round id order,
     read on *db*; empty where no season is active.
 
-    For a module reading core's tables only through core's code (architecture.md, "The
-    database"): what it erases or reads for the live season's rounds names them here, rather than
-    join `rounds`, `divisions` and `seasons` in a query of its own, on the connection of its own
-    save. It writes nothing and commits nothing.
+    For a module reading core's tables only through core's code [ARC-DAT-009]: what it erases or
+    reads for the live season's rounds names them here, rather than join `rounds`, `divisions`
+    and `seasons` in a query of its own, on the connection of its own save. It writes nothing and
+    commits nothing.
     """
     cursor = await db.execute(
         "SELECT r.id, r.division_id FROM rounds r "
@@ -1404,8 +1404,8 @@ async def season_divisions_on(db: aiosqlite.Connection, season_id: int) -> list[
     """*season_id*'s divisions in tier order, read on *db*; empty for none.
 
     `SeasonService.get_divisions_on` as a function, for a module reading core's tables only
-    through core's code (architecture.md, "The database") that has the connection of its own
-    save and no service. It writes nothing and commits nothing.
+    through core's code [ARC-DAT-009] that has the connection of its own save and no
+    service. It writes nothing and commits nothing.
     """
     cursor = await db.execute(
         "SELECT id, season_id, name, mention_role_id, status, tier, "
@@ -1421,10 +1421,10 @@ async def division_rounds_in_order_on(db: aiosqlite.Connection, division_id: int
     """*division_id*'s rounds in round order, with their status, read on *db*; empty for none.
 
     `SeasonService.get_division_rounds_on` as a function, for a module reading core's tables only
-    through core's services (architecture.md, "The database") that has the connection of its own
-    save and no service: what it asks of the rounds (which have results, which are cancelled) it
-    reads off the rounds this returns, rather than join `rounds` in a query of its own. It writes
-    nothing and commits nothing.
+    through core's services [ARC-DAT-009] that has the connection of its own save and no service:
+    what it asks of the rounds (which have results, which are cancelled) it reads off the rounds
+    this returns, rather than join `rounds` in a query of its own. It writes nothing and commits
+    nothing.
     """
     cursor = await db.execute(
         "SELECT id, division_id, round_number, format, track_name, scheduled_at, status "
@@ -1440,10 +1440,10 @@ async def rounds_from_on(
     """*division_id*'s rounds from *from_round_id* forward, in round order, the round named
     included, read on *db*; empty where *from_round_id* is no round.
 
-    For a module reading core's tables only through core's services (architecture.md, "The
-    database"): what it asks of the rounds after one (which are awaiting appeals, which are
-    cancelled) it reads off the status each carries, rather than join `rounds` in a query of its
-    own. It writes nothing and commits nothing.
+    For a module reading core's tables only through core's services [ARC-DAT-009]: what it asks
+    of the rounds after one (which are awaiting appeals, which are cancelled) it reads off the
+    status each carries, rather than join `rounds` in a query of its own. It writes nothing and
+    commits nothing.
     """
     cursor = await db.execute(
         "SELECT id, division_id, round_number, format, track_name, scheduled_at, status "
@@ -1458,10 +1458,9 @@ async def rounds_from_on(
 async def division_on(db: aiosqlite.Connection, division_id: int) -> Division | None:
     """The division *division_id*, or None where there is none, read on *db*.
 
-    For a module reading core's tables only through core's services (architecture.md, "The
-    database"), handed the connection of its own save or read: what it asks of `divisions` (its
-    season, its name) comes from here rather than from a query of its own. It writes nothing and
-    commits nothing.
+    For a module reading core's tables only through core's services [ARC-DAT-009], handed the
+    connection of its own save or read: what it asks of `divisions` (its season, its name) comes
+    from here rather than from a query of its own. It writes nothing and commits nothing.
     """
     cursor = await db.execute(
         "SELECT id, season_id, name, mention_role_id, status, tier, "
@@ -1478,10 +1477,10 @@ async def sessions_of_round_on(db: aiosqlite.Connection, round_id: int) -> list[
     """The sessions of *round_id* in id order, none for a round with none or one that is not
     there, read on *db*.
 
-    For a module reading core's tables only through core's services (architecture.md, "The
-    database"), handed the connection of its own save: a draw that goes through each session reads
-    them here, inside the same save, so a session that save has written is read as written. It
-    writes nothing and commits nothing.
+    For a module reading core's tables only through core's services [ARC-DAT-009], handed the
+    connection of its own save: a draw that goes through each session reads them here, inside the
+    same save, so a session that save has written is read as written. It writes nothing and
+    commits nothing.
     """
     cursor = await db.execute(
         "SELECT id, round_id, session_type FROM sessions WHERE round_id = ? ORDER BY id",
@@ -1493,10 +1492,9 @@ async def sessions_of_round_on(db: aiosqlite.Connection, round_id: int) -> list[
 async def round_by_id(db_path: str, division_id: int, round_id: int) -> Round | None:
     """*round_id* of *division_id*, or None where it is not (any longer) that division's.
 
-    For a module reading core's tables only through core's services (architecture.md, "How
-    modules and core fit together"): results' and attendance's final posts are drawn against the
-    round their own read of the final round hands back, and read it here rather than `rounds`
-    itself.
+    For a module reading core's tables only through core's services [ARC-DAT-009]: results' and
+    attendance's final posts are drawn against the round their own read of the final round hands
+    back, and read it here rather than `rounds` itself.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
@@ -1575,10 +1573,9 @@ class RoundInDivision:
 async def round_in_division(db_path: str, round_id: int) -> RoundInDivision | None:
     """*round_id* with its division, or None where the round is no longer there.
 
-    For a module reading core's tables only through core's services (architecture.md, "How
-    modules and core fit together"), where the caller has the database path and no `SeasonService`
-    of its own: results' restart recovery of a submission channel finds its own row for the round
-    and asks core what the round is.
+    For a module reading core's tables only through core's services [ARC-DAT-009], where the
+    caller has the database path and no `SeasonService` of its own: results' restart recovery of a
+    submission channel finds its own row for the round and asks core what the round is.
     """
     async with get_connection(db_path) as db:
         facts = await round_facts_on(db, round_id)
@@ -1615,11 +1612,11 @@ async def round_facts_on(db: aiosqlite.Connection, round_id: int) -> RoundFacts 
     """*round_id*'s facts with its division's and its season's, or None where the round is no
     longer there, read on *db*.
 
-    For a module reading core's tables only through core's services (architecture.md, "The
-    database"), handed the connection of its own save: a query of its own table that joined the
-    round, its division and its season is split at the table line, and this is the core half, read
-    inside the same save, so a round that save has just changed is read as changed. It writes
-    nothing and commits nothing.
+    For a module reading core's tables only through core's services [ARC-DAT-009], handed the
+    connection of its own save: a query of its own table that joined the round, its division and
+    its season is split at the table line, and this is the core half, read inside the same save,
+    so a round that save has just changed is read as changed. It writes nothing and commits
+    nothing.
     """
     cursor = await db.execute(
         "SELECT r.id, r.round_number, r.status, r.format, r.track_name, r.scheduled_at, "

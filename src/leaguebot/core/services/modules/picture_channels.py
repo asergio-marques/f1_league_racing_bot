@@ -107,8 +107,8 @@ async def core_picture_channels(
     What a channel needs as a picture is fixed (`DIVISION_CHANNEL_NEEDS`,
     `INTERACTION_CHANNEL_NEEDS`, with Attach Files), so the image module is not asked what a picture
     could attach now: *drawing* is not asked, for nothing but the connection is awaited while the
-    step holds it (architecture.md, "The database"), and the parameter keeps the shape every
-    answer to the hook is built in.
+    step holds it [ARC-DAT-006], and the parameter keeps the shape every answer to the hook
+    is built in.
     """
     asked = CORE_ASPECTS & set(aspects)
     if not asked or not divisions:

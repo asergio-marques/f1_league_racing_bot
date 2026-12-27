@@ -1,11 +1,10 @@
 """The buttons of the change queue's stop notice: Retry and Discard.
 
 A job that fails stops the queue until it is cleared, and the one ❌ message the stop posts to the
-log channel carries these two buttons (`docs/design/architecture.md`, "How a change is carried
-out"). Retry is a league manager's or a league admin's; Discard is a league admin's. Who may press
-is the queue's to judge and to record: a button here only hands the interaction and the id of the
-message it was pressed on to the queue, which looks the job up by its notice and answers the
-presser.
+log channel carries these two buttons (`docs/design/architecture.md`, "Clearing a stopped job").
+Retry is a league manager's or a league admin's; Discard is a league admin's. Who may press is the
+queue's to judge and to record: a button here only hands the interaction and the id of the message
+it was pressed on to the queue, which looks the job up by its notice and answers the presser.
 
 **The view is persistent, with fixed custom ids.** `queue:retry` and `queue:discard` never change
 once shipped, so that a notice posted before a restart still works after it: the queue registers

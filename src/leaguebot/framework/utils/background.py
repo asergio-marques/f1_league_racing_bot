@@ -2,11 +2,10 @@
 
 Python holds only a weak reference to a task, so one started with `asyncio.ensure_future` and
 dropped can be collected part-way through, and a failure in it reaches nobody
-(`docs/design/architecture.md`, "Background work is started through one helper"). `start_background`
-creates the task, holds it in `_running` until it ends, and runs its work through the job runner
-(`framework/utils/job_runner.py`), so that a fault is logged with its traceback and, where a
-*report* is given, written to the log channel as one line. The helper adds no catch-all of its
-own: the runner's is the one.
+[ARC-TIM-025]. `start_background` creates the task, holds it in `_running` until it ends, and runs
+its work through the job runner (`framework/utils/job_runner.py`), so that a fault is logged with
+its traceback and, where a *report* is given, written to the log channel as one line. The helper
+adds no catch-all of its own: the runner's is the one.
 
 **A cancelled task is no failure.** The runner lets a cancellation pass, so the task ends
 cancelled, neither logged as a fault nor reported; a caller that holds the task and cancels it

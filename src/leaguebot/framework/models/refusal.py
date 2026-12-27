@@ -7,7 +7,7 @@ something the league does not allow. So a catch names `Refused` and nothing wide
 that refuses, its own lines holding no parse of a stored value and calling no hook, and a fault goes
 on as one. A command, or a change's check or save, may take the `ValueError` of a parse of what the
 member typed as the refusal, its try holding that parse alone; and `pack_service.pack` is the one
-catch around a hook, for the reason its docstring gives (architecture.md, "Errors and failures").
+catch around a hook, for the reason its docstring gives [ARC-ERR-029, ARC-ERR-030].
 
 `Refused` subclasses `ValueError`, so a caller that has no cause to tell the two apart still
 catches it as one.

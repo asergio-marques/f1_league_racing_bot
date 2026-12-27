@@ -705,9 +705,9 @@ class TeamService:
 
         A seat held by a driver whose placement is not yet confirmed counts as empty (the
         uncommitted-placement rule). For a module reading core's tables only through core's
-        services (architecture.md, "The database"), handed the connection of its own read: the
-        seats a query of its own took off a join of `team_seats`, `team_instances` and
-        `driver_profiles` come from here. It writes nothing and commits nothing.
+        services [ARC-DAT-009], handed the connection of its own read: the seats a query of
+        its own took off a join of `team_seats`, `team_instances` and `driver_profiles` come
+        from here. It writes nothing and commits nothing.
         """
         from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
 

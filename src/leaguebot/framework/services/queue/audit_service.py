@@ -4,7 +4,7 @@
 the same — a module's channel command sets a channel only its own module reads, and the change is
 still one a league asks about afterwards. So the row is written here, by the framework's service,
 rather than by the module's cog: a cog holds no database code, and a module writes only the tables it
-owns (`docs/design/architecture.md`, "The database").
+owns [ARC-DAT-001, ARC-DAT-008].
 
 **The row** has the same columns for every command, the old and new values as JSON with their keys
 sorted, and the time as a UTC ISO timestamp. Both writers encode so, a change nobody ran included,
@@ -12,8 +12,8 @@ so a reader querying the audit for a channel's history must not have to know whi
 the row. A value is handed as it stands, whatever JSON can encode (a dict, a word, an id, a
 list, None); one it cannot, such as a moment, is handed as the text it is to be read as.
 
-**The time is handed in** (architecture.md, "The time is always passed in"), keyword-only and
-with no default, so no caller can leave it to read the clock.
+**The time is handed in** [ARC-TIM-027], keyword-only and with no default, so no caller can
+leave it to read the clock.
 
 **Every row this service writes is written on the connection of the change it records**, by
 `record_change_on`: the row joins the caller's transaction and is not committed here, so a fault

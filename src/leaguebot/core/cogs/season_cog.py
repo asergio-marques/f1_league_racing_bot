@@ -144,8 +144,8 @@ class SeasonCog(commands.Cog):
         """Whether the league conveys its calendar, and its lineup, as pictures: the gates the
         review draws by, read once for the whole review. Both gates are stated exceptions of
         their own (`ImageDrawing.calendar_wanted`, `ImageDrawing.lineup_wanted`;
-        architecture.md, "A catch-all error handler"), so a fault in either already answers
-        False there and needs no catch-all here."""
+        [ARC-ERR-021]), so a fault in either already answers False there and needs no
+        catch-all here."""
         drawing = self.bot.image_drawing
         return await drawing.calendar_wanted(), await drawing.lineup_wanted()
 
@@ -230,7 +230,7 @@ class SeasonCog(commands.Cog):
 
         Counts in a core service and asks the drawing on the bot. A check that cannot run —
         its own count, or the drawing — lets the season through (`approval_checks.ask_drawing`'s stated
-        exception, architecture.md, "A catch-all error handler").
+        exception, [ARC-ERR-021]).
         """
         async def longest() -> Held | None:
             counts = await self.bot.season_service.capacity_counts(season_id)
@@ -265,8 +265,8 @@ class SeasonCog(commands.Cog):
 
         One check, as `_calendar_capacity_warning` is: a fault in the season's own counts or
         in asking the drawing drops the sheet, the standings and the check-in call together
-        and lets the review through (`approval_checks.ask_drawing`'s stated exception, architecture.md, "A
-        catch-all error handler").
+        and lets the review through (`approval_checks.ask_drawing`'s stated exception,
+        [ARC-ERR-021]).
         """
         async def counted() -> SeasonCapacityCounts:
             return await self.bot.season_service.capacity_counts(season_id)
@@ -332,9 +332,8 @@ class SeasonCog(commands.Cog):
         alone (`ImageDrawing.nationality_review_lines`), because the switch governs whatever
         the module's switch says; the section then holds nothing else.
 
-        A stated exception (architecture.md, "A catch-all error handler"): a review must never
-        fail because of this section, so a fault reading the configuration is stated as such
-        and the review goes on.
+        A stated exception [ARC-ERR-021]: a review must never fail because of this section, so
+        a fault reading the configuration is stated as such and the review goes on.
         """
         drawing = self.bot.image_drawing
         try:

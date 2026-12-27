@@ -1,14 +1,13 @@
 """The standing-post handler: the one place a standing post is posted, edited and deleted.
 
 A standing post is one the bot keeps up to date in place: a calendar, a team lineup, the hub
-panel, a weather forecast. It is one of the output handlers (`docs/design/architecture.md`, "Posting to Discord"),
-and the handler sends and nothing else: **the caller says whom the post may notify**
-(*mentions*, required, so that no standing post leaves it to the bot's default), `post_standing`
-gives back the id of the message for the caller to keep, `edit_standing` edits it in place, and
-`delete_standing` deletes the one a new post replaced, `delete_standings` several of one channel
-in one request. Whatever Discord raises reaches the
-caller unchanged, a `discord.NotFound` included, so that the change queue's own handling of a
-message already gone goes on as before; a caller that wants a reason of its own wraps the
+panel, a weather forecast. It is one of the output handlers [ARC-PST-001], and the handler sends and
+nothing else: **the caller says whom the post may notify** (*mentions*, required, so that no
+standing post leaves it to the bot's default), `post_standing` gives back the id of the message for
+the caller to keep, `edit_standing` edits it in place, and `delete_standing` deletes the one a new
+post replaced, `delete_standings` several of one channel in one request. Whatever Discord raises
+reaches the caller unchanged, a `discord.NotFound` included, so that the change queue's own handling
+of a message already gone goes on as before; a caller that wants a reason of its own wraps the
 failure in `StepFailedOnDiscord` itself.
 
 What the caller keeps is its own: the jobs that remember the new id and delete the old message

@@ -19,17 +19,17 @@ so a refusal there answers the member at once; the check is what stands between 
 while the confirmation waited on the queue and its commitment. It imports no module and no cog, and
 reaches a service only through what the builder hands it; `ctx.bot` is used for Discord alone.
 
-**The placements and the season's return to Ongoing are one job** (`apply`, architecture.md, "All
-or nothing in one step"): saved together or not at all, reading nothing but the connection it is
-handed, so a fault leaves the season in Ongoing, placements with nothing written and the queue
-stops at it to retry. The save hands every placement it commits to the `seats_committed` hook
-(`seat_commits`), inside it, writes the audit entries the modules hand back after its own and
-states their lines beneath the change's line. A retry judges the confirmation again before it saves (`judge`), the setup
-being open meanwhile. **Everything else follows the save as a job of its own** and stops the queue
-where Discord refuses it: each new driver's roles (`grant_roles`, a member Discord reports absent
-being passed over, one it cannot fetch for any other reason stopping the queue), each division's
-lineup (`post_lineup`), the notice to the review's channel where the member's reply can no longer
-be updated, and the one line that records the confirmation and what a league admin discarded.
+**The placements and the season's return to Ongoing are one job** (`apply`) [ARC-CHG-008]: saved
+together or not at all, reading nothing but the connection it is handed, so a fault leaves the
+season in Ongoing, placements with nothing written and the queue stops at it to retry. The save
+hands every placement it commits to the `seats_committed` hook (`seat_commits`), inside it, writes
+the audit entries the modules hand back after its own and states their lines beneath the change's
+line. A retry judges the confirmation again before it saves (`judge`), the setup being open
+meanwhile. **Everything else follows the save as a job of its own** and stops the queue where
+Discord refuses it: each new driver's roles (`grant_roles`, a member Discord reports absent being
+passed over, one it cannot fetch for any other reason stopping the queue), each division's lineup
+(`post_lineup`), the notice to the review's channel where the member's reply can no longer be
+updated, and the one line that records the confirmation and what a league admin discarded.
 
 **No job is undiscardable.** A discarded `apply` leaves the season in Ongoing, placements, and the
 manager confirms again; the wind-down and `/season complete` still move a finished season on. Roles
