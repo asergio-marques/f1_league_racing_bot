@@ -997,6 +997,58 @@
   - [COR-RND-046] Mystery: a qualifying and a race, for which results are given as for a normal round.
 - [COR-RND-047] A mystery round has no sessions as far as the weather goes. What it receives in place of a forecast is the weather specification's [WTH-MYS-001].
 
+## Amending a round
+- [COR-AMD-001] "round amend" shall change a round's track, its moment, its format, or several of them at once. It is a league manager's.
+- [COR-AMD-002] An amendment shall be judged and carried out as one change. Where any rule refuses any part of it none of it shall happen, the round stands exactly as it did, and the member shall be told so, with every rule it broke.
+- [COR-AMD-003] Every rule shall read the round as it will stand once amended: its new moment where one is given, its present one otherwise.
+- [COR-AMD-004] One asking only for the values the round already holds shall change nothing, offer no confirmation, and be recorded as changing nothing. A round that may not be amended is refused as such, whatever was asked.
+- [COR-AMD-005] One moving a round onto a moment another round of its division holds shall be refused, naming that round.
+- [COR-AMD-006] A mystery round's track shall not be amended unless its format is in the same change.
+
+### While the season is in Placements
+
+### Once placements have been confirmed
+- [COR-AMD-010] It shall ask first, in a private panel [COR-PAN-018] naming each change and what it costs: which forecasts will be withdrawn or will stand [WTH-AMD-018], and what becomes of the check-in call [ATT-CHG-014].
+- [COR-AMD-011] A round shall not be amended:
+  - [COR-AMD-012] once its results have been entered, since the drivers have reports and appeals to lodge against them;
+  - [COR-AMD-013] once it has been cancelled;
+  - [COR-AMD-014] while a cancellation of its division or of any round of it is waiting, being carried out or stopped, naming the job; nor
+  - [COR-AMD-015] while its season's end is in hand [COR-END-015].
+- [COR-AMD-016] A round may be moved to any moment still to come, and never to one already passed, whatever the modules.
+  - [COR-AMD-017] Moving a round further out is the league's remedy for a circuit or a format that must be corrected late.
+- [COR-AMD-018] Its track and its format shall not be amended once its moment has passed.
+- [COR-AMD-019] Nor while a forecast drawn upon them still stands [WTH-AMD-001].
+- [COR-AMD-020] One shall be refused too where its check-in would be left with no time to answer it [ATT-CHG-006].
+  - [COR-AMD-021] The check-in then stays as it is: settled, no answer changed, the reserves where they were placed.
+
+| The round | Its moment | Its track and its format |
+|---|---|---|
+| not run | to any moment still to come | while no forecast drawn upon them stands |
+| started, no results entered | to any moment still to come | only with its moment moved ahead in the same change |
+| results entered, final or cancelled | no | no |
+
+### How it is carried out
+- [COR-AMD-022] Its rules shall be judged again as it is confirmed and as it comes up to run. Where the answer has changed it shall be abandoned, the member invited to start again.
+- [COR-AMD-023] It shall be carried out on the change queue: the round's timed work removed; the round, its record and the renumbering of its division saved together; its timed work armed again against the round as it then stands; and then each post, a job of its own.
+  - [COR-AMD-024] It shall be audited, whatever the modules.
+  - [COR-AMD-025] Where the removal or the save is discarded nothing is amended, and the outcome shall say so. Where it was the save, the timed work is armed again as it stood.
+  - [COR-AMD-026] The arming may not be discarded [COR-QUE-068]. A round cancelled meanwhile, or whose results were entered, has nothing armed.
+- [COR-AMD-027] What a module's share of the timed work becomes is for its specification to say, and a module that is off has none. The round's start shall be armed whatever the modules, save as [COR-TST-039] has it.
+- [COR-AMD-028] One that goes through late shall catch up what fell due meanwhile, as a restart does: each module says what of its own is then given, posted late or given up [WTH-AMD-021, ATT-CHG-027]. A round still to be run whose moment has passed has its results submission opened at once, save under test mode.
+  - [COR-AMD-029] So it is where its save was discarded or refused and the round is armed again as it stood. A job of that catching up a league admin discards shall be named in the outcome.
+  - [COR-AMD-030] Each such job judges again, when it runs, whether it is still due.
+  - [COR-AMD-031] Unlike a restart, it posts a late check-in call under test mode too.
+- [COR-AMD-032] The division's calendar shall be posted again as the last of its posts [COR-CAL-006].
+
+### A round moved ahead after it started
+- [COR-AMD-033] Where a round is moved ahead after it started and before its results are in, its lineup shall be taken again as its new start comes, replacing the first. A driver seated in between may then be entered in its results, and one who lost their seat may not.
+  - [COR-AMD-034] Until then the first stands.
+  - [COR-AMD-035] A driver entered in a session already accepted keeps their place, under the team they held then, whatever has become of them since, and so does one of a session a restart has cleared.
+  - [COR-AMD-036] A session accepted before the new start and saved after it, its points configuration chosen late, keeps its drivers with the teams it was accepted with.
+  - [COR-AMD-037] A round whose results are in before its new start keeps the lineup it had.
+  - [COR-AMD-038] Taking it again posts nothing and leaves the submission channel as it is.
+  - [COR-AMD-039] Where the round's start is left to "test-mode advance" [COR-TST-039], it is taken only when the bot next restarts.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
