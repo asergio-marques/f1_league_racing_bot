@@ -2,11 +2,10 @@
 
 Normally the bot posts things as text. Turn the image module on and it posts pictures instead — calendars, lineups, results tables, forecasts — built from drawing files you supply.
 
-This guide is the **order to do things in**, from a fresh install to a season running on pictures. It sends you to the reference for the fine print:
+This guide is the **order to do things in**, from a fresh install to a season running on pictures. Every command is listed at the end, under [Commands](#commands), with its options. Two documents hold the detail for whoever draws the artwork:
 
-- **[Image Module](../../README.md#image-module)** in the main README — every command in full, and under **`/images template <kind>`**, the rules for the drawing files themselves.
 - **[resources/README.md](../../resources/README.md)** — what comes with the bot, and how it finds your artwork.
-- **[resources/defaults/templates/README.md](../../resources/defaults/templates/README.md)** — the sixteen drawing files, one by one.
+- **[resources/defaults/templates/README.md](../../resources/defaults/templates/README.md)** — the sixteen drawing files, one by one, and the rules for drawing your own.
 
 You do not need to read those first. Start here.
 
@@ -358,7 +357,7 @@ To use your own drawing file, put it in that folder and name it:
 
 **The bot checks the file before it accepts it.** If the name does not end in `.svg`, if the file is not in that folder, if it is damaged, or if it is missing something the picture needs, the command says no and keeps your old file. It tells you which of those it was. You cannot break things by naming the wrong file — the bot simply refuses it.
 
-Before you edit a drawing file, read the **`/images template <kind>`** section of the [main README](../../README.md#images-template-kind--name-the-svg-file-backing-each-image). That explains how the blanks are labelled so the bot can find them, and how a blank declares the room it has.
+Before you edit a drawing file, read [What a drawing file has to hold](../../resources/defaults/templates/README.md#what-a-drawing-file-has-to-hold). It explains how the blanks are labelled so that the bot can find them, and where each picture's blanks are listed.
 
 > **Changing the lettering is a drawing-file job.** There is no command for the font. Open the drawing,
 > find `font-family`, and change it. You can put it on a single blank, on a group of them, or on the
@@ -388,7 +387,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 
 > **Your calendar needs a cancellation overlay on every round.** When you cancel a round, the bot reposts the calendar with that round covered, so a calendar drawing must say what "covered" looks like. Give every round an element with the id `round_<x>_cancelled` — usually a group holding a panel the size of the round's card and a word across it. Put it **last** in the round's group so it lies over everything else, and keep it inside the round's own space, above its crop point. The bot leaves it on a cancelled round and removes it from every other, so leave it visible in your file. The calendar that comes with the bot draws an almost opaque panel with **CANCELLED** across it; copy that if you want a starting point. It is **required**: a calendar drawing missing it for any round is refused when you name it and at every review, so a calendar of your own made before this change needs one added before the bot will accept it again.
 
-> **A standings grid or an attendance sheet may veil a cancelled round's heading too.** Give a round's heading an element with the id `round_<z>_cancelled` — a group or a shape that covers the heading's number and flag — and the bot keeps it on a round that has been cancelled and removes it from every other; the number and flag are filled all the same. It is **optional**: a template without it draws a cancelled round as it draws one not yet raced, and is accepted. Where you draw it is checked as the calendar's is: **last** in the round's group so it lies on top, inside `round_<z>_group`, and big enough and near enough to cover the heading. A grid is cut across, so the overlay must be **left** of that round's `round_<z>_horizontal_crop_point`, not above it. The three drawings that come with the bot veil every round with a dark panel and a red cross. Whenever you cancel a round, a division or the season, the latest standings and attendance sheet are posted again with the cancellation drawn on them, as the README sets out.
+> **A standings grid or an attendance sheet may veil a cancelled round's heading too.** Give a round's heading an element with the id `round_<z>_cancelled` — a group or a shape that covers the heading's number and flag — and the bot keeps it on a round that has been cancelled and removes it from every other; the number and flag are filled all the same. It is **optional**: a template without it draws a cancelled round as it draws one not yet raced, and is accepted. Where you draw it is checked as the calendar's is: **last** in the round's group so it lies on top, inside `round_<z>_group`, and big enough and near enough to cover the heading. A grid is cut across, so the overlay must be **left** of that round's `round_<z>_horizontal_crop_point`, not above it. The three drawings that come with the bot veil every round with a dark panel and a red cross. Whenever you cancel a round, a division or the season, the latest standings and attendance sheet are posted again with the cancellation drawn on them.
 >
 > **Where you put it is checked too.** The bot never moves, resizes or restacks your overlay — it only keeps it or removes it — so it refuses a drawing whose overlay is drawn before the round's other fields (it would end up underneath them), sits outside `round_<x>_group`, falls at or below that round's crop point, or is too small or too far off to cover the round's fields. That last one is the mistake that catches people: copying round 1's overlay into every other round and forgetting to move it. The refusal names the round and what is wrong. An overlay drawn as freehand paths declares no box for the bot to measure, so only the first three are checked on one.
 
@@ -403,7 +402,7 @@ Before you edit a drawing file, read the **`/images template <kind>`** section o
 
 > **The blanks for one kind of picture all have to be the same shape as each other.** The shape itself is yours to pick — draw every flag blank on a drawing at 2:1 and the bot is content. What it refuses is a drawing where they disagree: twenty-three flag blanks at 2:1 and one square. It names the odd one out, what shape it is, and what shape the rest are. The reason is that you supply one file per country, and it goes into every flag blank there is — so if two blanks differ, that file does not fill one of them and no artwork of yours could put it right.
 >
-> Two things follow. **The bot does not compare one drawing against another**, so if you change a blank's shape, change it in every drawing that uses it — flags appear on fifteen of the sixteen. And **the bot's own stand-in pictures keep their original shape** (flags 3:2, the rest square), so after you re-shape a kind, anything you have not drawn yourself is drawn whole with its edge colour carried across the room left over, and the bot reports it among the notices of the graphic. The rule and the sizes are in [main README](../../README.md#image-module).
+> Two things follow. **The bot does not compare one drawing against another**, so if you change a blank's shape, change it in every drawing that uses it — flags appear on fifteen of the sixteen. And **the bot's own stand-in pictures keep their original shape** (flags 3:2, the rest square), so after you re-shape a kind, anything you have not drawn yourself is drawn whole with its edge colour carried across the room left over, and the bot reports it among the notices of the graphic. The sizes are in [Authoring your own assets](../../resources/README.md#authoring-your-own-assets).
 
 > **The weather drawings have a minimum.** Phases 2 and 3 each have two versions — one for sprint weekends, one for everything else — because a sprint weekend has more sessions to show. If a file does not have room for enough sessions, the bot refuses it straight away and tells you how many it needs. Having room to spare is fine; the extra is simply hidden.
 >
@@ -809,3 +808,65 @@ never trimmed and never ends in an ellipsis: a circuit shortened to "Autodromo E
 names no circuit, and you could not tell whether your data or your drawing was at fault. You are
 told instead — a field that had to drop below half the size the drawing asks for is named in the
 log channel, which is your cue to shorten the value or give the field more room.
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, with the module on, save where a row says otherwise. A preview needs a season to draw.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/images config toggle` | `aspect` | League manager | Switches one kind of output between a picture and text. Going back to text works while the module is off |
+| `/images config view` | — | League manager | Shows every setting and what is wrong with it, to you alone |
+| `/images config time-zone` | `zone` | League manager | Sets the time zone times are drawn in |
+| `/images config time-format` | `clock` | League manager | Chooses a 12-hour or a 24-hour clock |
+| `/images config date-format` | `style` | League manager | Chooses how dates are written |
+| `/images config fastest-lap-colour` | `colour` | League manager | Sets the colour of the fastest lap, as `#` and six characters |
+| `/images config nationality-toggle` | `enable` | League manager | Sets whether nationalities are accepted. Works while the module is off. Can be changed only until the season's configuration is confirmed |
+| `/images config per-tier-colour-toggle` | `enable` | League manager | Sets whether each division is drawn in its own colours |
+| `/images config per-tier-set-colour` | `division`, `slot`, `colour` | League manager | Sets one colour of one division |
+| `/images config per-tier-bulk-colour` | `division` | League manager | Opens a box to set several colours of one division, one `slot colour` to a line |
+| `/images config colour-xml-import` | `file` (optional) | League manager | Imports the colours of several divisions, from a file or a box |
+| `/images config template-directory` | `directory` | League manager | Sets the folder for the drawing files. Refused unless every drawing your switched-on outputs need is there and usable |
+| `/images config track-image-directory` | `directory` | League manager | Sets the folder for circuit maps |
+| `/images config team-image-directory` | `directory` | League manager | Sets the folder for team badges |
+| `/images config flag-directory` | `directory` | League manager | Sets the folder for country flags |
+| `/images config driver-image-directory` | `directory` | League manager | Sets the folder for driver photos |
+| `/images config marker-directory` | `directory` | League manager | Sets the folder for the arrows and marks of the standings and the attendance sheet |
+| `/images config weather-icon-directory` | `directory` | League manager | Sets the folder for weather symbols |
+| `/images config tyre-directory` | `directory` | League manager | Sets the folder for tyre compounds |
+| `/images config division-logo-directory` | `directory` | League manager | Sets the folder for division logos |
+| `/images template calendar` | `filename` | League manager | Names the drawing file for the calendar |
+| `/images template lineup` | `filename` | League manager | Names the drawing file for the lineup |
+| `/images template results-qualifying` | `filename` | League manager | Names the drawing file for the results of a qualifying session |
+| `/images template results-race` | `filename` | League manager | Names the drawing file for the results of a race |
+| `/images template standings-drivers` | `filename` | League manager | Names the drawing file for the drivers' standings |
+| `/images template standings-constructors` | `filename` | League manager | Names the drawing file for the constructors' standings |
+| `/images template attendance` | `filename` | League manager | Names the drawing file for the attendance sheet |
+| `/images template rsvp` | `filename` | League manager | Names the drawing file for the check-in call |
+| `/images template weather-p1` | `filename` | League manager | Names the drawing file for the first forecast |
+| `/images template weather-p2` | `filename` | League manager | Names the drawing file for the second forecast, except on a sprint weekend |
+| `/images template weather-p2-sprint` | `filename` | League manager | Names the drawing file for the second forecast of a sprint weekend |
+| `/images template weather-p3` | `filename` | League manager | Names the drawing file for the final forecast, except on a sprint weekend |
+| `/images template weather-p3-sprint` | `filename` | League manager | Names the drawing file for the final forecast of a sprint weekend |
+| `/images template weather-mystery` | `filename` | League manager | Names the drawing file for the notice of a mystery round |
+| `/images template verdicts` | `filename` | League manager | Names the drawing file for the verdicts |
+| `/images template verdict-banner` | `filename` | League manager | Names the drawing file for the header above a run of verdicts |
+| `/images use-pfp toggle` | — | League manager | Switches on or off taking driver photos from Discord |
+| `/images use-pfp prerender-toggle` | — | League manager | Switches on or off updating the photos a picture needs just before it is drawn. On to begin with |
+| `/images use-pfp daily-toggle` | — | League manager | Switches on or off updating every photo once a day, asking you for the time, in UTC |
+| `/images test calendar` | `division` | League manager | Previews a division's calendar, to you alone |
+| `/images test lineup` | `division` | League manager | Previews a division's lineup, to you alone |
+| `/images test results` | `division`, `round` | League manager | Previews a round's results, one picture for each session, to you alone |
+| `/images test standings` | `division`, `round` | League manager | Previews both championships at a round, to you alone |
+| `/images test attendance` | `division`, `round` | League manager | Previews the attendance sheet at a round, to you alone |
+| `/images test rsvp` | `division`, `round` | League manager | Previews a round's check-in call, to you alone |
+| `/images test weather-p1` | `division`, `round` | League manager | Previews a round's first forecast, to you alone |
+| `/images test weather-p2` | `division`, `round` | League manager | Previews a round's second forecast, to you alone |
+| `/images test weather-p3` | `division`, `round` | League manager | Previews a round's final forecast, to you alone |
+| `/images test weather-mystery` | `division`, `round` | League manager | Previews the notice of a mystery round, to you alone |
+| `/images test verdict` | `division`, `round` | League manager | Previews five verdicts, one of each kind, to you alone |
+| `/images test verdict-banner` | `division`, `round` | League manager | Previews a round's verdict header, to you alone |
+
+`/module enable images` and `/module disable images`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on-and-look-at-something).

@@ -31,6 +31,45 @@ and the footer's `verdict_kind` field: that field reads "Attendance Sanction" on
 A sanction's session line reads "Round". A template without `verdict_kind` draws without a footer
 naming the kind.
 
+## What a drawing file has to hold
+
+**The bot fills a blank by its `id`.** A text element with `id="division_name"` receives the
+division's name, and an image with `id="track_flag"` the flag. Each kind of picture has its own
+list of blanks, some mandatory and some optional, and the image specification holds every list, in
+a table under the picture's name: [calendar](../../../docs/wip-specs/image_module_specification.md#calendar-image-generation),
+[lineup](../../../docs/wip-specs/image_module_specification.md#lineup-image-generation),
+[results](../../../docs/wip-specs/image_module_specification.md#results-image-generation),
+[standings](../../../docs/wip-specs/image_module_specification.md#standings-image-generation),
+[attendance sheet](../../../docs/wip-specs/image_module_specification.md#attendance-image-generation),
+[check-in call](../../../docs/wip-specs/image_module_specification.md#check-in-image-generation),
+[forecasts](../../../docs/wip-specs/image_module_specification.md#weather-image-generation),
+[verdicts](../../../docs/wip-specs/image_module_specification.md#verdicts-image-generation) and
+[verdict banner](../../../docs/wip-specs/image_module_specification.md#verdict-banner-image-generation).
+A file missing a mandatory blank, or holding one that belongs to another picture, is refused, and
+`/images template …` names the blank. A misspelt optional blank is not reported: it stays as you drew it.
+
+- **Everything else is yours.** Layers, backgrounds and names of your own are left alone, so build
+  the file however suits you. The one thing checked is a linked picture, whose file must exist
+  inside the bot's own folder.
+- **What repeats is numbered from 1, with no gaps:** `row_1_position`, `row_2_position`;
+  `team_1_name`, `team_1_driver_1_name`. The bot counts them in your file. Draw as many as your
+  largest division needs: a surplus one is removed, and one too few is refused, naming who would
+  have been left out.
+- **Wrap a blank and its label in a group**, `row_<x>_group` or `race_name_group`, and the label
+  leaves the picture with the blank whenever there is nothing to put in it. Leave nothing outside
+  the group of a row that you would mind seeing on a short table.
+- **The lineup numbers its teams by their place in the division**, alphabetical by full name, so one
+  file serves every division. Draw no `reserve_` blank at all and reserves are never shown.
+- **The two results files are not interchangeable.** Qualifying has `row_<x>_best_lap`,
+  `row_<x>_gap` and an optional `row_<x>_tyre`; a race has `row_<x>_time`, `row_<x>_fastest_lap` and
+  `row_<x>_ingame_penalty`.
+- **The headings of the two sanction columns** go in `postrace_penalty_group` and
+  `appeal_penalty_group`, which are removed while that review is still open. Declare neither and the
+  headings always stand.
+- **A forecast file needs room for the longest round it serves:** four sessions in a sprint file and
+  two in the other and, for the final forecast, three weathers to a session in the sprint file and
+  four in the other.
+
 ## The banner is the heading of a card with nothing under it
 
 `verdict_banner_template.svg` is 1200 × 304 where every other file is 675 or taller, and that is
@@ -288,8 +327,8 @@ feature by deleting the slots from its template.
 
 ## The grid is 54 px per column
 
-Both files run their season grid from x=360 at a round pitch of 110 — two 54 px session columns
-and a 2 px gutter — which puts the canvas at 1728 wide.
+Both files run their season grid from x=460 at a round pitch of 110 — two 54 px session columns
+and a 2 px gutter — which puts the canvas at 1828 wide.
 
 The 54 is not arbitrary. A result cell may be asked to carry an outcome literal with another
 raised beside it, `DSQ` over `DSQ`, which measures about 46 px in the font the Raspberry Pi and
