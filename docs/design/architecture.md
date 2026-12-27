@@ -1101,8 +1101,7 @@ the sync's own jobs and stop the lane where Discord refuses them, for a league m
 league admin to Discard, since a sanction card lost is worse than a lane held; its check, its reads
 before the save, its save and the roles' job, which the sync's also ends on a fault, end on a fault
 as above. Such a change still declares the tables it writes, as every setting does. What a league
-sees of the exception is the core specification's [COR-QUE-042] and the README's account of a job
-that fails stopping its lane, not this file's.
+sees of the exception is the core specification's [COR-QUE-042, COR-QUE-046], not this file's.
 
 **`/bot init`** [ARC-CHG-025], a change type of its own, ends on a fault rather than stopping the
 lane, both in its one SAVE step (`Step.on_fault`) and in a check that raises as a member's `/bot
