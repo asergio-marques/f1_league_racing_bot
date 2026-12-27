@@ -1001,7 +1001,7 @@
 - [COR-RND-035] "round add-bulk" shall add many rounds to one division, from a list written one round to a line as "datetime, format, track", the moment read as [COR-RND-002] has it.
 - [COR-RND-036] "round add-xml" shall add rounds to several divisions, from a calendar written as XML.
   - [COR-RND-037] It holds one or more divisions, each carrying its name as an attribute and holding one or more rounds, each stating a datetime, a timezone, a format and a track. The rounds need not be in order.
-  - [COR-RND-038] The datetime shall be stated in the local time of the timezone beside it, named in the IANA form, and converted to UTC upon it.
+  - [COR-RND-038] The datetime shall be stated in the local time of the timezone beside it, named in the IANA form, and converted to UTC upon it. One that carries a zone or an offset of its own shall be refused.
 - [COR-RND-039] Both shall add to the rounds a division holds and never replace them.
 - [COR-RND-040] Both shall apply every rule that adding one round applies, and refuse the whole import where any round fails one, adding nothing.
   - [COR-RND-041] The faults of what was pasted are named first, all at once, and once there are none, those against the season, all at once. Each names its line or its division.
