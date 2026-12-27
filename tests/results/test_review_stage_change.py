@@ -69,6 +69,10 @@ APPEALS_PROMPT = 8902
 #: The earlier part of a prompt and of an appeals prompt each posted in two, the part carrying the
 #: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
+
+#: What #1117 has yet to change of a prompt redrawn, and of a question refused part-way.
+AFRESH = "#1117: a redraw needing more or fewer messages posts the whole prompt afresh"
+LEFT_UNTIL_RETRY = "#1117: the messages sent before a refused one stand until the next try"
 #: The earlier part of an approval question posted in two, the part carrying the buttons being
 #: `APPROVAL` (#722).
 EARLIER_APPROVAL_PART = 8891
@@ -213,9 +217,9 @@ async def _in_two_parts(league: ReviewLeague, state: Any, *, appeals: bool = Fal
 
 async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list[int]:
     """The parts the channel's row now names for round 3's prompt (or appeals prompt), having
-    checked that the redrawn prompt, short enough for one message, stands as one, posted or edited
-    by the redraw, that the buttons' id is it, and that no part of the prompt as it stood before
-    the redraw is left standing beside it. Returns the parts."""
+    checked that the redrawn prompt, short enough for one message, stands as one, the first of
+    the two it stood in, edited by the redraw with nothing posted, that the buttons' id is it, and
+    that the other is not left standing beside it. Returns the parts."""
     column = "appeals_prompt_message_ids" if appeals else "prompt_message_ids"
     old = [EARLIER_APPEALS_PART, APPEALS_PROMPT] if appeals else [EARLIER_PROMPT_PART, PROMPT]
     async with get_connection(league.db_path) as db:
@@ -226,10 +230,9 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
         )).fetchone()
     parts = json.loads(row["parts"])
     standing = league.channel(SUBMISSION_CHANNEL).messages
-    assert len(parts) == 1 and parts[0] in standing
-    events = league.events
-    assert ("edit", SUBMISSION_CHANNEL, parts[0]) in events or (
-        "send", SUBMISSION_CHANNEL, parts[0]) in events
+    assert parts == old[:1] and parts[0] in standing
+    assert ("edit", SUBMISSION_CHANNEL, parts[0]) in league.events
+    assert league.sent_to(SUBMISSION_CHANNEL) == []
     assert row["buttons"] == parts[-1]
     assert [part for part in old if part in standing and part not in parts] == []
     return parts
@@ -237,7 +240,7 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts"),
+    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=AFRESH), id="two-parts"),
 ])
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
@@ -246,9 +249,9 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     it is under way, and nothing is redrawn yet; the staging is a change on round 3's lane. When
     the queue runs it, the prompt is redrawn with the penalty's Remove button, notifying nobody,
     and his answer is updated with what was staged. Where the prompt stood in two parts (#722),
-    the redrawn prompt, short enough for one, is posted afresh and stands whole: no part of the
-    old prompt is left standing beside it, the row names every part it now has, and the buttons
-    sit on its last. The old prompt's two parts are taken down by one job carrying both (#637)."""
+    the redrawn prompt, short enough for one, is written into the first of them, which takes the
+    buttons and is the one part the row now names; nothing is posted. The second part, no longer
+    needed, is taken down by a job of its own."""
     league = await review_league(tmp_path)
     state = _state(league)
     if split:
@@ -272,7 +275,7 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
         assert "Remove #1" in _labels(league, parts[-1])
         superseded = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
                       if row["change_id"] == change["id"] and row["name"] == "delete_superseded"]
-        assert [job["message_ids"] for job in superseded] == [[EARLIER_PROMPT_PART, PROMPT]]
+        assert [job["message_ids"] for job in superseded] == [[PROMPT]]
         return
     assert _edited(league, PROMPT)
     assert "Remove #1" in _labels(league, PROMPT)
@@ -381,38 +384,50 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     assert "Remove #2" not in labels
 
 
-async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(tmp_path):
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, id="taken down at once"),
+    pytest.param(True, id="Discord will not delete it"),
+])
+@pytest.mark.xfail(strict=True, reason=AFRESH)
+async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(
+    tmp_path, undeletable,
+):
     """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Liam, and
-    attendance warns of forty drivers, so the redrawn prompt needs several messages and is posted
-    afresh (#722). Discord takes the earlier parts and refuses the last, which carries the buttons:
-    round 3's lane stops at the redraw, and the old prompt still stands, its row naming it alone.
-    Retried, the redraw takes down the parts its first try posted and posts the prompt whole, its
-    buttons on its last part and the row naming every part; the old prompt is then deleted."""
+    attendance warns of forty drivers, so the redrawn prompt needs several messages (#722): the
+    extra ones are posted first. Discord takes the earlier of them and refuses the last, which
+    carries the buttons: round 3's lane stops at the redraw, and the prompt still stands as it was,
+    its buttons on it and its row naming it alone. What was sent of the extra ones is taken down at
+    once or, where Discord will not delete it, by the retry before it posts. Retried, the redraw
+    edits the prompt where it stands and posts the extra messages: the prompt stands whole once,
+    8900 its first part, its buttons on its last alone and the row naming every part."""
     league = await review_league(tmp_path)
     state = _state(league)
     state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
     submission = league.channel(SUBMISSION_CHANNEL)
-    standing = set(submission.messages)
+    others = set(submission.messages) - {PROMPT}
     submission.fail_when = _refuses_the_buttons_once("PenaltyReviewView")
+    if undeletable:
+        submission.message_delete_fails = http_error(text="Discord is down")
 
     await _add_penalty(state, _alex(league))
     await run_queue(league.bot)
 
     stopped = await stopped_job(league.db_path, LANE)
     assert stopped is not None and stopped["name"] == "redraw"
-    first_try = sorted(set(submission.messages) - standing)
-    assert first_try, "the first try posted no part before its last was refused"
-    assert PROMPT in submission.messages
-    assert "Remove #1" not in _labels(league, PROMPT)
+    first_try = league.sent_to(SUBMISSION_CHANNEL)
+    assert first_try, "the first try posted no extra message before its last was refused"
+    assert set(submission.messages) - others == {PROMPT, *(first_try if undeletable else [])}
+    assert not _edited(league, PROMPT)
     assert await _prompt_row(league.db_path) in ((PROMPT, []), (PROMPT, [PROMPT]))
 
+    submission.message_delete_fails = None
     await retry_job(league.bot, lane=LANE)
 
     assert await stopped_job(league.db_path) is None
     assert [part for part in first_try if part in submission.messages] == []
-    assert PROMPT not in submission.messages
-    parts = sorted(set(submission.messages) - standing)
-    assert len(parts) > 1
+    parts = sorted(set(submission.messages) - others)
+    assert parts[0] == PROMPT and len(parts) > 1
+    assert _edited(league, PROMPT)
     assert [submission.messages[part].view is not None for part in parts] == (
         [False] * (len(parts) - 1) + [True]
     )
@@ -420,29 +435,35 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
     assert await _prompt_row(league.db_path) == (parts[-1], parts)
 
 
-@pytest.mark.parametrize("afresh", [
-    pytest.param(True, id="posted-afresh"),
-    pytest.param(False, id="edited-in-place"),
+@pytest.mark.parametrize("needs", [
+    pytest.param("more", marks=pytest.mark.xfail(strict=True, reason=AFRESH),
+                 id="more messages"),
+    pytest.param("as many", id="as many messages"),
+    pytest.param("fewer", marks=pytest.mark.xfail(strict=True, reason=AFRESH),
+                 id="fewer messages"),
 ])
 async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded(  # noqa: E501
-    tmp_path, afresh,
+    tmp_path, needs,
 ):
-    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Liam. Where
-    attendance warns of forty drivers, the redrawn prompt needs several messages and is posted
-    afresh (#722); otherwise it is edited in place. The redraw reaches Discord, but saving which
-    messages the prompt now stands in fails once, as a fault of the database would, and round 3's
-    lane stops at the redraw. Retried, the redraw keeps the prompt it drew: posted afresh, its parts
-    still stand and no further copy is posted, its buttons on its last part, the row names every
-    part, and the old prompt is deleted; edited in place, the prompt stands as it was drawn and
-    the retry deletes nothing."""
+    """Alex adds a penalty for Liam in round 3's review. The prompt stands as one message (8900)
+    and attendance warns of forty drivers, so the redrawn prompt needs more (#722); or it stands
+    as one and still needs one; or it stands in two (8890 and 8900) and needs one. The redraw
+    reaches Discord, but saving which messages the prompt now stands in fails once, as a fault of
+    the database would, and round 3's lane stops at the redraw. Retried, the redraw keeps the
+    prompt it drew, with no further copy posted: the message it first stood in is its first, its
+    buttons are on its last alone and the row names every part. Only a message the prompt no
+    longer needs is deleted: 8900 where it stood in two, none otherwise."""
     import dataclasses
 
     from leaguebot.results.services.review.review_stage_change import REDRAW
 
     league = await review_league(tmp_path)
     state = _state(league)
-    if afresh:
+    if needs == "more":
         state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    if needs == "fewer":
+        await _in_two_parts(league, state)
+    first = EARLIER_PROMPT_PART if needs == "fewer" else PROMPT
     submission = league.channel(SUBMISSION_CHANNEL)
     standing = set(submission.messages)
     queue = league.bot.change_queue
@@ -467,28 +488,22 @@ async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prom
 
     stopped = await stopped_job(league.db_path, LANE)
     assert stopped is not None and stopped["name"] == "redraw"
-    drawn = sorted(set(submission.messages) - standing)
-    assert bool(drawn) is afresh
+    extra = sorted(set(submission.messages) - standing)
+    assert bool(extra) is (needs == "more")
     assert league.deleted_in(SUBMISSION_CHANNEL) == []
 
     await retry_job(league.bot, lane=LANE)
 
     assert await stopped_job(league.db_path) is None
-    if not afresh:
-        assert league.deleted_in(SUBMISSION_CHANNEL) == []
-        assert set(submission.messages) == standing
-        assert "Remove #1" in _labels(league, PROMPT)
-        assert (await _prompt_row(league.db_path))[0] == PROMPT
-        return
-    assert sorted(set(submission.messages) - standing) == drawn
-    assert len(drawn) > 1
-    assert [submission.messages[part].view is not None for part in drawn] == (
-        [False] * (len(drawn) - 1) + [True]
+    superseded = [PROMPT] if needs == "fewer" else []
+    assert league.deleted_in(SUBMISSION_CHANNEL) == superseded
+    assert set(submission.messages) == (standing | set(extra)) - set(superseded)
+    parts = [first, *extra]
+    assert [submission.messages[part].view is not None for part in parts] == (
+        [False] * (len(parts) - 1) + [True]
     )
-    assert "Remove #1" in _labels(league, drawn[-1])
-    assert await _prompt_row(league.db_path) == (drawn[-1], drawn)
-    assert league.deleted_in(SUBMISSION_CHANNEL) == [PROMPT]
-    assert PROMPT not in submission.messages
+    assert "Remove #1" in _labels(league, parts[-1])
+    assert await _prompt_row(league.db_path) == (parts[-1], parts)
 
 
 async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_clears(tmp_path):
@@ -621,7 +636,8 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="appeals-prompt-in-two-parts"),
+    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=AFRESH),
+                 id="appeals-prompt-in-two-parts"),
 ])
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Marco (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
@@ -629,8 +645,8 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
     Remove Pardon button when it runs. In a second league whose round 3 awaits its appeal
     verdicts, Alex adds a correction for Liam: it too is a staging change on the round's lane,
     and the appeals prompt is redrawn when it runs, notifying nobody. Where the appeals prompt
-    stood in two parts (#722), the redrawn one stands whole: no part of the old one is left
-    standing beside it, the row names every part it now has, and the buttons sit on its last."""
+    stood in two parts (#722), the redrawn one is written into the first of them, which takes the
+    buttons and is the one part the row now names; nothing is posted and the second is deleted."""
     from leaguebot.results.services.review.penalty_review_views import AddPardonModal
 
     league = await review_league(tmp_path, attendance=True)
@@ -827,13 +843,21 @@ async def test_a_refused_approval_message_stops_the_queue(tmp_path):
     assert await _approval_row(league.db_path) is not None
 
 
-async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry(tmp_path):
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, marks=pytest.mark.xfail(strict=True, reason=LEFT_UNTIL_RETRY),
+                 id="taken down at once"),
+    pytest.param(True, id="Discord will not delete them"),
+])
+async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry(
+    tmp_path, undeletable,
+):
     """Nothing is staged in round 3's review when Alex presses No Penalties / Confirm, and
     attendance warns of forty drivers, so the approval question needs several messages (#722).
     Discord takes the earlier parts and refuses the last, which carries the buttons: round 3's
-    lane stops at the post, the earlier parts standing and no id saved. Retried, the job takes
-    down every part its first try posted before posting the question again, so one whole question
-    stands, its buttons on its last part, whose id the row keeps with every part's."""
+    lane stops at the post with no id saved. The earlier parts are taken down at once or, where
+    Discord will not delete them, by the retry before it posts. Retried, the job posts the whole
+    question again, so one whole question stands, its buttons on its last part, whose id the row
+    keeps with every part's."""
     from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
 
     league = await review_league(tmp_path)
@@ -842,6 +866,8 @@ async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry
     submission = league.channel(SUBMISSION_CHANNEL)
     before = set(submission.messages)
     submission.fail_when = _refuses_the_buttons_once("ApprovalView")
+    if undeletable:
+        submission.message_delete_fails = http_error(text="Discord is down")
 
     await _press(PenaltyReviewView(state), "No Penalties / Confirm",
                  _alex(league, message=PROMPT))
@@ -849,10 +875,12 @@ async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry
 
     stopped = await stopped_job(league.db_path, LANE)
     assert stopped is not None and stopped["name"] == "post_approval"
-    first_try = sorted(set(submission.messages) - before)
+    first_try = league.sent_to(SUBMISSION_CHANNEL)
     assert first_try, "the first try posted no part before its last was refused"
+    assert set(submission.messages) - before == (set(first_try) if undeletable else set())
     assert await _approval_row(league.db_path) is None
 
+    submission.message_delete_fails = None
     await retry_job(league.bot, lane=LANE)
 
     assert await stopped_job(league.db_path) is None
