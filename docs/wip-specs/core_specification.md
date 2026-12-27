@@ -100,6 +100,7 @@
 - [COR-WHO-032] A button the bot offers a driver in their own channel shall ask no role, and shall answer that driver alone. The buttons offered there to a league manager ask the manager's tier.
 - [COR-WHO-033] A button of the hub's panel shall ask nothing. Whoever can see the hub may press it.
 - [COR-WHO-034] A channel the bot opens to the manager role shall be opened to the league admin role on the same terms.
+- [COR-WHO-035] Nobody, a league admin included, shall decide on their own signup [SGN-REV-004], nor give themselves a sanction, a correction, a finding of no further action or an attendance pardon [RES-REV-004]. Nothing else is barred to a member for acting upon themselves.
 
 ## The league's roles
 - [COR-ROL-001] Two roles shall describe a member's standing in the league, whichever modules are on:
@@ -1104,6 +1105,7 @@
 #### A division or a season cancelled
 - [COR-CAN-031] The forecasts and the check-in calls standing in each division told shall be taken down with it, those of a round already raced included, without waiting for the day after [WTH-CAN-015, ATT-CAN-022].
   - [COR-CAN-032] A call left standing because a league admin discarded its take-down when its own round was cancelled is not taken down again.
+  - [COR-CAN-037] The check-in and forecast notices still standing of a round called off or not held earlier are taken down with them [ATT-CAN-042, WTH-CAN-018]. The notice of the division or the season stays.
 - [COR-CAN-033] A season is announced before its roles are taken and before it is recorded cancelled, the division's role being mentioned.
 
 #### What is posted again
@@ -1120,7 +1122,7 @@
 - [COR-REA-004] What each round owes shall be judged as it runs:
   - [COR-REA-005] one still to be run or awaiting its results owes all its timed work;
   - [COR-REA-006] one raced, or that ended cancelled because every session was entered as not held, owes its clean-ups of the day after alone; and
-  - [COR-REA-007] one called off owes nothing.
+  - [COR-REA-007] one called off owes its notices not yet given, on the terms of [COR-CAN-026], and the clean-up that takes its notices down.
 - [COR-REA-008] It shall be carried out on the change queue, each round by a job of its own, its standing timers taken down first, so that none is left and none runs twice. It catches up what fell due meanwhile as an amended round's arming does [COR-AMD-029], and repeats nothing already done.
 - [COR-REA-009] It shall be answered once, naming the rounds being armed and those with nothing left. The log channel is told the same, and then once as each round is armed, naming the member, the round and what was armed. Nothing is audited, no configuration being changed.
 - [COR-REA-010] A round that owes nothing by the time it runs shall be dropped. So shall one whose season has ended, the log channel being told.

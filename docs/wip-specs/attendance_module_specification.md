@@ -411,7 +411,7 @@
 - [ATT-CAN-004] The notice of a division or a season shall mention the division's role and notify it. It is the one notification such a cancellation carries.
 - [ATT-CAN-005] The notice of a round shall be posted silently, mentioning nobody.
 - [ATT-CAN-006] A notice Discord refuses, or whose channel is set but no longer on the server, shall stop the change queue until it is retried or discarded.
-- [ATT-CAN-007] The notice of a round shall be deleted 24 hours after the round's scheduled start, as its call would have been. The notice of a cancelled division or season shall stay.
+- [ATT-CAN-007] The notice of a round shall be deleted 24 hours after the round's scheduled start, as its call would have been, unless its division or season is cancelled first [ATT-CAN-042]. The notice of a cancelled division or season shall stay.
   - [ATT-CAN-008] Where the module or test mode is switched off, or a season ends under test mode, before then, it shall be deleted at once.
 
 ### A round called off
@@ -456,6 +456,7 @@
   - [ATT-CAN-039] nothing, the earlier sheet standing, under a division's or a season's cancellation and for an opening sheet.
 - [ATT-CAN-040] The deletion of an earlier sheet a league admin discards shall be named, to be deleted by hand.
 - [ATT-CAN-041] A part of the new sheet left standing shall be named with its channel and its messages, to be deleted by hand.
+- [ATT-CAN-042] Where a division or a season is cancelled, the notice still standing of a round of it called off or not held earlier shall be deleted at once, with the calls [ATT-CAN-022], without waiting out its 24 hours.
 
 ## Attendance and points
 
