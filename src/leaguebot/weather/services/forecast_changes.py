@@ -1262,7 +1262,7 @@ def amendment_steps(
             channels = await forecast_channels_on(db, [division_id])
             division = await division_on(db, division_id)
             cursor = await db.execute(
-                "SELECT message_id, channel_id FROM forecast_messages "
+                "SELECT message_id, message_ids, channel_id FROM forecast_messages "
                 "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
                 (int(ctx.payload["round_id"]), division_id, INVALIDATION_NOTICE),
             )
@@ -1290,25 +1290,26 @@ def amendment_steps(
                 f"the channel <#{forecast_channel_id}> is no longer on the server"
             )
         try:
-            message_id = (await post_standing(
+            sent = await post_standing(
                 channel,
                 invalidation_message(
                     round_label(rnd.round_number, rnd.track_name),
                     ctx.step_payload.get("changed", []), follows, role_id,
                 ),
                 mentions=_role_mentions(role_id),
-            ))[-1]
+            )
         except discord.HTTPException as exc:
             raise StepFailedOnDiscord(
                 f"the message could not be posted to <#{forecast_channel_id}>: {exc}"
             ) from exc
         then = () if standing is None else standing_posts.replaced(
-            int(forecast_channel_id), int(standing["message_id"]), message_id,
+            int(forecast_channel_id),
+            json.loads(standing["message_ids"] or "[]") or int(standing["message_id"]), sent,
             what=_occasion(INVALIDATION_NOTICE), division_name=division.name,
             name=DELETE_FORECAST_PART, old_channel_id=standing["channel_id"],
         )
         return StepResult(
-            result={"new": message_id, "channel_id": int(forecast_channel_id)}, then=then,
+            result={"new": sent, "channel_id": int(forecast_channel_id)}, then=then,
         )
 
     async def record_invalidation(
@@ -1318,10 +1319,11 @@ def amendment_steps(
         nothing where no channel is set, none being posted."""
         if "new" not in result.result:
             return
+        sent = [int(each) for each in result.result["new"]]
         await forecast_cleanup_service.store_forecast_message_on(
             db, int(ctx.payload["round_id"]), int(ctx.payload["division_id"]),
-            INVALIDATION_NOTICE, int(result.result["new"]), now=now(),
-            channel_id=int(result.result["channel_id"]),
+            INVALIDATION_NOTICE, sent[-1], now=now(),
+            channel_id=int(result.result["channel_id"]), message_ids=sent,
         )
 
     async def phase_still_due(ctx: StepContext) -> bool:

@@ -775,9 +775,7 @@ async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is
 ])
 @pytest.mark.parametrize("notices", [
     pytest.param([8004], id="one message"),
-    pytest.param([8004, 8014], marks=pytest.mark.xfail(
-        strict=True, reason="#1117: only one message of a replaced notice is deleted",
-    ), id="two messages"),
+    pytest.param([8004, 8014], id="two messages"),
 ])
 async def test_a_round_amended_again_while_its_invalidation_notice_stands_replaces_the_notice(
     tmp_path, fields, changes, notices,
@@ -944,8 +942,6 @@ async def test_a_mystery_round_moved_with_a_leftover_invalidation_notice_is_told
                  id="replaced by a second notice"),
     pytest.param("replaced in two messages", "delete_forecast_part",
                  "deleting the earlier invalidation notice of **Pro**",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#1117: only one message of a replaced notice is named"),
                  id="in two messages, replaced by a second notice"),
     pytest.param("updated", "delete_forecast",
                  "deleting the invalidation notice of round 3 in **Pro**",

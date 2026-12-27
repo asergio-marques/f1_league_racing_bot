@@ -1012,10 +1012,7 @@ async def test_a_superseded_forecast_in_two_parts_is_deleted_whole(tmp_path):
 
 
 @pytest.mark.parametrize("undeletable", [
-    pytest.param(False, marks=pytest.mark.xfail(
-        strict=True,
-        reason="#1117: the messages sent before a refused one stand until the next try",
-    ), id="taken down at once"),
+    pytest.param(False, id="taken down at once"),
     pytest.param(True, id="Discord will not delete it"),
 ])
 async def test_a_forecast_failing_after_its_first_part_removes_it_before_its_next_try(

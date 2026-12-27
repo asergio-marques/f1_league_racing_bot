@@ -33,7 +33,6 @@ from leaguebot.framework.models.change import PlannedStep, StepFailedOnDiscord
 from leaguebot.framework.services.posting.standing_post_handler import delete_standing, post_standing
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.utils.messages import chunk_message
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -67,9 +66,9 @@ async def store_forecast_message_on(
     ``/weather channel`` has moved the division's forecasts elsewhere; a row without one is
     deleted from the division's channel as it stands.
 
-    A forecast too long for one message is posted in parts: *message_ids* is every part, in
-    order, and *message_id* the last, the one the next phase supersedes. Left out, the forecast
-    is the one message.
+    A forecast or notice too long for one message is posted as several: *message_ids* is every
+    one of them, in order, and *message_id* the last, the one the next phase supersedes. Left out,
+    it is the one message.
 
     Uses ``INSERT OR REPLACE`` so re-running a phase (e.g. after an amendment)
     transparently updates the stored ID without leaving stale rows.
@@ -315,18 +314,18 @@ async def post_phase_message(
     through once the post has been sent or has failed: only it draws one, so none is handed where
     there is no picture.
 
-    Both manners go through the standing-post handler (`post_standing`), the text divided by
-    `chunk_message` and one post for each part, the graphic as one.
+    Both manners go through the standing-post handler (`post_standing`), which posts a text too
+    long for one message as several [ARC-PST-020].
 
-    Returns the id of every message the occasion took, in order: a forecast too long for one
-    message is sent in parts, and every part is recorded and deleted with it. A part sent before a
-    later one is refused is kept on the exception, for the next try to remove.
+    Returns the id of every message the occasion took, in order: each is recorded and deleted with
+    the forecast. Where one is refused the handler takes down those already sent, and notes on
+    Discord's fault any it could not, for the next try to remove.
     """
     try:
         channel = await _forecast_channel(bot, channel_id)
-        if attachment is None:
-            return await _post_text_parts(channel, channel_id, text, mentions)
         try:
+            if attachment is None:
+                return await post_standing(channel, text, mentions=mentions)
             return await post_standing(
                 channel, attachment_text, file=attachment, mentions=mentions
             )
@@ -335,8 +334,9 @@ async def post_phase_message(
                 "post_phase_message: failed to post phase %s for division %s: %s",
                 phase_number, division_id, exc,
             )
+            what = "the forecast" if attachment is None else f"the Phase {phase_number} forecast"
             raise StepFailedOnDiscord(
-                f"the Phase {phase_number} forecast could not be posted to <#{channel_id}>: {exc}"
+                f"{what} could not be posted to <#{channel_id}>: {exc}"
             ) from exc
     finally:
         # One `finally` around both manners, discarding the graphic where there is one. Two of
@@ -374,28 +374,3 @@ async def _forecast_channel(bot: "LeagueBot", channel_id: int) -> discord.TextCh
         raise StepFailedOnDiscord(f"<#{channel_id}> is not a text channel")
     return channel
 
-
-async def _post_text_parts(
-    channel: discord.TextChannel, channel_id: int, text: str, mentions: discord.AllowedMentions
-) -> list[int]:
-    """Send *text* to *channel* in the parts `chunk_message` divides it into, each through the
-    standing-post handler, and give the ids sent, in order.
-
-    A part Discord refuses stops the post, raised from Discord's fault and keeping the ids already
-    sent (``new``, in ``channel_id``) for the next try to remove before it posts the forecast
-    afresh.
-    """
-    sent: list[int] = []
-    for part in chunk_message(text):
-        try:
-            sent.extend(await post_standing(channel, part, mentions=mentions))
-        except discord.HTTPException as exc:
-            log.error(
-                "post_phase_message: HTTP error posting to forecast channel id=%s: %s",
-                channel_id, exc,
-            )
-            raise StepFailedOnDiscord(
-                f"the forecast could not be posted to <#{channel_id}>: {exc}",
-                result={"new": sent, "channel_id": channel_id} if sent else None,
-            ) from exc
-    return sent

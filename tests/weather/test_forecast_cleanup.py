@@ -524,7 +524,6 @@ def _sending(
     return standing
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: weather divides a long forecast itself")
 async def test_a_text_forecast_goes_through_the_standing_post_handler_in_parts(
     tmp_path, monkeypatch
 ):
@@ -559,14 +558,8 @@ async def test_a_text_forecast_goes_through_the_standing_post_handler_in_parts(
 @pytest.mark.parametrize(
     "case",
     [
-        pytest.param("second-part-refused", marks=pytest.mark.xfail(
-            strict=True,
-            reason="#1117: the messages sent before a refused one stand until the next try",
-        )),
-        pytest.param("first-part-undeletable", marks=pytest.mark.xfail(
-            strict=True,
-            reason="#1117: a failed post does not note on its error what it left standing",
-        )),
+        "second-part-refused",
+        "first-part-undeletable",
         "channel-gone",
         "not-a-text-channel",
     ],

@@ -1788,9 +1788,6 @@ def _texts_divided_outside_the_handlers_among(nodes) -> Counter[tuple[str, str]]
     return +found
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: the season review, the reviews, signup, weather and results "
-                          "divide their own texts")
 def test_no_post_s_text_is_divided_outside_the_handlers():
     """A handler divides a text too long for one message, so nothing that posts divides its own:
     not with a divider of `utils/messages.py`, whether it posts the parts or hands them on, and
