@@ -21,6 +21,9 @@
 - [COR-CON-018] Module - An optional part of the bot, switched on by a league admin.
 - [COR-CON-019] League manager - A member holding the manager role, who runs the league through the bot.
 - [COR-CON-020] League admin - A member holding the league admin role, who governs the bot upon the server and may undo a league entire.
+- [COR-CON-021] Server owner - The owner of the Discord server, as Discord has it.
+- [COR-CON-022] Not held - Of a session, entered as `CANCELLED` in place of its results.
+- [COR-CON-023] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
 
 <!-- Below: the former text, until every section above is in place. -->
 
