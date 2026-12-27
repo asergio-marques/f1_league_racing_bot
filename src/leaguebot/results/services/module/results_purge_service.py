@@ -642,8 +642,8 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     """Delete the result rows of *round_ids* in foreign-key order on *db*, committing nothing.
     Returns (sessions, standings).
 
-    ``penalty_records`` and ``appeal_records`` go first, as every path that removes driver rows
-    removes or re-points their verdicts before them. Each points at a driver's row in
+    ``penalty_records`` and ``appeal_records`` go first, as on every path that removes driver
+    rows that may hold verdicts. Each points at a driver's row in
     ``race_session_results`` or ``qualifying_session_results``, and neither reference carries
     ``ON DELETE CASCADE``. ``PRAGMA foreign_keys`` is ON, so deleting a session's results while
     a verdict still points into them fails the whole transaction. The per-format tables

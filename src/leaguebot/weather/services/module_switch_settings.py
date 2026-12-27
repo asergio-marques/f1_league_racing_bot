@@ -17,7 +17,7 @@ use keeps weather off, refused. A check that cannot be made ends the switch-on o
 saved. The switch-on's save writes the flag and may clear a forecast channel in `divisions`.
 
 **The switch-off removes the season's weather jobs after the save, not before**
-[ARC-MOD-026]: the flag going down and its audit entry share one save, and only once that has run
+[ARC-TIM-014]: the flag going down and its audit entry share one save, and only once that has run
 does an `After` step call `cancel_all_weather`. Doing the jobs' removal after the flag rather than
 before is safe only because the flag is read by each weather change's check, which drops the job
 while it is off (core specification, "A disabled module shall produce nothing … a scheduled job";

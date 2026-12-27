@@ -1,8 +1,9 @@
 """Every rule of the specifications has one number of its own, and nothing cites a missing one.
 
 Issue #1129. The specifications number their rules, and so does the architecture (#1105). The rest
-of the repository cites them by number alone, thousands of times. A number given to two rules, or withdrawn with a citation left
-behind, sends a reader to the wrong rule or to none, and nothing else would notice.
+of the repository cites them by number alone, thousands of times. A number given to two rules, or
+withdrawn with a citation left behind, sends a reader to the wrong rule or to none, and nothing else
+would notice.
 
 What this cannot see is a withdrawn number given to another rule later, since a specification keeps
 no list of the numbers it withdrew: `CLAUDE.md`, "Specification rules", forbids it.

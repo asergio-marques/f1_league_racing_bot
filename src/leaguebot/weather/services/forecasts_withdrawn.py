@@ -20,7 +20,7 @@ channel it was posted in. The change's jobs are:
 A deletion Discord refuses stops the queue; a league admin's Discard names the forecast for
 deletion by hand (`forecast_kept`).
 
-**The steps run while weather is off, and that is deliberate** [ARC-MOD-013]: the change is the
+**The steps run while weather is off, and that is deliberate** [ARC-TIM-023]: the change is the
 switch-off's last act, telling the league that what weather leaves standing is void, so its note
 carries no weather-on guard (`still_due`), unlike the module's other posting jobs, and the
 deletions it takes from `cancellation_steps` never had one. What guards it instead is its check,

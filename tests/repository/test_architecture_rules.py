@@ -1,9 +1,9 @@
 """The rules of `docs/design/architecture.md`, checked against the source (#282).
 
 The architecture document sets rules that bind every module, each with a number. Each test below
-checks one of them and cites it, so a rule is kept by the build rather than by memory. Which code may *import* which is
-import-linter's job (`.importlinter`, run by `test_import_contracts.py`). These are the rules an
-import graph cannot see.
+checks one of them and cites it, so a rule is kept by the build rather than by memory. Which code
+may *import* which is import-linter's job (`.importlinter`, run by `test_import_contracts.py`).
+These are the rules an import graph cannot see.
 
 **Where today's code breaks a rule, the breach is listed here**, in the `KNOWN_...` table above
 its test, with the issue that will fix it. A test fails in two ways: when a breach appears that
@@ -3557,8 +3557,8 @@ def test_a_helper_of_the_utils_layer_is_held_to_a_helper_s_rules():
     "path", [ENTRY_POINT, "results/wiring.py"], ids=["the entry point", "a module's wiring"]
 )
 def test_a_module_s_wiring_keeps_the_entry_point_s_rules(path):
-    """A module's wiring is held to the rules the entry point is: it reads the bot as the builder
-    does, so its lookups of services and of the queue on the bot and its reads of the wall clock are
+    """A module's wiring is held to the rules the entry point is [ARC-LAY-021]: it reads the bot as
+    the builder does, so its lookups of services and of the queue on the bot and its reads of the wall clock are
     not counted, and it holds no database code, so its SQL is counted as code outside services."""
     assert _kind(path) not in ("services", "db")
     assert _service_lookups_among(_sample(_LOOKUP_SAMPLE, path)) == Counter()
