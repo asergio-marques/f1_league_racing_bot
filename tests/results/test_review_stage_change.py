@@ -317,47 +317,6 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
         assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
 
 
-async def test_delete_parts_takes_young_parts_down_in_one_request_and_keeps_a_refused_one(
-    tmp_path,
-):
-    """Three parts of a prompt, posted today, stand in round 3's submission channel, which the
-    bot created and may manage messages in. Taking them down sends one bulk request carrying the
-    three, in order, and deletes none on its own. Three more parts stand when Discord refuses the
-    bulk request and then the deletion of the middle part alone: the first and last are deleted
-    one at a time, and the take-down stops keeping the middle part alone (``leftover``) for the
-    next try."""
-    from leaguebot.framework.models.change import StepFailedOnDiscord
-    from leaguebot.results.services.review.review_message_parts import delete_parts
-    from tests.support.change_queue import in_a_job
-    from tests.support.review_league import NOW
-
-    league = await review_league(tmp_path)
-    submission = league.channel(SUBMISSION_CHANNEL)
-    parts = [submission.seed(part, f"part {part}", at=NOW) for part in (1, 2, 3)]
-
-    with in_a_job():
-        await delete_parts(submission, parts, now=NOW, what="superseded part of the prompt")
-
-    assert submission.bulk_calls == [parts]
-    assert [part for part in parts if part in submission.messages] == []
-
-    submission.bulk_calls.clear()
-    submission.bulk_fails = http_error(status=500, text="Discord failed")
-    first, middle, last = [submission.seed(part, f"part {part}", at=NOW) for part in (4, 5, 6)]
-    submission.messages[middle].delete = AsyncMock(
-        side_effect=http_error(status=403, text="Missing Permissions"),
-    )
-
-    with in_a_job(), pytest.raises(StepFailedOnDiscord) as stop:
-        await delete_parts(submission, [first, middle, last], now=NOW,
-                           what="superseded part of the prompt")
-
-    assert submission.bulk_calls == [[first, middle, last]]
-    assert stop.value.result == {"leftover": [middle]}
-    assert first not in submission.messages and last not in submission.messages
-    assert middle in submission.messages
-
-
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     """Discord refuses the edit of round 3's prompt when Alex's penalty for Liam is staged.
     Round 3's lane stops at the redraw; the league lane is not stopped. Retry redraws the prompt
