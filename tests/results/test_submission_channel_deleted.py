@@ -740,7 +740,6 @@ async def test_a_retry_after_the_submission_is_closed_clears_the_replacement_s_j
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("case, view", [
     pytest.param("penalty-prompt", PENALTY_VIEW, id="penalty-prompt"),
     pytest.param("appeals-prompt", APPEALS_VIEW, id="appeals-prompt"),
@@ -809,7 +808,6 @@ def _cancelled_by(league: ReviewLeague) -> list[str]:
     return [line for line in league.bot.log_channel.sent if "cancelled by" in line]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_resubmission_s_cancel_that_finds_its_channel_gone_has_it_replaced(tmp_path):
     """Alex cancels the resubmission of round 3, and channel 702 is gone, the bot having heard no
     deletion, before the review's prompt and the cancel's line are posted in it. No lane stops:

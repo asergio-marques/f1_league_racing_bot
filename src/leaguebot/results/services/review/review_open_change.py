@@ -55,10 +55,17 @@ choice is read from the actor, not the origin: the review asked for again is the
 for a member, and the member's conversation is still waiting on its prompt.
 
 **The check refuses a member and drops the bot.** A member's request is refused where the round
-cannot enter a review, its submission channel's row is closed or the channel is gone, or the
-round's reports are already being approved. The bot's request (a lapse, a failure, a restart) is
-no longer due in those cases and is dropped; only a channel missing or unusable stops the queue,
-with the check's reason, since the manager can set it right and press Retry.
+cannot enter a review, its submission channel's row is closed, or the round's reports are already
+being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
+and is dropped. Only a channel that stands and cannot be posted in stops the queue, with the
+check's reason, since the manager can set it right and press Retry.
+
+**A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
+heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
+go out as ever, the prompt's job completes with ``channel_deleted``, saving no message id, the
+cancel's line completes too, and `close` asks for `results.submission.replace_channel`
+(`channel_replacement`), which posts the review in a fresh channel. Gone is the channel's absence
+from the cached server.
 
 The payload is ``round_id``, ``label``, ``publish`` (whether the interim results go out),
 ``returning`` (``"cancelled"`` or ``"failed"`` for a resubmission's return, ``"restart"`` for
@@ -167,6 +174,7 @@ from leaguebot.results.services.standings.standings_service import (
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import (
     TAKE_DOWN_CHOICE,
+    channel_replacement_request,
     drop_choices_on,
     post_step,
     take_down_choice_step,
@@ -233,6 +241,15 @@ async def _guild_or_none(ctx: CheckContext) -> discord.Guild | None:
 
 
 _NO_SERVER = "The league's server is not in the cache."
+
+
+def _unusable(guild: discord.Guild, channel_id: int) -> str | None:
+    """Why the submission channel *channel_id* cannot be posted in, where it stands on the server;
+    None where it can be, or where it is gone, which is no bar to an opening."""
+    channel = guild.get_channel(channel_id)
+    if channel is None or as_text_channel(channel) is not None:
+        return None
+    return f"The submission channel <#{channel_id}> cannot be posted in. Set it right, then retry."
 
 
 def _discarded(result: dict[str, Any] | None) -> bool:
@@ -303,6 +320,11 @@ async def _post_review_prompt(
     if row is None or row["channel_id"] is None:
         raise LookupError(f"round {round_id} has no submission channel to post the prompt in")
     guild = await _league_guild(ctx.bot)
+    if guild.get_channel(int(row["channel_id"])) is None:
+        # Deleted with no deletion heard: nothing to post, and `close` asks for its replacement.
+        return StepResult(
+            result={"channel_deleted": True, "channel_id": int(row["channel_id"])}
+        )
     channel = _channel(guild, int(row["channel_id"]), "submission")
     # A try that posted the prompt and failed to save its id left the message standing.
     kept = parts_of(ctx.kept)
@@ -349,6 +371,14 @@ async def _record_prompt(
             if view.name in (POST_SESSION_RESULTS, POST_STANDINGS)
         )
         posted = bool(ctx.payload.get("publish", True)) and not discarded
+    if result.result.get("channel_deleted"):
+        # No prompt stands, but the tables do: the review asked for again posts none twice.
+        await db.execute(
+            "UPDATE round_submission_channels "
+            "SET results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
+            (int(posted), int(ctx.payload["round_id"])),
+        )
+        return
     await db.execute(
         "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
         "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
@@ -404,8 +434,36 @@ def _withdraw_approval_step(still_due: Callable[[StepContext], Awaitable[bool]] 
     )
 
 
+async def _replacement_owed(
+    db: aiosqlite.Connection, ctx: StepContext, job: str,
+) -> tuple[FollowOn, ...]:
+    """The request to replace the round's submission channel where *job*, a prompt's post, found
+    it deleted with no deletion heard [RES-REV-024]; empty otherwise."""
+    gone = next(
+        (
+            view.result for view in ctx.steps
+            if view.name == job and (view.result or {}).get("channel_deleted")
+        ),
+        None,
+    )
+    if gone is None:
+        return ()
+    round_id = int(ctx.payload["round_id"])
+    facts = await season_service.round_facts_on(db, round_id)
+    if facts is None:
+        return ()
+    return (channel_replacement_request(
+        round_id, int(gone["channel_id"]),
+        round_number=facts.round_number, division_name=facts.division_name,
+    ),)
+
+
 async def _post_cancel_line_job(ctx: StepContext) -> StepResult:
+    """Post the cancel's line, completing where the channel is gone, so that `close` is
+    reached."""
     guild = await _league_guild(ctx.bot)
+    if guild.get_channel(int(ctx.step_payload["channel_id"])) is None:
+        return StepResult(result={"gone": True})
     channel = _channel(guild, int(ctx.step_payload["channel_id"]), "submission")
     await send_cancelled_line(channel)
     return StepResult()
@@ -682,12 +740,9 @@ def review_open_change(
         guild = await _guild_or_none(ctx)
         if guild is None:
             return no(_NO_SERVER)
-        if as_text_channel(guild.get_channel(int(row["channel_id"]))) is None:
-            reason = (
-                f"The submission channel <#{row['channel_id']}> no longer exists or cannot be "
-                f"posted in. Set it right, then retry."
-            )
-            return Verdict.refuse(f"⚠️ {reason}", reason)
+        unusable = _unusable(guild, int(row["channel_id"]))
+        if unusable is not None:
+            return Verdict.refuse(f"⚠️ {unusable}", unusable)
         return Verdict.go()
 
     async def open_review(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -790,7 +845,10 @@ def review_open_change(
             left=None if open_lost else _not_done(ctx),
         )
         if not (open_lost or prompt_lost):
-            return StepResult(result={"closed": True}, lines=lines)
+            return StepResult(
+                result={"closed": True}, lines=lines,
+                follow_ons=await _replacement_owed(db, ctx, _POST_REVIEW_PROMPT),
+            )
 
         # A discarded `open` wrote nothing, so the return is carried on; so is a cancel whose
         # prompt was discarded, its line still owed until a prompt stands.
@@ -975,7 +1033,10 @@ def review_prompt_change(
             (int(ctx.payload["round_id"]),),
         )
         if not _appeals_prompt_discarded(ctx):
-            return StepResult(result={"closed": True})
+            return StepResult(
+                result={"closed": True},
+                follow_ons=await _replacement_owed(db, ctx, review_verdicts.POST_APPEALS_PROMPT),
+            )
         again = {
             "round_id": int(ctx.payload["round_id"]),
             "division_id": int(ctx.payload["division_id"]),
@@ -1007,7 +1068,10 @@ def review_prompt_change(
             ctx, number, division, open_lost=False, prompt_lost=prompt_lost, left=left,
         )
         if not prompt_lost:
-            return StepResult(result={"closed": True}, lines=lines)
+            return StepResult(
+                result={"closed": True}, lines=lines,
+                follow_ons=await _replacement_owed(db, ctx, _POST_REVIEW_PROMPT),
+            )
         return StepResult(
             result={"closed": True, "reopened": True},
             lines=lines,
@@ -1165,12 +1229,9 @@ def appeals_open_change(
         guild = await _guild_or_none(ctx)
         if guild is None:
             return _refusal(ctx, _NO_SERVER)
-        if as_text_channel(guild.get_channel(int(row["channel_id"]))) is None:
-            reason = (
-                f"The submission channel <#{row['channel_id']}> no longer exists or cannot be "
-                f"posted in. Set it right, then retry."
-            )
-            return Verdict.refuse(f"⚠️ {reason}", reason)
+        unusable = _unusable(guild, int(row["channel_id"]))
+        if unusable is not None:
+            return Verdict.refuse(f"⚠️ {unusable}", unusable)
         return Verdict.go()
 
     async def plan(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -1210,11 +1271,15 @@ def appeals_open_change(
             ))
         return StepResult(result={"planned": True}, then=tuple(then))
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+    async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Where the prompt's post was discarded, ask for it again: the stage stays open with no
-        prompt otherwise ("Discard reopens the review")."""
+        prompt otherwise ("Discard reopens the review"). Where it found the channel gone, ask for
+        the channel's replacement."""
         if not _appeals_prompt_discarded(ctx):
-            return StepResult(result={"closed": True})
+            return StepResult(
+                result={"closed": True},
+                follow_ons=await _replacement_owed(db, ctx, review_verdicts.POST_APPEALS_PROMPT),
+            )
         again = {
             "round_id": int(ctx.payload["round_id"]),
             "division_id": int(ctx.payload["division_id"]),

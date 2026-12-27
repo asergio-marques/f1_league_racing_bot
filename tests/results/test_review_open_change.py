@@ -1211,9 +1211,6 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert league.sent_to(STANDINGS_CHANNEL) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1023: an opening that finds its channel deleted does not have it replaced"
-)
 @pytest.mark.parametrize("by_bot", [
     pytest.param(False, id="a-member-s"), pytest.param(True, id="the-bot-s"),
 ])
