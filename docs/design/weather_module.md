@@ -302,8 +302,8 @@ results' and attendance's are, so that it asks which job a channel already does 
 the module that holds the answer. `channel_uses` asks weather's own switch, which is how the
 forecast channel yields while weather is off; the switch-on's save clears it, if taken, through the
 forecast channel's writer, audited as that setting's change. `core.md`, "Core's change types", and
-`architecture.md`, "How modules and core fit together", give the arrangement; core_specification.md,
-"Channels", the rules.
+`architecture.md`, "How modules and core fit together", give the arrangement; core_specification.md
+[COR-CHN-011], the rules.
 
 ### The withdrawal of the standing forecasts
 
@@ -434,8 +434,8 @@ Weather signs the kinds up with core's round jobs at build, each with the phase 
 numbers it by (1, 2, 3 and 8), from the map its test-mode steps hold (`ADVANCE_KINDS`), and refuses
 at build a set of kinds that is not the `WEATHER_JOB_KINDS` its switch-off cancels by, so that none
 of the three can drift. **All four are armed with no lateness limit** (`misfire_grace_time=None`),
-so a timer missed while the bot was down fires once it is back, as the core specification's "When
-the bot stops" requires, and the work's own check decides whether it is still due. Pinned by
+so a timer missed while the bot was down fires once it is back, as the core specification's
+[COR-RST-014] requires, and the work's own check decides whether it is still due. Pinned by
 `test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` and
 `test_a_past_dated_forecast_clean_up_armed_again_takes_down_once`.
 
@@ -450,7 +450,7 @@ of `forecast_recovery` handed the database's path and the change queue, in the o
 
 1. **missed phases** (`recover_missed_phases`): each phase whose horizon passed while the bot was
    down, for a round whose race is still ahead, is asked; a mystery round's notice included (weather
-   specification, "Recovery"; core specification, "When the bot stops");
+   specification, "Recovery"; core specification [COR-RST-012]);
 2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
    notice or invalidation notice whose clean-up fell due is asked to come down.
 
@@ -469,7 +469,7 @@ is read through core's reader of the active season's rounds, and the clean-ups f
 
 **A round that fails stops none of the others.** Once every round has been gone through, the
 failures are raised as one `RecoveryFailed` naming each round and its error, which the start-up
-sweep reports to the log channel in one line, as the core specification's "When the bot stops"
+sweep reports to the log channel in one line, as the core specification's [COR-FLT-012]
 requires. Weather owns its `RecoveryFailed`, as each module does its own (`architecture.md`, "The
 sweep is core's own steps, then each enabled module's turn"). The error carries `rounds_called`,
 each failed round named as core names it ("round 3 in **Pro**", or "a round no longer there" where
@@ -528,7 +528,7 @@ graphic that rides on a post: one around its drawing, and one around reading its
 (`ImageDrawing._weather_gate`, whose reason becomes the line's). The third, around reading the round
 to name the line of a switch that could not be read, is the place for naming something in a line,
 and leaves the line naming the phase, or the notice, alone. A line names the round, and its phase or
-the notice, as the image specification has it [WTH-PST-022],
+the notice, as the weather specification has it [WTH-PST-022],
 through `describe`. Weather hands the notice's picture as phase 0, so its line names the notice
 without the round being read. The post job puts the lines on its `StepResult`, so they reach the log
 channel in the save that records the post. The render is given no bot, so a render's notices come

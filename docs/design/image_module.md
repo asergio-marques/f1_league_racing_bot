@@ -291,7 +291,7 @@ step asks the hook for the jobs that post the standing pictures again and asks t
 core's own, rather than carrying them as steps of the setting, whose steps after the save end on a
 fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
-again.", as the image specification asks [COR-CAL-013]; a redraw
+again.", as the core specification asks [COR-CAL-013]; a redraw
 of check-in pictures alone adds nothing. Only a value that changes is planned.
 
 The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is
@@ -361,7 +361,7 @@ The handler, `run_daily_refresh` (`driver_portrait_service`), is signed up by th
 the queue's moment. It reads the module's switch as it fires and does nothing while the module is
 off; reads the configuration and does nothing unless portraits and daily updates are on; and judges
 from the moment it is handed, against `MISSED_AFTER`, whether the run was missed, and skips one that
-was ([IMG-POR-026]; core specification, "When the bot stops"). It then works through every driver
+was ([IMG-POR-026]; core specification [COR-RST-015]). It then works through every driver
 assigned in the active season, a placement not yet confirmed included (`active_season_driver_ids`),
 fetching for each one on the server whose portrait is stale or missing, with no time budget, since
 nothing waits on it.

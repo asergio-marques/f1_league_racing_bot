@@ -448,7 +448,8 @@ channel of weather and of signup, the constants it is named and set by, signup's
 once and read by `/signup open` for the part it needs to post). The channel hook is read as the
 switch-on runs and a module answers it only while it is on, so a channel it kept does not count
 against another setting while it is off, and the switch-on claims it again, clearing what another
-setting took meanwhile (core_specification.md, "Modules" and "Channels"). Signup's channel is the
+setting took meanwhile (core_specification.md [COR-MOD-015, COR-MOD-017] and [COR-CHN-010]).
+Signup's channel is the
 server's, not a division's, so its reader answers with no division.
 *Rejected:* an `After` step that undoes the switch-on, and the check in `check()`; the reasons are
 in `setting_change`'s docstring.
@@ -466,7 +467,7 @@ channel gone or lacking a permission refuses, and a channel it cannot read ends 
 fault with nothing saved. The image module's switch-on makes the same check of the outputs already
 on, since the configuration is kept while the module is off. An output left as text has no channel
 judged [IMG-MOD-035, IMG-SET-018], nor has a module that is off, a cancelled
-division or a finished season (core_specification.md, "Channels"). The check names no module, and
+division or a finished season (core_specification.md [COR-CHN-018]). The check names no module, and
 the image module calls it, never the hook.
 
 Where a module also put something on the server that its switch-off took off, its switch-on puts it
@@ -498,8 +499,8 @@ audit record, which is how some settings came to have none.
 
 Beside the stop notice's presses and a restore's swap at start-up (both below), three changes stay
 off the queue, each a stated exception. `/bot pack` is refused while any lane holds a job, save the
-queued note that its own confirmation panel is open (the core specification's "Packing the bot for
-another server"), so it cannot be a job itself, and it saves in one transaction, dropping that note
+queued note that its own confirmation panel is open (the core specification's [COR-PAK-003]), so it
+cannot be a job itself, and it saves in one transaction, dropping that note
 in it (`pack_service`'s docstring). The factory reset's wipe puts a freshly migrated
 database in place of the one the queue lives in (`wipe` in `factory_reset_service`); its clean-up of
 Discord is an exception of its own (see "Posting to Discord", and `clean_discord`'s docstring). The
@@ -553,8 +554,8 @@ would make the file's write wait on a record of it.
   starts, save a member's settings change or `/bot init`: a change type that gives
   `ChangeType.on_check_fault` has such a change ended in one save as a failure and the lane goes
   on (see "A job that fails stops its lane"), while a bot's change of the same type still stops
-  its lane. Meanwhile the log channel records what failed, as the core specification's "Setting
-  the bot up" has it do. This `steward_module.md` §4 designs for a cycle's close, made bot-wide.
+  its lane. Meanwhile the log channel records what failed, as the core specification's [COR-SRV-017]
+  has it do. This `steward_module.md` §4 designs for a cycle's close, made bot-wide.
 
   A check that must refuse a press while the same approval is already in hand reads the queue
   (`unfinished`, or `in_hand` where the refusal names the job it waits on), which give the changes
@@ -577,8 +578,8 @@ would make the file's write wait on a record of it.
   whole step back and stops its lane there [RES-REV-092].
 - **One change at a time to a lane.** The queue is divided into lanes: the *league lane* and a
   *conversation lane* for each channel the bot opens for a conversation, keyed by that channel
-  (`"channel:<id>"`). Which lane carries what is the core specification's ("How a change is
-  carried out"); a change type gives its lane from the payload (`ChangeType.lane`), so the same
+  (`"channel:<id>"`). Which lane carries what is the core specification's [COR-QUE-018, COR-QUE-019,
+  COR-QUE-020]; a change type gives its lane from the payload (`ChangeType.lane`), so the same
   request always lands on the same lane, and a follow-on takes its own kind's lane, not its
   asker's. A conversation lane writes only its conversation's own tables, held at run time (see
   "The database"): the sessions a round's submission collects are its own until its review opens,
@@ -606,7 +607,7 @@ would make the file's write wait on a record of it.
   specifications call the league lane "the queue" and a conversation lane "a conversation's lane".
 - **A conversation ends by the league's hand or its own, and its waiting turns are then dropped.**
   Which changes end a conversation, and the exception a round's cancellation makes for the pastes
-  waiting in its submission, are the core specification's ("How a change is carried out"). A change
+  waiting in its submission, are the core specification's [COR-QUE-024, COR-QUE-025]. A change
   that ends a conversation marks it ended in its own save and does nothing else to the lane. Each
   change of that lane is then found no longer due when its turn comes (`conversation_open`), and
   dropped with a line saying so; a closing change asked back by the league needs only its channel to
@@ -625,7 +626,7 @@ would make the file's write wait on a record of it.
   where they match and that change is still waiting to be taken up. The bot's own bookkeeping notes
   (`ChangeType.bookkeeping`, such as a confirmation's) are passed over in finding that change, so a
   note landing between two identical requests leaves them one request. A member's request is
-  refused, a bot's dropped (the core specification's "How a change is carried out" holds what a member is told, and
+  refused, a bot's dropped (the core specification's [COR-QUE-015] holds what a member is told, and
   when a request is queued again). A change of a kind that may be repeated, such as a repost, is
   never turned away as a repeat, since it reads what it posts when it runs. A change that can only
   be done once, such as approving a round's appeals, is refused by the checks once it has been done,
@@ -633,8 +634,8 @@ would make the file's write wait on a record of it.
   a change that must also be refused while the first is under way, or stopped, asks the queue
   (`unfinished` or `in_hand`) in its own check.
 - **Steps, each saved with its mark.** A change is made of steps, and each step is a job with a
-  number of its own, which every line about the job carries (the core specification's "How a
-  change is carried out" says it is never reused; the database issues the numbers, and a
+  number of its own, which every line about the job carries (the core specification's [COR-QUE-002]
+  says it is never reused; the database issues the numbers, and a
   restore and a factory reset, which put another database in place of the live one, write the
   live one's highest number into it first). A member's request is
   acknowledged once, though it is made of jobs that run one after another. The worker opens each saving
@@ -645,7 +646,7 @@ would make the file's write wait on a record of it.
 
   *Rejected:* starting a cut-off change again from the top.
 - **A restored state brings back no queue.** Restoring a saved state (the core specification's
-  "Saving a state and returning to it") empties the queue that comes back with it, so a change under
+  [COR-SAV-023]) empties the queue that comes back with it, so a change under
   way when the state was saved is not resumed. A restore waiting for its restart is the other side
   of it: the swap replaces whatever the bot did after the staging, so the bot stands still from
   before the staging copies anything until the restart, the scheduler held and the queue taking
@@ -677,7 +678,7 @@ would make the file's write wait on a record of it.
 
   **A part that keeps a message's id answers `held_messages_read` with it**, whatever its switch
   and in any season, so that the test-mode purge leaves the post (the core specification's
-  "Clearing the bot's posts"). A guard test holds every column whose name records a message id to
+  [COR-PRG-003]). A guard test holds every column whose name records a message id to
   a reader (`test_every_column_that_records_a_message_is_held_from_the_purge`), so a module that
   adds one, stewarding included, answers for it or fails the suite.
 
@@ -727,7 +728,7 @@ mode has changed, posting the signup information in the new signup channel where
 or carrying the closed notice to it where signups are closed) is work nothing later depends on. The
 redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
 and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
-and the image specification's [COR-CAL-012, ATT-CAL-071]. Work the save waits
+and the core and attendance specifications' [COR-CAL-012, ATT-CAL-071]. Work the save waits
 on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
@@ -742,7 +743,7 @@ done with what `on_fault` returns, in a save of its own with its lines, and the 
 its next step or finishes. A change type may likewise give `ChangeType.on_check_fault` for a check
 that raises as a **member's** change starts: the change is ended as REFUSED in one save, with the
 failure line in place of a refusal's, and the reply it returns. What the member is told and what the
-log channel records of either is the core specification's "How a change is carried out"; the full
+log channel records of either is the core specification's [COR-QUE-041, COR-QUE-042]; the full
 detail goes to the host's log. A step that is `undiscardable` may not carry `on_fault`, since it is
 a step a stop must hold. `framework/services/queue/setting_change.py` builds both callbacks for
 every settings command once. *Rejected:* a step that catches its own fault, which would leave its
@@ -757,7 +758,7 @@ are the sync's own jobs and stop the lane where Discord refuses them, for a leag
 or a league admin to Discard, since a sanction card lost is worse than a lane held; its check, its
 reads before the save, its save and the roles' job, which the sync's also ends on a fault, end on a
 fault as above. Such a change still declares the tables it writes, as every setting does. What a
-league sees of the exception is the core specification's "How a change is carried out" and the
+league sees of the exception is the core specification's [COR-QUE-041] and the
 README's account of a job that fails stopping its lane, not this file's.
 
 `/bot init` (a change type of its own; see "The record is the queue's") ends on a fault rather than
@@ -780,7 +781,7 @@ stop nobody yet holds the role to clear.
   later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal
   of the permissions itself and ends with the problem in its result, so the queue goes on, and any
   other fault in it stops the lane as any job's does; what the member and the log channel are told
-  is the core specification's ("A driver's accounts"). *Rejected:* stopping the lane on a refused
+  is the core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a refused
   role, as other jobs do, which would hold every change behind one lost permission until Retry or
   Discard was pressed.
 
@@ -796,7 +797,7 @@ stop nobody yet holds the role to clear.
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
   league lane.** They are of two kinds. The first is the four that let a league back into the bot:
   the log channel, the interaction channel, the manager role and the league admin role, which
-  the core specification's "How a change is carried out" and "Setting the bot up" name as a
+  the core specification's [COR-QUE-054] and [COR-SRV-007] name as a
   league's way back in when one of them is wrong or gone. The second is every setting that points
   the bot at a channel, the hub, the signup channel, a division's lineup, calendar, results,
   standings, verdicts, RSVP and attendance channels and the weather forecast channel among them: a
@@ -844,9 +845,10 @@ stop nobody yet holds the role to clear.
   the lane waits on it: the swap is Discord work the save does not need, as a role move is, so a
   stopped lane would hold every change for a lost command definition. The remedy it names is a
   restart, never the change run again, which would flip test mode or, after a season's end, be
-  refused. What the member and the log channel are told of it is the core specification's ("How a
-  change is carried out"), as are the moments of the swap and the restart named after a factory
-  reset or `/bot init` ("Test mode"). Off the queue, start-up and `!sync` run the same swap and
+  refused. What the member and the log channel are told of it is the core specification's
+  [COR-QUE-051], as are the moments of the swap and the restart named after a factory
+  reset or `/bot init` ([COR-TST-021, COR-TST-024]). Off the queue, start-up and `!sync` run the
+  same swap and
   catch a refusal or a missing server as `discord.HTTPException` or `GuildUnavailable` by name,
   posting it through `start_up_failure_line`. *Rejected:* stopping the lane on a refused swap, as
   other jobs do, which would hold the lane for work nothing waits on; and the swap run off the queue
@@ -859,8 +861,9 @@ stop nobody yet holds the role to clear.
   gone is no failure: a job that deletes it is done, and one that edits it is done too, with a
   line in the log channel saying the message was gone.
 
-  A job is cleared in one of three ways, which the core specification's "How a change is carried
-  out" holds, with the schedule, who may press each button and the lines written; what follows is
+  A job is cleared in one of three ways, which the core specification's [COR-QUE-058, COR-QUE-059,
+  COR-QUE-060] holds, with the schedule, who may press each button and the lines written; what
+  follows is
   the mechanism. *The bot's own tries:* it runs the job again, by running the owning module's post
   again, as text where it would have been a picture (Constitution XIV, rule 8), 1, 5, 10, 15, 30 and
   60 minutes after the job first failed, so that the last falls at the hour; a try that fails writes
@@ -871,11 +874,11 @@ stop nobody yet holds the role to clear.
   jobs run on, each checking again whether it is still due. A change that had not yet begun, because
   its check failed, is dropped whole, unless its first job cannot be discarded. Where a discarded
   job leaves a review without what it stands on, the change's closing job asks, as a bot's request
-  in a save of its own, for the review to open again (core specification, "How a change is carried
-  out"; the results specification says which jobs [RES-REV-022]).
+  in a save of its own, for the review to open again (core specification [COR-QUE-063]; the results
+  specification says which jobs [RES-REV-019, RES-REV-093, RES-REV-123, RES-REV-130]).
 
   Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
-  pressed on one, the core specification's "How a change is carried out" holds; what follows is the
+  pressed on one, the core specification's [COR-QUE-066, COR-QUE-067] holds; what follows is the
   mechanism. Such a step is marked `Step.undiscardable`, a reader rather than a flag: it gives what
   would follow from dropping the job, in the job's own terms, so that the refusal can name the round
   or the season. Discard on the job is refused as any refused press is, and saves nothing else: no
@@ -910,7 +913,7 @@ stop nobody yet holds the role to clear.
   *Rejected:* a failed job stepping aside while later changes go ahead, and a job tried once and
   handed to the league, as turning results off once did for a message it removes. Each is a
   second rule beside "every failure stops its lane", which is the rule the core specification's
-  "How a change is carried out" records. A conversation runs apart from a stop on the league lane,
+  [COR-QUE-030] records. A conversation runs apart from a stop on the league lane,
   or on another conversation's, only because its work is its own, and what a conversation hands
   the league goes to the league lane's back. The first three exceptions and the fifth (above) are
   not a job stepping aside either: the job is ended, not stopped, and nothing it leaves undone is
@@ -1109,7 +1112,7 @@ test fills a database with one row in every table, fails when a new table is not
 every kind of delete against it. Within one owner's tables, a link may be changed to delete
 automatically, one at a time, only where the linked rows plainly belong to what is being deleted.
 Never where the link is there to stop a delete, as a placed driver stops their division being
-deleted (the core specification's "Divisions"). A module's design file names any link of its own
+deleted (the core specification's [COR-DIV-019]). A module's design file names any link of its own
 that is there for that reason.
 
 *Rejected:* letting the schema delete a module's rows from core's, by a cascade on the module's
@@ -1168,12 +1171,12 @@ late job, or the change it asks for, finds nothing due. Every job is to be armed
 how late it may run (`misfire_grace_time=None`), so that the scheduler never drops one on its own
 and its default grace never decides; the jobs armed otherwise are those the lateness check in
 `tests/repository/test_architecture_rules.py` lists. What each kind does when missed is a rule a
-league notices, so it belongs to the specifications (the core specification's "When the bot
-stops", and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
+league notices, so it belongs to the specifications (the core specification's [COR-RST-014], and the
+stewarding specification's [STW-RST-001] to [STW-RST-003]).
 
 *Rejected:* one pass across every module that puts the missed events of all of them in the order they
 fell due, which would need core to read each module's due moments and to interleave modules that no
-rule orders against one another (the core specification's "When the bot stops" orders no module's
+rule orders against one another (the core specification's [COR-RST-007] orders no module's
 recovery against another's), and would put a module's rule in core. Each module catches up its own in
 its turn, and the order a rule gives holds within the module, as [STW-RST-001]'s does for stewarding.
 *Rejected:* declaring for each kind of job whether a missed one runs late or is skipped, for the
@@ -1264,7 +1267,7 @@ asks its change of the queue, as the bot's, or asks nothing where the work is no
 callback that raises goes to the failure path of scheduled jobs, the job runner (see "Errors and
 failures").
 
-Which lane a timer's change runs on is the core specification's ("How a change is carried out",
+Which lane a timer's change runs on is the core specification's ([COR-QUE-020],
 where a conversation's own timers run on its lane); the callback asks its change as any request is
 asked, and the change type gives the lane from the payload (`ChangeType.lane`).
 
@@ -1309,7 +1312,7 @@ Steps 1 to 4 run in the entry point, before the bot connects; steps 5 to 7 are o
    module's, read when it is used and never on import; the entry point's `.env` load is what
    supplies it;
 2. swaps in a saved state waiting to be restored, before anything opens the database or the job
-   store (the core specification's "Saving a state and returning to it"). Where the swap abandons a
+   store (the core specification's [COR-SAV-010, COR-SAV-013]). Where the swap abandons a
    restore, whose two files were not both there and readable, the entry point hands the start-up a
    line saying so, which `start_up` posts to the log channel once, before its first step, the
    wording being core's and the framework importing nothing of it;
@@ -1342,7 +1345,8 @@ same; an enabled module's turn runs its own start-up steps, one at a time, in th
 gives. A timed event that was missed is caught up in its module's turn, by the handler its module
 provides for the kind of job, so a job run on time and one caught up take one path; a module's
 start-up work that is no missed event (a review posted again, an interrupted submission reopened,
-the hub's panel posted again, as the core specification's "When the bot stops" lists) is a step of
+the hub's panel posted again, as the core specification's [COR-RST-008, COR-RST-012] lists) is a
+step of
 the same turn. A change a step makes is asked of the queue, like any other. Each step is kept
 separate, as are each switch read, each module's list of steps and the queue's start: one that fails
 is logged with its traceback and reported to the log channel in one line, naming the rounds it
@@ -1394,7 +1398,7 @@ kind has its own rules for failures and for later changes:
 
 | Kind | Examples | What sets it apart |
 |---|---|---|
-| **Log line** | configuration changes, outcomes, failures | sent to the log channel and retried by its own handler, not by the change queue; what a log line may hold is the core specification's "The record of what changed". The queue's stop notice is a log line with buttons, which the router posts without putting it on that retry |
+| **Log line** | configuration changes, outcomes, failures | sent to the log channel and retried by its own handler, not by the change queue; what a log line may hold is the core specification's [COR-LOG-007]. The queue's stop notice is a log line with buttons, which the router posts without putting it on that retry |
 | **Standing post** | calendar, lineup, standings, results table, attendance sheet, forecast | each new one replaces the last, and the old message is deleted after the new one is up |
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception stated under "How a change is carried out" |
@@ -1409,7 +1413,7 @@ handling of a message already gone, and a caller's reason of its own wrapped in
 `StepFailedOnDiscord`, work as they would for a call made directly. A log line differs: the writer
 switches its mentions off itself, splits a long one, and contains its own failures rather than
 raising them. Every log line but two is kept until it is delivered, whatever keeps the log channel
-from taking it (the core specification's "The record of what changed"): a line posted on its own
+from taking it (the core specification's [COR-LOG-021]): a line posted on its own
 (`post_log`) is put on the retry queue where it cannot be posted, its channel gone, refused or no
 text channel included, and a line a change saves is on that queue before it is sent (see "How a
 change is carried out"). A waiting line is delivered to the log channel as it is when it is tried,
@@ -1509,24 +1513,24 @@ The exceptions, each with its reason:
 - **Who it may mention,** stated where it is sent. A log line's mentions are wrapped so that they
   name without notifying, but one: the stop notice's mention of the league admins' role
   (`OutputRouter.post_notice`), the one mention the log channel notifies. Who it mentions is the
-  core specification's rule, and when the queue asks it is said under "How a change is carried
-  out".
+  core specification's rule, and when the queue asks it is said under
+  "How a change is carried out".
 - **What happens if it fails:** a post made in a job stops its lane, is tried again on the queue's
   schedule, and is named in the log channel; a post off the queue fails as its exception above says
   (a log line that keeps failing, in the host's log). The edits that take a signup's buttons down
   are not posts, and a refused one does not stop the lane (the exception under "How a change is
   carried out"). A log line the log channel cannot take is also told to the member it records (the
-  core specification's "The record of what changed" holds who is told and when): the router finds
+  core specification's [COR-LOG-025] holds who is told and when): the router finds
   the interaction through `framework/utils/answering.py`, which records the one a task is answering,
   or takes the one the change queue holds, and the host's log alone records the failure where none
   can still be answered.
 
-  The factory reset's closing line is not queued (the core specification's "Factory reset" section
+  The factory reset's closing line is not queued (the core specification's [COR-FAC-013]
   holds the rule for what it says and when). It is posted after the reset has wiped the database, so
   it is neither queued nor told to anyone, for two reasons. A queued row would sit in the fresh
   database of a bot serving no server (`OutputRouter.post_log`'s docstring). And the member's notice
-  says the line is kept and delivered later (the core specification's "The record of what changed"),
-  which this one never is, so the core specification's "Factory reset" has a line that cannot be
+  says the line is kept and delivered later (the core specification's [COR-LOG-025]),
+  which this one never is, so the core specification's [COR-FAC-013] has a line that cannot be
   posted written to the host's log. The cog learns the log channel from the router before the wipe,
   and hands it to the router's `post_log`, which posts the line there and queues nothing.
 
@@ -1601,8 +1605,8 @@ cancelled or left to lapse is recorded through `record_abandoned`, beside it. On
 newer one, or closed by a change to what it was drawn from, ends in one line naming both members
 (`replaced_line`, `closed_line`), posted by the panel or returned among the lines of the job that
 closed it (`framework.md`, "Posting to Discord"). Each standard line is formed there and nowhere else,
-so that every refusal, cancel and lapse names its member alike, as the core specification's "The
-record of what changed" asks. `log_lines` lives apart from `interaction_errors` because
+so that every refusal, cancel and lapse names its member alike, as the core specification's
+[COR-LOG-010] asks. `log_lines` lives apart from `interaction_errors` because
 `record_abandoned`, which a scheduled lapse calls with no interaction to name its member from,
 reaches the league's server through `league_guild`, and `framework/utils/league_server.py`, which
 defines that, imports `interaction_errors`. `refuse` sits beside it so that each standard line is
@@ -1614,8 +1618,8 @@ line each on its own.
 notice, and `send_log_text` for the retry of a late one), which divides a record too long for one
 message on its line breaks where it can, and at the limit where one line alone is too long; a reply
 too long for one message is sent in parts through `chunk_message` (`utils/messages.py`), which
-does the dividing for each of them. That is how a record meets the core specification's "The record
-of what changed" on length. `chunk_message` has a second mode for a list of records (`records=True`):
+does the dividing for each of them. That is how a record meets the core specification's
+[COR-LOG-015] on length. `chunk_message` has a second mode for a list of records (`records=True`):
 the text is blocks joined by blank lines, and is divided only between blocks, so that no record is
 split across two messages; a block too long for one message is divided between its entries, a line
 with the lines indented beneath it, and only a line too long alone is cut at the limit. *Rejected:*
@@ -1725,8 +1729,8 @@ one that says otherwise below.
   alone) states the section as unreadable in the review, because a review must never fail for this.
 - The season's team-name check (`approval_checks.team_name_problems`) finds nothing wrong, so each
   review and confirmation that checks the names carries on with them unchecked: the check only keeps
-  a team's names from breaking the rules a team's names are held to (core specification, "The rules
-  each name is held to"), so a check that cannot run must not be the thing that refuses a season.
+  a team's names from breaking the rules a team's names are held to (core specification
+  [COR-TEA-015]), so a check that cannot run must not be the thing that refuses a season.
 - Results' reader of an attendance switch (`points_amendment_faults.approval_faults`) and core's
   reader of whether a channel can be used as its posting needs (`approval_checks.judged_presence`,
   which `channel_on_server`, the check of a command setting a channel

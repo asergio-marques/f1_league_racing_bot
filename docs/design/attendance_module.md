@@ -362,8 +362,8 @@ The call's roster is read with the role as it stands at each drawing
 (`rsvp_service.query_division_roster`), so a call drawn without reserves heads no Reserve team.
 
 A seat held on a placement not yet committed is no seat for any of them: the driver stands outside
-the championship and a round run meanwhile is run without them (the core specification's "The
-ongoing states", the Ongoing, placements state), so their seat is empty for the round, a vacancy a
+the championship and a round run meanwhile is run without them (the core specification's
+[COR-ONG-002], the Ongoing, placements state), so their seat is empty for the round, a vacancy a
 confirmed reserve fills, and they are neither placed as a reserve nor put on standby. *Rejected:*
 reading every seat for the distribution and the committed ones for the retake alone, which counted
 the answer of a driver who answered while committed, so that a team looked full with a gap in it and
@@ -396,7 +396,7 @@ division not cancelled, its season neither completed nor cancelled, attendance o
 cleared; the change's check, `_not_due`, adds that no call stands), and `give_up`, which on any
 other round posts the call or gives it up, plans the notice in its place. When the notice is owed
 and when it is late are the attendance specification's [ATT-CAN-010, ATT-CAN-013] and the
-core specification's "Announcing a cancellation"; the change holds the notice to them through the
+core specification's [COR-CAN-026]; the change holds the notice to them through the
 call's own lateness rules, so that the call's deadline (`deadline_of`) and a restart under test mode
 (`left_to_advance`) judge the notice as they judge the call, and past the deadline it closes the
 check-in and posts nothing. Where the kept timer, or advance, finds the notice owed, a channel not
@@ -641,7 +641,7 @@ check-in and tells the log channel (`give_up`). Pinned by
 `test_a_last_notice_reached_after_the_deadline_is_dropped` and
 `test_a_last_notice_with_no_call_standing_is_dropped`.
 
-**Test mode's rule** (the core specification, "Test mode") is carried by judging lateness at the
+**Test mode's rule** (the core specification [COR-TST-040]) is carried by judging lateness at the
 ask, where a timer fires (`left_to_advance`, `ctx.change_id is None`): a request accepted on time
 is never dropped as the change starts, for the delay of a stopped or busy lane, while one whose
 moment passed with the bot down is left to `/test-mode advance`. Pinned by
@@ -820,7 +820,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `picture_dates_restyled`, `picture_dates_restyled_steps` | `check_in_restyled.check_in_restyled`, `check_in_restyled_steps` | plans one `swap_check_in_picture` job for each call standing while the restyle's cause is a change of the dates, attendance is on and the check-in output is wanted, leaving out a call whose season is completed or cancelled; the job judges the season again as it runs, since a completion queued ahead of it runs first, and edits the call's message with a freshly drawn picture as its only attachment, the call's second drawing site [ATT-CAL-071], leaving the old picture with a log line where the drawing fails |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and its configuration in the season's fingerprint, whatever its switch |
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's check-in for `/test-mode advance` |
-| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Check-in" with its word for where the check-in stands and its steps (call, last notice, deadline, clean-up) each keyed by its job's kind; a step asked of the change queue and not yet run is in hand, and a last notice never sent once the deadline has run is passed over (what a league reads is the core specification's "The ongoing states") |
+| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Check-in" with its word for where the check-in stands and its steps (call, last notice, deadline, clean-up) each keyed by its job's kind; a step asked of the change queue and not yet run is in hand, and a last notice never sent once the deadline has run is passed over (what a league reads is the core specification's [COR-ONG-009]) |
 | `confirmation_refused` | `attendance_hooks.confirmation_refusals`, signed up in `wiring.sign_up_to_confirmation_refused` | refuses each of a season's three confirmations while attendance is on, auto-reserve is on and the Reserve team has no role; the entry point signs it up after signup's |
 | `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the sack came through [ATT-PTS-027], and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
@@ -888,7 +888,7 @@ the driver's reserve flag; the rule it applies is the specification's "Updating 
 `_owed_from_totals_on` asks it for every placed driver with a total who holds a committed seat in
 the division (`placed_drivers_on` filtered by `seat_holders_on`), one function for the stored totals
 and for the projection below. A driver placed again but not yet committed stands outside the
-championship (the core specification's "The ongoing states", the Ongoing, placements state) and is
+championship (the core specification's [COR-ONG-002], the Ongoing, placements state) and is
 owed nothing, so no warning names them and no sack is tried that core's `judge_sack_on` would refuse
 and so stop the queue (`test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction`).
 
@@ -941,7 +941,7 @@ switch-on's reader (`kept_channels`) reads it too, and the registry's answer its
 switch-on's save clears a taken channel through the column's own writer (`set_rsvp_channel`,
 `set_attendance_channel`), audited as that setting's change, and the reader asks `channel_needs` as
 the check runs. `core.md`, "Core's change types", and `architecture.md`, "How modules and core fit
-together", give the arrangement; core_specification.md, "Channels", the rules.
+together", give the arrangement; core_specification.md [COR-CHN-011], the rules.
 
 ### What attendance's channels need of the bot
 
@@ -1017,7 +1017,7 @@ above (place 6); the loop of each recovery, one round failing never stopping the
 the advance's ask of a change, which raises the fault again as `AdvanceStepFailed` for the command
 to report, a handler in a place by its shape.
 
-**What a restart does to interrupted work** (the core specification's "When the bot stops"):
+**What a restart does to interrupted work** (the core specification's [COR-RST-003]):
 
 - **a change cut off** is finished by the queue from its first job not done, so a sync that saved
   its sanctions finishes their cards, each announced once;

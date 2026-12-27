@@ -81,7 +81,7 @@ the division is seeded and keep them, so a season keeps the names it ran under (
 comment on `team_instances`).
 
 **A round's lineup is a record of a moment**, never worked out again from the seats or kept in step
-with them: it is what the round's results are judged by (core specification, "Rounds"). Its one
+with them: it is what the round's results are judged by (core specification [COR-RND-022]). Its one
 writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
 and in the save that takes a postponed round's lineup at its new start; besides it, only
 `keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives the drivers of a session entered
@@ -136,7 +136,7 @@ delete removes its review prompts by hand; the audit keeps its record of a divis
 seat with no delete action, so removing the seats fails while a placement points at one, and the
 delete's save rolls back whole. That is the backstop; the change's check refuses first
 (`division_delete_change`, through `SeasonService.division_holds_a_placed_driver`). The rule is the
-core specification's ("Divisions"); `delete_division_on`'s docstring states the shape, and
+core specification's [COR-DIV-019]; `delete_division_on`'s docstring states the shape, and
 `test_a_division_with_a_driver_placed_in_it_is_not_deleted` pins it. Adding a cascade to that key,
 or deleting the placements first, would undo it.
 
@@ -204,13 +204,14 @@ division holds a moment, and every path that schedules a round asks it: the runn
 amendment (`judge_amendment`, handed the division's rounds), the amendment of a round being set up,
 `/round add`, `/round import` and approval's duplicate check. Each path reads the division's rounds
 and hands them in, so the judge is pure; which rounds hold a moment, a cancelled round holding
-none, is core_specification.md's "Rounds" and is written once, in it. *Rejected:* each path keeping
+none, is core_specification.md's [COR-RND-005] and is written once, in it. *Rejected:* each path
+keeping
 its own inline check, which lets a rule written once per path drift, and a path left to its own
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
 by id, so the order is the same however the rows are read.
 
 **One order of teams.** Core's readers hand teams back in the order `team_order_key`
-(`team_service`) sets, which is core_specification.md's "Teams elsewhere", so a caller lists what
+(`team_service`) sets, which is core_specification.md's [COR-TEA-006], so a caller lists what
 it is given. Attendance's last check-in reminder and its line of teams still short, which it
 orders itself, sort by the same key; the standings, the attendance sheets and the reserve
 distribution's tie-break keep orders of their own. The exception among core's readers is
@@ -256,8 +257,8 @@ that a pack passes over its own panel's note while it is still queued and not st
 record hooks (cancel, lapse and replacement), since any of them may come with no server configured
 (`framework.md`, "Posting to Discord"). *Rejected:* a pack that ignores every confirmation note,
 which would let a stopped job of the old server run after the pack; a typed word, which would ask
-differently from every other confirmation of the bot, and which the core specification's "The record
-of what changed" rules out.
+differently from every other confirmation of the bot, and which the core specification's
+[COR-PAN-015] rules out.
 
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
@@ -289,7 +290,7 @@ could not make may, and the kept-channels check is that caller. Setting one of a
 judges a channel's needs too, and reads `judged_presence`, so it stands aside as the confirmation
 does, and so do the server's own channels (the log channel, the interaction channel and the hub),
 which judge through `unusable_refusal` straight after the in-use and same-value refusals, at the ask
-and again as the change starts; core_specification.md, "Channels", says what a league sees where it
+and again as the change starts; core_specification.md [COR-CHN-016], says what a league sees where it
 cannot tell. The one exception is signup's: its change sets the channel's permissions after the
 save, which needs the server, so its check fails where the server is not to hand rather than
 standing aside (`signup_module.md`, "Settings are `Setting` changes").
@@ -312,7 +313,7 @@ channel's needs in core, which would hold each module's rule (architecture.md, "
 do"); and each gate keeping its own list, which lets two gates judge one channel differently.
 
 **The server's channels hand their needs from the service that owns the setting.** `hub_service`
-owns `HUB_NEEDS`, the five core_specification.md, "The hub", lists: the bot's own overwrite in the
+owns `HUB_NEEDS`, the five core_specification.md [COR-HUB-003], lists: the bot's own overwrite in the
 hub grants it Embed Links, which the hub asks for and the signup channel does not (its post is plain
 text); `bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the
 command channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as
@@ -321,10 +322,10 @@ both its channels through `init_channel_refusals`, which words every refusal on 
 the command channel first. It is called from two places: the cog, at the ask, against the server the
 command runs in, and `bot_init_change`'s check, against the server in its payload, which runs at the
 ask and again as the change claims the server, because the Discord read belongs in a check and never
-in a save. Both judge only where no server is claimed (core_specification.md, "Setting the bot up",
+in a save. Both judge only where no server is claimed (core_specification.md [COR-SRV-010],
 says what a configured server and another server are answered); the cog refuses another server's
 claim at the ask, and the save reports it as the change starts, with no channel refusal beside it.
-The change's `on_refused` hook writes the refusal where core_specification.md, "Setting the bot up",
+The change's `on_refused` hook writes the refusal where core_specification.md [COR-SRV-016],
 says, the queue's own line having no league log to go to before the claim. The alternatives
 rejected: judging in the save, which reads the database alone (architecture.md, "How a change is
 carried out"); and judging only at the ask, which leaves a channel broken while the change waits in
@@ -458,9 +459,10 @@ replies say to reload once the bot is restarted instead (`DRIVER_RESTART`, built
 runs as the step after the save of the toggle and of a test season's completion, abort and
 cancellation, and off the queue as start-up's command sync and `!sync`'s, both trees. How a
 refusal is met in each, the swap being a fifth exception to the lane stop, is `architecture.md`'s.
-The moments of the swap, and the restart a factory reset's and `/bot init`'s replies name, are the core specification's ("Test mode"). A swap that failed may leave
+The moments of the swap, and the restart a factory reset's and `/bot init`'s replies name, are the
+core specification's [COR-TST-021, COR-TST-024]. A swap that failed may leave
 the wrong form in place until the next one, which is accepted, the remedy being a restart. With no
-server claimed (the core specification's "Test mode" says when that is and what it puts right), the
+server claimed (the core specification's [COR-TST-025] says when that is and what it puts right), the
 member groups go on the global tree, which is synced, and `/driver` and `/signup` are taken off
 every server in `bot.guilds`: the global commands, `/bot init` among them, must reach Discord before
 a league can claim a server, and with no claim there is no way to find the server a factory reset
@@ -561,7 +563,8 @@ base role decides signup's), asks the registry which are taken (`find_channel_us
 bot's `channel_uses_read` hook, which every module holding channels answers), and `channel_presence`
 which are gone or unusable. `architecture.md` gives the arrangement in "How modules and core fit
 together" and the invariant the reading rests on in "How a change is carried out";
-core_specification.md, "Modules" and "Channels", gives the rules a league sees. `live_divisions_on`
+core_specification.md [COR-MOD-013] and [COR-CHN-011], gives the rules a league sees.
+`live_divisions_on`
 (`channel_registry_service`) names the divisions of the live season, which the registry and the
 check both read, so that they judge the same channels.
 
@@ -575,8 +578,8 @@ core's own answer, for the lineup and the calendar alone: each division's channe
 channel once for both, their needs those of `DIVISION_CHANNEL_NEEDS` and `INTERACTION_CHANNEL_NEEDS`
 with the file a picture attaches added (`attaching`, `channel_needs.py`). Its `drawing` parameter is
 kept for the shape every answer has and is not asked. `architecture.md`, "How modules and core fit
-together", gives the arrangement and why the drawing is not asked; core_specification.md,
-"Channels", the rules a league sees.
+together", gives the arrangement and why the drawing is not asked; core_specification.md
+[COR-CHN-011], the rules a league sees.
 
 Each file's docstring holds its change's check, its steps and the reason for each. Three shapes
 recur:
@@ -621,7 +624,7 @@ recur:
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each kind of job does when missed is
-the core specification's ("When the bot stops").
+the core specification's [COR-RST-014, COR-RST-015].
 
 ### Core's round jobs
 
@@ -807,15 +810,14 @@ review's reply ends with one sentence for each source among its pictures, in the
 host, since one review may hold pictures of each.
 
 **Who a post may mention is stated where it is sent** (`architecture.md`, "Posting to Discord"); who
-that is, is the core specification's ("The record of what changed", "How a change is carried out").
+that is, is the core specification's ([COR-LOG-014], [COR-QUE-073]).
 `post_cancellation_notice` and `post_cancellation_message` post with the mentions their caller, a
 module's notice job, hands them.
 
 **Core's posts off the queue** are `architecture.md`'s exceptions ("Every post is made in a
 job"): `BotCog`'s factory reset; the framework's are `framework.md`'s.
 `/team lineup` answers the member with its picture as a reply and records nothing but its notices,
-which go to the log opening with the member and the command (the core specification's "The record
-of what changed").
+which go to the log opening with the member and the command (the core specification's [COR-LOG-005]).
 
 ---
 
@@ -1021,15 +1023,15 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 ## The season lifecycle
 
-The stages, and which event moves a season from which to which, are the core specification's ("The
-life of a season").
+The stages, and which event moves a season from which to which, are the core specification's
+[COR-SEA-016].
 
 **Two columns, kept in step by the database.** `SeasonStatus` and `SeasonStage`
 (`core/models/season.py`) are the two states; `STAGES_OF_STATUS` maps one to the other, and the
 triggers hold every row to it (see "The database"). `ONGOING_STAGES` names the three ongoing
 stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; the end of a season not yet
-raced is not among them, since that season is deleted (the core specification's "Aborting a
-season" and "Cancelling a season").
+raced is not among them, since that season is deleted (the core specification's [COR-END-060] and
+[COR-END-046]).
 
 **Each move is written by one function, on the caller's connection, committing nothing**, so that
 the move is saved with whatever caused it:
@@ -1084,8 +1086,8 @@ from its steps. The cog reads the flag and the rounds through the service
 
 ## The driver profile and its accounts
 
-What a driver is, their states and their accounts, are the core specification's ("Drivers", "The
-states of a driver", "A driver's accounts").
+What a driver is, their states and their accounts, are the core specification's ([COR-DRV-001],
+[COR-DRV-012], [COR-ACC-001]).
 
 **One writer of a driver's state.** `ALLOWED_TRANSITIONS`
 (`core/services/drivers/driver_service.py`) is the table, and `write_transition` is the one
@@ -1158,8 +1160,8 @@ rows through `profiles_merged` first. Core's own rows move before the absorbed p
 round's lineup among them, which the delete would otherwise cascade away. Role moves, the modules'
 jobs (`driver_account_changed`) and the portrait's discard follow the save as jobs of their own.
 
-**Whether the league runs with reserves is one rule, read in one place** (core specification,
-"Running without reserves"). `TeamRoleService.runs_reserves_on` answers it from the Reserve team's
+**Whether the league runs with reserves is one rule, read in one place** (core specification
+[COR-TEA-050]). `TeamRoleService.runs_reserves_on` answers it from the Reserve team's
 role mapping, with `runs_reserves` for a caller holding no connection; no column or setting holds
 it. A placement is refused in `PlacementService._find_free_seat`, which every way of taking a seat
 goes through, an auto-reserve's move included. The placing commands hand the answer to the team
@@ -1177,7 +1179,7 @@ clearing therefore moves nobody's roles. Pinned by
 
 **A pasted list of placements is one change, judged in order.** `/driver assign-bulk` opens a form
 (`AssignBulkModal`) and asks `core.driver_assign_bulk` once for the whole list, which seats every
-driver or none (the core specification's "Placement into a division and team"). The list is judged
+driver or none (the core specification's [COR-PLC-016]). The list is judged
 in three passes, each naming every fault of its kind: the text at the form (`parse_placement_paste`,
 a line that is not `<@id>, division, team`); the names by the command (the driver, the division, the
 team, the profile); and the seats, the drivers' states, test mode and the capacity by the change.
@@ -1216,8 +1218,9 @@ refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
 and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
-saves a further seat, `uncommitted_only` off (the core specification's "Placement into a division
-and team" gives the rules for which lines are refused and what follows a confirmed one). A confirmed line's grant and division are gathered while the save
+saves a further seat, `uncommitted_only` off (the core specification's [COR-PLC-013, COR-PLC-019]
+gives the rules for which lines are refused and what follows a confirmed one). A confirmed line's
+grant and division are gathered while the save
 writes and handed back by the save as the jobs that follow it (`then`), in a fixed order: the grants
 of an account's lines joined without repeats, then the divisions in the order first touched, run by
 the steps `steps_after_save` defines, as `_change` registers a move's.
@@ -1226,14 +1229,14 @@ the steps `steps_after_save` defines, as `_change` registers a move's.
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
 one delete of profiles but a merge: it calls `profiles_deleted`, vacates seats, deletes placements,
 deletes the history unless asked to keep it, and deletes the profiles. `keep_history` says which;
-the core specification's "The driver pass" says when the history goes, and
+the core specification's [COR-END-037] says when the history goes, and
 `delete_test_drivers_on`'s docstring that the roster's removal keeps it.
 
 ---
 
 ## Test mode
 
-What test mode is, and what it allows, are the core specification's ("Test mode").
+What test mode is, and what it allows, are the core specification's [COR-TST-001].
 
 **The switch is a change of its own**, `core.test_mode_toggle`, carrying the state it sets rather
 than a flip. Turning it on is one save: the flag, the modules' part through `test_mode_turned_on`,
@@ -1291,9 +1294,9 @@ accounts hold any signup record (`signed_up_read`), which signup answers, whethe
 through core's reader of the divisions a driver raced in (`divisions_raced_read`) and the
 former-driver flag, and whether it holds a committed seat, never the signup or results tables, so
 core reads no table another module owns. The listing, the removal and the clear judge seats and
-placements in the live season only (core specification, "Test mode" and "Fake drivers and rosters").
+placements in the live season only (core specification [COR-TST-068] and [COR-TST-069]).
 The order of the refusals, and the clear's sentences, one for the drivers who have signed up and
-one for each reason a driver is kept, are the core specification's ("Fake drivers and rosters").
+one for each reason a driver is kept, are the core specification's [COR-TST-066, COR-TST-067].
 
 **The id rule is carried by the allocator and the import check.** A signup is kept by account and is
 never deleted with its driver, only when its season is deleted, an abort or a cancel before it is
@@ -1302,9 +1305,9 @@ clear refuse such a driver, and no way out of test mode deletes a fake driver. A
 did not write under those refusals may still carry a signup under an id no driver holds, though, and
 a new fake driver given that id would show it. The allocator therefore steps from the highest id
 held to the next that no signup holds, asking `signed_up_read`, and the import refuses a row whose
-id holds one where no driver holds that id (core specification, "Fake drivers and rosters"). A row
+id holds one where no driver holds that id (core specification [COR-TST-044, COR-TST-059]). A row
 whose id a fake driver holds is not an id to give out but a driver to find, and `judge_bulk_on` is
-where it is found: the core specification ("Fake drivers and rosters") says which held lines are
+where it is found: the core specification [COR-TST-058, COR-TST-059] says which held lines are
 taken and which refused. Where the refusal must read signed up or placed, the driver's state
 decides, and for a driver past its signup the signup switch, asked of `ModuleService` on the judging
 connection, never of signup's tables. `signed_up_read` is a required parameter of the writer, the
@@ -1313,8 +1316,8 @@ out without a sound. *Rejected:* deleting the signups with the driver, since the
 keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
-judged on the season's state: it is refused unless signups are open (core specification, "Fake
-drivers and rosters"). Core creates the drivers as `add-bulk` does (`seat_bulk_on`, which creates
+judged on the season's state: it is refused unless signups are open (core specification
+[COR-TST-063]). Core creates the drivers as `add-bulk` does (`seat_bulk_on`, which creates
 only those the server does not hold; a held one is signed up where it stands by signup's hook), but
 what a signup is and what moves a driver through it are signup's, so the change reaches signup only
 through two hooks core declares and hands the connection it holds, the check's at the ask and as the
@@ -1350,7 +1353,7 @@ while test mode is off, and any driver autocomplete among them offering none.
 place to forget, and a reader that lacked it would show a fake driver in a real league's list, where
 construction leaves nothing to forget. A fake driver always has its row,
 so the test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it
-(core specification, "Test mode").
+(core specification [COR-TST-016]).
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
 the steps passed over at one `now`, for the reason its docstring gives. Each module hands back its
@@ -1372,7 +1375,7 @@ disaster recovery (the same docstring).
 
 **Staging stands the bot still, in one function.** The swap at the restart replaces whatever the
 bot did since the staging, and the copy of the live state is taken at the staging, so the bot must
-do nothing between the two (the core specification, "Saving a state and returning to it");
+do nothing between the two (the core specification [COR-SAV-017]);
 stopping it only at the restart would lose the work first and miss it in the copy.
 `restore_staging.stage_standing_still` holds the whole order (check the backup, stand still, copy
 and stage, undo on failure), so the cog words its replies from one outcome and the order is tested
@@ -1388,8 +1391,8 @@ whatever the bot did meanwhile, so the bot stays still until then. The standstil
 framework's (`framework.md`, "The standstill"), the part core owns being when to ask for it and
 when to lift it.
 
-**The swap takes both files or neither** (the core specification, "Saving a state and returning to
-it"). `apply_staged_restore` checks both staged files before replacing either: one missing or
+**The swap takes both files or neither** (the core specification [COR-SAV-010, COR-SAV-013]).
+`apply_staged_restore` checks both staged files before replacing either: one missing or
 unreadable, and both are discarded and the restore abandoned, since a league database beside the
 live job store, or the reverse, is a state nobody saved. The abandonment is returned to `main()`,
 which hands it to the start-up as a line for the log channel (`architecture.md`, "Start-up runs
