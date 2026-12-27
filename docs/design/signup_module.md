@@ -34,7 +34,7 @@ runs, on a connection the change queue or a core hook hands in.
 | `signup_windows` | one opening of the window for a season: its tracks, its close time, when it opened and when it closed | `idx_signup_windows_one_open`, a partial unique index on the season where `closed_at IS NULL`: a season has one open window at a time |
 | `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`), the message carrying them (`correction_choices_message_id`), the message carrying its latest review panel's buttons (`review_panel_message_id`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
 | `signup_records` | one completed signup: its season, the window it came through, the account it was made from, its answers, its lap sum (`total_lap_ms`) and whether it is approved | keyed by its id; indexed by account and by season |
-| `season_signup_config` | the signup configuration a season was confirmed with: the two settings and its slots (`slots_json`), stamped `captured_at` | keyed by the season |
+| `season_signup_config` | the season's signup configuration: the two settings it was confirmed with, stamped `captured_at`, and its slots as its signups first opened (`slots_json`, empty until then) | keyed by the season |
 
 **The configuration row and the settings row are apart.** The configuration holds the channel and
 the window's state, which a close and an opening write, and the settings hold what a manager chose,
@@ -202,7 +202,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | `signup_records` | `signup_module_service`, for `wizard_answers` and `review_changes` | a signup saved or corrected, approved, its lap sum |
 | | `fake_signups`, for core's `core.test_roster_sign_up_bulk` save | a fake driver's signup saved and approved |
 | | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
-| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `season_deleted_on`) | the season's copy, written or replaced; deleted with the season |
+| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `set_window_open_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
 
 Most writers are `SignupModuleService`'s `*_on` methods, each committing nothing, called by the
 topic file whose change saves; a setting writes its own row in its `Setting`'s save. Every time a
@@ -219,10 +219,14 @@ specification requires kept with the season, so that a signup kept stays readabl
 a signup belongs to the window it came through [SGN-DAT-001]. No code of the bot reads them back
 (`get_season_config` and `get_windows` are called by tests alone, and nothing outside the record's
 own reader reads `window_id`): they are the stated exception of `architecture.md`'s "A column
-nothing reads is removed, not kept". The season's copy is taken in the configuration's confirmation,
-on its save, while signup is on (`configuration_confirmed_on`, through core's
-`configuration_confirmed` hook; `test_the_season_config_snapshot_holds_settings_and_slots`); each
-window's, as it opens and as its close time is set. Whether the season asked a nationality is not in
+nothing reads is removed, not kept". The season's copy is taken at the two moments its parts become
+fixed. Its settings are kept in the configuration's confirmation, on its save, while signup is on
+(`configuration_confirmed_on`, through core's `configuration_confirmed` hook); its time slots, which
+may change until signups first open [SGN-SET-059], in the save that records the season's first
+window (`set_window_open_on`; `test_the_season_config_snapshot_holds_settings_and_slots`,
+`test_a_later_window_leaves_the_slots_the_first_kept`). The confirmation keeps no slots, so that
+they have one writer and a season never shows slots no signup was made under. Each window's copy is
+taken as it opens and as its close time is set. Whether the season asked a nationality is not in
 the season's copy: the image module keeps that, in its own season record, written whatever
 signup's switch (`image_module.md`, "The database").
 
@@ -541,8 +545,14 @@ The four settings, the channel and the switch-on are each a `Setting`
 that do not carry `.setting.`, since a close time repairs nothing and is not among the settings that
 overtake a stopped lane (`close_time_settings`' docstring). The refusals are the check's, in the
 command's order and words, made at the ask and again as the change starts. `open_to_change` holds
-the two the four settings and the channel share (the module on, the configuration not fixed by a
-confirmed season); the close-time group's check reads the switch itself and judges no fixed
+the two the two toggles and the channel share (the module on, the configuration not fixed by a
+confirmed season). The slot commands ask `slots_open_to_change` instead, which fixes the slots only
+once the season has a window on record, open or closed [SGN-SET-059]: a configuration may be
+confirmed with no slot and signups cannot open without one, so slots fixed at the confirmation
+would leave such a season no way on. The window's record is the fact read, not the season's stage,
+since a stage does not say whether signups ever opened. The slot settings and the opening run one
+after the other on the league's lane, so no slot moves under an opening
+(`test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn`). The close-time group's check reads the switch itself and judges no fixed
 configuration, and the switch-on refuses where the module is already on. **The close-time group
 judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
 `close_time_settings`, never the wall's); what a time already passed means for each command is
@@ -837,7 +847,7 @@ several modules join a hook the entry point calls the function in its order.
 |---|---|---|
 | `starting` | `wiring.start_up_steps` | its three start-up steps (above) |
 | `base_role_changed` | `SignupModuleService.move_base_role_overwrite` | carries the signup channel's overwrite to the new base role, while the module is off as well where a kept channel stands that no other setting holds |
-| `configuration_confirmed` | `configuration_confirmed_on` | the season's copy of the configuration, in the confirmation's save |
+| `configuration_confirmed` | `configuration_confirmed_on` | the season's copy of the settings, in the confirmation's save |
 | `confirmation_refused`, `configuration_faults_read` | `signup_prerequisites.confirmation_refusals`, `configuration_faults` | what a season's placements review, approval and configuration lack while signup is on |
 | `review_sections_read` | `review_section` | signup's section of a season review |
 | `driver_names_read` | `driver_names` | each driver's signup to the season asked about, else their latest, as name and username: the nationality is the driver's, which core reads from the profile |
@@ -995,6 +1005,7 @@ Each is stated where it lives and pinned by the test named.
 | A switch-on that does not go through leaves nothing of its restore on the channel | `module_switch_settings`' docstring | `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`, `test_a_save_that_faults_after_the_restore_takes_the_permissions_back` |
 | The switch-on sets the bot's overwrite before everyone's and takes back in reverse | `module_switch_settings`' docstring | `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`, `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set` |
 | The switch-on creates a configuration row only where none stands | `module_switch_settings`' docstring | `test_re_enabling_signup_keeps_a_standing_row` |
+| The time slots are fixed as signups first open, not as the configuration is confirmed | `slots_open_to_change`'s docstring | `test_a_season_confirmed_with_no_slot_can_be_given_one_and_open_signups`, `test_slot_add_is_refused` |
 | A slot is removed by its identity, not its rank | `signup_settings`' docstring | `test_removing_slot_n_twice_removes_one_slot` |
 | A driver's availability is stored by slot identity, never by ordinal | `AvailabilitySlot`'s docstring | `test_no_display_ordinal_is_ever_stored` |
 | A league holds 25 slots at most, as many as the availability menu can list | `MAX_SLOTS`' comment | `test_a_league_s_25_slots_can_all_be_picked_at_once`, `test_a_signup_command_refusal_is_answered_as_before_and_recorded` |
