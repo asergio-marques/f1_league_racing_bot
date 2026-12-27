@@ -72,7 +72,6 @@ from leaguebot.results.services.review.review_message_parts import (
     ids_from_text,
     standing_parts,
 )
-from leaguebot.framework.utils.channels import as_text_channel
 
 __all__ = ["KIND", "review_stage_change"]
 
