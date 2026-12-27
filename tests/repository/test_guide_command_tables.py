@@ -34,7 +34,8 @@ GROUPS: dict[str, frozenset[str]] = {
     "configuring-the-weather-module.md": frozenset({"weather"}),
 }
 
-#: The commands a guide other than their group's lists: those only test mode offers.
+#: Commands only test mode offers. The test mode guide describes them, so their group's guide does
+#: not list them.
 TEST_MODE = frozenset({"signup start"})
 
 #: What the "Who" column says, by the tier of the command's guard and whether it runs anywhere.
