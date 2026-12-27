@@ -1,4 +1,4 @@
-"""The body every `/images test` preview shares, and the reply it ends in (045).
+"""The body every `/images test` preview shares, and the reply it ends in.
 
 The cog answers the command and checks that the module is on; what follows is here, so that the
 cog holds the command and the service the rule. A preview guards, then resolves, then draws, and
@@ -53,7 +53,7 @@ async def run_preview(
     """Resolve what the preview draws, draw it and reply.
 
     The order matters: a fault of configuration is reported as one and never as a failure to
-    render (FR-015), and the rasteriser is checked before anything is resolved because its
+    render, and the rasteriser is checked before anything is resolved because its
     absence defeats every kind alike.
 
     *kind* names the preview, and what each kind requires (rounds, teams, the format the round
@@ -106,7 +106,7 @@ async def run_preview(
                     round_number=round_number,
                 ),
                 # A preview must show the tier's own colours, or it is not a preview of
-                # what the league will post (051).
+                # what the league will post.
                 division_name=context.division_name,
                 # No text to fall back to: a fault in the bot is raised to the command's
                 # failure path, not made a problem the manager reads in Python's words.
@@ -172,7 +172,7 @@ async def send_preview(
     if context.round is not None:
         header += f", round {context.round.round_number}"
     # The season number is always named, so a manager can tell at a glance which
-    # season was drawn rather than inferring it from the picture (FR-004).
+    # season was drawn rather than inferring it from the picture [IMG-PRE-027].
     header += f" — season {context.season_number}"
     lines: list[str] = [header]
 
@@ -206,7 +206,7 @@ async def send_preview(
             drawn_with_notices.append((subject, outcome.notices))
 
     # The drivers drawn are invented, and a manager must never mistake them for their
-    # own roster (FR-018). This is a real division of a real season whose seats happen
+    # own roster [IMG-PRE-029]. This is a real division of a real season whose seats happen
     # to be empty — not the wholly invented league that used to be drawn for a
     # season-less server, which is withdrawn.
     if getattr(context, "fabricated_drivers", False):
@@ -217,7 +217,7 @@ async def send_preview(
         )
 
     # Flags absent because the drivers record no nationality, not because the artwork
-    # is missing (FR-028). Said plainly, so a maintainer previewing a test-mode roster
+    # is missing [IMG-PRE-030]. Said plainly, so a maintainer previewing a test-mode roster
     # does not go looking for a fault in their flag directory.
     missing_nationality = getattr(context, "drivers_without_nationality", 0)
     if missing_nationality:
@@ -234,7 +234,7 @@ async def send_preview(
         )
 
     # A directory the league configured that could not be resolved, distinguished from
-    # a class it never configured (FR-037, FR-038).
+    # a class it never configured [IMG-PRE-032].
     if getattr(context, "directory_faults", None):
         lines.append("")
         lines.append("⚠️ **Asset directories** — these did not resolve as configured:")

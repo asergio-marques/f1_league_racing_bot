@@ -1,11 +1,11 @@
-"""Render a division's weather forecast as a graphic (042, US2/US3).
+"""Render a division's weather forecast as a graphic.
 
 **This module renders and never posts.** The three phase services and the mystery notice
 service own the posting lifecycle — the chain in which each phase's posting deletes its
 predecessor's message, and the produce-before-destroy ordering that chain must observe
 (Constitution XIV.8) — and this hands them a file to attach.
 
-That is deliberate and it is the lesson 041 recorded: the image path *inherits* the ordering
+That is deliberate, as it is for the attendance sheet: the image path *inherits* the ordering
 rather than carrying a second implementation of it beside the textual one. Two orderings in one
 flow drift, and the half left deleting first would be the fallback path — the one reached
 because something has already gone wrong.
@@ -152,7 +152,7 @@ async def render_forecast(
 
 
 def describe(*, division_name: str, round_number, phase: int) -> str:
-    """What a report names, so a manager can find the forecast it pertains to (FR-059).
+    """What a report names, so a manager can find the forecast it pertains to [WTH-PST-022].
 
     The round is named as a league reads it, "round 3 in **Pro**", as core names a round in the log
     channel.

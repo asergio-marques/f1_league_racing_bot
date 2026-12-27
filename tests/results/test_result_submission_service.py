@@ -1,4 +1,4 @@
-"""Unit tests for result_submission_service (T030)."""
+"""Unit tests for result_submission_service."""
 from __future__ import annotations
 
 import pytest
@@ -239,7 +239,7 @@ def test_validate_submission_block_success(other_active_assignments):
 
 
 # ---------------------------------------------------------------------------
-# validate_submission_block — cross-session team consistency (FR-065)
+# validate_submission_block — cross-session team consistency [RES-PAS-020]
 # ---------------------------------------------------------------------------
 
 
@@ -442,31 +442,31 @@ def test_a_wrong_order_is_given_beside_a_seat_mistake(session_type, rows, order)
 
 
 # ---------------------------------------------------------------------------
-# G2 — regex accepts sub-10-second values
+# A gap under ten seconds, one digit before the dot, is a time
 # ---------------------------------------------------------------------------
 
 
 def test_validate_qualifying_row_accepts_sub10s_gap():
-    """G2: +0.039 must be accepted (was rejected by old \\d{2} pattern)."""
+    """+0.039 must be accepted: the seconds before the dot may be a single digit."""
     line = "2, <@200>, T400, Soft, 1:23.456, +0.039"
     result = _validate_qualifying_row_wizard(line)
     assert isinstance(result, ParsedQualifyingRow)
 
 
 def test_validate_race_row_accepts_sub10s_gap():
-    """G2: +0.202 delta must be accepted for race Total Time."""
+    """+0.202 delta must be accepted for race Total Time."""
     line = "2, <@200>, T300, +0.202, 1:14.532, 0.000"
     result = _validate_race_row_wizard(line, is_first=False)
     assert isinstance(result, ParsedRaceRow)
 
 
 # ---------------------------------------------------------------------------
-# C3 — Fastest Lap validation skipped when Total Time is outcome literal
+# The Fastest Lap of a race row is checked [RES-PAS-046]
 # ---------------------------------------------------------------------------
 
 
 def test_validate_race_row_normal_fl_validated():
-    """C3: Normal Total Time — Fastest Lap must still be valid."""
+    """Beside a normal Total Time, a Fastest Lap that is no time is refused, naming the field."""
     line = "2, <@200>, T300, +5.321, BADLAP, 0.000"
     result = _validate_race_row_wizard(line, is_first=False)
     assert isinstance(result, str)
@@ -474,7 +474,7 @@ def test_validate_race_row_normal_fl_validated():
 
 
 # ---------------------------------------------------------------------------
-# G1 — DNF best-lap derivation in validate_submission_block
+# DNF best-lap derivation in validate_submission_block [RES-PAS-034]
 # ---------------------------------------------------------------------------
 
 
@@ -491,7 +491,7 @@ def _make_qual_block_3(lines):
 
 
 def test_dnf_best_lap_derived_from_gap():
-    """G1: DNF + valid gap → best_lap computed as P1_best_lap + gap."""
+    """DNF + valid gap → best_lap computed as P1_best_lap + gap."""
     lines = [
         "1, <@100>, T400, Soft, 1:11.606, N/A",   # P1 best lap = 71606ms
         "2, <@200>, T500, Soft, 1:11.645, +0.039", # normal
@@ -505,7 +505,7 @@ def test_dnf_best_lap_derived_from_gap():
 
 
 def test_dnf_best_lap_not_derived_without_valid_gap():
-    """G1: DNF with N/A gap → best_lap stays as DNF."""
+    """DNF with N/A gap → best_lap stays as DNF."""
     lines = [
         "1, <@100>, T400, Soft, 1:11.606, N/A",
         "2, <@200>, T500, Soft, DNF, N/A",         # DNF, gap = N/A → no derivation
@@ -643,7 +643,7 @@ def test_format_time_ms(ms, expected_str):
 
 
 # ---------------------------------------------------------------------------
-# T032 — penalty-state entry after final session (the flag set is pinned in
+# Penalty-state entry after final session (the flag set is pinned in
 # test_penalty_flow.py::test_penalty_review_flag_lifecycle)
 # ---------------------------------------------------------------------------
 
@@ -875,7 +875,7 @@ def test_race_ordering_equal_lap_count_accepted():
 # ---------------------------------------------------------------------------
 
 def test_race_ordering_dsq_must_be_last():
-    """R4: A disqualified driver must not appear before a classified one."""
+    """A disqualified driver must not appear before a classified one."""
     lines = [
         "1, <@100>, T500, 1:23:45.678, 1:25.000, N/A",
         "2, <@200>, T600, DSQ, N/A, N/A",          # DSQ at P2
@@ -890,7 +890,7 @@ def test_race_ordering_dsq_must_be_last():
 
 
 def test_race_ordering_dsq_last_accepted():
-    """R4: A disqualified driver placed last is valid."""
+    """A disqualified driver placed last is valid."""
     lines = [
         "1, <@100>, T500, 1:23:45.678, 1:25.000, N/A",
         "2, <@200>, T600, +5.321, 1:26.000, N/A",
@@ -915,15 +915,15 @@ def test_race_ordering_dsq_last_accepted():
     ids=["dsq", "dnf", "dns", "dsq-no-penalty", "dnf-no-penalty", "dns-no-penalty"],
 )
 def test_a_retirement_in_the_race_time_is_read_as_its_outcome(line, expected):
-    """R5: A following race row whose Total Time is DNF, DNS or DSQ (in-game), its Fastest Lap
-    N/A and its penalties N/A or 0.000, is read with that outcome (C3: N/A allowed)."""
+    """A following race row whose Total Time is DNF, DNS or DSQ (in-game), its Fastest Lap
+    N/A and its penalties N/A or 0.000, is read with that outcome."""
     result = _validate_race_row_wizard(line, is_first=False)
     assert isinstance(result, ParsedRaceRow)
     assert result.outcome == expected
 
 
 def test_race_ordering_dns_before_dnf_rejected():
-    """R6: DNS placed before DNF is rejected (order must be DNF then DNS then DSQ)."""
+    """DNS placed before DNF is rejected (order must be DNF then DNS then DSQ) [RES-PAS-049]."""
     lines = [
         "1, <@100>, T500, 1:23:45.678, 1:25.000, N/A",
         "2, <@200>, T600, +5.321, 1:26.000, N/A",
@@ -938,7 +938,7 @@ def test_race_ordering_dns_before_dnf_rejected():
 
 
 def test_race_ordering_dnf_dns_dsq_accepted():
-    """R6: DNF then DNS then DSQ is valid ordering."""
+    """DNF then DNS then DSQ is valid ordering."""
     lines = [
         "1, <@100>, T500, 1:23:45.678, 1:25.000, N/A",
         "2, <@200>, T600, DNF, N/A, N/A",
@@ -951,7 +951,7 @@ def test_race_ordering_dnf_dns_dsq_accepted():
 
 
 # ---------------------------------------------------------------------------
-# other_active_team_assignments (FR-065)
+# other_active_team_assignments
 # ---------------------------------------------------------------------------
 
 
@@ -977,7 +977,7 @@ async def _seed_round(db) -> int:
 
 
 async def test_other_active_team_assignments_reads_other_active_sessions_only(tmp_path):
-    """Excludes the queried session type and any non-ACTIVE session (FR-065)."""
+    """Excludes the queried session type and any non-ACTIVE session [RES-PAS-020]."""
     from leaguebot.framework.db.database import get_connection, run_migrations
     from leaguebot.results.services.submission.paste_reading import other_active_team_assignments
 

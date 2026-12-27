@@ -762,8 +762,8 @@ async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_
     a placement not yet committed, his acceptance given twenty minutes before the deadline while
     he was committed. Rhea, the one reserve and committed, accepted half an hour before it.
 
-    A placement not yet committed is no seat for the distribution ([ATT-RSV-014], core
-    spec :383): Marco's seat is empty for the round, so Rhea is placed at Echo, the post names
+    A placement not yet committed is no seat for the distribution [ATT-RSV-014,
+    COR-ONG-002]: Marco's seat is empty for the round, so Rhea is placed at Echo, the post names
     her there and no team short, and Marco is neither placed nor on standby, his row recorded as
     holding no seat."""
     league = await _league(tmp_path)

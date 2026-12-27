@@ -335,7 +335,7 @@ async def test_a_resubmitted_paste_while_its_turn_waits_is_turned_away_and_logge
     turn has run, types it again. The second message is turned away at once: deleted, with a note
     in the channel that the earlier message is still waiting its turn, and no second turn is
     asked; the first stays marked ⏳. The refusal is logged: one ⛔ line naming the manager,
-    round 3 and Qualifying still waited on (results :257). Once the queue runs, only the first is
+    round 3 and Qualifying still waited on [RES-LOG-002]. Once the queue runs, only the first is
     saved as a draft."""
     from tests.support.change_queue import queued_log_lines
 
@@ -508,7 +508,7 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
     the Feature Race. When the queue runs, the review opens again and posts the amended race
     table, headed "Provisional Results" with no "(amended)", recorded as the race's results
     message, and only then is the earlier table deleted: the amended table replaces the original
-    rather than standing beside it (results :412; owner Q-E6)."""
+    rather than standing beside it ([RES-REV-065]; owner Q-E6)."""
     league = await _reviewing(tmp_path, monkeypatch)
     earlier = league.sent_to(RESULTS_CHANNEL)
     assert earlier

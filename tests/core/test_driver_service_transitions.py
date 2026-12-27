@@ -1,4 +1,4 @@
-"""Unit tests for DriverService state transitions added in T007 — T032."""
+"""Unit tests for DriverService state transitions."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ async def _seed_driver(db_path, user_id: str, state: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The transitions allowed and refused (T007, T052)
+# The transitions allowed and refused
 # ---------------------------------------------------------------------------
 
 
@@ -64,9 +64,9 @@ async def _seed_driver(db_path, user_id: str, state: str) -> None:
 async def test_an_allowed_transition_lands_on_its_target(db_path, from_state, to_state, former):
     """A driver in *from_state*, a former driver or not, is moved to *to_state*. A return to
     Not Signed Up deletes nothing: the profile is kept, pending deletion (#220), a former
-    driver's as anyone's. The awaiting-correction-parameter state (T052, spec 014) is reached
-    from pending admin approval, and left for a driver correction, back to admin approval when
-    it times out, or to Not Signed Up on a withdrawal or a forced close."""
+    driver's as anyone's. The awaiting-correction-parameter state is reached from pending
+    admin approval, and left for a driver correction, back to admin approval when it times out,
+    or to Not Signed Up on a withdrawal or a forced close."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.core.models.driver_profile import DriverState
     await _seed_driver(db_path, "u1", from_state)
@@ -104,12 +104,12 @@ async def test_a_transition_the_table_does_not_allow_raises(db_path, from_state,
 
 
 # ---------------------------------------------------------------------------
-# T052 — NOT_SIGNED_UP signup-data clearing (former_driver paths)
+# A former driver's signup data on a return to NOT_SIGNED_UP
 # ---------------------------------------------------------------------------
 
 
 class TestSignupDataClearing:
-    """T052: NOT_SIGNED_UP keeps a former driver's signup data (issue #220 withdrew the clearing)."""
+    """NOT_SIGNED_UP keeps a former driver's signup data (issue #220 withdrew the clearing)."""
 
     async def _seed_former_driver_with_record(self, db_path: str, user_id: str) -> None:
         from leaguebot.framework.db.database import get_connection

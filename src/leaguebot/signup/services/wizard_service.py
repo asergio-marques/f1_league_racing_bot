@@ -299,7 +299,7 @@ class WizardService:
         return await self._signup.get_wizard_by_channel(channel_id)
 
     # ------------------------------------------------------------------
-    # Validation helpers (implemented in T020–T021)
+    # Validation helpers
     # ------------------------------------------------------------------
 
     @staticmethod

@@ -1020,8 +1020,8 @@ async def test_a_base_role_the_bot_cannot_grant_is_still_set(tmp_path):
 def test_nothing_current_names_a_withdrawn_signup_role_command():
     """`/signup base-role`, `/signup complete-role` and `/signup config roles` were withdrawn
     when the roles became the league's (issue #276). A reply or a guide naming one sends a
-    league to a command Discord no longer offers. `specs/` and the constitution's sync
-    reports are historical records and are not read."""
+    league to a command Discord no longer offers. The constitution's sync reports
+    are historical records and are not read."""
     import re
 
     withdrawn = re.compile(r"/signup (?:base-role|complete-role|config roles)\b")

@@ -1,15 +1,16 @@
-"""Unit tests for calendar posting — T025 / T032.
+"""Unit tests for calendar posting.
 
 Covers:
   1. The text where the handed drawing says the league does not draw its calendar, and the
      picture where it draws one.
-  2. Byte-identical textual output when the module is off (SC-006).
+  2. Byte-identical textual output when the module is off.
   3. The heading both forms share.
   4. Fallback to text on a fatal render for an *uncommanded* posting; rejection with
      nothing posted for a commanded one (XIV.7).
   5. Posting deletes nothing: the message a calendar replaces is deleted by a job after its
      post (#439, slice 6; `tests/core/test_calendar_steps.py`).
-  6. Test mode does not suppress the replacement deletion (FR-017).
+  6. Test mode does not suppress the replacement deletion, which is half of a replacement
+     and not a clean-up.
 
 The calendar is drawn through the drawing the builder hands core (`CalendarDrawingStub` stands in
 for it here); the image module's side of the drawing is tested against its implementation, in
@@ -96,7 +97,7 @@ async def test_the_textual_calendar_keeps_its_heading(monkeypatch):
 
 
 def test_textual_calendar_matches_the_posting_it_replaced():
-    """SC-006: byte-identical while the module is off."""
+    """Byte-identical while the module is off."""
     rounds = _rounds(2)
     expected = "\n".join(
         ["\U0001f4c5 **Elite — Race Calendar**"]
@@ -191,7 +192,8 @@ async def test_commanded_posting_is_rejected_and_posts_nothing(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_the_replacement_deletion_is_not_test_mode_suppressed(tmp_path):
-    """FR-017 — the forecast flow's test-mode guard does not extend to a replacement."""
+    """Taking down the calendar replaced is half of a replacement and not a clean-up, so nothing
+    here asks whether test mode is on."""
     import inspect
 
     source = inspect.getsource(cps.replace_calendar_message)

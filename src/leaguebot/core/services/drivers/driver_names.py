@@ -56,7 +56,7 @@ def resolve_driver_name(
     signup_username: str | None = None,
     test_display_name: str | None = None,
 ) -> str:
-    """The first of the five links that yields a non-empty value (FR-005).
+    """The first of the five links that yields a non-empty value [IMG-SHW-005, IMG-SHW-006].
 
     An image cannot carry a Discord mention as the textual lineup does, so the chain ends
     at the user id rather than at nothing: every driver is named, always.

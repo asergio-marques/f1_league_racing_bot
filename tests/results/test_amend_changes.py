@@ -426,7 +426,7 @@ async def test_an_amended_paste_while_its_turn_waits_is_turned_away(
     """Alex pastes the Feature Race, and before its turn has run pastes it again. The second
     message is turned away at once: deleted, with a note in the channel, and no second turn is
     asked; the first stays marked ⏳. The refusal is logged: one ⛔ line naming Alex, round 3 and
-    the session still waited on (results :257), named as the round does (#720): "an earlier
+    the session still waited on [RES-LOG-002], named as the round does (#720): "an earlier
     paste for Race" on a normal round, "for Feature Race" on a sprint round. So too just after a
     restart, while the catch-up holds the first paste's turn: the second is turned away all the
     same, and the first is asked once the catch-up ends."""
@@ -1028,7 +1028,7 @@ async def test_a_lapsed_amendment_tells_the_manager_who_ran_it_that_it_expired(
 ):
     """Alex opens the amendment of round 3's Feature Race and types nothing. Its five minutes run
     out and the lapse runs: Alex, who ran `/results rounds amend`, is told privately that the
-    amendment expired and that the command may be run again (results :460, #135), not only the
+    amendment expired and that the command may be run again [RES-AMD-039] (#135), not only the
     log channel. Nothing is sent to the interaction channel, a lapse being no refusal (#949)."""
     league = await _league(tmp_path, monkeypatch)
     interaction = await _ask_open(league)
@@ -1051,7 +1051,7 @@ async def test_an_unanswered_configuration_choice_lapses_and_tells_the_manager_i
     it. The five minutes armed for the picker run out and the lapse runs: the channel is deleted
     and the row closed, nothing is written (Liam still leads), the lapse is recorded in the log
     channel naming Alex, and Alex is told privately that the amendment expired and that
-    `/results rounds amend` may be run again (results :460, #135)."""
+    `/results rounds amend` may be run again [RES-AMD-039] (#135)."""
     league = await _league(tmp_path, monkeypatch, configs=("Standard", HEAVY))
     interaction = await _ask_open(league)
     getattr(league.bot, "_change_queue_test_setup").clock.advance(minutes=2)
@@ -1148,7 +1148,7 @@ async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_
 
 async def test_a_paste_typed_after_the_five_minutes_is_not_taken(tmp_path, monkeypatch):
     """Alex pastes the Feature Race six minutes after the prompt appeared, before the timer's lapse
-    has run (results :460, Q18: an answer counts only if typed within the five minutes). His turn
+    has run ([RES-AMD-038], Q18: an answer counts only if typed within the five minutes). His turn
     finds it no longer due: nothing is saved, the round is untouched and no next prompt follows.
     The lapse then ends the amendment."""
     league = await _league(tmp_path, monkeypatch)

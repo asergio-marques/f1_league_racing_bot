@@ -1392,8 +1392,7 @@ def test_the_signup_config_group_holds_only_view():
 
 
 def test_nothing_current_offers_the_withdrawn_config_channel():
-    """A guide or reply naming it would send a league to a command Discord no longer offers.
-    `specs/` is a historical record and is not read."""
+    """A guide or reply naming it would send a league to a command Discord no longer offers."""
     offenders = sorted(
         str(path.relative_to(ROOT))
         for path in current_text_paths()

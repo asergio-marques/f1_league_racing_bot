@@ -5,7 +5,7 @@ asked of the change queue as the manager's `signup.end`, and a Request Changes r
 `signup.request_changes`, each through the manager's stored press; the message is deleted by that
 change's own jobs, not at once; where the press is refused (the signup has moved on), the reason
 is taken down by a change of its own on the driver's lane. The views and their
-Discord interaction callbacks (T031 AdminReviewView, T035 CorrectionParameterView) are in
+Discord interaction callbacks (`AdminReviewView`, `CorrectionParameterView`) are in
 `signup/services/signup_views.py`, beside the jobs that post them; the pending reasons they park
 are held there too. The review's work is the `signup.*` change types on the change queue.
 """

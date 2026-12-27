@@ -1,4 +1,4 @@
-"""What the sheet and the textual sheet must say identically (041, T025 / FR-013).
+"""What the sheet and the textual sheet must say identically [IMG-SHW-003].
 
 Constitution XIV.7: where the graphic draws a value the text path also draws, the two are one
 rendering with two presentations. This file pins the three shared values — the driver's name,
@@ -6,7 +6,7 @@ the team held at generation and the points total — so a later change to either
 silently part them. The sanction annotation, drawn as the plain literal the message emphasises,
 is pinned in `test_image_attendance_service.py`.
 
-It also covers the live grid resolution (FR-014, FR-016), which the pure-utility tests cannot
+It also covers the live grid resolution, which the pure-utility tests cannot
 reach.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.image.services.aspects.image_attendance_service import resolve_drawing, DriverRecord
 
 
-# ── The values both paths draw (FR-013) ───────────────────────────────────
+# ── The values both paths draw ────────────────────────────────────────────
 
 
 def test_the_driver_name_is_resolved_by_the_shared_convention_not_a_second_one():
@@ -68,7 +68,7 @@ def test_the_total_is_read_from_the_persisted_column_by_both_paths():
     assert drawing.entries[0].points == "7"
 
 
-# ── The live grid (FR-014, FR-016) ────────────────────────────────────────
+# ── The live grid [IMG-ATT-010, IMG-ATT-011] ──────────────────────────────
 
 
 @pytest.fixture
@@ -115,7 +115,7 @@ async def grid_db(tmp_path):
 
 @pytest.mark.asyncio
 async def test_the_grid_draws_every_round_the_division_holds_run_or_not(grid_db):
-    """FR-016 — unlike the standings grid, which draws only rounds already run."""
+    """None of the four rounds is run yet, and each has its column [IMG-ATT-010]."""
     headings, _, _ = await attendance_sheet._round_grid(grid_db, 7, [501, 502])
     assert [h.ordinal for h in headings] == [1, 2, 3, 4]
     assert [h.number for h in headings] == ["1", "2", "3", "4"]
@@ -125,8 +125,8 @@ async def test_the_grid_draws_every_round_the_division_holds_run_or_not(grid_db)
 async def test_a_round_heading_carries_the_country_its_circuit_is_run_in(grid_db):
     """Every heading, not only the mystery one: the posted sheet drew none of them.
 
-    044 FR-012 — the **country** is the datum the heading's flag resolves by, so the mystery
-    round is drawn from the mystery datum in its country as well as its track.
+    The **country** is the datum the heading's flag resolves by [IMG-ART-030], so the mystery
+    round is drawn from the mystery datum in its country as well as its track [IMG-SHW-021].
     """
     headings, _, _ = await attendance_sheet._round_grid(grid_db, 7, [501])
     assert headings[1].track == "Mystery"

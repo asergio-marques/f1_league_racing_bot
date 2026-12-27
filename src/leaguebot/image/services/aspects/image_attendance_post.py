@@ -1,4 +1,4 @@
-"""Post a division's attendance sheet as a graphic (041, US2).
+"""Post a division's attendance sheet as a graphic.
 
 **This module renders and never posts.** ``attendance_sheet.post_attendance_sheet`` owns the
 posting — one send site, the replacement produced and posted before the message it replaces

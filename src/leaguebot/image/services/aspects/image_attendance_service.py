@@ -9,8 +9,9 @@ record and not a classification: rows are in the order the textual sheet lists t
 drivers level on totals stand level, and no position is drawn. A numbered row would publish a
 ranking the module never computed.
 
-See specs/041-attendance-image-generation/contracts/ — attendance-catalogues.md for the fields,
-sibling-and-floor.md for the floor.
+The fields a template may hold are those of [IMG-ATT-003]. A division with no driver has no sheet to
+draw [IMG-ATT-020]: that is refused as the drawing is resolved, being a fault of the data and never
+of the template.
 """
 from __future__ import annotations
 
@@ -109,7 +110,7 @@ def build_fill_spec(
     drawn_rounds = drawing.rounds[:round_capacity]
 
     # Rounds of the division in excess of those the template declares are fatal, naming them
-    # (FR-039). A template declaring **no** round at all is not overflowing: the grid is an
+    # [IMG-ATT-018]. A template declaring **no** round at all is not overflowing: the grid is an
     # optional unit and such a template draws the totals alone (XIV.3).
     if round_capacity and len(drawing.rounds) > round_capacity:
         dropped = ", ".join(
@@ -238,7 +239,7 @@ def build_fill_spec(
         stem = f"{_ROUND_PREFIX}_{heading.ordinal}"
         put(f"{stem}_number", heading.number)
         # A round stands here as a column heading, so it draws its **country flag** and
-        # never a circuit map: no circuit outline survives this size (044, XIV.13). The
+        # never a circuit map: no circuit outline survives this size (XIV.13). The
         # flag stands for the round, not for a driver, so the league's nationality
         # collection switch does not reach it.
         flag_id = f"{stem}_flag"

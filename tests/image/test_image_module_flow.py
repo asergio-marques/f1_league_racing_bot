@@ -4,7 +4,7 @@ Exercises the full migrated schema via ``run_migrations``, then drives the servi
 the cog handlers call. The gate tests here are:
 
 * ``test_disable_retains_configuration`` — Principle X rule 6: a disabled module keeps its
-  configuration (FR-004a, SC-008)
+  configuration [IMG-MOD-041]
 * ``test_toggle_reply_*`` / ``test_aspect_section_footer_*`` — the two surfaces telling a
   manager which aspects actually post, both read from ``LIVE_POSTING_ASPECTS``
 """
@@ -101,7 +101,7 @@ async def _switch(league, cog, *, on: bool) -> None:
         await run_queue(league.bot)
 
 
-# ── T011 ──────────────────────────────────────────────────────────────────
+# ── Enabling creates the defaults ─────────────────────────────────────────
 
 
 async def test_enable_creates_defaults(tmp_path):
@@ -123,7 +123,7 @@ async def test_enable_creates_defaults(tmp_path):
     assert not any(toggles.values())
 
 
-# ── T012 — the gate for Principle X rule 6: a disabled module keeps its configuration ──
+# ── The gate for Principle X rule 6: a disabled module keeps its configuration ─────────
 
 
 async def test_disable_retains_configuration(tmp_path):
@@ -277,7 +277,7 @@ async def test_a_restart_arms_the_daily_portrait_refresh_only_while_images_is_on
         assert portrait_refresh_times(league.scheduler) == []
 
 
-# ── T013 ──────────────────────────────────────────────────────────────────
+# ── The switch while the module is off ────────────────────────────────────
 
 
 async def test_commands_gated_when_disabled(config_service):
@@ -297,7 +297,7 @@ async def test_gate_reads_flag_not_row_presence(tmp_path):
     assert await league.bot.module_service.is_enabled("images") is False
 
 
-# ── T028 — templates relocate independently (SC-002) ──────────────────────
+# ── Templates relocate independently ──────────────────────────────────────
 
 #: Valid at every depth currently checked — see the note in test_image_validity_layers.
 VALID_SVG = (
@@ -326,7 +326,7 @@ SAMPLE_TEAMS = [
 
 
 def _results_svg(*row_columns: bytes) -> bytes:
-    """A sound results template (039), built per kind.
+    """A sound results template, built per kind.
 
     The two results templates are **siblings**, and a field of the other's row catalogue is
     a fault of the file (XIV.3, v4.4.0) — so one SVG carrying both kinds' columns would be
@@ -358,7 +358,7 @@ RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty")
 
 
 def _standings_svg(*row_extra: bytes) -> bytes:
-    """A sound standings template (040), built per championship.
+    """A sound standings template, built per championship.
 
     Declares no round at all, which is sound: the results grid is an optional unit (XIV.3,
     v4.5.0) and a template declaring none of it draws a classification alone. The two are
@@ -384,7 +384,7 @@ STANDINGS_DRIVERS_SVG = _standings_svg(b"driver_name")
 STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
 
-#: A sound attendance sheet (041): the two whole-graphic mandatories and one complete row. It
+#: A sound attendance sheet: the two whole-graphic mandatories and one complete row. It
 #: declares no round at all, the grid being an optional unit (XIV.3), and no position, the row
 #: ordinal of a sheet being a place in the layout and not a datum (XIV.11, v4.6.0).
 ATTENDANCE_SVG = (
@@ -397,7 +397,7 @@ ATTENDANCE_SVG = (
     b"</g></svg>"
 )
 
-#: A sound check-in call (041). No session at all, and none of the values a button press can
+#: A sound check-in call. No session at all, and none of the values a button press can
 #: change — which is what makes the type static (XIV.17).
 RSVP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
@@ -411,7 +411,7 @@ RSVP_SVG = (
 )
 
 
-#: The weather headings every phase graphic must carry (042).
+#: The weather headings every phase graphic must carry.
 _WEATHER_HEADING = (
     b'<text id="division_name">D</text>'
     b'<text id="phase_description">P</text>'
@@ -480,7 +480,7 @@ WEATHER_SVGS = {
 }
 
 
-#: A sound verdict template (043): the eight mandatory fields, and no collection at all.
+#: A sound verdict template: the eight mandatory fields, and no collection at all.
 VERDICTS_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -534,7 +534,7 @@ def scratch_slot():
 
     Two tests below render RICH_TEMPLATE — a synthetic file belonging to no image type —
     and need a slot whose catalogue will not refuse it. Verdicts served that purpose while
-    it was unspecified; as of 052 every one of the sixteen carries a catalogue, so the
+    it was unspecified; every one of the sixteen now carries a catalogue, so the
     condition is staged rather than borrowed. What the tests prove is unchanged: a template
     renders, and its notices are raised and persisted.
 
@@ -604,7 +604,8 @@ async def test_template_relocation(module_service, config_service, template_dir)
 async def test_season_review_and_config_view_agree(
     module_service, config_service, template_dir, monkeypatch
 ):
-    """FR-033: both surfaces render from the same AspectStatus list, so they cannot drift.
+    """Both surfaces render from the same AspectStatus list, so they cannot drift
+    [IMG-REP-002].
 
     One template is broken and one aspect enabled, then the aspect section of each
     surface is compared line for line: `/images config view`'s, and the image module's
@@ -730,7 +731,7 @@ def test_live_and_pending_aspects_partition_the_eight():
 
 
 def test_toggle_reply_for_a_live_aspect_makes_no_not_yet_claim():
-    """An aspect that posts must not tell a manager it does nothing (the 035 wording)."""
+    """An aspect that posts must not tell a manager it does nothing [IMG-SET-024]."""
     from leaguebot.image.services.config.image_setting_advice import toggle_enabled_lines
     from leaguebot.image.models.image_constants import ASPECT_LABELS, LIVE_POSTING_ASPECTS
 
@@ -806,7 +807,7 @@ async def test_aspect_section_footer_names_only_pending_aspects(
         assert ASPECT_LABELS[aspect] not in footer, aspect
 
 
-# ── T068 — rendering from sample data, with no season (FR-036, SC-005) ────
+# ── Rendering from sample data, with no season ────────────────────────────
 
 RICH_TEMPLATE = (
     '<svg xmlns="http://www.w3.org/2000/svg" '
@@ -816,7 +817,7 @@ RICH_TEMPLATE = (
     '<rect id="box" x="10" y="200" width="300" height="80"/>'
     '<text id="justification" style="font-family:Arial;font-size:18px;'
     'line-height:1.3;shape-inside:url(#box)">j</text>'
-    # The calendar has a ratified catalogue (037), so a template it renders from must
+    # The calendar has a ratified catalogue, so a template it renders from must
     # carry its mandatory fields. Two rounds, so the sample's "one fewer than declared"
     # rule fabricates one and the crop lands on round 1's point rather than the canvas.
     '<text id="division_name">d</text>'
@@ -876,9 +877,9 @@ async def test_render_without_season(
     await saves.set_field(config_service, "template_directory", "templates")
 
     for key, filename in TEMPLATE_COLUMNS.items():
-        # The results (039), standings (040), attendance (041) and weather (042) templates
-        # carry a populated catalogue, so the rich sample bytes would fail Layer 2 for them;
-        # verdicts alone is still checked to Layer 1 and draws the generic sample filler.
+        # The results, standings, attendance and weather templates carry a populated
+        # catalogue, so the rich sample bytes would fail Layer 2 for them; verdicts
+        # alone is still checked to Layer 1 and draws the generic sample filler.
         body = (
             sound_bytes(key)
             if key.startswith(("results_", "standings_", "attendance_", "rsvp_", "weather_"))
@@ -972,7 +973,7 @@ async def test_wrapped_text_lands_inside_its_box_in_the_rasterised_png(tmp_path)
 async def test_absent_converter_is_reported_and_no_render_attempted(
     db_path, module_service, config_service, template_dir, monkeypatch, tmp_path, raise_faults
 ):
-    """SC-007: the reason is stated and nothing is rendered while the binary is missing, by a
+    """The reason is stated and nothing is rendered while the binary is missing, by a
     caller that falls back to text and by one that asks for its faults raised alike: the absence
     keeps its words, as the host's to put right, and nothing is raised."""
     import leaguebot.image.services.render.image_render_service as render_module
@@ -1152,7 +1153,7 @@ async def test_absent_converter_makes_enabled_aspects_invalid_at_review(
 
 
 async def test_multi_variant_kinds_cover_two_templates():
-    """FR-040: four kinds must return both of their variants."""
+    """Four kinds must return both of their variants."""
     multi = {k: v for k, v in KIND_TEMPLATES.items() if len(v) > 1}
     assert set(multi) == {"results", "standings", "weather-p2", "weather-p3"}
     assert all(len(v) == 2 for v in multi.values())
@@ -1173,8 +1174,8 @@ async def test_render_raises_notices_without_failing(
 
     service = _render_service(config_service, module_service)
     # The DSQ case carries the justification fabricated an order of magnitude too long for
-    # any box a league would draw, so RICH_TEMPLATE's 300x80 rectangle cuts it at the floor
-    # and raises its notice — which is the degradation this test is about (043 FR-018).
+    # any box a league would draw, so RICH_TEMPLATE's 300x80 rectangle has it set below
+    # half its size [IMG-TXT-015] and raises its notice — the degradation this test is about.
     outcome = await service.render(
         "verdicts_template",
         lambda root: build_spec("verdicts_template", root, variant="penalty_dsq"),
@@ -1188,7 +1189,7 @@ async def test_render_raises_notices_without_failing(
 
     # Every notice is carried on the outcome, which is the whole of what XIV.4 requires:
     # the render survives, and `post_notices` reports them to the calculation log channel.
-    # Nothing is written to the database — the audit table was withdrawn in migration 046.
+    # Nothing is written to the database — the module keeps no audit table.
     assert len(outcome.notices) > 0
     assert all(n.detail for n in outcome.notices)
 
@@ -1256,7 +1257,7 @@ async def test_render_is_off_the_event_loop(
     assert seen[0] != main_thread, "rasterise ran on the event loop thread"
 
 
-# ── T049/T050 — the fastest-lap contrast path (FR-026, FR-026a, FR-027) ───
+# ── The fastest-lap contrast path ─────────────────────────────────────────
 
 
 async def _measure(config_service, module_service, colour):
@@ -1282,7 +1283,7 @@ async def _measure(config_service, module_service, colour):
 def _race_template(background_markup: str) -> bytes:
     """A sound race results template carrying *background_markup* behind the field.
 
-    Sound at Layer 2 as well as Layer 1 since 039 populated the results catalogues: the
+    Sound at Layer 2 as well as Layer 1, the race results catalogue being populated: the
     contrast measurement reads the template the league has **configured**, and a template
     that could not be configured is not one to measure.
     """
@@ -1417,7 +1418,7 @@ async def test_contrast_unmeasurable_when_the_background_has_no_fill(
     background authored without a default — which the image how-to warns draws black in an
     editor. Whether to measure such a background as black is a decision, not this fix:
     `computed_style` reads only simple selectors, so "none the bot can read" is not quite
-    "none", and FR-027 forbids guessing.
+    "none", and a contrast is never guessed [IMG-SET-052].
     """
     monkeypatch.setattr("leaguebot.framework.utils.paths.PROJECT_ROOT", template_dir, raising=False)
     await _enable(module_service, config_service)
@@ -1988,7 +1989,7 @@ def test_the_reply_says_why_nothing_was_measured():
     assert lines == ["ℹ️ Contrast could not be measured: no plate."]
 
 
-# ── T040 — asset directories relocate independently (SC-002) ──────────────
+# ── Asset directories relocate independently ──────────────────────────────
 
 
 async def test_asset_directory_independence(module_service, config_service, tmp_path, monkeypatch):
@@ -2038,22 +2039,17 @@ async def test_asset_directory_escaping_root_is_reported(
     assert "outside the project root" in reports["flag_directory"].reason
 
 
-# ── T036 — the gate for the whole increment (FR-017a, SC-004) ─────────────
+# ── Only the image module reads a toggle ──────────────────────────────────
 
 
 async def test_only_wired_aspects_read_their_toggle(
     module_service, config_service, template_dir
 ):
-    """A toggle may be read only by the image module, or by an aspect actually wired up.
+    """A toggle is read by the image module alone.
 
-    035 delivered the configuration surface with every toggle inert, and this assertion
-    guarded that. 037 wires the **calendar**: the image module's drawing
-    (`image/services/render/image_drawing.py`) reads the toggle to tell core whether the calendar
-    is conveyed as a graphic or in the traditional textual manner, which is the whole point
-    of the aspect.
-
-    The assertion therefore narrows rather than disappears — it still catches a source
-    module branching on a toggle whose aspect nobody has built.
+    Its drawing (`image/services/render/image_drawing.py`) reads the toggle and tells the module
+    that owns a posting whether it is conveyed as a graphic or in the traditional textual
+    manner. This catches a source module that reads a toggle, and branches on it, for itself.
     """
     import pathlib
 
@@ -2064,13 +2060,9 @@ async def test_only_wired_aspects_read_their_toggle(
 
     src = pathlib.Path(__file__).resolve().parents[2] / "src"
 
-    #: The posting paths of the aspects **nobody has wired yet**. Each must stay ignorant
-    #: of the toggle state until its own increment builds it — otherwise output could
-    #: branch on a toggle whose behaviour was never specified.
-    #:
-    #: `season_cog.py` and `calendar_post_service.py` are deliberately absent: 037 wired
-    #: the calendar, whose posting chooses between the graphic and the textual calendar on
-    #: the toggle, read for it by the image module's drawing.
+    #: The posting paths of the modules the aspects draw from. None is wired to the toggles:
+    #: each must stay ignorant of their state — otherwise its output could branch on a toggle
+    #: the image module's drawing has already read for it.
     unwired_posting_paths = [
         "results_post_service.py",
         "rsvp_service.py",
@@ -2096,7 +2088,7 @@ async def test_only_wired_aspects_read_their_toggle(
     )
 
 
-# ── T037 — the third state when a source module is disabled ───────────────
+# ── The third state when a source module is disabled ──────────────────────
 
 
 async def test_aspect_enabled_while_source_module_disabled(
@@ -2139,10 +2131,10 @@ async def test_toggle_state_survives_into_the_wiring_increment(
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 036 / T015 — validate-then-store (FR-005, SC-002)
+# Validate-then-store [IMG-SET-033]
 #
 # The observation that matters: after ANY rejection, reading the configuration back
-# returns the value that stood before the command. Before 036 the write happened first.
+# returns the value that stood before the command, the check coming before the write.
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.models.image_catalogues import CATALOGUES as _CATALOGUES  # noqa: E402
@@ -2214,7 +2206,7 @@ async def test_absent_file_is_refused_and_nothing_written(config_service, config
     )
 
     assert problem is not None and problem.kind == PROBLEM_NOT_FOUND
-    assert "nope.svg" in problem.detail  # names the full path searched (FR-006)
+    assert "nope.svg" in problem.detail  # names the full path searched [IMG-REP-037]
     stored = await config_service.get_config()
     assert stored.calendar_template == "known_good.svg"
 
@@ -2230,7 +2222,7 @@ async def test_malformed_file_is_refused_and_nothing_written(config_service, con
 
     assert problem is not None and problem.kind == PROBLEM_NOT_SVG
     assert "double hyphen" in problem.detail
-    assert "XMLSyntaxError" not in problem.detail  # FR-046
+    assert "XMLSyntaxError" not in problem.detail  # never the parser's words [IMG-TPL-006]
     stored = await config_service.get_config()
     assert stored.calendar_template == "known_good.svg"
 
@@ -2271,7 +2263,7 @@ async def test_a_sound_template_is_accepted_and_written(config_service, configur
 async def test_a_run_of_rejections_never_erodes_the_stored_value(
     config_service, configured
 ):
-    """SC-002 stated as a sequence: four refusals in a row change nothing."""
+    """The rule stated as a sequence: four refusals in a row change nothing."""
     for filename in ("x.txt", "gone.svg", "also_gone.svg", "still.png"):
         await _store_if_valid(config_service, "calendar_template", filename, configured)
 
@@ -2291,7 +2283,7 @@ async def test_rejection_of_one_template_leaves_the_others_alone(
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 036 / T022 — season review reports, season approval blocks (FR-007 … FR-009)
+# The placements review reports, the confirmation of placements blocks [IMG-REP-002]
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.services.validity.image_validity_service import check_all_templates as _check_all  # noqa: E402
@@ -2299,7 +2291,7 @@ from leaguebot.image.services.validity.image_validity_service import describe as
 
 
 async def _problem_lines(config_service, root, *, module_enabled=True):
-    """What both `/season placements-review` and the confirmation of placements compute (FR-008a).
+    """What both `/season placements-review` and the confirmation of placements compute.
 
     One evaluation, two surfaces. Driven at the service layer so the assertion is about
     the findings, not about how a Discord embed renders them.
@@ -2317,7 +2309,7 @@ async def test_sound_templates_contribute_no_finding(config_service, configured)
 
 @pytest.mark.asyncio
 async def test_two_broken_templates_are_named_individually(config_service, configured):
-    """FR-008 — both, separately, with distinct reasons. Not a count, not a group."""
+    """Both, separately, with distinct reasons. Not a count, not a group [IMG-REP-013]."""
     (configured / "templates" / "lineup_template.svg").unlink()
     (configured / "templates" / "rsvp_template.svg").write_bytes(
         b'<svg xmlns="http://www.w3.org/2000/svg"><!-- a -- b --></svg>'
@@ -2353,7 +2345,7 @@ async def test_a_failing_template_names_itself_not_its_aspect(config_service, co
 
 @pytest.mark.asyncio
 async def test_disabled_module_contributes_no_finding(config_service, configured):
-    """FR-009 — with the module off, neither command verifies anything."""
+    """With the module off, neither command verifies anything."""
     (configured / "templates" / "lineup_template.svg").unlink()
 
     assert await _problem_lines(config_service, configured, module_enabled=False) == []
@@ -2361,7 +2353,7 @@ async def test_disabled_module_contributes_no_finding(config_service, configured
 
 @pytest.mark.asyncio
 async def test_review_and_approval_read_the_same_evaluation(config_service, configured):
-    """FR-008a — the two surfaces cannot disagree, because there is one computation."""
+    """The two surfaces cannot disagree, because there is one computation [IMG-REP-002]."""
     (configured / "templates" / "lineup_template.svg").unlink()
 
     review = await _problem_lines(config_service, configured)
@@ -2374,7 +2366,7 @@ async def test_review_and_approval_read_the_same_evaluation(config_service, conf
 async def test_missing_template_directory_reports_once_not_sixteen_times(
     config_service, configured
 ):
-    """Existing 035 behaviour, retained: one shared reason, still one report each."""
+    """One shared reason, still one report each."""
     from leaguebot.image.services.validity.image_validity_service import PLAIN_DIRECTORY_MISSING
 
     await saves.set_field(config_service, "template_directory", "no_such_dir")
@@ -2388,9 +2380,10 @@ async def test_missing_template_directory_reports_once_not_sixteen_times(
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 036 / T027 — the same fault, opposite behaviour (FR-029, FR-030, FR-032)
+# The same fault, opposite behaviour [IMG-PST-007, IMG-PST-008]
 #
-# If both origins fall back to text, FR-030 is not implemented. That is the whole test.
+# If both origins fall back to text, a command whose purpose is the picture is answered with a
+# post nobody asked for, instead of being refused with the reason. That is the whole test.
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.models.image_module import PostingOrigin  # noqa: E402
@@ -2449,7 +2442,7 @@ async def test_scheduled_posting_falls_back_to_text(failing_render_service):
 
 @pytest.mark.asyncio
 async def test_the_two_origins_differ_on_the_identical_fault(failing_render_service):
-    """SC-007 stated directly."""
+    """One fault, told the same to both, is refused to one and posted as text by the other."""
     commanded = await failing_render_service.render_for_posting(
         "calendar_template", lambda root: None,
         posting_origin=PostingOrigin.COMMANDED,
@@ -2554,7 +2547,7 @@ def test_notice_formatting_names_field_and_kind():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 036 / T033 — no error text may reach a channel drivers read (FR-032, SC-006)
+# No error text may reach a channel drivers read [IMG-MOD-022, IMG-PST-021]
 #
 # Enumerated statically rather than by exercising every path: the requirement is about
 # what the code *can* do, and a runtime test only covers the paths it happens to hit.
@@ -2636,13 +2629,13 @@ def test_the_season_approval_refusal_is_ephemeral():
     assert head[head.rindex("await "):].startswith("await refuse(")
 
 
-# ── 038: test mode changes nothing in the lineup path (T060, FR-035) ──────
-# FR-036, a test driver drawn by its test display name, is pinned in
+# ── Test mode changes nothing in the lineup path [IMG-TST-001] ────────────
+# A test driver drawn by its test display name [IMG-TST-002] is pinned in
 # test_image_lineup_service.py::test_the_chain_falls_through_in_order.
 
 
 def test_no_lineup_module_branches_on_test_mode():
-    """FR-035 — generation, posting and replacement behave identically in test mode.
+    """Generation, posting and replacement behave identically in test mode.
 
     Asserted structurally rather than by driving a test-mode season: the requirement is
     that no branch on the flag *exists*, which is stronger than any single scenario.
@@ -2659,7 +2652,7 @@ def test_no_lineup_module_branches_on_test_mode():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 043 — a verdict from an approved review, end to end (T038)
+# A verdict from an approved review, end to end
 #
 # Discord is stubbed: the send site records what it was handed. What this proves that the
 # unit tests do not is that a real render, through the real config and validity services,

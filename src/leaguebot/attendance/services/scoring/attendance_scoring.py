@@ -100,14 +100,13 @@ async def record_attendance_from_results_on(
     round_id: int,
     division_id: int,
 ) -> None:
-    """Populate attended flag for every full-time driver in the division (FR-001–FR-004).
+    """Populate attended flag for every full-time driver in the division.
 
     - drivers whose rows record a Reserve seat for this round are skipped unless distributed
-      into a team (FR-002).
-    - upgrade-only when called during progressive session submission (FR-003): a driver
-      already marked attended=1 is never reverted.
-    - during amendment recalculation this function is still called the same way but the
-      caller is responsible for passing updated DriverSessionResult rows (FR-028).
+      into a team [ATT-PTS-012].
+    - upgrade-only: a driver already marked attended=1 is never reverted.
+    - an amendment, which may take an attendance back, is recorded by
+      ``record_attendance_from_results_full_recompute`` instead.
     - cancelled rounds: skipped (no attendance recording for cancelled rounds).
 
     Written on *db*, the connection a change's save hands it, and commits nothing: the round's
@@ -123,7 +122,7 @@ async def record_attendance_from_results_on(
     attended_ids = await profiles_with_a_result_in_round_on(db, round_id)
 
     # The rows the round charges: full-time rows, plus allocated reserve rows
-    # (assigned_team_id IS NOT NULL); unallocated reserves are excluded (FR-002).
+    # (assigned_team_id IS NOT NULL); unallocated reserves are excluded.
     cursor = await db.execute(
         """
         SELECT id, driver_profile_id, attended, assigned_team_id, seat_kind
@@ -143,14 +142,14 @@ async def record_attendance_from_results_on(
         current_attended = row["attended"]
 
         if profile_id in attended_ids:
-            # Only write if upgrading NULL → 1 or 0 → 1 (FR-003).
+            # Only write if upgrading NULL → 1 or 0 → 1.
             if current_attended != 1:
                 await db.execute(
                     "UPDATE driver_round_attendance SET attended = 1 WHERE id = ?",
                     (dra_id,),
                 )
         else:
-            # Only write if currently NULL — never revert 1 → 0 (FR-003).
+            # Only write if currently NULL — never revert 1 → 0.
             if current_attended is None:
                 await db.execute(
                     "UPDATE driver_round_attendance SET attended = 0 WHERE id = ?",
@@ -165,7 +164,7 @@ async def record_attendance_from_results_full_recompute(
     *,
     db,
 ) -> None:
-    """Recompute attended flags without the upgrade-only constraint (FR-028/amendment).
+    """Recompute attended flags without the upgrade-only constraint, as an amendment needs.
 
     Used by ``_recalculate_forward`` so that a deliberate result
     correction can flip attended in either direction. Skipped for cancelled rounds.
@@ -210,7 +209,8 @@ def _net_points(
     allocated_reserve: bool = False,
 ) -> int:
     """The points a driver is given for one round: the penalties their RSVP and attendance owe,
-    less each one a pardon waives, and never below nought (FR-012-FR-015).
+    less each one a pardon waives, and never below nought [ATT-PTS-018, ATT-PTS-019,
+    ATT-PTS-020].
 
     *penalties* is the no-RSVP, absent and no-show penalty, in that order. An allocated reserve
     owes the no-show penalty alone, and only the no-show pardon waives it. Pure: the writer of a
@@ -224,7 +224,7 @@ def _net_points(
             net -= no_show_pen
         return max(0, net)
 
-    # Base points before pardons (US3 rules table). "Checked-in" is any RSVP response
+    # Base points before pardons [ATT-PTS-018]. "Checked-in" is any RSVP response
     # (ACCEPTED/TENTATIVE/DECLINED); "failure to check-in" is NO_RSVP.
     base = 0
     if rsvp == NO_ANSWER:
@@ -294,7 +294,7 @@ async def distribute_attendance_points(
     db: aiosqlite.Connection,
 ) -> None:
     """Compute and persist points_awarded and total_points_after for every driver the round
-    charges in the division (FR-012–FR-015): the drivers whose rows record a full-time seat, and
+    charges in the division [ATT-PTS-010]: the drivers whose rows record a full-time seat, and
     the reserves whose rows record a reserve seat and were distributed into a team for the round
     and accepted (`scored_rows`). A driver is charged by the seat recorded for the round, never
     the seat held now, so the first scoring and every recalculation charge the same drivers.

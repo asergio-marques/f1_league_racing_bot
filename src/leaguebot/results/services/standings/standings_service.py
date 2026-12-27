@@ -97,7 +97,8 @@ def tally_feature_finishes(
     position, and the earliest round it first did so.
 
     Only a **classified** finish of a **Feature Race** counts — a sprint, a qualifying
-    session, a retirement from second place are all invisible to the countback (FR-028).
+    session, a retirement from second place are all invisible to the countback
+    [RES-STA-016, RES-STA-017].
     """
     finish_counts: dict[int, dict[int, int]] = defaultdict(dict)
     first_finish_rounds: dict[int, dict[int, int]] = defaultdict(dict)
@@ -146,7 +147,7 @@ def order_drivers(
     seats: Mapping[int, tuple[int, str]],
     names: Mapping[int, str],
 ) -> list[int]:
-    """*drivers* in championship order (FR-028).
+    """*drivers* in championship order [RES-STA-010].
 
     1. Total points, most first.
     2. Feature Race wins, then second places, and so on down every position.
@@ -202,7 +203,8 @@ def order_teams(
     first_finish_rounds: Mapping[int, Mapping[int, int]],
     team_meta: Mapping[int, tuple[int, str]],
 ) -> list[int]:
-    """*teams* in championship order (FR-029): as :func:`order_drivers`, less participation.
+    """*teams* in championship order [RES-STA-010]: as :func:`order_drivers`, less
+    participation.
 
     The final tiebreak mirrors the drivers' for the same reason (#143): alphabetically by team
     name, the reserve team after every named team, and the team added first where two teams
@@ -339,7 +341,7 @@ async def compute_driver_standings_on(
 ) -> list[DriverStandingsSnapshot]:
     """Aggregate driver points for all rounds up to and including *up_to_round_id*.
 
-    Ordered by :func:`order_drivers`, which holds the rule (FR-028) and its final tiebreak.
+    Ordered by :func:`order_drivers`, which holds the rule [RES-STA-010] and its final tiebreak.
 
     *display_names* are the names the output will actually draw, resolved from Discord by the
     caller; the order is taken on the same string. A driver the caller could not resolve falls
@@ -453,7 +455,7 @@ async def compute_team_standings_on(
 ) -> list[TeamStandingsSnapshot]:
     """Aggregate team points for all sessions up to *up_to_round_id*.
 
-    Ordered by :func:`order_teams`, which holds the rule (FR-029) and its final tiebreak.
+    Ordered by :func:`order_teams`, which holds the rule [RES-STA-010] and its final tiebreak.
 
     **A team is the division's team, never its Discord role** (#375). A result records the
     team, so a team whose role is replaced mid-season keeps a single entry holding every
@@ -813,8 +815,6 @@ async def cascade_recompute_from_round_on(
 #   2. A value requiring a *rule* to reach stays forbidden. The countback separating two
 #      entries level on points is already applied in the persisted ``standing_position``;
 #      this reads that order and never re-establishes it.
-#
-# See specs/040-standings-image-generation/contracts/derived-columns.md.
 # ---------------------------------------------------------------------------
 
 #: The three directions of a change of standing position. Each is the datum an asset is

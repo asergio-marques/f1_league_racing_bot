@@ -1,9 +1,9 @@
-"""Crop arithmetic for the calendar, verified on the rasterised PNG — T011.
+"""Crop arithmetic for the calendar, verified on the rasterised PNG.
 
 Constitution XIV.14: a render is verified as a PNG, never as an SVG in a browser. That is
 not ceremony here — a crop that rewrites the root ``height`` but not the ``viewBox``
 passes an attribute assertion and fails a pixel one, which is exactly the bug this file
-exists to catch (SC-004).
+exists to catch.
 """
 from __future__ import annotations
 
@@ -40,7 +40,8 @@ SUFFIXES = (
 )
 
 #: Rounds stacked 100px apart, so round N's crop point sits at y = 100 * N and the
-#: template's declared height equals the last round's crop point (as FR-026 expects).
+#: template's declared height equals the last round's crop point, where the last round's
+#: is expected to stand [IMG-TPL-064].
 ROUND_HEIGHT = 100
 TEMPLATE_ROUNDS = 6
 
@@ -107,7 +108,7 @@ def _png_height(path) -> int:
 
 @pytest.mark.parametrize("held", range(1, TEMPLATE_ROUNDS + 1))
 def test_canvas_is_cut_at_the_final_round_s_crop_point(held):
-    """SC-004: N rounds against a template of M ≥ N cuts at round N's crop point."""
+    """N rounds against a template of M ≥ N cuts at round N's crop point."""
     root, _ = _filled(held)
     assert canvas_of(root)[1] == ROUND_HEIGHT * held
 
@@ -123,7 +124,7 @@ def test_width_is_untouched_by_the_cut():
     assert canvas_of(root)[0] == 400
 
 
-# ── FR-026: the final crop point off the declared canvas ──────────────────
+# ── The final crop point off the declared canvas [IMG-TPL-064] ────────────
 
 
 def test_final_crop_point_off_the_canvas_raises_a_notice_and_still_cuts():

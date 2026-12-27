@@ -1,4 +1,4 @@
-"""Integration tests for the post-submission penalty review flow (T033).
+"""Integration tests for the post-submission penalty review flow.
 
 Tests set up an in-memory SQLite DB with season/division/round/results and
 verify that the penalty application and finalization path produces the correct
@@ -104,7 +104,7 @@ _NOW = datetime.datetime(2026, 3, 1, 20, 0, tzinfo=datetime.timezone.utc)
 
 
 # ---------------------------------------------------------------------------
-# T033-1: Full flow, no penalties → DB state check
+# Full flow, no penalties → DB state check
 # ---------------------------------------------------------------------------
 
 
@@ -135,7 +135,7 @@ async def test_full_flow_no_penalties(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-2: Positive time penalty → P1 drops
+# Positive time penalty → P1 drops
 # ---------------------------------------------------------------------------
 
 
@@ -171,7 +171,7 @@ async def test_full_flow_with_positive_time_penalty(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-3: Negative time penalty → driver moves up
+# Negative time penalty → driver moves up
 # ---------------------------------------------------------------------------
 
 
@@ -207,13 +207,13 @@ async def test_full_flow_with_negative_time_penalty(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-4: DSQ → driver moves to last with 0 points; T033-5: the fastest-lap bonus is forfeited
+# DSQ → driver moves to last with 0 points, and the fastest-lap bonus is forfeited
 # ---------------------------------------------------------------------------
 
 
 async def test_full_flow_with_dsq(tmp_path):
     """DSQ on P1 driver, the fastest-lap holder; driver moved to last position with 0 points.
-    AC7: no other driver gains the bonus, which is forfeited, not redistributed."""
+    No other driver gains the bonus, which is forfeited, not redistributed [RES-SCO-003]."""
     db_path = str(tmp_path / "test.db")
     await run_migrations(db_path)
     _, division_id, round_id = await _bootstrap(db_path)
@@ -254,7 +254,7 @@ async def test_full_flow_with_dsq(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-6: is_channel_in_penalty_review flag lifecycle
+# is_channel_in_penalty_review flag lifecycle
 # ---------------------------------------------------------------------------
 
 
@@ -326,7 +326,7 @@ async def test_a_channel_in_review_is_found_whichever_of_its_rows_comes_first(tm
 
 
 # ---------------------------------------------------------------------------
-# T033-7: Test-mode advance blocked before finalize
+# Test-mode advance blocked before finalize
 # ---------------------------------------------------------------------------
 
 
@@ -365,7 +365,7 @@ async def test_test_mode_advance_blocked_until_results_are_final(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-8: Gap-string penalty — P2 has "+SS.mmm" total_time (real-world format)
+# Gap-string penalty — P2 has "+SS.mmm" total_time (real-world format)
 # ---------------------------------------------------------------------------
 
 
@@ -480,7 +480,7 @@ async def test_gap_string_penalty_p3_gets_penalty(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-N: DSQ re-sorts race_session_results (new table)
+# DSQ re-sorts race_session_results (new table)
 # ---------------------------------------------------------------------------
 
 
@@ -564,7 +564,7 @@ async def test_dsq_reorders_race_session_results(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T033-N+1: DSQ re-sorts qualifying_session_results (new table)
+# DSQ re-sorts qualifying_session_results (new table)
 # ---------------------------------------------------------------------------
 
 

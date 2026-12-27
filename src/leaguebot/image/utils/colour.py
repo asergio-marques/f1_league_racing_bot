@@ -1,7 +1,7 @@
 """Hex colour parsing and WCAG contrast.
 
-4.5:1 is the WCAG AA threshold for normal-size text, which is the figure FR-026 names, so
-the matching formula is the one that threshold was defined against.
+4.5:1 is the WCAG AA threshold for normal-size text, and the figure [IMG-SET-050] warns below,
+so the matching formula is the one that threshold was defined against.
 
 Pure arithmetic — no database, no Discord.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import re
 
-#: FR-025: a `#` followed by exactly six hexadecimal digits, of either case. Deliberately
+#: A `#` followed by exactly six hexadecimal digits, of either case [IMG-SET-049]. Deliberately
 #: strict — the three-digit shorthand and the eight-digit alpha form are both rejected,
 #: because a template's fill has no alpha channel to honour.
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -175,8 +175,8 @@ def meets_aa_normal(ratio: float) -> bool:
 
 
 #: Named CSS colours a template might realistically use for a plate behind a field.
-#: Not exhaustive: an unrecognised value means the contrast cannot be measured, which
-#: FR-027 requires be reported rather than guessed.
+#: Not exhaustive: an unrecognised value means the contrast cannot be measured, which is
+#: reported rather than guessed [IMG-SET-052].
 _NAMED_COLOURS = {
     "black": "#000000",
     "white": "#FFFFFF",
@@ -210,8 +210,8 @@ def coerce_css_colour(value: str | None) -> str | None:
     """Best-effort conversion of a CSS colour to `#RRGGBB`, or None if unrecognised.
 
     Used to read the fill a template declares behind the fastest-lap field. Returning
-    None is a real outcome, not a failure: FR-027 requires an unmeasurable contrast be
-    reported as such rather than guessed.
+    None is a real outcome, not a failure: a contrast that cannot be measured is reported as
+    such rather than guessed [IMG-SET-052].
     """
     if not value:
         return None

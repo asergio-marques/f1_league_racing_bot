@@ -14,7 +14,7 @@ Two things qualify, and they are one rule at two granularities rather than two r
 
 Everything else is unaffected, and the guard tests below hold that line: an ordinary
 country is never handed a packaged file of its own name. See `test_asset_resolver.py`'s
-047 section for the general rules.
+section on the second tier for the general rules.
 """
 from __future__ import annotations
 

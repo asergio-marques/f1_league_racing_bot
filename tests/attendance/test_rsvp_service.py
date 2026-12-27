@@ -1,4 +1,4 @@
-"""Unit tests for rsvp_service — T024.
+"""Unit tests for rsvp_service.
 
 Covers:
   1. Distribution priority ordering (tier 1 no FT drivers > tier 2 DECLINED > tier 3

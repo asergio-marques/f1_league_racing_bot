@@ -1,8 +1,6 @@
 """Track and delete per-phase forecast messages: the functions that record where a forecast was
 posted, post a weather occasion, and plan its deletion.
 
-Feature 007: Forecast Message Cleanup.
-
 Deletes are the inverse of writes: they use the channel and message ids stored when the forecast was
 posted, whether it went out as text or as a graphic. A forecast is posted from here
 (`post_phase_message`) and deleted from here (`_discord_delete`), each through the standing-post
@@ -45,7 +43,7 @@ DELETE_FORECAST = "delete_forecast"
 
 
 # ---------------------------------------------------------------------------
-# T003 — store_forecast_message
+# The record of a forecast posted
 # ---------------------------------------------------------------------------
 
 async def store_forecast_message_on(
@@ -153,7 +151,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T010 + T013 — the forecasts a clean-up or a flush deletes, as jobs
+# The forecasts a clean-up or a flush deletes, as jobs
 # ---------------------------------------------------------------------------
 
 async def forecast_deletes(
@@ -182,9 +180,9 @@ async def forecast_deletes_on(
     """One `delete_forecast` job for each recorded forecast, in round, division, phase order, read
     on *db*, so that a save plans them from what it sees.
 
-    The clean-up a day after a round (T010, SC-005) asks for whichever of Phases 1 to 3, a mystery
+    The clean-up a day after a round [WTH-STD-005] asks for whichever of Phases 1 to 3, a mystery
     round's notice or an invalidation notice still stands for one round (*round_id* and *phases* given); the flush
-    when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
+    when test mode is switched off [WTH-TST-008] and the season end's for all of them
     (neither given); a round's cancellation, for every one that round has (*round_id* alone); a
     division's and a season's cancellation, for every one the rounds of a division told have
     (*round_ids*); a module's switch-off, for every one the rounds of *round_ids* (the live
@@ -272,7 +270,7 @@ async def _discord_delete(bot: "LeagueBot", channel_id: int, message_id: int) ->
 
 
 # ---------------------------------------------------------------------------
-# 042 — the send of a forecast and of a mystery round's notice
+# The send of a forecast and of a mystery round's notice
 # ---------------------------------------------------------------------------
 
 @posts_in_a_job
@@ -296,15 +294,15 @@ async def post_phase_message(
     is posted by `cancellation_notice`.
 
     **A transport failure stops the queue at the post job**, whose next try posts the text (XIV.8,
-    FR-057): a message Discord refuses, a channel the bot cannot fetch and one that is not a text
-    channel raise `StepFailedOnDiscord`, text or graphic alike: a channel Discord reports gone with
-    no cause, so that the stop notice says it is gone, and every other failure from the Discord
+    [WTH-PST-027]): a message Discord refuses, a channel the bot cannot fetch and one that is not a
+    text channel raise `StepFailedOnDiscord`, text or graphic alike: a channel Discord reports gone
+    with no cause, so that the stop notice says it is gone, and every other failure from the Discord
     fault where there is one. The text is composed again when it is finally sent, never a picture
     kept for later. The post is the only thing that may fail here: the previous forecast stands
     until a job after this one deletes it (Constitution XIV.8, produce before destroy). The stop
-    notice says so in plain words (core specification [COR-QUE-072, COR-QUE-073]): that the
-    channel is no longer on the server, that Discord refused or failed a request from the bot, or
-    that the channel is not a text channel.
+    notice says so in plain words (core specification [COR-QUE-072, COR-QUE-073]): that the channel
+    is no longer on the server, that Discord refused or failed a request from the bot, or that the
+    channel is not a text channel.
 
     *attachment* is a ``discord.File`` where the league draws a graphic; *attachment_text* is
     the message it rides on, which for a forecast is the division role mention and nothing

@@ -173,7 +173,7 @@ def _close_confirmation(returned: list[str], kept: list[str]) -> str:
 
 
 class ConfirmCloseView(AskOnConfirmView):
-    """Confirmation dialog for closing signups with in-progress drivers (T018).
+    """Confirmation dialog for closing signups with in-progress drivers.
 
     The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`):
     **🔒 Close signups** closes the panel and asks the close, and **Keep it** and a lapse change
@@ -578,7 +578,7 @@ async def signup_close(bot: LeagueBot, interaction: discord.Interaction) -> None
         await refuse(interaction, ending, what=describe(interaction))
         return
 
-    # Guard: auto-close timer is armed — manual close is blocked (T019).
+    # Guard: auto-close timer is armed — manual close is blocked.
     # The refusal stays, so closing early remains two deliberate steps, but it names
     # `/signup close-time cancel`, which exists; it used to name `/signup cancel-timer`,
     # which never did, leaving `/module disable signup` as the only escape (issue #125).

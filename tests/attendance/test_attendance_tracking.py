@@ -1,6 +1,7 @@
-"""Unit tests for attendance tracking pipeline — 033-attendance-tracking.
+"""Unit tests for the attendance tracking pipeline.
 
-Covers FR-001–FR-031 as enumerated in research.md §8.
+Covers who is recorded as attending a round, the points the round charges them, the pardons that
+waive them, the running totals, and the recalculation of a round amended later.
 """
 from __future__ import annotations
 
@@ -139,12 +140,12 @@ async def _add_session_result(db, *, round_id, driver_profile_id, user_id):
 
 
 # ---------------------------------------------------------------------------
-# 1. test_record_attendance_sets_attended_flags  (FR-001)
+# 1. test_record_attendance_sets_attended_flags
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_record_attendance_sets_attended_flags(tmp_path):
-    """FR-001: attended=1 for drivers with results, attended=0 for absent drivers."""
+    """attended=1 for drivers with results, attended=0 for absent drivers [ATT-PTS-001]."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -173,12 +174,12 @@ async def test_record_attendance_sets_attended_flags(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 2. test_record_attendance_excludes_reserve_team_drivers  (FR-002)
+# 2. test_record_attendance_excludes_reserve_team_drivers
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
-    """FR-002: a driver whose row records a Reserve seat for the round is not marked attended:
+    """A driver whose row records a Reserve seat for the round is not marked attended:
     the row's recorded seat decides, not the team they hold now."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
@@ -206,12 +207,12 @@ async def test_record_attendance_excludes_reserve_team_drivers(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 3. test_record_attendance_upgrades_absent_to_present  (FR-003)
+# 3. test_record_attendance_upgrades_absent_to_present
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_record_attendance_upgrades_absent_to_present(tmp_path):
-    """FR-003: A second call can flip 0→1 but never 1→0."""
+    """A second call can flip 0→1 but never 1→0."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -248,12 +249,12 @@ async def test_record_attendance_upgrades_absent_to_present(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 4. test_record_attendance_full_recompute_can_flip_to_absent  (FR-028)
+# 4. test_record_attendance_full_recompute_can_flip_to_absent
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_record_attendance_full_recompute_can_flip_to_absent(tmp_path):
-    """Amendment recalculation may flip attended 1→0 (no upgrade-only constraint)."""
+    """Amendment recalculation may flip attended 1→0 (no upgrade-only constraint) [ATT-PTS-006]."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -289,11 +290,11 @@ async def test_record_attendance_full_recompute_can_flip_to_absent(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 6. Attendance point rules — one case per spec case (US3)
+# 6. Attendance point rules [ATT-PTS-018], case by case
 #
 # Penalty config used throughout: no_rsvp=2  absent=1  no_show=3
 #
-# Spec:
+# Cases:
 #   Case A — NO_RSVP, attended             → no_rsvp_penalty (2)
 #   Case B — NO_RSVP, did not attend       → no_rsvp_penalty + absent_penalty (2+1=3)
 #   Case C — Any RSVP'd, attended          → 0
@@ -363,7 +364,7 @@ async def _points(db_file: str) -> int:
 async def test_points_follow_the_check_in_and_the_attendance(
     tmp_path, rsvp_status, attended, expected
 ):
-    """One driver's points for each spec case in the table above.
+    """One driver's points for each case in the table above.
 
     Case A: NO_RSVP + attended = no_rsvp_penalty (2).
     Case B: NO_RSVP + absent = no_rsvp_penalty + absent_penalty (2+1=3).
@@ -376,12 +377,12 @@ async def test_points_follow_the_check_in_and_the_attendance(
 
 
 # ---------------------------------------------------------------------------
-# 6b. test_point_distribution_all_scenarios  (US3 rules table — combined)
+# 6b. test_point_distribution_all_scenarios  (every case in one round)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_point_distribution_all_scenarios(tmp_path):
-    """US3 rules table: verify points_awarded for all RSVP × attendance combinations."""
+    """points_awarded for the RSVP × attendance combinations of [ATT-PTS-018]."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         # Penalty config: no_rsvp=2, absent=1, no_show=3
@@ -444,12 +445,12 @@ async def test_a_league_holding_no_attendance_configuration_is_scored_nothing(tm
 
 
 # ---------------------------------------------------------------------------
-# 7. test_point_distribution_with_pardons  (FR-013, FR-015)
+# 7. test_point_distribution_with_pardons
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_point_distribution_with_pardons(tmp_path):
-    """FR-013/FR-015: pardons waive only their matching component."""
+    """Pardons waive only their matching component [ATT-PAR-001, ATT-PAR-002]."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -478,12 +479,12 @@ async def test_point_distribution_with_pardons(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 8. test_total_points_after_accumulates_across_rounds  (FR-014)
+# 8. test_total_points_after_accumulates_across_rounds
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_total_points_after_accumulates_across_rounds(tmp_path):
-    """FR-014: total_points_after is cumulative across finalized rounds."""
+    """total_points_after is cumulative across finalized rounds [ATT-PTS-022]."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)
@@ -644,12 +645,12 @@ async def test_allocated_reserve_no_show_pardon_waives_penalty(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 15. test_amendment_recalculation_preserves_pardons  (FR-029)
+# 15. test_amendment_recalculation_preserves_pardons
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_amendment_recalculation_preserves_pardons(tmp_path):
-    """FR-029: existing attendance_pardons rows are not deleted during recalculation."""
+    """Existing attendance_pardons rows are not deleted during recalculation."""
     db_file = await _make_db(tmp_path)
     async with get_connection(db_file) as db:
         await _setup_division(db)

@@ -1,4 +1,4 @@
-"""Resolve a division's lineup and project it onto a template (038).
+"""Resolve a division's lineup and project it onto a template.
 
 Two steps, deliberately separate, as ``image_calendar_service`` is:
 
@@ -110,7 +110,7 @@ class LineupDrawing:
     teams: list[LineupTeam] = field(default_factory=list)
 
     #: None where the division fields no reserve driver, which is what removes
-    #: ``reserve_group`` in its entirety (FR-004).
+    #: ``reserve_group`` in its entirety [IMG-LIN-017].
     reserve: LineupTeam | None = None
 
 
@@ -129,7 +129,7 @@ def _seat_of(
 
     if user_id is None:
         # Configured but unoccupied: the name is emptied and the images removed, rather
-        # than the seat being omitted as the textual lineup omits it (FR-008).
+        # than the seat being omitted as the textual lineup omits it [IMG-LIN-011].
         return LineupSeat(seat_number=seat_number, occupied=False)
 
     key = str(user_id)
@@ -181,7 +181,7 @@ def resolve_drawing(
 
     *display_names* maps a Discord user id to that account's display name **on the server
     at the moment of generation** — the first link of the chain, and the only one this
-    module cannot resolve for itself (research R9).
+    module, which holds no guild, cannot resolve for itself.
     """
     names = dict(display_names or {})
     resolved: list[LineupTeam] = []
@@ -274,7 +274,7 @@ def build_fill_spec(
         """A seat's name. An unoccupied seat is *determined* to be empty, not undetermined.
 
         The template's layout is fixed, so the seat is drawn with its name cleared rather
-        than omitted as the textual lineup omits it (FR-008). Nothing has gone wrong, so
+        than omitted as the textual lineup omits it. Nothing has gone wrong, so
         no notice is raised and the mandatory classification is not offended: XIV.3 makes
         a mandatory field fatal when its value cannot be *determined*, and this one was.
         """
@@ -330,7 +330,7 @@ def build_fill_spec(
         )
 
     def remove_block(ordinal: int) -> None:
-        """Take an ordinal the division fields no team at off the graphic (FR-013)."""
+        """Take an ordinal the division fields no team at off the graphic [IMG-LIN-012]."""
         stem = f"{_TEAM_PREFIX}_{ordinal}"
         group_id = f"{stem}_group"
         if group_id in declared:
@@ -358,7 +358,7 @@ def build_fill_spec(
         if seats_nest is not None:
             slots = seats_nest.declared_capacity(stem, declared)
 
-        # The seats are a **ceiling** (XIV.12, 047 FR-018), exactly as the constructors
+        # The seats are a **ceiling** (XIV.12, [IMG-TPL-046]), exactly as the constructors
         # grid's cars are. A slot beyond what the team is configured with is removed and
         # nothing is reported; a slot within them that nobody occupies is drawn empty, a
         # vacancy being worth showing. Only a *driver* who would be dropped is fatal.
@@ -400,7 +400,7 @@ def build_fill_spec(
     # collection to which overflow applies.
     reserve_slots = catalogue.singleton_capacity(root) or 0
     if drawing.reserve is None or reserve_slots == 0:
-        # Removed in its entirety, taking every other `reserve_` field with it (FR-004).
+        # Removed in its entirety, taking every other `reserve_` field with it.
         # Where the template declares no group, each field goes one by one.
         #
         # Two ways in. The division fields no reserve driver, or the template declares no

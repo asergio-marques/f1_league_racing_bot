@@ -1,7 +1,7 @@
-"""Resolution and projection of the attendance sheet (041, US1).
+"""Resolution and projection of the attendance sheet.
 
-Covers FR-007, FR-010–FR-020, FR-030, FR-031 and FR-039, and the floor obligations of
-``specs/041-attendance-image-generation/contracts/sibling-and-floor.md`` Part 2.
+Covers the rows, their order and their names, the sanction and the limit, the assets, the grid of
+rounds, and the floor: a division with no driver has no sheet to draw [IMG-ATT-020].
 
 The two rules worth stating twice here: an **empty cell means zero** and never an unknown, and
 the **row ordinal is a place in the layout and not a datum** — a sheet is a record, not a
@@ -159,7 +159,7 @@ def test_a_round_cell_draws_the_points_conferred_and_nothing_for_none(value, exp
 
 
 def test_every_emptying_of_a_cell_is_quiet():
-    """None of the six cases is a value that could not be determined (FR-015)."""
+    """None of the six cases is a value that could not be determined [IMG-ATT-011]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=2,
@@ -521,7 +521,7 @@ def test_the_switch_beats_a_nationality_the_driver_already_stated():
 
 
 def test_every_round_the_division_holds_is_drawn_run_or_not():
-    """FR-016 — unlike the standings grid, which draws only rounds already run."""
+    """Every round of the division has its column, run or not [IMG-ATT-010]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=2,

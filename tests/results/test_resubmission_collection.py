@@ -357,7 +357,7 @@ async def test_a_resubmitted_paste_held_by_an_amendment_is_logged(tmp_path, monk
     """Round 2 of Pro is being amended when Alex types Qualifying for round 3's resubmission:
     the paste is refused, and one `RESULT_SUBMISSION_REJECTED` line is logged naming season 1,
     Pro, round 3 and the qualifying, the amendment as the reason, and the paste as typed
-    (results :261)."""
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _open_amendment(league)
@@ -474,8 +474,8 @@ async def test_cancelling_the_resubmission_tells_the_manager_the_earlier_results
     tmp_path, monkeypatch,
 ):
     """Alex presses Cancel on round 3's resubmission. His private acknowledgement is updated to
-    say the resubmission of round 3 was cancelled and the earlier results stand, naming the
-    round by its number and not by the database's id (results :410)."""
+    say the resubmission of round 3 was cancelled and the earlier results stand
+    [RES-REV-066], naming the round by its number and not by the database's id."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
 

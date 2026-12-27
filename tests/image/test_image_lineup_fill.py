@@ -1,4 +1,4 @@
-"""Unit tests for lineup projection onto a template — T002, T015.
+"""Unit tests for lineup projection onto a template.
 
 Covers:
   1. Ordinal and nested ids, the team name carried as a value and never as an id.
@@ -143,7 +143,7 @@ def test_a_field_the_template_does_not_declare_is_not_filled():
 
 
 def test_an_unoccupied_seat_empties_its_name_and_removes_its_images():
-    """FR-014's second half. A vacancy a league can see is not a surplus slot."""
+    """A vacancy a league can see is not a surplus slot."""
     drawing = resolve_drawing(
         division_name="Elite",
         teams=[_team("India Motorsport", [_seat(1, "a"), _seat(2)]), _team("Reserve", [], True)],
@@ -319,7 +319,7 @@ def test_the_switch_beats_a_nationality_the_driver_already_stated():
     assert _reported_empty(spec) == []
 
 
-# ── Blocks the division fields no team at (047 FR-013) ────────────────────
+# ── Blocks the division fields no team at [IMG-LIN-012] ───────────────────
 
 
 def test_a_surplus_block_is_removed_by_its_group():
@@ -331,7 +331,7 @@ def test_a_surplus_block_is_removed_by_its_group():
 
 
 def test_a_surplus_block_goes_field_by_field_where_no_group_is_declared():
-    """FR-004: the group is optional, and its absence is not a fault."""
+    """The group is optional, and its absence is not a fault."""
     spec = build_fill_spec(_drawing(), _template([2, 2, 2], team_groups=False))
 
     assert "team_3_name" in spec.remove
@@ -341,7 +341,7 @@ def test_a_surplus_block_goes_field_by_field_where_no_group_is_declared():
 
 
 def test_a_slot_beyond_the_team_s_configured_seats_is_removed():
-    """FR-014's first half. The seat does not exist, so it is not drawn empty."""
+    """A slot beyond the team's seats: the seat does not exist, so it is not drawn empty."""
     drawing = resolve_drawing(
         division_name="Elite",
         teams=[_team("India Motorsport", [_seat(1, "a")]), _team("Reserve", [], True)],

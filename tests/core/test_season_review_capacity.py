@@ -187,7 +187,7 @@ def _cog(db_path, drawing):
     return cog
 
 
-# ── The lineup (047 FR-022) ───────────────────────────────────────────────
+# ── The lineup ────────────────────────────────────────────────────────────
 
 
 async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order(tmp_path):

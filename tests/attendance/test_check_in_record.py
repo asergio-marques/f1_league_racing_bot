@@ -283,7 +283,7 @@ CHECKIN_AUDIT = (
 async def test_checkin_record_gives_what_round_cancel_writes(tmp_path):
     """Round 3's check-in recorded Liam as accepted and Marco as giving no answer. Attendance's
     `checkin_record`, read for Pro's round 3, gives the record `/round cancel` writes beneath its
-    line, which a round ending with every session not held writes too (attendance :130)."""
+    line, which a round ending with every session not held writes too [ATT-CAN-025]."""
     from leaguebot.attendance.services.check_in.check_in_record import checkin_record
     from tests.support.season_league import PRO, ongoing_league, round_id
 

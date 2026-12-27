@@ -103,15 +103,15 @@ class ImageSubgroup:
     async def _division_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """The divisions of whichever season a preview draws (FR-003).
+        """The divisions of whichever season a preview draws.
 
         The approved season where there is one, the season pending approval otherwise —
         so a league can complete on its divisions before its placements are confirmed.
         A division of a completed or cancelled season is deliberately absent: a preview is
         a check on what the league is running or about to run.
 
-        On a server holding no season this offers nothing, which is why the parameter is
-        optional there: such a server draws a fabricated league and needs no name.
+        On a server holding no season this offers nothing, a preview being refused there
+        [IMG-PRE-020].
         """
         # One connection rather than two: the season lookup and the division list share
         # it, which halves the connect/PRAGMA/close cost on a path racing Discord's

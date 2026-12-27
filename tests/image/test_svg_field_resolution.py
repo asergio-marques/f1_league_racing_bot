@@ -26,7 +26,7 @@ def layer(label: str, node_id: str, inner: str = "") -> str:
     )
 
 
-# ── Resolution precedence (FR-018, FR-019, FR-020) ────────────────────────
+# ── Resolution precedence ─────────────────────────────────────────────────
 
 
 def test_resolves_by_identifier():
@@ -37,7 +37,7 @@ def test_resolves_by_identifier():
 
 
 def test_resolves_by_layer_label_when_no_such_identifier():
-    """FR-019 — the manager set the label; the editor generated the id."""
+    """The manager set the label; the editor generated the id [IMG-TPL-019]."""
     index = FieldIndex(build(layer("driver_name", "g4821")))
     element = index.resolve("driver_name")
     assert element is not None
@@ -45,7 +45,7 @@ def test_resolves_by_layer_label_when_no_such_identifier():
 
 
 def test_identifier_wins_when_both_exist():
-    """FR-020 — two different nodes, and the identifier is normative."""
+    """Two different nodes, and the identifier is normative [IMG-TPL-020]."""
     index = FieldIndex(
         build('<text id="driver_name">by id</text>' + layer("driver_name", "g99"))
     )
@@ -84,7 +84,7 @@ def test_label_on_a_non_group_element_is_not_an_address():
 
 
 def test_declared_unions_identifiers_and_layer_labels():
-    """What `/images test` checks sample data against (T011b)."""
+    """What a catalogue is checked against: every name the template can be addressed by."""
     index = FieldIndex(build('<text id="points">3</text>' + layer("driver_name", "g7")))
     assert index.declared() == {"points", "driver_name", "g7"}
 
@@ -101,7 +101,7 @@ def test_first_of_duplicate_identifiers_wins():
     assert index.resolve("dup").text == "first"
 
 
-# ── Removable groups (FR-022 … FR-026) ────────────────────────────────────
+# ── Removable groups ──────────────────────────────────────────────────────
 
 
 def test_group_for_finds_the_wrapper_by_identifier():
@@ -127,7 +127,7 @@ def test_group_for_returns_none_when_no_wrapper_declared():
 
 
 def test_group_wrapping_a_field_the_catalogue_does_not_name_is_still_found():
-    """FR-025 — a template may declare groups beyond those a catalogue names."""
+    """A template may declare groups beyond those a catalogue names [IMG-TPL-034]."""
     index = FieldIndex(
         build('<g id="league_motto_group"><text id="league_motto">x</text></g>')
     )
@@ -146,7 +146,8 @@ def test_nested_groups_are_both_addressable():
 
 
 def test_removing_a_group_does_not_change_the_canvas():
-    """FR-026 — a block that may vanish belongs where a gap is survivable."""
+    """The gap it leaves stays, so a block that may vanish belongs where one is survivable
+    [IMG-TPL-036]."""
     root = build('<g id="sanctions_group"><text id="sanctions">x</text></g>')
     before = canvas_of(root)
 
@@ -168,7 +169,7 @@ def test_index_must_be_rebuilt_after_a_removal():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# T043 / T044 / T045 / T046 — group removal, emptying, and the canvas
+# Group removal, emptying, and the canvas
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.models.image_catalogues import FieldCatalogue, RowSpec  # noqa: E402
@@ -186,7 +187,7 @@ def render(body: str, **spec_kwargs):
 
 
 def test_emptying_a_field_with_a_group_removes_the_whole_block():
-    """FR-023 — the label leaves with the value it introduces."""
+    """The label leaves with the value it introduces [IMG-TPL-033]."""
     result, out = render(
         '<g id="sanctions_group">'
         '<text id="sanctions_label">Sanctions</text>'
@@ -202,7 +203,7 @@ def test_emptying_a_field_with_a_group_removes_the_whole_block():
 
 
 def test_emptying_a_field_without_a_group_strands_its_label():
-    """FR-024 — the contrast the group convention exists to let an author avoid."""
+    """The contrast the group convention exists to let an author avoid."""
     result, out = render(
         '<text id="sanctions_label">Sanctions</text><text id="sanctions">x</text>',
         empty=["sanctions"],
@@ -248,7 +249,7 @@ def test_a_group_addressed_by_layer_label_is_removed_too():
 
 
 def test_removing_a_group_leaves_the_canvas_alone():
-    """FR-026 — stated on the rendered output, not just the tree."""
+    """Stated on the rendered output, not just the tree [IMG-TPL-036]."""
     before, out_before = render('<g id="a_group"><text id="a">x</text></g>')
     after, out_after = render(
         '<g id="a_group"><text id="a">x</text></g>', empty=["a"]
@@ -278,7 +279,7 @@ def test_a_field_taken_off_by_its_group_is_not_unresolved():
     assert result.unresolved == []
 
 
-# ── T048: which bound a field gets is decided by what it declares ─────────
+# ── Which bound a field gets is decided by what it declares ───────────────
 
 
 def test_inline_size_alone_reduces_to_one_line():
@@ -297,7 +298,7 @@ def test_inline_size_alone_reduces_to_one_line():
 
 
 def test_shape_inside_without_inline_size_wraps(tmp_path):
-    """Spec A-002 — a shape-inside is meaningless except as a wrap instruction."""
+    """A shape-inside is meaningless except as a wrap instruction."""
     # `line-height` is declared because a wrapped field without one is a problem and never
     # reaches layout (XIV.5, v4.8.0); the wrap this test pins is unaffected by its value.
     result, out = render(
@@ -320,7 +321,7 @@ def test_declaring_neither_gives_one_unbounded_line():
     assert "…" not in element.text
 
 
-# ── T047: row ids are built, never concatenated by a utility ──────────────
+# ── Row ids are built, never concatenated by a utility ────────────────────
 
 
 def test_row_ids_come_from_the_rowspec():
@@ -358,7 +359,7 @@ def test_emptying_one_field_of_a_row_leaves_the_rest_of_the_row():
 
 
 def test_unused_rows_are_removed_by_their_groups():
-    """FR-022 — fewer data than slots: the spare rows leave (Constitution XIV.12)."""
+    """Fewer data than slots: the spare rows leave (Constitution XIV.12)."""
     rows = RowSpec(capacity=5, fields=frozenset({"position", "driver_name"}))
     _, out = render(_rows(5), empty=[rows.row_id(i) for i in (4, 5)])
     index = FieldIndex(out)

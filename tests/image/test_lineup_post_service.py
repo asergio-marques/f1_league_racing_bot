@@ -1,4 +1,4 @@
-"""Unit tests for the lineup's portraits and what stays out of the lineup — T043, T044.
+"""Unit tests for the lineup's portraits and what stays out of the lineup.
 
 The posting of a lineup is core's: it asks the image module's drawing and posts what comes back,
 and the message it replaces is deleted by a job of the change queue after it (#439), so a failed
@@ -19,11 +19,11 @@ import pytest
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 
-# ── FR-024: the RSVP reserve distribution must not redraw ─────────────────
+# ── The RSVP reserve distribution must not redraw [IMG-LIN-002] ───────────
 
 
 def test_the_attendance_reserve_distribution_does_not_refresh_the_lineup():
-    """FR-024 — it composes one round's grid, not the season's assignment."""
+    """It composes one round's grid, not the season's assignment."""
     source = (SRC / "leaguebot" / "attendance" / "services" / "check_in" / "rsvp_service.py").read_text(encoding="utf-8")
     assert "_refresh_lineup_post" not in source
 

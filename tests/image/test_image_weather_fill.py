@@ -1,8 +1,7 @@
-"""Weather projection onto a template — T020.
+"""Weather projection onto a template.
 
-Group removal, silent surplus, emptied optionals and the icon families. Written against
-specs/042-weather-image-generation/contracts/weather-catalogues.md and Constitution XIV.2,
-XIV.3, XIV.12 and XIV.13.
+Group removal, silent surplus, emptied optionals and the icon families. Written against the
+fields of [IMG-WEA-005] to [IMG-WEA-008] and Constitution XIV.2, XIV.3, XIV.12 and XIV.13.
 """
 from __future__ import annotations
 
@@ -185,7 +184,7 @@ def test_the_circuit_name_leaves_with_its_group_where_the_round_records_none():
 def test_the_round_flag_is_placed_by_its_datum_and_class():
     root = _p2_template(4)
     spec = build_fill_spec(_drawing(2, "SPRINT", SPRINT_SESSIONS), root)
-    # A forecast heads a round rather than picturing it: country flag, no map (044).
+    # A forecast heads a round rather than picturing it: country flag, no map [IMG-ART-038].
     assert spec.image_data["track_flag"] == ("flag", "United Kingdom")
     assert "track_image" not in spec.image_data
 
@@ -208,7 +207,7 @@ def test_an_optional_without_a_value_leaves_with_its_group():
 
 
 def test_an_optional_without_a_group_is_emptied_rather_than_dashed():
-    """FR-032 — never a placeholder."""
+    """Emptied, never filled with a placeholder [IMG-TPL-025]."""
     spec = build_fill_spec(
         _drawing(2, "SPRINT", SPRINT_SESSIONS, country_name=None), _p2_template(4)
     )
@@ -216,7 +215,7 @@ def test_an_optional_without_a_group_is_emptied_rather_than_dashed():
     assert "country_name" not in spec.text
 
 
-# ── 2. Sessions (FR-036, FR-017) ──────────────────────────────────────────
+# ── 2. Sessions [IMG-WEA-021] ─────────────────────────────────────────────
 
 
 def test_every_session_of_the_round_is_filled():
@@ -229,7 +228,7 @@ def test_every_session_of_the_round_is_filled():
 
 def test_a_surplus_session_leaves_by_its_group_and_reports_nothing():
     """The floor is the greatest the slot's formats demand; a shorter round reaches it by
-    removal, which is the ordinary case and raises no notice (FR-036, FR-017)."""
+    removal, which is the ordinary case and raises no notice."""
     root = _p2_template(6)  # over-declared, which is admitted
     spec = build_fill_spec(_drawing(2, "SPRINT", SPRINT_SESSIONS), root)
     assert "session_5_group" in spec.remove
@@ -239,7 +238,7 @@ def test_a_surplus_session_leaves_by_its_group_and_reports_nothing():
 
 
 def test_a_removed_session_takes_its_slots_with_it():
-    """FR-040 — containment carries them, the slot ids being built on the session's stem."""
+    """Containment carries them, the slot ids being built on the session's stem."""
     root = _p3_template(4, 4)
     spec = build_fill_spec(_drawing(3, "ENDURANCE", ENDURANCE_SESSIONS), root)
     assert "session_3_group" in spec.remove
@@ -247,7 +246,7 @@ def test_a_removed_session_takes_its_slots_with_it():
     assert "session_4_slot_2_icon" in spec.off_canvas
 
 
-# ── 3. Slots (FR-038, FR-017) ─────────────────────────────────────────────
+# ── 3. Slots [IMG-WEA-021] ────────────────────────────────────────────────
 
 
 def test_every_slot_drawn_is_filled_with_its_label_and_icon():

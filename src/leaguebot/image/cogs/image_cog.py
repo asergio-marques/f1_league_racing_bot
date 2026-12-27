@@ -14,9 +14,10 @@ and the previews asked for Manage Server, a split that put the artwork a league 
 the league that draws it. Both are the configuration of a module, which the core specification
 places at the league manager's tier.
 
-Every response is ephemeral (FR-044), and every command refuses to act while the module is
-disabled (FR-005). What is left here is what the subgroups share: the cog's bot, the gate their
-commands call and the reply they send.
+Every response is seen by the member who ran the command alone [IMG-MOD-022], and while the
+module is disabled every command is refused, but for the two [IMG-MOD-023] excepts. What is left
+here is what the subgroups share: the cog's bot, the gate their commands call and the reply they
+send.
 """
 from __future__ import annotations
 

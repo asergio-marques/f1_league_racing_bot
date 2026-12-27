@@ -1,4 +1,4 @@
-"""Unit tests for standings_service (T031)."""
+"""Unit tests for standings_service."""
 from __future__ import annotations
 
 import pytest
@@ -240,7 +240,7 @@ async def test_compute_driver_standings_countback(db_path):
 
 
 # ---------------------------------------------------------------------------
-# Tiebreak tests — global_max_pos fix (C1 regression suite, T004–T008)
+# Tiebreak tests — every count vector runs to the deepest position of the classification
 # ---------------------------------------------------------------------------
 
 # Shared async helpers for DB setup.
@@ -304,7 +304,7 @@ async def _result(db, sr_id: int, uid: int, pos: int, pts: int, team: int = 999)
 
 @pytest.mark.asyncio
 async def test_tiebreak_p2_count(db_path):
-    """T004: A has 2 Feature Race P2 finishes, B has 1 (equal total pts). A ranks above B."""
+    """A has 2 Feature Race P2 finishes, B has 1 (equal total pts). A ranks above B."""
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db)
         r1 = await _round(db, div_id, 1)
@@ -325,11 +325,11 @@ async def test_tiebreak_p2_count(db_path):
 
 @pytest.mark.asyncio
 async def test_tiebreak_p3_vs_no_p3(db_path):
-    """T005: A has 1 Feature Race P3 finish; B has equal pts from Sprint Race only
+    """A has 1 Feature Race P3 finish; B has equal pts from Sprint Race only
     (no Feature Race finishes → empty finish_counts). A ranks above B.
 
-    This test exposes the pre-fix C1 defect where B's empty count vector
-    compared as less-than A's non-empty vector, incorrectly placing B first.
+    Vectors of differing lengths would break this: B's empty count vector would compare as
+    less than A's non-empty one, incorrectly placing B first.
     """
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db)
@@ -350,7 +350,7 @@ async def test_tiebreak_p3_vs_no_p3(db_path):
 
 @pytest.mark.asyncio
 async def test_tiebreak_first_achieved_round(db_path):
-    """T006: Both drivers have identical finish counts; A first achieved P2 in Round 1,
+    """Both drivers have identical finish counts; A first achieved P2 in Round 1,
     B first achieved P2 in Round 2. A ranks above B."""
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db)
@@ -373,7 +373,7 @@ async def test_tiebreak_first_achieved_round(db_path):
 
 @pytest.mark.asyncio
 async def test_tiebreak_teams_same_hierarchy(db_path):
-    """T007: Two teams equal on total points; Team A's driver has a Feature Race P1,
+    """Two teams equal on total points; Team A's driver has a Feature Race P1,
     Team B's driver has only P2. Team A ranks above Team B."""
     async with get_connection(db_path) as db:
         div_id, _ = await _bootstrap(db)
@@ -392,8 +392,7 @@ async def test_tiebreak_teams_same_hierarchy(db_path):
 
 @pytest.mark.asyncio
 async def test_tiebreak_cross_position_set(db_path):
-    """T008: A has 1 P2 finish only (old max_pos=2); B has 1 P3 finish only
-    (old max_pos=3). Equal total points. A ranks above B.
+    """A has 1 P2 finish only; B has 1 P3 finish only. Equal total points. A ranks above B.
 
     Regression guard: verifies globally-padded vectors produce correct ordering
     when drivers' achieved position sets are disjoint.
@@ -648,7 +647,7 @@ async def test_classified_driver_ranks_above_dnf_at_same_position(db_path):
 
 
 # ---------------------------------------------------------------------------
-# Movement — the three derived columns (T015)
+# Movement — the three derived columns
 #
 # Constitution XIV.7 as amended at v4.5.0 admits these as a derived presentation, on the
 # condition that the derivation lives here rather than in the image module. These tests
@@ -724,7 +723,7 @@ def test_the_gap_is_measured_against_the_highest_points():
 
 
 def test_the_gap_survives_a_division_with_no_reference_round():
-    """It is arithmetic over the classification drawn alone (contracts/derived-columns.md).
+    """It is arithmetic over the classification drawn alone.
 
     Nesting it inside the movement record once blanked the gap column for every entry the
     reference round did not hold — which the rasterised PNG showed and no unit test did.
@@ -800,7 +799,7 @@ async def test_the_first_round_of_a_division_has_no_reference(db_path):
 
 @pytest.mark.asyncio
 async def test_a_cancelled_round_is_stepped_over(db_path):
-    """One cancelled round must not empty the column for every entry (R4)."""
+    """One cancelled round must not empty the column for every entry [IMG-STA-016]."""
     async with get_connection(db_path) as db:
         division_id, rounds = await _division_with_rounds(db, 3, cancelled=(2,))
         await _snapshot(db, division_id, rounds[0], {1: 4})

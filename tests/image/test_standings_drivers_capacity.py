@@ -1,5 +1,5 @@
 """The image module's answer to core's standings question: does the driver standings template draw
-rows for that many classified drivers? (FR-044, #140, #283)
+rows for that many classified drivers? ([COR-PLC-014], #140, #283)
 
 Core counts the race drivers a placement would leave in the division's classification and asks;
 the image module reads the configured drivers template off the event loop and hands back the

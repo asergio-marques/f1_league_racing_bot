@@ -5,7 +5,7 @@ explicitly: ``png_paths`` is empty whenever ``problem`` is set, so no caller can
 partial image or mistake a degraded render for a clean one.
 
 The rasteriser is an external binary (Inkscape) that no package declaration installs. Its
-absence is fatal to the module (FR-008) and is reported rather than raised.
+absence is fatal to the module [IMG-MOD-027] and is reported rather than raised.
 
 The render writes nothing to Discord and holds no log writer: its notices go back on the outcome,
 for a job to hand back as a line, or for the `/images test` preview to write through the router's
@@ -79,7 +79,7 @@ class PostingDecision:
         return self.action == REJECT_COMMAND
 
     def caller_message(self, label: str | None = None) -> str:
-        """What to tell the person who ran the command (FR-030)."""
+        """What to tell the person who ran the command."""
         if self.problem is None:
             return ""
         return f"❌ {self.problem.message(label)}"
@@ -264,7 +264,7 @@ def converter_environment() -> dict[str, str]:
 
 
 def converter_absent_message() -> str:
-    """The fatal, module-wide notice for a missing rasteriser (FR-008)."""
+    """The fatal, module-wide notice for a missing rasteriser."""
     return (
         f"⛔ **{CONVERTER_NAME} is not installed on the machine running the bot.**\n"
         f"Image generation is disabled entirely until it is. No package dependency "
@@ -496,16 +496,16 @@ def _removed_field_ids(index, removed) -> set[str]:
 
 
 def _verify_against_data(root, spec, image_type: str) -> Problem | None:
-    """Check the template against the values it is about to receive (FR-010 … FR-014).
+    """Check the template against the values it is about to receive.
 
     Three questions, in the order that makes the cheapest failure the first:
 
-    1. Does the data have more rows than the template has slots? (FR-028)
-    2. Is a mandatory field absent from the template? (FR-012)
-    3. Is a mandatory field's value undeterminable? (FR-011)
+    1. Does the data have more rows than the template has slots? [IMG-TPL-043]
+    2. Is a mandatory field absent from the template? [IMG-TPL-024]
+    3. Is a mandatory field's value undeterminable? [IMG-TPL-024]
 
-    All three pass vacuously while the image type's catalogue is empty, which is every
-    type in this increment. Populating one catalogue switches all three on for that type.
+    All three pass vacuously for an image type whose catalogue is empty, and populating the
+    catalogue switches all three on for that type.
     """
     from leaguebot.image.models.image_catalogues import CapacityError, catalogue_for
     from leaguebot.image.models.image_module import (
@@ -567,7 +567,7 @@ def _verify_against_data(root, spec, image_type: str) -> Problem | None:
         )
 
     # 3. Supplied by the data. A mandatory field the caller put in `empty` is a value it
-    #    could not determine, which is exactly what FR-011 makes fatal.
+    #    could not determine, which is fatal [IMG-TPL-024].
     #
     #    Valueless fields are excluded: a calendar's crop point must be *present* but is
     #    geometry the crop reads, never text the render writes, so "its value could not
@@ -757,7 +757,7 @@ def _draw(
             notices=notices,
         )
 
-    # ── Verification against the concrete data (FR-010) ───────────────
+    # ── Verification against the concrete data ────────────────────────
     # Layer 2 checked the template when it was configured. The data has moved since:
     # a division grew, a value stopped being determinable. This is the only moment
     # both are in hand.
@@ -801,7 +801,7 @@ class ImageRenderService:
         self._validity_service = validity_service
 
     async def tier_palette(self, division_name: str) -> dict[str, str]:
-        """This tier's configured colours, or nothing while the feature is off (051).
+        """This tier's configured colours, or nothing while the feature is off.
 
         Reads nothing else, and nothing at all while the feature is off, which is what keeps
         it inert: a league that has not asked for per-tier colours pays not even a query for
@@ -837,7 +837,7 @@ class ImageRenderService:
         service owns the pipeline.
 
         *division_name* is the tier the graphic is being drawn for, and is what per-tier
-        colours (051) are resolved against. Omitting it draws the template in the colours it
+        colours are resolved against. Omitting it draws the template in the colours it
         was authored in, which is also what happens while the feature is off — so a posting
         path that does not pass it is not broken, merely uncoloured. That silence is why
         `test_every_render_call_site_names_the_division` exists.
@@ -890,7 +890,7 @@ class ImageRenderService:
                 )
             )
 
-        # ── Per-tier colours (051): the read, which needs the loop ─────────
+        # ── Per-tier colours: the read, which needs the loop ───────────────
         # Never fatal. A palette that cannot be read is a graphic drawn in the template's own
         # colours, which is exactly what every league saw before this existed; refusing to
         # post over it would be a worse answer than posting the wrong shade of blue. It is

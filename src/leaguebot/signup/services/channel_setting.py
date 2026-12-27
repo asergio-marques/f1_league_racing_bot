@@ -35,8 +35,8 @@ keeps Mention @everyone, @here and All Roles where the bot held it there just be
 (`discord.HTTPException`, caught by name) leaves the channel saved and is named, in the reply
 and beside the line, by `describe_fault`; the old channel is cleared all the same, since it is
 no longer the signup channel. A fault of the bot's own in the step leaves the channel saved too,
-with the failure line, and the reply says its permissions were not set (the core
-specification's "a step after the save leaves the setting saved and says what was not done").
+with the failure line, and the reply says its permissions were not set: a fault in work that
+follows the save leaves the setting saved and says what was not done [COR-QUE-045].
 
 **Where a window is open, the information message with its Sign Up button follows the
 permissions** (`POST_INFORMATION`, an `After` step planned by the save), posted in the new

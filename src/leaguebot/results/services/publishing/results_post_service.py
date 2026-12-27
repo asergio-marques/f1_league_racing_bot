@@ -490,7 +490,7 @@ async def _get_primary_session_label(db_path: str, round_id: int) -> str:
 
 
 async def _get_result_status(db_path: str, round_id: int) -> str:
-    """The round's results lifecycle stage, from which both phase closures follow (039)."""
+    """The round's results lifecycle stage, from which both phase closures follow."""
     async with get_connection(db_path) as db:
         facts = await round_facts_on(db, round_id)
     return "" if facts is None else facts.status.value
@@ -578,7 +578,7 @@ async def produce_session_results(
     message the session's results stood in before, which are left standing. The caller saves
     the ids and takes the old posting down once the new one stands.
 
-    **The image path is a guard clause in front of an untouched body** (039). Where the
+    **The image path is a guard clause in front of an untouched body.** Where the
     images module is enabled, the `results` aspect is on and this session's template is
     valid, the session is composed into a drawing (`results_drawing_composer`, its names read through
     core's readers and *driver_names_read*, the hook signup answers) and *drawing* (the image
@@ -589,7 +589,8 @@ async def produce_session_results(
     table for the job to say why.
 
     Where it is not — no drawing in scope, the module off, the aspect off, an invalid template,
-    or a render that failed — everything below runs exactly as it did before 039. The graphic is an alternative output beside the text, not a reform of it
+    or a render that failed — everything below posts the text table, which the image path never
+    alters. The graphic is an alternative output beside the text, not a reform of it
     (Constitution XIV.7).
 
     This function is the single funnel every reposting occasion reaches, which is why the
@@ -646,7 +647,7 @@ async def produce_session_results(
             db, session_result.round_id, session_type.value
         )
 
-    # ── The image path (039) ──────────────────────────────────────────────
+    # ── The image path ────────────────────────────────────────────────────
     fault: str | None = None
     lines: tuple[str, ...] = ()
     if drawing is not None:
@@ -766,8 +767,6 @@ async def produce_cancelled_session_line(
 # at the grain of the graphic that failed, and never re-posts what a surviving graphic
 # already drew. With the two welded together, one failing championship could only fall back
 # by reposting both.
-#
-# See specs/040-standings-image-generation/contracts/standings-posting.md.
 # ---------------------------------------------------------------------------
 
 #: The two championships, in the order they are posted.
@@ -844,7 +843,7 @@ async def produce_standings(
     message the text flow sent or edited, each with the messages it replaces left standing.
     The caller saves the ids and takes the old messages down once the new ones stand.
 
-    **The image path is a guard clause in front of an untouched body** (040). Where the
+    **The image path is a guard clause in front of an untouched body.** Where the
     images module is enabled, the `standings` aspect is on and a template is valid, the two
     championships are composed into drawings (`standings_drawing_composer`, its names read through
     core's readers and *driver_names_read*, the hook signup answers) and *drawing* (the image
@@ -856,9 +855,9 @@ async def produce_standings(
     whichever championships did *not* draw — one section, or neither, or both.
 
     Where the image flow does not run at all — no drawing in scope, the module off, the aspect
-    off, neither template valid — everything below runs exactly as it did before 040, byte
-    for byte. The graphic is an alternative output beside the text, not a reform of it
-    (Constitution XIV.7).
+    off, neither template valid — everything below posts the text, byte for byte what it is
+    without the image path. The graphic is an alternative output beside the text, not a reform
+    of it (Constitution XIV.7).
 
     This function is the single funnel all seven reposting occasions reach over its five
     call sites, which is why the hook is here and not at any of them.
@@ -897,7 +896,7 @@ async def produce_standings(
     }
     championships = [STANDINGS_DRIVERS, STANDINGS_CONSTRUCTORS]
 
-    # ── The image path (040) ──────────────────────────────────────────────
+    # ── The image path ────────────────────────────────────────────────────
     # A round recorded as cancelled produces no standings posting. A season-boundary sheet
     # is not about a round and no round can cancel it, so the guard stands down there.
     cancelled = occasion.names_a_round and await _round_is_cancelled(db_path, round_id)
@@ -1141,7 +1140,7 @@ async def _round_is_cancelled(db_path: str, round_id: int) -> bool:
     """True where the round is recorded as cancelled.
 
     Its standings are not posted as graphics, the `standings` toggle notwithstanding
-    (FR-050). The textual path's own behaviour for a cancelled round is untouched — this
+    [RES-STA-075]. The textual path's own behaviour for a cancelled round is untouched — this
     only decides whether the image branch is entered.
     """
     async with get_connection(db_path) as db:
@@ -1192,9 +1191,9 @@ async def _produce_standings_sections(
 
     One message per championship rather than one carrying both, so that the message ids
     stay one-to-one with the championships and a surviving graphic is never accompanied by
-    a text table repeating what it already drew (FR-052).
+    a text table repeating what it already drew [IMG-STA-067].
 
-    **Produce before destroying** (FR-048): the replacement is sent and the message it
+    **Produce before destroying** [RES-OUT-027]: the replacement is sent and the message it
     replaces is left standing, its ids handed back for the caller to take down once every
     replacement is up, so the channel is never without that championship's standings.
 
@@ -1643,8 +1642,7 @@ def bot_member(guild: "discord.Guild", bot: LeagueBot | None):
     ``self._state.user.id``, so where the client has no user yet it raises
     ``AttributeError`` rather than returning ``None`` — an exception thrown out of a
     pre-flight check whose whole purpose is to refuse cleanly, which is the one thing it
-    must not do. ``signup_cog`` already takes this guarded form before it does permission
-    arithmetic (``src/leaguebot/signup/cogs/signup_cog.py:870``), and it is the form this check follows.
+    must not do. The client's user is read first instead, and the member looked up by its id.
 
     Resolving it is not optional: without a member there is no permission arithmetic to do,
     and every caller (results' own gates and attendance's channel gate) treats ``None`` as a
@@ -1968,7 +1966,7 @@ async def standings_repost_status(
 
 
 # ---------------------------------------------------------------------------
-# Finalization helpers (T021, T021b)
+# Finalization helpers
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------

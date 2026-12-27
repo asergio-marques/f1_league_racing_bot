@@ -1,4 +1,4 @@
-"""Post a division's calendar, as a graphic or as text (037).
+"""Post a division's calendar, as a graphic or as text.
 
 **The branch this service exists for.** When the images module is enabled and the
 `calendar` aspect is toggled on, the calendar is conveyed as a generated image. When
@@ -85,8 +85,9 @@ async def tracks_by_name(db_path: str) -> dict:
 
     Rounds record a track's **name**, not an id (there is no foreign key), so this is the
     join the calendar makes for a round's country and grand prix name. A name matching no
-    entry leaves both mandatory values undeterminable, which is fatal — see
-    specs/037-calendar-image-generation/research.md § R7.
+    entry leaves both mandatory values undeterminable, which is fatal [IMG-CAL-006]: drawn as
+    a mystery round, a real one would be shown as something it is not. The text prints the
+    round's track name and needs no entry, so it cannot fail this way.
     """
     from types import SimpleNamespace
 
@@ -118,8 +119,8 @@ def textual_calendar(division_name: str, rounds) -> str:
     line is unchanged, byte for byte.
     """
     lines = [calendar_heading(division_name)]
-    # Ordered by the moment each is run, not by the round number: byte-identical output when
-    # the module is off is the contract (SC-006).
+    # Ordered by the moment each is run, not by the round number [COR-CAL-002]. The image module
+    # changes nothing in this text, byte for byte.
     for entry in sorted(rounds, key=lambda r: r.scheduled_at):
         unix = int(entry.scheduled_at.timestamp())
         track = entry.track_name or "Mystery"

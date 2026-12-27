@@ -1,9 +1,9 @@
-"""Unit tests for mystery round notice (006-mystery-round-notice).
+"""Unit tests for mystery round notice.
 
-Covers NFR-003 cases:
-  1. mystery_notice_message() exact content (FR-003)
-  2. a MYSTERY round's forecast leads arm weather phase jobs as any round's do (FR-001)
-  3. cancel_round removes all round jobs via kwargs lookup (FR-002)
+Covers these cases:
+  1. mystery_notice_message() exact content
+  2. a MYSTERY round's forecast leads arm weather phase jobs as any round's do
+  3. cancel_round removes all round jobs via kwargs lookup
   4. the notice, asked of the change queue, posts to the forecast channel with no role tag,
      and nothing where the round is no longer a mystery round, is gone or weather is off
   5. a MYSTERY round's check-in leads arm RSVP jobs as any other format's do
@@ -29,7 +29,7 @@ from tests.support.round_jobs import (
 
 
 # ---------------------------------------------------------------------------
-# 1. mystery_notice_message content (FR-003, FR-004)
+# 1. mystery_notice_message content
 # ---------------------------------------------------------------------------
 
 class TestMysteryNoticeMessage:
@@ -128,7 +128,7 @@ def _future_round(round_id: int, fmt: RoundFormat) -> Round:
 
 
 # ---------------------------------------------------------------------------
-# 2. a mystery round's forecast leads arm its weather phase jobs (FR-001)
+# 2. a mystery round's forecast leads arm its weather phase jobs
 # ---------------------------------------------------------------------------
 
 def _arm_mystery(svc, round_id: int = 42, season: int = 1, tier: int = 1) -> None:
@@ -182,7 +182,7 @@ class TestScheduleRoundMystery:
 
 
 # ---------------------------------------------------------------------------
-# 3. cancel_round removes all round jobs via kwargs lookup (FR-002)
+# 3. cancel_round removes all round jobs via kwargs lookup
 # ---------------------------------------------------------------------------
 
 class TestCancelRoundIncludesMystery:
@@ -232,7 +232,7 @@ NOW = datetime(2099, 5, 1, 14, 0, 0, tzinfo=timezone.utc)
 
 # ---------------------------------------------------------------------------
 # 5. a MYSTERY round's check-in leads arm RSVP jobs identical to any other
-#    round format's (032-attendance-rsvp-checkin)
+#    round format's
 # ---------------------------------------------------------------------------
 
 def _arm_check_in(svc, round_id: int, fmt: RoundFormat) -> None:
@@ -275,7 +275,7 @@ class TestScheduleAttendanceRoundMystery:
 
 
 # ---------------------------------------------------------------------------
-# 4. The notice on the change queue (FR-005, FR-008; #439, slice 6)
+# 4. The notice on the change queue (#439, slice 6)
 # ---------------------------------------------------------------------------
 
 async def _seed_mystery_round(db_path: str, round_id: int = 1) -> None:

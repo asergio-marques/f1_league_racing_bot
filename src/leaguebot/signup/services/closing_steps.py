@@ -509,7 +509,7 @@ async def recover_wizards(bot: "LeagueBot", *, queue: "ChangeQueue") -> None:
     check drops what the driver has since moved on from. It arms nothing: a deadline still ahead
     is a timer the scheduler's own store keeps through the restart, and an expiry asked of a wizard
     with no activity recorded is asked at once. The holds on signup channels are caught up apart,
-    by `recover_held_channels`, which runs whatever signup's switch says. SC-005.
+    by `recover_held_channels`, which runs whatever signup's switch says.
     """
     gone = await recover_gone_channels(bot, queue=queue)
     await recover_correction_timeouts(bot.db_path, queue, skip=gone)

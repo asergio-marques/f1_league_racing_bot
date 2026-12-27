@@ -459,7 +459,7 @@ async def test_the_standings_pictures_are_named_for_the_season_the_division_and_
     assert drawing.draw_standings.await_args.kwargs["subject"] == subject
 
 # ---------------------------------------------------------------------------
-# Standings composition — T018
+# Standings composition
 #
 # post_standings composed one message from both championships inline. It is now split so a
 # per-championship fallback can post one section alone (Constitution XIV.7, v4.5.0). The
@@ -528,7 +528,7 @@ def test_the_constructors_section_can_stand_alone_too():
 
 
 def test_the_two_sections_posted_apart_say_everything_the_joint_message_says():
-    """Both falling back must leave a league no worse informed (SC-006)."""
+    """Both falling back must leave a league no worse informed."""
     joint = compose_standings_message(
         _HEADING,
         _LABEL,

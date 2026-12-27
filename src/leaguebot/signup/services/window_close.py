@@ -56,7 +56,7 @@ def close_time_ahead(close_at: str | None, now: datetime) -> str | None:
 
 #: The states a close returns to Not Signed Up: a driver still filling in the wizard. One
 #: awaiting approval, awaiting a correction parameter or correcting keeps their state
-#: (FR-002/FR-003). ``signup_close`` reads this set to tell a manager which drivers the close
+#: [SGN-WIN-046]. ``signup_close`` reads this set to tell a manager which drivers the close
 #: will drop and which keep their place. When it kept a list of its own, it warned that every
 #: driver mid-signup would be dropped (issue #128).
 RETURNED_BY_CLOSE: frozenset[DriverState] = frozenset({DriverState.PENDING_SIGNUP_COMPLETION})

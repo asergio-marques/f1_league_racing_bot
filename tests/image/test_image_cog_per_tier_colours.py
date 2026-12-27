@@ -1,4 +1,4 @@
-"""The per-tier colour commands (051): the toggle, one colour, the palette form and the import.
+"""The per-tier colour commands: the toggle, one colour, the palette form and the import.
 
 Every outcome is recorded in the log channel (#482): a refusal as one "⛔" line naming the
 command, or the form where a form refused it; a success as one line naming the command that

@@ -1,4 +1,4 @@
-"""Unit tests for points_config_service (T028)."""
+"""Unit tests for points_config_service."""
 from __future__ import annotations
 
 import json

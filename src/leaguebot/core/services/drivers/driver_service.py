@@ -734,7 +734,7 @@ class DriverService:
         return profile
 
     # ------------------------------------------------------------------
-    # Reassign user ID (US2)
+    # Reassign user ID
     # ------------------------------------------------------------------
 
     async def judge_reassign_on(

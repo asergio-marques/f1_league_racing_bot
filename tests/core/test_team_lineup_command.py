@@ -9,7 +9,7 @@ it is not, it writes the same information out as text. Both have to work, becaus
 without the graphic is not a league without a lineup — and the textual path is the one that
 gets forgotten, since the graphic is what anybody looks at while developing.
 
-**The output is explicitly not the lineup of record** (FR-028). Nothing is written to
+**The output is explicitly not the lineup of record** [COR-LIN-018]. Nothing is written to
 `lineup_message_id` and the lineup channel is untouched: this is a manager asking to see the
 lineup, not the bot publishing it. A reader wiring this into the posting path would give a
 league a second lineup post every time somebody ran the command.

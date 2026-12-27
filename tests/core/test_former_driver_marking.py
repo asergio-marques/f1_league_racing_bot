@@ -371,7 +371,7 @@ async def test_an_amendment_leaving_a_driver_only_dns_clears_the_flag(tmp_path):
 
 
 async def test_a_driver_marked_by_another_final_round_keeps_the_flag(tmp_path):
-    """"Unless another final round marks them" — the spec's own qualifier.
+    """The flag is cleared unless another final round marks the driver [COR-DRV-028].
 
     Struck from round 21, but round 22 is final and they raced it. Their results still stand
     somewhere, so the profile is still owed.

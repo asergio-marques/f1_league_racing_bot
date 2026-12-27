@@ -1,7 +1,6 @@
-"""A verdicts template checked before a steward needs it — T046, T047, T050.
+"""A verdicts template checked before a steward needs it.
 
-Written against specs/043-verdicts-image-generation/spec.md § User Story 4 and Constitution
-XIV.5 and XIV.9.
+Written against Constitution XIV.5 and XIV.9.
 
 Every field of this type is independent of the data, so the whole catalogue is verified at
 every one of the three validity moments alike. Nothing here waits for a division, a round or a
@@ -109,7 +108,7 @@ def _evaluate(tmp_path, body: bytes):
     )
 
 
-# ── T046: a missing mandatory field is refused when the file is named ─────
+# ── A missing mandatory field is refused when the file is named ───────────
 
 
 def test_a_sound_template_passes_every_layer(tmp_path, templates):
@@ -148,7 +147,7 @@ def test_the_session_name_is_required(tmp_path, templates):
     assert "session_name" in (report.reason or "")
 
 
-# ── T047: a sibling's field is the wrong file in this slot ────────────────
+# ── A sibling's field is the wrong file in this slot ──────────────────────
 
 
 def test_a_template_declaring_a_siblings_field_is_refused(tmp_path, templates):
@@ -169,7 +168,7 @@ def test_an_id_belonging_to_no_catalogue_is_ignored(tmp_path, templates):
     assert report.valid, report.reason
 
 
-# ── T048/T050: the wrapped-field bounds, checked off the template alone ───
+# ── The wrapped-field bounds, checked off the template alone ──────────────
 
 
 def test_a_sound_wrapped_field_passes(tmp_path, templates):
@@ -256,7 +255,7 @@ def test_the_three_bounds_faults_are_distinguishable(tmp_path, templates):
     assert len(reasons) == 3, reasons
 
 
-# ── T050: season review names the template, and approval refuses ──────────
+# ── Season review names the template, and approval refuses ────────────────
 
 
 def test_season_review_names_the_verdicts_template_individually(tmp_path, templates):

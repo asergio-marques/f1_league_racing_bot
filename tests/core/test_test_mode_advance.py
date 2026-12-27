@@ -1369,7 +1369,8 @@ async def test_advance_asks_the_step_it_offers_and_those_it_passes_over_of_the_b
 # ---------------------------------------------------------------------------
 # Under test mode a restored save's rounds are dated in the past, and a restart posts no late
 # call for them. Advance posts each step in its turn instead, however late the round is: the
-# step carries `advanced` and is judged by no clock (test-mode.md :100).
+# step carries `advanced` and is judged by no clock (test-mode.md,
+# "Advancing the schedule").
 
 
 async def _ask_as_advance(league, phase_number: int, round_id: int, round_number: int) -> None:

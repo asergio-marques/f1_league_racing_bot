@@ -1166,11 +1166,11 @@ async def test_two_presses_of_an_output_toggle_while_the_first_waits_are_one_cha
 
 
 async def test_an_output_toggle_found_already_switched_when_it_runs_changes_nothing(tmp_path):
-    """Image :180, a flip resolved when asked: `/images config toggle Calendar` with the calendar
-    off asks to switch it on. Before the change runs the calendar is switched on (written here
-    as a change that started before the ask would leave it). When it runs it finds the calendar
-    already on: it changes nothing and says so, never switching it back off, with one "Nothing
-    changed" line and no audit entry."""
+    """A flip is resolved when asked [IMG-SET-003]: `/images config toggle Calendar` with the
+    calendar off asks to switch it on. Before the change runs the calendar is switched on
+    (written here as a change that started before the ask would leave it). When it runs it finds
+    the calendar already on: it changes nothing and says so, never switching it back off, with
+    one "Nothing changed" line and no audit entry."""
     league = await _league(tmp_path)
 
     asked = await _toggle()(league)
@@ -1492,7 +1492,7 @@ async def test_an_output_may_not_be_switched_on_while_the_module_is_off(tmp_path
 async def test_a_portrait_toggle_found_already_switched_when_it_runs_changes_nothing(
     tmp_path, method, command, column, label, setup, state
 ):
-    """Image :180 for each `/images use-pfp` toggle, a flip resolved when asked: `toggle` with
+    """A flip is resolved when asked [IMG-SET-003], for each `/images use-pfp` toggle: `toggle` with
     portraits off and `prerender-toggle` with pre-render updates off each ask to turn theirs on;
     `daily-toggle`, whose turning on opens the time form rather than asking a flip, is taken
     with daily updates on, asking to turn them off. Before the change runs the setting is put

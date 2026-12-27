@@ -1,4 +1,4 @@
-"""Unit tests for the calendar field catalogue — T009.
+"""Unit tests for the calendar field catalogue.
 
 Covers:
   1. The catalogue's declared shape (mandatory/optional/rows/assets).
@@ -84,9 +84,9 @@ def test_calendar_round_image_declares_the_track_asset_class():
 
 
 def test_every_catalogue_is_now_populated():
-    """The calendar (037), the lineup (038), the two results types (039), the two standings
-    types (040), the two attendance types (041), the six weather types (042) and the verdict
-    (043) are all specified. No type is checked to Layer 1 alone any more."""
+    """The calendar, the lineup, the two results types, the two standings types, the two
+    attendance types, the six weather types, the verdict and its banner are all specified. No type
+    is checked to Layer 1 alone."""
     from leaguebot.image.models.image_constants import TEMPLATE_COLUMNS
 
     populated = {key for key, cat in CATALOGUES.items() if not cat.is_empty}
@@ -170,7 +170,7 @@ def test_declared_capacities_still_reports_a_fixed_one():
 
 
 # --------------------------------------------------------------------------
-# 044 — a round is pictured two ways, and the template chooses per round
+# A round is pictured two ways, and the template chooses per round
 # --------------------------------------------------------------------------
 
 def test_a_round_declares_both_a_flag_and_a_map_slot():

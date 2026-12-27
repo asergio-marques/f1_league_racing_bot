@@ -1,7 +1,7 @@
-"""Unit tests for hex parsing and WCAG contrast — T044, T045.
+"""Unit tests for hex parsing and WCAG contrast.
 
-FR-025 fixes the accepted form exactly: a `#` followed by six hex digits, either case.
-FR-026 names 4.5:1, the WCAG AA threshold for normal-size text.
+The accepted form is exact: a `#` followed by six hex digits, either case [IMG-SET-049].
+A contrast is warned of below 4.5:1 [IMG-SET-050], the WCAG AA threshold for normal-size text.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from leaguebot.image.utils.colour import (
 )
 
 
-# ── T044: the accepted form ───────────────────────────────────────────────
+# ── The accepted form ─────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,7 @@ def test_normalise_is_canonical_uppercase():
     assert normalise_hex("#A020F0") == "#A020F0"
 
 
-# ── T045: the WCAG formula ────────────────────────────────────────────────
+# ── The WCAG formula ──────────────────────────────────────────────────────
 
 
 def test_luminance_endpoints():
@@ -166,5 +166,5 @@ def test_css_colours_are_coerced(value, expected):
     ["url(#gradient)", "currentColor", "none", "transparent", "", None, "hsl(280,80%,50%)"],
 )
 def test_unrecognised_css_colour_returns_none(value):
-    """None is a real outcome: FR-027 requires it be reported, not guessed."""
+    """None is a real outcome: it is reported, not guessed [IMG-SET-052]."""
     assert coerce_css_colour(value) is None

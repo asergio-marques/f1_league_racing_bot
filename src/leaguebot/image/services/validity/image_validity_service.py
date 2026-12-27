@@ -81,7 +81,7 @@ class TemplateContext:
     template_key: str
     root: Path | None = None          # project root override, for tests
 
-    #: Parsed trees shared between layers **within one evaluation** (research R5).
+    #: Parsed trees shared between layers **within one evaluation**.
     #:
     #: Layer 1 parses to check well-formedness and the canvas; Layer 2 needs the same
     #: tree to look for mandatory fields. Without sharing, a season review reads sixteen
@@ -651,7 +651,7 @@ class CatalogueLayer:
                 f"This looks like the wrong file for this slot.",
             )
 
-        # A track-class field on a type that may not draw one (XIV.13, 044). Checked
+        # A track-class field on a type that may not draw one (XIV.13). Checked
         # before the aspect, because a slot that should not exist at all is a more useful
         # thing to be told than that its shape is wrong.
         trespass = map_bearing_faults_of(root, ctx.template_key)
@@ -666,7 +666,7 @@ class CatalogueLayer:
         if stretching:
             return LayerResult(False, ASPECT_FAULT_PREFIX + "; ".join(stretching))
 
-        # Every slot of a class at the shape its siblings on this template use (XIV.6, 044,
+        # Every slot of a class at the shape its siblings on this template use (XIV.6,
         # relaxed 2026-09-01). Which shape is the league's to choose; that they agree is not.
         # One file is drawn into all of them and the generator never pads, so a slot out of
         # step letterboxes that file with no artwork able to correct it.
@@ -900,18 +900,18 @@ def _colour_slots_of(ctx: TemplateContext, path: Path | None) -> frozenset[str]:
     return colour_slots(root)
 
 
-# ── The ordered check sequence (FR-001 … FR-004) ──────────────────────────
+# ── The ordered check sequence ────────────────────────────────────────────
 #
-# One function, serving the configuration command and the season gate alike. Two
-# verification paths that could disagree about whether a template is usable is precisely
-# what contracts/verification.md forbids.
+# One function, serving the configuration command and the season gate alike. With a
+# verification path each, the two could disagree about whether a template is usable, and a
+# command would accept a file the season then refuses.
 
-#: Checked before any filesystem access — a name is cheap to reject (FR-001).
+#: Checked before any filesystem access — a name is cheap to reject.
 SVG_EXTENSION = ".svg"
 
 
 def check_filename(filename: str) -> Problem | None:
-    """FR-001 — the name must end `.svg`, case-insensitively.
+    """The name must end `.svg` [IMG-SET-031], case-insensitively.
 
     Case-insensitive because a manager types what their file manager shows them, and the
     host filesystem is what ultimately resolves the name. Whether the file is *really*
@@ -935,13 +935,13 @@ def check_template(
     root: Path | None = None,
     check_extension: bool = True,
 ) -> Problem | None:
-    """Run FR-001 … FR-004 in order, cheapest first. None means usable.
+    """Run the checks on one template in order, cheapest first. None means usable.
 
     Order matters: no filesystem access until the name is plausible, no parse until the
     file is there, no field search until it parses.
 
     *check_extension* is False at season approval, where a stored filename was already
-    validated when it was stored (FR-001 cannot fail there).
+    validated when it was stored, so its extension cannot be at fault there.
 
     The template setting's check runs it in a worker thread, so it must stay pure, as
     `evaluate_all_templates` must.
@@ -990,10 +990,10 @@ def _problem_kind_for(report: ValidityReport) -> str:
 def check_all_templates(
     config: ImageConfig, *, root: Path | None = None
 ) -> list[Problem]:
-    """FR-007 — every template, each with its own problem. Never a group, never a count.
+    """Every template, each with its own problem. Never a group, never a count.
 
     Serves both `/season placements-review`, which reports these, and the confirmation of placements, which
-    blocks on them, from one evaluation so the two surfaces cannot disagree (FR-008a).
+    blocks on them, from one evaluation so the two surfaces cannot disagree [IMG-REP-002].
     """
     reports = evaluate_all_templates(config, root=root)
     problems: list[Problem] = []
@@ -1014,7 +1014,7 @@ def check_all_templates(
 
 
 def describe(problem: Problem) -> str:
-    """One line naming the individual template and its own reason (FR-008)."""
+    """One line naming the individual template and its own reason."""
     label = TEMPLATE_LABELS.get(problem.template_key or "", problem.template_key or "")
     return f"**{label}**: {problem.detail}" if label else problem.detail
 
@@ -1041,7 +1041,7 @@ def plain_reason(report: ValidityReport) -> str:
     """The sentence a league manager reads when a template is not usable.
 
     Returns the sentence alone. Every caller already prefixes the template's label, and
-    naming the individual template (FR-032) is therefore their job rather than this one's.
+    naming the individual template [IMG-REP-020] is therefore their job rather than this one's.
 
     The bounds layer is tested before :func:`_problem_kind_for`, which has no branch of
     its own for it and would otherwise report an unbounded text box as a missing file.
@@ -1073,7 +1073,7 @@ PLAIN_FOLDER_UNSET = "no folder has been set for this"
 
 
 def plain_directory_reason(report: DirectoryReport) -> str:
-    """The same courtesy for the seven asset folders (FR-029)."""
+    """The same courtesy for the asset folders."""
     reason = (report.reason or "").lower()
     if "not a directory" in reason:
         return PLAIN_NOT_A_FOLDER
@@ -1218,7 +1218,7 @@ def _template_directory_problem(config: ImageConfig, root: Path | None) -> str |
 def evaluate_directories(
     config: ImageConfig, *, root: Path | None = None
 ) -> dict[str, DirectoryReport]:
-    """Validity of the seven asset directories, on the same terms (FR-029).
+    """Validity of the asset directories, on the same terms.
 
     It is run in a worker thread (`ImageValidityService.directory_reports`), so it must stay
     pure, as `evaluate_all_templates` must.
@@ -1360,7 +1360,7 @@ class ImageValidityService:
     async def colour_shortfall(
         self, reports: dict[str, ValidityReport] | None = None
     ) -> dict[str, list[str]]:
-        """Every per-tier colour a configured template wants and no tier has set (051).
+        """Every per-tier colour a configured template wants and no tier has set.
 
         Empty while the feature is off, which is what keeps it inert: nothing is demanded
         of a league that has not asked for it, and nothing is read from the database

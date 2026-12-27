@@ -1,12 +1,11 @@
-"""Unit tests for the validity layer contract — T019, T020.
+"""Unit tests for the layers a template's validity is judged in (Constitution Principle XIV.9).
 
-Written against specs/035-image-module/contracts/validity-layers.md and Constitution
-Principle XIV.9. Layer 1 (Resolution) is the only layer implemented in this increment;
-its three failure modes must be mutually distinguishable, and a missing directory must
-short-circuit rather than produce sixteen identical file-not-found lines.
+The three failure modes of Layer 1 (Resolution) must be mutually distinguishable, and a
+missing directory must short-circuit rather than produce sixteen identical file-not-found
+lines.
 
 The four extension-point invariants (stable surface, specific attribution, declared depth,
-no silent pass) are tested in this file too, added by T029-T031.
+no silent pass) are tested in this file too.
 """
 from __future__ import annotations
 
@@ -31,10 +30,8 @@ from leaguebot.image.services.validity.image_validity_service import (
 )
 
 #: One file written to all sixteen template slots, so it must satisfy **every** populated
-#: catalogue at once. The round fields are the calendar's (037); the reserve block is the
-#: lineup's (038). The lineup's team fields are deliberately absent: they are keyed by the
-#: league's own teams and are unknowable with no division in view, which is exactly why
-#: Layer 2 enumerates the lineup binding-free (research R4).
+#: catalogue at once. The round fields are the calendar's; the team and the reserve block are
+#: the lineup's.
 VALID_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -51,7 +48,7 @@ VALID_SVG = (
 )
 
 def _results_svg(*row_columns: bytes) -> bytes:
-    """A sound results template (039): five whole-graphic fields and one complete row.
+    """A sound results template: five whole-graphic fields and one complete row.
 
     Built per kind rather than shared, because the two results templates are **siblings**
     and a field of the other's row catalogue is a fault of the file (XIV.3, v4.4.0). One
@@ -83,7 +80,7 @@ RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty")
 
 
 def _standings_svg(*row_extra: bytes) -> bytes:
-    """A sound standings template (040): three whole-graphic fields and one complete row.
+    """A sound standings template: three whole-graphic fields and one complete row.
 
     It declares **no round at all**, which is sound: the results grid is an optional unit
     (XIV.3, v4.5.0) and a template declaring none of it draws a classification alone. Built
@@ -108,7 +105,7 @@ def _standings_svg(*row_extra: bytes) -> bytes:
 STANDINGS_DRIVERS_SVG = _standings_svg(b"driver_name")
 STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
-#: A sound attendance sheet (041): the two whole-graphic mandatories and one complete row.
+#: A sound attendance sheet: the two whole-graphic mandatories and one complete row.
 #:
 #: It declares **no round at all**, which is sound — the grid is an optional unit (XIV.3), and
 #: a template declaring none of it draws the totals alone. It declares no position either: the
@@ -123,7 +120,7 @@ ATTENDANCE_SVG = (
     b"</g></svg>"
 )
 
-#: A sound check-in call (041). It declares **no session at all**, which is sound for the same
+#: A sound check-in call. It declares **no session at all**, which is sound for the same
 #: reason, and none of the values a button press can change — which is what makes the type
 #: static (XIV.17).
 RSVP_SVG = (
@@ -138,7 +135,7 @@ RSVP_SVG = (
 )
 
 
-#: The weather headings every phase graphic must carry (042).
+#: The weather headings every phase graphic must carry.
 _WEATHER_HEADING = (
     b'<text id="division_name">D</text>'
     b'<text id="phase_description">P</text>'
@@ -151,7 +148,7 @@ def _weather_p2_svg(sessions: int) -> bytes:
     """A sound phase 2 template: the heading plus *sessions* complete sessions.
 
     It declares no slot and no summary — both belong to the phase 3 catalogue alone, and a
-    phase 2 template carrying either is the wrong file for its slot (XIV.3, FR-002).
+    phase 2 template carrying either is the wrong file for its slot (XIV.3, [IMG-TPL-010]).
     """
     blocks = b"".join(
         b'<g id="session_%d_group">'
@@ -221,7 +218,7 @@ WEATHER_SVGS = {
 }
 
 #: A verdict template: the eight mandatory fields and nothing else. It declares no
-#: collection, so there is no member to repeat and nothing to count (043).
+#: collection, so there is no member to repeat and nothing to count.
 VERDICTS_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -272,7 +269,7 @@ def sound_bytes(template_key: str) -> bytes:
 
 #: The image types whose catalogue is populated, and to which Layer 2 therefore applies.
 #: Every other type is checked to Layer 1 alone and must be *reported* as such (XIV.9.4).
-#: As of 052 that is **all sixteen** — the verdict banner was the last to be specified.
+#: That is **all sixteen**.
 POPULATED = {
     "calendar_template",
     "lineup_template",
@@ -348,7 +345,7 @@ def _evaluate(config, root, template_key):
     )
 
 
-# ── T019: Layer 1's three failure modes are distinguishable ───────────────
+# ── Layer 1's three failure modes are distinguishable ─────────────────────
 
 
 def test_all_sixteen_templates_valid_when_present(tmp_path, templates):
@@ -357,8 +354,8 @@ def test_all_sixteen_templates_valid_when_present(tmp_path, templates):
         report = _evaluate(config, tmp_path, template_key)
         assert report.valid, f"{template_key}: {report.reason}"
         assert report.failed_layer is None
-        # All sixteen carry a catalogue as of 052, so Layers 2 and 3 both apply and every
-        # sound template reaches the bounds check.
+        # All sixteen carry a catalogue, so Layers 2 and 3 both apply and every sound
+        # template reaches the bounds check.
         expected = LAYER_BOUNDS if template_key in POPULATED else LAYER_RESOLUTION
         assert report.depth_checked == expected, template_key
 
@@ -388,8 +385,8 @@ def test_unparseable_file_reason_differs_from_missing(tmp_path, templates):
     report = _evaluate(_config("templates"), tmp_path, "calendar_template")
 
     assert not report.valid
-    # Distinguishability is carried by the leading clause. FR-046 forbids surfacing
-    # the parser's own text, so the fault is named in the module's words after it.
+    # Distinguishability is carried by the leading clause. The parser's own text is never
+    # shown, so the fault is named in the module's words after it [IMG-TPL-006].
     assert report.reason.lower().startswith("not a valid svg file")
     assert not report.reason.lower().startswith("file not found")
 
@@ -445,7 +442,7 @@ def test_one_bad_template_does_not_affect_the_others(tmp_path, templates):
     assert all(r.valid for k, r in reports.items() if k != "weather_p1_template")
 
 
-# ── T020: missing directory short-circuits ────────────────────────────────
+# ── A missing directory short-circuits ────────────────────────────────────
 
 
 def test_missing_directory_reported_once_not_sixteen_times(tmp_path):
@@ -492,7 +489,7 @@ def test_resolution_layer_applies_to_every_template():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# The four extension-point invariants (Constitution XIV.9) — T029, T030, T031
+# The four extension-point invariants (Constitution XIV.9)
 #
 # These are what stop a later session, adding Layer 2 with a field catalogue,
 # from having to rewrite this feature rather than extend it.
@@ -522,11 +519,11 @@ class _SyntheticCatalogueLayer:
         return LayerResult(True)
 
 
-# ── Invariant 2: specific attribution (T029, FR-032) ──────────────────────
+# ── Invariant 2: specific attribution ─────────────────────────────────────
 
 
 def test_specific_attribution_names_weather_phase_and_variant(tmp_path, templates):
-    """US3 scenario 3: phase 3 sprint alone is invalid; the other five stay valid."""
+    """Phase 3 sprint alone is invalid; the other five stay valid."""
     from leaguebot.image.models.image_constants import ASPECT_TEMPLATES, TEMPLATE_LABELS
     from leaguebot.image.services.validity.aspect_status import build_aspect_statuses
     from leaguebot.image.services.validity.image_validity_service import evaluate_all_templates
@@ -573,9 +570,9 @@ def test_sprint_and_non_sprint_variants_are_distinguishable(tmp_path, templates)
 @pytest.mark.parametrize(
     ("removed", "sibling", "aspect", "word"),
     [
-        # US3 scenario 4: qualifying named specifically, race reported valid.
+        # Qualifying named specifically, race reported valid.
         ("results_qualifying_template", "results_race_template", "results", "qualifying"),
-        # US3 scenario 5: constructors named specifically, drivers reported valid.
+        # Constructors named specifically, drivers reported valid.
         (
             "standings_constructors_template",
             "standings_drivers_template",
@@ -588,7 +585,7 @@ def test_sprint_and_non_sprint_variants_are_distinguishable(tmp_path, templates)
 def test_specific_attribution_for_a_sibling_pair(
     tmp_path, templates, removed, sibling, aspect, word
 ):
-    """One of a pair named specifically, its sibling reported valid (US3 scenarios 4, 5)."""
+    """One of a pair named specifically, its sibling reported valid."""
     from leaguebot.image.models.image_constants import TEMPLATE_LABELS
     from leaguebot.image.services.validity.aspect_status import build_aspect_statuses
     from leaguebot.image.services.validity.image_validity_service import evaluate_all_templates
@@ -631,7 +628,7 @@ def test_a_template_is_named_in_the_leagues_words(template_key, words):
     assert template_words(template_key) == words
 
 
-# ── Invariant 3: declared depth (T030, FR-028b, SC-009) ───────────────────
+# ── Invariant 3: declared depth [IMG-REP-034] ─────────────────────────────
 
 
 def test_declared_depth_follows_each_type_s_catalogue(tmp_path, templates):
@@ -667,7 +664,7 @@ def test_depth_summary_names_what_was_not_checked(tmp_path, templates):
     assert "trial render" in summary
 
 
-# ── Invariant 1: stable surface (T031) ────────────────────────────────────
+# ── Invariant 1: stable surface ───────────────────────────────────────────
 
 
 def test_adding_a_layer_does_not_change_the_report_shape(tmp_path, templates):
@@ -750,7 +747,7 @@ def test_a_deeper_layer_failure_is_reported_through_the_same_shape(tmp_path, tem
     assert reports["calendar_template"].valid is True
 
 
-# ── Invariant 4: no silent pass (T031) ────────────────────────────────────
+# ── Invariant 4: no silent pass ───────────────────────────────────────────
 
 
 def test_type_without_a_ratified_layer_reports_its_shallower_depth(tmp_path, templates):
@@ -808,7 +805,7 @@ def test_evaluation_stops_at_the_first_failing_layer(tmp_path, templates):
     assert "driver_1_name" not in (report.reason or "")
 
 
-# ── The third state (FR-031) ──────────────────────────────────────────────
+# ── The third state [IMG-REP-018] ─────────────────────────────────────────
 
 
 def test_disabled_aspect_reports_disabled_even_when_templates_are_broken(tmp_path, templates):
@@ -829,7 +826,7 @@ def test_disabled_aspect_reports_disabled_even_when_templates_are_broken(tmp_pat
     assert calendar.blocking_reasons == []
 
     # The cross says why it is off, then what the manager would meet on switching it on —
-    # naming the individual template, never the group (FR-032).
+    # naming the individual template, never the group [IMG-REP-020].
     from leaguebot.image.services.validity.aspect_status import (
         PLAIN_ASPECT_OFF,
         PLAIN_WOULD_NEED_FIXING,
@@ -981,7 +978,7 @@ def test_all_nine_aspects_are_always_reported(tmp_path, templates):
     assert len(statuses) == 9
 
 
-# ── T014 / T042: Layer 2 (Catalogue conformance), added by 036 ────────────
+# ── Layer 2 (Catalogue conformance) ───────────────────────────────────────
 #
 # The binding constraint is Constitution XIV.9's "no silent pass": a layer registered but
 # skipped has checked nothing, and neither the report nor the summary may imply otherwise.
@@ -1029,7 +1026,7 @@ def catalogue_override():
 def unspecified(catalogue_override):
     """Empty :data:`UNSPECIFIED_KEY`'s catalogue, standing for a type with none.
 
-    All sixteen catalogues are populated as of 052, so a type checked to Layer 1 alone no
+    All sixteen catalogues are populated, so a type checked to Layer 1 alone no
     longer occurs on its own. What that case proves — that Layer 2 *skips* rather than
     passes, and that the depth reported says so — still has to hold for the next type
     specified, so the condition is staged here instead of being deleted with the last
@@ -1040,7 +1037,8 @@ def unspecified(catalogue_override):
 
 
 def test_only_the_specified_catalogues_are_populated():
-    """037 specifies the calendar and 038 the lineup; thirteen await their own sessions."""
+    """A type listed in `POPULATED` has a catalogue and any other an empty one, and none of
+    them bounds the seating of a driver."""
     assert len(CATALOGUES) == len(TEMPLATE_COLUMNS)
     assert all(not CATALOGUES[key].is_empty for key in POPULATED)
     assert all(
@@ -1233,7 +1231,7 @@ def test_mandatory_row_fields_join_the_mandatory_set(catalogue_override):
     assert "row_1_team" not in catalogue.all_mandatory_ids()
 
 
-# ── 039: the results templates at the three verification moments ──────────
+# ── The results templates at the three verification moments ───────────────
 #
 # The row structure is a property of the template alone, so it is complete at every one
 # of the three moments and refuses at each (XIV.9, v4.4.0 — a structural check is neither
@@ -1326,7 +1324,7 @@ def test_an_identifier_belonging_to_no_catalogue_is_not_a_fault(tmp_path, templa
 
 
 def test_the_two_results_templates_are_reported_separately(tmp_path, templates):
-    """FR-031 — a report names which of the pair is at fault, never the aspect."""
+    """A report names which of the pair is at fault, never the aspect [IMG-REP-020]."""
     from leaguebot.image.services.validity.image_validity_service import evaluate_all_templates
 
     (templates / "results_qualifying_template.svg").write_bytes(NO_CANVAS_SVG)
@@ -1337,7 +1335,7 @@ def test_the_two_results_templates_are_reported_separately(tmp_path, templates):
 
 
 # --------------------------------------------------------------------------
-# 044 — one shape per class per template (relaxed 2026-09-01), and the two
+# One shape per class per template (relaxed 2026-09-01), and the two
 # types that may draw a circuit map
 # --------------------------------------------------------------------------
 

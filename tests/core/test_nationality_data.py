@@ -1,4 +1,4 @@
-"""Unit tests for leaguebot.core.utils.nationality_data.NATIONALITY_LOOKUP — T002."""
+"""Unit tests for leaguebot.core.utils.nationality_data.NATIONALITY_LOOKUP."""
 
 from __future__ import annotations
 

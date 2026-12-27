@@ -1,11 +1,11 @@
-"""Every preview reaches a PNG (045, T039).
+"""Every preview reaches a PNG.
 
 Rule XIV.14: a generated image is verified as a PNG, never as the filled SVG in a browser —
 the two disagree on exactly the things worth checking. These tests take each kind through
 the whole pipeline and assert a raster comes out with real dimensions.
 
 Whether the picture *looks* right is a judgement no assertion makes. That is done by hand
-against the PNG, per quickstart.md, and is deliberately not a task here.
+against the PNG, and is deliberately not a test here.
 """
 from __future__ import annotations
 
@@ -156,12 +156,9 @@ async def league(db_path):
             )
 
         user_id = 9_500_000
-        # The packaged lineup template names its fields after these eleven teams, and
-        # demands all of them: a lineup template is authored against a league's own team
-        # list, which is exactly why SC-004 wants the preview drawn against real teams.
-        # Seeding the packaged names is what lets the shipped template render at all.
-        # The template also declares reserve slots and treats the first as mandatory, so
-        # the reserve team is seated alongside them, and given its role below.
+        # Eleven teams, as many as the packaged lineup template draws [IMG-LIN-007], so that
+        # every one of its places is filled. The template also declares reserve slots, so the
+        # reserve team is seated alongside them, and given its role below.
         for team_name in PACKAGED_TEAMS + ("Reserve",):
             cursor = await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
@@ -198,7 +195,7 @@ async def league(db_path):
     return division_id
 
 
-#: kind -> (resolve kwargs, builder). The twelve, as the contract lists them.
+#: kind -> (resolve kwargs, builder). The twelve of [IMG-PRE-002].
 KINDS = {
     "calendar": (dict(require_rounds=True), lambda b, c: build_calendar_preview(b, c)),
     "lineup": (dict(require_teams=True), lambda b, c: build_lineup_preview(b, c)),
@@ -248,11 +245,11 @@ KINDS = {
 async def test_every_preview_reaches_a_png(bot, league, kind, tmp_path):
     """Rule XIV.14 — the check is against the raster, never the SVG.
 
-    The standings case is also the regression coverage for the round grid (FR-025,
-    FR-026): both championships, round columns included, reach a picture. The templates
-    declare a session cell per round per row, and a car per round per row on the
-    constructors graphic, and both must resolve over the league's own calendar and drivers
-    for either graphic to render at all.
+    The standings case is also the regression coverage for the round grid: both
+    championships, round columns included, reach a picture. The templates declare a session
+    cell per round per row, and a car per round per row on the constructors
+    graphic, and both must resolve over the league's own calendar and drivers for either
+    graphic to render at all.
     """
     kwargs, build = KINDS[kind]
     context = await resolve_context(bot, "Premier", **kwargs)

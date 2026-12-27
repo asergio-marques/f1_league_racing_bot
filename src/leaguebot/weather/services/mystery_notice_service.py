@@ -9,8 +9,8 @@ Called when a Mystery round's ``weather_p1_s{S}_d{D}_r{N}_id{round_id}`` job fir
 `/test-mode advance`, and by an amendment or a re-arming that finds the notice owed
 (`forecast_amendment.round_armed`).
 No random draws are performed; no phase_results row is written; no log-channel
-message is produced (FR-008).  The notice is posted to the division's forecast
-channel only, with no role tag (FR-003).
+message is produced [WTH-MYS-001].  The notice is posted to the division's forecast
+channel only, with no role tag [WTH-MYS-002, WTH-MYS-003].
 
 What the notice records, the round's own notice flag (`rounds.mystery_notice_given`, beside
 the phase flags and no part of them: a notice is no forecast, so no Phase 1 is drawn by it), is

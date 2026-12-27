@@ -104,7 +104,7 @@ class TeamCog(commands.Cog):
     )
 
     # ------------------------------------------------------------------
-    # /team add  (FR-001, FR-002, FR-003)
+    # /team add
     # ------------------------------------------------------------------
 
     @team.command(
@@ -319,7 +319,7 @@ class TeamCog(commands.Cog):
         return await team_autocomplete(self.bot, current, include_reserve=True)
 
     # ------------------------------------------------------------------
-    # /team remove  (FR-004, FR-005, FR-006)
+    # /team remove
     # ------------------------------------------------------------------
 
     @team.command(
@@ -355,7 +355,7 @@ class TeamCog(commands.Cog):
         return await team_autocomplete(self.bot, current, include_reserve=False)
 
     # ------------------------------------------------------------------
-    # /team list  (FR-010, FR-011)
+    # /team list
     # ------------------------------------------------------------------
 
     @team.command(
@@ -475,7 +475,7 @@ class TeamCog(commands.Cog):
             await interaction.followup.send("No divisions found.", ephemeral=True)
             return
 
-        # ── The graphic replaces the textual output where configured (FR-026) ──
+        # ── The graphic replaces the textual output where configured ───────────
         #
         # One image per division, honouring `public`. Which divisions are drawn, the refusal
         # rather than a fall back to text, and the release of every picture drawn are

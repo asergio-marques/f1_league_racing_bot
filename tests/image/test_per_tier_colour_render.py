@@ -1,4 +1,4 @@
-"""Injecting a tier's palette at render time (051).
+"""Injecting a tier's palette at render time.
 
 Two things are pinned here and both are silent failures if they break.
 

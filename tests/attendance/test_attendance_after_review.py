@@ -15,12 +15,12 @@ Four rules this holds to.
 
 **The writers write on the save they are handed and commit nothing**, so the round's attendance
 lands with the penalties and points or not at all ("Whole approval fails"). An amendment's
-recalculation rebuilds the amended round's attended flags in both directions (FR-028): a driver the
-correction removes is marked absent. The league chose the correction over the driver's favour; do
-not "fix" this to the upgrade-only recording.
+recalculation rebuilds the amended round's attended flags in both directions [ATT-PTS-006]: a driver
+the correction removes is marked absent. The league chose the correction over the driver's favour;
+do not "fix" this to the upgrade-only recording.
 
 **A sanction is one driver's, and one that does not apply raises** ("Each sanction is a job"):
-autosack supersedes autoreserve (FR-025), a driver already signed off is not owed one, a driver in
+autosack supersedes autoreserve, a driver already signed off is not owed one, a driver in
 the reserve team is owed an autosack but never an autoreserve [ATT-SAN-005], and a division with
 no reserve team is a failure of the autoreserve, not a sanction passed over. The placement service, the team-role service and the
 lineup poster are the ones handed in, never the bot's.
@@ -334,7 +334,7 @@ def _by_profile(candidates: list[dict[str, Any]]) -> dict[int, str]:
 async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_autoreserve(
     tmp_path,
 ):
-    """FR-025: autosack supersedes autoreserve; a driver over the autoreserve threshold alone is
+    """Autosack supersedes autoreserve; a driver over the autoreserve threshold alone is
     owed an autoreserve."""
     db_path = await _db(tmp_path)
     await _totals(db_path, LATEST_ROUND, {LIAM: 25, MARCO: 12})
@@ -433,7 +433,7 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
 THRESHOLD_CASES = {
     # No configuration row at all is not a row of zeroes, and owes nobody anything.
     "no-configuration": (10, 20, 99, False, None),
-    # FR-027: a league that wants the points but not the automatic consequences.
+    # Neither limit set: a league that wants the points but not the automatic consequences.
     "thresholds-unset": (None, None, 500, True, None),
     # A threshold of zero means "never", not "every driver on the grid at once".
     "thresholds-zero": (0, 0, 500, True, None),
@@ -1160,7 +1160,7 @@ async def test_an_amendment_s_review_is_offered_no_pardon_while_attendance_is_of
 async def test_the_amended_round_s_attendance_is_rebuilt_both_ways_on_the_save_it_is_handed(
     tmp_path,
 ):
-    """FR-028 (was test_the_recompute_rebuilds_the_amended_rounds_attendance): round 3's
+    """[ATT-PTS-006] (was test_the_recompute_rebuilds_the_amended_rounds_attendance): round 3's
     corrected classification has Marco and not Liam, so Liam is marked absent and Marco present,
     and round 7's running total is carried from round 3's. Rolled back, nothing stays: the hook
     commits nothing of its own."""

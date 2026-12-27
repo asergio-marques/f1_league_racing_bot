@@ -165,7 +165,7 @@ async def post_attendance_sheet(
         )
 
     # A round recorded as cancelled distributes no attendance points and produces no sheet,
-    # whatever the `attendance` toggle says (FR-047). The recording flow already skips a
+    # whatever the `attendance` toggle says [ATT-SHT-050]. The recording flow already skips a
     # cancelled round upstream; the guard stands here too so the rule holds wherever this is
     # called from, and so that no graphic is ever generated for a posting that will not happen
     # (XIV.8 — no posting, no graphic).
@@ -260,7 +260,7 @@ async def post_attendance_sheet(
         suffix = f" *({SANCTION_ANNOTATIONS[r['sanction']]})*" if r["sanction"] else ""
         lines.append(f"{mention} — {pts} attendance point{'s' if pts != 1 else ''}{suffix}")
 
-    # Footer (FR-019).
+    # Footer: a line for each threshold that is on, and none for one that is off.
     footer_lines: list[str] = []
     if cfg_row:
         ar = cfg_row["autoreserve_threshold"]
@@ -309,7 +309,7 @@ async def post_attendance_sheet(
     # point, so a failure here leaves the previously posted sheet standing (XIV.8).
     try:
         if attachment is not None:
-            # **The graphic replaces the table, not merely decorates it** (FR-043, XIV.16).
+            # **The graphic replaces the table, not merely decorates it** (XIV.16).
             # The message carries no text: the heading is drawn on the sheet, so text above it
             # would only say it twice (the text form keeps the heading). Posting the full
             # textual body beside the attachment would tell a league everything twice and ping
@@ -664,7 +664,7 @@ async def _sheet_attachment(
         user_ids = [int(row["discord_user_id"]) for row in sorted_drivers]
         profile_ids = [int(row["driver_profile_id"]) for row in sorted_drivers]
 
-        # The grid: every round the division holds, run or not (FR-016), and what each
+        # The grid: every round the division holds, run or not, and what each
         # conferred on each driver. The points are **read** from the record the module
         # persisted — already net of pardons — and never recomputed here (XIV.7).
         headings, cells, tracks = await _round_grid(
@@ -684,7 +684,7 @@ async def _sheet_attachment(
 
         # The team of a row is the team of the division seating the driver **at the moment of
         # generation** — the reserve team for a reserve — and never the team whose car they
-        # drove in any one round (FR-020).
+        # drove in any one round [IMG-ATT-009].
         # The shorthands come from the same seats as the names. A driver the seats do not name holds
         # none, and is drawn unseated; seats that were not read draw no row so.
         team_names, team_keys = (
@@ -815,11 +815,10 @@ async def _round_grid(
     """The sheet's round columns, and the points each round conferred on each driver.
 
     Returns ``(headings, cells, tracks)`` where *headings* is one :class:`RoundHeading` per round
-    the division holds — **every** round, run or not (FR-016), unlike the standings grid which
-    draws only those already run — *cells* maps a driver profile id to
-    ``{round ordinal: points}``, and *tracks* is the track registry by name, read once here for
-    the headings' flags and handed back for the sheet's grand prix (empty where it could not be
-    read).
+    the division holds — **every** round, run or not [IMG-ATT-010] — *cells* maps a driver
+    profile id to ``{round ordinal: points}``, and *tracks* is the track registry by name, read
+    once here for the headings' flags and handed back for the sheet's grand prix (empty where it
+    could not be read).
 
     The ordinal is the round's place in the calendar, counted from 1, because that is what the
     template's ``round_<z>`` addresses. The *number* drawn on the heading is the round's own
@@ -830,7 +829,9 @@ async def _round_grid(
 
     **A grid that cannot be read from the database is raised** (`_RoundGridUnreadable`), never drawn
     empty. A missing cell and a stored zero are the same picture and the same meaning: the round
-    counted nothing against that driver. Nothing here distinguishes the six ways that happens.
+    counted nothing against that driver. Nothing here says why it did: a round still to be run,
+    cancelled or not yet scored, one the driver holds no record for, no points given, or every
+    point pardoned [IMG-ATT-011].
 
     A track registry that cannot be read is no fault of the grid: the headings are drawn without
     their flags, the full error goes to the host's log and a clause saying so is added to *faults*.
@@ -844,10 +845,10 @@ async def _round_grid(
         async with get_connection(db_path) as db:
             rounds = await division_rounds_in_order_on(db, division_id)
 
-            # The heading's flag resolves by **country**, not by circuit (044 moved the
-            # datum when the column heading became a flag rather than a track map), so the
-            # registry is joined here. Without it every heading on the posted sheet drew no
-            # flag at all, while `/images test attendance` drew them from the same rounds.
+            # The heading's flag resolves by **country**, not by circuit (the column heading is
+            # a flag and not a track map [IMG-ART-030]), so the registry is joined here. Without
+            # it every heading on the posted sheet drew no flag at all, while `/images test
+            # attendance` drew them from the same rounds.
             #
             # Read on its own terms: a registry that cannot be read costs the sheet its
             # heading flags, and must not cost it the grid. The rounds, the drivers and
@@ -917,7 +918,7 @@ def _seat_teams(
     by Discord user id, mapped from the seat holders the sheet's rows were read from.
 
     A reserve driver's team is the reserve team, which is what the sheet draws for them — not the
-    team whose car they drove in some round (FR-020). The name is what is drawn; the badge is
+    team whose car they drove in some round. The name is what is drawn; the badge is
     looked up by the team's shorthand (#381). A driver the holders do not name holds no confirmed
     seat, and appears in neither."""
     wanted = set(user_ids)

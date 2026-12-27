@@ -1,4 +1,4 @@
-"""The per-tier colour shortfall, and the three surfaces that must report it (051).
+"""The per-tier colour shortfall, and the three surfaces that must report it.
 
 A league that turns per-tier colours on and marks a template with a slot has told the bot
 that slot matters. Leaving it unset for a tier would draw that tier in whatever the template

@@ -1,7 +1,6 @@
-"""The declaration floor, refusing at every validity moment — T053, T054, T055, T058.
+"""The declaration floor, refusing at every validity moment.
 
-Written against specs/042-weather-image-generation/contracts/declaration-floor.md and
-Constitution XIV.9 and XIV.12 (v4.7.0).
+Written against [IMG-WEA-009] to [IMG-WEA-012] and Constitution XIV.9 and XIV.12 (v4.7.0).
 
 The floor reads the template and a constant of the module — no data at all — so under XIV.9
 it is a **structural** check: complete at every one of the three moments and refusing at each.
@@ -133,7 +132,7 @@ def _check(templates_dir, tmp_path, key, body=None):
     return CatalogueLayer().check(ctx)
 
 
-# ── 1. The floor refuses, and says what it needs (T053, FR-016) ───────────
+# ── 1. The floor refuses, and says what it needs ──────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -168,7 +167,7 @@ def test_a_template_below_its_slot_floor_is_refused(
     assert declared in result.reason and required in result.reason
 
 
-# ── 2. Over-declaring is admitted (T054, FR-017) ──────────────────────────
+# ── 2. Over-declaring is admitted ─────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -190,7 +189,7 @@ def test_exactly_the_floor_is_accepted(templates, tmp_path):
         assert _check(templates, tmp_path, key, body).passed, key
 
 
-# ── 3. Numbering (T055, FR-018) ───────────────────────────────────────────
+# ── 3. Numbering [IMG-TPL-038] ────────────────────────────────────────────
 
 
 def test_a_gap_in_the_session_numbering_is_refused(templates, tmp_path):
@@ -218,7 +217,7 @@ def test_a_gap_in_the_slot_numbering_is_refused(templates, tmp_path):
     assert "gap" in result.reason
 
 
-# ── 4. The same check at every moment (XIV.9, R2) ─────────────────────────
+# ── 4. The same check at every moment (XIV.9) ─────────────────────────────
 
 
 def test_layer_two_applies_to_every_weather_type(templates, tmp_path):
@@ -242,7 +241,7 @@ def test_a_short_template_is_reported_at_the_evaluation_every_moment_uses(
     assert "slot" in report.reason
 
 
-# ── 5. Season review names the file, not the aspect (T058, FR-019) ────────
+# ── 5. Season review names the file, not the aspect [IMG-REP-020] ─────────
 
 
 def test_season_review_names_which_of_the_six_is_at_fault(templates, tmp_path):
@@ -275,7 +274,7 @@ def test_one_short_template_leaves_the_other_five_valid(templates, tmp_path):
     assert reports["weather_mystery_template"].valid
 
 
-# ── 6. The naming command's own check (T059) ──────────────────────────────
+# ── 6. The naming command's own check ─────────────────────────────────────
 #
 # `check_template` is the function `/images template weather-*` calls before it stores
 # anything. `_set_template_filename` builds a *proposed* config through `candidate_config`,

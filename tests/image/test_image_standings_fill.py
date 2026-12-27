@@ -1,12 +1,12 @@
-"""Unit tests for the standings projection onto a template — T022.
+"""Unit tests for the standings projection onto a template.
 
 Covers `build_fill_spec` for the classification:
   1. Rows filled to the entry count; the position from the ordinal (XIV.11).
   2. Unused rows removed whole, their fields off the canvas (XIV.3, XIV.12).
   3. The movement block: removed whole where the record is absent, and emptied field by
-     field where the template declares no group — neither raising a notice (FR-017).
+     field where the template declares no group — neither raising a notice [IMG-STA-018].
   4. Assets: team image, flag and marker.
-  5. The flag's three states, one of which reports nothing at all (FR-028, XIV.4).
+  5. The flag's three states, one of which reports nothing at all ([IMG-ART-036], XIV.4).
 """
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def test_the_leaders_gap_is_empty():
 
 
 def test_an_absent_movement_removes_the_block_whole():
-    """FR-017, and it raises no notice."""
+    """The number and its mark leave together, and no notice is raised."""
     spec = build_fill_spec(_drawing([_entry(1, movement=None)]), _template(2))
     assert "row_1_position_change_group" in spec.remove
     assert "row_1_position_change" in spec.off_canvas
@@ -492,7 +492,7 @@ def test_a_round_with_no_country_removes_the_flag_without_a_notice():
 
 
 def test_a_mystery_round_draws_the_mystery_flag_rather_than_no_flag():
-    """044 FR-012 — both classes of a mystery round resolve the datum `Mystery`.
+    """Both classes of a mystery round resolve the datum `Mystery`.
 
     The closed-set rule then finds the module's own `mystery.svg` even where a league's
     flag directory has none, so this is a substitution and never an absence.
@@ -611,7 +611,7 @@ def test_a_car_nobody_drove_is_trimmed_silently():
 
 
 def test_a_car_beyond_the_templates_declared_car_slots_is_fatal():
-    """FR-041: a driver who drove exceeding the template's room there is fatal."""
+    """A driver who drove exceeding the template's room there is fatal [IMG-STA-048]."""
     root = _grid_template(1, 1, drivers=False, cars=1)
     heading = RoundHeading(ordinal=1, number="1")
     sessions = {suffix: "" for suffix in _CELL_SUFFIXES}
@@ -874,7 +874,7 @@ def test_a_qualifying_podium_draws_its_own_mark():
 
 
 def test_a_qualifying_points_finish_draws_the_points_mark():
-    """The fourth requirement, and the reason the mark covers more than the podium."""
+    """A result that earned points is marked too, not the podium alone [IMG-STA-035]."""
     spec = _both(qualifying=CellValue(text="7", highlight=HIGHLIGHT_POINTS))
     assert spec.image_data["row_1_round_1_feature_qualifying_mark"] == (
         _ASSET,

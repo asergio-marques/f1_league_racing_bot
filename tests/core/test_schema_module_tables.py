@@ -2,7 +2,7 @@
 
 Verifies that the signup module's tables exist, that forecast_channel_id is nullable on
 divisions, and that server_configs has the module flags defaulting to 0. First written for
-migration 009 (T033); since the squash into one baseline (#254) it checks today's schema.
+migration 009; since the squash into one baseline (#254) it checks today's schema.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Font indexing and string measurement (T057).
+"""Font indexing and string measurement.
 
 Resolves a CSS ``font-family`` list to the face a renderer would actually land on, and
 measures a string by summing advance widths.

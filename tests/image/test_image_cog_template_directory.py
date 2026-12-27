@@ -1,4 +1,4 @@
-"""`/images config template-directory` — validate, then store (FR-005).
+"""`/images config template-directory` — validate, then store [IMG-SET-027].
 
 Templates are the one directory with no packaged second tier. Every asset class falls back
 to what the bot ships, so an empty artwork folder still draws every graphic; the template

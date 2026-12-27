@@ -738,7 +738,8 @@ async def test_a_call_that_fails_with_no_answers_kept_says_no_rows_were_opened(t
 
 
 # ---------------------------------------------------------------------------
-# The deadline's announcement on the change queue (#439, slice 6b, C30) — FR-025 / FR-026
+# The deadline's announcement on the change queue (#439, slice 6b, C30)
+# [ATT-RSV-032, ATT-RSV-036]
 # ---------------------------------------------------------------------------
 #
 # The announcement, or the notice that no reserves were placed, is posted by the deadline's own

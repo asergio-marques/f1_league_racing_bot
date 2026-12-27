@@ -331,8 +331,8 @@ async def test_the_last_round_ending_cancelled_finishes_the_division_and_winds_t
     was called off, and Am is finished. The admin types CANCELLED for round 3's race, its
     qualifying already entered as cancelled. When the queue runs, round 3 ends cancelled, Pro
     finishes, the season moves on to pending completion and its wind-down is asked. A
-    `/season complete` then is asked of the queue, not refused on round 3's account (core
-    :232-234)."""
+    `/season complete` then is asked of the queue, not refused on round 3's account
+    [COR-RND-015, COR-RND-019]."""
     league = await _league(tmp_path)
     await league.write("UPDATE rounds SET status = 'FINAL' WHERE id IN (?, ?)",
                        round_id(PRO, 1), round_id(PRO, 2))
@@ -479,7 +479,7 @@ async def test_an_ending_that_finds_a_session_not_cancelled_writes_nothing_and_s
 async def test_a_first_pass_ending_cancelled_plans_no_names_and_no_standings_jobs(tmp_path):
     """A first submission of round 3 ends cancelled, so the round holds no standings. Its change
     opens with `end_round`, and plans no reading of names, no standings post and no deletion of
-    one (results :383)."""
+    one [RES-SUB-056]."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -581,7 +581,7 @@ async def test_a_round_ending_cancelled_leaves_its_call_and_forecast_until_the_d
     stand in Pro's check-in channel. Round 3 ends cancelled when the admin types CANCELLED for its
     race: none of the three is deleted, the call's record stays, nothing is deleted in Pro's
     forecast channel, and round 3's timed work, its clean-ups a day after the start among it, is
-    not removed (owner, check 1, "Day after, as usual"; attendance :75; weather :143)."""
+    not removed (owner, check 1, "Day after, as usual"; [ATT-CAN-017, WTH-STD-006])."""
     league = await _league(tmp_path, weather=True, attendance=True)
 
     await _cancel_the_race(league)
@@ -679,9 +679,10 @@ async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_l
     answer, and the reserves were distributed, Liam sent to Echo Racing. Round 3 ends
     cancelled when the admin types CANCELLED for its race: beneath its `ROUND_CANCELLED` line,
     after the reason, the log channel shows the round's check-in, every driver grouped by their
-    answer and Liam to Echo Racing, as `/round cancel` writes it (attendance :130-131). It
-    does so word for word with attendance's job reading it run under a name of the test's own:
-    the line reads the record from the job's own result, never by its name."""
+    answer and Liam to Echo Racing, as `/round cancel` writes it
+    [ATT-CAN-025, ATT-CAN-026]. It does so word for word with attendance's job reading it run
+    under a name of the test's own: the line reads the record from the job's own result, never by
+    its name."""
     from tests.support.season_league import ECHO, LIAM, profile_id
 
     if renamed:
@@ -742,7 +743,7 @@ async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_can
     database, and the queue stops at `read_check_in`. A league admin discards it. Round 3 is
     CANCELLED, the queue runs on with nothing left stopped, and the round's one
     `ROUND_CANCELLED` line carries no check-in record and names the record, under what was not
-    done, as not written (attendance :130; owner, check 2, "Write the record"). It does so word
+    done, as not written ([ATT-CAN-025]; owner, check 2, "Write the record"). It does so word
     for word with the job run under a name of the test's own: the line takes the job's own words
     for its discard, never naming it."""
     job = _read_check_in_renamed(monkeypatch) if renamed else READ_CHECK_IN
@@ -764,7 +765,7 @@ async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_can
 async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
     """Attendance is on, but round 3's check-in call was never posted, so it recorded nobody.
     Round 3 ends cancelled when the admin types CANCELLED for its race: its `ROUND_CANCELLED`
-    line is written with no check-in record beneath it (attendance :130)."""
+    line is written with no check-in record beneath it [ATT-CAN-027]."""
     league = await _league(tmp_path, attendance=True)
     await league.write("DELETE FROM driver_round_attendance WHERE round_id = ?", ROUND_3)
     await league.write("DELETE FROM rsvp_embed_messages WHERE round_id = ?", ROUND_3)
@@ -780,7 +781,7 @@ async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
 async def test_no_check_in_record_is_written_while_attendance_is_off(tmp_path):
     """Attendance is off, though round 3's check-in recorded Liam and Marco. Round 3 ends
     cancelled when the admin types CANCELLED for its race: its `ROUND_CANCELLED` line is written
-    with no check-in record beneath it (attendance :131)."""
+    with no check-in record beneath it [ATT-CAN-001]."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -987,7 +988,7 @@ async def test_the_earlier_provisional_tables_come_down_after_each_session_s_not
     review opened. Alex resubmits and types CANCELLED for both sessions. When the queue runs, the
     race's "This session was cancelled." line is posted and recorded as the race's results
     message, and only then is the earlier table deleted: no table of the first submission is
-    left standing beside the notes (owner, check 1; results :412)."""
+    left standing beside the notes (owner, check 1; [RES-SUB-060])."""
     from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _type
     from tests.results.test_review_open_change import RESULTS_CHANNEL
 

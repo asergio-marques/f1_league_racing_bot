@@ -219,7 +219,7 @@ def phase_log_message(
 def format_slot_sequence(slots: list[str]) -> str:
     """A session's Phase 3 slot sequence as a **value**, carrying no channel markup.
 
-    Rules (FR-024, amended 2026-03-04):
+    Rules [WTH-PST-011, WTH-PST-012, WTH-PST-013]:
     - Single slot (len == 1): the bare label; no arrow, no simplification marker.
     - All slots identical (len > 1, exact match): the single type label.
     - Otherwise: the slots joined by " → ".
@@ -253,7 +253,7 @@ def format_slots_for_forecast(slots: list[str]) -> str:
 def format_slots_for_log(slots: list[str]) -> str:
     """Format a session's Phase 3 slot sequence for the calculation log channel.
 
-    Rules (FR-024, amended 2026-03-04):
+    Rules, the second so that the log shows what the forecast shortens [WTH-LOG-007]:
     - Single slot (len == 1): return the bare label verbatim.
     - All slots identical (len > 1, exact match): return
       "<type> (draws: <slot>, <slot>, ...)".

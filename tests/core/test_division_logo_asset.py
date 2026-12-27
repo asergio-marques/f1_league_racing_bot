@@ -367,7 +367,7 @@ def test_the_calendar_keeps_the_division_logo_directory_it_was_handed():
 
     `build_fill_spec` filters `asset_directories` down to the classes the graphic draws, so
     that a caller handing over the whole configuration cannot widen what the calendar reaches
-    for (044). When the division logo was added, the field was written into `image_data` and
+    for. When the division logo was added, the field was written into `image_data` and
     the class was left out of that filter — so the directory was removed from under a field
     that had just been populated, `svg_fill` reported the class as "not configured", and
     **every calendar render of any league whose template declared the slot was abandoned**.

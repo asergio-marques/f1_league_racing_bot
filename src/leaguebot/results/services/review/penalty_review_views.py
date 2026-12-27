@@ -261,7 +261,7 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Add Penalty modal (T015, T017)
+# Add Penalty modal
 # ---------------------------------------------------------------------------
 
 class AddPenaltyModal(LeagueModal, title="Add Penalty"):
@@ -361,7 +361,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         else:
             driver_user_id = int(self.driver_input.values[0])
 
-        # Verify the driver is in the selected session's results (T017 check c).
+        # Verify the driver is in the selected session's results [RES-REV-054].
         #
         # Any account the driver has held names them, and the result may stand under one
         # they have since left (issue #243). The row is found by every account of theirs,
@@ -447,7 +447,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         )
         current_time_penalty_s += staged_adjustment
 
-        # Validate the penalty value (T017)
+        # Validate the penalty value
         result = validate_penalty_input(
             driver_user_id=driver_user_id,
             session_type=session_type,
@@ -489,7 +489,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 
 
 # ---------------------------------------------------------------------------
-# Add Pardon modal (033-attendance-tracking T007)
+# Add Pardon modal
 # ---------------------------------------------------------------------------
 
 #: The pardon button's label, named by the refusal of a press on a round nobody was called to.
@@ -541,7 +541,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
         # Not deferred for the queue to answer the form, as it says it is under way (#439, C54);
         # a refusal below defers first, so that it is answered as it always was.
 
-        # --- The review may have moved on while the form was open (FR-011, #402) ---
+        # --- The review may have moved on while the form was open [RES-REV-131] (#402) ---
         refusal = await _review_moved_on(self.state)
         if refusal is not None:
             await interaction.response.defer(ephemeral=True)
@@ -588,11 +588,11 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             # the round through the profile, so the account it names changes nothing else.
             driver_user_id = int(await current_account_of(db, driver_user_id))
 
-            # --- Determine attendance from session results directly (FR-007).
+            # --- Determine attendance from session results directly.
             #     The pre-computed attended flag on the DRA row is not populated
             #     until the report approval's save, so we query results here instead.
             #     A driver is considered attended if they appear in ANY active
-            #     session result for this round. ---
+            #     session result for this round [ATT-PTS-001]. ---
             cursor = await db.execute(
                 """
                 SELECT 1 FROM (
@@ -630,7 +630,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
         attendance_id = dra_row["id"]
         rsvp_status = dra_row["rsvp_status"]
 
-        # --- Validate pardon type against driver state (FR-007) ---
+        # --- Validate pardon type against driver state [ATT-PAR-003] ---
         # A refusal names the pardon by its label and the answer by its word, never a code (#708).
         label = PARDON_LABELS[pardon_type]
         answered = (
@@ -679,7 +679,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
                 )
                 return
 
-        # --- Check for duplicate in staged_pardons (FR-008) ---
+        # --- Check for duplicate in staged_pardons [ATT-PAR-008] ---
         duplicate = any(
             p.attendance_id == attendance_id and p.pardon_type == pardon_type
             for p in self.state.staged_pardons
@@ -702,7 +702,8 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             grantor_id=interaction.user.id,
         )
         named = (await _named_drivers(self.state, [driver_user_id]))[driver_user_id]
-        # --- Ask the round's lane to stage it (FR-010: the justification goes to the log) ---
+        # --- Ask the round's lane to stage it; the log alone shows the justification
+        #     [ATT-PAR-017] ---
         await _ask_stage(
             self.state.queue,
             interaction,
@@ -798,7 +799,7 @@ class _ConfirmClearView(ConfirmOrKeepView):
 
 
 # ---------------------------------------------------------------------------
-# Approval step helper (T019, T020)
+# Approval step helper
 # ---------------------------------------------------------------------------
 
 @posts_in_a_job
@@ -927,7 +928,7 @@ async def _approval_not_posted(
 
 
 # ---------------------------------------------------------------------------
-# Main persistent view (T010, T011, T018)
+# Main persistent view
 # ---------------------------------------------------------------------------
 
 #: The rows Remove buttons are placed in, and the most a prompt can carry: five to a row.
@@ -1068,7 +1069,7 @@ class PenaltyReviewView(LeagueView):
                 if getattr(item, "custom_id", None) == _CID_RESUBMIT:
                     self.remove_item(item)
 
-        # Dynamic Remove buttons — one per staged entry (T018), then one per staged pardon: a
+        # Dynamic Remove buttons — one per staged entry, then one per staged pardon: a
         # first pass's until its reports are approved (#356), an amendment's reopened from the
         # round (#345).
         buttons = [
@@ -1193,7 +1194,7 @@ class PenaltyReviewView(LeagueView):
         ):
             return
         if not self.state.staged:
-            # No penalties — advance directly to approval step (T019); the question is posted by
+            # No penalties — advance directly to approval step; the question is posted by
             # a change on the round's lane, which refuses the press where the channel is out of reach.
             what = _button("No Penalties / Confirm", self.state)
             await _ask_confirm(
@@ -1205,7 +1206,7 @@ class PenaltyReviewView(LeagueView):
                 log_detail=["posted the approval question: no penalties staged"],
             )
         else:
-            # Ask for explicit confirmation before clearing (T019)
+            # Ask for explicit confirmation before clearing [RES-REV-072]
             view = _ConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
@@ -1300,7 +1301,7 @@ class PenaltyReviewView(LeagueView):
 
 
 # ---------------------------------------------------------------------------
-# Approval view (T020, T025)
+# Approval view
 # ---------------------------------------------------------------------------
 
 async def _require_approval_message(

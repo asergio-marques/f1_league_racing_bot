@@ -13,8 +13,9 @@ channel lookup, the lock, the count of tries and the lines recording a stuck or 
 Constitution Principle V: successful and stuck-entry retry outcomes are posted
 to the calculation log channel for full observability.
 
-FR-009: ``attempt_delivery`` NEVER calls ``enqueue`` on its own delivery
-failures — the entry's ``retry_count`` is incremented instead.
+``attempt_delivery`` NEVER calls ``enqueue`` on its own delivery failures, or each failed try
+would queue a line that fails in its turn, without end. The entry's ``retry_count`` is
+incremented instead.
 
 **A line is sent once.** The change queue writes a log line in the save of the step it records
 (``OutputRouter.queue_log_on``) and delivers it once that save is committed
@@ -24,8 +25,8 @@ the other looks, and is never sent twice.
 
 **A row with an empty ``failure_reason`` was never tried:** the bot stopped between saving the
 line and sending it. Nothing failed, so its delivery here writes no "Retry delivery succeeded"
-line. A row that did fail carries its reason, and its eventual delivery is recorded as the core
-specification asks ("When the bot stops").
+line. A row that did fail carries its reason, and its eventual delivery is recorded
+[COR-LOG-023].
 """
 
 from __future__ import annotations
@@ -263,7 +264,7 @@ async def attempt_delivery(
 
     Returns True if all chunks were delivered successfully, False otherwise. A failure to read
     the log channel (a database fault in `log_destination`, which raises), to find it or to send
-    gives False; a fault reading or writing the retry table raises. Never calls enqueue() (FR-009).
+    gives False; a fault reading or writing the retry table raises. Never calls enqueue().
 
     *router* is the log writer the worker's own lines and the log channel's name come through,
     handed by the cog that runs the loop, never looked up on the bot here.
@@ -281,7 +282,7 @@ async def attempt_delivery(
 
     **Its three catch-alls are of the third place** [ARC-ERR-017] (around writing a line to the
     log channel): a log channel that cannot be read, found or written to fails the delivery,
-    which is logged with its traceback and stays kept and counted for the next try (FR-009).
+    which is logged with its traceback and stays kept and counted for the next try.
     The tries themselves are the worker's, a loop of its own.
     """
     import discord
@@ -405,7 +406,7 @@ async def post_own_line(router: "OutputRouter", message: str) -> None:
 
 async def _post_own_line(router: "OutputRouter", message: str) -> None:
     """Post one of the worker's own lines, the "Stuck retry entry" warning or the "Retry delivery
-    succeeded" line, to the log channel, **never queueing it** (FR-009).
+    succeeded" line, to the log channel, **never queueing it** [COR-LOG-023].
 
     It goes through the router's path that neither queues nor warns a member (`post_log` with
     *channel*, the log channel read from `log_destination`). Queued, a line the log channel could
