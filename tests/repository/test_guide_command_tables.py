@@ -51,14 +51,15 @@ def _rows(guide: str) -> dict[str, tuple[str, str]]:
     text = (ROOT / "docs" / "how-to" / guide).read_text(encoding="utf-8")
     title, _, section = text.rpartition("\n## ")[2].partition("\n")
     assert title == "Commands", f"{guide} ends with '{title}' rather than its commands"
-    assert HEADER in section, f"{guide}'s commands are not in a table headed {HEADER}"
+    lines = [line.strip() for line in section.splitlines()]
+    assert lines.count(HEADER) == 1, f"{guide}'s commands are not in one table headed {HEADER}"
 
     rows: dict[str, tuple[str, str]] = {}
-    for line in section.splitlines():
-        row = re.match(r"\| `/([a-z0-9 -]+)` \| (.+?) \| (.+?) \| .+ \|$", line)
-        if row is None:
-            assert not line.startswith("| `"), f"{guide} has a row that cannot be read: {line}"
+    for line in lines:
+        if line in (HEADER, "|---|---|---|---|") or not line.startswith("|"):
             continue
+        row = re.match(r"\| `/([a-z0-9 -]+)` \| (.+?) \| (.+?) \| .+ \|$", line)
+        assert row is not None, f"{guide} has a row that cannot be read: {line}"
         name, options, who = row.groups()
         assert name not in rows, f"{guide} lists /{name} twice"
         rows[name] = (options, who)

@@ -192,6 +192,7 @@ An invalidation notice reads like this:
 @Division 1 ⚠️ **Weather Forecast Invalidated**
 Round 1 (Suzuka International Racing Course) has been amended, and the forecasts posted for it no longer stand.
 **Track:** Silverstone Circuit → Suzuka International Racing Course
+**Date:** Sunday, 1 March 2026 20:00 → Sunday, 15 March 2026 20:00
 **Format:** Normal → Sprint
 An updated forecast will be posted automatically.
 ```
@@ -271,9 +272,9 @@ Every command is run in the bot's usual command channel, with the module on.
 | Command | Options | Who | What it does |
 |---|---|---|---|
 | `/weather channel` | `name`, `channel` | League manager | Sets the channel a division's forecasts are posted in. `name` is the division's |
-| `/weather config phase-1-deadline` | `days` | League manager | Sets how many days before a round the chance of rain is posted. Until the season's placements are confirmed |
-| `/weather config phase-2-deadline` | `days` | League manager | Sets how many days before a round the session outlook is posted. Until the season's placements are confirmed |
-| `/weather config phase-3-deadline` | `hours` | League manager | Sets how many hours before a round the final forecast is posted. Until the season's placements are confirmed |
+| `/weather config phase-1-deadline` | `days` | League manager | Sets how many days before a round the chance of rain is posted. Can be changed only until the season's placements are confirmed |
+| `/weather config phase-2-deadline` | `days` | League manager | Sets how many days before a round the session outlook is posted. Can be changed only until the season's placements are confirmed |
+| `/weather config phase-3-deadline` | `hours` | League manager | Sets how many hours before a round the final forecast is posted. Can be changed only until the season's placements are confirmed |
 | `/weather config view` | — | League manager | Shows the three timings, to you alone |
 
 `/module enable weather` and `/module disable weather`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on).

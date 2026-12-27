@@ -31,7 +31,7 @@ def _documents() -> list[Path]:
         ROOT / "resources" / "README.md",
         ROOT / "resources" / "defaults" / "templates" / "README.md",
         *(ROOT / ".claude" / "agents").glob("*.md"),
-        *(ROOT / ".claude" / "skills").glob("*/SKILL.md"),
+        *(ROOT / ".claude" / "skills").rglob("*.md"),
     ]
     current = [path for path in current_text_paths() if path.suffix == ".md"]
     return sorted({*current, *beside})
