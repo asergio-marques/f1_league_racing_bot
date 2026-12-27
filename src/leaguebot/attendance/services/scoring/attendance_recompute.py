@@ -41,7 +41,7 @@ async def _recalculate_forward(
         `/attendance sync` asks for: it repairs a round whose recording failed, not only a
         total carried from an amended one.
     ``"round"``
-        Only the named round is rebuilt; the rounds after it are redistributed (FR-030), as
+        Only the named round is rebuilt; the rounds after it are redistributed, as
         an amendment approval needs.
     ``"none"``
         None is. The caller has already recorded the attendance under the upgrade-only rule
@@ -49,7 +49,7 @@ async def _recalculate_forward(
 
         **It deliberately does not rebuild the attended flags.** On this path the recording
         was done by ``record_attendance_from_results_on``, which only ever upgrades a driver
-        to present and never revokes it (FR-003): a driver dropped from the results was given
+        to present and never revokes it: a driver dropped from the results was given
         no chance to justify themselves, and the record errs in their favour.
         ``record_attendance_from_results_full_recompute`` can flip present to absent, so it is
         not reached under ``"none"`` — by design, not by oversight. A driver's total is the sum
@@ -62,7 +62,7 @@ async def _recalculate_forward(
         caps, so the total it sets is carried through every later round and kept by every
         recalculation after, a correction included, never raised past the cap.
 
-    The rebuild is a **full** one (FR-028), without the upgrade-only constraint, so it can
+    The rebuild is a **full** one, without the upgrade-only constraint, so it can
     flip a driver from present to absent. That is why it is not reached under ``"none"``.
 
     *db* is the transaction of the save that asks, which commits it: an approval's save hands
@@ -76,27 +76,27 @@ async def _recalculate_forward(
     stays outside it: it is Discord I/O, and a write transaction held open across it would block
     every other writer for as long as Discord took to answer.
 
-    **The rules of an amendment's recalculation** (FR-028–FR-031), carried out here with
+    **The rules of an amendment's recalculation**, carried out here with
     ``recompute="round"``: the upgrade-only rule does not apply, this being a deliberate
-    correction that may flip *attended* in either direction (FR-028); existing pardons are
-    preserved (FR-029); and ``total_points_after`` is propagated forward through every
-    subsequent finalised round (FR-030). The sheet and the sanctions that follow (FR-031) are
-    posted against the **last** round recalculated and not the one named (#238): each round's
-    stored total is the driver's total as at that round, so the division's current standing is on
-    the last of them.
+    correction that may flip *attended* in either direction [ATT-PTS-006]; the pardons recorded
+    for the round are applied and none is deleted; and ``total_points_after`` is propagated
+    forward through every subsequent finalised round [ATT-PTS-023]. The sheet and the sanctions
+    that follow are posted against the **last** round recalculated and not the one named (#238):
+    each round's stored total is the driver's total as at that round, so the division's current
+    standing is on the last of them.
     """
     if recompute not in {"all", "round", "none"}:
         raise ValueError(f"unknown recompute mode {recompute!r}")
-    # FR-028: full recompute without upgrade-only constraint.
+    # Full recompute, without the upgrade-only constraint.
     if recompute in {"all", "round"}:
         await attendance_scoring.record_attendance_from_results_full_recompute(
             db_path, round_id, division_id, db=db
         )
 
-    # FR-029: pardons are already persisted — just recompute points using them.
+    # The pardons are already persisted — just recompute points using them.
     await attendance_scoring.distribute_attendance_points(db_path, round_id, division_id, db=db)
 
-    # FR-030: propagate total_points_after forward through subsequent rounds.
+    # Propagate total_points_after forward through subsequent rounds.
     # The rounds are core's to give: those of the division after this one that are
     # finalised or awaiting their appeal verdicts, in round order.
     states = await division_round_states_on(db, division_id)

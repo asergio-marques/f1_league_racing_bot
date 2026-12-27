@@ -20,10 +20,6 @@ bring the bot to it. Until then the tests here pin what the bot does, and are no
 The configured deadline of zero is a fourth case, and is not "no lock": every driver may then answer
 until the round's scheduled start, and not after [ATT-ANS-012].
 
-The handler's own comments cite `FR-014`–`FR-017` for these. Those numbers belong to the
-increment spec that built them, which `CLAUDE.md` says is a historical record and not to be
-read as current behaviour, so the specification's rules are cited above instead.
-
 Each is pinned by a pair of tests sitting either side of its moment, because the three differ
 only in *which* instant they compare against and a later reader collapsing them into one check
 would pass any test that only exercised one kind of driver. `test_a_reserve_who_has_not_
@@ -405,7 +401,7 @@ async def test_an_unknown_action_says_so(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# FR-011 — who may answer
+# Who may answer [ATT-ANS-001]
 # ---------------------------------------------------------------------------
 
 
@@ -505,7 +501,7 @@ async def test_pressing_the_button_already_pressed_is_a_no_op(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# FR-014 — a full-time driver locks at the deadline
+# A full-time driver locks at the deadline [ATT-ANS-010]
 # ---------------------------------------------------------------------------
 
 
@@ -531,7 +527,7 @@ async def test_a_full_time_driver_is_locked_out_after_the_deadline(tmp_path):
 
 
 async def test_with_no_deadline_configured_a_full_time_driver_locks_at_the_start(tmp_path):
-    """A deadline of zero is not "no lock" — the spec makes the round start the lock."""
+    """A deadline of zero is not "no lock": the round's start is then the lock [ATT-ANS-012]."""
     db_path = await _make_db(tmp_path, starts_in=timedelta(hours=-1), deadline_hours=0)
     interaction = await _make_interaction(db_path, FULL_TIME_PROFILE)
 
@@ -550,7 +546,7 @@ async def test_with_no_deadline_configured_answers_stay_open_until_the_start(tmp
 
 
 # ---------------------------------------------------------------------------
-# FR-015 / FR-016 — a reserve locks differently, and on what they already said
+# A reserve locks differently, and on what they already said
 #
 # The tests here are the allowed side of both reserve rules: a reserve who has not accepted may
 # still step in after the deadline, and a reserve who has accepted may still change their answer
@@ -801,8 +797,8 @@ REFUSALS = [
      f"rsvp_tentative_r{ROUND_ID}", None,
      f"the \u201cTentative\u201d button {CALL}", "The RSVP deadline has passed.",
      ("TENTATIVE", "LOCKED_AT_DEADLINE", "deadline")),
-    # They have been counted on for a seat; withdrawing after the deadline is the case the
-    # "provided they have NOT accepted the check-in" clause exists to prevent.
+    # They have been counted on for a seat; withdrawing after the deadline is what
+    # the lock exists to prevent.
     ("reserve-accepted", timedelta(hours=DEADLINE_HOURS - 1), RESERVE_PROFILE,
      f"rsvp_decline_r{ROUND_ID}", _reserve_accepted,
      f"the \u201cDecline\u201d button {CALL}", "You have already accepted",

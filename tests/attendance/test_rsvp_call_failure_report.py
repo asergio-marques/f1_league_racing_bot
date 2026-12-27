@@ -1,4 +1,4 @@
-"""A check-in call that does not post must be visible to the league's staff (FR-062).
+"""A check-in call that does not post must be visible to the league's staff [ATT-CAL-036].
 
 The hazard this closes predates the image module. A call that fails to post opens no attendance
 rows; the penalty pass iterates those rows and finds none; and the attendance sheet then draws
@@ -97,8 +97,8 @@ async def test_a_refused_call_s_stop_notice_names_the_division_the_round_and_the
 
 async def test_the_report_says_the_round_opened_no_attendance_rows(tmp_path):
     """The consequence is what staff need to know, not merely that a send failed: the stop notice
-    says no attendance rows are open for the round until the call is posted. FR-062 holds with
-    images off, as here."""
+    says no attendance rows are open for the round until the call is posted. It says so with
+    images off, as here, the fault being in the call and not in its picture."""
     league = await _league(tmp_path)
     _refuse(league)
 

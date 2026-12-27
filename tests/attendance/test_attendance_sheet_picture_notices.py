@@ -1,6 +1,8 @@
-"""Degradations reach staff and never a channel drivers read (041, US5).
+"""Degradations reach staff and never a channel drivers read [IMG-PST-021].
 
-Covers FR-056 and FR-031's three states, and quickstart § 7.
+Covers a driver's flag in its three states: drawn, missing for a driver who gave no nationality,
+and left out for a league that collects none; the artwork that falls back; and where a report
+of either may go.
 
 The distinction this file exists to hold is XIV.4's: a **configured** absence has not degraded
 and raises nothing. A league that switched nationality collection off has already been told, by
@@ -68,7 +70,7 @@ def _reported_empty(spec) -> list[str]:
     ]
 
 
-# ── The flag, in its three states (FR-031) ────────────────────────────────
+# ── The flag, in its three states [IMG-ART-035, IMG-ART-036] ──────────────
 
 
 def test_a_recorded_nationality_draws_its_flag_and_reports_nothing():
@@ -109,7 +111,7 @@ def test_a_sheet_with_no_flags_at_all_is_a_legitimate_outcome():
     assert not any(name.endswith("_driver_flag") for name in spec.text)
 
 
-# ── The assets that fall back (FR-056) ────────────────────────────────────
+# ── The assets that fall back ─────────────────────────────────────────────
 
 
 def test_a_team_image_is_resolved_by_the_team_name_so_a_miss_can_report_it():
@@ -139,11 +141,11 @@ def test_a_round_with_no_track_has_its_image_removed():
     assert "round_1_flag" in spec.remove
 
 
-# ── Where a report goes (FR-056, XIV.4) ───────────────────────────────────
+# ── Where a report goes (XIV.4) ───────────────────────────────────────────
 
 
 def test_neither_hook_can_post_into_a_channel_a_driver_reads():
-    """A notice must never reach an attendance or RSVP channel (FR-056)."""
+    """A notice must never reach an attendance or RSVP channel [IMG-PST-021]."""
     for module in (image_attendance_post, image_rsvp_post):
         source = inspect.getsource(module)
         assert "channel.send" not in source
@@ -155,7 +157,7 @@ def test_neither_hook_can_post_into_a_channel_a_driver_reads():
 
 
 def test_the_live_sheet_path_reads_the_nationality_switch():
-    """Without this the suppression is unreachable in production (FR-031)."""
+    """Without this the suppression is unreachable in production."""
     source = inspect.getsource(attendance_sheet._sheet_attachment)
     assert "_nationality_collected" in source
     assert "nationality_collected=" in source

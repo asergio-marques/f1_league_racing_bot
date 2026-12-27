@@ -1,7 +1,8 @@
-"""The check-in call's attachment path (041, US3).
+"""The check-in call's attachment path.
 
-Covers FR-049–FR-055 and the contract in
-``specs/041-attendance-image-generation/contracts/attendance-posting.md`` Part 2.
+The picture is added to the call's message and takes the place of nothing in it [IMG-CHK-002]. It is
+drawn once, as the call is posted, and a drawing that fails never keeps back the call, nor the
+attendance rows it opens [IMG-PST-011].
 
 **The call-graph test in this file is the strongest guard the module has on XIV.17.** The rule
 says plainly that nothing can detect a stale static graphic: a picture drawn once, riding a
@@ -91,7 +92,7 @@ def test_a_line_names_the_call_by_its_round_season_and_division(season_number, n
 
 
 async def test_a_render_that_raises_yields_no_attachment_rather_than_an_error():
-    """FR-055: the graphic gates neither the call nor the round's attendance rows. A gate that
+    """The graphic gates neither the call nor the round's attendance rows. A gate that
     cannot be read answers text: no picture, and no line, since nothing was drawn."""
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
@@ -280,7 +281,7 @@ async def test_the_call_is_never_deleted_and_reposted_while_it_stands(tmp_path, 
 
 
 async def test_the_attachment_helper_never_raises(tmp_path, monkeypatch):
-    """FR-055: a drawing that raises gates neither the call nor the round's attendance rows: the
+    """A drawing that raises gates neither the call nor the round's attendance rows: the
     call is posted without a picture, its rows opened, and the queue does not stop."""
     league = await _call_league(tmp_path)
     monkeypatch.setattr(league.bot.image_drawing, "attach_check_in_call",
@@ -293,14 +294,14 @@ async def test_the_attachment_helper_never_raises(tmp_path, monkeypatch):
     assert await stopped_job(league.db_path) is None
 
 
-# ── The toggle changes nothing else (FR-052) ──────────────────────────────
+# ── The toggle changes nothing else ───────────────────────────────────────
 
 
 async def test_the_embed_and_the_view_are_built_before_and_regardless_of_the_graphic(
     tmp_path, monkeypatch,
 ):
-    """With the graphic drawn or images off, the call is composed identically (FR-052): the same
-    embed, and its buttons, either way."""
+    """With the graphic drawn or images off, the call is composed identically [IMG-PST-011]: the
+    same embed, and its buttons, either way."""
     (tmp_path / "drawn").mkdir()
     (tmp_path / "plain").mkdir()
     drawn = await _call_league(tmp_path / "drawn")
@@ -325,7 +326,7 @@ async def test_the_embed_and_the_view_are_built_before_and_regardless_of_the_gra
 async def test_the_attendance_rows_are_opened_after_the_post_either_way(
     tmp_path, monkeypatch, images,
 ):
-    """FR-055: the graphic must not extend the post-then-open dependency. Discord refuses the
+    """The graphic must not extend the post-then-open dependency. Discord refuses the
     call: no rows are opened. Once it takes the call, its rows are."""
     league = await _call_league(tmp_path, images=images)
     if images:
@@ -386,9 +387,9 @@ async def test_the_deadline_s_jobs_never_redraw_the_graphic(tmp_path, monkeypatc
         assert name not in call.edit.await_args.kwargs
 
 
-async def test_the_notices_that_stay_text_carry_no_graphic(tmp_path, monkeypatch):  # FR-053
-    """The deadline's announcement, or its notice that no reserves were placed, is text: posted
-    with no file, and nothing drawn for it."""
+async def test_the_notices_that_stay_text_carry_no_graphic(tmp_path, monkeypatch):
+    """The deadline's announcement, or its notice that no reserves were placed, is text
+    [IMG-CHK-018]: posted with no file, and nothing drawn for it."""
     league, drawing = await _deadline_league(tmp_path, monkeypatch)
 
     await _run_the_deadline(league)

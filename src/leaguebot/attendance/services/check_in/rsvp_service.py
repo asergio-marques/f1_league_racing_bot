@@ -631,12 +631,13 @@ async def reserve_distribution_on(
     its turn on the change queue having waited, is left out). The attendance module's gate is the
     caller's, as it is for the whole of a deadline.
 
-    Algorithm (FR-018 – FR-024):
-    1. Collect accepted reserves ordered by accepted_at ASC.
-    2. Rank non-Reserve candidate teams by priority tier (FR-020), then tie-break (FR-021).
-    3. Assign reserves to vacancies one-by-one; remaining reserves become standby.
+    Algorithm:
+    1. Collect accepted reserves ordered by accepted_at ASC [ATT-RSV-029].
+    2. Rank non-Reserve candidate teams by priority tier [ATT-RSV-018], then tie-break
+       [ATT-RSV-026].
+    3. Assign reserves to vacancies one-by-one; remaining reserves become standby [ATT-RSV-031].
     """
-    # Accepted reserves ordered by accepted_at ASC (FR-022 / FR-019)
+    # Accepted reserves ordered by accepted_at ASC: the first to accept is the first placed.
     reserve_profiles = {
         seat["driver_profile_id"]
         for team in teams
@@ -661,7 +662,7 @@ async def reserve_distribution_on(
         # since withdrawn.
         return [], []
 
-    # Candidate teams: non-Reserve teams in division (FR-020).
+    # Candidate teams: non-Reserve teams in division.
     # Tiering and tie-breaks are applied below in _static_tier / _current_sort_key.
     # A team with zero FT drivers still appears.
     # The constructors' standings going into the round: after the latest earlier round of the
@@ -941,7 +942,7 @@ async def distribution_announcement(
     *,
     teams: Sequence[Mapping[str, Any]],
 ) -> tuple[str, list[int]] | None:
-    """The reserve distribution announcement of *round_id* (FR-025 / FR-026) and the Discord ids
+    """The reserve distribution announcement of *round_id* [ATT-RSV-032] and the Discord ids
     of the drivers it names, or None where no reserve accepted (no announcement then).
 
     Composed from the placements as they stand when it is posted, and from the seats the
@@ -990,7 +991,7 @@ async def distribution_announcement(
             "round %d / division %d — no announcement (FR-026)",
             round_id, division_id,
         )
-        return None  # FR-026: no announcement if no eligible reserves
+        return None  # no reserve accepted, so nobody to announce
 
     lines = ["📋 **Reserve Distribution Results**"]
     for row in eligible_rows:

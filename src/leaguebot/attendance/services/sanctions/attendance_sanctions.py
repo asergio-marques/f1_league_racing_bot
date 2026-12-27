@@ -39,7 +39,7 @@ async def _thresholds_on(db) -> tuple[int | None, int | None]:
 
 
 async def _thresholds(db_path: str) -> tuple[int | None, int | None]:
-    """The (autoreserve, autosack) thresholds, each None where unset or off (FR-027)."""
+    """The (autoreserve, autosack) thresholds, each None where unset or off."""
     async with get_connection(db_path) as db:
         return await _thresholds_on(db)
 
@@ -124,15 +124,15 @@ async def owed_sanctions(
     total up to that round, as the sheet shows it (`attendance_scoring.latest_totals_on`), whether
     or not they raced it. The first list holds a candidate for each placed driver whose
     total is over a threshold and who is not already sanctioned: ``driver_profile_id``,
-    ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
-    FR-025), ``other_divisions``, the divisions an autosack reaches (issue #220), as the
+    ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``),
+    ``other_divisions``, the divisions an autosack reaches (issue #220), as the
     sheet of each is posted again, ``reserve``, whether the driver is in the division's Reserve
     team (the card words their sack by it, the seat being freed by then) and
     ``judged_round_id``, the round judged. The second holds the ``(profile id, total)`` of each
     driver over the autosack threshold already signed off, the one refusal that is expected
     rather than a failure (I1). A driver in the Reserve team is owed an autosack like any other
-    and is passed over for an autoreserve without a word (FR-026, `sanction_owed`). Both are
-    empty where attendance sets no threshold (FR-027).
+    and is passed over for an autoreserve without a word (`sanction_owed`). Both are
+    empty where attendance sets no threshold.
 
     A driver sanctioned drops out of the first list, which is what makes a sanction safe to try
     again: one run applies only what is still owed. Reads only; the one source of who is owed,
@@ -172,9 +172,9 @@ def sanction_owed(
 
     A threshold of 0 or None is off, and no total is nought. A total at the autosack threshold
     owes `SanctionKind.AUTOSACK`, whether the driver is a *reserve* (in the division's Reserve
-    team) or not, and it supersedes the autoreserve (FR-025). Otherwise a total at the
+    team) or not, and it supersedes the autoreserve. Otherwise a total at the
     autoreserve threshold owes `SanctionKind.AUTORESERVE` to a driver who is not a reserve; one
-    already in the Reserve team is passed over for it without a word (FR-026). It holds no
+    already in the Reserve team is passed over for it without a word [ATT-SET-049]. It holds no
     record of an earlier move: a driver already moved to Reserve is judged like any other.
     """
     total = total or 0
@@ -198,10 +198,10 @@ async def _owed_from_totals_on(
     far as `TeamService.seat_holders_on` reads, is owed nothing and is never named, and so no
     sack is tried that `judge_sack_on` would refuse.
 
-    `sanction_owed` decides what each total owes (autosack supersedes autoreserve, FR-025, and a
-    driver in the Reserve team is passed over for an autoreserve without a word, FR-026), and a
+    `sanction_owed` decides what each total owes (autosack supersedes autoreserve, and a
+    driver in the Reserve team is passed over for an autoreserve without a word), and a
     driver over the autosack threshold who is signed off is set apart, not sanctioned. Both lists
-    are empty where no threshold is set (FR-027). Reads only: the one rule of who is owed, whether
+    are empty where no threshold is set. Reads only: the one rule of who is owed, whether
     the totals are the stored ones or a projection's (`sanction_warnings`).
     """
     autoreserve_threshold, autosack_threshold = await _thresholds_on(db)

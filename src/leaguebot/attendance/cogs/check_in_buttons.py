@@ -15,7 +15,7 @@ from leaguebot.framework.utils.league_bot import bot_of
 from leaguebot.framework.utils.league_server import LeagueView
 from leaguebot.framework.utils.log_lines import refuse
 
-# ── RSVP button interaction handler (T011 / T012 / T014) ─────────────────────
+# ── RSVP button interaction handler ──────────────────────────────────────────
 
 # Status string mapped from button action name
 _ACTION_TO_STATUS: dict[str, CheckInAnswer] = {

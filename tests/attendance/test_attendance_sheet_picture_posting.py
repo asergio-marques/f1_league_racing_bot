@@ -1,7 +1,8 @@
-"""The attendance sheet's posting path (041, US2).
+"""The attendance sheet's posting path when it is drawn as a picture.
 
-Covers FR-043 and FR-046–FR-048, and the contract in
-``specs/041-attendance-image-generation/contracts/attendance-posting.md``.
+Covers what a render must hold to be posted, that the picture is posted by the textual sheet's own
+flow and has none of its own, that the sheet and the sanctions never wait on it, and the marks as
+they are drawn.
 
 The two tests that matter most are the last two. **A graphic must never gate a sanction** and
 must never gate the posting it rides on (Constitution XIV.7, v4.6.0): the natural way to write
@@ -55,7 +56,7 @@ def test_a_render_with_a_png_draws():
 
 
 def test_the_image_path_has_no_send_site_of_its_own():
-    """FR-045: the ordering belongs to ``post_attendance_sheet`` and is inherited.
+    """The ordering belongs to ``post_attendance_sheet`` and is inherited.
 
     A second send here would be a second implementation of produce-before-destroy, and the
     half left deleting first would be the fallback — the path reached because something has
