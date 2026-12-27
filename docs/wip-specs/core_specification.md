@@ -761,7 +761,7 @@
   - [COR-CNF-011] no round whose moment has already passed, whatever the modules;
   - [COR-CNF-012] no round with a moment of a module that is on already passed, such as a forecast's or a check-in's; and
   - [COR-CNF-013] whatever each module that is on requires in its own specification.
-- [COR-CNF-014] A confirmation made mid-season shall require only that no signup be unsettled, the roles of [COR-CNF-054], the channels of [COR-CNF-015], and that a division be left to place drivers into [COR-CNF-045].
+- [COR-CNF-014] A confirmation made mid-season shall require only that no signup be unsettled, the roles of [COR-CNF-054], the channels of [COR-CNF-015], that no such placement stand in a division that is over [COR-CNF-055], and that a division be left to place drivers into [COR-CNF-045].
 - [COR-CNF-015] Every division not cancelled shall have set its lineup channel, its calendar channel and every channel a module that is on requires of it. Each shall be on the server and one the bot can use as [COR-CHN-012] or its module's specification has it.
   - [COR-CNF-016] Each missing shall be named with its division and the command that sets it, and each the bot cannot use with the permissions it lacks there, in Discord's own words.
   - [COR-CNF-017] One Discord refuses to show the bot counts as lacking View Channel. One that cannot be looked up for any other reason shall not be counted missing.
@@ -799,6 +799,7 @@
 
 ### What a confirmation mid-season does
 - [COR-CNF-045] It shall be refused, as it is pressed and as it is carried out, where every division of the season is finished or cancelled, there being nothing left to place drivers into. The member shall be told so, and that the season's completion winds it down.
+- [COR-CNF-055] It shall be refused too while a placement not committed stands in a division that is cancelled or finished, naming the driver, until they are placed elsewhere or unassigned.
 - [COR-CNF-046] In one save it shall commit every placement not yet committed and return the season to Ongoing. One refused or discarded at that job commits nothing, the member being told to run the review again.
 - [COR-CNF-047] Each driver whose placement it commits, save one created by test mode, shall then be granted their roles, as at the first confirmation, one a job,
   - [COR-CNF-048] one who cannot be fetched for any reason but having left stopping the queue.
@@ -1345,6 +1346,7 @@
   - [COR-PLC-010] The season shall be in Placements, or in Ongoing, placements for a driver who is not committed.
   - [COR-PLC-011] A driver shall hold at most one seat in a division, and may hold seats in several.
   - [COR-PLC-012] The team shall have a seat free. The Reserve team always has one, save as [COR-TEA-051] has it.
+  - [COR-PLC-039] No driver shall be placed or moved into a division that is cancelled or finished, and the refusal shall say which it is. One may be moved or released out of it.
 - [COR-PLC-013] A committed driver may be given a further seat, in a division where they hold none, in any of the three ongoing states. It is committed at once: the roles of the division and the team are granted and the division's lineup posted, nothing being taken.
 - [COR-PLC-014] One that would carry a division past what its lineup, its attendance sheet or its standings can draw shall be refused, while that output is on and its template can be used. Once placements have been first confirmed it goes through with a warning [COR-CNF-027].
   - [COR-PLC-015] Every seat is measured against the rows of the attendance sheet, those of the Reserve team counted. One in the Reserve team is measured against the lineup's places for reserves as well, and one in any other team against the rows of the drivers' standings, where reserves do not count.
