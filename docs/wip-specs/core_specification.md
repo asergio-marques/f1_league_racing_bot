@@ -451,6 +451,43 @@
 - [COR-MOD-024] Switching a module off shall stop its work and no other's. Timed work of a module still on shall go on for every round still to come.
 - [COR-MOD-025] Where another module depends upon it, switching it off shall switch that one off too, and that shall be reported.
 
+## When the bot stops
+- [COR-RST-001] The bot is a program somebody shall keep running. While it is stopped nothing happens.
+- [COR-RST-002] When it starts again it shall catch up with what came due meanwhile. A connection lost and found again is no restart, and catches up nothing.
+- [COR-RST-003] A change cut off by the stop shall be finished, from the first step it had not done. No step done is done twice.
+- [COR-RST-004] A job stopped on a failure shall stay stopped, on its own lane. The bot shall make no try of its own: only Retry or Discard shall move it, or Retry alone where it may not be discarded, and a line in the log channel shall say so.
+- [COR-RST-005] The catch-up shall end no season that a league admin did not ask to end. A completion, cancellation or abort cut off by the stop is finished as any change is.
+
+### What the catch-up takes up
+- [COR-RST-006] Each recovery shall be asked of the change queue, which carries it out, behind whatever was cut off or stopped on its lane.
+- [COR-RST-007] The league's own shall be asked first, and then each module's, for those that are on: signup, results, attendance, weather, image. No module's is judged against another's.
+- [COR-RST-008] The league's own are these:
+  - [COR-RST-009] a season's review left standing is taken down as expired;
+  - [COR-RST-010] the hub's panel is brought up to date, and posted again where it was deleted; and
+  - [COR-RST-011] each private panel left open is recorded as lapsed [COR-RST-024].
+- [COR-RST-012] The modules' are in their specifications: signup's from [SGN-RST-001], results' from [RES-RST-001], attendance's from [ATT-RST-001], weather's from [WTH-RST-001], and image's [IMG-RST-002].
+  - [COR-RST-013] A signup channel held for deletion whose 24 hours have passed is deleted even where the signup module is off [SGN-RST-009].
+- [COR-RST-014] Every other timer that fell due while the bot was stopped shall run at once, late, and its work judge whether it is still due.
+- [COR-RST-015] What is missed is what no timer brings back: a message typed and a button pressed while the bot was stopped, a member who left the server meanwhile, and a daily update of portraits [IMG-POR-026].
+- [COR-RST-016] Under test mode, what "test-mode advance" is there to run is left to it [COR-TST-040].
+
+### While it catches up
+- [COR-RST-017] Nothing a member does and nothing that happens on Discord shall change the league until everything that came due has been taken up.
+  - [COR-RST-018] A member's request shall be shown by Discord as in progress, and answered, as under way or as refused, once the catch-up ends and after every change it made.
+  - [COR-RST-019] A change a Discord event asks for shall be queued after them.
+  - [COR-RST-020] A command that changes nothing shall still be answered at once, as shall a refusal a command makes before it asks anything of the queue.
+  - [COR-RST-021] A command that acts off the queue, and those that must read what the catch-up leaves, among them "attendance sync" and the settings of attendance and signup, shall wait for it to end before they do anything but check who asked.
+  - [COR-RST-022] A message typed into a conversation's channel while an earlier one is held shall be turned away as at any other time.
+- [COR-RST-023] A step of the catch-up that fails, and a sync of the commands Discord refuses, shall be reported in the log channel [COR-FLT-012], and the others shall carry on.
+
+### Panels left open
+- [COR-RST-024] A panel open when the bot stopped shall be recorded as lapsed, naming the member who started it and the command, or the panel as it is named where no command opened it, and saying that it lapsed when the bot stopped.
+  - [COR-RST-025] One job of the league's lane shall record them all, before anything a member asks for is taken up.
+  - [COR-RST-026] It may be discarded, which leaves them to be recorded at the next start.
+- [COR-RST-027] The bot shall note each panel as it opens and as it ends, by a job of the league's lane that is given no acknowledgement and writes no line of its own.
+  - [COR-RST-028] One that fails stops the lane, its notice calling it "recording that a confirmation opened" or "recording that a confirmation ended". It may be discarded, losing at most one line of the log.
+  - [COR-RST-029] The notice of the second shall say that discarding it may make the next start record the confirmation as lapsed, though it was answered, replaced or closed by a change.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
