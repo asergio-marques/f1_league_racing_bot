@@ -6,11 +6,12 @@ posts, how it meets core and the other modules, how it fails, and the constraint
 might tune away. Every path is under `src/leaguebot/` unless it says otherwise.
 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
-its section heading; core's side of a seam is `core.md`'s; what a league sees is the results
-specification's (`docs/wip-specs/results_module_specification.md`), cited by its rules' IDs.
-A constraint on one function lives in that function's docstring, pinned by its test, and is named
-here only where the shape depends on it. Where this file and the code disagree about what the code
-does, the code wins, and the file is corrected at close-out.
+the number of its rule, or by a section's heading where the whole section is meant; core's side of a
+seam is `core.md`'s; what a league sees is the results specification's
+(`docs/wip-specs/results_module_specification.md`), cited by its rules' IDs. A constraint on one
+function lives in that function's docstring, pinned by its test, and is named here only where the
+shape depends on it. Where this file and the code disagree about what the code does, the code wins,
+and the file is corrected at close-out.
 
 ---
 
@@ -67,34 +68,33 @@ there is one).
 
 Each posting keeps the channel it was posted in beside its ids
 (`session_results_posts.results_message_channel_id`, and `standings_message_channel_id` and
-`constructor_standings_message_channel_id` on both standings posting tables), as `architecture.md`
-("Posting to Discord", "Every post keeps three things") has it: a replacement or a switch-off takes
-the old message down from where it stands (`standing_posts.posted_in`), and a post that recorded no
-channel falls back to the present one.
+`constructor_standings_message_channel_id` on both standings posting tables) [ARC-PST-007]: a
+replacement or a switch-off takes the old message down from where it stands
+(`standing_posts.posted_in`), and a post that recorded no channel falls back to the present one.
 
 A session's posting is a row of its own, keyed by the round and the session type, and not columns on
 its `session_results` row: a resubmission deletes those rows and writes them again, and the record
-of what stands in the channel outlives them (`architecture.md`, "Posting to Discord", "Every post
-keeps three things"). `set_session_post_on` writes it, a new posting replacing it in place (its
-docstring), and the posting of the new session of the same type takes down what the row names once
-its own post stands. Where a resubmission leaves every session cancelled, its swap removes the rows
-of the sessions not entered again and hands their messages on to be taken down
-(`withdraw_unentered_session_posts_on`). *Rejected:* keeping the ids on the `session_results` row
-and copying them across at the swap, where a column added to a posting and missed in the copy would
-leave the earlier table standing beside the new one, with nothing able to take it down.
+of what stands in the channel outlives them [ARC-PST-008]. `set_session_post_on` writes it, a new
+posting replacing it in place (its docstring), and the posting of the new session of the same type
+takes down what the row names once its own post stands. Where a resubmission leaves every session
+cancelled, its swap removes the rows of the sessions not entered again and hands their messages on
+to be taken down (`withdraw_unentered_session_posts_on`). *Rejected:* keeping the ids on the
+`session_results` row and copying them across at the swap, where a column added to a posting and
+missed in the copy would leave the earlier table standing beside the new one, with nothing able to
+take it down.
 
 A round's standings posting is a row of its own, keyed by the round, and not a column on the
 snapshot of whoever leads it: a posting's ids sit on a row whose identity is the posting
-(`architecture.md`, "Posting to Discord", "Every post keeps three things"), and a recomputation
-reorders and drops snapshot rows. `set_standings_message_id_on` writes it and
-`_drop_superseded_driver_rows` leaves it alone (their docstrings). A division's opening and final
-classifications have no round to key them by, so their ids sit in `classification_posts`, keyed by
-the division and the occasion, written in the record that marks their posting done. Where the
-league keeps only the latest round's standings, the post that takes an earlier round's standings or
-the opening classification down clears their ids in the record that marks its own posting done
-(`_record_standings_post`; below, "Posting and reposting a batch"), so that nothing later reaches for a message already gone.
-A cancellation's repost of the opening classification likewise clears a championship it no longer
-posts on its own (`standings_redraw`'s docstring).
+[ARC-PST-008], and a recomputation reorders and drops snapshot rows. `set_standings_message_id_on`
+writes it and `_drop_superseded_driver_rows` leaves it alone (their docstrings). A division's
+opening and final classifications have no round to key them by, so their ids sit in
+`classification_posts`, keyed by the division and the occasion, written in the record that marks
+their posting done. Where the league keeps only the latest round's standings, the post that takes an
+earlier round's standings or the opening classification down clears their ids in the record that
+marks its own posting done (`_record_standings_post`; below, "Posting and reposting a batch"), so
+that nothing later reaches for a message already gone. A cancellation's repost of the opening
+classification likewise clears a championship it no longer posts on its own (`standings_redraw`'s
+docstring).
 
 **Called-off notes**
 
@@ -143,14 +143,14 @@ standings setting, which a league finds as it stood when it turns results off an
 ### Results' own columns on core's tables
 
 None. `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` in `tests/repository/test_architecture_rules.py` name
-no column of results'. Results keeps its switch in its own settings table, as `architecture.md`'s
-"Each table is read and written by its owner alone" has every module do but weather and signup. A
-round's status is core's: results moves it through core's writers (`set_round_status_on`,
-`end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's tables through core's
-readers (`season_service.round_facts_on` among them). A round's lineup is core's too: results records
-it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, restores a
-saved session's through `restore_to_lineup_on`, asks of it through `lineup_holds_on` and
-`lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
+no column of results'. Results keeps its switch in its own settings table, as every module does but
+weather and signup. A round's status is core's: results moves it through core's writers
+(`set_round_status_on`, `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's
+tables through core's readers (`season_service.round_facts_on` among them). A round's lineup is
+core's too: results records it through `record_round_lineup_on`, marks its drivers through
+`keep_in_lineup_on`, restores a saved session's through `restore_to_lineup_on`, asks of it through
+`lineup_holds_on` and `lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and
+`TeamService.get_round_lineup`.
 
 ### Links, and what stops a delete
 
@@ -182,16 +182,16 @@ and works on the delete's own connection, in its save, committing nothing:
 ### What a restart loses
 
 What a penalty review stages (penalties, pardons and corrections) is held in memory, as the results
-specification lets a restart lose it [RES-RST-005], and as `architecture.md`'s "How a change is
-carried out" allows of state a specification lets a restart lose. A form or a press hands the review
-it stands for to `hold_review` (`results/services/review/review_state.py`, keyed by round and
-stage), and the staging change reads it there when it runs; a restart finds none, and the staging is
-then no longer due, as one staged against a prompt a restart replaced is (`review_stage_change`'s
-docstring; `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still
-read from the database and the queue. A submission channel deleted by hand loses it too: the review
-is put up afresh in the new channel ("A submission channel deleted by hand"). Once Approve is
-pressed, what is staged travels in the approval's payload, so a stop loses none of it. `clear_held_reviews` empties the store on `/bot
-pack` and `/bot factory-reset` (`in_memory_state_cleared`;
+specification lets a restart lose it [RES-RST-005], and as [ARC-CHG-005] allows of state a
+specification lets a restart lose. A form or a press hands the review it stands for to `hold_review`
+(`results/services/review/review_state.py`, keyed by round and stage), and the staging change reads
+it there when it runs; a restart finds none, and the staging is then no longer due, as one staged
+against a prompt a restart replaced is (`review_stage_change`'s docstring;
+`test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from the
+database and the queue. A submission channel deleted by hand loses it too: the review is put up
+afresh in the new channel ("A submission channel deleted by hand"). Once Approve is pressed, what is
+staged travels in the approval's payload, so a stop loses none of it. `clear_held_reviews` empties
+the store on `/bot pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
 **A prompt, an appeals prompt or an approval question may be several messages**
@@ -243,10 +243,10 @@ Answers to `architecture.md`, "How the code is laid out". Results' code sits in 
 
 ### Services, by topic
 
-Results' services are grouped by topic into seven packages under `results/services/`, as
-`architecture.md` lets a module's design file group them. The two amendments sit apart:
-`round_amendment/` amends a round's results, and `points/` holds the season's points-amendment mode
-beside the configurations it amends. The table names a service by its file.
+Results' services are grouped by topic into seven packages under `results/services/` [ARC-LAY-013].
+The two amendments sit apart: `round_amendment/` amends a round's results, and `points/` holds the
+season's points-amendment mode beside the configurations it amends. The table names a service by its
+file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
@@ -259,40 +259,38 @@ beside the configurations it amends. The table names a service by its file.
 | `module/` | `module_switch_settings` (the switch-on and the switch reader), `results_off_change` (the switch-off), `results_purge_service` (the season erased, the delete, merge and pack hooks, and the messages it holds for the test-mode purge), `channel_settings` and `division_channels` (a division's channels), `fingerprint_areas`, `test_mode_steps`, `round_progress` (its progress of each round for `/season status`), `attendance_hook` (`AttendanceAfterReview`) | `division_results_config`, `results_module_config` |
 
 **Every service is module functions**, and every change type a factory the builder calls with what
-it needs (`architecture.md`, "Services stay attached to the bot"): `LeagueBot` holds no service of
-results'. A function that needs Discord is handed the bot for that, and the review's state
-(`PenaltyReviewState`) carries it for the review's views.
+it needs [ARC-LAY-034]: `LeagueBot` holds no service of results'. A function that needs Discord is
+handed the bot for that, and the review's state (`PenaltyReviewState`) carries it for the review's
+views.
 
 ### The cog
 
 `/results` is one group in one cog, `ResultsCog` (`results/cogs/results_cog.py`), composed from one
 class for each subgroup (`ConfigCommands`, `PointsAmendCommands`, `ReservesCommands`,
 `StandingsCommands`, `RoundsCommands`, `ChannelCommands`), each in a file of its own, as
-`architecture.md`'s cog bullet ("What each part may do") has a cog too large to read split.
-`results_group.py` holds the one group, `RESULTS_GROUP`, its six subgroups beneath it, and
-`ResultsSubgroup`, which declares for the type checker what a subgroup takes from the cog (the
-bot and the gates). *Rejected:* a `Protocol` in its place, which cannot be a base beside
-`commands.Cog`, whose metaclass it conflicts with (`ResultsSubgroup`'s docstring). `ResultsCog`
-keeps what the subgroups share: the bot, the `on_message` listener that turns a message typed in a
-round's channels into a turn, the `on_guild_channel_delete` listener that asks the replacement of a
-submission channel deleted by hand, and the gates (`_module_gate`, `_answer_nothing_changed`,
-`_sync_gate`).
+[ARC-LAY-024] has a cog too large to read split. `results_group.py` holds the one group,
+`RESULTS_GROUP`, its six subgroups beneath it, and `ResultsSubgroup`, which declares for the type
+checker what a subgroup takes from the cog (the bot and the gates). *Rejected:* a `Protocol` in its
+place, which cannot be a base beside `commands.Cog`, whose metaclass it conflicts with
+(`ResultsSubgroup`'s docstring). `ResultsCog` keeps what the subgroups share: the bot, the
+`on_message` listener that turns a message typed in a round's channels into a turn, the
+`on_guild_channel_delete` listener that asks the replacement of a submission channel deleted by
+hand, and the gates (`_module_gate`, `_answer_nothing_changed`, `_sync_gate`).
 
-The subgroups are declared together in `results_group.py`, as `architecture.md`'s cog bullet has
-it (`test_the_results_subgroups_are_sent_in_their_listed_order`,
+The subgroups are declared together in `results_group.py` [ARC-LAY-024]
+(`test_the_results_subgroups_are_sent_in_their_listed_order`,
 `test_the_listed_order_holds_whichever_subgroup_s_file_is_imported_first`).
 `test_results_command_tree.py` pins the whole tree, and that every command is bound to the cog that
 is loaded.
 
 ### The wiring, the helpers and the models
 
-`results/wiring.py` is results' part of the builder (`architecture.md`, "How the code is laid out"):
-`register_switch`, `sign_up` (the hooks results alone joins), a `sign_up_to_*` function for each
-hook several modules join, which the entry point calls in their order, `register_change_types`
-(handed attendance's share as `attendance` and its switch-off as `attendance_off_on`, which gives
-back, with whether attendance was on, the follow-on attendance asks of a switch-off),
-`register_scheduler_callbacks` and `start_up_steps`. Each start-up step stands for a function of
-results' services [ARC-LAY-022].
+`results/wiring.py` is results' part of the builder [ARC-LAY-019]: `register_switch`, `sign_up` (the
+hooks results alone joins), a `sign_up_to_*` function for each hook several modules join, which the
+entry point calls in their order, `register_change_types` (handed attendance's share as `attendance`
+and its switch-off as `attendance_off_on`, which gives back, with whether attendance was on, the
+follow-on attendance asks of a switch-off), `register_scheduler_callbacks` and `start_up_steps`.
+Each start-up step stands for a function of results' services [ARC-LAY-022].
 
 `results/utils/` holds `results_formatter` (one rendering for the text table and the picture, its
 docstring says), `fastest_lap` (who set the fastest lap, held once for scoring and for the
@@ -400,9 +398,9 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 
 `ResultsCog.on_message` routes a message: in a round's channel under review to `ask_lock`; from an
 amendment's opener in its channel to `take_amended_paste`; from a league manager in a round's open
-submission to `take_paste`. The two pastes are marked ⏳ and asked as turns, or turned away while
-an earlier turn waits (`architecture.md`, "Every post is made in a job", the turn-away); a message
-typed in a locked review channel is asked as `results.review.lock`, which is no turn.
+submission to `take_paste`. The two pastes are marked ⏳ and asked as turns, or turned away while an
+earlier turn waits [ARC-PST-004]; a message typed in a locked review channel is asked as
+`results.review.lock`, which is no turn.
 
 | Kind | Lane | Jobs |
 |---|---|---|
@@ -706,14 +704,13 @@ so the two judge "before the bot came up" by one value (`ask_round_start`'s docs
 
 ### The amendment sweep
 
-The amendment sweep is a standing sweep (`architecture.md`, "A standing sweep is an interval job
-that re-reads its rows each time it runs"): an `IntervalTrigger` every `AMENDMENT_SWEEP_MINUTES`,
-armed with no lateness limit by `schedule_amendment_sweep` (`amendment_writes`, a plain function
-handed the scheduler, which arms it through `arm_every`), whose handler,
-`amendment_writes.sweep_expired_amendments`, reads every amendment's deadline against the `now` it
-is handed and asks `results.amend.lapse` for each past it. **It is a sweep and not one timer per
-amendment** because an amendment is left abandoned by no event the bot sees, and it is an interval
-job rather than one that re-arms itself because a sweep that raised would then be the last
+The amendment sweep is a standing sweep [ARC-TIM-012]: an `IntervalTrigger` every
+`AMENDMENT_SWEEP_MINUTES`, armed with no lateness limit by `schedule_amendment_sweep`
+(`amendment_writes`, a plain function handed the scheduler, which arms it through `arm_every`),
+whose handler, `amendment_writes.sweep_expired_amendments`, reads every amendment's deadline against
+the `now` it is handed and asks `results.amend.lapse` for each past it. **It is a sweep and not one
+timer per amendment** because an amendment is left abandoned by no event the bot sees, and it is an
+interval job rather than one that re-arms itself because a sweep that raised would then be the last
 (`schedule_amendment_sweep`'s docstring; `test_the_sweep_is_scheduled_as_a_standing_job`,
 `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback`). A lapse is not due while a
 stage of the amendment is in hand, stopped included, so the next run asks again.
@@ -728,8 +725,8 @@ pack keeps the sweep because results' subscriber of `bot_packed` hands back its 
 
 ### The lapse and the lock's clear
 
-Two one-off timers (`architecture.md`, "A delay is a one-off timer that asks a change"), each armed
-through `SchedulerService.arm_once` by a job of its own after the save of the row it is keyed to:
+Two one-off timers [ARC-TIM-013], each armed through `SchedulerService.arm_once` by a job of its own
+after the save of the row it is keyed to:
 
 - **`amend_lapse`**, keyed by the amendment and the moment its prompt appeared, so a timer whose
   prompt a later one replaced finds itself stale. `amend_lapse_timer` reads the row again and asks
@@ -795,11 +792,10 @@ results makes is a job of a change, and every function that posts carries `posts
 | A log line | log line | the log channel | nobody, the router wrapping its mentions | the change's lines, saved with its step | — |
 
 Which of results' posts the switch-off takes down is the results specification's switch-off rule
-[RES-MOD-020], and each it takes
-down is a post that might later be deleted, with its id kept, as `architecture.md`'s "Every post
-keeps three things" has it. `results_purge_service.erase_season_on` reads every id first, from the
-rows the same save then erases, and hands one take-down item to each `take_down` job (its
-docstring). The one case left standing, and why, is that module's docstring's.
+[RES-MOD-020], and each it takes down has its id kept [ARC-PST-006].
+`results_purge_service.erase_season_on` reads every id first, from the rows the same save then
+erases, and hands one take-down item to each `take_down` job (its docstring). The one case left
+standing, and why, is that module's docstring's.
 
 **Who a table may notify.** A table written out as text notifies the drivers it names and no role
 (`_TABLE_MENTIONS`), and a table drawn as a picture carries no mention text, so it notifies nobody.
@@ -914,8 +910,8 @@ job tried again after a stop posts text [ARC-PST-013]
 be drawn, the table, the standings or the verdict goes out as text and the job returns the fault as
 a line of the log channel, worded by `picture_fallback_line`, as the image specification asks
 [IMG-PST-007, IMG-PST-014]. The three catch-alls that do it, in `produce_session_results`,
-`produce_standings` and `_send_verdict`, are `architecture.md`'s fifth place ("Errors and
-failures"), each returning the fault on what it hands back (`PostedTable.fault`, `SentVerdict`)
+`produce_standings` and `_send_verdict`, are of the fifth place [ARC-ERR-019], each returning the
+fault on what it hands back (`PostedTable.fault`, `SentVerdict`)
 (`test_a_results_picture_that_fails_posts_the_table_as_text_and_says_why_in_the_log`,
 `test_a_standings_picture_that_fails_posts_the_standings_as_text_and_says_why_in_the_log`,
 `test_a_sync_s_sanction_card_whose_picture_fails_is_posted_as_text_and_says_why`).
@@ -929,9 +925,8 @@ the section that lists them (`review_posting.with_drawn_notices`).
 appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_down` hook, which
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
-says is the results specification's
-[RES-REV-126, RES-AMD-060, RES-AMD-068], and the mechanism is the framework's
-(`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
+says is the results specification's [RES-REV-126, RES-AMD-060, RES-AMD-068], and the mechanism is
+the framework's (`ChangeType.reply_taken_down`, `architecture.md`, "One queue"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
 made off the queue for it. A stop after the deletion leaves the reply alone, its notice going to the
@@ -947,9 +942,9 @@ there and `end_amendment` carries. The deletion is its last job, and nothing is 
 channel stands. What the line says, and when, is the results specification's
 [RES-AMD-043].
 
-**Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
-job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
-and the log lines the router delivers.
+**Results' posts off the queue** are the exceptions of [ARC-PST-004] alone: its replies, the
+configuration picker's edit of the message pressed (`_ConfigSelectView`), and the log lines the
+router delivers.
 
 ---
 
@@ -966,10 +961,8 @@ read from it, so that a channel added to it is judged by all four. `channel_uses
 switch, which is how the channels yield while it is off. The switch-on's save clears a taken channel
 through the column's own writer, audited as the setting's own change, and the reader asks
 `channel_needs` as the check runs, not as the switch-on is built. `core.md`, "Core's change types",
-and `architecture.md`, "How modules and core fit together", give the arrangement;
-core_specification.md [COR-CHN-011, COR-REV-022], the rules, among them what the review lines of an
-off module
-show.
+and `architecture.md`, "Turning a module on and off", give the arrangement; core_specification.md
+[COR-CHN-011, COR-REV-022], the rules, among them what the review lines of an off module show.
 
 ### The hooks results signs up to
 
@@ -1012,20 +1005,19 @@ needs the switch reads it itself [ARC-MOD-013].
 
 ### Attendance, through `AttendanceAfterReview`
 
-What a round's review asks of attendance is the protocol results declares,
-`AttendanceAfterReview` (`results/services/module/attendance_hook.py`), as `architecture.md`'s
-"Results reaches attendance through a protocol, handed in by the builder" designs; attendance
-implements it, and the builder hands it to results' change types as `attendance`. Its writers
-write on the save they are handed and commit nothing, so the round's attendance lands with the
-penalties and points or not at all; its posting methods raise `StepFailedOnDiscord` for the queue to
-stop on. Which methods act whatever attendance's switch says is the protocol's docstring's, and
-`architecture.md`'s. Through it, results reads a not-held round's check-in (`check_in_read_on`),
-an amendment's snapshot of the round's pardons and their return (`pardons_of_on`,
-`put_back_pardons_on`), a driver's attendance row, a division's latest scored round and the drivers
-called to a round's check-in (`called_to_check_in`), so that results reads and writes none of
-attendance's tables. The one job of results' own that serves attendance alone, the heading over the
-sanction cards, asks `enabled` and is dropped while attendance is off (`review_verdicts`'
-docstring).
+What a round's review asks of attendance is the protocol results declares, `AttendanceAfterReview`
+(`results/services/module/attendance_hook.py`), as `architecture.md`'s "A module and one that
+depends on it" designs; attendance implements it, and the builder hands it to results' change types
+as `attendance`. Its writers write on the save they are handed and commit nothing, so the round's
+attendance lands with the penalties and points or not at all; its posting methods raise
+`StepFailedOnDiscord` for the queue to stop on. Which methods act whatever attendance's switch says
+is the protocol's docstring's, and `architecture.md`'s in the same place. Through it, results reads
+a not-held round's check-in (`check_in_read_on`), an amendment's snapshot of the round's pardons and
+their return (`pardons_of_on`, `put_back_pardons_on`), a driver's attendance row, a division's
+latest scored round and the drivers called to a round's check-in (`called_to_check_in`), so that
+results reads and writes none of attendance's tables. The one job of results' own that serves
+attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
+attendance is off (`review_verdicts`' docstring).
 
 **Results passes the subject round and places the warning; attendance judges.** A change that may
 sanction hands `sanction_candidates` the round it concerns (`subject_round_id`: the round a report
@@ -1044,12 +1036,11 @@ advisory: every change judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on
-its own connection (`architecture.md`, "Each module turns itself on and off"). What it gives back,
-with whether attendance was on, is the follow-on attendance asks of its own switch-off (the
-withdrawal of its standing check-in calls, which attendance's design file holds): `switch_off` asks
-it as given after the save, where cascaded and attendance was on, and builds no kind of
-attendance's, so results still imports none of attendance. Where the switch-off does not cascade,
-nothing of attendance's is asked.
+its own connection [ARC-MOD-023]. What it gives back, with whether attendance was on, is the
+follow-on attendance asks of its own switch-off (the withdrawal of its standing check-in calls,
+which attendance's design file holds): `switch_off` asks it as given after the save, where cascaded
+and attendance was on, and builds no kind of attendance's, so results still imports none of
+attendance. Where the switch-off does not cascade, nothing of attendance's is asked.
 
 ### The dependency table and the image module
 
@@ -1193,12 +1184,11 @@ gone completes it, and an edit Discord refuses stops the lane. A press on a pick
 entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
 "Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
 an entry made before the queue took it closes its picker in place, since its buttons would offer a
-choice that can only be refused. Every save that closes or deletes a submission, or points it
-at a replacement channel, calls `drop_choices_on`, and results' purge and the pack delete the rows
-with the submission's, so none
-outlives its channel or blocks its round's deletion (no cascade, per `architecture.md`, "The
-database"). A first submission's pickers get no start-up take-down: a restart deletes that channel
-and with it the pickers.
+choice that can only be refused. Every save that closes or deletes a submission, or points it at a
+replacement channel, calls `drop_choices_on`, and results' purge and the pack delete the rows with
+the submission's, so none outlives its channel or blocks its round's deletion (no cascade
+[ARC-DAT-020]). A first submission's pickers get no start-up take-down: a restart deletes that
+channel and with it the pickers.
 
 ---
 

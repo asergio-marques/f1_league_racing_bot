@@ -31,8 +31,7 @@ A withdrawn draw is not deleted: its row is kept as `INVALIDATED` beside the sta
 why the unique index is partial. The ordering of the three horizons (a phase 1 further out than
 phase 2, and phase 2 further out than phase 3) is a rule between settings, so it is judged by the
 setting's check (`weather_settings`, through `deadline_refusal`), at the ask and again as the change
-starts, and not by the write or the schema (`architecture.md`, "The database": a rule that compares
-one setting with another).
+starts, and not by the write or the schema [ARC-DAT-016].
 
 **The invalidation notice is recorded with the forecasts.** It is a row of `forecast_messages` of
 its own kind (`INVALIDATION_NOTICE`, in `forecast_kinds`), beside the mystery round's notice, so
@@ -42,9 +41,9 @@ its own, which would need each of those paths written a second time.
 
 **A phase's status is an enum, and the schema repeats it.** `PhaseResultStatus`
 (`weather/models/forecast.py`) holds `ACTIVE` and `INVALIDATED`, and the schema carries it as a
-`CHECK` (`architecture.md`, "Where a rule goes: the schema or a service") and a test ties the two
-(`test_phase_result_statuses_match_the_schema`). The standing draw of a phase being one is the
-schema's too, as a key, not the service's: `test_a_second_standing_draw_for_one_phase_is_refused`.
+`CHECK` [ARC-DAT-014] and a test ties the two (`test_phase_result_statuses_match_the_schema`). The
+standing draw of a phase being one is the schema's too, as a key, not the service's:
+`test_a_second_standing_draw_for_one_phase_is_refused`.
 
 ### Weather's own columns on core's tables
 
@@ -84,16 +83,15 @@ four flags.
 
 ### The switch
 
-The module's switch is `server_configs.weather_module_enabled`, as `architecture.md`'s "Each module
-turns itself on and off" has a module keep it. `draw_guard.weather_enabled_on` reads it on a
-connection, and the reader weather registers with `ModuleService` is that function
-(`wiring.register_switch`). A job's check and a draw read it themselves. Switching
-off is a save of the flag and an audit entry, then an `After` step that removes the season's weather
-timers (`cancel_all_weather`, in `module_switch_settings`, which asks core's
-`RoundJobs.cancel_live_rounds` for the jobs of `WEATHER_JOB_KINDS` of the rounds of every season
-being set up or running): the flag is read by every job's check, so a job that
-fires in between is dropped, which is why the removal can follow the flag
-(`module_switch_settings`' docstring, `tests/weather/test_weather_module_gate.py`).
+The module's switch is `server_configs.weather_module_enabled`. `draw_guard.weather_enabled_on`
+reads it on a connection, and the reader weather registers with `ModuleService` is that function
+(`wiring.register_switch`). A job's check and a draw read it themselves. Switching off is a save of
+the flag and an audit entry, then an `After` step that removes the season's weather timers
+(`cancel_all_weather`, in `module_switch_settings`, which asks core's `RoundJobs.cancel_live_rounds`
+for the jobs of `WEATHER_JOB_KINDS` of the rounds of every season being set up or running): the flag
+is read by every job's check, so a job that fires in between is dropped, which is why the removal
+can follow the flag (`module_switch_settings`' docstring,
+`tests/weather/test_weather_module_gate.py`).
 
 A further `After` step, `WITHDRAW_FORECASTS`, asks the withdrawal of the forecasts and notices still
 standing as a follow-on (`forecasts_withdrawn`, "The withdrawal of the standing forecasts"). It is a
@@ -140,7 +138,7 @@ Weather keeps one thing twice that cannot be worked out again: **a draw's output
 a random draw, so its figures are not a function of any other row. The draw's `payload` in
 `phase_results` is the record; `sessions.phase2_slot_type` holds phase 2's outputs where phase 3
 reads them, and `rounds.phaseN_done` says the draw stands. It is a stored copy that cannot be
-recomputed, in `architecture.md`'s "The database" sense; its writers are these.
+recomputed [ARC-DAT-018]; its writers are these.
 
 | Writer | Writes together | Pinned by |
 |---|---|---|
@@ -179,8 +177,7 @@ restart leaves to be done is found from them by the start-up steps ("Timed work 
 
 Answers to `architecture.md`, "How the code is laid out". Weather's code sits in `weather/cogs/`,
 `weather/services/`, `weather/models/` and `weather/utils/`, beside `weather/wiring.py`. Its
-services are one flat folder, as `architecture.md` keeps a module's services unless its design file
-groups them.
+services are one flat folder [ARC-LAY-013].
 
 ### Services
 
@@ -217,12 +214,10 @@ check. `view` checks the switch, reads the horizons and replies, asking nothing 
 
 ### The wiring and the models
 
-`wiring.py` is weather's part of the builder, as `architecture.md`'s "How the code is laid out"
-describes a module's wiring. The models are plain data:
+`wiring.py` is weather's part of the builder [ARC-LAY-019]. The models are plain data:
 `PhaseResultStatus` and `Drawn` (`forecast.py`), `WeatherPipelineConfig`, `RecoveryFailed` and
-`SWITCH_KEY` (`switch.py`), the key weather's switch is read by. The
-utils are plain helpers: `math_utils` makes the random draws, and `message_builder` composes a
-forecast's words.
+`SWITCH_KEY` (`switch.py`), the key weather's switch is read by. The utils are plain helpers:
+`math_utils` makes the random draws, and `message_builder` composes a forecast's words.
 
 ---
 
@@ -300,7 +295,7 @@ results' and attendance's are, so that it asks which job a channel already does 
 the module that holds the answer. `channel_uses` asks weather's own switch, which is how the
 forecast channel yields while weather is off; the switch-on's save clears it, if taken, through the
 forecast channel's writer, audited as that setting's change. `core.md`, "Core's change types", and
-`architecture.md`, "How modules and core fit together", give the arrangement; core_specification.md
+`architecture.md`, "Turning a module on and off", give the arrangement; core_specification.md
 [COR-CHN-011], the rules.
 
 ### The withdrawal of the standing forecasts
@@ -414,7 +409,7 @@ copies"); a posted forecast's row with the job's mark. Each is one save on the c
 is handed. The draw's is pinned by
 `test_a_phase_s_draw_and_its_calculation_line_are_saved_together_before_its_forecast_is_posted`, the
 copies' by the tests in "The stored copies", and the record with its mark is the queue's
-(`architecture.md`, "Posts are remembered").
+[ARC-CHG-018].
 
 ---
 
@@ -518,16 +513,16 @@ reading none of weather's tables. Where `attach_forecast` returns no file, the f
 text. It hands back, with the file or without, the lines saying why a picture that was due was not
 drawn; which reasons those are, and when no picture is due, the specifications say [WTH-PST-021 to
 023, IMG-PST-014 to 018]. The two switches are asked first, so that nothing is read for a picture
-not due. The graphic has three catch-alls `architecture.md` allows it ("Errors and failures"). Two
-are of the place for a graphic that rides on a post: one around its drawing, and one around reading
-its switch (`ImageDrawing._weather_gate`, whose reason becomes the line's). The third, around
-reading the round to name the line of a switch that could not be read, is the place for naming
-something in a line, and leaves the line naming the phase, or the notice, alone. A line names the
-round, and its phase or the notice, as the weather specification has it [WTH-PST-022], through
-`describe`. Weather hands the notice's picture as phase 0, so its line names the notice without the
-round being read. The post job puts the lines on its `StepResult`, so they reach the log channel in
-the save that records the post. The render is given no bot, so a render's notices come back as those
-lines alone and are posted once. A graphic Discord refuses stops the queue for Retry.
+not due. The graphic has three catch-alls [ARC-ERR-014] allows it. Two are of the place for a
+graphic that rides on a post: one around its drawing, and one around reading its switch
+(`ImageDrawing._weather_gate`, whose reason becomes the line's). The third, around reading the round
+to name the line of a switch that could not be read, is the place for naming something in a line,
+and leaves the line naming the phase, or the notice, alone. A line names the round, and its phase or
+the notice, as the weather specification has it [WTH-PST-022], through `describe`. Weather hands the
+notice's picture as phase 0, so its line names the notice without the round being read. The post job
+puts the lines on its `StepResult`, so they reach the log channel in the save that records the post.
+The render is given no bot, so a render's notices come back as those lines alone and are posted
+once. A graphic Discord refuses stops the queue for Retry.
 
 ---
 
@@ -537,8 +532,7 @@ Answers to `architecture.md`, "How modules and core fit together".
 
 ### The hooks weather signs up to
 
-Weather declares no hook of its own. It signs up as `architecture.md`'s "How modules and core fit
-together" has a module sign up, through `wiring.py`.
+Weather declares no hook of its own. It signs up through `wiring.py` [ARC-LAY-019].
 
 | Hook | Weather's function | What weather does |
 |---|---|---|
@@ -583,10 +577,9 @@ holds no rule of weather's about which jobs a round owes.
 
 ### What weather reads of others
 
-Core's readers, as `architecture.md`'s "Each table is read and written by its owner alone" asks: a
-round's facts and its division (`round_facts_on`, `division_on`), a round's sessions in id order
-(`sessions_of_round_on`), a round as core names it, read on the save's connection
-(`round_called_on`), the rounds a start-up catch-up failed for, each as core names it
+Core's readers [ARC-DAT-009]: a round's facts and its division (`round_facts_on`, `division_on`), a
+round's sessions in id order (`sessions_of_round_on`), a round as core names it, read on the save's
+connection (`round_called_on`), the rounds a start-up catch-up failed for, each as core names it
 (`rounds_called`), a track by name (`get_track_by_name`), the rounds of the active season
 (`rounds_of_the_active_season`), and, for the withdrawal, the live season (`live_season_on`), its
 divisions (`season_divisions_on`) and a division's round ids (`division_rounds_on`), each read on
@@ -612,9 +605,9 @@ composes sample words of its own.
 `forecast_channel.channel_needs` states it [ARC-MOD-028]; the weather specification says what the
 channel needs [WTH-SET-010]. The one thing the statement asks of the image module is whether the
 weather pictures could attach a file. `division_channel_faults` asks it of the drawing the wiring
-hands it and judges the channel by it (`approval_checks.channel_fault`, `architecture.md`, "Errors
-and failures", and `core.md`, "Services, and what each owns"), and so does the check of the command
-setting the channel (`channel_registry_service.unusable_refusal`).
+hands it and judges the channel by it (`approval_checks.channel_fault`, [ARC-ERR-021], and
+`core.md`, "Services, and what each owns"), and so does the check of the command setting the channel
+(`channel_registry_service.unusable_refusal`).
 
 ### The forecast provider
 
