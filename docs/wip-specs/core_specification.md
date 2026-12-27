@@ -1390,6 +1390,84 @@
   - [COR-ACC-031] The same division by name in different seasons, and different divisions of one season, are no obstacle.
 - [COR-ACC-032] An account with no profile but results or standings of its own is held to the same rule, and otherwise its records become the driver's.
 
+## Test mode
+- [COR-TST-001] Test mode lets a season be rehearsed, the bot being driven almost entirely by time. [Testing with test mode](../how-to/test-mode.md) says how to use it.
+- [COR-TST-002] It shall be a state of the server, kept across a restart, chosen for a season and holding until that season ends.
+- [COR-TST-003] Every "test-mode" command shall be a league admin's, and every one but the toggle shall be refused while test mode is off, judged at the moment it is given.
+- [COR-TST-004] The toggle, "test-mode set-former-driver" and the roster commands that change something shall each be a change on the change queue, recorded in the log channel and audited.
+  - [COR-TST-005] A fault in the save of one stops the queue until it is retried or discarded. Discarded, nothing is changed, the reply saying so and to run the command again.
+
+### Entering and leaving it
+- [COR-TST-006] "test-mode toggle" shall switch it, and only while a season is in Configuration. Confirming the configuration fixes it for the season.
+  - [COR-TST-007] It sets the state the member saw to its opposite. A second press while the first waits is refused as a repeat, rather than switch it back.
+- [COR-TST-008] A server is either running a real league or under test. It shall not be switched on while the server holds a real driver in any state but Not Signed Up, the refusal giving how many.
+- [COR-TST-009] Switching it on shall create two ordinary points configurations, "Standard" and "Half Points", and attach them to the season, but only where the server holds none of any name. Both are made or neither, each recorded as one a league made.
+  - [COR-TST-010] It shall attach them at no other moment.
+- [COR-TST-011] It shall be switched off by the toggle, and as its season is completed, cancelled or aborted.
+- [COR-TST-012] As it is switched off, by either way, what the test left standing shall be taken down at once, each deletion a job of the change queue: every forecast and notice of weather [WTH-TST-008, WTH-CAN-013], and every check-in call and notice of attendance [ATT-TST-029].
+- [COR-TST-013] It shall never delete a driver it created. Each is left at Not Signed Up with its history, whether or not it raced, and holds no seat.
+  - [COR-TST-014] While test mode is off such a driver takes no part in the league, and appears in no command, list, picture or count. It is usable as before once test mode is on again.
+- [COR-TST-015] It shall relax no requirement of confirming placements. A season with a round already past, or with no points configuration attached, is refused as any other.
+- [COR-TST-016] While it is on, a real driver shall not be placed, nor a member with no profile, and a real member pressing Sign Up shall be refused [SGN-WIZ-011].
+
+### The commands it swaps
+- [COR-TST-017] While test mode is on, the server shall show forms of "driver" and "signup" that act on a driver created by test mode as on a real one, in place of the members' forms, and the members' forms while it is off.
+  - [COR-TST-018] The field naming a driver then takes a mention, offering the server's drivers by name as it is typed, in place of Discord's field for a member.
+  - [COR-TST-019] "signup start" exists in the test form alone, and is a league admin's. Every other command keeps its tier.
+  - [COR-TST-020] A test form given while test mode is off shall be refused.
+- [COR-TST-021] They shall be swapped as test mode is switched on or off, by the toggle or at a season's end, and put right by a restart and by `!sync`, by the state held.
+  - [COR-TST-022] One Discord refuses is reported as [COR-QUE-051] has it.
+- [COR-TST-023] The reply to whatever swaps them shall tell the member to reload Discord before using them, and that a reload clears the replies only they can see. One Discord refused changes nothing and carries no such notice.
+  - [COR-TST-024] A restore, a factory reset under test mode, and "bot init" where test mode was kept swap nothing. Their replies say that a restart is required, and to reload Discord after it.
+- [COR-TST-025] A restart, or `!sync`, while no server is claimed shall take both off every server the bot is on.
+
+### Advancing
+- [COR-TST-026] "test-mode advance" shall run the next event due, at once, in the order the events would have come, without altering the moment any of them is set for.
+  - [COR-TST-027] The events are weather's phases and notices, the check-in's call, last notice and deadline, a round's start, and the clean-ups of the day after a round.
+- [COR-TST-029] The step is asked of the change queue, and the reply says that it is on the queue, or that it was not due where the queue drops it.
+  - [COR-TST-030] With the results module off the reply names a round's start and not its submission.
+- [COR-TST-032] A step already run shall be passed over though its timer remains, and the next one due run in its place. It shall never answer that a step already run was not due.
+  - [COR-TST-033] A weather step of a round whose race has been run is passed over, and named in the reply every time [WTH-TST-006].
+- [COR-TST-034] A round called off is offered the three events it keeps [COR-CAN-026], each while its notice is still owed, and then the taking down of its notices. The reply names the notice and the channel it goes to.
+  - [COR-TST-035] Its own time is not offered where neither a results channel nor a standings channel is set, nor anything of it once its division is cancelled.
+- [COR-TST-039] With the results module on and the weather module off, no round's start is armed under test mode: "test-mode advance" opens each submission in its turn.
+- [COR-TST-040] A restart under test mode posts no late call, no late last notice and no late notice of a cancelled round, and opens no submission. "test-mode advance" does [ATT-TST-028, RES-TST-004, RES-OUT-048].
+
+### The former-driver flag
+- [COR-TST-041] "test-mode set-former-driver" shall set any driver's former-driver flag, to true or to false. It can be set by hand in no other way.
+
+### Drivers created by test mode
+- [COR-TST-042] Test mode shall provide drivers with no Discord account, so that a division may be filled and raced.
+- [COR-TST-043] One is created from a name alone, at Not Signed Up, with no seat, no signup and no nationality. It then signs up, by the wizard answered for it by a league admin or with others by [COR-TST-062], and is placed as any driver is. With the signup module off it is placed straight from Not Signed Up.
+- [COR-TST-044] Its identifier shall be drawn from a range above any a real account can hold. One added singly takes the next above the highest held that no signup was ever made under.
+- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-010].
+- [COR-TST-046] It shall never be granted or lose a Discord role.
+- [COR-TST-047] Every "driver" command shall act on it as on a real driver, in any stage they allow. A command that names it shall refuse text naming no driver, quoting it.
+  - [COR-TST-048] "driver reassign" shall refuse it on either side, and a list of placements names it by mention alone.
+  - [COR-TST-049] It is held to what a template can draw as any driver is [COR-PLC-014].
+- [COR-TST-050] It shall be named by its test name, never by its identifier: in the reviews, in the list of unassigned signups and its export, and wherever a season's end names it.
+  - [COR-TST-051] In the penalty and appeals reviews its test name stands beside its mention, wherever a driver is named.
+  - [COR-TST-052] Its flag, and its name in every list, come as any driver's do: the nationality it holds, and the name of its latest signup where it has none in the season shown.
+
+### Rosters
+- [COR-TST-053] The roster commands shall run in any stage of a season, and be refused where the server holds none, save as each says.
+- [COR-TST-054] "test-mode roster add" shall create one driver, by name.
+- [COR-TST-055] "test-mode roster add-bulk" shall create a whole roster, from comma-separated values, one driver to a line, giving its identifier and its name. A header line shall be accepted and ignored.
+  - [COR-TST-056] Each is created with the identifier given. One below the range is refused, its lowest being within it.
+  - [COR-TST-057] Two of one identifier, and two of one name, shall be refused.
+  - [COR-TST-058] One the server already holds at Not Signed Up, under the same name, is accepted and left as it stands, so that a roster may be pasted again whole. The reply counts those apart from the ones created.
+  - [COR-TST-059] A line is refused, saying which it is, where its identifier is held under another name, by a real driver, or by a deleted driver's signup; and where the driver it names has signed up or is placed.
+  - [COR-TST-060] Any fault refuses the whole roster, creating nothing. The faults of the text are named first, all at once, and then those against the server, all at once.
+  - [COR-TST-061] One whose every driver is already held changes nothing, audits nothing and says so.
+- [COR-TST-062] "test-mode roster sign-up-bulk" shall create drivers from such a list, with a nationality or a blank for each, and sign them up and approve them, leaving each Unassigned [SGN-TST-014].
+  - [COR-TST-063] It runs only while signups are open and may be given.
+  - [COR-TST-064] It is held to the rules of the roster above. A nationality is refused where the bot does not know it, or while the nationality switch is off.
+- [COR-TST-065] "test-mode roster remove" shall remove one, naming it by mention, the field offering those test mode created and no other.
+  - [COR-TST-066] It shall be refused, naming the first that holds: that it has ever signed up, and is never removed; that it has raced, and is never removed; that it carries the former-driver flag; or that it holds a confirmed seat, where "driver sack" comes first. So shall one whose signup is in progress.
+- [COR-TST-067] "test-mode roster clear" shall remove every one seated in a division. It shall be refused as a whole where any of them may not be removed, naming each driver once by the reason.
+  - [COR-TST-068] A removal and a clearing judge a placement in the live season alone.
+- [COR-TST-069] "test-mode roster list" shall list them, or those of one division, each with its identifier, its state, its nationality and every seat it holds in the live season, each team by its shorthand and its full name.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
