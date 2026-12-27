@@ -348,9 +348,10 @@ driver from a second team meanwhile. *Rejected:* refusing the save so that the p
 which refuses a paste already accepted.
 
 A job left stopped on the lane of a channel since deleted and replaced keeps its notice until Retry
-or Discard, and holds nothing of the round: the replacement, an Approve and a restart's put-back each
-count only the lane of the channel the submission row names ("A submission channel deleted by
-hand").
+or Discard. It refuses no Approve and keeps no restart from putting the review back, both counting
+only the lane of the channel the submission row names ("A submission channel deleted by hand"). A
+review's prompt stopped there still holds the division against an amendment
+(`division_job_in_hand`) until then.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
@@ -571,9 +572,15 @@ cannot be posted in stops the queue for Retry, and a server missing from the cac
   last paste may be ahead of it on the queue. The same check drops the bot's own deletions, each of
   which closes or removes the row, or ends the round, first. *Rejected:* the stage named in the
   request, which the job ahead would have left behind.
-- **Each path that finds the channel gone completes rather than stops**: a review's prompt, the
-  cancel's line, the restart's notice, the batch notice, and the opening's posts and the closing
-  line of a submission. A stop there would hold the lane the replacement waits on.
+- **These paths complete or are passed over where the channel is gone, rather than stop**, each for
+  its own reason. On the league lane (the bot's openings, the batch notice, the restart's notice and
+  a submission's opening posts) a stop would hold the replacement. In `results.review.prompt`, on
+  the round's lane, a stop would keep its closing save from asking for the replacement. A
+  submission's closing line is not due, so that the deletion goes on to close the row.
+- **A replaced review comes back while another round of the division is being amended**, asked to
+  publish nothing where it would otherwise publish: the opening drops a publishing request of the
+  bot's while the amendment holds the division, which would leave the fresh channel with no prompt.
+  *Rejected:* holding the replacement until the amendment ends.
 - **What waits on the deleted channel's lane is not counted and not discarded.** The queue discards
   nothing by itself; a conversation's job is dropped on its Retry, the row naming another channel.
   What a `results.review.prompt` left there still owed, `ask_review` carries over: whether the
@@ -750,8 +757,9 @@ built from the round as it raced, and the missed starts come last so that a roun
 recoveries asked open again is left to that opening (the comments in `start_up_steps`;
 `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
-and reads `queue_records.ever_asked` as the durable mark that a last paste finished (its module
-docstring).
+save one whose channel is gone, whose replacement is asked whatever else of it is in hand unless a
+replacement of that channel already is, and reads `queue_records.ever_asked` as the durable mark
+that a last paste finished (its module docstring).
 
 **A failed recovery reports once.** A round that cannot be recovered stops none of the others; once
 every round is gone through, the step raises one `RecoveryFailed` naming each and carrying

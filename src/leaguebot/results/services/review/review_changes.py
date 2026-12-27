@@ -57,8 +57,8 @@ async def round_in_hand(db_path: str, round_id: int, *, channel_id: int) -> bool
 
     A `results.review.prompt` counts only where it names *channel_id*, the submission channel the
     round's row names: one naming another waits on the lane of a channel deleted and replaced
-    since (#1023), and holds nothing of the round. An amendment's prompt is in its own channel
-    and counts whatever that is.
+    since (#1023), and is not counted here, though `division_job_in_hand` still counts it. An
+    amendment's prompt is in its own channel and counts whatever that is.
     """
     elsewhere = [kind for kind in REVIEW_KINDS if kind != review_open_change.PROMPT_KIND]
     if any(p.get("round_id") == round_id for p in await unfinished(db_path, elsewhere)):
