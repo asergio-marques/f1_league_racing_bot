@@ -1473,6 +1473,40 @@
   - [COR-TST-068] A removal and a clearing judge a placement in the live season alone.
 - [COR-TST-069] "test-mode roster list" shall list them, or those of one division, each with its identifier, its state, its nationality and every seat it holds in the live season, each team by its shorthand and its full name.
 
+## Saving a state and returning to it
+- [COR-SAV-001] Four commands shall save the state of the bot and return to it: "test-mode backup save", "backup lock", "backup status" and "backup restore".
+- [COR-SAV-002] Saving shall copy the league's database and the scheduler's together, replacing what was saved before: both or neither, a save that fails leaving the earlier pair.
+  - [COR-SAV-003] Where there is no scheduler's database the state holds none, and none is left beside it.
+- [COR-SAV-004] The lock shall be set and unset by the same command, and record who set it and when. A state locked shall refuse to be saved over.
+- [COR-SAV-007] The saved state shall be deleted when test mode is switched off by the toggle and when a season under test mode is completed, a locked one with it. A season cancelled or aborted leaves it as it stands.
+
+### Restoring
+- [COR-SAV-008] Restoring shall ask first [COR-PAN-018].
+- [COR-SAV-009] A saved state that cannot be read shall be refused before anything of the live state is disturbed.
+- [COR-SAV-010] Restoring shall replace nothing while the bot runs. It prepares the replacement, both databases or neither, and the bot makes it as it next starts, before it opens either. The member shall be told that a restart is required.
+  - [COR-SAV-011] A copy of the state replaced shall be kept on the host.
+  - [COR-SAV-012] Where the state holds no scheduler's database an empty one is brought back, so that no timer it did not have is left.
+  - [COR-SAV-013] A start that finds one of the two without the other, or one it cannot read, shall discard both, replace neither, and record in the host's log and by one line of the log channel that the restore was abandoned and nothing restored.
+- [COR-SAV-014] Preparing one shall first stand the bot still: the job in hand finishes, and the rest waits.
+  - [COR-SAV-015] Where that job has not finished within a minute, or the preparing fails, nothing is restored and the bot carries on, the member being told.
+  - [COR-SAV-016] Where what was prepared cannot be removed after a failure, the bot stays still and the member is told to restart it.
+- [COR-SAV-017] From the moment one is confirmed until the restart, the bot shall take nothing. Every command, button and form is refused, saying that a restore is being prepared and to try again in a minute or, once it is prepared, that one is waiting until the bot is restarted. No timed work runs and no change is carried out.
+  - [COR-SAV-018] Each refusal is recorded.
+  - [COR-SAV-019] What the bot asks of itself meanwhile waits, and is lost at the restart. A message typed keeps its waiting mark and is not acted on.
+  - [COR-SAV-020] `!sync` is not refused.
+
+### What a restored state holds
+- [COR-SAV-021] It keeps the test mode it was saved with.
+- [COR-SAV-022] It keeps the log lines the bot was still to deliver, and not those the saved state held.
+- [COR-SAV-023] It brings back no change waiting on the queue,
+  - [COR-SAV-024] and no open panel, those open at the restore itself included, none being recorded.
+
+### Saving before placements are confirmed
+- [COR-SAV-026] Under test mode, the first confirmation of a season's placements shall ask whether the databases are to be saved, once every check has passed and before anything is written.
+  - [COR-SAV-027] It offers three answers: to save and confirm, to confirm without saving, and to abandon the confirmation. Each closes the question in place, saying what was answered, and abandoning says that nothing was approved or saved from it.
+  - [COR-SAV-028] It stands for what remains of the review's five minutes. Left until then, it says that nothing was approved from it and to run the review again.
+  - [COR-SAV-029] A state that cannot be saved shall not refuse the season. The member is told that it was not taken, and the confirmation goes on.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
