@@ -140,7 +140,8 @@
   - [COR-ROL-028] Neither the base role nor the driver role shall be set to the league admin role or the manager role.
   - [COR-ROL-029] One role may serve as both the league admin role and the manager role.
   - [COR-ROL-030] A team's role, the Reserve team's included, shall be none of the four, and none of the four a team's role.
-  - [COR-ROL-031] "bot init", the command of each role, "team add" and "team modify" shall refuse it, naming what holds the role and changing nothing, as the command is given and again as it is carried out.
+  - [COR-ROL-032] A division's role shall be none of the four, nor a team's role, and none of those a division's role while its season is live.
+  - [COR-ROL-031] "bot init", the command of each role, "team add", "team modify", "division add", "division duplicate" and "division amend" shall refuse it, naming what holds the role and changing nothing, as the command is given and again as it is carried out.
 
 ## Channels
 - [COR-CHN-001] Four channels may be configured for the server: the interaction channel, the log channel, the hub channel and the signup channel.
@@ -748,6 +749,7 @@
 ### What it requires
 - [COR-CNF-002] The first confirmation of a season's placements shall require:
   - [COR-CNF-003] that no signup of the season be unsettled;
+  - [COR-CNF-054] that every division's role be on the server and one the bot can grant [COR-DIV-026];
   - [COR-CNF-004] the channels of [COR-CNF-015];
   - [COR-CNF-005] every check of [COR-CFG-010], save those on the league's roles, which the configuration fixed;
   - [COR-CNF-006] every team's names to meet the rules of [COR-TEA-015] once more, each at fault being named;
@@ -758,7 +760,7 @@
   - [COR-CNF-011] no round whose moment has already passed, whatever the modules;
   - [COR-CNF-012] no round with a moment of a module that is on already passed, such as a forecast's or a check-in's; and
   - [COR-CNF-013] whatever each module that is on requires in its own specification.
-- [COR-CNF-014] A confirmation made mid-season shall require only that no signup be unsettled, the channels of [COR-CNF-015], and that a division be left to place drivers into [COR-CNF-045].
+- [COR-CNF-014] A confirmation made mid-season shall require only that no signup be unsettled, the roles of [COR-CNF-054], the channels of [COR-CNF-015], and that a division be left to place drivers into [COR-CNF-045].
 - [COR-CNF-015] Every division not cancelled shall have set its lineup channel, its calendar channel and every channel a module that is on requires of it. Each shall be on the server and one the bot can use as [COR-CHN-012] or its module's specification has it.
   - [COR-CNF-016] Each missing shall be named with its division and the command that sets it, and each the bot cannot use with the permissions it lacks there, in Discord's own words.
   - [COR-CNF-017] One Discord refuses to show the bot counts as lacking View Channel. One that cannot be looked up for any other reason shall not be counted missing.
@@ -948,6 +950,7 @@
 
 ### Its role
 - [COR-DIV-020] Every division shall carry a role, held by its drivers.
+  - [COR-DIV-026] It shall be one the bot can grant, on the terms of [COR-ROL-009], and no other division's of its season, naming that division. The roles it is kept apart from are at [COR-ROL-032].
 - [COR-DIV-021] The bot shall mention it and notify its holders in these posts and in no other:
   - [COR-DIV-022] a forecast of Phases 1 to 3, save as [WTH-AMD-012] has it;
   - [COR-DIV-023] the check-in call;
