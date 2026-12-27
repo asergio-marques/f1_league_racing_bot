@@ -513,6 +513,30 @@
 - [COR-PAK-018] It shall be written to the log channel as it begins, saying that it is under way, and audited with what it clears. Once it is done no log channel remains, so a fault after that point is written to the host's log alone.
 - [COR-PAK-019] The reply shall count what was cleared, say what was kept, say that the messages left behind now refuse, and say to run "bot init" on the new server.
 
+## Factory reset
+- [COR-FAC-001] "bot factory-reset" shall be the server owner's alone. It may be given from any channel of a server the bot is not refusing, whether or not the bot is established there, and shall ask first [COR-PAN-015].
+- [COR-FAC-002] A second one shall be refused while a clean-up is still under way, and so shall "bot init", which shall say to run it again once the clean-up has finished.
+
+### What it does
+- [COR-FAC-004] It shall first back up both the bot's databases on the host, never replacing an earlier backup.
+  - [COR-FAC-005] Where the backup cannot be taken it shall go no further, and nothing is erased. That shall be recorded in the log channel as a failure, and the reply shall say that nothing was erased.
+  - [COR-FAC-006] Restoring one is the host's task and not a command's.
+- [COR-FAC-007] It shall then erase the league. The bot shall hold only the packaged circuits and the Reserve team, no timed work, nothing in memory, and no claim upon any server.
+
+### The clean-up
+- [COR-FAC-009] It shall then clean the server it was given upon, and no other:
+  - [COR-FAC-010] it shall delete the channels the bot created there for signups, submissions and amendments; and
+  - [COR-FAC-011] it shall delete the bot's own messages in every channel it posts to or reads from, in any season, save the line of [COR-FAC-013]. A message of anybody else shall never be deleted.
+- [COR-FAC-012] A channel that cannot be cleaned shall be reported and passed over, and the clean-up shall carry on.
+- [COR-FAC-013] However it ends, one line shall be posted in the log channel, naming the server owner who ran it, what was erased and how the clean-up ended. It shall be the one message the clean-up leaves. One that cannot be posted shall be written to the host's log.
+
+### Telling the owner
+- [COR-FAC-015] Its progress shall be reported to the server owner in a direct message, edited as it goes and naming each channel before it is worked.
+- [COR-FAC-016] However it ends, its closing report shall be sent as a new direct message, and the progress message deleted.
+  - [COR-FAC-017] Where Discord refuses the new message, the report shall be edited into the progress message, which is kept.
+  - [COR-FAC-018] A progress message that cannot be deleted shall be left.
+- [COR-FAC-019] Where the owner cannot be sent a message, both shall go to the host's log alone.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
